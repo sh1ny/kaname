@@ -34,7 +34,7 @@ dependencies:
   kaname_esi_scheduler: any
   kaname_esi_sso: any
   kaname_esi_vault: any
-  sqlite3: 3.9.1
+  sqlite3: 3.9.2
   url_launcher: ^6.3.2
   kaname_static_data_bundle:
     path: ../packages/kaname_static_data_bundle
