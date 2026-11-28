@@ -74,6 +74,7 @@ void main() {
   DateTime Function()? exclusionClock;
   Future<void> Function(Session, Transaction)? beforeViewerRead;
   Future<void> Function()? beforeViewerHolder;
+  Future<void> Function()? beforeTransferCommit;
   Future<void> Function(Session, Transaction)? afterAccountLock;
   Future<void> Function()? beforeViewerReply;
   late bool persistReceipts;
@@ -113,6 +114,7 @@ void main() {
     beforeViewerRead = null;
     beforeViewerHolder = null;
     afterAccountLock = null;
+    beforeTransferCommit = null;
     beforeViewerReply = null;
     beforeSession = null;
     beforeReservation = null;
@@ -242,13 +244,15 @@ void main() {
           final probe = beforeViewerRead;
           final holder = beforeViewerHolder;
           final accountLock = afterAccountLock;
+          final commit = beforeTransferCommit;
           final unbounded = unboundedCharacterLock;
           final driverWait = extendDriverWait;
           extendDriverWait = false;
           if (probe == null &&
               holder == null &&
               !unbounded &&
-              accountLock == null) {
+              accountLock == null &&
+              commit == null) {
             return driverWait
                 ? withPostgresWaitBarrier(() => action(session))
                 : action(session);
@@ -257,9 +261,11 @@ void main() {
           beforeViewerHolder = null;
           unboundedCharacterLock = false;
           afterAccountLock = null;
+          beforeTransferCommit = null;
           final observed = ObservedDatabaseSession(
             session,
             afterBegin: probe == null ? null : (tx) => probe(session, tx),
+            beforeCommit: commit,
             beforeFirstFind: holder,
             afterAccountLock: accountLock == null
                 ? null
@@ -3055,6 +3061,75 @@ void main() {
       },
     );
   }
+
+  test(
+    'transfer fence orders browser starts on both sides of its sample',
+    () async {
+      final former = owner;
+      final first = await signIn();
+      owner = _newOwner;
+      final winner = await begin();
+      expect((await callback(winner)).statusCode, 200);
+
+      owner = former;
+      final earlier = await begin();
+      expect((await callback(earlier)).statusCode, 200);
+      final sampled = Completer<void>();
+      final settle = Completer<void>();
+      beforeTransferCommit = () async {
+        sampled.complete();
+        await settle.future;
+      };
+      extendDriverWait = true;
+      final pending = complete(winner);
+      late _Started later;
+      try {
+        await Future.any([
+          sampled.future,
+          pending.then(
+            (_) => fail('Transfer reply arrived before commit barrier'),
+          ),
+        ]);
+        expect(await ownership(), [
+          former,
+          0,
+          int.parse(first['memberId'] as String),
+          false,
+        ]);
+        later = await begin();
+        expect((await callback(later)).statusCode, 200);
+      } finally {
+        settle.complete();
+        await pending;
+      }
+      final transferred = await pending;
+      expect(transferred.statusCode, 200);
+      final second = jsonDecode(transferred.body) as Map<String, Object?>;
+      expect((await complete(earlier)).statusCode, 403);
+      expect(await ownership(), [
+        _newOwner,
+        1,
+        int.parse(second['memberId'] as String),
+        false,
+      ]);
+
+      final again = await complete(later);
+      expect(again.statusCode, 200);
+      final third = jsonDecode(again.body) as Map<String, Object?>;
+      expect({
+        first['memberId'],
+        second['memberId'],
+        third['memberId'],
+      }, hasLength(3));
+      expect(await ownership(), [
+        former,
+        2,
+        int.parse(third['memberId'] as String),
+        false,
+      ]);
+    },
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
 
   test(
     'a delayed link with a live signer cannot reverse the target transfer',

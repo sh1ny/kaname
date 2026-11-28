@@ -19,6 +19,10 @@ The owner approved confirmation at the originating server before fresh native ac
 
 Applied both changes. The desktop reads the local vault before requesting confirmation. Confirmation is the last await: the native runtime checks cancellation and the captured live session and target before calling vault activation. Group 4 tests cancel, sign-out, and session loss without native cancellation while the exact success is held at that final await. Ordinary Return still has the original proof and assignment generation.
 
+## D1 scenario recheck
+
+Codex approved the amendment in `5957eab34f` with no required changes. The sample under the character write lock defines the cutoff; commit makes the fence visible. The test starts one attempt after the winning attempt but before the sample, and one after the sample but before commit. The first is refused; the second can transfer the character with a fresh verified mismatch. This is Kaname's ordering, not a guarantee about when CCP samples ownership.
+
 ## Verdict
 
 VERDICT: APPROVE_WITH_CHANGES
