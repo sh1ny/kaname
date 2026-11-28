@@ -247,7 +247,7 @@ plugin_platform_interface 2.1.8 hosted L27
 pointycastle 4.0.0 hosted L46
 pool 1.5.3 hosted L18
 posix 6.5.4 hosted L47
-postgres 3.7.0 hosted L48
+postgres 3.6.0 hosted L48
 process 5.0.6 hosted L2
 pub_api_client 3.2.0 hosted L49
 pub_semver 2.2.1 hosted L18
