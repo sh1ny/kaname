@@ -62,14 +62,19 @@ The app passes `AppLocalizations.localizationsDelegates` into `MaterialApp.route
 
 ## Carried constraints
 
-- **C1:** CI reads SDK pins from mise and does not declare a second Flutter or Dart pin. Kind: invariant. Destination: `spec: specs/continuous-integration/spec.md → Requirement: CI uses the toolchain pinned in mise.toml`.
-- **C2:** The workspace has one resolution and one root pub lockfile. Kind: invariant. Destination: `spec: specs/workspace-layout/spec.md → Requirement: One root pub workspace resolves every package`.
-- **C3:** Flutter dependencies stay out of the pure-Dart tools and shared packages. Kind: invariant. Destination: `spec: specs/workspace-layout/spec.md → Requirement: Shared packages stay pure Dart`.
-- **C4:** The Kaname Ember package continues to generate its tokens from `brand/tokens.json`. Kind: invariant. Destination: `spec: specs/ember-ui/spec.md → Requirement: Tokens are generated from the brand source`.
-- **C5:** The app still has six release builds; iOS remains unsigned in CI. Kind: invariant. Destination: `spec: specs/continuous-integration/spec.md → Requirement: CI builds all six app targets`.
 - **C6:** Only the Node generator writes the standalone `brand/flutter/ember_tokens.dart`; do not hand-edit it or copy it into the Kaname package. Kind: invariant. Destination: `doc comment: brand/tools/build.mjs dart`.
 - **C7:** If an AOT workaround is needed, remove it only when the pinned SDK includes the fix and the affected release target builds without it. Kind: deliberate gap. Destination: the doc comment at the editable first-party function named by the compiler trace, with `dart-lang/sdk#64917`. No destination needs writing if no matching crash occurs.
 - **C8:** Keep generated legacy localization delegates out of the app's active delegate list until Flutter's generator emits standalone delegates. Kind: deliberate gap. Destination: `doc comment: app/lib/app.dart _KanameAppState.build`.
+
+## Existing requirements unchanged
+
+These requirements are already in the main specs. This upgrade verifies them without changing their text or adding a delta.
+
+- CI uses mise for SDK pins and does not declare a second Flutter or Dart pin (`openspec/specs/continuous-integration/spec.md:19-24`).
+- All workspace packages share one Pub resolution and one root lockfile (`openspec/specs/workspace-layout/spec.md:9-14`).
+- Shared packages and tools stay pure Dart (`openspec/specs/workspace-layout/spec.md:46-59`).
+- The Kaname Ember package generates its tokens from `brand/tokens.json` (`openspec/specs/ember-ui/spec.md:9-22`).
+- CI builds all six app release targets and keeps iOS unsigned (`openspec/specs/continuous-integration/spec.md:53-66`).
 
 ## Diagrams (FULL)
 
