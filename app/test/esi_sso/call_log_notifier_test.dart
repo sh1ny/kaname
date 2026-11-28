@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/esi_sso/data/call_log_client.dart';
@@ -11,6 +10,7 @@ import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/server/logic/server_status.dart';
 import 'package:kaname_client/kaname_client.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 final _fixture = NotifierProvider<_Access, CallLogAccess?>(_Access.new);
 
@@ -80,7 +80,10 @@ void main() {
           container: container,
           child: MaterialApp(
             theme: EmberTheme.light(),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
             supportedLocales: AppLocalizations.supportedLocales,
             home: const Scaffold(body: CallLogPanel()),
           ),

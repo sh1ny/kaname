@@ -1,6 +1,6 @@
 # Toolchain for Kaname. Always use mise (`mise run <task>` or
 # `mise exec -- <cmd>`), never a Dart/Flutter from the inherited PATH.
-# Flutter 3.47.9 bundles Dart 3.13.7. Serverpod 4.1 needs
+# Flutter 3.50.1 bundles Dart 3.14.0. Serverpod 4.1 needs
 # Flutter >= 3.44.4 / Dart >= 3.12.2. Its CLI becomes a package-local
 # development dependency in M0, not a global mise tool.
 # OpenSpec 1.16.0 is Specwright's exact pin. Java 17 (Temurin) builds
@@ -11,7 +11,7 @@
 min_version = "2026.11.1"
 
 [tools]
-flutter = "3.47.9"
+flutter = "3.50.1"
 java = "temurin-17"
 node = "24"
 "npm:@fission-ai/openspec" = "1.16.0"

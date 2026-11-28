@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/server/data/server_address.dart';
@@ -9,6 +8,7 @@ import 'package:kaname_app/server/ui/server_keys.dart';
 import 'package:kaname_app/settings/ui/settings_keys.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
 import 'package:kaname_client/kaname_client.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/pump_shell.dart';
 import 'fake_server_health.dart';

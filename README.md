@@ -12,7 +12,7 @@ acceptance check is pending. See the [roadmap](openspec/roadmap.md).
 
 ## Development
 
-Use the Linux toolchain through mise. Development is WSL-first; a separate Windows clone builds and runs the Windows desktop app.
+Use mise to install Flutter 3.50.1, which bundles Dart 3.14.0. Development is WSL-first; a separate Windows clone builds and runs the Windows desktop app.
 
 ```sh
 mise install          # install the pinned Flutter, Dart, Node and OpenSpec

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
@@ -12,6 +11,7 @@ import 'package:kaname_app/static_data/logic/static_data_state.dart' as local;
 import 'package:kaname_client/kaname_client.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:kaname_static_data_bundle/kaname_static_data_bundle.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/pump_shell.dart';
 import 'support/bundle_fixture.dart';
@@ -127,7 +127,10 @@ Future<void> _show(
       ],
       child: MaterialApp(
         theme: EmberTheme.light(),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(body: SingleChildScrollView(child: child)),
       ),

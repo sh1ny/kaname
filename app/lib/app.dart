@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'l10n/generated/app_localizations.dart';
 import 'server/ui/server_indicator.dart';
@@ -47,6 +47,8 @@ class _KanameAppState extends ConsumerState<KanameApp> {
     super.dispose();
   }
 
+  /// Uses standalone Material delegates until Flutter's generator emits them.
+  /// See https://github.com/flutter/flutter/issues/191072.
   @override
   Widget build(BuildContext context) {
     final choice = ref.watch(themeChoiceProvider);
@@ -59,7 +61,10 @@ class _KanameAppState extends ConsumerState<KanameApp> {
         darkTheme: EmberTheme.dark(),
         themeMode: choice.themeMode,
         themeAnimationDuration: Duration.zero,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         supportedLocales: AppLocalizations.supportedLocales,
       ),
     );

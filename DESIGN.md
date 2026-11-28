@@ -393,7 +393,7 @@ A 352px Shelf panel at the right with a tabbed segmented header, stretch and clo
 ## Using Ember in another product
 
 - **Web:** link `tokens.css` and `components.css`, add `class="em"` to `<body>`, and set `data-theme="light"` on `<html>` for the light room (without it, the OS preference decides). Fonts load from `fonts/` relative to `tokens.css`.
-- **Flutter:** copy `flutter/` into `lib/theme/`, then `MaterialApp(theme: emberTheme(Brightness.light), darkTheme: emberTheme(Brightness.dark))`. Read Ember roles Material has no slot for with `Theme.of(context).extension<EmberColors>()!`. Bundle Geist and Literata as font assets (`.ttf` from the google/fonts repository, OFL); the `.woff2` files here are for the web only.
+- **Flutter:** add `material_ui: 1.11.1` to your app's dependencies, then copy `flutter/` into `lib/theme/`. See [Flutter setup](brand/README.md). Use `MaterialApp(theme: emberTheme(Brightness.light), darkTheme: emberTheme(Brightness.dark))`. Read Ember roles Material has no slot for with `Theme.of(context).extension<EmberColors>()!`. Bundle Geist and Literata as font assets (`.ttf` from the google/fonts repository, OFL); the `.woff2` files here are for the web only.
 - **Changing tokens:** edit `tokens.json`, then run `node brand/tools/build.mjs` to regenerate `tokens.css` and `flutter/ember_tokens.dart`. Keep BRAND.md's frontmatter in step.
 - **Making it yours:** a product may rename Ember, swap the accent (keeping fill, text, ink, soft and line variants that pass contrast in both rooms) or swap the serif. Keep the structure: one accent, tonal depth, two voices, one motion family. Write the product's own DESIGN.md that cites this file and records what it changed.
 

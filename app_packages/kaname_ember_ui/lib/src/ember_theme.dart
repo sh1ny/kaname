@@ -4,7 +4,7 @@
 /// has no slot for as an [EmberColors] extension.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'ember_controls.dart';
 import 'generated/ember_tokens.dart';
@@ -23,7 +23,7 @@ import 'generated/ember_tokens.dart';
 ///
 /// Buttons, icon buttons, chips, text fields and menu items take their shapes
 /// and states from the control themes (see `EmberControls`), not from the
-/// [ColorScheme]. The icon button is the case to know: in Flutter 3.47.9 its
+/// [ColorScheme]. In `material_ui` 1.11.1, icon button
 /// defaults read `primary` for a selected icon (and for its selected hover and
 /// press tints), `onSurfaceVariant` for the resting icon and every other tint,
 /// and `onSurface` at 38% for a disabled one. Ember wants Ink with the Hover

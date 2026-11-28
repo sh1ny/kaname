@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A centred empty state: a [title] and a [message] beneath it.
 class EmptyState extends StatelessWidget {

@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:kaname_app/shell/logic/slot_registry.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A stateful widget that counts taps, to prove a subtree stays mounted.
 class StateProbe extends StatefulWidget {

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
@@ -10,6 +9,7 @@ import 'package:kaname_grid_spike/data/grid_engine.dart';
 import 'package:kaname_grid_spike/data/grid_source.dart';
 import 'package:kaname_grid_spike/data/seed.dart';
 import 'package:kaname_grid_spike/logic/grid_notifier.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/fixture.dart';
 

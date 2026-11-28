@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/settings/data/theme_choice.dart';
 import 'package:kaname_app/settings/ui/settings_keys.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/fake_theme_store.dart';
 import '../support/pump_shell.dart';

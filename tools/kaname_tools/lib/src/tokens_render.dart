@@ -17,7 +17,7 @@ String renderTokens(TokenSet tokens) {
     )
     ..writeln('// edit the JSON and run `mise run tokens`.')
     ..writeln()
-    ..writeln("import 'package:flutter/material.dart';")
+    ..writeln("import 'package:material_ui/material_ui.dart';")
     ..writeln();
   _colours(buffer, tokens.colours);
   _shadows(buffer, tokens.shadows);

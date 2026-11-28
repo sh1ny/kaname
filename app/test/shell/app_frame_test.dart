@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/shell/logic/inspector_notifier.dart';
 import 'package:kaname_app/shell/ui/bottom_bar.dart';
@@ -13,6 +12,7 @@ import 'package:kaname_app/shell/ui/sidebar.dart';
 import 'package:kaname_app/shell/ui/status_bar.dart';
 import 'package:kaname_app/shell/ui/top_bar.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/pump_shell.dart';
 import '../support/state_probe.dart';

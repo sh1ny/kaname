@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/shell/ui/empty_state.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/pump_shell.dart';
 
@@ -18,8 +18,8 @@ void main() {
     for (final label in ['Home', 'Personal', 'Organisation', 'Settings']) {
       expect(find.text(label), findsWidgets, reason: label);
     }
-    expect(find.byTooltip('Open inspector'), findsOneWidget);
-    expect(find.byTooltip('Open sidebar'), findsOneWidget);
+    expect(_tooltipWithMessage('Open inspector'), findsOneWidget);
+    expect(_tooltipWithMessage('Open sidebar'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -37,7 +37,13 @@ void main() {
     expect(find.text('Kaname'), findsOneWidget);
     expect(find.widgetWithText(EmptyState, 'Home'), findsOneWidget);
     expect(find.text('Nothing here yet.'), findsOneWidget);
-    expect(find.byTooltip('Open inspector'), findsOneWidget);
+    expect(_tooltipWithMessage('Open inspector'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
+
+// flutter_test checks the SDK Tooltip type or a RawTooltip semantics label.
+// ShellIconButton hides its tooltip from semantics and uses material_ui.
+Finder _tooltipWithMessage(String message) => find.byWidgetPredicate(
+  (widget) => widget is Tooltip && widget.message == message,
+);

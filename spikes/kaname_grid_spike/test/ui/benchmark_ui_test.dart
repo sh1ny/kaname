@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +7,7 @@ import 'package:kaname_grid_spike/logic/benchmark_notifier.dart';
 import 'package:kaname_grid_spike/logic/grid_notifier.dart';
 import 'package:kaname_grid_spike/ui/grid_screen.dart';
 import 'package:kaname_grid_spike/ui/grid_view.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../logic/bench_fakes.dart';
 import 'ui_harness.dart';

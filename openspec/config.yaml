@@ -2,7 +2,7 @@ schema: specwright
 
 context: |
   Kaname (要, "linchpin") is an open-source EVE Online corp/alliance suite: one Flutter app for web, desktop and mobile, a Serverpod 4.1 backend, and a personal console for every pilot. Licence: AGPL-3.0; vendored tooling and fonts retain their own licences.
-  The toolchain is pinned in mise.toml (Flutter 3.47.9 / Dart 3.13.7, Node 24, OpenSpec 1.16.0). Always use mise run or mise exec; never inherited Windows tools. WSL Ubuntu on the Linux filesystem is primary development; a separate Windows clone only builds and runs the Windows desktop app and receives changes through GitHub.
+  The toolchain is pinned in mise.toml (Flutter 3.50.1 / Dart 3.14.0, Node 24, OpenSpec 1.16.0). Always use mise run or mise exec; never inherited Windows tools. WSL Ubuntu on the Linux filesystem is primary development; a separate Windows clone only builds and runs the Windows desktop app and receives changes through GitHub.
   Clean-room product development: never copy third-party product code, schemas or templates. Never commit research about other products; local-only files use .git/info/exclude, not .gitignore. Explicitly licensed tooling skills and the owner's Ember kit are separate authorized assets.
   Read AGENTS.md and matching Dart, Flutter and Serverpod skills before planning or implementing their work; include the rules and skill paths in implementer/reviewer packets. UI work follows DESIGN.md and brand/ with impeccable. Claude plans, OMP implements, OMP launches Claude for cross-model review. Every decision goes to the owner.
   Desktop EVE integration may only read log files and move or resize windows: no synthetic input, input broadcasting, memory reading, client screen capture or global keyboard hooks.
