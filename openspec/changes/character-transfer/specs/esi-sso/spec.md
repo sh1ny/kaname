@@ -284,13 +284,19 @@ Kaname SHALL require fresh CCP proof and the proofs for the connected operation 
 
 ### Requirement: Delayed proof cannot reverse a committed transfer
 
-Kaname SHALL order connected browser attempts by their start and refuse a proof that predates the latest transfer fence for that character. A refresh SHALL remain bound to the ownership generation it observed before the exchange. A refused old proof SHALL NOT update the owner, issue a session or remove new authority. An unrelated character's attempts SHALL NOT be invalidated.
+Kaname SHALL order browser attempts by start and sample that order under the character write lock before committing a transfer. On commit, the fence SHALL refuse proofs from attempts at or below the sample for that character only. A refused proof SHALL NOT change ownership, issue a session or remove new authority. A refresh SHALL remain bound to the ownership generation it observed before the exchange.
 
 #### Scenario: Two connected browser attempts complete out of order
 
-- **WHEN** a browser attempt for the former owner starts before another attempt completes a transfer and then submits its still-valid proof
+- **WHEN** a browser attempt for the former owner starts at or before another attempt samples the character's transfer fence, and submits its still-valid proof after that transfer commits
 - **THEN** the former attempt cannot change the owner, detach the character again, sign into the old or new account, or remove the new owner's authority
 - **AND** a separate character's pending attempt can complete
+
+#### Scenario: A browser attempt starts after the transfer fence is sampled
+
+- **WHEN** an ordinary connected sign-in starts after the character's transfer fence is sampled but before the transfer commits
+- **THEN** the committed fence does not by itself refuse the later attempt
+- **AND** once the transfer commits, a fresh verified proof of a different owner can apply another transfer
 
 #### Scenario: An old refresh completes after transfer
 

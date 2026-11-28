@@ -33,6 +33,7 @@ See [proposal.md](proposal.md) for scope. Source citations describe the baseline
 - Reversal cost: Medium.
 - Important: yes (what a delayed authorization can change).
 - Chosen by: user. "Kaname's own attempt order and fence."
+- Pre-ship correction: Ormy, under the owner's delegated design authority (item 117), approved aligning the scenario with this sample. An attempt registered after the sample but before commit is above the fence. This confirms the owner's D1; it does not change the implementation.
 
 ### D2: Require the ownership generation for own receipts
 
