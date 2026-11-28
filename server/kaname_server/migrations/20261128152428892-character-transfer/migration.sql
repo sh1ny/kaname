@@ -24,9 +24,9 @@ ALTER TABLE "member_account" ALTER COLUMN "mainIdentityId" DROP NOT NULL;
 -- MIGRATION VERSION FOR kaname
 --
 INSERT INTO "serverpod_migrations" ("module", "version", "timestamp")
-    VALUES ('kaname', '20261127224858036-character-transfer', now())
+    VALUES ('kaname', '20261128152428892-character-transfer', now())
     ON CONFLICT ("module")
-    DO UPDATE SET "version" = '20261127224858036-character-transfer', "timestamp" = now();
+    DO UPDATE SET "version" = '20261128152428892-character-transfer', "timestamp" = now();
 
 --
 -- MIGRATION VERSION FOR serverpod

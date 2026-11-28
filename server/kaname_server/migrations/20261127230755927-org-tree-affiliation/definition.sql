@@ -1,6 +1,21 @@
 BEGIN;
 
 --
+-- Class CharacterAffiliationRow as table character_affiliation
+--
+CREATE TABLE "character_affiliation" (
+    "id" bigserial PRIMARY KEY,
+    "identityId" bigint NOT NULL,
+    "corporationId" bigint NOT NULL,
+    "allianceId" bigint,
+    "observedAt" timestamp without time zone NOT NULL,
+    "lookupOrder" bigint NOT NULL
+);
+
+-- Indexes
+CREATE UNIQUE INDEX "character_affiliation_identity_idx" ON "character_affiliation" USING btree ("identityId");
+
+--
 -- Class EsiCallLogRow as table esi_call_log_entry
 --
 CREATE TABLE "esi_call_log_entry" (
@@ -14,8 +29,7 @@ CREATE TABLE "esi_call_log_entry" (
     "bucket" text,
     "memberId" bigint,
     "characterId" bigint,
-    "accountExcluded" boolean,
-    "ownershipGeneration" bigint NOT NULL DEFAULT 0
+    "accountExcluded" boolean
 );
 
 -- Indexes
@@ -51,8 +65,7 @@ CREATE TABLE "esi_holder_assignment" (
     "grantFingerprint" text,
     "requestedScopes" json,
     "takeClosures" bigint,
-    "lastTakeClosureAt" timestamp without time zone,
-    "takeOwnershipGeneration" bigint NOT NULL DEFAULT 0
+    "lastTakeClosureAt" timestamp without time zone
 );
 
 -- Indexes
@@ -68,11 +81,7 @@ CREATE TABLE "esi_identity" (
     "characterName" text NOT NULL,
     "blocked" boolean NOT NULL,
     "accountId" bigint,
-    "wasDetached" boolean NOT NULL DEFAULT false,
-    "ownershipGeneration" bigint NOT NULL DEFAULT 0,
-    "awaitingSignIn" boolean NOT NULL DEFAULT false,
-    "transferRuntime" text,
-    "transferAttempt" bigint
+    "wasDetached" boolean NOT NULL DEFAULT false
 );
 
 -- Indexes
@@ -133,7 +142,7 @@ CREATE UNIQUE INDEX "esi_token_vault__characterId__unique_idx" ON "esi_token_vau
 --
 CREATE TABLE "member_account" (
     "id" bigserial PRIMARY KEY,
-    "mainIdentityId" bigint
+    "mainIdentityId" bigint NOT NULL
 );
 
 --
@@ -786,6 +795,16 @@ CREATE INDEX "serverpod_session_log_touched_idx" ON "serverpod_session_log" USIN
 CREATE INDEX "serverpod_session_log_isopen_idx" ON "serverpod_session_log" USING btree ("isOpen");
 
 --
+-- Foreign relations for "character_affiliation" table
+--
+ALTER TABLE ONLY "character_affiliation"
+    ADD CONSTRAINT "character_affiliation_fk_0"
+    FOREIGN KEY("identityId")
+    REFERENCES "esi_identity"("id")
+    ON DELETE CASCADE
+    ON UPDATE NO ACTION;
+
+--
 -- Foreign relations for "esi_identity" table
 --
 ALTER TABLE ONLY "esi_identity"
@@ -866,9 +885,9 @@ ALTER TABLE ONLY "serverpod_query_log"
 -- MIGRATION VERSION FOR kaname
 --
 INSERT INTO "serverpod_migrations" ("module", "version", "timestamp")
-    VALUES ('kaname', '20261127224858036-character-transfer', now())
+    VALUES ('kaname', '20261127230755927-org-tree-affiliation', now())
     ON CONFLICT ("module")
-    DO UPDATE SET "version" = '20261127224858036-character-transfer', "timestamp" = now();
+    DO UPDATE SET "version" = '20261127230755927-org-tree-affiliation', "timestamp" = now();
 
 --
 -- MIGRATION VERSION FOR serverpod
