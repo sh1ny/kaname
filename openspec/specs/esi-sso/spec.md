@@ -31,7 +31,7 @@ The server SHALL use a confidential authorization code exchange and keep its cli
 
 ### Requirement: Connected sign-in verifies the consenting browser
 
-The server SHALL bind a connected authorization to the browser that approved it and to its initiating app. A consenting browser that is separate from the app SHALL receive a single-use completion code that the user must provide to that app. The server SHALL NOT commit identity, session or vault changes until it verifies both proofs.
+The server SHALL bind connected authorization to the approving browser and initiating app. A separate browser SHALL give the user a single-use completion code for that app. The server SHALL verify both proofs before identity, session or vault changes. A valid completion SHALL consume the proof once and keep its existing browser-attempt slot until the handler settles, even if the proof expires during completion.
 
 #### Scenario: Web and native connected completion
 
@@ -45,8 +45,14 @@ The server SHALL bind a connected authorization to the browser that approved it 
 
 #### Scenario: One client cannot fill the global attempt capacity
 
-- **WHEN** one client reaches its limit for live connected sign-in attempts and tries again
-- **THEN** it receives a fixed busy result while a second client can still start a sign-in
+- **WHEN** one client reaches its limit for live or completing connected attempts and tries again
+- **THEN** it receives a fixed busy result while a second client can still start a sign-in if a global slot is free
+
+#### Scenario: Held completions retain their attempt slots
+
+- **WHEN** valid completions are held at the existing attempt limit and those attempts pass their expiry
+- **THEN** another begin at that limit gets busy, and replaying a consumed proof starts no second write
+- **AND** as soon as a completion settles, its slot can admit a new attempt
 
 ### Requirement: Accept only validated CCP character identity
 
@@ -74,8 +80,9 @@ Both modes SHALL accept only a correctly signed CCP access JWT verified against 
 
 #### Scenario: Owner conflict proof expires before the identity can be blocked
 
-- **WHEN** a verified owner conflict from sign-in, linking, scope authorization or refresh expires before the server can finish the block transaction
-- **THEN** the attempt is refused, but that proof does not block the identity or revoke its connected sessions
+- **WHEN** a verified owner conflict from sign-in, linking, scope authorization or refresh expires after transfer work starts but before admission to commit
+- **THEN** the owner, membership, main, connected sessions, opt-ins and holder assignment remain unchanged, and a browser proof also leaves the vault unchanged
+- **AND** a definitively rejected refresh grant still follows the existing vault retirement rules; the refresh never accepts its replacement bearer
 
 #### Scenario: CCP rotates its signing key
 
@@ -84,14 +91,14 @@ Both modes SHALL accept only a correctly signed CCP access JWT verified against 
 
 #### Scenario: Known character presents another owner
 
-- **WHEN** a validated token identifies a stored character with a different owner hash during sign-in or account linking
-- **THEN** the authorization cannot claim the existing user, change membership, activate the vault holder or expose private call history
+- **WHEN** a fresh verified authorization for a known character proves a different owner hash and the transfer commits
+- **THEN** the authorization cannot claim the previous account, reuse its grant, clear a device assignment or expose its private call history
 
 #### Scenario: Definitive refresh verification rejection
 
 - **WHEN** CCP returns a refreshed grant that definitively fails verification for the current authorization
-- **THEN** the old authorization cannot supply a bearer or refresh again and requires re-login, even if the server cannot commit an identity block
-- **AND** a signed owner conflict blocks the mismatched identity only if the proof is still fresh at commit admission and the block transaction commits
+- **THEN** the old authorization cannot supply a bearer or refresh again and requires re-login, even if the server cannot commit a transfer
+- **AND** an unverifiable grant is not proof of another owner and cannot transfer the character
 
 ### Requirement: Configured scope policy fails closed
 
@@ -139,21 +146,38 @@ The connected and desktop solo modes SHALL allow a signed-in viewer to request t
 
 ### Requirement: Handoff parks the source before activating the destination
 
-Kaname SHALL identify the active holder and require an explicit handoff for a character moving between the server and a desktop device. Only the matching destination SHALL activate after confirmed source parking and fresh CCP authorization of the same character and owner. Handoff SHALL NOT transfer CCP credentials or allow ordinary sign-in to bypass a known holder assignment.
+Kaname SHALL require explicit handoff and confirmed source parking before the destination can activate. Take SHALL require fresh CCP authorization for the same character and ownership generation. After transfer, ordinary Return of a completed reservation can record parking without proving the former owner still owns the character. To activate server ESI, the current owner SHALL separately authorize a fresh grant. Handoff SHALL NOT transfer CCP credentials or bypass a known assignment.
 
 #### Scenario: Take a server-held character solo
 
-- **WHEN** the signed-in character takes the token holder from the server to a desktop device and completes native PKCE on that character
+- **WHEN** the signed-in character takes the token holder from the server to a desktop device and completes native PKCE for that character and owner
 - **THEN** the server stops dispatching and parks its credential before the device can dispatch; later connected requests do not use a server bearer for that character
+
+#### Scenario: Fresh native activation confirms the saved Take
+
+- **WHEN** the original desktop gets fresh native CCP authorization for a completed Take
+- **THEN** it activates the grant only after the originating server confirms the exact proof, assignment and current ownership generation under a live session for that character
+- **AND** the check does not change the assignment or send a CCP token
+
+#### Scenario: The origin cannot confirm fresh native activation
+
+- **WHEN** the desktop cannot get confirmation of a saved Take, including when the server is offline or does not support the check
+- **THEN** it cannot activate or replace the native grant, and it keeps the saved evidence for ordinary Return
+- **AND** standalone native authorization and existing native refresh do not require this check
+
+#### Scenario: Cancel or session loss wins before native activation
+
+- **WHEN** the user cancels or loses the captured connected session before the native vault write starts, even if the server already admitted or answered confirmation
+- **THEN** a late success cannot activate or replace a native grant, and the original proof and generation remain available for ordinary Return
 
 #### Scenario: Return a device-held character to the server
 
-- **WHEN** the selected desktop device parks its credential and the same character completes confidential sign-in to take the holder back
+- **WHEN** the selected desktop device parks its credential and completes ordinary Return with the matching proof and generation, and the current owner completes fresh confidential scoped authorization for the same character
 - **THEN** only the server can dispatch once activated and the device cannot continue as a solo holder
 
 #### Scenario: Mismatch, replay or competing destination
 
-- **WHEN** a stale handoff, another device, a different character or a different owner attempts activation
+- **WHEN** a stale handoff, another device, a different character or an owner outside the required context attempts activation
 - **THEN** that attempt cannot activate and cannot consume another destination's authorization
 
 #### Scenario: Interruption at handoff
@@ -164,7 +188,7 @@ Kaname SHALL identify the active holder and require an explicit handoff for a ch
 #### Scenario: Original device cannot prove it parked
 
 - **WHEN** the server still has a device assignment and the original device or its durable release proof is lost
-- **THEN** no login or admin action can reclaim the holder in M2, and the connected app reports that the original device must park before the server can take over
+- **THEN** no login or admin action can reclaim the holder before M7, and the connected app reports that the original device must park before the server can take over
 
 #### Scenario: A standalone device joins the server
 
@@ -187,7 +211,7 @@ Kaname SHALL keep bearer and refresh tokens, session credentials, authorization 
 
 ### Requirement: The desktop restores local state after a definitively refused take
 
-When the source confirms it made no reservation for a new desktop take, the desktop SHALL restore the prior local character state and selection. After interruption it SHALL restore only if it saved the prior state and the source confirms that the exact intent was never accepted and can no longer be accepted. When the outcome is uncertain or the source may already have committed, it SHALL keep the pending take and its original proof. A refusal SHALL NOT authorize a desktop holder.
+The desktop SHALL restore prior state only after a definitive refusal. During recovery it SHALL also require saved prior state and proof that the exact intent was never accepted and can no longer be accepted. When the outcome is uncertain, including after an ownership change, it SHALL keep the pending Take and original proof. A refusal SHALL NOT authorize a desktop holder. A pre-transfer Take cannot reopen an old reservation for the new owner.
 
 #### Scenario: A definitive refusal restores the desktop state
 
@@ -204,7 +228,7 @@ When the source confirms it made no reservation for a new desktop take, the desk
 
 #### Scenario: Reconciliation and a delayed take cannot both win
 
-- **WHEN** reconciliation of an exact intent and a delayed take for that intent reach the source in either order
+- **WHEN** reconciliation of an exact intent and a delayed take for that intent reach the source in either order under an unchanged ownership generation
 - **THEN** if reconciliation confirms non-acceptance first, the delayed take cannot park or reserve the holder
 - **AND** if the take committed first, the source does not confirm non-acceptance and the original proof can resume parking or recover its matching reservation
 
@@ -212,7 +236,7 @@ When the source confirms it made no reservation for a new desktop take, the desk
 
 - **WHEN** the original outcome is unconfirmed, including after a lost or malformed reply, timeout, generic refusal, later authentication rejection, wrong source, or a source that cannot prove what happened to that intent
 - **THEN** the desktop keeps the pending take and original proof across restart, and does not activate a desktop grant
-- **AND** when it resumes that take it uses the same proof, so a reservation that already committed can still be recovered
+- **AND** any resume uses the same proof; only the ownership generation that began the Take can recover a committed reservation through replay
 
 #### Scenario: A pending recovery explains what a retry may not settle
 
@@ -223,7 +247,8 @@ When the source confirms it made no reservation for a new desktop take, the desk
 #### Scenario: A pre-upgrade take cannot fabricate prior state
 
 - **WHEN** the desktop opens a pre-upgrade journal without a saved prior state for a pending take
-- **THEN** it retains the original row and proof, can recover a matching reservation as before, and does not fabricate a previous character or selection
+- **THEN** it retains the original row and proof and does not fabricate a previous character or selection
+- **AND** under an unchanged ownership generation it can recover a matching reservation as before
 
 ### Requirement: An inconclusive viewer refresh preserves the last known holder
 
@@ -317,7 +342,7 @@ On a local Windows store under the installation lock, a process exit during an e
 
 ### Requirement: The source bounds closures of unused desktop take epochs
 
-Successive unused take epoch closures for one character SHALL be at least 60 seconds apart, measured at the holder row lock just before each guarded write. Lock wait does not count; time after the write before commit acknowledgement can count. The limit SHALL survive restart and SHALL NOT apply to prepare, an eligible start, or a reply from committed evidence. If the limit or another refusal prevents the source from establishing non-acceptance, it SHALL NOT confirm non-acceptance.
+Unused Take epochs SHALL close at most once per 60 seconds per character. Measure at the holder row lock just before writing; lock wait does not count, and time before commit acknowledgment may count. The limit SHALL survive restart. It SHALL NOT apply to prepare, an eligible start or a reply from committed evidence. Closure and proof of non-acceptance SHALL require the intent's ownership generation. Otherwise the source SHALL NOT confirm non-acceptance.
 
 #### Scenario: A new closure can commit at the cooldown boundary
 
@@ -335,24 +360,23 @@ Successive unused take epoch closures for one character SHALL be at least 60 sec
 
 - **WHEN** a closure waits for the holder row lock before making its guarded write
 - **THEN** the next closure cannot write until 60 seconds after the first operation obtained the lock, even if its request began earlier
-- **AND** the source can answer an exact replay from the first committed outcome without another write
 
 #### Scenario: A lost closure reply can be retried during the cooldown
 
-- **WHEN** a proven closure's reply is lost and the same intent retries while the committed epoch still proves its non-acceptance
+- **WHEN** a proven closure's reply is lost and the same intent retries while the committed epoch still proves its non-acceptance under the current ownership generation
 - **THEN** the source confirms the exact non-acceptance without another closure write
 
 #### Scenario: The cooldown does not block an eligible start
 
 - **WHEN** an eligible start arrives for the current epoch while further closure writes are limited
-- **THEN** the cooldown does not prevent the start from parking the source and reserving its holder under the existing rules
+- **THEN** the source does not prevent the start from parking the source and reserving its holder under the existing rules
 - **AND** a later reconcile does not close or cancel the accepted take
 
 #### Scenario: Only committed evidence confirms non-acceptance
 
 - **WHEN** a reconcile or start arrives for an epoch-bound take intent
-- **THEN** the source first answers from committed evidence for that intent, such as an accepted take or an epoch that is already closed, before it checks the cooldown or writes a closure
-- **AND** a cooldown or a guarded write that matches no row leaves the outcome unproven, so the source reports pending and does not confirm non-acceptance
+- **THEN** the source first answers from matching committed evidence for that intent and current ownership, before it checks the cooldown or writes a closure
+- **AND** a cooldown, ownership change or guarded write that matches no row leaves the outcome unproven, so the source reports pending and does not confirm non-acceptance
 - **AND** a database error also never confirms non-acceptance; the route answers it as unavailable, and the desktop keeps the take and its original proof
 
 ### Requirement: Connected authority follows the signing character
@@ -381,7 +405,7 @@ Connected admissions SHALL require a live signing session. Expired, revoked, blo
 
 #### Scenario: The database clock steps back before expiry is recorded
 
-- **WHEN** the clock crosses a session's expiry and steps back before any expiry deletion commits
+- **WHEN** the database clock crosses a session's expiry and steps back before any expiry deletion commits
 - **THEN** the next admission uses the current database time. It does not treat the unrecorded crossing as a terminal expiry
 
 #### Scenario: An expiry deletion does not commit
@@ -411,6 +435,107 @@ Connected admissions SHALL require a live signing session. Expired, revoked, blo
 
 #### Scenario: An admitted refresh observes a signed owner conflict after unlink
 
-- **WHEN** a refresh begun before unlink later returns verified claims for a different owner
-- **THEN** the server rejects the grant. It blocks the identity only if the proof is still fresh at commit admission and the block transaction commits
-- **AND** neither outcome restores former membership, changes the holder assignment or gives either owner the old account
+- **WHEN** a refresh begun before unlink later returns verified claims for a different owner, its pinned ownership and vault grant generations are still current, and the proof is fresh at transfer admission to commit
+- **THEN** the server rejects the grant and applies the transfer without restoring membership or changing the holder assignment
+
+#### Scenario: Scoped completion or a skills read refuses after transfer
+
+- **WHEN** scoped completion or a connected skills read returns a refusal that can follow a verified transfer
+- **THEN** the app checks the captured viewer and drops it and its private views only on confirmed revocation
+- **AND** a live or temporarily unavailable viewer check keeps the same session and mounted private views, even if it reports a different holder
+
+### Requirement: Verified transfer removes prior server ESI authorization
+
+Kaname SHALL require fresh CCP proof and the proofs for the connected operation that supplied it. In the same commit as the owner, membership and session changes, Kaname SHALL delete the character's server opt-ins and erase its server vault credentials and refresh lease. It SHALL retain a credential-free vault record if one exists and ensure former grants cannot match a later authorization. It SHALL NOT install a grant during transfer.
+
+#### Scenario: Transfer clears existing ESI authority
+
+- **WHEN** a verified transfer commits for a character with server opt-ins and a vault credential
+- **THEN** those opt-ins and the encrypted credential and lease are absent, the old grant cannot produce an access token, and the new session requires fresh scoped authorization and any applicable opt-in before server ESI
+
+#### Scenario: Failure rolls the transfer back
+
+- **WHEN** a transfer fails before commit after attempting to write the changed owner, membership or authorization
+- **THEN** no partial transfer commits, no new session is returned, and no replacement token from the failing proof becomes usable
+- **AND** a refresh whose returned grant was definitively rejected still follows the existing vault retirement rules
+
+#### Scenario: Transfer orders with an old opt-in or scoped grant write
+
+- **WHEN** a write from the prior signing session races with a transfer
+- **THEN** if the write commits first, transfer removes the saved opt-in or grant
+- **AND** if transfer commits first, the former session cannot save either, even if it passed an earlier check
+
+#### Scenario: A legacy blocked identity needs a new mismatching proof
+
+- **WHEN** the upgrade finds an identity that was already blocked for an owner conflict
+- **THEN** the upgrade does not transfer or unblock it, and a proof matching its stored owner cannot sign in
+- **AND** a fresh verified proof for a different owner can transfer it through the normal path
+
+### Requirement: Delayed proof cannot reverse a committed transfer
+
+Kaname SHALL order browser attempts by start and sample that order under the character write lock before committing a transfer. On commit, the fence SHALL refuse proofs from attempts at or below the sample for that character only. A refused proof SHALL NOT change ownership, issue a session or remove new authority. A refresh SHALL remain bound to the ownership generation it observed before the exchange.
+
+#### Scenario: Two connected browser attempts complete out of order
+
+- **WHEN** a browser attempt for the former owner starts at or before another attempt samples the character's transfer fence, and submits its still-valid proof after that transfer commits
+- **THEN** the former attempt cannot change the owner, detach the character again, sign into the old or new account, or remove the new owner's authority
+- **AND** a separate character's pending attempt can complete
+
+#### Scenario: A browser attempt starts after the transfer fence is sampled
+
+- **WHEN** an ordinary connected sign-in starts after the character's transfer fence is sampled but before the transfer commits
+- **THEN** the committed fence does not by itself refuse the later attempt
+- **AND** once the transfer commits, a fresh verified proof of a different owner can apply another transfer
+
+#### Scenario: An old refresh completes after transfer
+
+- **WHEN** a refresh from an old generation completes after a transfer, whether it reports the old or the new owner hash
+- **THEN** that refresh cannot change either owner's Kaname identity or publish or erase a grant for the new generation
+
+#### Scenario: A later CCP sign-in can verify another transfer
+
+- **WHEN** a new ordinary sign-in starts after a transfer and CCP freshly proves a different owner, including a previously observed hash
+- **THEN** Kaname can apply another transfer without reusing either earlier account or ownership generation
+
+### Requirement: Transfer preserves a known device holder
+
+Transfer SHALL NOT change the holder assignment, generation or proof. The server SHALL keep ESI blocked while a device assignment remains or a move to that device is unresolved. A Take SHALL authorize only the ownership generation that initiated it. A completed reservation can be returned only through ordinary Return with a live character session and the original device's proof that it parked. Kaname SHALL NOT offer verified reclaim of these assignments before M7.
+
+#### Scenario: A transferred character signs in while the original device holds it
+
+- **WHEN** the new owner signs in and a device assignment still exists
+- **THEN** sign-in succeeds without a server grant, and scoped authorization or a different device cannot take or reset that assignment
+
+#### Scenario: The original device completes ordinary Return after transfer
+
+- **WHEN** the original desktop saved its completed reservation before transfer, parks its credential, and uses the saved proof and generation with a live connected session for the character
+- **THEN** ordinary Return can release the assignment, and only a fresh scoped authorization may enable server ESI afterward
+- **AND** a blocked native grant after a verified owner mismatch does not stop the original device from parking and returning the saved assignment
+
+#### Scenario: The hash matches a previous ownership generation
+
+- **WHEN** a character has transferred away and back to the same CCP owner hash, and the desktop attempts fresh activation with the reservation saved before those transfers
+- **THEN** the server refuses confirmation even though the owner fingerprint and saved proof match
+- **AND** ordinary Return remains available with its original proof and assignment generation
+
+#### Scenario: An old Take is retried after transfer
+
+- **WHEN** a pre-transfer Take intent or reservation is replayed with a new owner's session
+- **THEN** it cannot park a newly installed server grant or authorize a device for the new owner
+- **AND** Kaname reports pending rather than non-acceptance where it cannot establish whether the old Take committed
+
+#### Scenario: The original device cannot complete ordinary Return
+
+- **WHEN** the original device or proof cannot complete Return for a remaining device assignment or unfinished transfer to the device
+- **THEN** Kaname leaves the assignment in place and server ESI remains blocked
+
+#### Scenario: Transfer wins before the final Take reservation write
+
+- **WHEN** a Take has entered parking, but transfer commits before the server can record the device reservation
+- **THEN** the former Take obtains no completed reservation or owner fingerprint; the holder remains unresolved, and ordinary Return cannot release it
+
+#### Scenario: The device reserve commits first but its reply is lost
+
+- **WHEN** the server commits the reservation but the reply is lost before the original desktop saves it, and that desktop reopens its `taking` journal after transfer
+- **THEN** transfer leaves the committed assignment intact and the desktop's Take replay stays pending without a new owner fingerprint
+- **AND** the desktop keeps its original proof and sends no release on Return. Server ESI stays blocked.
