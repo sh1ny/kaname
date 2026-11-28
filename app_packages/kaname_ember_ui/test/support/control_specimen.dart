@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Every styled control at rest, selected and disabled where it applies, laid
 /// out on a 720 by 640 logical-pixel page for the golden test.

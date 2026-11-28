@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/shell/logic/inspector_notifier.dart';
@@ -6,6 +5,7 @@ import 'package:kaname_app/shell/ui/nav_item.dart';
 import 'package:kaname_app/shell/ui/shell_icon_button.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/pump_shell.dart';
 

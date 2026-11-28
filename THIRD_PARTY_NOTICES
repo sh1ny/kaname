@@ -6,6 +6,8 @@ Kaname is licensed under the GNU Affero General Public License v3.0 only
 this repository and the Dart and Flutter packages the workspace depends on.
 Each component keeps its own licence.
 
+The workspace uses Flutter 3.50.1 and its bundled Dart 3.14.0 SDK.
+
 Bundled fonts
 -------------
 
@@ -304,9 +306,9 @@ super_string 1.0.3 hosted L66
 synchronized 3.6.1+1 hosted L67
 system_resources_2 2.2.2 hosted L68
 term_glyph 1.2.2 hosted L32
-test 1.31.1 hosted L18
-test_api 0.7.12 hosted L50
-test_core 0.6.18 hosted L50
+test 1.32.0 hosted L18
+test_api 0.7.14 hosted L50
+test_core 0.6.20 hosted L50
 two_dimensional_scrollables 0.5.6 hosted L22
 type_plus 2.1.1 hosted L23
 typed_data 1.4.0 hosted L6

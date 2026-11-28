@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kaname_app/static_data/logic/server_static_data_status_notifier.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/fake_browser_history.dart';
 import 'server_static_data_status_notifier_test.dart' as support;

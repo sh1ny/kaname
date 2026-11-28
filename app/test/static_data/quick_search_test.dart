@@ -2,7 +2,6 @@
 library;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +18,7 @@ import 'package:kaname_app/static_data/ui/quick_search_keys.dart';
 import 'package:kaname_app/static_data/ui/quick_search_panel.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:kaname_static_data_bundle/kaname_static_data_bundle.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../server/fake_server_health.dart';
 import '../support/fake_browser_history.dart';
@@ -182,7 +182,10 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: EmberTheme.dark(),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(body: QuickSearchPanel(state: SearchNotLoaded(key))),
         ),
@@ -441,7 +444,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: EmberTheme.dark(),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         supportedLocales: AppLocalizations.supportedLocales,
         home: MediaQuery(
           data: const MediaQueryData(
@@ -476,7 +482,10 @@ void main() {
     // notice, though it does not fit beside a row.
     Widget panelAt(int active) => MaterialApp(
       theme: EmberTheme.dark(),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
       supportedLocales: AppLocalizations.supportedLocales,
       home: MediaQuery(
         data: const MediaQueryData(
@@ -524,7 +533,10 @@ void main() {
     const room = Size(320, 240);
     Widget panel(QuickSearchState state) => MaterialApp(
       theme: EmberTheme.dark(),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
       supportedLocales: AppLocalizations.supportedLocales,
       home: MediaQuery(
         data: const MediaQueryData(size: room),

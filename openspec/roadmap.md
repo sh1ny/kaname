@@ -22,6 +22,7 @@ Status is derived: a change is done when archived on `main`; a milestone is done
 3. `org-tree-affiliation` - the install's declared tree (corporation, alliance or coalition) and a scheduled, tokenless affiliation refresh through the shared scheduler.
 4. `member-states` - admin rules from affiliation to member states and an account state derived from its characters; prerequisites `member-accounts`, `org-tree-affiliation`.
 5. `groups-and-capabilities` - module-declared capabilities, grants from states and groups, delegated group managers, one server-side capability check with an architecture test, and static-data admin as a capability; prerequisite `member-states`.
+6. `upgrade-flutter-3-50` - pin Flutter 3.50.1 and Dart 3.14.0, migrate Material imports, and verify the existing tests and release builds on the new SDK.
 
 Smart groups stay in M6 and in-game roles from role tokens in M5. Organisation sharing and consent stay in M4.
 

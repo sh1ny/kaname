@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The rendered height of the Material that paints [control].
 Size _size(WidgetTester tester, Finder control) => tester.getSize(

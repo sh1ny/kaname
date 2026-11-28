@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/shell/logic/slot_registry.dart';
+import 'package:material_ui/material_ui.dart';
 
 ModuleSlot _slot(String id, String path) => ModuleSlot(
   id: id,

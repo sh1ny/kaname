@@ -1,6 +1,5 @@
 import 'dart:ui' show Tristate;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -21,6 +20,7 @@ import 'package:kaname_app/static_data/data/bundle_store.dart';
 import 'package:kaname_app/static_data/logic/admin_session_notifier.dart';
 import 'package:kaname_app/static_data/logic/server_static_data_status_notifier.dart';
 import 'package:kaname_app/static_data/logic/static_data_notifier.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../server/fake_server_health.dart';
 import '../static_data/support/bundle_fixture.dart';

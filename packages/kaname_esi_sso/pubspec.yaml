@@ -14,4 +14,4 @@ dependencies:
   kaname_esi: any
 
 dev_dependencies:
-  test: ^1.26.0
+  test: 1.32.0

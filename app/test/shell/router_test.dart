@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/settings/ui/settings_screen.dart';
 import 'package:kaname_app/shell/logic/router.dart';
@@ -7,6 +6,7 @@ import 'package:kaname_app/shell/ui/nav_item.dart';
 import 'package:kaname_app/shell/ui/not_found_screen.dart';
 import 'package:kaname_app/shell/ui/rail.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/pump_shell.dart';
 

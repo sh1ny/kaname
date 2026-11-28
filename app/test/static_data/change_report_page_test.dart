@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
@@ -11,6 +10,7 @@ import 'package:kaname_app/shell/logic/router.dart';
 import 'package:kaname_app/static_data/data/report_client.dart';
 import 'package:kaname_client/kaname_client.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../server/fake_server_health.dart';
 import '../support/fake_browser_history.dart';
@@ -81,7 +81,10 @@ Future<void> _pump(
       overrides: [changeReportClientProvider.overrideWithValue(client)],
       child: MaterialApp(
         theme: EmberTheme.light(),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         supportedLocales: AppLocalizations.supportedLocales,
         home: const Scaffold(body: ChangeReportPage()),
       ),
