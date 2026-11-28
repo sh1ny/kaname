@@ -25,6 +25,7 @@ import 'package:kaname_server/src/network/trusted_proxies.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
+import '../esi_call_log_test.dart' show seed;
 import '../support/in_process_pod.dart';
 import '../support/observe_postgres_lock.dart';
 import '../support/observed_database_session.dart';
@@ -3819,6 +3820,53 @@ void main() {
       );
     },
   );
+
+  test('a sealed aggregate survives transfer, relink and restart', () async {
+    final (main, alt) = await mainAndSkillsAlt();
+    persistReceipts = true;
+    expect((await post('skills', {}, bearer: alt)).statusCode, 200);
+    await scheduler.drainCallLog();
+    final recordedAt = clock;
+    final route = receipts.single.route.operationId;
+    final viewer = EsiCallLogViewer(
+      member: receipts.single.member!,
+      admin: true,
+    );
+    final window = DateTime.utc(clock.year, clock.month, clock.day + 1);
+    clock = window.add(const Duration(minutes: 1));
+    final store = EsiCallLogStore(now: () => clock);
+    final published = await pod.pod.withSession((s) async {
+      for (var id = 1000; id < 1004; id++) {
+        await seed(
+          s,
+          recordedAt,
+          route: route,
+          owner: id,
+          character: id + 1000,
+        );
+      }
+      return store.routeCountsWithWindow(s, viewer);
+    }, enableLogging: false);
+    expect(published.window, window);
+    expect(published.rows, [(operation: route, total: 5, errors: 0)]);
+
+    // The contributing account acquires its first exclusion after the seal,
+    // even though the database clock has stepped back before the cutoff.
+    clock = recordedAt;
+    owner = _newOwner;
+    await signIn();
+    expect((await linkAlt(main, 410)).statusCode, 200);
+
+    final restarted = await pod.restart();
+    addTearDown(restarted.shutdown);
+    final coldStore = EsiCallLogStore(now: () => clock);
+    final after = await restarted.pod.withSession(
+      (s) => coldStore.routeCountsWithWindow(s, viewer),
+      enableLogging: false,
+    );
+    expect(after.window, published.window);
+    expect(after.rows, published.rows);
+  });
 
   test('after relink only current-generation rows are visible on the former account', () async {
     final (main, alt) = await mainAndSkillsAlt();
