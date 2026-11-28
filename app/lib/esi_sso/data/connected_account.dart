@@ -193,6 +193,8 @@ final class ConnectedSession implements HolderRemote {
       (403, final Map<String, Object?> body)
           when body.length == 1 && body['status'] == 'notAuthorized' =>
         const DeviceTakeRefused(),
+      (202, {'status': 'pending'} && Map(length: 1)) =>
+        const DeviceTakePending(),
       _ => DeviceTakeIncomplete(
         reply.code == 200 ? AccountNotice.unavailable : _notice(reply),
       ),

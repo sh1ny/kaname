@@ -186,6 +186,10 @@ final class SsoHandoff {
       if (_gate.isMutating(character)) return SsoHandoffStatus.pending;
       final identity = await _live(session, viewer);
       if (identity == null) return SsoHandoffStatus.blocked;
+      final ownership = identity.ownershipGeneration;
+      // Without an epoch, a post-transfer request cannot prove that it is
+      // new or report a prior outcome. It must not change the assignment.
+      if (intent == null && ownership != 0) return SsoHandoffStatus.pending;
       final assigned = await ServerSsoGrants.assignment(session, character);
       if (assigned == null) {
         return intent == null
@@ -193,8 +197,6 @@ final class SsoHandoff {
             : SsoHandoffStatus.pending;
       }
       var row = assigned;
-      final ownership = identity.ownershipGeneration;
-      if (intent == null && ownership != 0) return SsoHandoffStatus.blocked;
       final digest = ssoDigest(proof);
       if (intent != null) {
         final epoch = _takeEpoch(row, ownership);

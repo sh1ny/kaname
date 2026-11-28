@@ -1130,9 +1130,7 @@ END
 
   test('A pre-upgrade take cannot fabricate prior state', () async {
     final device = await _TakeDevice.open();
-    final server = _TakeServer()
-      ..epoch = '3'
-      ..reply = _refusedTake;
+    final server = _TakeServer()..epoch = '3';
     final session = await server.signIn();
     final pending = _character(
       123,
@@ -1143,6 +1141,19 @@ END
     device.store.save(pending);
     device.store.setSetting('selected-character', '123');
     await device.reopenV1();
+    final proof = await device.store.proof(pending);
+    server.memberId = 'new-owner';
+    final current = await server.signIn();
+    server.reply = () => http.Response('{"status":"pending"}', 202);
+    expect(
+      await device.account.returnTo(current),
+      AccountNotice.takeUnconfirmed,
+    );
+    expect(device.store.character(123), pending);
+    expect(await device.store.proof(pending), proof);
+    expect(server.releaseRequests, isEmpty);
+
+    server.reply = _refusedTake;
     expect(await device.account.returnTo(session), AccountNotice.blocked);
     expect(device.store.character(123) == pending, isTrue);
     expect(await device.store.proof(pending) != null, isTrue);
@@ -1154,7 +1165,7 @@ END
     expect(device.account.ownsReservationFor(session.origin, '123'), isTrue);
     expect(server.sameProof, isTrue);
     expect(server.reconciles, 0);
-    expect(server.legacyTakes, 2);
+    expect(server.legacyTakes, 3);
   });
 
   test('A failed preparation leaves no journal or proof', () async {

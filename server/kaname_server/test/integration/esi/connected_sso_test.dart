@@ -3384,10 +3384,10 @@ void main() {
         expect(jsonDecode(retry.body), {'status': 'pending'});
         expect((await holderRow()).toJson(), before.toJson());
         if (reservation == null) {
-          expect(
-            (await post('take', {'proof': proof}, bearer: current)).statusCode,
-            403,
-          );
+          final legacy = await post('take', {'proof': proof}, bearer: current);
+          expect(legacy.statusCode, 202);
+          expect(jsonDecode(legacy.body), {'status': 'pending'});
+          expect((await holderRow()).toJson(), before.toJson());
           expect(
             (await post('opt-in', {
               'enabled': true,
@@ -3548,10 +3548,9 @@ void main() {
           expect(reply.statusCode, 202);
           expect(jsonDecode(reply.body), {'status': 'pending'});
         }
-        expect(
-          (await post('take', {'proof': proof}, bearer: current)).statusCode,
-          403,
-        );
+        final legacy = await post('take', {'proof': proof}, bearer: current);
+        expect(legacy.statusCode, 202);
+        expect(jsonDecode(legacy.body), {'status': 'pending'});
         expect(await authoritySnapshot(), before);
         if (reauthorize) {
           expect((await post('skills', {}, bearer: current)).statusCode, 200);
@@ -3760,6 +3759,9 @@ void main() {
     () async {
       final (main, alt) = await mainAndSkillsAlt();
       persistReceipts = true;
+      final oldAccount = (await rows(
+        'SELECT "accountId" FROM esi_identity WHERE "characterId" = 410',
+      )).single.single;
       final entered = Completer<void>();
       final settle = Completer<void>();
       beforeSkillsWire = () async {
@@ -3784,9 +3786,10 @@ void main() {
       await scheduler.drainCallLog();
       expect(await ownCharacters(main), isEmpty);
       final history = await rows(
-        'SELECT "ownershipGeneration" FROM esi_call_log_entry',
+        'SELECT "memberId", "characterId", "accountExcluded", '
+        '"ownershipGeneration" FROM esi_call_log_entry',
       );
-      expect(history.single.single, 0);
+      expect(history.single.toList(), [oldAccount, 410, false, 0]);
     },
     timeout: const Timeout(Duration(minutes: 3)),
   );
