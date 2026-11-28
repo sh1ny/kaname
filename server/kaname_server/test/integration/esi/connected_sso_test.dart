@@ -3487,6 +3487,30 @@ void main() {
     },
   );
 
+  test('a returned Take cannot confirm under the same owner', () async {
+    final bearer = (await signIn())['session'] as String;
+    await authorize(bearer);
+    final proof = newOAuthProof();
+    final taken = await intent('start', bearer, await prepare(bearer), proof);
+    expect(taken.statusCode, 200);
+    final reservation = jsonDecode(taken.body) as Map<String, Object?>;
+    final release = {'proof': proof, 'generation': reservation['generation']};
+    final confirmation = {
+      ...release,
+      'action': 'confirm',
+      'ownerFingerprint': reservation['ownerFingerprint'],
+    };
+    expect(
+      (await post('take-intent', confirmation, bearer: bearer)).statusCode,
+      200,
+    );
+    expect((await post('release', release, bearer: bearer)).statusCode, 200);
+    expect(
+      (await post('take-intent', confirmation, bearer: bearer)).statusCode,
+      403,
+    );
+  });
+
   test('transfer before final Take leaves no returnable reservation', () async {
     final old = (await signIn())['session'] as String;
     await authorize(old);
