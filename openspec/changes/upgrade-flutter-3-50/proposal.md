@@ -9,6 +9,7 @@ This is the next toolchain change in M3 (Identity and access). It keeps the chec
 ## What Changes
 
 - Set the shared mise pin to Flutter 3.50.1, which bundles Dart 3.14.0. Regenerate the platform checksums and update the active documentation and OpenSpec context. CI and the server image already consume the mise pin; neither gets a second SDK pin.
+- Update the Android Gradle Plugin from 9.1.0 to Flutter 3.50.1's required minimum, 9.1.1. Keep the Gradle 9.3.1 wrapper and JDK 17. Flutter warns that the wrapper will need a future upgrade but still supports it.
 - Resolve `test` 1.32.0 for the existing test consumers. Keep `test` 1.33.0 out because it requires `test_api` 0.7.15. Do not add `build_runner`: Kaname does not use it, and the pinned Serverpod CLI requires `analyzer` below 14.0.0.
 - Use `material_ui` 1.11.1 directly in Flutter workspace members that import Material. Align the vendored Ember kit with [its upstream Material migration](https://github.com/sh1ny/ember-brand-kit/pull/1). Update both token generators and regenerate their respective outputs. Leave the token values, CSS and widget expectations unchanged.
 - Register the app's generated string delegate alongside the standalone Material delegates, including in the widget tests that construct the same app. Apply Flutter's documented, generated-file-only workaround for [Flutter #191072](https://github.com/flutter/flutter/issues/191072) only if the pinned generator's unused legacy delegates trigger deprecation diagnostics.
@@ -39,8 +40,11 @@ The app, Ember UI package and grid spike already resolve `material_ui` transitiv
 | [`test_api` 0.7.14](https://pub.dev/packages/test_api/versions/0.7.14) | 2026-09-02 | Pinned by `flutter_test` |
 | [`test_core` 0.6.20](https://pub.dev/packages/test_core/versions/0.6.20) | 2026-09-02 | Pinned by `test` |
 | [`matcher` 0.12.20](https://pub.dev/packages/matcher/versions/0.12.20) | 2026-04-27 | Pinned by `flutter_test` |
+| [Android Gradle Plugin 9.1.1](https://developer.android.com/build/releases/agp-9-1-0-release-notes) | 2026-04-13 (Google Maven artifact timestamp) | Flutter 3.50.1's minimum for Android builds |
 
 No applicable advisory surfaced in the Flutter and Dart GitHub advisory lists, the pub.dev advisory feeds or the OSV Pub queries for these candidates. The Dart [TLS](https://github.com/dart-lang/sdk/security/advisories/GHSA-frr6-h895-5pxp) and [archive extraction](https://github.com/dart-lang/sdk/security/advisories/GHSA-q739-79rh-vmvp) advisories exclude these SDK versions. Check the actual resolution before accepting it. Record release dates and advisory results for every changed hosted version in the proposal. The owner's npm release-age hold does not apply to Flutter or pub packages.
+
+The GitHub Advisory Database and OSV returned no result for Maven coordinate `com.android.tools.build:gradle` at 9.1.1. Android's compatibility table confirms Gradle 9.3.1 and JDK 17.
 
 ### Branch gate
 

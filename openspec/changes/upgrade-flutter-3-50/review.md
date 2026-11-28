@@ -2,10 +2,10 @@
 
 ## Metadata
 
-- **Round:** 3
-- **Prior round:** Approved S1–S4 and D1–D2.
-- **Reviewer:** cross-model CLI (Codex)
-- **Reviewed:** `.openspec.yaml`, `proposal.md`, `design.md`, prior `review.md`, `tasks.md`, the Specwright schema and review template, the cited main specs and tracked source, and ADRs 0001, 0002, 0003 and 0010. Compared the clarification against the committed design and tasks. This review used repository reads only. Build and test results were outside its scope.
+- **Round:** 4
+- **Prior round:** Approved the five baseline requirements and their existing verification after rounds 1 and 2 approved S1–S4 and D1–D2.
+- **Reviewer:** cross-model CLI (Codex CLI)
+- **Reviewed:** `.openspec.yaml`, `proposal.md`, `design.md`, `review.md`, `tasks.md`, the Specwright schema and template, cited tracked sources and evidence, ADRs 0001, 0002, 0003 and 0010, and the worktree diff against `6209a04614`. Used repository reads and the supplied upstream compatibility facts.
 
 ## Findings
 
@@ -15,7 +15,7 @@ None.
 
 ### Moderate
 
-None.
+1. **The localization context describes the pre-upgrade wiring as current.** The cited range stops before the active delegate list. The app now registers `AppLocalizations.delegate` and spreads the standalone `GlobalMaterialLocalizations.delegates`, while the generated legacy list remains in the source. This obscures whether S4 and C8 have already been applied and could send a maintainer to the generated list to change active localization behavior. [Design context](openspec/changes/upgrade-flutter-3-50/design.md#L28) · [Active delegate registration](app/lib/app.dart#L64) · [Generated legacy list](app/lib/l10n/generated/app_localizations.dart#L86)
 
 ### Suggestions
 
@@ -23,27 +23,17 @@ None.
 
 ## Verdict
 
-Each rule under `Existing requirements unchanged` already appears in its cited main-spec range. The owner approved treating all five as baseline requirements and retaining their verification. A spec delta would duplicate those rules, so `skip_specs: true` remains appropriate.
+AGP 9.1.1 meets Flutter 3.50.1's hard minimum and addresses the dependency-validation failure reported on `6209a04614`. The existing Gradle 9.3.1 wrapper meets Flutter's hard minimum and Google's compatibility requirement for AGP 9.1.1 with JDK 17. Flutter's Gradle 9.5.0 threshold is a warning. The proposal records the Google Maven artifact date and the advisory checks for the exact Maven coordinate and version. The existing Android release job keeps dependency validation enabled. A pass on the patched PR head is still required to confirm the fix through release compilation.
 
-| Baseline rule | Main-spec location | Verification retained |
-|---|---|---|
-| CI takes SDK pins from mise and declares no separate Flutter or Dart pin. | `continuous-integration/spec.md:19-24` | Task 1.1 verifies the sole pin, platform lock entries and SDK version under mise. |
-| One Pub resolution produces one root lockfile for the workspace. | `workspace-layout/spec.md:9-14` | Task 1.2 requires a targeted workspace solve and an enforced-lockfile resolve. |
-| Shared packages and tools stay pure Dart. | `workspace-layout/spec.md:46-59` | Task 1.3 retains `mise run purity` and confines tooling-only Flutter references to generator text and rejection fixtures. |
-| Kaname's Ember tokens are generated from `brand/tokens.json`. | `ember-ui/spec.md:9-22` | Task 1.3 retains regeneration, `tokens:check`, and comparison of token values and CSS. |
-| CI builds all six release targets and leaves iOS unsigned. | `continuous-integration/spec.md:53-66` | PR follow-up explicitly verifies all six release targets with iOS unsigned. |
+S1–S4 and D1–D2 still hold. The existing verification covers the single mise SDK pin, the single workspace resolution and root lockfile, pure-Dart package boundaries, Ember token generation, and all six release targets with unsigned iOS. The Android patch fits the existing release verification, so the unchanged tasks and `skip_specs: true` remain appropriate.
 
-C6 has a source comment at the `dart` declaration in `brand/tools/build.mjs` that identifies the standalone generator's ownership and the separate Kaname generator. C8 has a comment on `_KanameAppState.build` that records when the standalone delegate setup can be retired and cites Flutter #191072. C7 has a destination only if a matching Dart #64917 AOT crash implicates an editable first-party function. In that case, the function's comment records the issue and removal condition, and PR follow-up requires verifying the same release target and filing the removal issue. A matching crash with no authorized first-party fix goes to the owner.
-
-The clarification changes how the five baseline requirements are recorded and makes unsigned iOS verification explicit in the task. The diff changes no design decision, product behavior, or verification gate. The existing localization assertions, Ember goldens, drift checks, and release verification remain in the plan.
-
-VERDICT: APPROVE
+VERDICT: APPROVE_WITH_CHANGES
 
 ## Required Changes
 
-None.
+1. In `design.md`, identify `AppLocalizations.localizationsDelegates` as the pre-upgrade wiring. Cite `app/lib/app.dart:64-68` for the current standalone registration and keep the generated legacy list documented separately. Preserve S4, C8, and the conditional generated-file diagnostic workaround.
 
-CHANGES_APPLIED: n/a
+CHANGES_APPLIED: yes
 
 ## Rebuttals
 
