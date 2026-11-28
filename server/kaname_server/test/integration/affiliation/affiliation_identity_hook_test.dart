@@ -108,16 +108,43 @@ void main() {
       final sessions = ServerSso.of(pod)!.sessions;
       await _holdEnqueueBudget(
         () => pod.withSession((s) async {
-          final auth = (await sessions.signIn(s, main, expiry))!;
-          expect(await sessions.signIn(s, main, expiry), isNotNull);
+          final auth = (await sessions.signIn(
+            s,
+            main,
+            expiry,
+            sessions.registerBrowserAttempt(),
+          ))!;
+          expect(
+            await sessions.signIn(
+              s,
+              main,
+              expiry,
+              sessions.registerBrowserAttempt(),
+            ),
+            isNotNull,
+          );
           final member = await actor(sessions, s, auth);
           final accounts = MemberAccounts(sessions, EsiCallLogStore());
           expect(
-            await accounts.link(s, member, alt, expiry, () => f.now),
+            await accounts.link(
+              s,
+              member,
+              alt,
+              expiry,
+              () => f.now,
+              sessions.registerBrowserAttempt(),
+            ),
             isTrue,
           );
           expect(
-            await accounts.link(s, member, alt, expiry, () => f.now),
+            await accounts.link(
+              s,
+              member,
+              alt,
+              expiry,
+              () => f.now,
+              sessions.registerBrowserAttempt(),
+            ),
             isTrue,
           );
           final queued = await FutureCallEntry.db.find(
@@ -174,7 +201,12 @@ void main() {
     try {
       await _holdEnqueueBudget(
         () => f.pod.withSession((s) async {
-          final auth = (await sessions.signIn(s, await claims(101), deadline))!;
+          final auth = (await sessions.signIn(
+            s,
+            await claims(101),
+            deadline,
+            sessions.registerBrowserAttempt(),
+          ))!;
           await entered[101]!.future;
           expect(
             await MemberAccounts(sessions, EsiCallLogStore()).link(
@@ -183,6 +215,7 @@ void main() {
               await claims(102),
               deadline,
               () => f.now,
+              sessions.registerBrowserAttempt(),
             ),
             isTrue,
           );
@@ -217,8 +250,21 @@ void main() {
     await _holdEnqueueBudget(
       () => f.pod.withSession((s) async {
         final login = await claims(101);
-        final auth = (await sessions.signIn(s, login, deadline))!;
-        expect(await sessions.signIn(s, login, deadline), isNotNull);
+        final auth = (await sessions.signIn(
+          s,
+          login,
+          deadline,
+          sessions.registerBrowserAttempt(),
+        ))!;
+        expect(
+          await sessions.signIn(
+            s,
+            login,
+            deadline,
+            sessions.registerBrowserAttempt(),
+          ),
+          isNotNull,
+        );
         expect(
           await MemberAccounts(sessions, EsiCallLogStore()).link(
             s,
@@ -226,6 +272,7 @@ void main() {
             login,
             deadline,
             () => f.now,
+            sessions.registerBrowserAttempt(),
           ),
           isTrue,
         );
@@ -251,6 +298,7 @@ void main() {
             await claims(103),
             deadline,
             () => f.now,
+            sessions.registerBrowserAttempt(),
           ),
           isFalse,
         );
@@ -268,7 +316,12 @@ void main() {
         );
         final rollback = await claims(102);
         await expectLater(
-          sessions.signIn(s, rollback, deadline),
+          sessions.signIn(
+            s,
+            rollback,
+            deadline,
+            sessions.registerBrowserAttempt(),
+          ),
           throwsA(isA<DatabaseQueryException>()),
         );
         expect(
@@ -312,7 +365,12 @@ void main() {
         await f.pod.futureCalls.cancel('kaname-affiliation:current:0');
         for (final id in [101, 102]) {
           expect(
-            await sessions.signIn(s, await claims(id), deadline),
+            await sessions.signIn(
+              s,
+              await claims(id),
+              deadline,
+              sessions.registerBrowserAttempt(),
+            ),
             isNotNull,
           );
         }
@@ -351,7 +409,12 @@ void main() {
       final login = await claims(101);
       await f.pod.withSession((s) async {
         final auth = runZoned(
-          () => sessions.signIn(s, login, deadline),
+          () => sessions.signIn(
+            s,
+            login,
+            deadline,
+            sessions.registerBrowserAttempt(),
+          ),
           zoneSpecification: ZoneSpecification(
             createTimer: (self, parent, zone, duration, callback) {
               if (attempted.isCompleted &&
@@ -407,7 +470,15 @@ void main() {
     final login = await claims(101);
     final auth = f.pod.withSession((s) async {
       try {
-        expect(await sessions.signIn(s, login, deadline), isNotNull);
+        expect(
+          await sessions.signIn(
+            s,
+            login,
+            deadline,
+            sessions.registerBrowserAttempt(),
+          ),
+          isNotNull,
+        );
         expect(
           await SsoIdentityRow.db.findFirstRow(
             s,

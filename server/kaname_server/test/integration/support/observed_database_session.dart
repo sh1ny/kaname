@@ -7,7 +7,9 @@ final class ObservedDatabaseSession extends Session {
     Session source, {
     this.beforeTransaction,
     this.afterBegin,
+    this.beforeCommit,
     this.beforeFirstFind,
+    this.afterAccountLock,
     this.unboundedFirstLock = false,
   }) : super(server: source.server, enableLogging: false, endpoint: 'Test') {
     updateAuthenticated(source.authenticated);
@@ -19,9 +21,16 @@ final class ObservedDatabaseSession extends Session {
   /// Pauses inside the first transaction before the caller runs queries.
   final Future<void> Function(Transaction)? afterBegin;
 
+  /// Pauses after the first transaction body returns but before it commits.
+  final Future<void> Function()? beforeCommit;
+
   /// Pauses the first model lookup immediately before it reaches Postgres.
   final Future<void> Function()? beforeFirstFind;
   var _firstFindStarted = false;
+
+  /// Runs after the account row is locked and before the caller can write.
+  final Future<void> Function(Transaction)? afterAccountLock;
+  var _accountLockObserved = false;
 
   /// Runs the initial SQL lock request without wall-clock deadlines.
   ///
@@ -37,20 +46,32 @@ final class ObservedDatabaseSession extends Session {
   Database get db {
     final real = super.db;
     final opening = databaseAccesses++ == 0;
-    final probe = opening && (beforeTransaction != null || afterBegin != null);
+    final probe =
+        opening &&
+        (beforeTransaction != null ||
+            afterBegin != null ||
+            beforeCommit != null);
     final unbounded = unboundedFirstLock && !_firstQuerySent;
     final find = _firstFindStarted ? null : beforeFirstFind;
-    return probe || unbounded || find != null
+    final accountLock = _accountLockObserved ? null : afterAccountLock;
+    return probe || unbounded || find != null || accountLock != null
         ? _ObservedTransaction(
             real,
             opening ? beforeTransaction : null,
             opening ? afterBegin : null,
+            opening ? beforeCommit : null,
             unbounded ? () => _firstQuerySent = true : null,
             find == null
                 ? null
                 : () {
                     _firstFindStarted = true;
                     return find();
+                  },
+            accountLock == null
+                ? null
+                : (tx) {
+                    _accountLockObserved = true;
+                    return accountLock(tx);
                   },
           )
         : real;
@@ -62,15 +83,19 @@ final class _ObservedTransaction implements Database {
     this._real,
     this._before,
     this._after,
+    this._beforeCommit,
     this._onQuery,
     this._beforeFind,
+    this._afterAccountLock,
   );
 
   final Database _real;
   final Future<void> Function()? _before;
   final Future<void> Function(Transaction)? _after;
+  final Future<void> Function()? _beforeCommit;
   final void Function()? _onQuery;
   final Future<void> Function()? _beforeFind;
+  final Future<void> Function(Transaction)? _afterAccountLock;
 
   @override
   Future<R> transaction<R>(
@@ -80,11 +105,13 @@ final class _ObservedTransaction implements Database {
     await _before?.call();
     final after = _after;
     return _real.transaction(
-      after == null
+      after == null && _beforeCommit == null
           ? action
           : (tx) async {
-              await after(tx);
-              return action(tx);
+              if (after != null) await after(tx);
+              final result = await action(tx);
+              await _beforeCommit?.call();
+              return result;
             },
       settings: settings,
     );
@@ -141,16 +168,24 @@ final class _ObservedTransaction implements Database {
     int? timeoutInSeconds,
     Transaction? transaction,
     QueryParameters? parameters,
-  }) {
+  }) async {
     final startedLock = transaction == null ? null : _onQuery;
     startedLock?.call();
-    return _real.unsafeQuery(
+    final rows = await _real.unsafeQuery(
       query,
       // The driver's mandatory timer must outlast the outer test hang guard.
       timeoutInSeconds: startedLock == null ? timeoutInSeconds : 600,
       transaction: transaction,
       parameters: parameters,
     );
+    final afterLock = _afterAccountLock;
+    if (afterLock != null &&
+        transaction != null &&
+        query.contains('FROM member_account') &&
+        query.contains('FOR UPDATE')) {
+      await afterLock(transaction);
+    }
+    return rows;
   }
 
   @override

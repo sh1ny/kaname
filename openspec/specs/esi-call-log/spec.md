@@ -48,7 +48,7 @@ Reads SHALL omit rows at least seven days old. Storage SHALL remove expired rows
 
 ### Requirement: Privacy-scoped call-log reads
 
-Own reads, even for admins, SHALL show only the live account's receipts for linked, unblocked characters. Remote reads require a genuine viewer, never a shared key. Admin aggregates show route and error counts only, without period or subgroup filters or refusals as errors. Private routes need five eligible accounts, configurable upward. Five full UTC days become eligible one minute after UTC midnight by database time; the server SHALL wait for the committed seal before publishing.
+Own reads, even for admins, SHALL require a live viewer, the receipt's account, a linked and unblocked character, and its current ownership generation. Admin aggregates show only route and error counts, without period or subgroup filters or refusals counted as errors. Private routes need five eligible accounts, configurable upward. Five full UTC days become eligible one minute after UTC midnight by database time. The server SHALL wait for the committed seal before publishing.
 
 #### Scenario: Own rows only
 - **WHEN** a viewer reads a log containing own, other and unattributed rows
@@ -67,7 +67,7 @@ Own reads, even for admins, SHALL show only the live account's receipts for link
 - **THEN** the previous member's rows do not appear in the new member's history
 
 #### Scenario: An account can see its linked characters' receipts
-- **WHEN** an unblocked linked character has a retained receipt for the viewer's account within the requested page, and the viewer signs in through a different linked character
+- **WHEN** an unblocked linked character has a retained receipt for the viewer's account and that character's current ownership generation within the requested page, and the viewer signs in through a different linked character
 - **THEN** the viewer's own history includes that receipt
 
 #### Scenario: Linking and unlinking do not move earlier receipts
@@ -246,3 +246,29 @@ The server SHALL recheck live admin scope before aggregate admission, including 
 #### Scenario: A revoked admin cannot read cached totals
 - **WHEN** an allowlisted alt's session is revoked before aggregate admission and the requested window is already cached
 - **THEN** the response is denied and contains no route totals
+
+### Requirement: A transfer keeps past owners' individual receipts private
+
+Kaname SHALL advance ownership generation on transfer and stamp every attributed receipt at ESI admission. Own reads SHALL also match the character's current generation. Existing identities and receipts SHALL start at zero. Transfer SHALL NOT rewrite, reattribute or prune receipts or change aggregate qualification or sealed windows. The existing first-exclusion rule SHALL apply to accounts the detached character starts or joins.
+
+#### Scenario: New ownership records a readable receipt without carrying history over
+- **WHEN** the transferred character completes ordinary sign-in, gets a new scoped grant and makes an ESI call
+- **THEN** its new account can read the new receipt, and it cannot read individual receipts from the previous owner
+
+#### Scenario: A transferred character rejoins a former account
+- **WHEN** the character is eligible to link after transfer and rejoins a Kaname account that previously recorded receipts for it
+- **THEN** the next own-history read returns only eligible receipts of the current ownership generation
+- **AND** changing the hash back in a later verified transfer does not make an older generation visible again
+
+#### Scenario: A call admitted before transfer records its receipt late
+- **WHEN** a call admitted for the previous owner settles and records its receipt after transfer
+- **THEN** the receipt keeps the old account, signing character, exclusion stamp and ownership generation from admission, and no new owner can read it
+
+#### Scenario: Transfer retains the existing aggregate exclusion rule
+- **WHEN** a transferred character starts or joins an account before a release cutoff
+- **THEN** the first exclusion follows the same rule as other detachment, and the earlier receipts keep their original attribution and retention
+- **AND** a sealed window retains the same count after restart
+
+#### Scenario: An upgrade keeps own receipts of unchanged characters visible
+- **WHEN** an existing live account reads its own eligible receipts after the upgrade with no transfer for those characters
+- **THEN** the page still includes those receipts
