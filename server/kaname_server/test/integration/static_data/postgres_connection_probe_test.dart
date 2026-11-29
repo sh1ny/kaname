@@ -274,7 +274,14 @@ Future<void> _probePooledTimeout(
   expect(idle.skip(2), orderedEquals(['off', null, false]));
   final clock = Stopwatch();
   final softTimeout = _QueryTimeoutGate(_softQueryTimeout);
-  final hardTimeout = holdReplies ? _QueryTimeoutGate(_hardQueryTimeout) : null;
+  final hardTimeout = _QueryTimeoutGate(_hardQueryTimeout);
+  void releaseFault() {
+    softTimeout.release();
+    hardTimeout.release();
+    proxy.releaseTargetReads();
+  }
+
+  addTearDown(releaseFault);
   final dispatch =
       Completer<({DatabaseResultRow backend, Future<Duration> cancel})>();
   final call = server.pod
@@ -311,9 +318,7 @@ Future<void> _probePooledTimeout(
           ));
           Future<DatabaseResult> blockedQuery() =>
               session.db.unsafeQuery(_blockedQuery, transaction: tx);
-          await softTimeout.run(
-            () => hardTimeout?.run(blockedQuery) ?? blockedQuery(),
-          );
+          await softTimeout.run(() => hardTimeout.run(blockedQuery));
         });
       })
       .whenComplete(clock.stop)
@@ -340,7 +345,7 @@ Future<void> _probePooledTimeout(
     // The blocked query has reached Postgres. Check for a changed driver
     // timer before waiting on its callback; elapsed time is not an assertion.
     softTimeout.expectArmed();
-    hardTimeout?.expectArmed();
+    hardTimeout.expectArmed();
     await Future.any<void>([
       softTimeout.due,
       cancel.then((_) => fail('Soft cancellation was not held.')),
@@ -355,7 +360,7 @@ Future<void> _probePooledTimeout(
         (error) => fail('Transaction ended before CancelRequest: $error'),
       ),
     ]);
-    if (hardTimeout != null) {
+    if (holdReplies) {
       // Observe after the real timer is due. Its callback cannot close the
       // socket before the observer sees Postgres's stable aborted state.
       await Future.any<void>([
@@ -391,9 +396,7 @@ Future<void> _probePooledTimeout(
             ),
     );
   } finally {
-    softTimeout.release();
-    hardTimeout?.release();
-    proxy.releaseTargetReads();
+    releaseFault();
   }
 
   // A session advisory lock triggers an immediate reset on return, so the
@@ -418,20 +421,35 @@ WHERE pid = @pid AND backend_start = @started
   expect(borrower.skip(2), orderedEquals(idle.skip(2)));
 }
 
-final class _QueryTimeoutGate {
+// The driver still owns cancellation even after the real timer is due.
+final class _QueryTimeoutGate implements Timer {
   _QueryTimeoutGate(this.budget);
 
   final Duration budget;
   final _due = Completer<void>();
   final _released = Completer<void>();
-  var _armed = false;
+  Timer? _timer;
+  var _cancelled = false;
+  var _fired = false;
 
   Future<void> get due => _due.future;
 
+  @override
+  bool get isActive => _timer != null && !_cancelled && !_fired;
+
+  @override
+  int get tick => _timer?.tick ?? 0;
+
+  @override
+  void cancel() {
+    _cancelled = true;
+    _timer?.cancel();
+  }
+
   void expectArmed() {
     expect(
-      _armed,
-      isTrue,
+      _timer,
+      isNotNull,
       reason: 'No $budget Postgres query timer was armed.',
     );
   }
@@ -441,16 +459,22 @@ final class _QueryTimeoutGate {
         query,
         zoneSpecification: ZoneSpecification(
           createTimer: (self, parent, zone, duration, callback) {
-            if (_armed ||
+            if (_timer != null ||
                 duration != budget ||
                 !StackTrace.current.toString().contains('package:postgres/')) {
               return parent.createTimer(zone, duration, callback);
             }
-            _armed = true;
-            return parent.createTimer(zone, duration, () {
+            _timer = parent.createTimer(zone, duration, () {
               _due.complete();
-              unawaited(_released.future.then((_) => callback()));
+              unawaited(
+                _released.future.then((_) {
+                  if (_cancelled) return;
+                  _fired = true;
+                  callback();
+                }),
+              );
             });
+            return this;
           },
         ),
       );
