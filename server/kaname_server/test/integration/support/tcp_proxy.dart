@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 /// A loopback TCP forwarder that a test can cut, to make a dependency
 /// disappear while a server is running.
@@ -23,6 +24,24 @@ final class TcpProxy {
 
   int _bytesFromClients = 0;
   int _connections = 0;
+  ({Uint8List prefix, Completer<void> seen})? _cancelRequest;
+
+  /// Observes a full PostgreSQL 3.0 CancelRequest sent for [pid].
+  ///
+  /// Arms before the request's separate TCP connection is accepted. The
+  /// proxy forwards the packet as usual and does not store its secret key.
+  Future<void> observeCancelRequest(int pid) {
+    if (_cancelRequest != null) {
+      throw StateError('A CancelRequest observation is already armed.');
+    }
+    final prefix = ByteData(12)
+      ..setUint32(0, 16)
+      ..setUint32(4, 80877102)
+      ..setUint32(8, pid);
+    final seen = Completer<void>();
+    _cancelRequest = (prefix: prefix.buffer.asUint8List(), seen: seen);
+    return seen.future;
+  }
 
   /// The bytes the clients sent so far, on every connection, whether or
   /// not the target took them: a query a client starts shows here even
@@ -77,6 +96,8 @@ final class TcpProxy {
     server.listen((client) async {
       proxy._sockets.add(client);
       proxy._connections++;
+      final cancel = proxy._cancelRequest;
+      var cancelOffset = 0;
       try {
         final upstream = await connect();
         proxy._sockets.add(upstream);
@@ -85,6 +106,22 @@ final class TcpProxy {
               .cast<List<int>>()
               .map((data) {
                 proxy._bytesFromClients += data.length;
+                if (cancel != null &&
+                    cancelOffset >= 0 &&
+                    identical(proxy._cancelRequest?.seen, cancel.seen)) {
+                  for (final byte in data) {
+                    if (cancelOffset < cancel.prefix.length &&
+                        byte != cancel.prefix[cancelOffset]) {
+                      cancelOffset = -1;
+                      break;
+                    }
+                    if (++cancelOffset == 16) {
+                      proxy._cancelRequest = null;
+                      cancel.seen.complete();
+                      break;
+                    }
+                  }
+                }
                 return data;
               })
               .pipe(upstream)

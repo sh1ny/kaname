@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:kaname_client/kaname_client.dart' as api;
+import 'package:kaname_server/src/generated/endpoints.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/static_data/postgres_static_data_store.dart';
 import 'package:kaname_server/src/static_data/read_work_tokens.dart';
@@ -16,12 +17,14 @@ import 'package:kaname_static_data/testing.dart';
 import 'package:path/path.dart' as p;
 import 'package:postgres/postgres.dart' as pg;
 import 'package:serverpod/serverpod.dart'
-    show PostgresDatabaseConfig, Session, UuidValue;
+    show PostgresDatabaseConfig, Serverpod, Session, UuidValue;
 import 'package:test/test.dart';
 
 import '../support/announcer_support.dart' show FakeClock;
 import '../support/in_process_pod.dart';
 import '../support/migrated_database.dart';
+import '../support/observe_postgres_lock.dart';
+import '../support/observed_database_session.dart';
 import '../support/scratch_database.dart';
 import '../support/sde_bundle_support.dart' show AnnouncingSource;
 import '../support/tcp_proxy.dart';
@@ -876,41 +879,48 @@ void _connectionLossCase() {
     final source = await InProcessPod.start();
     addTearDown(source.stop);
     final settings = await source.pod.withSession(migratedDatabaseSettings);
+    await source.shutdown();
     final proxy = settings.isUnixSocket
         ? await TcpProxy.startToUnixSocket(settings.host)
         : await TcpProxy.start(settings.host, settings.port);
     addTearDown(proxy.close);
-    late String databaseName;
-    final server = await InProcessPod.start(
-      configOverride: (config) {
-        databaseName = config.database!.name;
-        return config.copyWith(
-          database: PostgresDatabaseConfig(
-            host: '127.0.0.1',
-            port: proxy.port,
-            user: settings.user,
-            password: settings.password ?? '',
-            name: databaseName,
-          ),
-          healthCheckInterval: Duration.zero,
-          futureCallExecutionEnabled: false,
-        );
-      },
+    // Serverpod needs a second pool connection to run migrations. Reuse the
+    // source's migrated database so the fault fixture needs only one socket.
+    final server = Serverpod(
+      ['--mode', 'test'],
+      Protocol(),
+      Endpoints(),
+      configOverride: (config) => config.copyWith(
+        database: PostgresDatabaseConfig(
+          host: '127.0.0.1',
+          port: proxy.port,
+          user: settings.user,
+          password: settings.password ?? '',
+          name: settings.database,
+          maxConnectionCount: 1,
+        ),
+        healthCheckInterval: Duration.zero,
+        futureCallExecutionEnabled: false,
+      ),
     );
-    addTearDown(server.stop);
-    await server.pod.withSession(
+    await server.start(runInGuardedZone: false);
+    addTearDown(() => server.shutdown(exitProcess: false));
+    await server.withSession(
       (session) => session.db.unsafeExecute(_wireReportSeed),
     );
     Future<pg.Connection> direct() => pg.Connection.open(
       pg.Endpoint(
         host: settings.host,
         port: settings.port,
-        database: databaseName,
+        database: settings.database,
         username: settings.user,
         password: settings.password,
         isUnixSocket: settings.isUnixSocket,
       ),
-      settings: const pg.ConnectionSettings(sslMode: pg.SslMode.disable),
+      settings: const pg.ConnectionSettings(
+        sslMode: pg.SslMode.disable,
+        queryTimeout: Duration(minutes: 10),
+      ),
     );
     final observer = await direct();
     addTearDown(observer.close);
@@ -918,54 +928,64 @@ void _connectionLossCase() {
     addTearDown(blocker.close);
     await blocker.execute('BEGIN');
     await blocker.execute('LOCK TABLE sde_build_diff IN ACCESS EXCLUSIVE MODE');
+    final holder =
+        (await blocker.execute('SELECT pg_backend_pid()')).single.single as int;
     final clock = FakeClock();
     var owners = 0;
+    var blockNextRead = false;
+    late Future<void> faultSessionDone;
     final reader = StaticDataReportReader(
       withSession: <T>(action) {
         owners++;
-        return server.pod.withSession(action);
+        final block = blockNextRead;
+        blockNextRead = false;
+        final work = server.withSession<T>((session) async {
+          if (!block) return action(session);
+          final observed = ObservedDatabaseSession(
+            session,
+            unboundedFirstLock: true,
+          );
+          try {
+            return await action(observed);
+          } finally {
+            await observed.close();
+          }
+        });
+        if (block) {
+          faultSessionDone = work.then<void>(
+            (_) {},
+            onError: (Object _, StackTrace _) {},
+          );
+        }
+        return work;
       },
       tokens: ReadWorkTokens(clock: clock),
       clock: clock,
     );
-    final seen = <int>{};
-    Future<void> waitForQuery() async {
-      final timeout = Stopwatch()..start();
-      while (true) {
-        final blocked = await observer.execute('''
-SELECT pid FROM pg_stat_activity WHERE datname = current_database()
-AND wait_event_type = 'Lock' AND query LIKE 'WITH builds AS (%'
-''');
-        if (blocked.any((row) => seen.add(row.single! as int))) break;
-        if (timeout.elapsed > const Duration(seconds: 5)) {
-          fail('the report statement did not wait on the lock');
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
-    }
+    Future<void> waitForReportLock(Future<StaticDataChangeReport> pending) =>
+        observeDirectPostgresActivity(
+          observer,
+          pending,
+          predicate:
+              "query LIKE 'WITH builds AS (%' "
+              'AND @holder::int = ANY(pg_blocking_pids(pid))',
+          parameters: {'holder': holder},
+          expected: 'the current report waiting on the test table lock',
+        );
 
     for (var i = 0; i < 2; i++) {
+      blockNextRead = true;
       final pending = reader.read();
-      await waitForQuery();
+      await waitForReportLock(pending);
       clock.elapse(const Duration(seconds: 2));
       proxy.disconnectClients();
       expect((await pending).outcome, StaticDataReportOutcome.reportBusy);
       expect(owners, i + 1);
-      // A pooled connector can still offer its just-closed socket on the
-      // next checkout. Wait for an unrelated query to recover the pool before
-      // inducing the next report failure; it uses no report work token.
-      final reconnect = Stopwatch()..start();
-      while (true) {
-        try {
-          await server.pod.withSession(
-            (session) => session.db.unsafeQuery('SELECT 1'),
-          );
-          break;
-        } catch (_) {
-          if (reconnect.elapsed > const Duration(seconds: 5)) rethrow;
-          await Future<void>.delayed(const Duration(milliseconds: 20));
-        }
-      }
+      await faultSessionDone;
+      final unrelated = await server.withSession(
+        (session) => session.db.unsafeQuery('SELECT 1'),
+      );
+      expect(unrelated.single.single, 1);
     }
     expect((await reader.read()).outcome, StaticDataReportOutcome.reportBusy);
     expect(owners, 2);
@@ -994,20 +1014,21 @@ SET report = jsonb_build_object('oversized', repeat('x', 8388609)),
     clock.elapse(const Duration(seconds: 10));
     await blocker.execute('BEGIN');
     await blocker.execute('LOCK TABLE sde_build_diff IN ACCESS EXCLUSIVE MODE');
+    blockNextRead = true;
     final missingReply = reader.read();
-    await waitForQuery();
+    await waitForReportLock(missingReply);
     proxy.holdTargetReads();
     addTearDown(proxy.releaseTargetReads);
     await blocker.execute('COMMIT');
     var answered = false;
     unawaited(missingReply.then<void>((_) => answered = true));
     clock.elapse(const Duration(seconds: 11));
-    await Future<void>.delayed(Duration.zero);
+    await Future<void>.value();
     expect(answered, isFalse);
     clock.elapse(const Duration(seconds: 1));
     expect((await missingReply).outcome, StaticDataReportOutcome.reportBusy);
     final following = reader.read();
     proxy.releaseTargetReads();
     expect((await following).outcome, StaticDataReportOutcome.reportTooLarge);
-  });
+  }, timeout: const Timeout(Duration(minutes: 4)));
 }

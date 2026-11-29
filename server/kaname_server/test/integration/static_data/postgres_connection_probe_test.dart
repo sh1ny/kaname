@@ -7,6 +7,7 @@ import 'package:test/test.dart';
 
 import '../support/in_process_pod.dart';
 import '../support/migrated_database.dart';
+import '../support/observe_postgres_lock.dart';
 import '../support/tcp_proxy.dart';
 import '../test_tools/serverpod_test_tools.dart';
 
@@ -140,15 +141,10 @@ void main() {
 
     for (final holdReplies in [false, true]) {
       test(
-        'A13: replaces a pooled backend after '
+        'A13: next borrower sees clean state after '
         '${holdReplies ? 'a lost reply' : 'a clean cancellation'}',
-        () => _probePooledTimeout(
-          database,
-          proxy,
-          observer: sessions.build(),
-          holdReplies: holdReplies,
-        ),
-        timeout: const Timeout(Duration(seconds: 95)),
+        () => _probePooledTimeout(database, proxy, holdReplies: holdReplies),
+        timeout: const Timeout(Duration(minutes: 4)),
       );
     }
 
@@ -197,41 +193,78 @@ void main() {
 
 const _backendSnapshot = '''
 SELECT pid, backend_start, current_setting('transaction_read_only'),
-       nullif(current_setting('kaname.probe', true), '')
+       nullif(current_setting('kaname.probe', true), ''),
+       EXISTS (
+         SELECT FROM pg_locks
+         WHERE pid = pg_backend_pid() AND locktype = 'advisory'
+       )
 FROM pg_stat_activity WHERE pid = pg_backend_pid()
 ''';
 
+const _sessionLock = 1813;
+const _blockingLock = 1814;
+const _blockedQuery = 'SELECT pg_advisory_xact_lock($_blockingLock)';
+
+/// Checks the next borrower and independent release of the interrupted lock.
+///
+/// Backend identity and reset commands are diagnostic, not pass criteria (A13).
 Future<void> _probePooledTimeout(
   PostgresConnectionSettings database,
   TcpProxy proxy, {
-  required Session observer,
   required bool holdReplies,
 }) async {
+  late String databaseName;
   final server = await InProcessPod.start(
-    configOverride: (config) => config.copyWith(
-      // A new wire connection in this trial is the driver's CancelRequest,
-      // not the framework's one-minute health check or future call poller.
-      healthCheckInterval: Duration.zero,
-      futureCallExecutionEnabled: false,
-      sessionLogs: config.sessionLogs.copyWith(consoleEnabled: false),
-      database: PostgresDatabaseConfig(
-        host: '127.0.0.1',
-        port: proxy.port,
-        user: database.user,
-        password: database.password ?? '',
-        name: config.database!.name,
-        maxConnectionCount: 16,
-      ),
-    ),
+    configOverride: (config) {
+      databaseName = config.database!.name;
+      return config.copyWith(
+        // The next new wire connection during the stalled query belongs to
+        // the driver, not the framework's health check or future call poller.
+        healthCheckInterval: Duration.zero,
+        futureCallExecutionEnabled: false,
+        sessionLogs: config.sessionLogs.copyWith(consoleEnabled: false),
+        database: PostgresDatabaseConfig(
+          host: '127.0.0.1',
+          port: proxy.port,
+          user: database.user,
+          password: database.password ?? '',
+          name: databaseName,
+          maxConnectionCount: 16,
+        ),
+      );
+    },
   );
   addTearDown(server.stop);
+  final observer = await pg.Connection.open(
+    pg.Endpoint(
+      host: database.host,
+      port: database.port,
+      database: databaseName,
+      username: database.user,
+      password: database.password,
+      isUnixSocket: database.isUnixSocket,
+    ),
+    settings: const pg.ConnectionSettings(
+      sslMode: pg.SslMode.disable,
+      queryTimeout: Duration(minutes: 10),
+    ),
+  );
+  addTearDown(observer.close);
+  final holder =
+      (await observer.execute(
+            'SELECT pg_backend_pid(), pg_advisory_lock($_blockingLock)',
+          )).single[0]
+          as int;
+
   Future<DatabaseResultRow> snapshot() => server.pod.withSession(
     (session) async => (await session.db.unsafeQuery(_backendSnapshot)).single,
   );
 
   final idle = await snapshot();
+  expect(idle.skip(2), orderedEquals(['off', null, false]));
   final clock = Stopwatch();
-  final dispatched = Completer<int>();
+  final dispatch =
+      Completer<({DatabaseResultRow backend, Future<Duration> cancel})>();
   final call = server.pod
       .withSession((session) async {
         await session.db.transaction((tx) async {
@@ -240,75 +273,110 @@ Future<void> _probePooledTimeout(
             transaction: tx,
           );
           await session.db.unsafeExecute(
+            'SET LOCAL statement_timeout = 0',
+            transaction: tx,
+          );
+          await session.db.unsafeExecute(
             "SET LOCAL kaname.probe = 'interrupted'",
+            transaction: tx,
+          );
+          // This lock survives rollback. A reused connection has to clear it.
+          await session.db.unsafeQuery(
+            'SELECT pg_advisory_lock($_sessionLock)',
             transaction: tx,
           );
           final active = (await session.db.unsafeQuery(
             _backendSnapshot,
             transaction: tx,
           )).single;
-          expect(active, [idle[0], idle[1], 'on', 'interrupted']);
+          expect(active.skip(2), orderedEquals(['on', 'interrupted', true]));
+          final cancellation = proxy.observeCancelRequest(active[0] as int);
           if (holdReplies) proxy.holdTargetReads();
           clock.start();
-          dispatched.complete(proxy.connections);
-          await session.db.unsafeQuery('SELECT pg_sleep(90)', transaction: tx);
+          dispatch.complete((
+            backend: active,
+            cancel: cancellation.then((_) => clock.elapsed),
+          ));
+          await session.db.unsafeQuery(_blockedQuery, transaction: tx);
         });
       })
-      .whenComplete(clock.stop);
-  final failure = expectLater(
-    call,
-    throwsA(
+      .whenComplete(clock.stop)
+      .then<Object?>((_) => null, onError: (Object error) => error);
+
+  const sameStatement =
+      'pid = @pid AND backend_start = @started '
+      'AND query = @statement';
+  late final Map<String, Object?> interrupted;
+  try {
+    final (:backend, :cancel) = await Future.any([
+      dispatch.future,
+      call.then((error) => fail('Transaction ended before dispatch: $error')),
+    ]);
+    interrupted = {'pid': backend[0], 'started': backend[1]};
+    final statement = {...interrupted, 'statement': _blockedQuery};
+    await observeDirectPostgresActivity(
+      observer,
+      call,
+      predicate: '$sameStatement AND @holder::int = ANY(pg_blocking_pids(pid))',
+      parameters: {...statement, 'holder': holder},
+      expected: 'the interrupted backend waiting on the probe lock',
+    );
+    final cancelAt = await Future.any([
+      cancel,
+      call.then(
+        (error) => fail('Transaction ended before CancelRequest: $error'),
+      ),
+    ]);
+    if (holdReplies) {
+      await observeDirectPostgresActivity(
+        observer,
+        call,
+        predicate: "$sameStatement AND state = 'idle in transaction (aborted)'",
+        parameters: statement,
+        expected: 'the same statement cancelled while replies were held',
+      );
+    }
+    final error = await call;
+    print(
+      'A13 (held=$holdReplies): cancel $cancelAt, end ${clock.elapsed}, '
+      'error $error',
+    );
+    expect(
+      error,
       holdReplies
-          ? anyOf(
-              isA<TimeoutException>(),
-              isA<DatabaseQueryException>().having(
-                (error) => error.message,
-                'message',
-                contains('Query cancellation failed'),
-              ),
+          ? isA<TimeoutException>().having(
+              (error) => error.duration,
+              'reported budget',
+              const Duration(seconds: 75),
             )
           : isA<DatabaseQueryException>().having(
-              (error) => error.message,
-              'message',
-              contains('canceling statement'),
+              (error) => error.code,
+              'SQLSTATE',
+              '57014',
             ),
-    ),
-  );
-
-  try {
-    final connectionsBeforeCancel = await dispatched.future.timeout(
-      _probeDeadline,
     );
-    await _until(
-      () => proxy.connections > connectionsBeforeCancel,
-      timeout: const Duration(seconds: 67),
-      interval: const Duration(milliseconds: 100),
-    );
-    final cancelAt = clock.elapsed;
-    expect(cancelAt, greaterThanOrEqualTo(const Duration(seconds: 59)));
-    expect(cancelAt, lessThan(const Duration(seconds: 66)));
-    await failure;
-    expect(
-      clock.elapsed,
-      greaterThanOrEqualTo(Duration(seconds: holdReplies ? 74 : 59)),
-    );
-    expect(clock.elapsed, lessThan(Duration(seconds: holdReplies ? 82 : 67)));
-    print('A13 (held=$holdReplies): cancel $cancelAt, end ${clock.elapsed}');
   } finally {
     proxy.releaseTargetReads();
   }
 
-  final replacement = await snapshot();
-  await _until(() async {
-    final rows = await observer.db.unsafeQuery(
-      'SELECT count(*) FROM pg_stat_activity '
-      'WHERE pid = @pid AND backend_start = @started',
-      parameters: QueryParameters.named({'pid': idle[0], 'started': idle[1]}),
-    );
-    return rows.single.single == 0;
-  });
-  expect(replacement.take(2), isNot(orderedEquals(idle.take(2))));
-  expect(replacement.skip(2), orderedEquals(idle.skip(2)));
+  // A session advisory lock triggers an immediate reset on return, so the
+  // observer can see the command before a new borrower overwrites it.
+  final last = await observer.execute(
+    pg.Sql.named('''
+SELECT state, query FROM pg_stat_activity
+WHERE pid = @pid AND backend_start = @started
+'''),
+    parameters: interrupted,
+  );
+  final borrower = await snapshot();
+  print(
+    'A13 (held=$holdReplies): interrupted $interrupted, '
+    'last $last, next $borrower',
+  );
+  expect(borrower.skip(2), orderedEquals(idle.skip(2)));
+  // This separate backend cannot reacquire the exact lock until the
+  // interrupted backend releases it, even if the next borrower is different.
+  await observer.execute('SELECT pg_advisory_xact_lock($_sessionLock)');
 }
 
 Future<TcpProxy> _proxyTo(PostgresConnectionSettings database) =>
