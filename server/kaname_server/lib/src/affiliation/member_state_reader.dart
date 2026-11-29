@@ -1,0 +1,138 @@
+import 'dart:convert';
+
+import 'package:serverpod/serverpod.dart';
+
+import '../generated/protocol.dart';
+import 'org_tree_config.dart';
+
+/// Derives member state from authoritative inputs at read time (ADR 0021).
+///
+/// This is an internal reader, not a viewer scope. Outbound roster data must
+/// use the own-account roster store, and a failure is not a state of none.
+final class MemberStateReader {
+  const MemberStateReader._(this._policy);
+
+  static const _setting = 'KANAME_MEMBER_STATE_RULES';
+  static const _maxBytes = 16 * 1024;
+  static const _invalid = FormatException(
+    'Invalid KANAME_MEMBER_STATE_RULES: expected at most 16 KiB of unique '
+    'comma-separated tree=<state>, corporation:<id>=<state>, or '
+    'alliance:<id>=<state> rules. Use member, guest, or none and positive '
+    'decimal IDs.',
+  );
+  static final _decimal = RegExp(r'^[0-9]+$');
+  static final _installed = Expando<MemberStateReader>();
+  static const _noRules = MemberStateReader._(null);
+
+  final Map<String, Object?>? _policy;
+
+  /// Validates and binds the immutable deployment policy before listening.
+  ///
+  /// Throws [FormatException] without including the raw operator setting.
+  static void install(
+    Serverpod pod,
+    OrgTree tree,
+    Map<String, String> environment,
+  ) {
+    _installed[pod] = _parse(tree, environment[_setting]);
+  }
+
+  /// The rules for [pod]; an unconfigured pod has no rules.
+  static MemberStateReader forPod(Serverpod pod) => _installed[pod] ?? _noRules;
+
+  static MemberStateReader _parse(OrgTree tree, String? value) {
+    if (value == null || value.isEmpty) return _noRules;
+    // Valid input is all ASCII, so its byte and code-unit counts are equal.
+    if (value.length > _maxBytes) throw _invalid;
+    final corporations = <String, int>{};
+    final alliances = <String, int>{};
+    int? inTree;
+    for (final entry in value.split(',')) {
+      final (selector, rank) = switch (entry.split('=')) {
+        [final key, 'none'] => (key, 0),
+        [final key, 'guest'] => (key, 1),
+        [final key, 'member'] => (key, 2),
+        _ => throw _invalid,
+      };
+      switch (selector.split(':')) {
+        case ['tree'] when inTree == null:
+          inTree = rank;
+        case ['corporation', final id]:
+          _add(corporations, id, rank);
+        case ['alliance', final id]:
+          _add(alliances, id, rank);
+        case _:
+          throw _invalid;
+      }
+    }
+    final corporation = switch (tree) {
+      CorporationOrgTree(:final corporationId) => corporationId,
+      UnconfiguredOrgTree() || AllianceOrgTree() || CoalitionOrgTree() => null,
+    };
+    final treeAlliances = switch (tree) {
+      AllianceOrgTree(:final allianceId) => {allianceId.toString(): true},
+      CoalitionOrgTree(:final allianceIds) => {
+        for (final id in allianceIds) id.toString(): true,
+      },
+      UnconfiguredOrgTree() || CorporationOrgTree() => const <String, bool>{},
+    };
+    return MemberStateReader._({
+      'corporations': jsonEncode(corporations),
+      'alliances': jsonEncode(alliances),
+      'treeCorporation': corporation,
+      'treeAlliances': jsonEncode(treeAlliances),
+      'treeRank': inTree,
+    });
+  }
+
+  static void _add(Map<String, int> rules, String digits, int rank) {
+    final id = _decimal.hasMatch(digits)
+        ? int.tryParse(digits, radix: 10)
+        : null;
+    if (id == null || id <= 0) throw _invalid;
+    final key = id.toString();
+    if (rules.containsKey(key)) throw _invalid;
+    rules[key] = rank;
+  }
+
+  /// Reads the full state of an internally authorized [accountId].
+  ///
+  /// The caller owns the transaction and its statement budget. Errors from
+  /// Postgres propagate so callers never substitute a partial result.
+  Future<MemberState> readAccount(
+    Session session,
+    Transaction transaction,
+    int accountId,
+  ) async {
+    final policy = _policy;
+    if (policy == null) return MemberState.none;
+    final rows = await session.db.unsafeQuery(
+      '''
+      SELECT COALESCE(MAX(NULLIF(
+        COALESCE(
+          (@corporations::jsonb ->> a."corporationId"::text)::int,
+          (@alliances::jsonb ->> a."allianceId"::text)::int,
+          CASE WHEN inside_tree THEN @treeRank::int END
+        ),
+        CASE WHEN NOT inside_tree THEN 2 END
+      )), 0)
+      FROM esi_identity AS i
+      JOIN character_affiliation AS a ON a."identityId" = i.id
+      CROSS JOIN LATERAL (
+        SELECT a."corporationId" IS NOT DISTINCT FROM @treeCorporation::bigint
+          OR COALESCE(jsonb_exists(@treeAlliances::jsonb, a."allianceId"::text), false)
+          AS inside_tree
+      ) AS tree
+      WHERE i."accountId" = @account::bigint AND NOT i.blocked
+      ''',
+      parameters: QueryParameters.named({...policy, 'account': accountId}),
+      transaction: transaction,
+    );
+    return switch (rows.single.single) {
+      0 => MemberState.none,
+      1 => MemberState.guest,
+      2 => MemberState.member,
+      _ => throw StateError('Invalid member-state rank.'),
+    };
+  }
+}

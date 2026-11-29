@@ -30,9 +30,11 @@ import 'esi/esi_token_vault_row.dart' as _iynhzf32;
 import 'esi/member_account_mutation.dart' as _i59p56h3;
 import 'esi/member_account_row.dart' as _ix3luxw6;
 import 'esi/member_account_status.dart' as _imvcpcvn;
+import 'esi/member_affiliation.dart' as _iksgacqv;
 import 'esi/member_character.dart' as _ixvgfduz;
 import 'esi/member_roster_page.dart' as _if1eutsr;
 import 'esi/member_roster_status.dart' as _il40m74f;
+import 'esi/member_state.dart' as _igipkeh7;
 import 'esi/sso_holder_row.dart' as _idzz7lja;
 import 'esi/sso_identity_row.dart' as _i5h09tn7;
 import 'esi/sso_opt_in_row.dart' as _iach3bls;
@@ -110,9 +112,11 @@ export 'esi/esi_token_vault_row.dart';
 export 'esi/member_account_mutation.dart';
 export 'esi/member_account_row.dart';
 export 'esi/member_account_status.dart';
+export 'esi/member_affiliation.dart';
 export 'esi/member_character.dart';
 export 'esi/member_roster_page.dart';
 export 'esi/member_roster_status.dart';
+export 'esi/member_state.dart';
 export 'esi/sso_holder_row.dart';
 export 'esi/sso_identity_row.dart';
 export 'esi/sso_opt_in_row.dart';
@@ -204,9 +208,11 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i59p56h3.MemberAccountMutation>,
           _is.getType<_ix3luxw6.MemberAccountRow>,
           _is.getType<_imvcpcvn.MemberAccountStatus>,
+          _is.getType<_iksgacqv.MemberAffiliation>,
           _is.getType<_ixvgfduz.MemberCharacter>,
           _is.getType<_if1eutsr.MemberRosterPage>,
           _is.getType<_il40m74f.MemberRosterStatus>,
+          _is.getType<_igipkeh7.MemberState>,
           _is.getType<_idzz7lja.SsoHolderRow>,
           _is.getType<_i5h09tn7.SsoIdentityRow>,
           _is.getType<_iach3bls.SsoOptInRow>,
@@ -286,9 +292,11 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i59p56h3.MemberAccountMutation?>,
           _is.getType<_ix3luxw6.MemberAccountRow?>,
           _is.getType<_imvcpcvn.MemberAccountStatus?>,
+          _is.getType<_iksgacqv.MemberAffiliation?>,
           _is.getType<_ixvgfduz.MemberCharacter?>,
           _is.getType<_if1eutsr.MemberRosterPage?>,
           _is.getType<_il40m74f.MemberRosterStatus?>,
+          _is.getType<_igipkeh7.MemberState?>,
           _is.getType<_idzz7lja.SsoHolderRow?>,
           _is.getType<_i5h09tn7.SsoIdentityRow?>,
           _is.getType<_iach3bls.SsoOptInRow?>,
@@ -384,9 +392,11 @@ class Protocol extends _is.DatabaseSerializationManager
           'MemberAccountMutation',
           'MemberAccountRow',
           'MemberAccountStatus',
+          'MemberAffiliation',
           'MemberCharacter',
           'MemberRosterPage',
           'MemberRosterStatus',
+          'MemberState',
           'SsoHolderRow',
           'SsoIdentityRow',
           'SsoOptInRow',
@@ -3075,6 +3085,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _imvcpcvn.MemberAccountStatus) {
       return _imvcpcvn.MemberAccountStatus.fromJson(data) as T;
     }
+    if (t == _iksgacqv.MemberAffiliation) {
+      return _iksgacqv.MemberAffiliation.fromJson(data) as T;
+    }
     if (t == _ixvgfduz.MemberCharacter) {
       return _ixvgfduz.MemberCharacter.fromJson(data) as T;
     }
@@ -3083,6 +3096,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _il40m74f.MemberRosterStatus) {
       return _il40m74f.MemberRosterStatus.fromJson(data) as T;
+    }
+    if (t == _igipkeh7.MemberState) {
+      return _igipkeh7.MemberState.fromJson(data) as T;
     }
     if (t == _idzz7lja.SsoHolderRow) {
       return _idzz7lja.SsoHolderRow.fromJson(data) as T;
@@ -3348,6 +3364,10 @@ class Protocol extends _is.DatabaseSerializationManager
               : null)
           as T;
     }
+    if (t == _is.getType<_iksgacqv.MemberAffiliation?>()) {
+      return (data != null ? _iksgacqv.MemberAffiliation.fromJson(data) : null)
+          as T;
+    }
     if (t == _is.getType<_ixvgfduz.MemberCharacter?>()) {
       return (data != null ? _ixvgfduz.MemberCharacter.fromJson(data) : null)
           as T;
@@ -3359,6 +3379,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _is.getType<_il40m74f.MemberRosterStatus?>()) {
       return (data != null ? _il40m74f.MemberRosterStatus.fromJson(data) : null)
           as T;
+    }
+    if (t == _is.getType<_igipkeh7.MemberState?>()) {
+      return (data != null ? _igipkeh7.MemberState.fromJson(data) : null) as T;
     }
     if (t == _is.getType<_idzz7lja.SsoHolderRow?>()) {
       return (data != null ? _idzz7lja.SsoHolderRow.fromJson(data) : null) as T;
@@ -3731,9 +3754,11 @@ class Protocol extends _is.DatabaseSerializationManager
       _i59p56h3.MemberAccountMutation => 'MemberAccountMutation',
       _ix3luxw6.MemberAccountRow => 'MemberAccountRow',
       _imvcpcvn.MemberAccountStatus => 'MemberAccountStatus',
+      _iksgacqv.MemberAffiliation => 'MemberAffiliation',
       _ixvgfduz.MemberCharacter => 'MemberCharacter',
       _if1eutsr.MemberRosterPage => 'MemberRosterPage',
       _il40m74f.MemberRosterStatus => 'MemberRosterStatus',
+      _igipkeh7.MemberState => 'MemberState',
       _idzz7lja.SsoHolderRow => 'SsoHolderRow',
       _i5h09tn7.SsoIdentityRow => 'SsoIdentityRow',
       _iach3bls.SsoOptInRow => 'SsoOptInRow',
@@ -3844,12 +3869,16 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'MemberAccountRow';
       case _imvcpcvn.MemberAccountStatus():
         return 'MemberAccountStatus';
+      case _iksgacqv.MemberAffiliation():
+        return 'MemberAffiliation';
       case _ixvgfduz.MemberCharacter():
         return 'MemberCharacter';
       case _if1eutsr.MemberRosterPage():
         return 'MemberRosterPage';
       case _il40m74f.MemberRosterStatus():
         return 'MemberRosterStatus';
+      case _igipkeh7.MemberState():
+        return 'MemberState';
       case _idzz7lja.SsoHolderRow():
         return 'SsoHolderRow';
       case _i5h09tn7.SsoIdentityRow():
@@ -4040,6 +4069,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'MemberAccountStatus') {
       return deserialize<_imvcpcvn.MemberAccountStatus>(data['data']);
     }
+    if (dataClassName == 'MemberAffiliation') {
+      return deserialize<_iksgacqv.MemberAffiliation>(data['data']);
+    }
     if (dataClassName == 'MemberCharacter') {
       return deserialize<_ixvgfduz.MemberCharacter>(data['data']);
     }
@@ -4048,6 +4080,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'MemberRosterStatus') {
       return deserialize<_il40m74f.MemberRosterStatus>(data['data']);
+    }
+    if (dataClassName == 'MemberState') {
+      return deserialize<_igipkeh7.MemberState>(data['data']);
     }
     if (dataClassName == 'SsoHolderRow') {
       return deserialize<_idzz7lja.SsoHolderRow>(data['data']);

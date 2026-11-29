@@ -1,0 +1,6 @@
+### The stored, public affiliation of a character on the viewer's own roster.
+class: MemberAffiliation
+fields:
+  corporationId: String
+  allianceId: String?
+  observedAt: DateTime

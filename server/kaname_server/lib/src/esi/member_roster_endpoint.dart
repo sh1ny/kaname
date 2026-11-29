@@ -6,27 +6,23 @@ import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
 import 'member_account_endpoint.dart' show memberWireId;
+import 'member_roster_store.dart';
 import 'sso_sessions.dart';
 
 /// Bounded roster RPC. A separate endpoint lets HTTP ingress match both the
 /// generated client's body-method route and Serverpod's slash route.
 final class MemberRosterEndpoint extends Endpoint {
-  final _reading = <int>{};
+  final _reading = <String>{};
+  static const _roster = MemberRosterStore();
 
   @override
   bool get requireLogin => true;
 
   /// Reads one page and both roles from the same live-session snapshot.
   Future<MemberRosterPage> page(Session session, String? after) async {
-    final auth = session.authenticated;
-    final sessions = SsoSessions.forPod(session.serverpod);
-    final account = auth == null ? null : memberWireId(auth.userIdentifier);
-    final id = auth == null ? null : memberWireId(auth.authId);
+    final account = session.authenticated?.userIdentifier;
     final cursor = after == null ? null : memberWireId(after);
-    if (sessions == null ||
-        account == null ||
-        id == null ||
-        (after != null && cursor == null)) {
+    if (account == null || (after != null && cursor == null)) {
       return _failure(MemberRosterStatus.denied);
     }
     if (!_reading.add(account)) return _failure(MemberRosterStatus.busy);
@@ -37,46 +33,7 @@ final class MemberRosterEndpoint extends Endpoint {
             SsoSessions.rosterStatementBudget,
             transaction: tx,
           );
-          final viewer = await sessions.viewerById(
-            session,
-            id,
-            account,
-            transaction: tx,
-          );
-          if (viewer == null) return _failure(MemberRosterStatus.denied);
-          final stored = await MemberAccountRow.db.findById(
-            session,
-            account,
-            transaction: tx,
-          );
-          final mainId = stored?.mainIdentityId;
-          if (mainId == null) return _failure(MemberRosterStatus.unavailable);
-          final main = viewer.identity.id == mainId
-              ? viewer.identity
-              : await SsoIdentityRow.db.findById(
-                  session,
-                  mainId,
-                  transaction: tx,
-                );
-          if (main?.accountId != account) {
-            return _failure(MemberRosterStatus.unavailable);
-          }
-          final rows = await SsoIdentityRow.db.find(
-            session,
-            where: (t) =>
-                t.accountId.equals(account) & (t.characterId > (cursor ?? 0)),
-            orderBy: (t) => t.characterId,
-            limit: 51,
-            transaction: tx,
-          );
-          return MemberRosterPage(
-            status: MemberRosterStatus.ok,
-            accountId: account.toString(),
-            main: _project(main!),
-            signing: _project(viewer.identity),
-            characters: [for (final row in rows.take(50)) _project(row)],
-            next: rows.length == 51 ? rows[49].characterId.toString() : null,
-          );
+          return _roster.read(session, tx, cursor);
         },
         settings: const TransactionSettings(
           isolationLevel: IsolationLevel.repeatableRead,
@@ -91,12 +48,6 @@ final class MemberRosterEndpoint extends Endpoint {
 
   static MemberRosterPage _failure(MemberRosterStatus status) =>
       MemberRosterPage(status: status, characters: []);
-
-  static MemberCharacter _project(SsoIdentityRow identity) => MemberCharacter(
-    characterId: identity.characterId.toString(),
-    name: identity.characterName,
-    blocked: identity.blocked,
-  );
 }
 
 /// Reserves a server-wide slot before Serverpod begins bearer DB lookup.
