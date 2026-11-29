@@ -932,17 +932,24 @@ void _connectionLossCase() {
         (await blocker.execute('SELECT pg_backend_pid()')).single.single as int;
     final clock = FakeClock();
     var owners = 0;
-    var blockNextRead = false;
+    Completer<int>? nextFaultBackend;
     late Future<void> faultSessionDone;
     final reader = StaticDataReportReader(
       withSession: <T>(action) {
         owners++;
-        final block = blockNextRead;
-        blockNextRead = false;
+        final faultBackend = nextFaultBackend;
+        nextFaultBackend = null;
         final work = server.withSession<T>((session) async {
-          if (!block) return action(session);
+          if (faultBackend == null) return action(session);
           final observed = ObservedDatabaseSession(
             session,
+            afterBegin: (tx) async {
+              final backend = await session.db.unsafeQuery(
+                'SELECT pg_backend_pid()',
+                transaction: tx,
+              );
+              faultBackend.complete(backend.single.single as int);
+            },
             unboundedFirstLock: true,
           );
           try {
@@ -951,7 +958,7 @@ void _connectionLossCase() {
             await observed.close();
           }
         });
-        if (block) {
+        if (faultBackend != null) {
           faultSessionDone = work.then<void>(
             (_) {},
             onError: (Object _, StackTrace _) {},
@@ -962,21 +969,31 @@ void _connectionLossCase() {
       tokens: ReadWorkTokens(clock: clock),
       clock: clock,
     );
-    Future<void> waitForReportLock(Future<StaticDataChangeReport> pending) =>
-        observeDirectPostgresActivity(
-          observer,
-          pending,
-          predicate:
-              "query LIKE 'WITH builds AS (%' "
-              'AND @holder::int = ANY(pg_blocking_pids(pid))',
-          parameters: {'holder': holder},
-          expected: 'the current report waiting on the test table lock',
-        );
+    Future<({Future<StaticDataChangeReport> pending})>
+    startBlockedRead() async {
+      final backend = nextFaultBackend = Completer<int>();
+      final pending = reader.read();
+      final pid = await Future.any([
+        backend.future,
+        pending.then(
+          (report) => fail('Report returned ${report.outcome} before BEGIN.'),
+        ),
+      ]);
+      await observeDirectPostgresActivity(
+        observer,
+        pending,
+        // Earlier cuts can leave their own backends waiting on this lock.
+        predicate:
+            "pid = @pid AND query LIKE 'WITH builds AS (%' "
+            'AND @holder::int = ANY(pg_blocking_pids(pid))',
+        parameters: {'pid': pid, 'holder': holder},
+        expected: 'report backend $pid waiting on the test table lock',
+      );
+      return (pending: pending);
+    }
 
     for (var i = 0; i < 2; i++) {
-      blockNextRead = true;
-      final pending = reader.read();
-      await waitForReportLock(pending);
+      final (:pending) = await startBlockedRead();
       clock.elapse(const Duration(seconds: 2));
       proxy.disconnectClients();
       expect((await pending).outcome, StaticDataReportOutcome.reportBusy);
@@ -1014,9 +1031,7 @@ SET report = jsonb_build_object('oversized', repeat('x', 8388609)),
     clock.elapse(const Duration(seconds: 10));
     await blocker.execute('BEGIN');
     await blocker.execute('LOCK TABLE sde_build_diff IN ACCESS EXCLUSIVE MODE');
-    blockNextRead = true;
-    final missingReply = reader.read();
-    await waitForReportLock(missingReply);
+    final (pending: missingReply) = await startBlockedRead();
     proxy.holdTargetReads();
     addTearDown(proxy.releaseTargetReads);
     await blocker.execute('COMMIT');
