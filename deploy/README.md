@@ -80,7 +80,8 @@ then `tree` for characters inside the declared tree. In this example, the
 corporation rule wins even inside the tree. Other in-tree characters are
 members, and characters in alliance `99000002` are guests. A rule that assigns
 `member` outside the tree gives no state and does not try a lower-priority rule.
-An exact guest rule can match even when the tree is unconfigured.
+If `KANAME_ORG_TREE` is unset, `tree` rules never match. Exact guest rules
+can still match.
 
 Use `member`, `guest`, or `none` and positive decimal IDs. An empty or unset
 setting assigns no state. An invalid value, duplicate selector, or value over
