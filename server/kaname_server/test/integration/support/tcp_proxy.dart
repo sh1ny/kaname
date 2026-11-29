@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 /// A loopback TCP forwarder that a test can cut, to make a dependency
 /// disappear while a server is running.
@@ -16,6 +17,8 @@ final class TcpProxy {
   final List<Socket> _sockets = [];
   final List<StreamSubscription<List<int>>> _targetReads = [];
   bool _holdingTargetReads = false;
+  Completer<void>? _nextTargetRead;
+  ({Socket client, List<int> data})? _heldTargetRead;
   int _bytesFromTarget = 0;
 
   /// The bytes read from the target so far, on every connection.
@@ -23,6 +26,24 @@ final class TcpProxy {
 
   int _bytesFromClients = 0;
   int _connections = 0;
+  ({Uint8List prefix, Completer<void> seen})? _cancelRequest;
+
+  /// Observes a full PostgreSQL 3.0 CancelRequest sent for [pid].
+  ///
+  /// Arms before the request's separate TCP connection is accepted. The
+  /// proxy forwards the packet as usual and does not store its secret key.
+  Future<void> observeCancelRequest(int pid) {
+    if (_cancelRequest != null) {
+      throw StateError('A CancelRequest observation is already armed.');
+    }
+    final prefix = ByteData(12)
+      ..setUint32(0, 16)
+      ..setUint32(4, 80877102)
+      ..setUint32(8, pid);
+    final seen = Completer<void>();
+    _cancelRequest = (prefix: prefix.buffer.asUint8List(), seen: seen);
+    return seen.future;
+  }
 
   /// The bytes the clients sent so far, on every connection, whether or
   /// not the target took them: a query a client starts shows here even
@@ -77,6 +98,8 @@ final class TcpProxy {
     server.listen((client) async {
       proxy._sockets.add(client);
       proxy._connections++;
+      final cancel = proxy._cancelRequest;
+      var cancelOffset = 0;
       try {
         final upstream = await connect();
         proxy._sockets.add(upstream);
@@ -85,6 +108,22 @@ final class TcpProxy {
               .cast<List<int>>()
               .map((data) {
                 proxy._bytesFromClients += data.length;
+                if (cancel != null &&
+                    cancelOffset >= 0 &&
+                    identical(proxy._cancelRequest?.seen, cancel.seen)) {
+                  for (final byte in data) {
+                    if (cancelOffset < cancel.prefix.length &&
+                        byte != cancel.prefix[cancelOffset]) {
+                      cancelOffset = -1;
+                      break;
+                    }
+                    if (++cancelOffset == 16) {
+                      proxy._cancelRequest = null;
+                      cancel.seen.complete();
+                      break;
+                    }
+                  }
+                }
                 return data;
               })
               .pipe(upstream)
@@ -104,6 +143,13 @@ final class TcpProxy {
     final reads = upstream.listen(
       (data) {
         _bytesFromTarget += data.length;
+        if (_nextTargetRead case final seen?) {
+          _nextTargetRead = null;
+          _heldTargetRead = (client: client, data: data);
+          holdTargetReads();
+          seen.complete();
+          return;
+        }
         client.add(data);
       },
       onError: (Object _) => client.destroy(),
@@ -141,10 +187,26 @@ final class TcpProxy {
     }
   }
 
-  /// Reads from the target again after [holdTargetReads].
+  /// Buffers the next target chunk without forwarding it, then pauses reads.
+  ///
+  /// Completes when the proxy receives that chunk. The caller must use a
+  /// hang guard and [releaseTargetReads] to forward it and resume.
+  Future<void> holdNextTargetRead() {
+    if (_holdingTargetReads || _nextTargetRead != null) {
+      throw StateError('A target read hold is already active.');
+    }
+    final seen = _nextTargetRead = Completer<void>();
+    return seen.future;
+  }
+
+  /// Delivers the held chunk, if any, and resumes reading from the target.
   void releaseTargetReads() {
+    _nextTargetRead = null;
     if (!_holdingTargetReads) return;
     _holdingTargetReads = false;
+    final held = _heldTargetRead;
+    _heldTargetRead = null;
+    if (held != null) held.client.add(held.data);
     for (final reads in _targetReads) {
       reads.resume();
     }
@@ -158,6 +220,8 @@ final class TcpProxy {
     _sockets.clear();
     _targetReads.clear();
     _holdingTargetReads = false;
+    _nextTargetRead = null;
+    _heldTargetRead = null;
   }
 
   /// Stops listening and destroys every open connection.

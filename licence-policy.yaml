@@ -23,11 +23,12 @@ exceptions:
     licence: unrecognised
     reason: "LICENSE holds MIT plus the Dart project's BSD-3-Clause, both allowlisted"
     approved: 2026-11-15
+  # Approved by the owner on item 136, decision e4249. LICENSE is unchanged.
   - package: postgres
-    version: "3.6.0"
+    version: "3.7.0"
     licence: unrecognised
     reason: "BSD-3-Clause with the template's placeholders unfilled; through serverpod_database, and a direct dependency of kaname_server since sde-import"
-    approved: 2026-11-15
+    approved: 2026-11-29
   - package: serverpod
     version: "4.1.2"
     licence: unrecognised
