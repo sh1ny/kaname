@@ -40,6 +40,8 @@ The owner approved moving the independent advisory-lock check before the next ch
 
 The owner approved a test and design fix for the report's missing-reply case (item 136, decision `e4294`). The test now waits for the same backend to finish the report query and for the proxy to hold reply bytes before it advances the fake clock.
 
+PR CI found a second lost-reply outcome: the driver closed the connection at 75.009614 s and Serverpod surfaced `DatabaseQueryException: Query cancellation failed; connection closed.` The exact `TimeoutException` assertion stopped the test before checkout. A local replay held the 75 s query callback so the driver's 15 s cancel-reply timer could expire. It reproduced the CI error at 75.021039 s, saw the interrupted backend disappear, acquired the advisory lock before checkout, and observed clean defaults on the replacement. Both timeout paths preserve A13. The regression now allows only those two lost-reply errors and checks the same cleanup after either.
+
 ## Licence
 
 The published `LICENSE` files for 3.6.0 and 3.7.0 are byte-for-byte identical (SHA-256 `6e1bc1cd1436a3e57e1b596adc817022ae756a9973f29b4cc5fa9871a25e8179`). Both contain the BSD-3-Clause template with unfilled placeholders. The owner approved the exact-version 3.7.0 exception on 2026-11-29, item 136, decision `e4249`.

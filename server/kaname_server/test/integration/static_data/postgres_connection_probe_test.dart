@@ -275,9 +275,14 @@ Future<void> _probePooledTimeout(
   final clock = Stopwatch();
   final softTimeout = _QueryTimeoutGate(_softQueryTimeout);
   final hardTimeout = _QueryTimeoutGate(_hardQueryTimeout);
+  final cancelReplyTimeout = _QueryTimeoutGate(
+    _hardQueryTimeout - _softQueryTimeout,
+    driverFrame: 'PgConnectionImplementation.cancelPendingStatement',
+  );
   void releaseFault() {
     softTimeout.release();
     hardTimeout.release();
+    cancelReplyTimeout.release();
     proxy.releaseTargetReads();
   }
 
@@ -318,7 +323,9 @@ Future<void> _probePooledTimeout(
           ));
           Future<DatabaseResult> blockedQuery() =>
               session.db.unsafeQuery(_blockedQuery, transaction: tx);
-          await softTimeout.run(() => hardTimeout.run(blockedQuery));
+          await softTimeout.run(
+            () => hardTimeout.run(() => cancelReplyTimeout.run(blockedQuery)),
+          );
         });
       })
       .whenComplete(clock.stop)
@@ -361,12 +368,9 @@ Future<void> _probePooledTimeout(
       ),
     ]);
     if (holdReplies) {
-      // Observe after the real timer is due. Its callback cannot close the
-      // socket before the observer sees Postgres's stable aborted state.
-      await Future.any<void>([
-        hardTimeout.due,
-        call.then((error) => fail('Hard timeout was not held: $error')),
-      ]);
+      // Keep both closing callbacks gated until Postgres records cancellation.
+      // The 75 s query budget and the 15 s cancel-reply budget can expire
+      // together; the driver or Serverpod can report either failure.
       await observeDirectPostgresActivity(
         observer,
         call,
@@ -375,6 +379,7 @@ Future<void> _probePooledTimeout(
         expected: 'the same statement cancelled while replies were held',
       );
       hardTimeout.release();
+      cancelReplyTimeout.release();
     }
     final error = await call;
     print(
@@ -384,10 +389,17 @@ Future<void> _probePooledTimeout(
     expect(
       error,
       holdReplies
-          ? isA<TimeoutException>().having(
-              (error) => error.duration,
-              'reported budget',
-              _hardQueryTimeout,
+          ? anyOf(
+              isA<TimeoutException>().having(
+                (error) => error.duration,
+                'reported budget',
+                _hardQueryTimeout,
+              ),
+              isA<DatabaseQueryException>().having(
+                (error) => error.message,
+                'message',
+                'Query cancellation failed; connection closed.',
+              ),
             )
           : isA<DatabaseQueryException>().having(
               (error) => error.code,
@@ -423,9 +435,10 @@ WHERE pid = @pid AND backend_start = @started
 
 // The driver still owns cancellation even after the real timer is due.
 final class _QueryTimeoutGate implements Timer {
-  _QueryTimeoutGate(this.budget);
+  _QueryTimeoutGate(this.budget, {this.driverFrame});
 
   final Duration budget;
+  final String? driverFrame;
   final _due = Completer<void>();
   final _released = Completer<void>();
   Timer? _timer;
@@ -459,9 +472,17 @@ final class _QueryTimeoutGate implements Timer {
         query,
         zoneSpecification: ZoneSpecification(
           createTimer: (self, parent, zone, duration, callback) {
-            if (_timer != null ||
-                duration != budget ||
-                !StackTrace.current.toString().contains('package:postgres/')) {
+            if (_timer != null || duration != budget) {
+              return parent.createTimer(zone, duration, callback);
+            }
+            final frame = StackTrace.current
+                .toString()
+                .split('\n')
+                .where((line) => line.contains('(package:postgres/'))
+                .firstOrNull;
+            final expected = driverFrame;
+            if (frame == null ||
+                (expected != null && !frame.contains(expected))) {
               return parent.createTimer(zone, duration, callback);
             }
             _timer = parent.createTimer(zone, duration, () {
