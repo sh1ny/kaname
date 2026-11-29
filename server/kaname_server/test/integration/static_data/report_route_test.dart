@@ -969,7 +969,8 @@ void _connectionLossCase() {
       tokens: ReadWorkTokens(clock: clock),
       clock: clock,
     );
-    Future<({Future<StaticDataChangeReport> pending})>
+    const reportQuery = "pid = @pid AND query LIKE 'WITH builds AS (%'";
+    Future<({int pid, Future<StaticDataChangeReport> pending})>
     startBlockedRead() async {
       final backend = nextFaultBackend = Completer<int>();
       final pending = reader.read();
@@ -983,17 +984,15 @@ void _connectionLossCase() {
         observer,
         pending,
         // Earlier cuts can leave their own backends waiting on this lock.
-        predicate:
-            "pid = @pid AND query LIKE 'WITH builds AS (%' "
-            'AND @holder::int = ANY(pg_blocking_pids(pid))',
+        predicate: '$reportQuery AND @holder::int = ANY(pg_blocking_pids(pid))',
         parameters: {'pid': pid, 'holder': holder},
         expected: 'report backend $pid waiting on the test table lock',
       );
-      return (pending: pending);
+      return (pid: pid, pending: pending);
     }
 
     for (var i = 0; i < 2; i++) {
-      final (:pending) = await startBlockedRead();
+      final pending = (await startBlockedRead()).pending;
       clock.elapse(const Duration(seconds: 2));
       proxy.disconnectClients();
       expect((await pending).outcome, StaticDataReportOutcome.reportBusy);
@@ -1031,10 +1030,23 @@ SET report = jsonb_build_object('oversized', repeat('x', 8388609)),
     clock.elapse(const Duration(seconds: 10));
     await blocker.execute('BEGIN');
     await blocker.execute('LOCK TABLE sde_build_diff IN ACCESS EXCLUSIVE MODE');
-    final (pending: missingReply) = await startBlockedRead();
-    proxy.holdTargetReads();
+    final (:pid, pending: missingReply) = await startBlockedRead();
+    final bufferedReply = proxy.holdNextTargetRead();
     addTearDown(proxy.releaseTargetReads);
     await blocker.execute('COMMIT');
+    await observeDirectPostgresActivity(
+      observer,
+      missingReply,
+      predicate: "$reportQuery AND state = 'idle in transaction'",
+      parameters: {'pid': pid},
+      expected: 'report backend $pid finished while its reply was held',
+    );
+    await Future.any<void>([
+      bufferedReply,
+      missingReply.then(
+        (_) => fail('Report answered before its reply was held.'),
+      ),
+    ]);
     var answered = false;
     unawaited(missingReply.then<void>((_) => answered = true));
     clock.elapse(const Duration(seconds: 11));

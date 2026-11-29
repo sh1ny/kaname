@@ -38,6 +38,8 @@ The owner approved one additional pre-ship fix on 2026-11-29 (item 136, decision
 
 The owner approved moving the independent advisory-lock check before the next checkout (item 136, decision `e4278`). This prevents cleanup at checkout from masking a lock left behind by the interrupted transaction.
 
+The owner approved a test and design fix for the report's missing-reply case (item 136, decision `e4294`). The test now waits for the same backend to finish the report query and for the proxy to hold reply bytes before it advances the fake clock.
+
 ## Licence
 
 The published `LICENSE` files for 3.6.0 and 3.7.0 are byte-for-byte identical (SHA-256 `6e1bc1cd1436a3e57e1b596adc817022ae756a9973f29b4cc5fa9871a25e8179`). Both contain the BSD-3-Clause template with unfilled placeholders. The owner approved the exact-version 3.7.0 exception on 2026-11-29, item 136, decision `e4249`.

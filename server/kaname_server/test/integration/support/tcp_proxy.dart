@@ -17,6 +17,8 @@ final class TcpProxy {
   final List<Socket> _sockets = [];
   final List<StreamSubscription<List<int>>> _targetReads = [];
   bool _holdingTargetReads = false;
+  Completer<void>? _nextTargetRead;
+  ({Socket client, List<int> data})? _heldTargetRead;
   int _bytesFromTarget = 0;
 
   /// The bytes read from the target so far, on every connection.
@@ -141,6 +143,13 @@ final class TcpProxy {
     final reads = upstream.listen(
       (data) {
         _bytesFromTarget += data.length;
+        if (_nextTargetRead case final seen?) {
+          _nextTargetRead = null;
+          _heldTargetRead = (client: client, data: data);
+          holdTargetReads();
+          seen.complete();
+          return;
+        }
         client.add(data);
       },
       onError: (Object _) => client.destroy(),
@@ -178,10 +187,26 @@ final class TcpProxy {
     }
   }
 
-  /// Reads from the target again after [holdTargetReads].
+  /// Buffers the next target chunk without forwarding it, then pauses reads.
+  ///
+  /// Completes when the proxy receives that chunk. The caller must use a
+  /// hang guard and [releaseTargetReads] to forward it and resume.
+  Future<void> holdNextTargetRead() {
+    if (_holdingTargetReads || _nextTargetRead != null) {
+      throw StateError('A target read hold is already active.');
+    }
+    final seen = _nextTargetRead = Completer<void>();
+    return seen.future;
+  }
+
+  /// Delivers the held chunk, if any, and resumes reading from the target.
   void releaseTargetReads() {
+    _nextTargetRead = null;
     if (!_holdingTargetReads) return;
     _holdingTargetReads = false;
+    final held = _heldTargetRead;
+    _heldTargetRead = null;
+    if (held != null) held.client.add(held.data);
     for (final reads in _targetReads) {
       reads.resume();
     }
@@ -195,6 +220,8 @@ final class TcpProxy {
     _sockets.clear();
     _targetReads.clear();
     _holdingTargetReads = false;
+    _nextTargetRead = null;
+    _heldTargetRead = null;
   }
 
   /// Stops listening and destroys every open connection.
