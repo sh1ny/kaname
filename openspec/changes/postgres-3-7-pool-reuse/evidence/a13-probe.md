@@ -30,6 +30,8 @@ The stricter probe ran with the manifest pinned to 3.7.0 on top of #58. It confi
 
 The focused run passed both A13 cases, both named status bounds, the status join at the token limit, the 10 s report statement cap, setting invalidation and the operation and admin token limits. Its only failure occurred before the connection-loss scenario: Serverpod migrations need a second connection, which the one-socket fault fixture had disallowed. The fixture now boots its one-socket server against the already migrated scratch database. The named report connection-loss test then passed with both socket cuts, the original work-count and deadline assertions, the payload bound and the missing-reply case.
 
+Pre-ship review found that the hard timeout could remove the aborted backend before a slow observer saw it. The probe now lets the real driver timer expire but holds its callback until the observer confirms the cancellation. The held-path rerun observed the CancelRequest at 60.003221 s and the driver timeout at 75.009359 s with a reported 75 s budget. The interrupted backend was gone before checkout, and the borrower was clean.
+
 ## Licence
 
 The published `LICENSE` files for 3.6.0 and 3.7.0 are byte-for-byte identical (SHA-256 `6e1bc1cd1436a3e57e1b596adc817022ae756a9973f29b4cc5fa9871a25e8179`). Both contain the BSD-3-Clause template with unfilled placeholders. The owner approved the exact-version 3.7.0 exception on 2026-11-29, item 136, decision `e4249`.

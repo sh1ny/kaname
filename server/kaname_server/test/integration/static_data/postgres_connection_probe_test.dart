@@ -13,6 +13,7 @@ import '../test_tools/serverpod_test_tools.dart';
 
 const _connectTimeout = Duration(seconds: 3);
 const _probeDeadline = Duration(seconds: 5);
+const _hardQueryTimeout = Duration(seconds: 75);
 
 // A11 (postgres 3.6.0): a withheld handshake timed out at about 3 s.
 // Graceful close was still pending after 200 ms with the reply held;
@@ -263,6 +264,7 @@ Future<void> _probePooledTimeout(
   final idle = await snapshot();
   expect(idle.skip(2), orderedEquals(['off', null, false]));
   final clock = Stopwatch();
+  final hardTimeout = holdReplies ? _HardQueryTimeoutGate() : null;
   final dispatch =
       Completer<({DatabaseResultRow backend, Future<Duration> cancel})>();
   final call = server.pod
@@ -297,7 +299,9 @@ Future<void> _probePooledTimeout(
             backend: active,
             cancel: cancellation.then((_) => clock.elapsed),
           ));
-          await session.db.unsafeQuery(_blockedQuery, transaction: tx);
+          Future<DatabaseResult> blockedQuery() =>
+              session.db.unsafeQuery(_blockedQuery, transaction: tx);
+          await (hardTimeout?.run(blockedQuery) ?? blockedQuery());
         });
       })
       .whenComplete(clock.stop)
@@ -327,7 +331,13 @@ Future<void> _probePooledTimeout(
         (error) => fail('Transaction ended before CancelRequest: $error'),
       ),
     ]);
-    if (holdReplies) {
+    if (hardTimeout != null) {
+      // Observe after the real timer is due. Its callback cannot close the
+      // socket before the observer sees Postgres's stable aborted state.
+      await Future.any<void>([
+        hardTimeout.due,
+        call.then((error) => fail('Hard timeout was not held: $error')),
+      ]);
       await observeDirectPostgresActivity(
         observer,
         call,
@@ -335,6 +345,7 @@ Future<void> _probePooledTimeout(
         parameters: statement,
         expected: 'the same statement cancelled while replies were held',
       );
+      hardTimeout.release();
     }
     final error = await call;
     print(
@@ -347,7 +358,7 @@ Future<void> _probePooledTimeout(
           ? isA<TimeoutException>().having(
               (error) => error.duration,
               'reported budget',
-              const Duration(seconds: 75),
+              _hardQueryTimeout,
             )
           : isA<DatabaseQueryException>().having(
               (error) => error.code,
@@ -356,6 +367,7 @@ Future<void> _probePooledTimeout(
             ),
     );
   } finally {
+    hardTimeout?.release();
     proxy.releaseTargetReads();
   }
 
@@ -377,6 +389,37 @@ WHERE pid = @pid AND backend_start = @started
   // This separate backend cannot reacquire the exact lock until the
   // interrupted backend releases it, even if the next borrower is different.
   await observer.execute('SELECT pg_advisory_xact_lock($_sessionLock)');
+}
+
+final class _HardQueryTimeoutGate {
+  final _due = Completer<void>();
+  final _released = Completer<void>();
+  var _armed = false;
+
+  Future<void> get due => _due.future;
+
+  Future<DatabaseResult> run(Future<DatabaseResult> Function() query) =>
+      runZoned(
+        query,
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, callback) {
+            if (_armed ||
+                duration != _hardQueryTimeout ||
+                !StackTrace.current.toString().contains('package:postgres/')) {
+              return parent.createTimer(zone, duration, callback);
+            }
+            _armed = true;
+            return parent.createTimer(zone, duration, () {
+              _due.complete();
+              unawaited(_released.future.then((_) => callback()));
+            });
+          },
+        ),
+      );
+
+  void release() {
+    if (!_released.isCompleted) _released.complete();
+  }
 }
 
 Future<TcpProxy> _proxyTo(PostgresConnectionSettings database) =>
