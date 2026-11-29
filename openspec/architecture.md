@@ -61,6 +61,7 @@ flowchart LR
 | State | Sole writer | Lifetime | Invalidation / rebuild | Authoritative copy |
 |---|---|---|---|---|
 | Member accounts, signing identities and sessions | Server main isolate | Stable account ID; bearer lifetime follows the signing identity and membership | Transfer detaches the character and revokes its signing sessions without moving the old account or clearing a device holder (ADR 0020) | Postgres |
+| Member state | No stored result | One server read | Derive again from deployment rules, current account links and stored public affiliation (ADR 0021) | Deployment policy and Postgres |
 | Groups, policies and org records | Server main isolate | Install lifetime; soft delete | Affiliation and policy checks | Postgres |
 | Character data on a server | Server (the character's one token holder) | Per policy retention | Sync recipes re-pull from ESI | Postgres; ESI upstream |
 | Character data in solo | Device (the character's one token holder) | Until handed over or deleted | Local sync recipes | Device local store; ESI upstream |
@@ -125,3 +126,4 @@ Accepted, not superseded. Proposed ADRs are drafts and are not listed.
 | [0017](../docs/adr/0017-esi-holder-handoff.md) | Durable ESI holder handoff; see ADR 0020 for recovery after ownership changes. Verified reclaim stays in M7. | — |
 | [0018](../docs/adr/0018-scoped-static-data-administration.md) | Live Kaname admin scope for static-data mutations; public reads stay open | [0015](../docs/adr/0015-interim-install-admin-key.md) |
 | [0020](../docs/adr/0020-character-ownership-and-account-data.md) | Stable accounts and signing identities; transfer revokes old authority without moving private records or clearing a device holder | [0019](../docs/adr/0019-member-account-and-signing-identity.md) |
+| [0021](../docs/adr/0021-member-state-authority.md) | Derive member state on read; roster data is scoped to the exact viewer session | — |

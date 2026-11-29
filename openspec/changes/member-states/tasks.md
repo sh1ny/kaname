@@ -43,7 +43,7 @@ Paths below are relative to the repository root. The named files define the test
 
 ## 1. Record member-state authority
 
-- [ ] 1.1 Write accepted ADR 0021 carrying C1, C2, C4 and C5, and index it in `openspec/architecture.md`. Check the links and run strict OpenSpec validation.
+- [x] 1.1 Write accepted ADR 0021 carrying C1, C2, C4 and C5, and index it in `openspec/architecture.md`. Check the links and run strict OpenSpec validation.
 
 ## 2. Derive and scope member state on the server
 
