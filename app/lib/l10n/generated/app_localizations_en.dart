@@ -866,6 +866,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String get esiRosterTitle => 'Linked characters';
 
   @override
+  String esiRosterAccountState(String state) {
+    return 'Account state: $state';
+  }
+
+  @override
+  String get esiRosterMember => 'Member';
+
+  @override
+  String get esiRosterGuest => 'Guest';
+
+  @override
+  String get esiRosterNone => 'No membership';
+
+  @override
+  String esiRosterCorporation(String id) {
+    return 'Corporation ID: $id';
+  }
+
+  @override
+  String esiRosterAlliance(String id) {
+    return 'Alliance ID: $id';
+  }
+
+  @override
+  String get esiRosterNoAlliance => 'No alliance';
+
+  @override
+  String get esiRosterAffiliationUnknown => 'Affiliation unknown';
+
+  @override
+  String esiRosterAffiliationObserved(String date) {
+    return 'Affiliation observed: $date';
+  }
+
+  @override
   String esiRosterMain(String name) {
     return 'Main: $name';
   }

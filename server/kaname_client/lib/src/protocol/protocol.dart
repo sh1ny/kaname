@@ -21,9 +21,11 @@ import 'esi/esi_route_count_item.dart' as _iy73o4xt;
 import 'esi/esi_route_count_page.dart' as _ikoz4zoy;
 import 'esi/member_account_mutation.dart' as _i59p56h3;
 import 'esi/member_account_status.dart' as _imvcpcvn;
+import 'esi/member_affiliation.dart' as _iksgacqv;
 import 'esi/member_character.dart' as _ixvgfduz;
 import 'esi/member_roster_page.dart' as _if1eutsr;
 import 'esi/member_roster_status.dart' as _il40m74f;
+import 'esi/member_state.dart' as _igipkeh7;
 import 'health/dependency_status.dart' as _iztepymd;
 import 'health/health_report.dart' as _if75m2mz;
 import 'static_data/admin_answer.dart' as _iyccfpu2;
@@ -63,9 +65,11 @@ export 'esi/esi_route_count_item.dart';
 export 'esi/esi_route_count_page.dart';
 export 'esi/member_account_mutation.dart';
 export 'esi/member_account_status.dart';
+export 'esi/member_affiliation.dart';
 export 'esi/member_character.dart';
 export 'esi/member_roster_page.dart';
 export 'esi/member_roster_status.dart';
+export 'esi/member_state.dart';
 export 'health/dependency_status.dart';
 export 'health/health_report.dart';
 export 'static_data/admin_answer.dart';
@@ -120,9 +124,11 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ikoz4zoy.EsiRouteCountPage>,
           _isc.getType<_i59p56h3.MemberAccountMutation>,
           _isc.getType<_imvcpcvn.MemberAccountStatus>,
+          _isc.getType<_iksgacqv.MemberAffiliation>,
           _isc.getType<_ixvgfduz.MemberCharacter>,
           _isc.getType<_if1eutsr.MemberRosterPage>,
           _isc.getType<_il40m74f.MemberRosterStatus>,
+          _isc.getType<_igipkeh7.MemberState>,
           _isc.getType<_iztepymd.DependencyStatus>,
           _isc.getType<_if75m2mz.HealthReport>,
           _isc.getType<_iyccfpu2.AdminAnswer>,
@@ -164,9 +170,11 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ikoz4zoy.EsiRouteCountPage?>,
           _isc.getType<_i59p56h3.MemberAccountMutation?>,
           _isc.getType<_imvcpcvn.MemberAccountStatus?>,
+          _isc.getType<_iksgacqv.MemberAffiliation?>,
           _isc.getType<_ixvgfduz.MemberCharacter?>,
           _isc.getType<_if1eutsr.MemberRosterPage?>,
           _isc.getType<_il40m74f.MemberRosterStatus?>,
+          _isc.getType<_igipkeh7.MemberState?>,
           _isc.getType<_iztepymd.DependencyStatus?>,
           _isc.getType<_if75m2mz.HealthReport?>,
           _isc.getType<_iyccfpu2.AdminAnswer?>,
@@ -222,9 +230,11 @@ class Protocol extends _isc.SerializationManager
           'EsiRouteCountPage',
           'MemberAccountMutation',
           'MemberAccountStatus',
+          'MemberAffiliation',
           'MemberCharacter',
           'MemberRosterPage',
           'MemberRosterStatus',
+          'MemberState',
           'DependencyStatus',
           'HealthReport',
           'AdminAnswer',
@@ -304,6 +314,9 @@ class Protocol extends _isc.SerializationManager
     if (t == _imvcpcvn.MemberAccountStatus) {
       return _imvcpcvn.MemberAccountStatus.fromJson(data) as T;
     }
+    if (t == _iksgacqv.MemberAffiliation) {
+      return _iksgacqv.MemberAffiliation.fromJson(data) as T;
+    }
     if (t == _ixvgfduz.MemberCharacter) {
       return _ixvgfduz.MemberCharacter.fromJson(data) as T;
     }
@@ -312,6 +325,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _il40m74f.MemberRosterStatus) {
       return _il40m74f.MemberRosterStatus.fromJson(data) as T;
+    }
+    if (t == _igipkeh7.MemberState) {
+      return _igipkeh7.MemberState.fromJson(data) as T;
     }
     if (t == _iztepymd.DependencyStatus) {
       return _iztepymd.DependencyStatus.fromJson(data) as T;
@@ -447,6 +463,10 @@ class Protocol extends _isc.SerializationManager
               : null)
           as T;
     }
+    if (t == _isc.getType<_iksgacqv.MemberAffiliation?>()) {
+      return (data != null ? _iksgacqv.MemberAffiliation.fromJson(data) : null)
+          as T;
+    }
     if (t == _isc.getType<_ixvgfduz.MemberCharacter?>()) {
       return (data != null ? _ixvgfduz.MemberCharacter.fromJson(data) : null)
           as T;
@@ -458,6 +478,9 @@ class Protocol extends _isc.SerializationManager
     if (t == _isc.getType<_il40m74f.MemberRosterStatus?>()) {
       return (data != null ? _il40m74f.MemberRosterStatus.fromJson(data) : null)
           as T;
+    }
+    if (t == _isc.getType<_igipkeh7.MemberState?>()) {
+      return (data != null ? _igipkeh7.MemberState.fromJson(data) : null) as T;
     }
     if (t == _isc.getType<_iztepymd.DependencyStatus?>()) {
       return (data != null ? _iztepymd.DependencyStatus.fromJson(data) : null)
@@ -695,9 +718,11 @@ class Protocol extends _isc.SerializationManager
       _ikoz4zoy.EsiRouteCountPage => 'EsiRouteCountPage',
       _i59p56h3.MemberAccountMutation => 'MemberAccountMutation',
       _imvcpcvn.MemberAccountStatus => 'MemberAccountStatus',
+      _iksgacqv.MemberAffiliation => 'MemberAffiliation',
       _ixvgfduz.MemberCharacter => 'MemberCharacter',
       _if1eutsr.MemberRosterPage => 'MemberRosterPage',
       _il40m74f.MemberRosterStatus => 'MemberRosterStatus',
+      _igipkeh7.MemberState => 'MemberState',
       _iztepymd.DependencyStatus => 'DependencyStatus',
       _if75m2mz.HealthReport => 'HealthReport',
       _iyccfpu2.AdminAnswer => 'AdminAnswer',
@@ -762,12 +787,16 @@ class Protocol extends _isc.SerializationManager
         return 'MemberAccountMutation';
       case _imvcpcvn.MemberAccountStatus():
         return 'MemberAccountStatus';
+      case _iksgacqv.MemberAffiliation():
+        return 'MemberAffiliation';
       case _ixvgfduz.MemberCharacter():
         return 'MemberCharacter';
       case _if1eutsr.MemberRosterPage():
         return 'MemberRosterPage';
       case _il40m74f.MemberRosterStatus():
         return 'MemberRosterStatus';
+      case _igipkeh7.MemberState():
+        return 'MemberState';
       case _iztepymd.DependencyStatus():
         return 'DependencyStatus';
       case _if75m2mz.HealthReport():
@@ -870,6 +899,9 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'MemberAccountStatus') {
       return deserialize<_imvcpcvn.MemberAccountStatus>(data['data']);
     }
+    if (dataClassName == 'MemberAffiliation') {
+      return deserialize<_iksgacqv.MemberAffiliation>(data['data']);
+    }
     if (dataClassName == 'MemberCharacter') {
       return deserialize<_ixvgfduz.MemberCharacter>(data['data']);
     }
@@ -878,6 +910,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'MemberRosterStatus') {
       return deserialize<_il40m74f.MemberRosterStatus>(data['data']);
+    }
+    if (dataClassName == 'MemberState') {
+      return deserialize<_igipkeh7.MemberState>(data['data']);
     }
     if (dataClassName == 'DependencyStatus') {
       return deserialize<_iztepymd.DependencyStatus>(data['data']);

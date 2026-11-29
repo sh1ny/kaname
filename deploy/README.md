@@ -66,6 +66,33 @@ without an EVE token and doesn't require a tree or an EVE SSO registration.
 A failed lookup leaves the last valid observation in place until a later
 refresh succeeds.
 
+### Member states
+
+Set `KANAME_MEMBER_STATE_RULES` in `deploy/.env` and recreate the server
+container to apply it. For example, with `KANAME_ORG_TREE=alliance:99000001`:
+
+```dotenv
+KANAME_MEMBER_STATE_RULES=tree=member,corporation:98000001=none,alliance:99000002=guest
+```
+
+The server uses the first matching rule: exact corporation, exact alliance,
+then `tree` for characters inside the declared tree. In this example, the
+corporation rule wins even inside the tree. Other in-tree characters are
+members, and characters in alliance `99000002` are guests. A rule that assigns
+`member` outside the tree gives no state and does not try a lower-priority rule.
+If `KANAME_ORG_TREE` is unset, `tree` rules never match. Exact guest rules
+can still match.
+
+Use `member`, `guest`, or `none` and positive decimal IDs. An empty or unset
+setting assigns no state. An invalid value, duplicate selector, or value over
+16 KiB prevents startup and names the setting.
+
+Connected ESI Settings shows the account's strongest state across its linked,
+unblocked characters. It also shows each character's stored corporation and
+alliance IDs and observation time. A failed ESI lookup keeps the last valid
+observation. Refresh the roster to read the latest saved result. These rules
+do not control sign-in or ESI authorization.
+
 ### ESI vault backups
 
 Back up `KANAME_ESI_VAULT_KEY` separately from Postgres. The key is 32 random

@@ -10,7 +10,10 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:kaname_server/src/generated/protocol.dart' as _iwxagaxh;
 import 'package:serverpod/serverpod.dart' as _is;
+
+import '../esi/member_affiliation.dart' as _i96wvccf;
 
 /// Character display data; no grant, owner hash or bearer.
 abstract class MemberCharacter
@@ -19,12 +22,14 @@ abstract class MemberCharacter
     required this.characterId,
     required this.name,
     required this.blocked,
+    this.affiliation,
   });
 
   factory MemberCharacter({
     required String characterId,
     required String name,
     required bool blocked,
+    _i96wvccf.MemberAffiliation? affiliation,
   }) = _MemberCharacterImpl;
 
   factory MemberCharacter.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -32,6 +37,11 @@ abstract class MemberCharacter
       characterId: jsonSerialization['characterId'] as String,
       name: jsonSerialization['name'] as String,
       blocked: _is.BoolJsonExtension.fromJson(jsonSerialization['blocked']),
+      affiliation: jsonSerialization['affiliation'] == null
+          ? null
+          : _iwxagaxh.Protocol().deserialize<_i96wvccf.MemberAffiliation>(
+              jsonSerialization['affiliation'],
+            ),
     );
   }
 
@@ -41,10 +51,18 @@ abstract class MemberCharacter
 
   bool blocked;
 
+  _i96wvccf.MemberAffiliation? affiliation;
+
   /// Returns a shallow copy of this [MemberCharacter]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
-  MemberCharacter copyWith({String? characterId, String? name, bool? blocked});
+  MemberCharacter copyWith({
+    String? characterId,
+    String? name,
+    bool? blocked,
+    _i96wvccf.MemberAffiliation? affiliation =
+        const _UndefinedMemberCharacter$affiliation(),
+  });
   @override
   Map<String, dynamic> toJson() {
     return {
@@ -52,6 +70,7 @@ abstract class MemberCharacter
       'characterId': characterId,
       'name': name,
       'blocked': blocked,
+      if (affiliation != null) 'affiliation': affiliation?.toJson(),
     };
   }
 
@@ -62,6 +81,7 @@ abstract class MemberCharacter
       'characterId': characterId,
       'name': name,
       'blocked': blocked,
+      if (affiliation != null) 'affiliation': affiliation?.toJsonForProtocol(),
     };
   }
 
@@ -71,22 +91,42 @@ abstract class MemberCharacter
   }
 }
 
+class _UndefinedMemberCharacter$affiliation extends _is.UndefinedSentinel
+    implements _i96wvccf.MemberAffiliation {
+  const _UndefinedMemberCharacter$affiliation();
+}
+
 class _MemberCharacterImpl extends MemberCharacter {
   _MemberCharacterImpl({
     required String characterId,
     required String name,
     required bool blocked,
-  }) : super._(characterId: characterId, name: name, blocked: blocked);
+    _i96wvccf.MemberAffiliation? affiliation,
+  }) : super._(
+         characterId: characterId,
+         name: name,
+         blocked: blocked,
+         affiliation: affiliation,
+       );
 
   /// Returns a shallow copy of this [MemberCharacter]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
   @override
-  MemberCharacter copyWith({String? characterId, String? name, bool? blocked}) {
+  MemberCharacter copyWith({
+    String? characterId,
+    String? name,
+    bool? blocked,
+    _i96wvccf.MemberAffiliation? affiliation =
+        const _UndefinedMemberCharacter$affiliation(),
+  }) {
     return MemberCharacter(
       characterId: characterId ?? this.characterId,
       name: name ?? this.name,
       blocked: blocked ?? this.blocked,
+      affiliation: affiliation is _is.UndefinedSentinel
+          ? this.affiliation?.copyWith()
+          : affiliation,
     );
   }
 }

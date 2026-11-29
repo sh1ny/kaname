@@ -15,6 +15,7 @@ import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
 import '../esi/member_character.dart' as _idwuil4b;
 import '../esi/member_roster_status.dart' as _i4dtv4x5;
+import '../esi/member_state.dart' as _iehgwyew;
 
 /// One connected account page with main and signing roles outside the page.
 abstract class MemberRosterPage
@@ -22,6 +23,7 @@ abstract class MemberRosterPage
   MemberRosterPage._({
     required this.status,
     this.accountId,
+    this.accountState,
     this.main,
     this.signing,
     required this.characters,
@@ -31,6 +33,7 @@ abstract class MemberRosterPage
   factory MemberRosterPage({
     required _i4dtv4x5.MemberRosterStatus status,
     String? accountId,
+    _iehgwyew.MemberState? accountState,
     _idwuil4b.MemberCharacter? main,
     _idwuil4b.MemberCharacter? signing,
     required List<_idwuil4b.MemberCharacter> characters,
@@ -43,6 +46,11 @@ abstract class MemberRosterPage
         (jsonSerialization['status'] as String),
       ),
       accountId: jsonSerialization['accountId'] as String?,
+      accountState: jsonSerialization['accountState'] == null
+          ? null
+          : _iehgwyew.MemberState.fromJson(
+              (jsonSerialization['accountState'] as String),
+            ),
       main: jsonSerialization['main'] == null
           ? null
           : _i7wvxdxe.Protocol().deserialize<_idwuil4b.MemberCharacter>(
@@ -65,6 +73,8 @@ abstract class MemberRosterPage
 
   String? accountId;
 
+  _iehgwyew.MemberState? accountState;
+
   _idwuil4b.MemberCharacter? main;
 
   _idwuil4b.MemberCharacter? signing;
@@ -79,6 +89,7 @@ abstract class MemberRosterPage
   MemberRosterPage copyWith({
     _i4dtv4x5.MemberRosterStatus? status,
     String? accountId,
+    _iehgwyew.MemberState? accountState,
     _idwuil4b.MemberCharacter? main = const _UndefinedMemberRosterPage$main(),
     _idwuil4b.MemberCharacter? signing =
         const _UndefinedMemberRosterPage$main(),
@@ -91,6 +102,7 @@ abstract class MemberRosterPage
       '__className__': 'MemberRosterPage',
       'status': status.toJson(),
       if (accountId != null) 'accountId': accountId,
+      if (accountState != null) 'accountState': accountState?.toJson(),
       if (main != null) 'main': main?.toJson(),
       if (signing != null) 'signing': signing?.toJson(),
       'characters': characters.toJson(valueToJson: (v) => v.toJson()),
@@ -104,6 +116,7 @@ abstract class MemberRosterPage
       '__className__': 'MemberRosterPage',
       'status': status.toJson(),
       if (accountId != null) 'accountId': accountId,
+      if (accountState != null) 'accountState': accountState?.toJson(),
       if (main != null) 'main': main?.toJsonForProtocol(),
       if (signing != null) 'signing': signing?.toJsonForProtocol(),
       'characters': characters.toJson(
@@ -130,6 +143,7 @@ class _MemberRosterPageImpl extends MemberRosterPage {
   _MemberRosterPageImpl({
     required _i4dtv4x5.MemberRosterStatus status,
     String? accountId,
+    _iehgwyew.MemberState? accountState,
     _idwuil4b.MemberCharacter? main,
     _idwuil4b.MemberCharacter? signing,
     required List<_idwuil4b.MemberCharacter> characters,
@@ -137,6 +151,7 @@ class _MemberRosterPageImpl extends MemberRosterPage {
   }) : super._(
          status: status,
          accountId: accountId,
+         accountState: accountState,
          main: main,
          signing: signing,
          characters: characters,
@@ -150,6 +165,7 @@ class _MemberRosterPageImpl extends MemberRosterPage {
   MemberRosterPage copyWith({
     _i4dtv4x5.MemberRosterStatus? status,
     Object? accountId = _Undefined,
+    Object? accountState = _Undefined,
     _idwuil4b.MemberCharacter? main = const _UndefinedMemberRosterPage$main(),
     _idwuil4b.MemberCharacter? signing =
         const _UndefinedMemberRosterPage$main(),
@@ -159,6 +175,9 @@ class _MemberRosterPageImpl extends MemberRosterPage {
     return MemberRosterPage(
       status: status ?? this.status,
       accountId: accountId is String? ? accountId : this.accountId,
+      accountState: accountState is _iehgwyew.MemberState?
+          ? accountState
+          : this.accountState,
       main: main is _isc.UndefinedSentinel ? this.main?.copyWith() : main,
       signing: signing is _isc.UndefinedSentinel
           ? this.signing?.copyWith()

@@ -91,6 +91,7 @@ services:
     environment:
       <<: *server-environment
       KANAME_ORG_TREE: ${KANAME_ORG_TREE:-}
+      KANAME_MEMBER_STATE_RULES: ${KANAME_MEMBER_STATE_RULES:-}
       # Server-only EVE SSO configuration. Unset credentials disable SSO.
       KANAME_ESI_SSO_CLIENT_ID: ${KANAME_ESI_SSO_CLIENT_ID:-}
       KANAME_ESI_SSO_CLIENT_SECRET: ${KANAME_ESI_SSO_CLIENT_SECRET:-}

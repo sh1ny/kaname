@@ -28,7 +28,7 @@ void main() {
   });
 
   test(
-    'production server reads call history only through its scoped store',
+    'production protects the call-log and own-roster storage boundaries',
     () {
       final server = p.normalize(p.absolute('../../server/kaname_server'));
       final violations = <String>[];
@@ -42,18 +42,81 @@ void main() {
           final relative = p
               .split(p.relative(file.path, from: server))
               .join('/');
-          if (relative.startsWith('lib/src/generated/') ||
-              relative == 'lib/src/esi/esi_call_log_store.dart') {
-            continue;
-          }
-          for (final symbol in _references(file.readAsStringSync())) {
-            violations.add('$relative: $symbol bypasses call-log privacy');
-          }
+          if (relative.startsWith('lib/src/generated/')) continue;
+          violations.addAll(_violations(relative, file.readAsStringSync()));
         }
       }
       expect(violations, isEmpty, reason: violations.join('\n'));
     },
   );
+
+  test('production member-state delivery cannot bypass the own-roster scope', () {
+    expect(
+      _violations('lib/src/esi/unscoped_endpoint.dart', '''
+        Future<void> bypass(Session session) async {
+          await session.db.unsafeQuery('SELECT * FROM character_' 'affiliation');
+          await generated.CharacterAffiliationRow.db.find(session);
+          await MemberStateReader.forPod(session.serverpod).readAccount(session);
+          await AffiliationStore(session).read(5);
+        }
+      '''),
+      unorderedEquals([
+        'lib/src/esi/unscoped_endpoint.dart: unscoped character_affiliation access',
+        'lib/src/esi/unscoped_endpoint.dart: unscoped CharacterAffiliationRow access',
+        'lib/src/esi/unscoped_endpoint.dart: unscoped MemberStateReader access',
+        'lib/src/esi/unscoped_endpoint.dart: unscoped AffiliationStore access',
+      ]),
+    );
+    expect(
+      _violations('lib/src/esi/member_roster_endpoint.dart', '''
+      // The own-roster store owns character_affiliation delivery.
+      await MemberRosterStore().read(session);
+    '''),
+      isEmpty,
+    );
+  });
+
+  test('rejects a raw affiliation read with an interpolated predicate', () {
+    expect(
+      _violations('lib/src/esi/unscoped_endpoint.dart', r'''
+        Future<void> bypass(Session session, String predicate) async {
+          await session.db.unsafeQuery(
+            'SELECT * FROM character_' 'affiliation WHERE $predicate',
+          );
+        }
+      '''),
+      [
+        'lib/src/esi/unscoped_endpoint.dart: unscoped character_affiliation access',
+      ],
+    );
+  });
+}
+
+const _callLog = 'lib/src/esi/esi_call_log_store.dart';
+const _affiliation = 'lib/src/affiliation/affiliation_store.dart';
+const _state = 'lib/src/affiliation/member_state_reader.dart';
+const _roster = 'lib/src/esi/member_roster_store.dart';
+const _tables = {'esi_call_log_entry', 'character_affiliation'};
+const _owners = {
+  'EsiCallLogRow': {_callLog},
+  'EsiCallLogRowTable': {_callLog},
+  'esi_call_log_entry': {_callLog},
+  'CharacterAffiliationRow': {_affiliation},
+  'CharacterAffiliationRowTable': {_affiliation},
+  'character_affiliation': {_affiliation, _state, _roster},
+  'AffiliationStore': {
+    _affiliation,
+    'lib/src/affiliation/affiliation_runtime.dart',
+  },
+  'MemberStateReader': {_state, _roster, 'lib/src/kaname_serverpod.dart'},
+};
+
+Iterable<String> _violations(String relative, String source) sync* {
+  for (final symbol in _references(source)) {
+    if (!_owners[symbol]!.contains(relative)) {
+      yield '$relative: unscoped $symbol access';
+    }
+  }
 }
 
 Set<String> _references(String source) {
@@ -63,17 +126,17 @@ Set<String> _references(String source) {
 }
 
 final class _StorageReferences extends RecursiveAstVisitor<void> {
-  static const _types = {'EsiCallLogRow', 'EsiCallLogRowTable'};
-  static const _table = 'esi_call_log_entry';
   final found = <String>{};
 
   void _checkIdentifier(String name) {
-    if (_types.contains(name)) found.add(name);
+    if (_owners.containsKey(name) && !_tables.contains(name)) found.add(name);
   }
 
   void _checkString(String? value) {
-    if (value != null && value.toLowerCase().contains(_table)) {
-      found.add(_table);
+    if (value == null) return;
+    final text = value.toLowerCase();
+    for (final table in _tables) {
+      if (text.contains(table)) found.add(table);
     }
   }
 
@@ -88,8 +151,26 @@ final class _StorageReferences extends RecursiveAstVisitor<void> {
       _checkIdentifier(node.name);
 
   @override
-  void visitAdjacentStrings(AdjacentStrings node) =>
-      _checkString(node.stringValue);
+  void visitAdjacentStrings(AdjacentStrings node) {
+    final literal = StringBuffer();
+    for (final string in node.strings) {
+      if (string case StringInterpolation(:final elements)) {
+        for (final element in elements) {
+          if (element case InterpolationString(:final value)) {
+            literal.write(value);
+          } else {
+            // The expression breaks the run of statically known characters.
+            _checkString(literal.toString());
+            literal.clear();
+          }
+        }
+      } else {
+        literal.write(string.stringValue ?? '');
+      }
+    }
+    _checkString(literal.toString());
+    super.visitAdjacentStrings(node);
+  }
 
   @override
   void visitSimpleStringLiteral(SimpleStringLiteral node) =>

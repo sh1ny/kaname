@@ -4,3 +4,4 @@ fields:
   characterId: String
   name: String
   blocked: bool
+  affiliation: MemberAffiliation?

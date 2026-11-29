@@ -1,0 +1,6 @@
+### State derived by the server under the install's affiliation rules.
+enum: MemberState
+values:
+  - none
+  - guest
+  - member

@@ -3,6 +3,7 @@ class: MemberRosterPage
 fields:
   status: MemberRosterStatus
   accountId: String?
+  accountState: MemberState?
   main: MemberCharacter?
   signing: MemberCharacter?
   characters: List<MemberCharacter>

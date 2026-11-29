@@ -9,6 +9,7 @@ final class ObservedDatabaseSession extends Session {
     this.afterBegin,
     this.beforeCommit,
     this.beforeFirstFind,
+    this.afterFirstRead,
     this.afterAccountLock,
     this.unboundedFirstLock = false,
   }) : super(server: source.server, enableLogging: false, endpoint: 'Test') {
@@ -27,6 +28,10 @@ final class ObservedDatabaseSession extends Session {
   /// Pauses the first model lookup immediately before it reaches Postgres.
   final Future<void> Function()? beforeFirstFind;
   var _firstFindStarted = false;
+
+  /// Pauses after the first SQL read in the admitted transaction.
+  final Future<void> Function()? afterFirstRead;
+  var _firstReadObserved = false;
 
   /// Runs after the account row is locked and before the caller can write.
   final Future<void> Function(Transaction)? afterAccountLock;
@@ -54,7 +59,12 @@ final class ObservedDatabaseSession extends Session {
     final unbounded = unboundedFirstLock && !_firstQuerySent;
     final find = _firstFindStarted ? null : beforeFirstFind;
     final accountLock = _accountLockObserved ? null : afterAccountLock;
-    return probe || unbounded || find != null || accountLock != null
+    final read = _firstReadObserved ? null : afterFirstRead;
+    return probe ||
+            unbounded ||
+            find != null ||
+            accountLock != null ||
+            read != null
         ? _ObservedTransaction(
             real,
             opening ? beforeTransaction : null,
@@ -66,6 +76,12 @@ final class ObservedDatabaseSession extends Session {
                 : () {
                     _firstFindStarted = true;
                     return find();
+                  },
+            read == null
+                ? null
+                : () {
+                    _firstReadObserved = true;
+                    return read();
                   },
             accountLock == null
                 ? null
@@ -86,6 +102,7 @@ final class _ObservedTransaction implements Database {
     this._beforeCommit,
     this._onQuery,
     this._beforeFind,
+    this._afterRead,
     this._afterAccountLock,
   );
 
@@ -95,6 +112,7 @@ final class _ObservedTransaction implements Database {
   final Future<void> Function()? _beforeCommit;
   final void Function()? _onQuery;
   final Future<void> Function()? _beforeFind;
+  final Future<void> Function()? _afterRead;
   final Future<void> Function(Transaction)? _afterAccountLock;
 
   @override
@@ -178,6 +196,7 @@ final class _ObservedTransaction implements Database {
       transaction: transaction,
       parameters: parameters,
     );
+    if (transaction != null) await _afterRead?.call();
     final afterLock = _afterAccountLock;
     if (afterLock != null &&
         transaction != null &&

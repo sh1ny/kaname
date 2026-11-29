@@ -130,7 +130,7 @@ When affiliation is enabled, the server SHALL enqueue one public affiliation loo
 
 ### Requirement: Last valid affiliation observation
 
-Public ESI affiliation SHALL stay available only to server readers in this change. The server-only model and migration SHALL enforce one observation per identity in PostgreSQL with a unique, cascading foreign key. Store corporation ID, optional alliance ID, observation time, and lookup order. No row means unknown; a null alliance means none. The greater order allocated before submission wins among valid results. Future delivery SHALL use the viewer's privacy scope under ADR 0006.
+The server-only model and migration SHALL enforce one public ESI affiliation observation per identity in PostgreSQL with a unique, cascading foreign key. Store corporation ID, optional alliance ID, observation time, and lookup order. No row means unknown; a null alliance means none. The greater order allocated before submission wins among valid results. Delivery SHALL follow the viewer's privacy scope under ADR 0006 and use only the viewer's own authenticated account roster.
 
 #### Scenario: Character moves and leaves its alliance
 - **GIVEN** a stored observation has a corporation and an alliance
@@ -160,3 +160,8 @@ Public ESI affiliation SHALL stay available only to server readers in this chang
 #### Scenario: An identity is removed
 - **WHEN** an identity that has an affiliation observation is deleted
 - **THEN** the database removes its observation and a server reader reports unknown
+
+#### Scenario: Only a live viewer can read their own account's affiliations
+- **WHEN** a connected member, including an install admin, requests a roster page with a live session and a cursor obtained from another account
+- **THEN** the page contains observations only for characters linked to that session's account, including its main and signing character, and only that account's derived state
+- **AND** a revoked session receives no affiliation or account state on a subsequent request

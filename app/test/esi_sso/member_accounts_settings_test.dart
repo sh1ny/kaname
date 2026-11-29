@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:intl/intl.dart';
 import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/data/call_log_client.dart';
 import 'package:kaname_app/esi_sso/data/desktop_platform.dart';
@@ -23,12 +24,29 @@ const _next = 'Next characters';
 const _unlink = 'Unlink';
 const _recover = 'Revoke old session';
 const _mainRequired = 'Select a new main before unlinking this character.';
+const _guest = 'Account state: Guest';
+const _member = 'Account state: Member';
+const _none = 'Account state: No membership';
+const _observationPrefix = 'Affiliation observed:';
+const _unknown = 'Affiliation unknown';
+
+MemberAffiliation _affiliation(String corp, [String? alliance]) =>
+    MemberAffiliation(
+      corporationId: corp,
+      allianceId: alliance,
+      observedAt: DateTime.utc(2026, 11, 29, 8, 45),
+    );
 
 void main() {
   testWidgets('connected Settings shows account main and signing alt', (
     tester,
   ) async {
-    final server = _Server();
+    final server = _Server()
+      ..firstPage = _page(
+        state: MemberState.guest,
+        mainAffiliation: _affiliation('40', '90'),
+        signerAffiliation: _affiliation('41', '91'),
+      );
     final history = _HistoryRequests();
     await http.runWithClient(() async {
       await _open(tester, history: history);
@@ -44,6 +62,15 @@ void main() {
       expect(find.text('Main: Main Pilot'), findsOneWidget);
       expect(find.text(_mainRequired), findsOneWidget);
       expect(find.text('Signed in as: Alt Pilot'), findsOneWidget);
+      expect(find.text(_guest), findsOneWidget);
+      expect(find.text('Corporation ID: 40'), findsOneWidget);
+      expect(find.text('Alliance ID: 90'), findsOneWidget);
+      expect(find.text('Corporation ID: 41'), findsOneWidget);
+      expect(find.text('Alliance ID: 91'), findsOneWidget);
+      final localDate = DateFormat.yMMMd('en')
+          .add_jm()
+          .format(_affiliation('40').observedAt.toLocal());
+      expect(find.text('$_observationPrefix $localDate'), findsNWidgets(2));
       expect(find.text('Link character'), findsOneWidget);
       expect(find.text('Make main'), findsOneWidget);
       expect(find.text(_unlink), findsOneWidget);
@@ -87,16 +114,139 @@ void main() {
     }, () => MockClient(server.call));
   });
 
+  testWidgets('later pages still show the main and signer affiliations', (
+    tester,
+  ) async {
+    final server = _Server()..firstPage = _page(state: MemberState.member);
+    await http.runWithClient(() async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 800);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await _open(tester);
+      await _signIn(tester);
+      await _tap(tester, _next, settle: false);
+      server.next.complete(
+        _page(
+          stale: true,
+          state: MemberState.member,
+          mainAffiliation: _affiliation('400'),
+          signerAffiliation: _affiliation('410', '910'),
+          otherAffiliation: _affiliation('420', '920'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(_member), findsOneWidget);
+      expect(find.text('Main: Main Pilot'), findsOneWidget);
+      expect(find.text('Signed in as: Alt Pilot'), findsOneWidget);
+      for (final id in ['400', '410', '420']) {
+        expect(find.text('Corporation ID: $id'), findsOneWidget);
+      }
+      expect(find.textContaining(_observationPrefix), findsNWidgets(3));
+    }, () => MockClient(server.call));
+  });
+
+  testWidgets('later pages show unknown affiliation for an off-page signer', (
+    tester,
+  ) async {
+    final server = _Server()..firstPage = _page(state: MemberState.member);
+    await http.runWithClient(() async {
+      await _open(tester);
+      await _signIn(tester);
+      await _tap(tester, _next, settle: false);
+      server.next.complete(
+        _page(
+          stale: true,
+          state: MemberState.member,
+          mainAffiliation: _affiliation('400'),
+          otherAffiliation: _affiliation('420', '920'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Signed in as: Alt Pilot'), findsOneWidget);
+      expect(find.text('Alt Pilot'), findsNothing);
+      expect(find.text(_unknown), findsOneWidget);
+      expect(find.textContaining(_observationPrefix), findsNWidgets(2));
+    }, () => MockClient(server.call));
+  });
+
+  testWidgets('roster distinguishes unknown affiliation from no alliance', (
+    tester,
+  ) async {
+    final server = _Server()
+      ..firstPage = _page(
+        self: true,
+        state: MemberState.none,
+        mainAffiliation: _affiliation('40'),
+      );
+    await http.runWithClient(() async {
+      await _open(tester);
+      await _signIn(tester);
+      expect(find.text(_none), findsOneWidget);
+      expect(find.text('No alliance'), findsOneWidget);
+      expect(find.text(_unknown), findsOneWidget);
+      expect(find.text('Corporation ID: 40'), findsOneWidget);
+      expect(find.textContaining(_observationPrefix), findsOneWidget);
+    }, () => MockClient(server.call));
+  });
+
+  testWidgets('refresh replaces account state and observed affiliation', (
+    tester,
+  ) async {
+    final server = _Server()
+      ..firstPage = _page(
+        state: MemberState.member,
+        mainAffiliation: _affiliation('400', '900'),
+      );
+    await http.runWithClient(() async {
+      await _open(tester);
+      await _signIn(tester);
+      expect(find.text(_member), findsOneWidget);
+      expect(find.text('Corporation ID: 400'), findsOneWidget);
+      server.firstPage = _page(
+        state: MemberState.guest,
+        mainAffiliation: _affiliation('401'),
+      );
+      await _tap(tester, 'Refresh characters');
+      expect(find.text(_guest), findsOneWidget);
+      expect(find.text('Corporation ID: 401'), findsOneWidget);
+      expect(find.text('No alliance'), findsOneWidget);
+      expect(find.text(_member), findsNothing);
+      expect(find.text('Corporation ID: 400'), findsNothing);
+      expect(find.text('Alliance ID: 900'), findsNothing);
+    }, () => MockClient(server.call));
+  });
+
+  testWidgets(
+    'legacy roster does not claim no membership or unchecked affiliation',
+    (tester) async {
+      final server = _Server();
+      await http.runWithClient(() async {
+        await _open(tester);
+        await _signIn(tester);
+        expect(find.text('Main: Main Pilot'), findsOneWidget);
+        expect(find.textContaining('Account state:'), findsNothing);
+        expect(find.text(_unknown), findsNothing);
+        expect(find.textContaining(_observationPrefix), findsNothing);
+      }, () => MockClient(server.call));
+    },
+  );
+
   for (final changeOrigin in [false, true]) {
     testWidgets(
       changeOrigin
           ? 'old roster reply cannot cross an origin change'
           : 'old roster reply cannot cross sign-out',
       (tester) async {
-        final server = _Server();
+        final server = _Server()
+          ..firstPage = _page(
+            state: MemberState.guest,
+            mainAffiliation: _affiliation('40'),
+          );
         await http.runWithClient(() async {
           final scope = await _open(tester);
           await _signIn(tester);
+          expect(find.text(_guest), findsOneWidget);
           await _tap(tester, _next, settle: false);
           expect(server.nextPageCalls, 1);
           if (changeOrigin) {
@@ -106,10 +256,18 @@ void main() {
           } else {
             await scope.read(accountProvider.notifier).signOut();
           }
-          server.next.complete(_page(stale: true));
+          server.next.complete(
+            _page(
+              stale: true,
+              state: MemberState.member,
+              otherAffiliation: _affiliation('599', '600'),
+            ),
+          );
           await tester.pumpAndSettle();
           expect(find.text('Stale second page'), findsNothing);
           expect(find.text('Main: Main Pilot'), findsNothing);
+          expect(find.textContaining('Account state:'), findsNothing);
+          expect(find.textContaining(_observationPrefix), findsNothing);
           expect(find.text('Sign in to server'), findsOneWidget);
         }, () => MockClient(server.call));
       },
@@ -137,19 +295,35 @@ void main() {
   testWidgets(
     'confirmed unlink drops an older second page on the same bearer',
     (tester) async {
-      final server = _Server();
+      final server = _Server()
+        ..firstPage = _page(state: MemberState.guest)
+        ..afterUnlink = _page(
+          removed: true,
+          state: MemberState.none,
+          mainAffiliation: _affiliation('40'),
+        );
       await http.runWithClient(() async {
         await _open(tester);
         await _signIn(tester);
+        expect(find.text(_guest), findsOneWidget);
         await _tap(tester, _next, settle: false);
         expect(server.nextPageCalls, 1);
         await _tap(tester, _unlink);
-        server.next.complete(_page(stale: true));
+        server.next.complete(
+          _page(
+            stale: true,
+            state: MemberState.member,
+            otherAffiliation: _affiliation('598'),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(server.unlinkCalls, 1);
         expect(find.text('Stale second page'), findsNothing);
         expect(find.text('Main: Main Pilot'), findsOneWidget);
         expect(find.text(_next), findsNothing);
+        expect(find.text(_none), findsOneWidget);
+        expect(find.text(_member), findsNothing);
+        expect(find.text('Corporation ID: 598'), findsNothing);
       }, () => MockClient(server.call));
     },
   );
@@ -778,25 +952,33 @@ MemberRosterPage _page({
   bool removed = false,
   bool stale = false,
   bool self = false,
+  MemberState? state,
+  MemberAffiliation? mainAffiliation,
+  MemberAffiliation? signerAffiliation,
+  MemberAffiliation? otherAffiliation,
 }) {
   final main = MemberCharacter(
     characterId: '410',
     name: 'Main Pilot',
     blocked: false,
+    affiliation: mainAffiliation,
   );
   final signer = MemberCharacter(
     characterId: '411',
     name: 'Alt Pilot',
     blocked: false,
+    affiliation: signerAffiliation,
   );
   final other = MemberCharacter(
     characterId: '412',
     name: 'Another Alt',
     blocked: false,
+    affiliation: otherAffiliation,
   );
   return MemberRosterPage(
     status: MemberRosterStatus.ok,
     accountId: '1',
+    accountState: state,
     main: main,
     signing: signer,
     characters: stale
@@ -805,6 +987,7 @@ MemberRosterPage _page({
               characterId: '450',
               name: 'Stale second page',
               blocked: false,
+              affiliation: otherAffiliation,
             ),
           ]
         : [main, if (!removed) self ? signer : other],
@@ -842,6 +1025,8 @@ final class _Server {
   final bool ambiguous;
   final bool loseRevoke;
   final bool self;
+  MemberRosterPage? firstPage;
+  MemberRosterPage? afterUnlink;
   final selfReply = Completer<void>();
   Completer<void>? unlinkReply;
   String? unlinkCharacter;
@@ -889,7 +1074,11 @@ final class _Server {
           nextPageCalls++;
           return _json((await next.future).toJson());
         }
-        return _json(_page(removed: unlinkCalls != 0, self: self).toJson());
+        final removed = unlinkCalls != 0;
+        final page =
+            (removed ? afterUnlink : firstPage) ??
+            _page(removed: removed, self: self);
+        return _json(page.toJson());
       case ['api', 'memberAccount', 'unlink']:
         final args = jsonDecode(request.body) as Map<String, Object?>;
         expect(args['characterId'], unlinkCharacter ?? (self ? '411' : '412'));
