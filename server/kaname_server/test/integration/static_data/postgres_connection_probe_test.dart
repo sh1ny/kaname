@@ -393,15 +393,15 @@ WHERE pid = @pid AND backend_start = @started
 '''),
     parameters: interrupted,
   );
+  // Recover the exact lock independently before borrowing: checkout must not
+  // be what releases it. The outer hang guard catches a lock left behind.
+  await observer.execute('SELECT pg_advisory_xact_lock($_sessionLock)');
   final borrower = await snapshot();
   print(
     'A13 (held=$holdReplies): interrupted $interrupted, '
     'last $last, next $borrower',
   );
   expect(borrower.skip(2), orderedEquals(idle.skip(2)));
-  // This separate backend cannot reacquire the exact lock until the
-  // interrupted backend releases it, even if the next borrower is different.
-  await observer.execute('SELECT pg_advisory_xact_lock($_sessionLock)');
 }
 
 final class _QueryTimeoutGate {

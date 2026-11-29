@@ -36,6 +36,8 @@ The next review found the same race before soft cancellation. Both final probes 
 
 The owner approved one additional pre-ship fix on 2026-11-29 (item 136, decision `e4267`). Each report fault now records its transaction's backend PID before issuing the query, so a backend still waiting after an earlier socket cut cannot satisfy the next attempt's lock observation.
 
+The owner approved moving the independent advisory-lock check before the next checkout (item 136, decision `e4278`). This prevents cleanup at checkout from masking a lock left behind by the interrupted transaction.
+
 ## Licence
 
 The published `LICENSE` files for 3.6.0 and 3.7.0 are byte-for-byte identical (SHA-256 `6e1bc1cd1436a3e57e1b596adc817022ae756a9973f29b4cc5fa9871a25e8179`). Both contain the BSD-3-Clause template with unfilled placeholders. The owner approved the exact-version 3.7.0 exception on 2026-11-29, item 136, decision `e4249`.
