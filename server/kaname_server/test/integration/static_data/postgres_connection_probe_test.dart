@@ -13,6 +13,7 @@ import '../test_tools/serverpod_test_tools.dart';
 
 const _connectTimeout = Duration(seconds: 3);
 const _probeDeadline = Duration(seconds: 5);
+const _softQueryTimeout = Duration(seconds: 60);
 const _hardQueryTimeout = Duration(seconds: 75);
 
 // A11 (postgres 3.6.0): a withheld handshake timed out at about 3 s.
@@ -264,7 +265,8 @@ Future<void> _probePooledTimeout(
   final idle = await snapshot();
   expect(idle.skip(2), orderedEquals(['off', null, false]));
   final clock = Stopwatch();
-  final hardTimeout = holdReplies ? _HardQueryTimeoutGate() : null;
+  final softTimeout = _QueryTimeoutGate(_softQueryTimeout);
+  final hardTimeout = holdReplies ? _QueryTimeoutGate(_hardQueryTimeout) : null;
   final dispatch =
       Completer<({DatabaseResultRow backend, Future<Duration> cancel})>();
   final call = server.pod
@@ -301,7 +303,9 @@ Future<void> _probePooledTimeout(
           ));
           Future<DatabaseResult> blockedQuery() =>
               session.db.unsafeQuery(_blockedQuery, transaction: tx);
-          await (hardTimeout?.run(blockedQuery) ?? blockedQuery());
+          await softTimeout.run(
+            () => hardTimeout?.run(blockedQuery) ?? blockedQuery(),
+          );
         });
       })
       .whenComplete(clock.stop)
@@ -318,6 +322,13 @@ Future<void> _probePooledTimeout(
     ]);
     interrupted = {'pid': backend[0], 'started': backend[1]};
     final statement = {...interrupted, 'statement': _blockedQuery};
+    // Let the real soft timer become due before checking the wait. The
+    // callback cannot cancel the statement until that wait is observed.
+    await Future.any<void>([
+      softTimeout.due,
+      cancel.then((_) => fail('Soft cancellation was not held.')),
+      call.then((error) => fail('Transaction ended before lock wait: $error')),
+    ]);
     await observeDirectPostgresActivity(
       observer,
       call,
@@ -325,6 +336,7 @@ Future<void> _probePooledTimeout(
       parameters: {...statement, 'holder': holder},
       expected: 'the interrupted backend waiting on the probe lock',
     );
+    softTimeout.release();
     final cancelAt = await Future.any([
       cancel,
       call.then(
@@ -367,6 +379,7 @@ Future<void> _probePooledTimeout(
             ),
     );
   } finally {
+    softTimeout.release();
     hardTimeout?.release();
     proxy.releaseTargetReads();
   }
@@ -391,7 +404,10 @@ WHERE pid = @pid AND backend_start = @started
   await observer.execute('SELECT pg_advisory_xact_lock($_sessionLock)');
 }
 
-final class _HardQueryTimeoutGate {
+final class _QueryTimeoutGate {
+  _QueryTimeoutGate(this.budget);
+
+  final Duration budget;
   final _due = Completer<void>();
   final _released = Completer<void>();
   var _armed = false;
@@ -404,7 +420,7 @@ final class _HardQueryTimeoutGate {
         zoneSpecification: ZoneSpecification(
           createTimer: (self, parent, zone, duration, callback) {
             if (_armed ||
-                duration != _hardQueryTimeout ||
+                duration != budget ||
                 !StackTrace.current.toString().contains('package:postgres/')) {
               return parent.createTimer(zone, duration, callback);
             }

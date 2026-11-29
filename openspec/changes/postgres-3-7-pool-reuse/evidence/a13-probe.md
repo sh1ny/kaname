@@ -32,6 +32,8 @@ The focused run passed both A13 cases, both named status bounds, the status join
 
 Pre-ship review found that the hard timeout could remove the aborted backend before a slow observer saw it. The probe now lets the real driver timer expire but holds its callback until the observer confirms the cancellation. The held-path rerun observed the CancelRequest at 60.003221 s and the driver timeout at 75.009359 s with a reported 75 s budget. The interrupted backend was gone before checkout, and the borrower was clean.
 
+The next review found the same race before soft cancellation. Both final probes now observe the active lock wait after the real 60 s timer is due, then release its callback. The clean case sent CancelRequest at 60.006237 s and ended at 60.021268 s with SQLSTATE `57014`; the held case sent CancelRequest at 60.003551 s and ended at 75.003130 s with the reported 75 s budget. Both passed.
+
 ## Licence
 
 The published `LICENSE` files for 3.6.0 and 3.7.0 are byte-for-byte identical (SHA-256 `6e1bc1cd1436a3e57e1b596adc817022ae756a9973f29b4cc5fa9871a25e8179`). Both contain the BSD-3-Clause template with unfilled placeholders. The owner approved the exact-version 3.7.0 exception on 2026-11-29, item 136, decision `e4249`.
