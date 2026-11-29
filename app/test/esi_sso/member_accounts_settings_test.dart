@@ -146,6 +146,30 @@ void main() {
     }, () => MockClient(server.call));
   });
 
+  testWidgets('later pages show unknown affiliation for an off-page signer', (
+    tester,
+  ) async {
+    final server = _Server()..firstPage = _page(state: MemberState.member);
+    await http.runWithClient(() async {
+      await _open(tester);
+      await _signIn(tester);
+      await _tap(tester, _next, settle: false);
+      server.next.complete(
+        _page(
+          stale: true,
+          state: MemberState.member,
+          mainAffiliation: _affiliation('400'),
+          otherAffiliation: _affiliation('420', '920'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Signed in as: Alt Pilot'), findsOneWidget);
+      expect(find.text('Alt Pilot'), findsNothing);
+      expect(find.text(_unknown), findsOneWidget);
+      expect(find.textContaining(_observationPrefix), findsNWidgets(2));
+    }, () => MockClient(server.call));
+  });
+
   testWidgets('roster distinguishes unknown affiliation from no alliance', (
     tester,
   ) async {

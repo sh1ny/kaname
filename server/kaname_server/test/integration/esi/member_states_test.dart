@@ -112,10 +112,16 @@ void main() {
       _tree: 'corporation:40',
       _rules: 'tree=member,corporation:41=guest',
     });
-    final guest = await install.signIn(1);
-    final outsider = await install.signIn(2);
+    final beforeGuest = await install.signIn(1);
+    final beforeOutsider = await install.signIn(2);
     await install.observe(_row(1, 41));
     await install.observe(_row(2, 42));
+    final guest = await install.signIn(1);
+    final outsider = await install.signIn(2);
+    expect(guest.accountId, beforeGuest.accountId);
+    expect(outsider.accountId, beforeOutsider.accountId);
+    expect(guest.bearer, isNot(beforeGuest.bearer));
+    expect(outsider.bearer, isNot(beforeOutsider.bearer));
     expect((await install.roster(guest))['accountState'], 'guest');
     expect((await install.roster(outsider))['accountState'], 'none');
   });
