@@ -1648,6 +1648,60 @@ abstract class AppLocalizations {
   /// **'Linked characters'**
   String get esiRosterTitle;
 
+  /// No description provided for @esiRosterAccountState.
+  ///
+  /// In en, this message translates to:
+  /// **'Account state: {state}'**
+  String esiRosterAccountState(String state);
+
+  /// No description provided for @esiRosterMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Member'**
+  String get esiRosterMember;
+
+  /// No description provided for @esiRosterGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest'**
+  String get esiRosterGuest;
+
+  /// No description provided for @esiRosterNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No membership'**
+  String get esiRosterNone;
+
+  /// No description provided for @esiRosterCorporation.
+  ///
+  /// In en, this message translates to:
+  /// **'Corporation ID: {id}'**
+  String esiRosterCorporation(String id);
+
+  /// No description provided for @esiRosterAlliance.
+  ///
+  /// In en, this message translates to:
+  /// **'Alliance ID: {id}'**
+  String esiRosterAlliance(String id);
+
+  /// No description provided for @esiRosterNoAlliance.
+  ///
+  /// In en, this message translates to:
+  /// **'No alliance'**
+  String get esiRosterNoAlliance;
+
+  /// No description provided for @esiRosterAffiliationUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Affiliation unknown'**
+  String get esiRosterAffiliationUnknown;
+
+  /// No description provided for @esiRosterAffiliationObserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Affiliation observed: {date}'**
+  String esiRosterAffiliationObserved(String date);
+
   /// No description provided for @esiRosterMain.
   ///
   /// In en, this message translates to:

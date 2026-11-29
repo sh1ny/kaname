@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:kaname_client/kaname_client.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +26,11 @@ final class MemberRosterPanel extends ConsumerWidget {
       MemberRosterLoading(:final previous) => previous,
       MemberRosterHidden() || MemberRosterFailed() => null,
     };
+    final accountState = page?.accountState;
+    // No state field means the connected server predates affiliation details.
+    final observationFormat = accountState == null
+        ? null
+        : DateFormat.yMMMd(l10n.localeName).add_jm();
     final loading = state is MemberRosterLoading;
     final roster = ref.read(memberRosterProvider.notifier);
     final member = ref.read(accountProvider.notifier);
@@ -36,12 +42,27 @@ final class MemberRosterPanel extends ConsumerWidget {
           header: true,
           child: Text(l10n.esiRosterTitle, style: EmberType.uiHeading),
         ),
+        if (accountState != null)
+          Text(
+            l10n.esiRosterAccountState(switch (accountState) {
+              MemberState.member => l10n.esiRosterMember,
+              MemberState.guest => l10n.esiRosterGuest,
+              MemberState.none => l10n.esiRosterNone,
+            }),
+          ),
         if (page?.main case final main?) ...[
           Text(l10n.esiRosterMain(main.name)),
+          if (observationFormat != null && !_onPage(page!, main))
+            _AffiliationDetails(main.affiliation, observationFormat),
           Text(l10n.esiRosterMainRequired),
         ],
-        if (page?.signing case final signing?)
+        if (page?.signing case final signing?) ...[
           Text(l10n.esiRosterSigner(signing.name)),
+          if (observationFormat != null &&
+              signing.characterId != page!.main?.characterId &&
+              !_onPage(page, signing))
+            _AffiliationDetails(signing.affiliation, observationFormat),
+        ],
         if (state case MemberRosterFailed(:final status))
           Semantics(
             liveRegion: true,
@@ -58,6 +79,7 @@ final class MemberRosterPanel extends ConsumerWidget {
             _CharacterRow(
               character: character,
               isMain: character.characterId == page.main?.characterId,
+              observationFormat: observationFormat,
               onMain: canEdit && !character.blocked
                   ? () => member.makeMain(character.characterId)
                   : null,
@@ -83,18 +105,24 @@ final class MemberRosterPanel extends ConsumerWidget {
       ],
     );
   }
+
+  static bool _onPage(MemberRosterPage page, MemberCharacter role) => page
+      .characters
+      .any((character) => character.characterId == role.characterId);
 }
 
 final class _CharacterRow extends StatelessWidget {
   const _CharacterRow({
     required this.character,
     required this.isMain,
+    required this.observationFormat,
     required this.onMain,
     required this.onUnlink,
   });
 
   final MemberCharacter character;
   final bool isMain;
+  final DateFormat? observationFormat;
   final VoidCallback? onMain;
   final VoidCallback? onUnlink;
 
@@ -109,6 +137,8 @@ final class _CharacterRow extends StatelessWidget {
               ? l10n.esiRosterBlocked(character.name)
               : character.name,
         ),
+        if (observationFormat case final format?)
+          _AffiliationDetails(character.affiliation, format),
         if (!isMain)
           Wrap(
             spacing: EmberSpace.sm,
@@ -124,6 +154,45 @@ final class _CharacterRow extends StatelessWidget {
               ),
             ],
           ),
+      ],
+    );
+  }
+}
+
+final class _AffiliationDetails extends StatelessWidget {
+  const _AffiliationDetails(this.affiliation, this.format);
+
+  final MemberAffiliation? affiliation;
+  final DateFormat format;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final style = Theme.of(context).textTheme.bodySmall;
+    final observation = affiliation;
+    if (observation == null) {
+      return Text(l10n.esiRosterAffiliationUnknown, style: style);
+    }
+    final alliance = observation.allianceId;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          l10n.esiRosterCorporation(observation.corporationId),
+          style: style,
+        ),
+        Text(
+          alliance == null
+              ? l10n.esiRosterNoAlliance
+              : l10n.esiRosterAlliance(alliance),
+          style: style,
+        ),
+        Text(
+          l10n.esiRosterAffiliationObserved(
+            format.format(observation.observedAt.toLocal()),
+          ),
+          style: style,
+        ),
       ],
     );
   }

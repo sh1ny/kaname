@@ -22,15 +22,15 @@ Paths below are relative to the repository root. The named files define the test
 | Account state follows all its linked characters | The last member alt is no longer eligible | `server/kaname_server/test/integration/esi/member_states_test.dart` | `blocking, unlinking, transfer and refresh remove the last member contributor` | green |
 | Account state follows all its linked characters | A transferred character signs in for its new owner | `server/kaname_server/test/integration/esi/member_states_test.dart` | `blocking, unlinking, transfer and refresh remove the last member contributor` | green |
 | Account state follows all its linked characters | No eligible contributors remain | `server/kaname_server/test/integration/esi/member_states_test.dart` | `blocked and empty accounts have no eligible contributors` | green |
-| Connected Settings shows the account and its characters | A linked alt opens Settings | `app/test/esi_sso/member_accounts_settings_test.dart` | `connected Settings shows account main and signing alt` | red |
-| Connected Settings shows the account and its characters | The roster spans more than one page | `app/test/esi_sso/member_accounts_settings_test.dart` | `later pages still show the main and signer affiliations` | red |
-| Connected Settings shows the account and its characters | A late account reply crosses sign-out or server change | `app/test/esi_sso/member_accounts_settings_test.dart` | `old roster reply cannot cross sign-out`; `old roster reply cannot cross an origin change` | red |
-| Connected Settings shows the account and its characters | An old page reply arrives after unlink on the same session | `app/test/esi_sso/member_accounts_settings_test.dart` | `confirmed unlink drops an older second page on the same bearer` | red |
-| Connected Settings shows the account and its characters | An affiliation observation is absent or has no alliance | `app/test/esi_sso/member_accounts_settings_test.dart` | `roster distinguishes unknown affiliation from no alliance` | red |
-| Connected Settings shows the account and its characters | The account changes state between roster reads | `app/test/esi_sso/member_accounts_settings_test.dart` | `refresh replaces account state and observed affiliation` | red |
+| Connected Settings shows the account and its characters | A linked alt opens Settings | `app/test/esi_sso/member_accounts_settings_test.dart` | `connected Settings shows account main and signing alt` | green |
+| Connected Settings shows the account and its characters | The roster spans more than one page | `app/test/esi_sso/member_accounts_settings_test.dart` | `later pages still show the main and signer affiliations` | green |
+| Connected Settings shows the account and its characters | A late account reply crosses sign-out or server change | `app/test/esi_sso/member_accounts_settings_test.dart` | `old roster reply cannot cross sign-out`; `old roster reply cannot cross an origin change` | green |
+| Connected Settings shows the account and its characters | An old page reply arrives after unlink on the same session | `app/test/esi_sso/member_accounts_settings_test.dart` | `confirmed unlink drops an older second page on the same bearer` | green |
+| Connected Settings shows the account and its characters | An affiliation observation is absent or has no alliance | `app/test/esi_sso/member_accounts_settings_test.dart` | `roster distinguishes unknown affiliation from no alliance` | green |
+| Connected Settings shows the account and its characters | The account changes state between roster reads | `app/test/esi_sso/member_accounts_settings_test.dart` | `refresh replaces account state and observed affiliation` | green |
 | Own account state and affiliation share a roster snapshot | A concurrent refresh commits during a roster read | `server/kaname_server/test/integration/esi/member_states_test.dart` | `state and affiliation share the snapshot across a refresh commit` | green |
 | Own account state and affiliation share a roster snapshot | An older lookup finishes after the stored observation | `server/kaname_server/test/integration/esi/member_states_test.dart` | `an older response cannot change the roster observation or its time` | green |
-| Own account state and affiliation share a roster snapshot | An older server omits the member-state fields | `app/test/esi_sso/member_accounts_settings_test.dart` | `legacy roster does not claim no membership or unchecked affiliation` | red |
+| Own account state and affiliation share a roster snapshot | An older server omits the member-state fields | `app/test/esi_sso/member_accounts_settings_test.dart` | `legacy roster does not claim no membership or unchecked affiliation` | green |
 | Own account state and affiliation share a roster snapshot | An outbound reader bypasses the own-account scope | `tools/kaname_tools/test/esi_call_log_boundary_test.dart` | `production member-state delivery cannot bypass the own-roster scope` | green |
 | Last valid affiliation observation | Character moves and leaves its alliance | `server/kaname_server/test/integration/affiliation/affiliation_refresh_test.dart` | `replaces the corporation and clears the alliance on a valid move` | green |
 | Last valid affiliation observation | Reply omits a character | `server/kaname_server/test/integration/affiliation/affiliation_refresh_test.dart` | `saves valid returned rows and preserves omitted observations` | green |
@@ -53,8 +53,8 @@ Paths below are relative to the repository root. The named files define the test
 
 ## 3. Show member state in connected Settings
 
-- [ ] 3.1 Add or extend the widget test cases in the map. Confirm they fail before the UI renders the new fields, including a later page with both roles off-page and older-server compatibility.
-- [ ] 3.2 Render the localized account state, affiliations and recorded times in the existing roster. Keep the current roster guards and actions. Verify widget cases, localization drift and the rendered roster at narrow and wide widths.
+- [x] 3.1 Add or extend the widget test cases in the map. Confirm they fail before the UI renders the new fields, including a later page with both roles off-page and older-server compatibility.
+- [x] 3.2 Render the localized account state, affiliations and recorded times in the existing roster. Keep the current roster guards and actions. Verify widget cases, localization drift and the rendered roster at narrow and wide widths.
 
 ## Workflow follow-up
 
