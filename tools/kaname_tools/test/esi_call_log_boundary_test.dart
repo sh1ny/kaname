@@ -75,6 +75,21 @@ void main() {
       isEmpty,
     );
   });
+
+  test('rejects a raw affiliation read with an interpolated predicate', () {
+    expect(
+      _violations('lib/src/esi/unscoped_endpoint.dart', r'''
+        Future<void> bypass(Session session, String predicate) async {
+          await session.db.unsafeQuery(
+            'SELECT * FROM character_' 'affiliation WHERE $predicate',
+          );
+        }
+      '''),
+      [
+        'lib/src/esi/unscoped_endpoint.dart: unscoped character_affiliation access',
+      ],
+    );
+  });
 }
 
 const _callLog = 'lib/src/esi/esi_call_log_store.dart';
@@ -136,8 +151,26 @@ final class _StorageReferences extends RecursiveAstVisitor<void> {
       _checkIdentifier(node.name);
 
   @override
-  void visitAdjacentStrings(AdjacentStrings node) =>
-      _checkString(node.stringValue);
+  void visitAdjacentStrings(AdjacentStrings node) {
+    final literal = StringBuffer();
+    for (final string in node.strings) {
+      if (string case StringInterpolation(:final elements)) {
+        for (final element in elements) {
+          if (element case InterpolationString(:final value)) {
+            literal.write(value);
+          } else {
+            // The expression breaks the run of statically known characters.
+            _checkString(literal.toString());
+            literal.clear();
+          }
+        }
+      } else {
+        literal.write(string.stringValue ?? '');
+      }
+    }
+    _checkString(literal.toString());
+    super.visitAdjacentStrings(node);
+  }
 
   @override
   void visitSimpleStringLiteral(SimpleStringLiteral node) =>

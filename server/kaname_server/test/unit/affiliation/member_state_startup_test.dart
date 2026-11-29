@@ -14,7 +14,6 @@ void main() {
       'corporation:7=member,corporation:007=guest',
       'alliance:0x5=guest',
       'tree=member=none',
-      'tree=member,${'x' * (16 * 1024)}',
     ]) {
       expect(
         () => KanameServerpod(
@@ -33,5 +32,33 @@ void main() {
         ),
       );
     }
+  });
+
+  test('valid rules may occupy exactly 16 KiB, but no more', () {
+    // The extra zero keeps the same positive decimal ID and selector.
+    final atLimit = List.generate(682, (index) {
+      final digits = (index + 1).toString().padLeft(index < 17 ? 6 : 5, '0');
+      return 'corporation:$digits=guest';
+    }).join(',');
+    final overLimit = atLimit.replaceFirst('corporation:', 'corporation:0');
+    expect(atLimit.length, 16 * 1024);
+    expect(overLimit.length, 16 * 1024 + 1);
+    KanameServerpod(
+      ['--mode', 'test'],
+      environment: {'KANAME_MEMBER_STATE_RULES': atLimit},
+    );
+    expect(
+      () => KanameServerpod(
+        ['--mode', 'test'],
+        environment: {'KANAME_MEMBER_STATE_RULES': overLimit},
+      ),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'startup diagnostic',
+          contains('KANAME_MEMBER_STATE_RULES'),
+        ),
+      ),
+    );
   });
 }
