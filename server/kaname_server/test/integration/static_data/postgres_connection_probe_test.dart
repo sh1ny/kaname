@@ -251,7 +251,15 @@ Future<void> _probePooledTimeout(
       queryTimeout: Duration(minutes: 10),
     ),
   );
-  addTearDown(observer.close);
+  var waitingForSessionLock = false;
+  addTearDown(() async {
+    if (waitingForSessionLock) {
+      print(
+        'A13: still waiting to acquire session advisory lock $_sessionLock.',
+      );
+    }
+    await observer.close(force: true);
+  });
   final holder =
       (await observer.execute(
             'SELECT pg_backend_pid(), pg_advisory_lock($_blockingLock)',
@@ -322,13 +330,6 @@ Future<void> _probePooledTimeout(
     ]);
     interrupted = {'pid': backend[0], 'started': backend[1]};
     final statement = {...interrupted, 'statement': _blockedQuery};
-    // Let the real soft timer become due before checking the wait. The
-    // callback cannot cancel the statement until that wait is observed.
-    await Future.any<void>([
-      softTimeout.due,
-      cancel.then((_) => fail('Soft cancellation was not held.')),
-      call.then((error) => fail('Transaction ended before lock wait: $error')),
-    ]);
     await observeDirectPostgresActivity(
       observer,
       call,
@@ -336,6 +337,17 @@ Future<void> _probePooledTimeout(
       parameters: {...statement, 'holder': holder},
       expected: 'the interrupted backend waiting on the probe lock',
     );
+    // The blocked query has reached Postgres. Check for a changed driver
+    // timer before waiting on its callback; elapsed time is not an assertion.
+    softTimeout.expectArmed();
+    hardTimeout?.expectArmed();
+    await Future.any<void>([
+      softTimeout.due,
+      cancel.then((_) => fail('Soft cancellation was not held.')),
+      call.then(
+        (error) => fail('Transaction ended before cancellation: $error'),
+      ),
+    ]);
     softTimeout.release();
     final cancelAt = await Future.any([
       cancel,
@@ -395,7 +407,9 @@ WHERE pid = @pid AND backend_start = @started
   );
   // Recover the exact lock independently before borrowing: checkout must not
   // be what releases it. The outer hang guard catches a lock left behind.
+  waitingForSessionLock = true;
   await observer.execute('SELECT pg_advisory_xact_lock($_sessionLock)');
+  waitingForSessionLock = false;
   final borrower = await snapshot();
   print(
     'A13 (held=$holdReplies): interrupted $interrupted, '
@@ -413,6 +427,14 @@ final class _QueryTimeoutGate {
   var _armed = false;
 
   Future<void> get due => _due.future;
+
+  void expectArmed() {
+    expect(
+      _armed,
+      isTrue,
+      reason: 'No $budget Postgres query timer was armed.',
+    );
+  }
 
   Future<DatabaseResult> run(Future<DatabaseResult> Function() query) =>
       runZoned(
