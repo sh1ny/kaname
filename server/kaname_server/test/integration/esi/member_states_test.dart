@@ -186,13 +186,7 @@ void main() {
     final signer = await install.signIn(2);
     await install.link(main, 3);
     await install.observe(_row(3, 41));
-    await install.db(
-      (s) => s.db.unsafeExecute('''
-      INSERT INTO esi_identity ("characterId", owner, "characterName", blocked, "accountId")
-      SELECT n, 'owner', 'Pilot ' || n, false, @account::bigint
-      FROM generate_series(4, 53) AS n
-      ''', parameters: QueryParameters.named({'account': main.accountId})),
-    );
+    await install.addRosterRows(main, 4, 53);
     await install.observe(_row(1, 43));
     await install.observe(_row(2, 44));
     await install.observe(_row(53, 40));
@@ -208,6 +202,13 @@ void main() {
     expect(later['accountState'], 'member');
     expect(_observation(later, 'main')['corporationId'], '43');
     expect(_observation(later, 'signing')['corporationId'], '44');
+    final laterRows = _characters(later).cast<Map<String, Object?>>();
+    final contributor = laterRows.singleWhere(
+      (row) => row['characterId'] == '53',
+    );
+    final observed = contributor['affiliation'] as Map<String, Object?>;
+    expect(observed['corporationId'], '40');
+    expect(observed['observedAt'], install.now.toIso8601String());
     expect(await install.makeMain(main, 2), MemberAccountStatus.mainChanged);
     expect((await install.roster(main))['accountState'], 'member');
     expect((await install.roster(signer))['accountState'], 'member');
@@ -372,23 +373,28 @@ void main() {
       final outsider = await install.signIn(2);
       expect(admin.admin, isTrue);
       await install.link(outsider, 3);
-      await install.link(admin, 4);
-      final survivingSigner = await install.signIn(4);
+      await install.link(admin, 100);
+      final survivingSigner = await install.signIn(100);
       await install.observe(_row(1, 41));
-      await install.observe(_row(4, 42));
+      await install.observe(_row(100, 42));
       await install.observe(_row(2, 40));
       await install.observe(_row(3, 40));
-      final reply = await install.roster(admin, after: '2');
+      await install.addRosterRows(outsider, 6, 54);
+      final foreign = await install.roster(outsider);
+      expect(foreign['accountState'], 'member');
+      final reply = await install.roster(
+        admin,
+        after: foreign['next'] as String,
+      );
       expect(reply['accountState'], 'none');
       expect(_observation(reply, 'main')['corporationId'], '41');
       expect(_observation(reply, 'signing')['corporationId'], '41');
       final row = _characters(reply).single as Map<String, Object?>;
-      expect(row['characterId'], '4');
+      expect(row['characterId'], '100');
       expect(
         (row['affiliation'] as Map<String, Object?>)['corporationId'],
         '42',
       );
-      expect((await install.roster(outsider))['accountState'], 'member');
       final auth = await install.db(
         (s) => install.sessions.authenticate(s, admin.bearer),
       );
@@ -577,6 +583,23 @@ final class _Install {
       columns: (t) => [t.blocked],
     );
   });
+
+  Future<void> addRosterRows(_Pilot pilot, int from, int through) async {
+    await db(
+      (s) => s.db.unsafeExecute(
+        '''
+      INSERT INTO esi_identity ("characterId", owner, "characterName", blocked, "accountId")
+      SELECT n, 'owner', 'Pilot ' || n, false, @account::bigint
+      FROM generate_series(@first::bigint, @last::bigint) AS n
+      ''',
+        parameters: QueryParameters.named({
+          'account': pilot.accountId,
+          'first': from,
+          'last': through,
+        }),
+      ),
+    );
+  }
 
   Future<void> observe(AffiliationRow row) async {
     final identity = await db(

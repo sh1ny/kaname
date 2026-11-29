@@ -43,22 +43,16 @@ void main() {
               .split(p.relative(file.path, from: server))
               .join('/');
           if (relative.startsWith('lib/src/generated/')) continue;
-          for (final symbol in _references(file.readAsStringSync())) {
-            if (!_owners[symbol]!.contains(relative)) {
-              violations.add('$relative: unscoped $symbol access');
-            }
-          }
+          violations.addAll(_violations(relative, file.readAsStringSync()));
         }
       }
       expect(violations, isEmpty, reason: violations.join('\n'));
     },
   );
 
-  test(
-    'production member-state delivery cannot bypass the own-roster scope',
-    () {
-      expect(
-        _references('''
+  test('production member-state delivery cannot bypass the own-roster scope', () {
+    expect(
+      _violations('lib/src/esi/unscoped_endpoint.dart', '''
         Future<void> bypass(Session session) async {
           await session.db.unsafeQuery('SELECT * FROM character_' 'affiliation');
           await generated.CharacterAffiliationRow.db.find(session);
@@ -66,22 +60,21 @@ void main() {
           await AffiliationStore(session).read(5);
         }
       '''),
-        {
-          'character_affiliation',
-          'CharacterAffiliationRow',
-          'MemberStateReader',
-          'AffiliationStore',
-        },
-      );
-      expect(
-        _references('''
+      unorderedEquals([
+        'lib/src/esi/unscoped_endpoint.dart: unscoped character_affiliation access',
+        'lib/src/esi/unscoped_endpoint.dart: unscoped CharacterAffiliationRow access',
+        'lib/src/esi/unscoped_endpoint.dart: unscoped MemberStateReader access',
+        'lib/src/esi/unscoped_endpoint.dart: unscoped AffiliationStore access',
+      ]),
+    );
+    expect(
+      _violations('lib/src/esi/member_roster_endpoint.dart', '''
       // The own-roster store owns character_affiliation delivery.
       await MemberRosterStore().read(session);
     '''),
-        isEmpty,
-      );
-    },
-  );
+      isEmpty,
+    );
+  });
 }
 
 const _callLog = 'lib/src/esi/esi_call_log_store.dart';
@@ -102,6 +95,14 @@ const _owners = {
   },
   'MemberStateReader': {_state, _roster, 'lib/src/kaname_serverpod.dart'},
 };
+
+Iterable<String> _violations(String relative, String source) sync* {
+  for (final symbol in _references(source)) {
+    if (!_owners[symbol]!.contains(relative)) {
+      yield '$relative: unscoped $symbol access';
+    }
+  }
+}
 
 Set<String> _references(String source) {
   final visitor = _StorageReferences();
