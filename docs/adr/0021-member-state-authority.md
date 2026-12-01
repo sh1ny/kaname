@@ -15,7 +15,7 @@ Postgres derives state on read using the startup policy, the stored public affil
 
 A failed, omitted or superseded reply does not replace the observation. A verified owner transfer changes the account link, not public affiliation. A transferred character cannot contribute to the old account after detachment. Its latest accepted observation can contribute to the new account once ordinary sign-in attaches it there.
 
-The own-account roster reads its full account state and the visible affiliations in the same exact-session snapshot. The resulting state is for display, not a client grant. State does not change sign-in eligibility, token holders, ESI scope or interim static-data administration. Capability grants and cross-account sharing are separate changes.
+The own-account roster reads its full account state and the visible affiliations in the same exact-session snapshot. The resulting state is for display, not a client grant. State does not change sign-in eligibility, token holders or ESI scopes. [ADR 0022](0022-account-capabilities.md) defines how selected member states grant module capabilities. Cross-account sharing is a separate change.
 
 ## Consequences
 

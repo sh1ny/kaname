@@ -15,6 +15,10 @@ import 'package:kaname_core/kaname_core.dart' as _idp9h2tz;
 import 'package:serverpod/protocol.dart' as _isp;
 import 'package:serverpod/serverpod.dart' as _is;
 
+import 'access_control/access_group_grant_row.dart' as _irf8v73i;
+import 'access_control/access_group_manager_row.dart' as _idpifg6k;
+import 'access_control/access_group_member_row.dart' as _ifdezmml;
+import 'access_control/access_group_row.dart' as _icr094ng;
 import 'affiliation/affiliation_first_known_args.dart' as _iwdn9x44;
 import 'affiliation/affiliation_sweep_args.dart' as _i8vb6afp;
 import 'affiliation/character_affiliation_row.dart' as _ir16nlj1;
@@ -97,6 +101,10 @@ import 'static_data/tables/sde_region.dart' as _ioiqjh1t;
 import 'static_data/tables/sde_solar_system.dart' as _iataywh8;
 import 'static_data/tables/sde_type.dart' as _i19vm38w;
 import 'static_data/tables/sde_type_dogma.dart' as _ib14m8bx;
+export 'access_control/access_group_grant_row.dart';
+export 'access_control/access_group_manager_row.dart';
+export 'access_control/access_group_member_row.dart';
+export 'access_control/access_group_row.dart';
 export 'affiliation/affiliation_first_known_args.dart';
 export 'affiliation/affiliation_sweep_args.dart';
 export 'affiliation/character_affiliation_row.dart';
@@ -193,6 +201,10 @@ class Protocol extends _is.DatabaseSerializationManager
       _is.ProtocolDeserialization.cached(
         this,
         types: const [
+          _is.getType<_irf8v73i.AccessGroupGrantRow>,
+          _is.getType<_idpifg6k.AccessGroupManagerRow>,
+          _is.getType<_ifdezmml.AccessGroupMemberRow>,
+          _is.getType<_icr094ng.AccessGroupRow>,
           _is.getType<_iwdn9x44.AffiliationFirstKnownArgs>,
           _is.getType<_i8vb6afp.AffiliationSweepArgs>,
           _is.getType<_ir16nlj1.CharacterAffiliationRow>,
@@ -277,6 +289,10 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_iataywh8.SdeSolarSystem>,
           _is.getType<_i19vm38w.SdeType>,
           _is.getType<_ib14m8bx.SdeTypeDogma>,
+          _is.getType<_irf8v73i.AccessGroupGrantRow?>,
+          _is.getType<_idpifg6k.AccessGroupManagerRow?>,
+          _is.getType<_ifdezmml.AccessGroupMemberRow?>,
+          _is.getType<_icr094ng.AccessGroupRow?>,
           _is.getType<_iwdn9x44.AffiliationFirstKnownArgs?>,
           _is.getType<_i8vb6afp.AffiliationSweepArgs?>,
           _is.getType<_ir16nlj1.CharacterAffiliationRow?>,
@@ -377,6 +393,10 @@ class Protocol extends _is.DatabaseSerializationManager
         modules: const [_isp.Protocol.new],
         classNames: const [
           'SdeJson',
+          'AccessGroupGrantRow',
+          'AccessGroupManagerRow',
+          'AccessGroupMemberRow',
+          'AccessGroupRow',
           'AffiliationFirstKnownArgs',
           'AffiliationSweepArgs',
           'CharacterAffiliationRow',
@@ -470,6 +490,287 @@ class Protocol extends _is.DatabaseSerializationManager
   ];
 
   static List<_isp.TableDefinition> get _ownTableDefinitions => [
+    _isp.TableDefinition(
+      name: 'access_group',
+      dartName: 'AccessGroupRow',
+      schema: 'public',
+      module: 'kaname',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'label',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'systemKey',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'archivedAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'access_group__systemKey__unique_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'systemKey',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'access_group_grant',
+      dartName: 'AccessGroupGrantRow',
+      schema: 'public',
+      module: 'kaname',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'groupId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'capabilityId',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'access_group_grant_fk_0',
+          columns: ['groupId'],
+          referenceTable: 'access_group',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.restrict,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'access_group_grant_unique',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'groupId',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'capabilityId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'access_group_manager',
+      dartName: 'AccessGroupManagerRow',
+      schema: 'public',
+      module: 'kaname',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'groupId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'accountId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'access_group_manager_fk_0',
+          columns: ['groupId'],
+          referenceTable: 'access_group',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.restrict,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'access_group_manager_fk_1',
+          columns: ['accountId'],
+          referenceTable: 'member_account',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.restrict,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'access_group_manager_unique',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'groupId',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'accountId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'access_group_manager_account_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'accountId',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'groupId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'access_group_member',
+      dartName: 'AccessGroupMemberRow',
+      schema: 'public',
+      module: 'kaname',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'groupId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'accountId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'access_group_member_fk_0',
+          columns: ['groupId'],
+          referenceTable: 'access_group',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.restrict,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'access_group_member_fk_1',
+          columns: ['accountId'],
+          referenceTable: 'member_account',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.restrict,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'access_group_member_unique',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'groupId',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'accountId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'access_group_member_account_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'accountId',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'groupId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
     _isp.TableDefinition(
       name: 'character_affiliation',
       dartName: 'CharacterAffiliationRow',
@@ -3040,6 +3341,18 @@ class Protocol extends _is.DatabaseSerializationManager
       }
     }
 
+    if (t == _irf8v73i.AccessGroupGrantRow) {
+      return _irf8v73i.AccessGroupGrantRow.fromJson(data) as T;
+    }
+    if (t == _idpifg6k.AccessGroupManagerRow) {
+      return _idpifg6k.AccessGroupManagerRow.fromJson(data) as T;
+    }
+    if (t == _ifdezmml.AccessGroupMemberRow) {
+      return _ifdezmml.AccessGroupMemberRow.fromJson(data) as T;
+    }
+    if (t == _icr094ng.AccessGroupRow) {
+      return _icr094ng.AccessGroupRow.fromJson(data) as T;
+    }
     if (t == _iwdn9x44.AffiliationFirstKnownArgs) {
       return _iwdn9x44.AffiliationFirstKnownArgs.fromJson(data) as T;
     }
@@ -3291,6 +3604,28 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _ib14m8bx.SdeTypeDogma) {
       return _ib14m8bx.SdeTypeDogma.fromJson(data) as T;
+    }
+    if (t == _is.getType<_irf8v73i.AccessGroupGrantRow?>()) {
+      return (data != null
+              ? _irf8v73i.AccessGroupGrantRow.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_idpifg6k.AccessGroupManagerRow?>()) {
+      return (data != null
+              ? _idpifg6k.AccessGroupManagerRow.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_ifdezmml.AccessGroupMemberRow?>()) {
+      return (data != null
+              ? _ifdezmml.AccessGroupMemberRow.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_icr094ng.AccessGroupRow?>()) {
+      return (data != null ? _icr094ng.AccessGroupRow.fromJson(data) : null)
+          as T;
     }
     if (t == _is.getType<_iwdn9x44.AffiliationFirstKnownArgs?>()) {
       return (data != null
@@ -3739,6 +4074,10 @@ class Protocol extends _is.DatabaseSerializationManager
   static String? getClassNameForType(Type type) {
     return switch (type) {
       _idp9h2tz.SdeJson => 'SdeJson',
+      _irf8v73i.AccessGroupGrantRow => 'AccessGroupGrantRow',
+      _idpifg6k.AccessGroupManagerRow => 'AccessGroupManagerRow',
+      _ifdezmml.AccessGroupMemberRow => 'AccessGroupMemberRow',
+      _icr094ng.AccessGroupRow => 'AccessGroupRow',
       _iwdn9x44.AffiliationFirstKnownArgs => 'AffiliationFirstKnownArgs',
       _i8vb6afp.AffiliationSweepArgs => 'AffiliationSweepArgs',
       _ir16nlj1.CharacterAffiliationRow => 'CharacterAffiliationRow',
@@ -3839,6 +4178,14 @@ class Protocol extends _is.DatabaseSerializationManager
     switch (data) {
       case _idp9h2tz.SdeJson():
         return 'SdeJson';
+      case _irf8v73i.AccessGroupGrantRow():
+        return 'AccessGroupGrantRow';
+      case _idpifg6k.AccessGroupManagerRow():
+        return 'AccessGroupManagerRow';
+      case _ifdezmml.AccessGroupMemberRow():
+        return 'AccessGroupMemberRow';
+      case _icr094ng.AccessGroupRow():
+        return 'AccessGroupRow';
       case _iwdn9x44.AffiliationFirstKnownArgs():
         return 'AffiliationFirstKnownArgs';
       case _i8vb6afp.AffiliationSweepArgs():
@@ -4023,6 +4370,18 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'SdeJson') {
       return deserialize<_idp9h2tz.SdeJson>(data['data']);
+    }
+    if (dataClassName == 'AccessGroupGrantRow') {
+      return deserialize<_irf8v73i.AccessGroupGrantRow>(data['data']);
+    }
+    if (dataClassName == 'AccessGroupManagerRow') {
+      return deserialize<_idpifg6k.AccessGroupManagerRow>(data['data']);
+    }
+    if (dataClassName == 'AccessGroupMemberRow') {
+      return deserialize<_ifdezmml.AccessGroupMemberRow>(data['data']);
+    }
+    if (dataClassName == 'AccessGroupRow') {
+      return deserialize<_icr094ng.AccessGroupRow>(data['data']);
     }
     if (dataClassName == 'AffiliationFirstKnownArgs') {
       return deserialize<_iwdn9x44.AffiliationFirstKnownArgs>(data['data']);
@@ -4294,6 +4653,14 @@ class Protocol extends _is.DatabaseSerializationManager
       }
     }
     switch (t) {
+      case _irf8v73i.AccessGroupGrantRow:
+        return _irf8v73i.AccessGroupGrantRow.t;
+      case _idpifg6k.AccessGroupManagerRow:
+        return _idpifg6k.AccessGroupManagerRow.t;
+      case _ifdezmml.AccessGroupMemberRow:
+        return _ifdezmml.AccessGroupMemberRow.t;
+      case _icr094ng.AccessGroupRow:
+        return _icr094ng.AccessGroupRow.t;
       case _ir16nlj1.CharacterAffiliationRow:
         return _ir16nlj1.CharacterAffiliationRow.t;
       case _ifsmg7bk.EsiCallLogRow:

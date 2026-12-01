@@ -582,6 +582,53 @@ FOR EACH STATEMENT EXECUTE FUNCTION fail_report_upgrade();
     });
   }, rollbackDatabase: RollbackDatabase.disabled);
 
+  withServerpod('Upgrading account capabilities', (sessions, _) {
+    test('preserves existing sessions without granting authority', () async {
+      final session = sessions.build();
+      addTearDown(session.close);
+      final db = await _connectScratch(session);
+      const previous = '20261128152428892-character-transfer';
+      await db.execute(
+        await _migrationSql(previous, 'definition.sql'),
+        queryMode: pg.QueryMode.simple,
+      );
+      await db.execute('''
+        INSERT INTO member_account (id) VALUES (10);
+        INSERT INTO esi_identity
+          (id, "characterId", owner, "characterName", blocked, "accountId")
+        VALUES (11, 42, 'fixture-owner', 'Pilot', false, 10);
+        UPDATE member_account SET "mainIdentityId" = 11 WHERE id = 10;
+        INSERT INTO esi_session (id, digest, "identityId", "accountId", "expiresAt")
+        VALUES (12, '${ssoDigest(_m2Main)}', 11, 10, '2100-01-01');
+        ''', queryMode: pg.QueryMode.simple);
+      final versions = _registeredMigrations();
+      final upgrade = versions[versions.indexOf(previous) + 1];
+      expect(upgrade, endsWith('-groups-and-capabilities'));
+      await db.execute(
+        await _migrationSql(upgrade, 'migration.sql'),
+        queryMode: pg.QueryMode.simple,
+      );
+      expect(await _postgresMigrationVersion(db), upgrade);
+      final pod = await _openMigratedPod(db);
+      final viewer = await pod.withSession(
+        (s) => SsoSessions().viewerForRefresh(s, _m2Main),
+      );
+      expect(viewer?.accountId, 10);
+      expect(viewer?.sessionId, 12);
+      for (final table in [
+        'access_group',
+        'access_group_member',
+        'access_group_manager',
+        'access_group_grant',
+      ]) {
+        expect(
+          (await db.execute('SELECT count(*) FROM $table')).single.single,
+          0,
+        );
+      }
+    });
+  }, rollbackDatabase: RollbackDatabase.disabled);
+
   withServerpod('Upgrading character ownership', (sessions, _) {
     late pg.Connection db;
     late String predecessor;

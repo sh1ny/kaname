@@ -1,13 +1,19 @@
 import 'dart:async';
 
+import 'access_control/access_capabilities.dart';
+import 'access_control/capability_catalogue.dart';
+import 'access_control/capability_gate.dart';
+import 'access_control/state_capability_policy.dart';
 import 'affiliation/affiliation_runtime.dart';
 import 'affiliation/member_state_reader.dart';
 import 'affiliation/org_tree_config.dart';
+import 'esi/esi_call_log_capabilities.dart';
 import 'generated/serverpod.dart';
+import 'static_data/static_data_capabilities.dart';
 
-/// Adds the install tree, member rules and affiliation lifecycle to Serverpod.
+/// Adds install affiliation and access policy to Serverpod.
 final class KanameServerpod extends Serverpod {
-  /// Validates the install's tree and member rules before listening.
+  /// Validates the install's tree, member and grant rules before listening.
   KanameServerpod(
     super.args, {
     required Map<String, String> environment,
@@ -15,6 +21,17 @@ final class KanameServerpod extends Serverpod {
     super.configOverride,
   }) : orgTree = readOrgTree(environment) {
     MemberStateReader.install(this, orgTree, environment);
+    final catalogue = CapabilityCatalogue([
+      accessAdminCapability,
+      groupMembershipCapability,
+      staticDataAdminCapability,
+      esiRouteTotalsCapability,
+    ]);
+    CapabilityGate(
+      catalogue: catalogue,
+      policy: StateCapabilityPolicy.fromEnvironment(catalogue, environment),
+      states: MemberStateReader.forPod(this),
+    ).bind(this);
   }
 
   /// The server-only tree declaration, including an explicit unconfigured state.

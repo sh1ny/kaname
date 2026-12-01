@@ -93,6 +93,17 @@ alliance IDs and observation time. A failed ESI lookup keeps the last valid
 observation. Refresh the roster to read the latest saved result. These rules
 do not control sign-in or ESI authorization.
 
+### Permissions from member state
+
+Set `KANAME_STATE_CAPABILITY_GRANTS` in `deploy/.env` and recreate the server
+container to apply it. For example, `member:static-data.admin` lets members
+update or roll back static data and change auto-update. A comma-separated
+list can grant permissions to `member` and `guest` separately. Empty or unset
+grants nothing. `none` is not a valid state grant. A duplicate, unknown or
+reserved permission, a malformed entry, or a value over 16 KiB prevents
+startup and names the setting. Use the protected Administrators group for
+access administration and ESI route totals instead.
+
 ### ESI vault backups
 
 Back up `KANAME_ESI_VAULT_KEY` separately from Postgres. The key is 32 random

@@ -143,6 +143,13 @@ final class SsoSessions {
 
   static const _databaseUtc =
       "COALESCE(@clock::timestamp, clock_timestamp() AT TIME ZONE 'UTC')";
+  static const _liveSignerSource = '''
+    FROM esi_session AS s JOIN esi_identity AS i ON i.id = s."identityId"
+    WHERE NOT i.blocked AND i."accountId" = s."accountId"
+    ''';
+  static const _expired = 's."expiresAt" <= $_databaseUtc';
+  static const _exactSession =
+      's.id = @id::bigint AND s."accountId" = @account::bigint';
 
   /// Whether this install can grant admin scope to a verified character.
   bool get adminConfigured => _admins.isNotEmpty;
@@ -230,6 +237,46 @@ final class SsoSessions {
     transaction: transaction,
   );
 
+  /// Evaluates a module-owned projection for the exact live signing session.
+  ///
+  /// [projection] can use `live.account` inside the same SQL statement; only
+  /// [parameters] carry external values. The caller must commit before
+  /// reporting a denial based on expiry. Lookup failures propagate.
+  Future<T?> readExactProjection<T>(
+    Session session, {
+    required int sessionId,
+    required int accountId,
+    required String projection,
+    required Map<String, Object?> parameters,
+    required Transaction transaction,
+    required T Function(Object?) decode,
+  }) async {
+    final rows = await session.db.unsafeQuery(
+      '''
+      WITH live AS MATERIALIZED (
+        SELECT s.id, s."accountId" AS account, $_expired AS expired
+        $_liveSignerSource AND $_exactSession
+      )
+      SELECT id, expired, CASE WHEN NOT expired THEN ($projection) END
+      FROM live
+      ''',
+      parameters: QueryParameters.named({
+        ...parameters,
+        'id': sessionId,
+        'account': accountId,
+        'clock': _now?.call().toUtc(),
+      }),
+      transaction: transaction,
+    );
+    if (rows.isEmpty) return null;
+    final row = rows.single;
+    if (row[1] == true) {
+      await _deleteExpired(session, sessionId, transaction);
+      return null;
+    }
+    return decode(row[2]);
+  }
+
   Future<SsoViewer?> _live(
     Session session, {
     String? digest,
@@ -242,13 +289,10 @@ final class SsoSessions {
     final rows = await session.db.unsafeQuery(
       '''
       SELECT s.id, s."accountId", i.id, i."characterId", i.owner,
-             i."characterName", i."wasDetached", s."expiresAt" <= $_databaseUtc,
+             i."characterName", i."wasDetached", $_expired,
              i."ownershipGeneration"
              ${includeExclusion ? ', EXISTS (SELECT 1 FROM esi_call_log_exclusion e WHERE e.id = s."accountId")' : ''}
-      FROM esi_session AS s JOIN esi_identity AS i ON i.id = s."identityId"
-      WHERE ${digest != null ? 's.digest = @digest' : 's.id = @id AND s."accountId" = @account'}
-        AND NOT i.blocked
-        AND i."accountId" = s."accountId"
+      $_liveSignerSource AND ${digest != null ? 's.digest = @digest' : _exactSession}
         ${browserAttempt == null ? '' : '''
         AND (i."transferRuntime" IS DISTINCT FROM @runtime::text
              OR i."transferAttempt" < @attempt::bigint)
