@@ -34,13 +34,15 @@ final class AccessClient {
     String? group,
     String label,
     List<String> grants,
-  ) => group == null
-      ? _client.accessControl.create(label, grants)
-      : _client.accessControl.edit(group, label, grants);
+  ) => _write(
+    group == null
+        ? _client.accessControl.create(label, grants)
+        : _client.accessControl.edit(group, label, grants),
+  );
 
   /// Archives the group and removes all its assignments.
   Future<AccessMutation> archive(String group) =>
-      _client.accessControl.archive(group);
+      _write(_client.accessControl.archive(group));
 
   /// Sets or clears exactly one account assignment.
   Future<AccessMutation> assign(
@@ -48,7 +50,7 @@ final class AccessClient {
     AccessAssignmentKind kind,
     String account,
     bool present,
-  ) => switch (kind) {
+  ) => _write(switch (kind) {
     AccessAssignmentKind.member when group.isProtected =>
       _client.accessControl.setAdministrator(account, present),
     AccessAssignmentKind.member => _client.accessControl.setMember(
@@ -61,7 +63,19 @@ final class AccessClient {
       account,
       present,
     ),
-  };
+  });
+
+  Future<AccessMutation> _write(Future<AccessMutation> request) async {
+    try {
+      return await request;
+    } on ServerpodClientHttpException catch (error) {
+      // Ingress refuses 429 before forwarding the write.
+      if (error.statusCode == 429) {
+        return AccessMutation(status: AccessStatus.busy);
+      }
+      rethrow;
+    }
+  }
 
   /// Cancels this viewer's transport when the session or server changes.
   void close() => _client.close();

@@ -1,13 +1,14 @@
 import 'package:serverpod/serverpod.dart';
 
-/// Observes database access and can pause the first real transaction.
+/// Observes database access and can pause a selected real transaction.
 final class ObservedDatabaseSession extends Session {
-  /// Copies source authentication and probes the first transaction.
+  /// Copies source authentication and probes transaction [transactionNumber].
   ObservedDatabaseSession(
     Session source, {
     this.beforeTransaction,
     this.afterBegin,
     this.beforeCommit,
+    this.transactionNumber = 1,
     this.beforeFirstFind,
     this.afterFirstRead,
     this.afterAccountLock,
@@ -16,14 +17,18 @@ final class ObservedDatabaseSession extends Session {
     updateAuthenticated(source.authenticated);
   }
 
-  /// Pauses before the database begins the first transaction.
+  /// Pauses before the database begins the selected transaction.
   final Future<void> Function()? beforeTransaction;
 
-  /// Pauses inside the first transaction before the caller runs queries.
+  /// Pauses inside the selected transaction before the caller runs queries.
   final Future<void> Function(Transaction)? afterBegin;
 
-  /// Pauses after the first transaction body returns but before it commits.
+  /// Pauses after the selected transaction body returns but before it commits.
   final Future<void> Function()? beforeCommit;
+
+  /// Selects one transaction for the begin and commit hooks, starting at one.
+  final int transactionNumber;
+  var _transactionsStarted = 0;
 
   /// Pauses the first model lookup immediately before it reaches Postgres.
   final Future<void> Function()? beforeFirstFind;
@@ -50,9 +55,9 @@ final class ObservedDatabaseSession extends Session {
   @override
   Database get db {
     final real = super.db;
-    final opening = databaseAccesses++ == 0;
+    databaseAccesses++;
     final probe =
-        opening &&
+        _transactionsStarted < transactionNumber &&
         (beforeTransaction != null ||
             afterBegin != null ||
             beforeCommit != null);
@@ -67,9 +72,10 @@ final class ObservedDatabaseSession extends Session {
             read != null
         ? _ObservedTransaction(
             real,
-            opening ? beforeTransaction : null,
-            opening ? afterBegin : null,
-            opening ? beforeCommit : null,
+            probe ? () => ++_transactionsStarted == transactionNumber : null,
+            beforeTransaction,
+            afterBegin,
+            beforeCommit,
             unbounded ? () => _firstQuerySent = true : null,
             find == null
                 ? null
@@ -97,6 +103,7 @@ final class ObservedDatabaseSession extends Session {
 final class _ObservedTransaction implements Database {
   _ObservedTransaction(
     this._real,
+    this._selectTransaction,
     this._before,
     this._after,
     this._beforeCommit,
@@ -106,6 +113,7 @@ final class _ObservedTransaction implements Database {
     this._afterAccountLock,
   );
 
+  final bool Function()? _selectTransaction;
   final Database _real;
   final Future<void> Function()? _before;
   final Future<void> Function(Transaction)? _after;
@@ -120,6 +128,9 @@ final class _ObservedTransaction implements Database {
     Future<R> Function(Transaction) action, {
     TransactionSettings? settings,
   }) async {
+    if (!(_selectTransaction?.call() ?? false)) {
+      return _real.transaction(action, settings: settings);
+    }
     await _before?.call();
     final after = _after;
     return _real.transaction(

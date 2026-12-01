@@ -412,6 +412,40 @@ void main() {
     );
   });
 
+  testWidgets('Ingress rate limit says busy, not write unconfirmed', (
+    tester,
+  ) async {
+    final session = await _login();
+    var groupReads = 0;
+    await http.runWithClient(
+      () async {
+        final container = _container(session, page: true);
+        await _mount(tester, container, const AccessManagementPage());
+        await tester.pumpAndSettle();
+        await _tap(tester, 'Create group');
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'Release engineers');
+        await _tap(tester, 'Save group');
+        await tester.pumpAndSettle();
+        expect(find.text('The server is busy. Try again.'), findsOneWidget);
+        expect(groupReads, 1);
+      },
+      () => MockClient(
+        (request) async => switch (_method(request)) {
+          'summary' => _json(_reply([_admin]).toJson()),
+          'groups' => () {
+            groupReads++;
+            return _json(
+              AccessGroupPage(status: AccessStatus.ok, groups: []).toJson(),
+            );
+          }(),
+          'create' => _json({'status': 'busy'}, 429),
+          final method => fail('Unexpected access method: $method'),
+        },
+      ),
+    );
+  });
+
   testWidgets('Main and alt share one assignable identifier', (tester) async {
     final main = await _login();
     final alt = await _login(character: '11', token: 'b' * 43);

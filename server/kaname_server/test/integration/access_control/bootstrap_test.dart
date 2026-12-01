@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:test/test.dart';
 
+import '../support/observe_postgres_lock.dart';
 import '../support/observed_database_session.dart';
 import '../support/scratch_database.dart';
 import 'access_test_install.dart';
@@ -171,30 +172,62 @@ void main() {
     final first = await install.signIn(11);
     final second = await install.signIn(12);
     expect(await setAdmin(first, second, true), AccessStatus.ok);
-    final checked = Completer<void>();
+    final locked = Completer<int>();
     final release = Completer<void>();
-    final pending = install.asPilot(second, (s) async {
+    final removing = install.asPilot(first, (s) async {
+      late int backend;
       final observed = ObservedDatabaseSession(
         s,
+        transactionNumber: 2, // The write, not preflight.
+        afterBegin: (tx) async {
+          final rows = await s.db.unsafeQuery(
+            'SELECT pg_backend_pid()',
+            transaction: tx,
+          );
+          backend = rows.single.single as int;
+        },
         beforeCommit: () async {
-          checked.complete();
+          locked.complete(backend);
           await release.future;
         },
       );
       addTearDown(observed.close);
-      return install.endpoint.setAdministrator(observed, second.account, false);
+      return install.endpoint.setAdministrator(observed, first.account, false);
     });
+    late final Future<AccessMutation> pending;
     try {
-      await Future.any([
-        checked.future,
-        pending.then(
-          (r) =>
-              fail('Second removal settled before its preflight: ${r.status}'),
-        ),
+      final holder = await Future.any([
+        locked.future,
+        removing.then((r) => fail('First removal settled early: ${r.status}')),
       ]);
-      expect(await setAdmin(first, first, false), AccessStatus.ok);
+      pending = withPostgresWaitBarrier(
+        () => install.asPilot(second, (s) async {
+          final observed = ObservedDatabaseSession(
+            s,
+            afterAccountLock: (tx) async {
+              // Only the whole-test hang guard applies to the intentional wait.
+              await s.db.unsafeExecute(
+                'SET LOCAL lock_timeout = 0',
+                transaction: tx,
+              );
+              await s.db.unsafeExecute(
+                'SET LOCAL statement_timeout = 0',
+                transaction: tx,
+              );
+            },
+          );
+          addTearDown(observed.close);
+          return install.endpoint.setAdministrator(
+            observed,
+            second.account,
+            false,
+          );
+        }),
+      );
+      await install.db((s) => observePostgresLock(s, holder, pending));
     } finally {
       release.complete();
+      expect((await removing).status, AccessStatus.ok);
     }
     expect((await pending).status, AccessStatus.lastAdministrator);
     await expectAdministrator(second);

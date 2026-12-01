@@ -130,6 +130,53 @@ void main() {
     );
   });
 
+  test('Group owners cannot write around the admitted mutation callback', () {
+    for (final source in [
+      '''
+      void bypass() => AccessGroupRow.db.updateRow(session, group);
+      ''',
+      '''
+      void bypass() {
+        final members = AccessGroupMemberRow.db;
+        members.deleteWhere(session);
+      }
+      ''',
+      '''
+      Future<void> bypass() async {
+        await gate.authorize(session, auth, accessAdminCapability, run: (_) {});
+        await session.db.unsafeExecute('DELETE FROM access_group_manager');
+      }
+      ''',
+      r"""
+      Future<void> bypass(kind) async {
+        final table = _table(kind);
+        await session.db.unsafeExecute('DELETE FROM $table');
+      }
+      """,
+    ]) {
+      expect(_check(_groups, source), [
+        '$_groups: group write outside its admitted effect',
+      ], reason: source);
+    }
+    expect(
+      _check(_bootstrap, '''
+      void bypass() => AccessGroupMemberRow.db.insertRow(s, member);
+      '''),
+      ['$_bootstrap: group write outside its admitted effect'],
+    );
+    expect(
+      _check(_groups, '''
+      void edit() => _write(session, capability,
+        run: (tx, gate, permit, group, account) async {
+          await AccessGroupRow.db.updateRow(session, group, transaction: tx);
+          await session.db.unsafeExecute('DELETE FROM access_group_grant',
+            transaction: tx);
+        });
+      '''),
+      isEmpty,
+    );
+  });
+
   test(
     'Production access storage and protected effects have one authority',
     () {
@@ -169,6 +216,14 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     r'\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?(sde_setting_write|sde_admin_operation)\b',
     caseSensitive: false,
   );
+  static final _groupMutation = RegExp(
+    r'\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE\s+INTO|TRUNCATE(?:\s+TABLE)?)\s+(?:public\.)?"?access_group(?:_grant|_manager|_member)?\b',
+    caseSensitive: false,
+  );
+  static final _dynamicWriteTarget = RegExp(
+    r'\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE\s+INTO|TRUNCATE(?:\s+TABLE)?)\s+"?$',
+    caseSensitive: false,
+  );
 
   void _report(String detail) => findings.add('$path: $detail');
 
@@ -182,6 +237,13 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     if (text == null) return;
     if (!_grantOwners.contains(path) && _grantTable.hasMatch(text)) {
       _report('access assignment storage');
+    }
+    if (_grantOwners.contains(path) &&
+        (_groupMutation.hasMatch(text) ||
+            (node is StringInterpolation &&
+                _dynamicWriteTarget.hasMatch(text))) &&
+        !_groupWriter(node)) {
+      _report('group write outside its admitted effect');
     }
     for (final match in _sqlMutation.allMatches(text)) {
       final table = match.group(1)!.toLowerCase();
@@ -199,6 +261,20 @@ final class _Boundary extends RecursiveAstVisitor<void> {
   bool _settingWriter(AstNode node) =>
       path == _setting && _member(node) == '_protectedSettingWrite';
 
+  bool _groupWriter(AstNode node) => switch (path) {
+    _groups =>
+      _member(node) == '_setEdge' ||
+          _admissionParameter(
+                node,
+                gateMethod: '_write',
+                arity: 5,
+                permitIndex: 2,
+              ) !=
+              null,
+    _bootstrap => _member(node) == 'claimInitialAdministrator',
+    _ => false,
+  };
+
   bool _jobWriter(AstNode node) => switch ((path, _member(node))) {
     (_jobStore, 'insertAdmittedAdminOperation') ||
     (_jobSettler, '_endUnknownInsert') => true,
@@ -206,7 +282,10 @@ final class _Boundary extends RecursiveAstVisitor<void> {
   };
 
   void _repository(String? model, Expression access) {
-    if (model != 'SdeSettingWrite' && model != 'SdeAdminOperation') return;
+    final group = model != null && _grantModel.hasMatch(model);
+    if (!group && model != 'SdeSettingWrite' && model != 'SdeAdminOperation') {
+      return;
+    }
     final parent = access.parent;
     // Only named read APIs may use the repository outside the admitted writer.
     // A tear-off or alias must not hide a mutation from this check.
@@ -214,6 +293,13 @@ final class _Boundary extends RecursiveAstVisitor<void> {
         identical(parent.target, access) &&
         _repositoryReads.contains(parent.methodName.name)) {
       return;
+    }
+    if (group &&
+        _grantOwners.contains(path) &&
+        (parent is! MethodInvocation ||
+            !identical(parent.target, access) ||
+            !_groupWriter(access))) {
+      _report('group write outside its admitted effect');
     }
     if (model == 'SdeSettingWrite' && !_settingWriter(access)) {
       _report('setting write outside its admitted effect');
@@ -307,6 +393,11 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     if (owner != null && path != owner) {
       _report('$method outside its owning module');
     }
+    if (method == 'claimInitialAdministrator' &&
+        path == _signIn &&
+        _member(node) != '_signIn') {
+      _report('bootstrap claim outside ordinary sign-in');
+    }
     if (method == '_setEdge' &&
         (path != _groups ||
             !_usesAdmission(
@@ -332,7 +423,25 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     int arity = 1,
     int permitIndex = 0,
   }) {
-    for (var parent = effect.parent; parent != null; parent = parent.parent) {
+    final name = _admissionParameter(
+      effect,
+      gateMethod: gateMethod,
+      arity: arity,
+      permitIndex: permitIndex,
+    );
+    return name != null &&
+        effect.argumentList.arguments.any(
+          (argument) => argument is SimpleIdentifier && argument.name == name,
+        );
+  }
+
+  String? _admissionParameter(
+    AstNode node, {
+    required String gateMethod,
+    required int arity,
+    required int permitIndex,
+  }) {
+    for (var parent = node.parent; parent != null; parent = parent.parent) {
       if (parent is! FunctionExpression) continue;
       final parameters = parent.parameters?.parameters;
       final name = parameters?.length == arity
@@ -342,15 +451,14 @@ final class _Boundary extends RecursiveAstVisitor<void> {
       if (name == null ||
           argument is! NamedArgument ||
           argument.name.lexeme != 'run') {
-        return false;
+        return null;
       }
       final invocation = argument.parent?.parent;
       return invocation is MethodInvocation &&
-          invocation.methodName.name == gateMethod &&
-          effect.argumentList.arguments.any(
-            (argument) => argument is SimpleIdentifier && argument.name == name,
-          );
+              invocation.methodName.name == gateMethod
+          ? name
+          : null;
     }
-    return false;
+    return null;
   }
 }

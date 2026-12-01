@@ -40,7 +40,7 @@ final class AdminAdmission {
   /// Sets the admission budget and action deadline.
   final ServerClock clock;
 
-  _Reservation? _inMemory;
+  _Reservation? _active;
 
   /// Restricts replies and the final insert to live static-data administration.
   ///
@@ -74,7 +74,6 @@ final class AdminAdmission {
       case _Refused(:final answer):
         return answer;
       case _Ready(:final reservation, :final supervisor):
-        if (identical(_inMemory, reservation)) _inMemory = null;
         return _send(key, reservation.settler, supervisor, arrival);
     }
   }
@@ -90,43 +89,32 @@ final class AdminAdmission {
       if (!_before(deadline)) return _expired(key, attempt);
       if (first != null) return _Refused(first);
 
-      final supervisor = runtime.supervisor;
-      final settler = runtime.settler;
-      final activeId = settler?.activeOperationId;
-      final AdminAnswerOutcome? refusal;
-      if (activeId == key.id) {
-        // A provisional slot alone is not evidence that a job was admitted.
-        refusal = AdminAnswerOutcome.adminBusy;
-      } else if (activeId != null) {
-        refusal = AdminAnswerOutcome.importRunning;
-      } else if (supervisor == null ||
-          !supervisor.isRunning ||
-          settler == null ||
-          settler.hasUnansweredRequest) {
-        refusal = AdminAnswerOutcome.workerNotRunning;
-      } else {
-        refusal = null;
-      }
-      if (refusal != null) {
-        // A lookup miss does not prove the id is still new at this gate.
-        final found = await _lookupAuthorized(
-          key,
-          caller,
-          fallback: _answer(refusal),
-        );
-        if (!_before(deadline)) return _expired(key, attempt);
-        return _Refused(found!);
+      WorkerSupervisor? supervisor;
+      AdminAnswer? claimSlot() {
+        if (!_before(deadline)) return null;
+        final refusal = _slotRefusal();
+        if (refusal != null) return _answer(refusal);
+        final settler = runtime.settler!;
+        supervisor = runtime.supervisor!;
+        if (!settler.reserve(
+          operationId: key.id,
+          kind: key.kind,
+          expectedRevision: key.revision,
+        )) {
+          throw StateError('admin slot changed within one synchronous turn');
+        }
+        _active = attempt.reservation = _Reservation(key, settler);
+        return null;
       }
 
+      // When the slot is occupied, the first miss may be stale. Recheck
+      // storage, authority and the current phase before deciding the reply.
+      final refusal = _slotRefusal() == null
+          ? claimSlot()
+          : await _lookupAuthorized(key, caller, onMiss: claimSlot);
       if (!_before(deadline)) return _expired(key, attempt);
-      if (!settler!.reserve(
-        operationId: key.id,
-        kind: key.kind,
-        expectedRevision: key.revision,
-      )) {
-        throw StateError('admin slot changed within one synchronous turn');
-      }
-      final reservation = attempt.reservation = _Reservation(key, settler);
+      if (refusal != null) return _Refused(refusal);
+      final reservation = attempt.reservation!;
       final stored = await _withAdminSession((session) async {
         final gate = CapabilityGate.forPod(session.serverpod);
         if (gate == null || !_before(deadline)) return null;
@@ -146,8 +134,7 @@ final class AdminAdmission {
                   !identical(attempt.reservation, reservation)) {
                 return null;
               }
-              attempt.storeStarted = true;
-              _inMemory = reservation;
+              attempt.storeStarted = reservation.insertDispatched = true;
               return insertAdmittedAdminOperation(session, tx, key, permit);
             },
           );
@@ -163,7 +150,7 @@ final class AdminAdmission {
           final found = await _lookupAuthorized(
             key,
             caller,
-            fallback: _waiting(key),
+            onMiss: () => _waiting(key),
           );
           if (!_before(deadline)) return _expired(key, attempt);
           return _Refused(found!);
@@ -181,15 +168,35 @@ final class AdminAdmission {
     }
   }
 
+  _Reservation? get _currentSlot {
+    final reservation = _active;
+    return reservation != null &&
+            identical(reservation.settler, runtime.settler) &&
+            reservation.settler.activeOperationId == reservation.key.id
+        ? reservation
+        : null;
+  }
+
+  AdminAnswerOutcome? _slotRefusal() {
+    final settler = runtime.settler;
+    final activeId = settler?.activeOperationId;
+    if (activeId != null) {
+      return _currentSlot?.insertDispatched == false
+          ? AdminAnswerOutcome.adminBusy
+          : AdminAnswerOutcome.importRunning;
+    }
+    return runtime.supervisor?.isRunning != true ||
+            settler == null ||
+            settler.hasUnansweredRequest
+        ? AdminAnswerOutcome.workerNotRunning
+        : null;
+  }
+
   _Refused _expired(AdminOperationKey key, _AdmissionAttempt attempt) {
     if (attempt.storeStarted) {
       if (attempt.reservation case final reservation?) {
         attempt.reservation = null;
-        unawaited(
-          reservation.settler.insertUnconfirmed(key.id).then((_) {
-            if (identical(_inMemory, reservation)) _inMemory = null;
-          }),
-        );
+        unawaited(reservation.settler.insertUnconfirmed(key.id));
       }
       return _Refused(_waiting(key));
     }
@@ -201,14 +208,14 @@ final class AdminAdmission {
     if (attempt.reservation case final reservation?) {
       attempt.reservation = null;
       reservation.settler.discard(reservation.key.id);
-      if (identical(_inMemory, reservation)) _inMemory = null;
+      if (identical(_active, reservation)) _active = null;
     }
   }
 
   Future<AdminAnswer?> _lookupAuthorized(
     AdminOperationKey key,
     AuthenticationInfo caller, {
-    AdminAnswer? fallback,
+    AdminAnswer? Function()? onMiss,
   }) => _withAdminSession((session) async {
     final gate = CapabilityGate.forPod(session.serverpod);
     if (gate == null) return _failure(key, PublicReason.postgresUnreachable);
@@ -217,7 +224,7 @@ final class AdminAdmission {
       session,
       caller,
       staticDataAdminCapability,
-      run: (permit) => _answerAfterLookup(permit, key, row, fallback),
+      run: (permit) => _answerAfterLookup(permit, key, row, onMiss),
     )) {
       CapabilityAllowed(:final value) => value,
       CapabilityDenied() => _answer(AdminAnswerOutcome.notAuthorized),
@@ -232,16 +239,18 @@ final class AdminAdmission {
     CapabilityAdmission permit,
     AdminOperationKey key,
     SdeAdminOperation? row,
-    AdminAnswer? fallback,
+    AdminAnswer? Function()? onMiss,
   ) {
     permit.require(staticDataAdminCapability);
     if (!(runtime.recovery?.admissionOpen ?? false)) {
       return _answer(AdminAnswerOutcome.workerNotRunning);
     }
     if (row != null) return _fromRow(key, row);
-    final pending = _inMemory;
-    if (pending?.key.id == key.id) return _remembered(key, pending!.key);
-    return fallback;
+    if (_currentSlot case final active?
+        when active.insertDispatched && active.key.id == key.id) {
+      return _remembered(key, active.key);
+    }
+    return onMiss?.call();
   }
 
   Future<T> _withAdminSession<T>(Future<T> Function(Session) work) async =>
@@ -407,6 +416,7 @@ final class _Reservation {
   _Reservation(this.key, this.settler);
   final AdminOperationKey key;
   final AdminOperationSettler settler;
+  bool insertDispatched = false;
 }
 
 sealed class _AdmissionResult {}
