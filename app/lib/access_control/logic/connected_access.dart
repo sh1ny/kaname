@@ -83,6 +83,7 @@ final connectedAccessProvider =
 /// Refreshes and invalidates the live access snapshot without signing out.
 final class ConnectedAccess extends Notifier<ConnectedAccessState> {
   int _read = 0;
+  int? _summaryGeneration;
   AccessClient? _writing;
   AccessStatus? _writeOutcome;
 
@@ -91,6 +92,7 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     final client = ref.watch(connectedAccessClientProvider);
     final viewer = ref.watch(connectedAccountSessionProvider);
     final generation = ++_read;
+    _summaryGeneration = null;
     _writing = null;
     _writeOutcome = null;
     if (client == null || viewer == null) return const AccessDisconnected._();
@@ -112,13 +114,16 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
   }
 
   /// Discards the old grants and rechecks, after any submitted write settles.
+  /// The current viewer shares one pending read, even when reentering Settings.
   Future<void> refresh() async {
     final client = ref.read(connectedAccessClientProvider);
     final account = ref.read(connectedAccountSessionProvider)?.pilot.memberId;
-    if (client == null || account == null) return;
+    if (client == null || account == null || _summaryGeneration != null) return;
     final generation = ++_read;
+    final waitForWrite = identical(_writing, client);
+    if (!waitForWrite) _summaryGeneration = generation;
     state = const AccessLoading._();
-    if (identical(_writing, client)) return;
+    if (waitForWrite) return;
     AccessSummary? result;
     try {
       result = await client.summary();
@@ -126,8 +131,15 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
       // An older server and a temporarily unavailable one both deny controls.
     }
     if (!ref.mounted ||
-        _read != generation ||
+        _summaryGeneration != generation ||
         !identical(ref.read(connectedAccessClientProvider), client)) {
+      return;
+    }
+    _summaryGeneration = null;
+    if (_read != generation) {
+      // Leaving Settings invalidated the pending reply. If it reopened, do
+      // the new read now, rather than letting it overlap the invalidated one.
+      if (ref.read(connectedAccessVisibilityProvider) != null) await refresh();
       return;
     }
     final afterWrite = _writeOutcome;

@@ -1103,6 +1103,116 @@ void main() {
     );
   }
 
+  test(
+    'a second missed lookup still finds X after Y reserves the slot',
+    () async {
+      await start(admin: true);
+      final yCheck = Completer<RunBuildCheck>();
+      final xSettled = Completer<void>();
+      final ySettled = Completer<void>();
+      final worker = _ControlledWorker(
+        onCheck: (check) {
+          if (check.operationId == _id(2).toString()) yCheck.complete(check);
+        },
+      );
+      await runWorker(
+        controlled: worker,
+        settleLog: (_, message) {
+          if (message.contains(' ${_id(1)} settled ')) xSettled.complete();
+          if (message.contains(' ${_id(2)} settled ')) ySettled.complete();
+        },
+      );
+      final confirming = Completer<void>();
+      final commit = Completer<void>();
+      final secondMiss = Completer<void>();
+      final authorizeReplay = Completer<void>();
+      final reserved = Completer<void>();
+      final insertY = Completer<void>();
+      addTearDown(() {
+        for (final release in [commit, authorizeReplay, insertY]) {
+          if (!release.isCompleted) release.complete();
+        }
+      });
+      beforeCommit = (call) async {
+        if (call != 2) return;
+        confirming.complete();
+        await commit.future;
+      };
+      final x = update(1);
+      await Future.any([
+        confirming.future,
+        x.then(
+          (a) => fail('X did not reach insert confirmation: ${a.outcome}'),
+        ),
+      ]);
+
+      afterSession = (call) async {
+        if (call != 3) return;
+        beforeAuthorization = () async {
+          secondMiss.complete();
+          await authorizeReplay.future;
+        };
+      };
+      final replay = update(1);
+      await Future.any([
+        secondMiss.future,
+        replay.then(
+          (a) => fail('The replay did not reach its second miss: ${a.outcome}'),
+        ),
+      ]);
+      expect(await operation(1), isNull);
+      commit.complete();
+      final xDispatch = await worker.firstCheck.future;
+      worker.reply(BuildCheckStarted(requestId: xDispatch.requestId));
+      expect((await x).outcome, api.AdminAnswerOutcome.started);
+      worker.reply(
+        BuildCheckFinished(
+          requestId: xDispatch.requestId,
+          result: const BuildUpToDate(901),
+        ),
+      );
+      await xSettled.future;
+      expect((await operation(1))?.outcome, SdeAdminOperationOutcome.upToDate);
+
+      final nextStore = poolCalls + 2;
+      beforeSession = (call) async {
+        if (call != nextStore) return;
+        reserved.complete();
+        await insertY.future;
+      };
+      final y = update(2);
+      await Future.any([
+        reserved.future,
+        y.then(
+          (a) => fail('Y did not reach its provisional slot: ${a.outcome}'),
+        ),
+      ]);
+      authorizeReplay.complete();
+      final answer = await replay;
+      expect(answer.outcome, api.AdminAnswerOutcome.ended);
+      expect(answer.operation?.outcome, api.SdeAdminOperationOutcome.upToDate);
+      expect(await operation(2), isNull);
+      expect(worker.checks, hasLength(1));
+
+      insertY.complete();
+      final yDispatch = await Future.any([
+        yCheck.future,
+        y.then((a) => fail('Y was not dispatched: ${a.outcome}')),
+      ]);
+      worker.reply(BuildCheckStarted(requestId: yDispatch.requestId));
+      expect((await y).outcome, api.AdminAnswerOutcome.started);
+      worker.reply(
+        BuildCheckFinished(
+          requestId: yDispatch.requestId,
+          result: const BuildUpToDate(901),
+        ),
+      );
+      await ySettled.future;
+      expect((await operation(2))?.outcome, SdeAdminOperationOutcome.upToDate);
+    },
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
   for (final ackLost in [false, true]) {
     test(
       'a store that ${ackLost ? 'loses acknowledgement' : 'answers late'} '
@@ -1666,6 +1776,9 @@ SdeSource _testCcp(ImportSourceSpec _, http.Client _, Directory scratch) {
 }
 
 final class _ControlledWorker implements WorkerProcess {
+  _ControlledWorker({this.onCheck});
+
+  final void Function(RunBuildCheck)? onCheck;
   final _replies = StreamController<Object?>();
   final _exited = Completer<String>();
   final _inbox = workerInboxCodec();
@@ -1687,6 +1800,7 @@ final class _ControlledWorker implements WorkerProcess {
       case final RunBuildCheck request:
         checks.add(request);
         if (!firstCheck.isCompleted) firstCheck.complete(request);
+        onCheck?.call(request);
       case final RunRollback request:
         rollbacks.add(request);
         if (!firstRollback.isCompleted) firstRollback.complete(request);

@@ -153,6 +153,8 @@ New or changed behavior starts red. Unchanged cases start green and are re-run i
 
 The owner approved one further fix round (item 222, event `e6303`, "Fix all four"). Cover a stale miss before live authorization, direct group writes that ignore or check the permit too late, and an account reply that arrives after sign-out. Keep the last confirmed group page and its navigation when a page request fails and can be retried.
 
+The owner approved one further fix round (item 222, event `e6326`, "Fix all three"). Exercise a second replay miss across slot replacement, repeated summary refreshes for one viewer, and assignment paging failure without retaining a different group's or role's data.
+
 ## Workflow follow-up
 
 - Specwright pre-ship review, PR checks and both review bots precede archive. Archive on the PR branch, verify the archive-only head and CI, and leave the merge to the owner.

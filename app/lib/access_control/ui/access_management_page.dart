@@ -151,10 +151,7 @@ class _GroupsState extends ConsumerState<_Groups> {
       final page = await widget.client.groups(after);
       if (!_current || _refused(page.status)) return;
       setState(() {
-        final retryable =
-            page.status == AccessStatus.busy ||
-            page.status == AccessStatus.unavailable;
-        if (retryable && _groups?.status == AccessStatus.ok) {
+        if (_retryablePage(page.status) && _groups?.status == AccessStatus.ok) {
           _actionResult = page.status;
         } else {
           _groups = page;
@@ -173,19 +170,28 @@ class _GroupsState extends ConsumerState<_Groups> {
     AccessAssignmentKind kind, [
     String? after,
   ]) async {
+    final samePageScope = _selected?.id == group.id && _kind == kind;
     setState(() {
       _busy = true;
       _selected = group;
       _kind = kind;
-      _assignments = null;
+      if (!samePageScope) {
+        _assignments = null;
+        _laterAssignments = false;
+      }
       _actionResult = null;
     });
     try {
       final page = await widget.client.assignments(group.id, kind, after);
       if (!_current || _refused(page.status)) return;
       setState(() {
-        _assignments = page;
-        _laterAssignments = after != null && page.status == AccessStatus.ok;
+        if (_retryablePage(page.status) &&
+            _assignments?.status == AccessStatus.ok) {
+          _actionResult = page.status;
+        } else {
+          _assignments = page;
+          _laterAssignments = after != null && page.status == AccessStatus.ok;
+        }
       });
     } on Object {
       if (_current) setState(() => _actionResult = AccessStatus.unavailable);
@@ -193,6 +199,9 @@ class _GroupsState extends ConsumerState<_Groups> {
       if (_current) setState(() => _busy = false);
     }
   }
+
+  bool _retryablePage(AccessStatus status) =>
+      status == AccessStatus.busy || status == AccessStatus.unavailable;
 
   bool _refused(AccessStatus status) {
     if (status != AccessStatus.denied) return false;

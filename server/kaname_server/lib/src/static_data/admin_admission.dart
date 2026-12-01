@@ -85,7 +85,7 @@ final class AdminAdmission {
     AuthenticationInfo caller,
   ) async {
     try {
-      final first = await _lookupAuthorized(key, caller);
+      final first = await _lookupAuthorized(key, caller, deadline);
       if (!_before(deadline)) return _expired(key, attempt);
       if (first != null) return _Refused(first);
 
@@ -111,7 +111,7 @@ final class AdminAdmission {
       // storage, authority and the current phase before deciding the reply.
       final refusal = _slotRefusal() == null
           ? claimSlot()
-          : await _lookupAuthorized(key, caller, onMiss: claimSlot);
+          : await _lookupAuthorized(key, caller, deadline, onMiss: claimSlot);
       if (!_before(deadline)) return _expired(key, attempt);
       if (refusal != null) return _Refused(refusal);
       final reservation = attempt.reservation!;
@@ -134,7 +134,8 @@ final class AdminAdmission {
                   !identical(attempt.reservation, reservation)) {
                 return null;
               }
-              attempt.storeStarted = reservation.insertDispatched = true;
+              attempt.storeStarted = true;
+              reservation.phase = _SlotPhase.inserting;
               return insertAdmittedAdminOperation(session, tx, key, permit);
             },
           );
@@ -143,6 +144,7 @@ final class AdminAdmission {
       if (!_before(deadline)) return _expired(key, attempt);
       switch (stored) {
         case CapabilityAllowed(value: true):
+          reservation.phase = _SlotPhase.stored;
           return _Ready(reservation, supervisor!);
         case CapabilityAllowed(value: false):
           // A known conflict inserted nothing; the earlier job remains owner.
@@ -150,6 +152,7 @@ final class AdminAdmission {
           final found = await _lookupAuthorized(
             key,
             caller,
+            deadline,
             onMiss: () => _waiting(key),
           );
           if (!_before(deadline)) return _expired(key, attempt);
@@ -177,11 +180,16 @@ final class AdminAdmission {
         : null;
   }
 
+  (_Reservation?, _SlotPhase?) _sampleSlot() {
+    final reservation = _currentSlot;
+    return (reservation, reservation?.phase);
+  }
+
   AdminAnswerOutcome? _slotRefusal() {
     final settler = runtime.settler;
     final activeId = settler?.activeOperationId;
     if (activeId != null) {
-      return _currentSlot?.insertDispatched == false
+      return _currentSlot?.phase == _SlotPhase.provisional
           ? AdminAnswerOutcome.adminBusy
           : AdminAnswerOutcome.importRunning;
     }
@@ -214,25 +222,38 @@ final class AdminAdmission {
 
   Future<AdminAnswer?> _lookupAuthorized(
     AdminOperationKey key,
-    AuthenticationInfo caller, {
+    AuthenticationInfo caller,
+    DateTime deadline, {
     AdminAnswer? Function()? onMiss,
   }) => _withAdminSession((session) async {
     final gate = CapabilityGate.forPod(session.serverpod);
     if (gate == null) return _failure(key, PublicReason.postgresUnreachable);
-    final row = await readAdminOperation(session, key.id);
-    return switch (await gate.authorize(
-      session,
-      caller,
-      staticDataAdminCapability,
-      run: (permit) => _answerAfterLookup(permit, key, row, onMiss),
-    )) {
-      CapabilityAllowed(:final value) => value,
-      CapabilityDenied() => _answer(AdminAnswerOutcome.notAuthorized),
-      CapabilityUnavailable() => _failure(
-        key,
-        PublicReason.postgresUnreachable,
-      ),
-    };
+    while (_before(deadline)) {
+      final slot = onMiss == null ? null : _sampleSlot();
+      final row = await readAdminOperation(session, key.id);
+      if (!_before(deadline)) return null;
+      var stale = false;
+      final answer = switch (await gate.authorize(
+        session,
+        caller,
+        staticDataAdminCapability,
+        run: (permit) {
+          // A miss sampled under one reservation cannot justify answering
+          // from a different one. Retry within this checkout and deadline.
+          stale = row == null && slot != null && slot != _sampleSlot();
+          return _answerAfterLookup(permit, key, row, stale ? null : onMiss);
+        },
+      )) {
+        CapabilityAllowed(:final value) => value,
+        CapabilityDenied() => _answer(AdminAnswerOutcome.notAuthorized),
+        CapabilityUnavailable() => _failure(
+          key,
+          PublicReason.postgresUnreachable,
+        ),
+      };
+      if (!stale || answer != null) return answer;
+    }
+    return null;
   });
 
   AdminAnswer? _answerAfterLookup(
@@ -250,7 +271,8 @@ final class AdminAdmission {
     // Resolve the bounded relookup before answering from the active slot.
     if (onMiss == null) return null;
     if (_currentSlot case final active?
-        when active.insertDispatched && active.key.id == key.id) {
+        when active.phase != _SlotPhase.provisional &&
+            active.key.id == key.id) {
       return _remembered(key, active.key);
     }
     return onMiss();
@@ -415,11 +437,13 @@ final class _AdmissionAttempt {
   _Reservation? reservation;
 }
 
+enum _SlotPhase { provisional, inserting, stored }
+
 final class _Reservation {
   _Reservation(this.key, this.settler);
   final AdminOperationKey key;
   final AdminOperationSettler settler;
-  bool insertDispatched = false;
+  _SlotPhase phase = _SlotPhase.provisional;
 }
 
 sealed class _AdmissionResult {}
