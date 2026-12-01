@@ -10,6 +10,8 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:kaname_server/src/generated/access_control/access_assignment_kind.dart'
+    as _i9bh764f;
 import 'package:kaname_server/src/generated/esi/esi_call_log_cursor.dart'
     as _izoszn5i;
 import 'package:kaname_server/src/generated/future_calls.dart' as _ibdqg5o2;
@@ -17,6 +19,7 @@ import 'package:kaname_server/src/generated/static_data/setting_revision.dart'
     as _isqu85ty;
 import 'package:serverpod/serverpod.dart' as _is;
 
+import '../access_control/access_control_endpoint.dart' as _iwk4mzda;
 import '../esi/esi_call_log_endpoint.dart' as _icvsz6ul;
 import '../esi/member_account_endpoint.dart' as _io3a41qd;
 import '../esi/member_roster_endpoint.dart' as _ile8f1kt;
@@ -34,6 +37,8 @@ class Endpoints extends _is.EndpointDispatch {
   @override
   void initializeOwnEndpoints(_is.Server server) {
     var endpoints = <String, _is.Endpoint>{
+      'accessControl': _iwk4mzda.AccessControlEndpoint()
+        ..initialize(server, 'accessControl', null),
       'esiCallLog': _icvsz6ul.EsiCallLogEndpoint()
         ..initialize(server, 'esiCallLog', null),
       'memberAccount': _io3a41qd.MemberAccountEndpoint()
@@ -46,6 +51,197 @@ class Endpoints extends _is.EndpointDispatch {
       'staticData': _ije194qr.StaticDataEndpoint()
         ..initialize(server, 'staticData', null),
     };
+    connectors['accessControl'] = _is.EndpointConnector(
+      name: 'accessControl',
+      endpoint: endpoints['accessControl']!,
+      methodConnectors: {
+        'summary': _is.MethodConnector(
+          name: 'summary',
+          params: {},
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .summary(session),
+        ),
+        'groups': _is.MethodConnector(
+          name: 'groups',
+          params: {
+            'after': _is.ParameterDescription(
+              name: 'after',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .groups(session, params['after']),
+        ),
+        'assignments': _is.MethodConnector(
+          name: 'assignments',
+          params: {
+            'groupId': _is.ParameterDescription(
+              name: 'groupId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'kind': _is.ParameterDescription(
+              name: 'kind',
+              type: _is.getType<_i9bh764f.AccessAssignmentKind>(),
+              nullable: false,
+            ),
+            'after': _is.ParameterDescription(
+              name: 'after',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .assignments(
+                    session,
+                    params['groupId'],
+                    params['kind'],
+                    params['after'],
+                  ),
+        ),
+        'create': _is.MethodConnector(
+          name: 'create',
+          params: {
+            'label': _is.ParameterDescription(
+              name: 'label',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'grants': _is.ParameterDescription(
+              name: 'grants',
+              type: _is.getType<List<String>>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .create(session, params['label'], params['grants']),
+        ),
+        'edit': _is.MethodConnector(
+          name: 'edit',
+          params: {
+            'groupId': _is.ParameterDescription(
+              name: 'groupId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'label': _is.ParameterDescription(
+              name: 'label',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'grants': _is.ParameterDescription(
+              name: 'grants',
+              type: _is.getType<List<String>>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .edit(
+                    session,
+                    params['groupId'],
+                    params['label'],
+                    params['grants'],
+                  ),
+        ),
+        'archive': _is.MethodConnector(
+          name: 'archive',
+          params: {
+            'groupId': _is.ParameterDescription(
+              name: 'groupId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .archive(session, params['groupId']),
+        ),
+        'setMember': _is.MethodConnector(
+          name: 'setMember',
+          params: {
+            'groupId': _is.ParameterDescription(
+              name: 'groupId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'accountId': _is.ParameterDescription(
+              name: 'accountId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'assigned': _is.ParameterDescription(
+              name: 'assigned',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .setMember(
+                    session,
+                    params['groupId'],
+                    params['accountId'],
+                    params['assigned'],
+                  ),
+        ),
+        'setManager': _is.MethodConnector(
+          name: 'setManager',
+          params: {
+            'groupId': _is.ParameterDescription(
+              name: 'groupId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'accountId': _is.ParameterDescription(
+              name: 'accountId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'assigned': _is.ParameterDescription(
+              name: 'assigned',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .setManager(
+                    session,
+                    params['groupId'],
+                    params['accountId'],
+                    params['assigned'],
+                  ),
+        ),
+        'setAdministrator': _is.MethodConnector(
+          name: 'setAdministrator',
+          params: {
+            'accountId': _is.ParameterDescription(
+              name: 'accountId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'assigned': _is.ParameterDescription(
+              name: 'assigned',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .setAdministrator(
+                    session,
+                    params['accountId'],
+                    params['assigned'],
+                  ),
+        ),
+      },
+    );
     connectors['esiCallLog'] = _is.EndpointConnector(
       name: 'esiCallLog',
       endpoint: endpoints['esiCallLog']!,

@@ -14,6 +14,13 @@
 import 'package:kaname_core/kaname_core.dart' as _idp9h2tz;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
+import 'access_control/access_assignment_kind.dart' as _icjjadk9;
+import 'access_control/access_assignment_page.dart' as _iz3ylovr;
+import 'access_control/access_group.dart' as _ikbotfaf;
+import 'access_control/access_group_page.dart' as _iip08w1f;
+import 'access_control/access_mutation.dart' as _i78tv8xp;
+import 'access_control/access_status.dart' as _ibx5r530;
+import 'access_control/access_summary.dart' as _is7ocexd;
 import 'esi/esi_call_log_cursor.dart' as _iqs4md3s;
 import 'esi/esi_call_log_item.dart' as _iuknwcy9;
 import 'esi/esi_call_log_page.dart' as _iiojdgzp;
@@ -58,6 +65,13 @@ import 'static_data/static_data_report_outcome.dart' as _iixf2rnc;
 import 'static_data/static_data_status.dart' as _i4ollqgk;
 import 'static_data/static_data_status_unavailable.dart' as _ixbsr0c1;
 import 'static_data/static_data_switch_status.dart' as _iidkva5e;
+export 'access_control/access_assignment_kind.dart';
+export 'access_control/access_assignment_page.dart';
+export 'access_control/access_group.dart';
+export 'access_control/access_group_page.dart';
+export 'access_control/access_mutation.dart';
+export 'access_control/access_status.dart';
+export 'access_control/access_summary.dart';
 export 'esi/esi_call_log_cursor.dart';
 export 'esi/esi_call_log_item.dart';
 export 'esi/esi_call_log_page.dart';
@@ -117,6 +131,13 @@ class Protocol extends _isc.SerializationManager
       _isc.ProtocolDeserialization.cached(
         this,
         types: const [
+          _isc.getType<_icjjadk9.AccessAssignmentKind>,
+          _isc.getType<_iz3ylovr.AccessAssignmentPage>,
+          _isc.getType<_ikbotfaf.AccessGroup>,
+          _isc.getType<_iip08w1f.AccessGroupPage>,
+          _isc.getType<_i78tv8xp.AccessMutation>,
+          _isc.getType<_ibx5r530.AccessStatus>,
+          _isc.getType<_is7ocexd.AccessSummary>,
           _isc.getType<_iqs4md3s.EsiCallLogCursor>,
           _isc.getType<_iuknwcy9.EsiCallLogReceipt>,
           _isc.getType<_iiojdgzp.EsiCallLogPage>,
@@ -163,6 +184,13 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_i4ollqgk.StaticDataStatus>,
           _isc.getType<_ixbsr0c1.StaticDataStatusUnavailable>,
           _isc.getType<_iidkva5e.StaticDataSwitchStatus>,
+          _isc.getType<_icjjadk9.AccessAssignmentKind?>,
+          _isc.getType<_iz3ylovr.AccessAssignmentPage?>,
+          _isc.getType<_ikbotfaf.AccessGroup?>,
+          _isc.getType<_iip08w1f.AccessGroupPage?>,
+          _isc.getType<_i78tv8xp.AccessMutation?>,
+          _isc.getType<_ibx5r530.AccessStatus?>,
+          _isc.getType<_is7ocexd.AccessSummary?>,
           _isc.getType<_iqs4md3s.EsiCallLogCursor?>,
           _isc.getType<_iuknwcy9.EsiCallLogReceipt?>,
           _isc.getType<_iiojdgzp.EsiCallLogPage?>,
@@ -209,6 +237,9 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_i4ollqgk.StaticDataStatus?>,
           _isc.getType<_ixbsr0c1.StaticDataStatusUnavailable?>,
           _isc.getType<_iidkva5e.StaticDataSwitchStatus?>,
+          _isc.getType<List<String>>,
+          _isc.getType<List<String>?>,
+          _isc.getType<List<_ikbotfaf.AccessGroup>>,
           _isc.getType<List<_iuknwcy9.EsiCallLogReceipt>>,
           _isc.getType<List<_iy73o4xt.EsiRouteCount>>,
           _isc.getType<List<_ixvgfduz.MemberCharacter>>,
@@ -223,6 +254,13 @@ class Protocol extends _isc.SerializationManager
         modules: const [],
         classNames: const [
           'SdeJson',
+          'AccessAssignmentKind',
+          'AccessAssignmentPage',
+          'AccessGroup',
+          'AccessGroupPage',
+          'AccessMutation',
+          'AccessStatus',
+          'AccessSummary',
           'EsiCallLogCursor',
           'EsiCallLogReceipt',
           'EsiCallLogPage',
@@ -293,6 +331,27 @@ class Protocol extends _isc.SerializationManager
       }
     }
 
+    if (t == _icjjadk9.AccessAssignmentKind) {
+      return _icjjadk9.AccessAssignmentKind.fromJson(data) as T;
+    }
+    if (t == _iz3ylovr.AccessAssignmentPage) {
+      return _iz3ylovr.AccessAssignmentPage.fromJson(data) as T;
+    }
+    if (t == _ikbotfaf.AccessGroup) {
+      return _ikbotfaf.AccessGroup.fromJson(data) as T;
+    }
+    if (t == _iip08w1f.AccessGroupPage) {
+      return _iip08w1f.AccessGroupPage.fromJson(data) as T;
+    }
+    if (t == _i78tv8xp.AccessMutation) {
+      return _i78tv8xp.AccessMutation.fromJson(data) as T;
+    }
+    if (t == _ibx5r530.AccessStatus) {
+      return _ibx5r530.AccessStatus.fromJson(data) as T;
+    }
+    if (t == _is7ocexd.AccessSummary) {
+      return _is7ocexd.AccessSummary.fromJson(data) as T;
+    }
     if (t == _iqs4md3s.EsiCallLogCursor) {
       return _iqs4md3s.EsiCallLogCursor.fromJson(data) as T;
     }
@@ -430,6 +489,36 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _iidkva5e.StaticDataSwitchStatus) {
       return _iidkva5e.StaticDataSwitchStatus.fromJson(data) as T;
+    }
+    if (t == _isc.getType<_icjjadk9.AccessAssignmentKind?>()) {
+      return (data != null
+              ? _icjjadk9.AccessAssignmentKind.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_iz3ylovr.AccessAssignmentPage?>()) {
+      return (data != null
+              ? _iz3ylovr.AccessAssignmentPage.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_ikbotfaf.AccessGroup?>()) {
+      return (data != null ? _ikbotfaf.AccessGroup.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_iip08w1f.AccessGroupPage?>()) {
+      return (data != null ? _iip08w1f.AccessGroupPage.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i78tv8xp.AccessMutation?>()) {
+      return (data != null ? _i78tv8xp.AccessMutation.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ibx5r530.AccessStatus?>()) {
+      return (data != null ? _ibx5r530.AccessStatus.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_is7ocexd.AccessSummary?>()) {
+      return (data != null ? _is7ocexd.AccessSummary.fromJson(data) : null)
+          as T;
     }
     if (t == _isc.getType<_iqs4md3s.EsiCallLogCursor?>()) {
       return (data != null ? _iqs4md3s.EsiCallLogCursor.fromJson(data) : null)
@@ -650,6 +739,21 @@ class Protocol extends _isc.SerializationManager
               : null)
           as T;
     }
+    if (t == List<String>) {
+      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
+    }
+    if (t == _isc.getType<List<String>?>()) {
+      return (data != null
+              ? (data as List).map((e) => deserialize<String>(e)).toList()
+              : null)
+          as T;
+    }
+    if (t == List<_ikbotfaf.AccessGroup>) {
+      return (data as List)
+              .map((e) => deserialize<_ikbotfaf.AccessGroup>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_iuknwcy9.EsiCallLogReceipt>) {
       return (data as List)
               .map((e) => deserialize<_iuknwcy9.EsiCallLogReceipt>(e))
@@ -711,6 +815,13 @@ class Protocol extends _isc.SerializationManager
   static String? getClassNameForType(Type type) {
     return switch (type) {
       _idp9h2tz.SdeJson => 'SdeJson',
+      _icjjadk9.AccessAssignmentKind => 'AccessAssignmentKind',
+      _iz3ylovr.AccessAssignmentPage => 'AccessAssignmentPage',
+      _ikbotfaf.AccessGroup => 'AccessGroup',
+      _iip08w1f.AccessGroupPage => 'AccessGroupPage',
+      _i78tv8xp.AccessMutation => 'AccessMutation',
+      _ibx5r530.AccessStatus => 'AccessStatus',
+      _is7ocexd.AccessSummary => 'AccessSummary',
       _iqs4md3s.EsiCallLogCursor => 'EsiCallLogCursor',
       _iuknwcy9.EsiCallLogReceipt => 'EsiCallLogReceipt',
       _iiojdgzp.EsiCallLogPage => 'EsiCallLogPage',
@@ -773,6 +884,20 @@ class Protocol extends _isc.SerializationManager
     switch (data) {
       case _idp9h2tz.SdeJson():
         return 'SdeJson';
+      case _icjjadk9.AccessAssignmentKind():
+        return 'AccessAssignmentKind';
+      case _iz3ylovr.AccessAssignmentPage():
+        return 'AccessAssignmentPage';
+      case _ikbotfaf.AccessGroup():
+        return 'AccessGroup';
+      case _iip08w1f.AccessGroupPage():
+        return 'AccessGroupPage';
+      case _i78tv8xp.AccessMutation():
+        return 'AccessMutation';
+      case _ibx5r530.AccessStatus():
+        return 'AccessStatus';
+      case _is7ocexd.AccessSummary():
+        return 'AccessSummary';
       case _iqs4md3s.EsiCallLogCursor():
         return 'EsiCallLogCursor';
       case _iuknwcy9.EsiCallLogReceipt():
@@ -877,6 +1002,27 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'SdeJson') {
       return deserialize<_idp9h2tz.SdeJson>(data['data']);
+    }
+    if (dataClassName == 'AccessAssignmentKind') {
+      return deserialize<_icjjadk9.AccessAssignmentKind>(data['data']);
+    }
+    if (dataClassName == 'AccessAssignmentPage') {
+      return deserialize<_iz3ylovr.AccessAssignmentPage>(data['data']);
+    }
+    if (dataClassName == 'AccessGroup') {
+      return deserialize<_ikbotfaf.AccessGroup>(data['data']);
+    }
+    if (dataClassName == 'AccessGroupPage') {
+      return deserialize<_iip08w1f.AccessGroupPage>(data['data']);
+    }
+    if (dataClassName == 'AccessMutation') {
+      return deserialize<_i78tv8xp.AccessMutation>(data['data']);
+    }
+    if (dataClassName == 'AccessStatus') {
+      return deserialize<_ibx5r530.AccessStatus>(data['data']);
+    }
+    if (dataClassName == 'AccessSummary') {
+      return deserialize<_is7ocexd.AccessSummary>(data['data']);
     }
     if (dataClassName == 'EsiCallLogCursor') {
       return deserialize<_iqs4md3s.EsiCallLogCursor>(data['data']);

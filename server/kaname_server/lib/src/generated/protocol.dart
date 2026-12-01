@@ -15,10 +15,17 @@ import 'package:kaname_core/kaname_core.dart' as _idp9h2tz;
 import 'package:serverpod/protocol.dart' as _isp;
 import 'package:serverpod/serverpod.dart' as _is;
 
+import 'access_control/access_assignment_kind.dart' as _icjjadk9;
+import 'access_control/access_assignment_page.dart' as _iz3ylovr;
+import 'access_control/access_group.dart' as _ikbotfaf;
 import 'access_control/access_group_grant_row.dart' as _irf8v73i;
 import 'access_control/access_group_manager_row.dart' as _idpifg6k;
 import 'access_control/access_group_member_row.dart' as _ifdezmml;
+import 'access_control/access_group_page.dart' as _iip08w1f;
 import 'access_control/access_group_row.dart' as _icr094ng;
+import 'access_control/access_mutation.dart' as _i78tv8xp;
+import 'access_control/access_status.dart' as _ibx5r530;
+import 'access_control/access_summary.dart' as _is7ocexd;
 import 'affiliation/affiliation_first_known_args.dart' as _iwdn9x44;
 import 'affiliation/affiliation_sweep_args.dart' as _i8vb6afp;
 import 'affiliation/character_affiliation_row.dart' as _ir16nlj1;
@@ -101,10 +108,17 @@ import 'static_data/tables/sde_region.dart' as _ioiqjh1t;
 import 'static_data/tables/sde_solar_system.dart' as _iataywh8;
 import 'static_data/tables/sde_type.dart' as _i19vm38w;
 import 'static_data/tables/sde_type_dogma.dart' as _ib14m8bx;
+export 'access_control/access_assignment_kind.dart';
+export 'access_control/access_assignment_page.dart';
+export 'access_control/access_group.dart';
 export 'access_control/access_group_grant_row.dart';
 export 'access_control/access_group_manager_row.dart';
 export 'access_control/access_group_member_row.dart';
+export 'access_control/access_group_page.dart';
 export 'access_control/access_group_row.dart';
+export 'access_control/access_mutation.dart';
+export 'access_control/access_status.dart';
+export 'access_control/access_summary.dart';
 export 'affiliation/affiliation_first_known_args.dart';
 export 'affiliation/affiliation_sweep_args.dart';
 export 'affiliation/character_affiliation_row.dart';
@@ -201,10 +215,17 @@ class Protocol extends _is.DatabaseSerializationManager
       _is.ProtocolDeserialization.cached(
         this,
         types: const [
+          _is.getType<_icjjadk9.AccessAssignmentKind>,
+          _is.getType<_iz3ylovr.AccessAssignmentPage>,
+          _is.getType<_ikbotfaf.AccessGroup>,
           _is.getType<_irf8v73i.AccessGroupGrantRow>,
           _is.getType<_idpifg6k.AccessGroupManagerRow>,
           _is.getType<_ifdezmml.AccessGroupMemberRow>,
+          _is.getType<_iip08w1f.AccessGroupPage>,
           _is.getType<_icr094ng.AccessGroupRow>,
+          _is.getType<_i78tv8xp.AccessMutation>,
+          _is.getType<_ibx5r530.AccessStatus>,
+          _is.getType<_is7ocexd.AccessSummary>,
           _is.getType<_iwdn9x44.AffiliationFirstKnownArgs>,
           _is.getType<_i8vb6afp.AffiliationSweepArgs>,
           _is.getType<_ir16nlj1.CharacterAffiliationRow>,
@@ -289,10 +310,17 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_iataywh8.SdeSolarSystem>,
           _is.getType<_i19vm38w.SdeType>,
           _is.getType<_ib14m8bx.SdeTypeDogma>,
+          _is.getType<_icjjadk9.AccessAssignmentKind?>,
+          _is.getType<_iz3ylovr.AccessAssignmentPage?>,
+          _is.getType<_ikbotfaf.AccessGroup?>,
           _is.getType<_irf8v73i.AccessGroupGrantRow?>,
           _is.getType<_idpifg6k.AccessGroupManagerRow?>,
           _is.getType<_ifdezmml.AccessGroupMemberRow?>,
+          _is.getType<_iip08w1f.AccessGroupPage?>,
           _is.getType<_icr094ng.AccessGroupRow?>,
+          _is.getType<_i78tv8xp.AccessMutation?>,
+          _is.getType<_ibx5r530.AccessStatus?>,
+          _is.getType<_is7ocexd.AccessSummary?>,
           _is.getType<_iwdn9x44.AffiliationFirstKnownArgs?>,
           _is.getType<_i8vb6afp.AffiliationSweepArgs?>,
           _is.getType<_ir16nlj1.CharacterAffiliationRow?>,
@@ -377,26 +405,35 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_iataywh8.SdeSolarSystem?>,
           _is.getType<_i19vm38w.SdeType?>,
           _is.getType<_ib14m8bx.SdeTypeDogma?>,
+          _is.getType<List<String>>,
+          _is.getType<List<String>?>,
+          _is.getType<List<_ikbotfaf.AccessGroup>>,
           _is.getType<List<_iuknwcy9.EsiCallLogReceipt>>,
           _is.getType<List<_iy73o4xt.EsiRouteCount>>,
           _is.getType<List<_ixvgfduz.MemberCharacter>>,
-          _is.getType<List<String>>,
-          _is.getType<List<String>?>,
           _is.getType<_idp9h2tz.SdeJson?>,
           _is.getType<_idp9h2tz.SdeJson>,
           _is.getType<List<_iacxd2dw.StaticDataReportFile>>,
           _is.getType<List<_iacxd2dw.StaticDataReportFile>?>,
           _is.getType<Map<String, int>>,
           _is.getType<Map<String, int>?>,
+          _is.getType<List<String>>,
           _is.getType<_idp9h2tz.SdeJson?>,
         ],
         modules: const [_isp.Protocol.new],
         classNames: const [
           'SdeJson',
+          'AccessAssignmentKind',
+          'AccessAssignmentPage',
+          'AccessGroup',
           'AccessGroupGrantRow',
           'AccessGroupManagerRow',
           'AccessGroupMemberRow',
+          'AccessGroupPage',
           'AccessGroupRow',
+          'AccessMutation',
+          'AccessStatus',
+          'AccessSummary',
           'AffiliationFirstKnownArgs',
           'AffiliationSweepArgs',
           'CharacterAffiliationRow',
@@ -3341,6 +3378,15 @@ class Protocol extends _is.DatabaseSerializationManager
       }
     }
 
+    if (t == _icjjadk9.AccessAssignmentKind) {
+      return _icjjadk9.AccessAssignmentKind.fromJson(data) as T;
+    }
+    if (t == _iz3ylovr.AccessAssignmentPage) {
+      return _iz3ylovr.AccessAssignmentPage.fromJson(data) as T;
+    }
+    if (t == _ikbotfaf.AccessGroup) {
+      return _ikbotfaf.AccessGroup.fromJson(data) as T;
+    }
     if (t == _irf8v73i.AccessGroupGrantRow) {
       return _irf8v73i.AccessGroupGrantRow.fromJson(data) as T;
     }
@@ -3350,8 +3396,20 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _ifdezmml.AccessGroupMemberRow) {
       return _ifdezmml.AccessGroupMemberRow.fromJson(data) as T;
     }
+    if (t == _iip08w1f.AccessGroupPage) {
+      return _iip08w1f.AccessGroupPage.fromJson(data) as T;
+    }
     if (t == _icr094ng.AccessGroupRow) {
       return _icr094ng.AccessGroupRow.fromJson(data) as T;
+    }
+    if (t == _i78tv8xp.AccessMutation) {
+      return _i78tv8xp.AccessMutation.fromJson(data) as T;
+    }
+    if (t == _ibx5r530.AccessStatus) {
+      return _ibx5r530.AccessStatus.fromJson(data) as T;
+    }
+    if (t == _is7ocexd.AccessSummary) {
+      return _is7ocexd.AccessSummary.fromJson(data) as T;
     }
     if (t == _iwdn9x44.AffiliationFirstKnownArgs) {
       return _iwdn9x44.AffiliationFirstKnownArgs.fromJson(data) as T;
@@ -3605,6 +3663,21 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _ib14m8bx.SdeTypeDogma) {
       return _ib14m8bx.SdeTypeDogma.fromJson(data) as T;
     }
+    if (t == _is.getType<_icjjadk9.AccessAssignmentKind?>()) {
+      return (data != null
+              ? _icjjadk9.AccessAssignmentKind.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_iz3ylovr.AccessAssignmentPage?>()) {
+      return (data != null
+              ? _iz3ylovr.AccessAssignmentPage.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_ikbotfaf.AccessGroup?>()) {
+      return (data != null ? _ikbotfaf.AccessGroup.fromJson(data) : null) as T;
+    }
     if (t == _is.getType<_irf8v73i.AccessGroupGrantRow?>()) {
       return (data != null
               ? _irf8v73i.AccessGroupGrantRow.fromJson(data)
@@ -3623,8 +3696,23 @@ class Protocol extends _is.DatabaseSerializationManager
               : null)
           as T;
     }
+    if (t == _is.getType<_iip08w1f.AccessGroupPage?>()) {
+      return (data != null ? _iip08w1f.AccessGroupPage.fromJson(data) : null)
+          as T;
+    }
     if (t == _is.getType<_icr094ng.AccessGroupRow?>()) {
       return (data != null ? _icr094ng.AccessGroupRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i78tv8xp.AccessMutation?>()) {
+      return (data != null ? _i78tv8xp.AccessMutation.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ibx5r530.AccessStatus?>()) {
+      return (data != null ? _ibx5r530.AccessStatus.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_is7ocexd.AccessSummary?>()) {
+      return (data != null ? _is7ocexd.AccessSummary.fromJson(data) : null)
           as T;
     }
     if (t == _is.getType<_iwdn9x44.AffiliationFirstKnownArgs?>()) {
@@ -3994,6 +4082,21 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _is.getType<_ib14m8bx.SdeTypeDogma?>()) {
       return (data != null ? _ib14m8bx.SdeTypeDogma.fromJson(data) : null) as T;
     }
+    if (t == List<String>) {
+      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
+    }
+    if (t == _is.getType<List<String>?>()) {
+      return (data != null
+              ? (data as List).map((e) => deserialize<String>(e)).toList()
+              : null)
+          as T;
+    }
+    if (t == List<_ikbotfaf.AccessGroup>) {
+      return (data as List)
+              .map((e) => deserialize<_ikbotfaf.AccessGroup>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_iuknwcy9.EsiCallLogReceipt>) {
       return (data as List)
               .map((e) => deserialize<_iuknwcy9.EsiCallLogReceipt>(e))
@@ -4010,15 +4113,6 @@ class Protocol extends _is.DatabaseSerializationManager
       return (data as List)
               .map((e) => deserialize<_ixvgfduz.MemberCharacter>(e))
               .toList()
-          as T;
-    }
-    if (t == List<String>) {
-      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
-    }
-    if (t == _is.getType<List<String>?>()) {
-      return (data != null
-              ? (data as List).map((e) => deserialize<String>(e)).toList()
-              : null)
           as T;
     }
     if (t == _is.getType<_idp9h2tz.SdeJson?>()) {
@@ -4055,6 +4149,9 @@ class Protocol extends _is.DatabaseSerializationManager
               : null)
           as T;
     }
+    if (t == List<String>) {
+      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
+    }
     if (t == _is.getType<_idp9h2tz.SdeJson?>()) {
       return (data != null ? _idp9h2tz.SdeJson.fromJson(data) : null) as T;
     }
@@ -4074,10 +4171,17 @@ class Protocol extends _is.DatabaseSerializationManager
   static String? getClassNameForType(Type type) {
     return switch (type) {
       _idp9h2tz.SdeJson => 'SdeJson',
+      _icjjadk9.AccessAssignmentKind => 'AccessAssignmentKind',
+      _iz3ylovr.AccessAssignmentPage => 'AccessAssignmentPage',
+      _ikbotfaf.AccessGroup => 'AccessGroup',
       _irf8v73i.AccessGroupGrantRow => 'AccessGroupGrantRow',
       _idpifg6k.AccessGroupManagerRow => 'AccessGroupManagerRow',
       _ifdezmml.AccessGroupMemberRow => 'AccessGroupMemberRow',
+      _iip08w1f.AccessGroupPage => 'AccessGroupPage',
       _icr094ng.AccessGroupRow => 'AccessGroupRow',
+      _i78tv8xp.AccessMutation => 'AccessMutation',
+      _ibx5r530.AccessStatus => 'AccessStatus',
+      _is7ocexd.AccessSummary => 'AccessSummary',
       _iwdn9x44.AffiliationFirstKnownArgs => 'AffiliationFirstKnownArgs',
       _i8vb6afp.AffiliationSweepArgs => 'AffiliationSweepArgs',
       _ir16nlj1.CharacterAffiliationRow => 'CharacterAffiliationRow',
@@ -4178,14 +4282,28 @@ class Protocol extends _is.DatabaseSerializationManager
     switch (data) {
       case _idp9h2tz.SdeJson():
         return 'SdeJson';
+      case _icjjadk9.AccessAssignmentKind():
+        return 'AccessAssignmentKind';
+      case _iz3ylovr.AccessAssignmentPage():
+        return 'AccessAssignmentPage';
+      case _ikbotfaf.AccessGroup():
+        return 'AccessGroup';
       case _irf8v73i.AccessGroupGrantRow():
         return 'AccessGroupGrantRow';
       case _idpifg6k.AccessGroupManagerRow():
         return 'AccessGroupManagerRow';
       case _ifdezmml.AccessGroupMemberRow():
         return 'AccessGroupMemberRow';
+      case _iip08w1f.AccessGroupPage():
+        return 'AccessGroupPage';
       case _icr094ng.AccessGroupRow():
         return 'AccessGroupRow';
+      case _i78tv8xp.AccessMutation():
+        return 'AccessMutation';
+      case _ibx5r530.AccessStatus():
+        return 'AccessStatus';
+      case _is7ocexd.AccessSummary():
+        return 'AccessSummary';
       case _iwdn9x44.AffiliationFirstKnownArgs():
         return 'AffiliationFirstKnownArgs';
       case _i8vb6afp.AffiliationSweepArgs():
@@ -4371,6 +4489,15 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'SdeJson') {
       return deserialize<_idp9h2tz.SdeJson>(data['data']);
     }
+    if (dataClassName == 'AccessAssignmentKind') {
+      return deserialize<_icjjadk9.AccessAssignmentKind>(data['data']);
+    }
+    if (dataClassName == 'AccessAssignmentPage') {
+      return deserialize<_iz3ylovr.AccessAssignmentPage>(data['data']);
+    }
+    if (dataClassName == 'AccessGroup') {
+      return deserialize<_ikbotfaf.AccessGroup>(data['data']);
+    }
     if (dataClassName == 'AccessGroupGrantRow') {
       return deserialize<_irf8v73i.AccessGroupGrantRow>(data['data']);
     }
@@ -4380,8 +4507,20 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'AccessGroupMemberRow') {
       return deserialize<_ifdezmml.AccessGroupMemberRow>(data['data']);
     }
+    if (dataClassName == 'AccessGroupPage') {
+      return deserialize<_iip08w1f.AccessGroupPage>(data['data']);
+    }
     if (dataClassName == 'AccessGroupRow') {
       return deserialize<_icr094ng.AccessGroupRow>(data['data']);
+    }
+    if (dataClassName == 'AccessMutation') {
+      return deserialize<_i78tv8xp.AccessMutation>(data['data']);
+    }
+    if (dataClassName == 'AccessStatus') {
+      return deserialize<_ibx5r530.AccessStatus>(data['data']);
+    }
+    if (dataClassName == 'AccessSummary') {
+      return deserialize<_is7ocexd.AccessSummary>(data['data']);
     }
     if (dataClassName == 'AffiliationFirstKnownArgs') {
       return deserialize<_iwdn9x44.AffiliationFirstKnownArgs>(data['data']);

@@ -1,0 +1,6 @@
+### An ordered page of account IDs assigned to one group and role.
+class: AccessAssignmentPage
+fields:
+  status: AccessStatus
+  accountIds: List<String>
+  next: String?

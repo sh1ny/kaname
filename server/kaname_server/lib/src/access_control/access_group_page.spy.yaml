@@ -1,0 +1,6 @@
+### An ordered page of groups the current viewer may manage.
+class: AccessGroupPage
+fields:
+  status: AccessStatus
+  groups: List<AccessGroup>
+  next: String?

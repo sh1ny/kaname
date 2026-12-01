@@ -1,0 +1,6 @@
+### Which edges of an access group the viewer is paging through.
+enum: AccessAssignmentKind
+serialized: byName
+values:
+  - member
+  - manager

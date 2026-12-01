@@ -1,0 +1,5 @@
+### A committed access edit, a known refusal or an unconfirmed outcome.
+class: AccessMutation
+fields:
+  status: AccessStatus
+  groupId: String?

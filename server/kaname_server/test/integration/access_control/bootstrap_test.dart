@@ -1,0 +1,218 @@
+import 'dart:async';
+
+import 'package:kaname_server/src/generated/protocol.dart';
+import 'package:test/test.dart';
+
+import '../support/observed_database_session.dart';
+import '../support/scratch_database.dart';
+import 'access_test_install.dart';
+
+const _hang = Timeout(Duration(minutes: 3));
+const _admin = 'access.admin';
+
+void main() {
+  late AccessTestInstall install;
+
+  Future<AccessStatus> setAdmin(
+    AccessPilot actor,
+    AccessPilot target,
+    bool assigned,
+  ) async => (await install.asPilot(
+    actor,
+    (s) => install.endpoint.setAdministrator(s, target.account, assigned),
+  )).status;
+
+  Future<void> expectAdministrator(AccessPilot expected) async {
+    final actual = await install.db((s) async {
+      final groups = await AccessGroupRow.db.find(
+        s,
+        where: (t) => t.systemKey.equals('administrators'),
+      );
+      expect(groups, hasLength(1));
+      final members = await AccessGroupMemberRow.db.find(
+        s,
+        where: (t) => t.groupId.equals(groups.single.id!),
+      );
+      return members.map((row) => row.accountId.toString()).toList();
+    });
+    expect(actual, [expected.account]);
+  }
+
+  Future<int> protectedCount() => install.db(
+    (s) => AccessGroupRow.db.count(
+      s,
+      where: (t) => t.systemKey.equals('administrators'),
+    ),
+  );
+
+  setUpAll(() async {
+    install = AccessTestInstall(await ScratchDatabase.create());
+  });
+  tearDownAll(() => install.database.drop());
+  setUp(() async {
+    await install.start(bootstrap: {11, 12});
+    addTearDown(install.stop);
+    await install.reset();
+  });
+
+  test('Two listed signers race on an upgraded database', () async {
+    final firstReady = Completer<void>();
+    final secondStarted = Completer<void>();
+    final allowCommit = Completer<void>();
+    final first = install.signIn(
+      11,
+      observe: (s) => ObservedDatabaseSession(
+        s,
+        beforeCommit: () async {
+          firstReady.complete();
+          await allowCommit.future;
+        },
+      ),
+    );
+    late Future<AccessPilot> second;
+    try {
+      await Future.any([
+        firstReady.future,
+        first.then((_) => fail('First sign-in settled before commit barrier')),
+      ]);
+      second = install.signIn(
+        12,
+        observe: (s) => ObservedDatabaseSession(
+          s,
+          afterBegin: (_) async => secondStarted.complete(),
+        ),
+      );
+      await Future.any([
+        secondStarted.future,
+        second.then(
+          (_) => fail('Second sign-in settled before transaction barrier'),
+        ),
+      ]);
+    } finally {
+      allowCommit.complete();
+    }
+    final winner = await first;
+    final other = await second;
+    await expectAdministrator(winner);
+    expect(
+      (await install.summary(winner)).capabilityIds,
+      containsAll([_admin, 'esi.call-log.totals', 'static-data.admin']),
+    );
+    expect((await install.summary(other)).capabilityIds, isEmpty);
+  }, timeout: _hang);
+
+  test('The first eligible sign-in rolls back', () async {
+    await expectLater(
+      install.signIn(
+        11,
+        observe: (s) => ObservedDatabaseSession(
+          s,
+          beforeCommit: () async =>
+              throw const FormatException('fixture abort'),
+        ),
+      ),
+      throwsFormatException,
+    );
+    expect(await protectedCount(), 0);
+    expect(await install.db((s) => SsoSessionRow.db.count(s)), 0);
+    final winner = await install.signIn(12);
+    await expectAdministrator(winner);
+  });
+
+  test(
+    'A known transferred character tries to claim the unused bootstrap',
+    () async {
+      await install.start(bootstrap: {});
+      final previous = await install.signIn(11);
+      await install.start(bootstrap: {11, 12});
+      final transferred = await install.signIn(11, owner: 'new-owner');
+      expect(transferred.account, isNot(previous.account));
+      expect((await install.summary(transferred)).capabilityIds, isEmpty);
+      expect(await protectedCount(), 0);
+      final eligible = await install.signIn(12);
+      await expectAdministrator(eligible);
+    },
+  );
+
+  test('Configuration changes after bootstrap', () async {
+    final winner = await install.signIn(11);
+    await install.start(bootstrap: {12});
+    final listed = await install.signIn(12);
+    expect((await install.summary(winner)).capabilityIds, contains(_admin));
+    expect((await install.summary(listed)).capabilityIds, isEmpty);
+    await expectAdministrator(winner);
+  });
+
+  test('Another administrator takes over', () async {
+    final first = await install.signIn(11);
+    final replacement = await install.signIn(12);
+    expect(await setAdmin(first, first, false), AccessStatus.lastAdministrator);
+    expect(await setAdmin(first, replacement, true), AccessStatus.ok);
+    expect(await setAdmin(first, first, false), AccessStatus.ok);
+    expect(
+      (await install.summary(replacement)).capabilityIds,
+      contains(_admin),
+    );
+    expect((await install.summary(first)).capabilityIds, isEmpty);
+    await expectAdministrator(replacement);
+  });
+
+  test('The last signing character transfers', () async {
+    final admin = await install.signIn(11);
+    final next = await install.signIn(11, owner: 'new-owner');
+    final otherListed = await install.signIn(12);
+    expect((await install.summary(admin)).status, AccessStatus.denied);
+    expect((await install.summary(next)).capabilityIds, isEmpty);
+    expect((await install.summary(otherListed)).capabilityIds, isEmpty);
+    await expectAdministrator(admin);
+  });
+
+  test('Two administrators try to remove themselves', () async {
+    final first = await install.signIn(11);
+    final second = await install.signIn(12);
+    expect(await setAdmin(first, second, true), AccessStatus.ok);
+    final checked = Completer<void>();
+    final release = Completer<void>();
+    final pending = install.asPilot(second, (s) async {
+      final observed = ObservedDatabaseSession(
+        s,
+        beforeCommit: () async {
+          checked.complete();
+          await release.future;
+        },
+      );
+      addTearDown(observed.close);
+      return install.endpoint.setAdministrator(observed, second.account, false);
+    });
+    try {
+      await Future.any([
+        checked.future,
+        pending.then(
+          (r) =>
+              fail('Second removal settled before its preflight: ${r.status}'),
+        ),
+      ]);
+      expect(await setAdmin(first, first, false), AccessStatus.ok);
+    } finally {
+      release.complete();
+    }
+    expect((await pending).status, AccessStatus.lastAdministrator);
+    await expectAdministrator(second);
+  }, timeout: _hang);
+
+  test(
+    'A replacement administrator loses its last signer before removal',
+    () async {
+      final first = await install.signIn(11);
+      final second = await install.signIn(12);
+      expect(await setAdmin(first, second, true), AccessStatus.ok);
+      await install.signIn(12, owner: 'new-owner');
+      expect(
+        await setAdmin(first, first, false),
+        AccessStatus.lastAdministrator,
+      );
+      expect((await install.summary(first)).capabilityIds, contains(_admin));
+      expect((await install.summary(second)).status, AccessStatus.denied);
+    },
+  );
+}

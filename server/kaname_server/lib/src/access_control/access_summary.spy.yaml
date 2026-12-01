@@ -1,0 +1,8 @@
+### Current access for this exact viewer; not a session claim.
+class: AccessSummary
+fields:
+  status: AccessStatus
+  accountId: String?
+  capabilityIds: List<String>
+  managesGroups: bool
+  ordinaryCapabilities: List<String>

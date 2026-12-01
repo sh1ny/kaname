@@ -1,0 +1,12 @@
+### Outcome of an access read or requested-state edit.
+enum: AccessStatus
+serialized: byName
+values:
+  - ok
+  - denied
+  - unavailable
+  - busy
+  - invalid
+  - notFound
+  - lastAdministrator
+  - notConfirmed

@@ -1,0 +1,7 @@
+### One group this viewer manages; delegates cannot read its grants.
+class: AccessGroup
+fields:
+  id: String
+  label: String
+  isProtected: bool
+  grants: List<String>?

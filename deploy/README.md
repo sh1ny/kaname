@@ -149,17 +149,28 @@ loopback stack can opt into exactly `http://localhost/auth/esi/callback`
 with `KANAME_ESI_SSO_ALLOW_LOCAL_HTTP=true`.
 
 `KANAME_ESI_SSO_ADMIN_CHARACTERS` is a comma-separated list of positive CCP
-character IDs. Missing or invalid input grants no admin scope. The server
-checks the current Kaname session and verified owner before granting that
-scope. ESI permissions come from `KANAME_ESI_SCOPE_POLICY`; a missing or
-invalid policy permits identity sign-in but does not grant a skills scope.
+character IDs. Missing or invalid input leaves first-administrator setup
+disabled. On a fresh or upgraded install, sign in once through a listed
+character to establish the protected **Administrators** group. The first
+eligible ordinary sign-in creates the group and its first membership together.
+Later changes to the list do not change who is an administrator. A character
+known to have transferred cannot claim first-administrator access.
+
+Use **Settings → Access management** to appoint a second active account.
+Keep a second administrator: removing the last active administrator is
+refused, but a verified CCP transfer can still leave the installation with
+no administrator who can sign in. The server does not re-open first-time
+setup, and assignments never follow a character through transfer.
+
+ESI permissions come from `KANAME_ESI_SCOPE_POLICY`; a missing or invalid
+policy permits identity sign-in but does not grant a skills scope.
 
 The browser callback and completion replies use `no-store` and `no-referrer`.
 Do not log callbacks, their query strings, or authentication request bodies
 and headers at any reverse proxy.
-Skip access logs for the member roster and account RPCs, including requests
-to `/api/memberRoster`, `/api/memberAccount`, and their method paths. The
-shipped Caddy config skips both forms.
+Skip access logs for access control, member roster and account RPCs. The
+shipped Caddy config covers `/api/accessControl`, `/api/memberRoster` and
+`/api/memberAccount`, including their method paths.
 The browser must keep Kaname's short-lived attempt cookie. Other cookies on
 the same host do not affect the sign-in check.
 

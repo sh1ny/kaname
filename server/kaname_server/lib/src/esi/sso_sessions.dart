@@ -6,6 +6,7 @@ import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:serverpod/serverpod.dart';
 
+import '../access_control/access_bootstrap.dart';
 import '../generated/protocol.dart';
 import 'esi_call_log_store.dart';
 import 'server_esi_vault.dart';
@@ -87,6 +88,7 @@ final class SsoSessions {
        _callLog = callLog ?? _defaultCallLog;
 
   static final _bound = Expando<SsoSessions>();
+  static final _unavailableAuthentication = Expando<bool>();
   static final _defaultCallLog = EsiCallLogStore();
   final EsiCallLogStore _callLog;
   final Future<void> Function(int character)? _afterCharacterLock;
@@ -158,6 +160,10 @@ final class SsoSessions {
   /// Applies the same Postgres statement budget before and after roster auth.
   static const rosterStatementBudget = "SET LOCAL statement_timeout = '10s'";
 
+  /// Whether this HTTP call's bearer lookup failed instead of denying access.
+  static bool authenticationUnavailable(Session session) =>
+      _unavailableAuthentication[session] ?? false;
+
   /// Authenticates a Serverpod bearer and derives scope from the live identity.
   Future<AuthenticationInfo?> authenticate(
     Session session,
@@ -167,10 +173,13 @@ final class SsoSessions {
     final digest = ssoDigest(bearer);
     try {
       final current = switch (session) {
-        MethodCallSession(endpoint: 'memberRoster') =>
+        MethodCallSession(:final endpoint)
+            when endpoint == 'memberRoster' || endpoint == 'accessControl' =>
           await session.db.transaction((tx) async {
             await session.db.unsafeExecute(
-              rosterStatementBudget,
+              endpoint == 'accessControl'
+                  ? "SET LOCAL statement_timeout = '5s'"
+                  : rosterStatementBudget,
               transaction: tx,
             );
             return _live(session, digest: digest, transaction: tx);
@@ -182,6 +191,9 @@ final class SsoSessions {
         if (current.admin) Scope.admin,
       }, authId: current.sessionId.toString());
     } on Exception {
+      if (session case MethodCallSession(endpoint: 'accessControl')) {
+        _unavailableAuthentication[session] = true;
+      }
       return null;
     }
   }
@@ -500,6 +512,9 @@ final class SsoSessions {
       identity = stored;
     }
     final signer = identity.id!;
+    final bootstrapEligible =
+        identity.ownershipGeneration == 0 &&
+        _admins.contains(identity.characterId);
     var member = identity.accountId;
     if (member == null) {
       final account = await MemberAccountRow.db.insertRow(
@@ -523,6 +538,10 @@ final class SsoSessions {
           )) {
         throw const SsoProofExpired();
       }
+    } else if (bootstrapEligible) {
+      // Character locks precede account and session locks; claim the protected
+      // row only after both. Group writes never take character locks.
+      await lockAccountMains(session, transaction, member);
     }
     final time = await session.db.unsafeQuery(
       'SELECT $_databaseUtc',
@@ -560,6 +579,10 @@ final class SsoSessions {
       await recordTransferFence(session, transaction, signer, admit: admit);
     }
     if (!admit()) throw const SsoProofExpired();
+    if (bootstrapEligible) {
+      await claimInitialAdministrator(session, transaction, member);
+      if (!admit()) throw const SsoProofExpired();
+    }
     return (
       reply: {
         'session': bearer,
