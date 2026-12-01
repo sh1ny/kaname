@@ -83,7 +83,7 @@ TIER: FULL
 ### D7. Order the access check and the effect
 
 - Choice: Before locking or reporting on an input target, use the common gate as a read-only preflight for the operation and group scope. A caller not entitled to target the group gets the same denial for an unrelated existing, missing or contended group or account; do not lock or resolve that account. An allowed preflight never authorizes a write. Lock affected account rows in ascending order, then the acting session, then the target group row. Run the same gate again after the locks, before inspecting target results or writing. The protected row serializes all administrator changes; deletion checks for another active assignment in its statement snapshot under that row lock. If another administrator's transfer commits before that snapshot it does not count. A transfer after admission can still strand the install. Group writes do not lock or edit identity rows. Ordinary bootstrap sign-in locks an existing account before session-row work and uses the unique group insert after verifying the current signer. No path acquires account or session locks after a group row lock, and no external calls run inside these transactions.
-- Read and work admission: Evaluate group read authority and its scoped data in one repeatable-read transaction. For static-data jobs, check live permission in the bounded owner-session work before answering a replay or returning protected admission results. Recheck before the final operation insert and recheck the existing deadline after each await. The worker slot is provisional until that check allows and the insert starts. Do not publish the reservation to replays while provisional. Denial, unavailability or expiry before insert releases the slot and clears any matching provisional state. Uncertain-insert settlement runs only after dispatch of the insert. Auto-update checks the exact session and capability in its write transaction after acquiring the advisory lock, before reading replay or revision state. A denial commits any required expiry deletion and never settles a setting write. ESI totals take a slot within the shared read budget before capability evaluation. The totals sublimit leaves a place for own history. Check access before joining, computing or consulting cached work; the seal and own-history rules do not change. No lock is held for an admitted compute job.
+- Read and work admission: Evaluate group read authority and its scoped data in one repeatable-read transaction. Static-data job replies follow D9 inside the bounded owner-session work. Recheck the deadline after each await and live access before the final insert. Denial, unavailability or expiry before dispatch releases only the matching provisional reservation and starts no settlement. Change the slot phase and issue the insert without an intervening await. Only a dispatched insert can need uncertain-insert settlement. Auto-update checks the exact session and capability in its write transaction after acquiring the advisory lock, before reading replay or revision state. A denial commits any required expiry deletion and never settles a setting write. ESI totals take a slot within the shared read budget before capability evaluation. The totals sublimit leaves a place for own history. Check access before joining, computing or consulting cached work; the seal and own-history rules do not change. No lock is held for an admitted compute job.
 - Rejected: Hold an install-wide authority lock across privileged requests and identity writes. It would tie short revocations to static-data and diagnostics work and conflict with their bounded admission model.
 - Reversal cost: Medium.
 - Important: yes (admission and revocation ordering).
@@ -96,6 +96,14 @@ TIER: FULL
 - Reversal cost: Medium.
 - Important: yes (account lifecycle and removal of permissions).
 - Chosen by: user (item 222, event `e6121`), "Remove them (recommended)".
+
+### D9. Answer busy before static-data insert dispatch
+
+- Choice: Keep the deadline, recovery, token and request checks. After live access is confirmed, select the reply using the current slot phase. A retained row or matching dispatched replay takes precedence; a stale miss can recheck storage within the existing deadline. A new contender gets `admin busy` while the slot is provisional, whether the requested ID or revision matches or differs. After dispatch, keep the existing waiting, outcome-unknown and revision replies. Denial or unavailability returns the same reply as with an empty slot. Token saturation can independently return generic `admin busy` before authorization and carries no job evidence.
+- Rejected: Answer from the provisional reservation as though a job were being stored. The final access check can still refuse that reservation without inserting a row.
+- Reversal cost: Low.
+- Important: yes (what a replay can learn before admission).
+- Chosen by: user (item 222, event `e6269`), "One more round (recommended)". This authorizes one additional pre-ship fix round and the narrow amendment to the replay contract.
 
 ### Decision summary
 
@@ -114,6 +122,7 @@ TIER: FULL
 | D6 | Transfer and bootstrap | Known transferred signer is ineligible | Claim by ID after known transfer | High | yes | agent (Ormy, delegated) |
 | D7 | Ordering | Snapshot at admission, ordered group writes | Install-wide lock across all work | Medium | yes | agent (Ormy, delegated) |
 | D8 | Archive lifecycle | Archive group and clear its assignments atomically | Keep hidden restrictive assignments | Medium | yes | user |
+| D9 | Static-data replay | Admin busy while the slot is provisional | Show a waiting job before insert dispatch | Low | yes | user |
 
 ## Assumptions
 
@@ -233,7 +242,7 @@ flowchart LR
 - **Grant removed while a bearer is live:** The next admission sees the removal if it committed before the capability snapshot. A state grant or another active group can still grant the same capability. Changing the account's main does not change module authority or the signer used for ESI.
 - **Write not confirmed:** Do not portray it as rolled back or saved. Refresh the relevant group/member page; a temporary denial or failure cannot restore an older allowed view. Do not auto-replay a mutation.
 - **Transfer and absorption:** Verified CCP transfer revokes signer sessions but never moves durable grants. Account deletion for standalone absorption and a new assignment serialize through the same account row. If the assignment commits first, the restrictive FK refuses absorption and the original account and sessions stay intact. If retirement commits first, the old ID cannot acquire an edge. No copying to the absorbing/new account.
-- **Static-data replay:** Deny a new request or replay without capability. A replay during the final check may see the busy slot, but no waiting, started or completed operation evidence for a provisional reservation. Once the insert starts, the existing confirmation and settlement rules apply. Losing authority does not cancel admitted work. The public operation read stays available.
+- **Static-data replay:** Deny a new request or replay without capability. After live access is confirmed, a contender for a provisional slot receives `admin busy` without waiting, started or completed operation evidence. Once insert dispatch starts, the existing confirmation, revision and settlement rules apply. Losing authority does not cancel admitted work. The public operation read stays available.
 - **Proxy and authorization:** New access RPCs take the existing origin validation and bearer path. Add both bare and method paths to the proxy's private log matcher and the existing server privacy guard. Do not log account/group command bodies, access decisions with full IDs, or bearer data.
 - **Scheduled work:** The bearer check gates operator work, not the scheduler's own daily check and maintenance. Neither static-data access nor ESI totals grant access to another account's roster or individual receipts.
 

@@ -145,6 +145,12 @@ New or changed behavior starts red. Unchanged cases start green and are re-run i
 
 - [x] 5.1 Exercise migration on fresh and upgraded databases, exact-session access across the connected UI and protected RPCs, and the proxy's private path rules. Verify scoped analysis, Serverpod and localization drift, and strict OpenSpec validation.
 
+## Additional pre-ship fix round
+
+- Check both job entry points before and after insert dispatch. Hold the first request before dispatch to check same and different IDs and matching and different rollback revisions. Stop insert confirmation to check the existing waiting, outcome-unknown and mismatch replies. Hold a contender across the phase change and check that a stored job wins over a different job's provisional slot.
+- With tokens available, compare denied and unavailable contender replies with an empty slot. Check public reads, no worker or settlement before dispatch, and slot reuse after the holder loses authority, cannot confirm it or expires on the injected clock. Use event barriers and a whole-test hang guard.
+- Observe a real Postgres lock wait during two last-admin removals. Check that the architecture guard rejects direct group writes and that HTTP 429 maps to busy in the access client.
+
 ## Workflow follow-up
 
 - Specwright pre-ship review, PR checks and both review bots precede archive. Archive on the PR branch, verify the archive-only head and CI, and leave the merge to the owner.
