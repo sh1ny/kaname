@@ -84,7 +84,6 @@ final connectedAccessProvider =
 final class ConnectedAccess extends Notifier<ConnectedAccessState> {
   int _read = 0;
   AccessClient? _writing;
-  bool _refreshAfterWrite = false;
   AccessStatus? _writeOutcome;
 
   @override
@@ -93,7 +92,6 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     final viewer = ref.watch(connectedAccountSessionProvider);
     final generation = ++_read;
     _writing = null;
-    _refreshAfterWrite = false;
     _writeOutcome = null;
     if (client == null || viewer == null) return const AccessDisconnected._();
     ref.listen(connectedAccessVisibilityProvider, (_, path) {
@@ -118,12 +116,9 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     final client = ref.read(connectedAccessClientProvider);
     final account = ref.read(connectedAccountSessionProvider)?.pilot.memberId;
     if (client == null || account == null) return;
-    if (identical(_writing, client)) {
-      _refreshAfterWrite = true;
-      return;
-    }
     final generation = ++_read;
     state = const AccessLoading._();
+    if (identical(_writing, client)) return;
     AccessSummary? result;
     try {
       result = await client.summary();
@@ -171,13 +166,12 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     }
     _writing = null;
     final recheck =
-        _refreshAfterWrite ||
         !identical(state, snapshot) ||
         status == AccessStatus.ok ||
         status == AccessStatus.notConfirmed;
-    _refreshAfterWrite = false;
     if (status == AccessStatus.denied) {
-      refuse(snapshot);
+      ++_read;
+      state = const AccessUnavailable._();
       return null;
     }
     if (!recheck) return status;

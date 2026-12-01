@@ -9,16 +9,25 @@ import 'package:http/testing.dart';
 import 'package:kaname_app/access_control/logic/access_visibility.dart';
 import 'package:kaname_app/access_control/logic/connected_access.dart';
 import 'package:kaname_app/access_control/ui/access_management_page.dart';
+import 'package:kaname_app/app.dart';
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/ui/esi_account_section.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/server/logic/server_status.dart';
+import 'package:kaname_app/settings/data/theme_choice.dart';
+import 'package:kaname_app/settings/logic/app_version.dart';
+import 'package:kaname_app/settings/logic/theme_choice_notifier.dart';
 import 'package:kaname_app/static_data/logic/admin_session_notifier.dart';
+import 'package:kaname_app/static_data/logic/server_static_data_status_notifier.dart';
+import 'package:kaname_app/static_data/logic/static_data_notifier.dart';
 import 'package:kaname_client/kaname_client.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../static_data/server_static_data_status_notifier_test.dart'
+    show FakeStaticDataNotifier, FakeStatusClient;
 
 final _origin = Uri.parse('https://kaname.test/api/');
 const _account = '9007199254740993';
@@ -77,12 +86,23 @@ final class _Target extends Notifier<ServerTarget> {
       state = ConfiguredServer(Uri.parse('https://other.test/api/'));
 }
 
-ProviderContainer _container(ConnectedSession session, {bool page = false}) {
+ProviderContainer _container(
+  ConnectedSession session, {
+  bool page = false,
+  bool realRouter = false,
+}) {
   final container = ProviderContainer.test(
     overrides: [
       connectedAccountSessionProvider.overrideWith((ref) => ref.watch(_viewer)),
       serverTargetProvider.overrideWith((ref) => ref.watch(_target)),
       desktopAccountProvider.overrideWith((_) async => null),
+      if (realRouter) ...[
+        serverStatusProvider.overrideWithBuild((_, _) => const Unreachable()),
+        appVersionProvider.overrideWithValue('fixture'),
+        themeChoiceProvider.overrideWithBuild((_, _) => ThemeChoice.light),
+        staticDataProvider.overrideWith(FakeStaticDataNotifier.new),
+        staticDataStatusClientProvider.overrideWithValue(FakeStatusClient()),
+      ],
     ],
   );
   container.read(_viewer.notifier).use(session);
@@ -280,6 +300,55 @@ void main() {
     );
   });
 
+  testWidgets(
+    'Pushing Access and returning with system Back each recheck grants',
+    (tester) async {
+      final session = await _login();
+      var summaries = 0;
+      var allowed = true;
+      await http.runWithClient(
+        () async {
+          final container = _container(session, realRouter: true);
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: const KanameApp(initialLocation: '/settings'),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(summaries, 1);
+          await _tap(tester, 'Manage access groups');
+          await tester.pumpAndSettle();
+          expect(summaries, 2);
+          expect(find.text('Create group'), findsOneWidget);
+          expect(container.read(staticDataSettingsVisibleProvider), isFalse);
+          allowed = false;
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          expect(summaries, 3);
+          expect(container.read(staticDataSettingsVisibleProvider), isTrue);
+          expect(find.text('Manage access groups'), findsNothing);
+          expect(
+            container.read(connectedAccessProvider).allows(_admin),
+            isFalse,
+          );
+        },
+        () => MockClient(
+          (request) async => switch (_method(request)) {
+            'summary' => () {
+              summaries++;
+              return _json(_reply(allowed ? [_admin] : []).toJson());
+            }(),
+            'groups' => _json(
+              AccessGroupPage(status: AccessStatus.ok, groups: []).toJson(),
+            ),
+            _ => _json({}, 404),
+          },
+        ),
+      );
+    },
+  );
+
   testWidgets('Refresh waits for a submitted group write before rereading', (
     tester,
   ) async {
@@ -303,6 +372,8 @@ void main() {
         await _tap(tester, 'Refresh access');
         await tester.pumpAndSettle();
         expect(groupReads, 1);
+        expect(find.text('Create group'), findsNothing);
+        expect(container.read(connectedAccessProvider).allows(_admin), isFalse);
         created = true;
         creation.complete(
           _json(AccessMutation(status: AccessStatus.ok, groupId: '4').toJson()),

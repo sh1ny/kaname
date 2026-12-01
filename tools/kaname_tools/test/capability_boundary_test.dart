@@ -12,10 +12,12 @@ const _bootstrap = 'lib/src/access_control/access_bootstrap.dart';
 const _signIn = 'lib/src/esi/sso_sessions.dart';
 const _jobs = 'lib/src/static_data/admin_admission.dart';
 const _jobStore = 'lib/src/static_data/admin_operation_store.dart';
+const _jobSettler = 'lib/src/static_data/admin_operation_settler.dart';
 const _setting = 'lib/src/static_data/auto_update_setting_writer.dart';
 const _totals = 'lib/src/esi/esi_call_log_endpoint.dart';
 const _callLog = 'lib/src/esi/esi_call_log_store.dart';
 const _grantOwners = {_gate, _groups, _bootstrap};
+const _repositoryReads = {'find', 'findFirstRow', 'findById', 'count'};
 const _admissionEffects = {
   'insertAdmittedAdminOperation': _jobs,
   '_answerAfterLookup': _jobs,
@@ -100,6 +102,34 @@ void main() {
     );
   });
 
+  test('Protected repositories cannot accept unadmitted writes', () {
+    const outside = 'lib/src/foreign.dart';
+    expect(
+      _check(outside, '''
+      void work() => api.SdeSettingWrite.db.updateById(session, id, fields);
+      '''),
+      ['$outside: setting write outside its admitted effect'],
+    );
+    expect(
+      _check(outside, '''
+      void work() => SdeAdminOperation.db.insertRow(session, job);
+      '''),
+      ['$outside: job write outside its admitted effect or settlement'],
+    );
+    expect(
+      _check(outside, '''
+      final jobs = SdeAdminOperation.db;
+      '''),
+      ['$outside: job write outside its admitted effect or settlement'],
+    );
+    expect(
+      _check(outside, '''
+      void work() => SdeAdminOperation.db.findById(session, id);
+      '''),
+      isEmpty,
+    );
+  });
+
   test(
     'Production access storage and protected effects have one authority',
     () {
@@ -155,17 +185,41 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     }
     for (final match in _sqlMutation.allMatches(text)) {
       final table = match.group(1)!.toLowerCase();
-      if (table == 'sde_setting_write' &&
-          (path != _setting || _member(node) != '_protectedSettingWrite')) {
+      if (table == 'sde_setting_write' && !_settingWriter(node)) {
         _report('setting write outside its admitted effect');
       }
       if (table == 'sde_admin_operation' &&
           match.group(0)!.toUpperCase().startsWith('INSERT') &&
-          (path != _jobStore ||
-              _member(node) != 'insertAdmittedAdminOperation') &&
-          path != 'lib/src/static_data/admin_operation_settler.dart') {
+          !_jobWriter(node)) {
         _report('job insert outside its admitted effect or settlement');
       }
+    }
+  }
+
+  bool _settingWriter(AstNode node) =>
+      path == _setting && _member(node) == '_protectedSettingWrite';
+
+  bool _jobWriter(AstNode node) => switch ((path, _member(node))) {
+    (_jobStore, 'insertAdmittedAdminOperation') ||
+    (_jobSettler, '_endUnknownInsert') => true,
+    _ => false,
+  };
+
+  void _repository(String? model, Expression access) {
+    if (model != 'SdeSettingWrite' && model != 'SdeAdminOperation') return;
+    final parent = access.parent;
+    // Only named read APIs may use the repository outside the admitted writer.
+    // A tear-off or alias must not hide a mutation from this check.
+    if (parent is MethodInvocation &&
+        identical(parent.target, access) &&
+        _repositoryReads.contains(parent.methodName.name)) {
+      return;
+    }
+    if (model == 'SdeSettingWrite' && !_settingWriter(access)) {
+      _report('setting write outside its admitted effect');
+    }
+    if (model == 'SdeAdminOperation' && !_jobWriter(access)) {
+      _report('job write outside its admitted effect or settlement');
     }
   }
 
@@ -209,6 +263,7 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     if (node.prefix.name == 'Scope' && node.identifier.name == 'admin') {
       _report('former admin scope');
     }
+    if (node.identifier.name == 'db') _repository(node.prefix.name, node);
     super.visitPrefixedIdentifier(node);
   }
 
@@ -217,6 +272,14 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     if (node.propertyName.name == 'admin' &&
         node.target.toString().split('.').last == 'Scope') {
       _report('former admin scope');
+    }
+    if (node.propertyName.name == 'db') {
+      final model = switch (node.target) {
+        SimpleIdentifier(:final name) => name,
+        PrefixedIdentifier(identifier: SimpleIdentifier(:final name)) => name,
+        _ => null,
+      };
+      _repository(model, node);
     }
     super.visitPropertyAccess(node);
   }
@@ -235,18 +298,6 @@ final class _Boundary extends RecursiveAstVisitor<void> {
   @override
   void visitMethodInvocation(MethodInvocation node) {
     final method = node.methodName.name;
-    if (const {
-          'insert',
-          'insertRow',
-          'update',
-          'updateRow',
-          'deleteWhere',
-          'deleteRow',
-        }.contains(method) &&
-        (node.target?.toString().contains('SdeSettingWrite.db') ?? false) &&
-        (path != _setting || _member(node) != '_protectedSettingWrite')) {
-      _report('setting write outside its admitted effect');
-    }
     final admittedOwner = _admissionEffects[method];
     if (admittedOwner != null &&
         (path != admittedOwner || !_usesAdmission(node))) {

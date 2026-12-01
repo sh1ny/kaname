@@ -221,7 +221,7 @@ class _StaticDataSettingsVisibilityBindingState
         WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
-    widget.router.routeInformationProvider.addListener(_update);
+    widget.router.routerDelegate.addListener(_routeChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _update();
     });
@@ -231,9 +231,9 @@ class _StaticDataSettingsVisibilityBindingState
   void didUpdateWidget(StaticDataSettingsVisibilityBinding oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.router != widget.router) {
-      oldWidget.router.routeInformationProvider.removeListener(_update);
-      widget.router.routeInformationProvider.addListener(_update);
-      _update();
+      oldWidget.router.routerDelegate.removeListener(_routeChanged);
+      widget.router.routerDelegate.addListener(_routeChanged);
+      _routeChanged();
     }
   }
 
@@ -243,8 +243,19 @@ class _StaticDataSettingsVisibilityBindingState
     _update();
   }
 
+  void _routeChanged() {
+    // The delegate changes on system Back as well as GoRouter.push/pop.
+    // Defer provider writes until the router has finished this build.
+    scheduleMicrotask(() {
+      if (mounted) _update();
+    });
+  }
+
   void _update() {
-    final path = widget.router.routeInformationProvider.value.uri.path;
+    final delegate = widget.router.routerDelegate;
+    final path = delegate.currentConfiguration.isEmpty
+        ? null
+        : delegate.state.uri.path;
     ref
         .read(connectedAccessVisibilityProvider.notifier)
         .show(
@@ -259,7 +270,7 @@ class _StaticDataSettingsVisibilityBindingState
 
   @override
   void dispose() {
-    widget.router.routeInformationProvider.removeListener(_update);
+    widget.router.routerDelegate.removeListener(_routeChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

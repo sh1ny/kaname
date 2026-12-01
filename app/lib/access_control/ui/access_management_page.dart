@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../settings/ui/settings_section.dart';
 import '../data/access_client.dart';
+import '../logic/access_visibility.dart';
 import '../logic/connected_access.dart';
 
 /// The connected Settings route for group and assignment management.
@@ -21,6 +22,8 @@ final class AccessManagementPage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final current = ref.watch(connectedAccessProvider);
     final client = ref.watch(connectedAccessClientProvider);
+    final visible =
+        ref.watch(connectedAccessVisibilityProvider) == accessManagementPath;
     return LayoutBuilder(
       builder: (context, constraints) {
         final side = constraints.maxWidth < 600
@@ -69,33 +72,36 @@ final class AccessManagementPage extends ConsumerWidget {
                         ),
                       ),
                     const SizedBox(height: EmberSpace.md),
-                    switch (current) {
-                      AccessDisconnected() => Text(l10n.accessNoSession),
-                      AccessLoading() => _notice(l10n.accessChecking),
-                      AccessUnavailable(:final afterWrite) => Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (afterWrite != null)
-                            _notice(_status(l10n, afterWrite)),
-                          _notice(l10n.accessUnavailable),
-                        ],
-                      ),
-                      AccessReady(:final summary)
-                          when summary.managesGroups && client != null =>
-                        _Groups(
-                          key: ObjectKey(current),
-                          snapshot: current,
-                          client: client,
+                    if (!visible)
+                      _notice(l10n.accessChecking)
+                    else
+                      switch (current) {
+                        AccessDisconnected() => Text(l10n.accessNoSession),
+                        AccessLoading() => _notice(l10n.accessChecking),
+                        AccessUnavailable(:final afterWrite) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (afterWrite != null)
+                              _notice(_status(l10n, afterWrite)),
+                            _notice(l10n.accessUnavailable),
+                          ],
                         ),
-                      AccessReady(:final afterWrite) => Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (afterWrite != null)
-                            _notice(_status(l10n, afterWrite)),
-                          Text(l10n.accessNoGroups),
-                        ],
-                      ),
-                    },
+                        AccessReady(:final summary)
+                            when summary.managesGroups && client != null =>
+                          _Groups(
+                            key: ObjectKey(current),
+                            snapshot: current,
+                            client: client,
+                          ),
+                        AccessReady(:final afterWrite) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (afterWrite != null)
+                              _notice(_status(l10n, afterWrite)),
+                            Text(l10n.accessNoGroups),
+                          ],
+                        ),
+                      },
                   ],
                 ),
               ),
