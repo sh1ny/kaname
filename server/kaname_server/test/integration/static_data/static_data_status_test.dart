@@ -12,6 +12,7 @@ import 'package:postgres/postgres.dart' as pg;
 import 'package:serverpod/serverpod.dart' show Session;
 import 'package:test/test.dart';
 
+import '../affiliation/affiliation_fixture.dart' show startComposedAffiliation;
 import '../support/announcer_support.dart' show FakeClock;
 import '../support/in_process_pod.dart';
 import '../support/migrated_database.dart';
@@ -343,10 +344,40 @@ void main() {
       },
     );
 
-    test('a configured admin key shows admin actions configured and no part of the key', () async {
-      final status = await _read(session, adminConfigured: true);
-      expect(status.adminConfigured, isTrue);
-      expect(jsonEncode(status.toJson()), isNot(contains('adminKey')));
+    test('public status flags enabled sign-in without exposing bootstrap or grants', () async {
+      const registration = {
+        'KANAME_ESI_SSO_CLIENT_ID': 'fixture-app',
+        'KANAME_ESI_SSO_CLIENT_SECRET': 'fixture-confidential',
+        'KANAME_ESI_SSO_REDIRECT_URI': 'https://kaname.test/auth/esi/callback',
+        'KANAME_STATE_CAPABILITY_GRANTS': 'member:static-data.admin',
+      };
+      final withoutSso = await startComposedAffiliation(
+        redis: false,
+        futureCalls: false,
+        execute: false,
+      );
+      final withSso = await startComposedAffiliation(
+        redis: false,
+        futureCalls: false,
+        execute: false,
+        environment: {
+          ...registration,
+          'KANAME_ESI_VAULT_KEY': base64Encode(List.filled(32, 42)),
+        },
+      );
+      final disabled = await StaticDataAccess.forPod(withoutSso).status
+          .status();
+      final enabled = await StaticDataAccess.forPod(withSso).status.status();
+      expect(disabled?.adminConfigured, isFalse);
+      expect(enabled?.adminConfigured, isTrue);
+      final public = jsonEncode(enabled!.toJson());
+      for (final secret in [
+        'adminKey',
+        'fixture-confidential',
+        'static-data.admin',
+      ]) {
+        expect(public, isNot(contains(secret)));
+      }
     });
 
     test('a failed import of another build is shown with its build, outcome and reason', () async {

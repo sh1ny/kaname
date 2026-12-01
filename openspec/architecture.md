@@ -62,7 +62,9 @@ flowchart LR
 |---|---|---|---|---|
 | Member accounts, signing identities and sessions | Server main isolate | Stable account ID; bearer lifetime follows the signing identity and membership | Transfer detaches the character and revokes its signing sessions without moving the old account or clearing a device holder (ADR 0020) | Postgres |
 | Member state | No stored result | One server read | Derive again from deployment rules, current account links and stored public affiliation (ADR 0021) | Deployment policy and Postgres |
-| Groups, policies and org records | Server main isolate | Install lifetime; soft delete | Affiliation and policy checks | Postgres |
+| Manual groups and administrator assignments | Main-isolate access control; ordinary verified sign-in can make the first admin claim | Install lifetime; archive clears ordinary group assignments | Recheck current group membership and the exact session on each admission (ADR 0022) | Postgres |
+| Capability grants from member state | Operator sets startup rules; no stored effective grants | One server read | Evaluate with current member state and active group grants (ADR 0022) | Deployment policy and Postgres |
+| Org records | Server main isolate | Install lifetime; soft delete | Affiliation and policy checks | Postgres |
 | Character data on a server | Server (the character's one token holder) | Per policy retention | Sync recipes re-pull from ESI | Postgres; ESI upstream |
 | Character data in solo | Device (the character's one token holder) | Until handed over or deleted | Local sync recipes | Device local store; ESI upstream |
 | Refresh tokens | Token vault (server or device), single-flight per character | Until revoked or dead | New token saved as soon as CCP returns it; a crash before the save means re-login (ADR 0007) | Encrypted in Postgres or on the device; key outside the database |
@@ -124,6 +126,6 @@ Accepted, not superseded. Proposed ADRs are drafts and are not listed.
 | [0014](../docs/adr/0014-realtime-bus-topics.md) | RealtimeBus topics typed and versioned, public or scoped, local delivery first, only the main isolate publishes | — |
 | [0016](../docs/adr/0016-esi-scheduler-shared-state.md) | Isolate-owned Redis connections and one atomic scheduler state; solo in process | — |
 | [0017](../docs/adr/0017-esi-holder-handoff.md) | Durable ESI holder handoff; see ADR 0020 for recovery after ownership changes. Verified reclaim stays in M7. | — |
-| [0018](../docs/adr/0018-scoped-static-data-administration.md) | Live Kaname admin scope for static-data mutations; public reads stay open | [0015](../docs/adr/0015-interim-install-admin-key.md) |
 | [0020](../docs/adr/0020-character-ownership-and-account-data.md) | Stable accounts and signing identities; transfer revokes old authority without moving private records or clearing a device holder | [0019](../docs/adr/0019-member-account-and-signing-identity.md) |
 | [0021](../docs/adr/0021-member-state-authority.md) | Derive member state on read; roster data is scoped to the exact viewer session | — |
+| [0022](../docs/adr/0022-account-capabilities.md) | Module capabilities use live account and exact-session checks; manual groups and state policy grant access | [0018](../docs/adr/0018-scoped-static-data-administration.md) |

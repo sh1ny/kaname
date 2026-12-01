@@ -150,7 +150,7 @@ No status, change-report or admin answer SHALL hold a credential, a password, a 
 
 #### Scenario: Admin key set
 - **WHEN** the old admin key variable remains set after upgrade and the configured server's public status is read
-- **THEN** the answer's admin capability reflects the sign-in and admin configuration alone, without revealing the unused key, any credentials or the admin allowlist
+- **THEN** the public status reports whether connected sign-in is enabled, without revealing the unused key, any credentials, bootstrap characters or grants
 
 ### Requirement: Anyone can read the change report of the stored builds
 The server SHALL answer a change-report request on `GET /static-data/report` without sign-in with the stored report between the active and the previous build, whichever was switched to: per file, the added, removed and changed counts, its keys with a cut-off mark, each changed field with its record count, and new or removed files. When none is stored it SHALL say why: no previous build, comparison failed with its public reason, report missing, or report too large.
@@ -266,7 +266,8 @@ The server SHALL serve the change report on the web route `GET /static-data/repo
 - **THEN** the answer is 200 with `Cache-Control: no-store` and a body holding the typed report answer, and "report busy" is also a 200 body
 
 ### Requirement: Each admin job carries an operation id
-Update now and roll back calls SHALL carry an operation id, an app-made UUID, else be refused as malformed. The server SHALL store each job under its id before the worker gets it, and run one at a time. A stored id SHALL start no job; once past the gate, admission and token checks it SHALL answer from its row, or be refused as malformed for another kind or revision; one whose id is being stored SHALL answer as a stored waiting job would. Ended jobs SHALL be kept 30 days, open ones always.
+
+Update now and Roll back SHALL carry an app-made UUID. Store each job under its ID before worker dispatch; run one at a time. Retain open jobs and ended jobs for 30 days. A retained ID SHALL start no job. Within the deadline, apply token, recovery, live access and request checks. Resolve stored rows and dispatched inserts first, including a bounded relookup after a stale miss. Otherwise an authorized contender SHALL receive "admin busy" if the slot is still provisional at the reply decision.
 
 #### Scenario: Replay during start-up recovery
 - **WHEN** the server restarts while ended job X is stored and start-up recovery has not committed, and the app resends X
@@ -292,12 +293,25 @@ Update now and roll back calls SHALL carry an operation id, an app-made UUID, el
 - **WHEN** update now X is stored and a roll back call carries id X
 - **THEN** the call is refused as malformed and nothing runs
 
+#### Scenario: A contender reaches a provisional slot
+- **WHEN** the first request holds the provisional slot but has not dispatched its insert, and a second caller passes the live access check and contends for that slot
+- **THEN** the second caller receives "admin busy", even for the same operation id or a different revision, without job evidence or a second dispatch
+
+#### Scenario: Authorization fails while a slot is provisional
+- **WHEN** the slot holder has not dispatched its insert and work tokens are available, but a contender is denied or its access cannot be confirmed
+- **THEN** the contender receives the same answer and payload as it would under the same conditions with an empty slot; it discloses no job and starts no insert, worker or settlement
+- **AND** a public operation read still reports the holder's previously unused ID as unknown
+
+#### Scenario: The slot phase changes during the replay lookup
+- **WHEN** a contender's lookup starts while the slot is provisional and the phase changes before the authorized reply decision
+- **THEN** the contender uses the slot phase at that decision, not the earlier observation; a retained row for its ID still wins over another job's provisional slot
+
 #### Scenario: Two calls with one id at once
-- **WHEN** two update now calls with id X arrive together, neither finds X stored, and the second arrives while the first holds the admin-job slot and stores X
+- **WHEN** two update now calls contending for id X miss lookup and the second arrives after the first dispatches its insert but before storage is confirmed
 - **THEN** the second call answers "no answer yet" at once and sends nothing to the worker, one check runs, and the operation call for X shows X's job
 
 #### Scenario: Two lookups miss
-- **WHEN** two rollback calls with id X and revision R both miss on lookup, and the first takes the admin-job slot before the second comes to claim it
+- **WHEN** two rollback calls with id X and revision R both miss on lookup, and the first dispatches its insert before the second comes to claim the slot
 - **THEN** the second looks up X once more: it answers from X's row when the row is there, else "outcome unknown", never "import running", and no second request reaches the worker; with revision R+1 instead it is refused as malformed
 
 #### Scenario: Stale miss after the row moved on
@@ -305,11 +319,11 @@ Update now and roll back calls SHALL carry an operation id, an app-made UUID, el
 - **THEN** the second looks up X once more and answers "ended" with `up to date`
 
 #### Scenario: Rollback resent while it is being admitted
-- **WHEN** rollback X with revision R is being admitted, not yet stored, and a second rollback call with id X and revision R arrives
+- **WHEN** rollback X with revision R has dispatched its insert, storage is unconfirmed, and a second rollback call with id X and revision R arrives
 - **THEN** the second call answers "outcome unknown" at once and no second request reaches the worker
 
 #### Scenario: Same id with another revision while admitting
-- **WHEN** rollback X with revision R is being admitted and a rollback call with id X and revision R+1 arrives
+- **WHEN** rollback X with revision R has dispatched its insert, storage is unconfirmed, and a rollback call with id X and revision R+1 arrives
 - **THEN** that call is refused as malformed and nothing runs
 
 #### Scenario: Same id after the first job ended
@@ -614,12 +628,25 @@ An admin call SHALL set the auto-update setting on or off, carrying the setting 
 
 ### Requirement: Static-data mutations require an authenticated admin
 
-Update now, roll back and set auto-update SHALL require a live Kaname session with Serverpod admin scope. No key parameter, key check or shared-key configuration SHALL authorize a call. The public status SHALL report whether the server is configured to grant admin access, without identifying its admins.
+Update now, roll back and set auto-update SHALL require the static-data administration capability at the live server-side admission. No key parameter, key check, Serverpod scope or shared-key configuration SHALL authorize a call. The public status SHALL report whether connected sign-in is enabled, without identifying any grants or administrators. Other static-data reads SHALL stay public.
 
 #### Scenario: Scoped admin action
-- **WHEN** a signed-in caller with admin scope sends a valid admin mutation
+- **WHEN** a live session with the static-data administration capability sends a valid mutation
 - **THEN** the server admits it subject to the existing operation, revision and worker checks
 
 #### Scenario: Anonymous, non-admin or former key holder
-- **WHEN** an anonymous caller, expired session, signed-in caller without admin scope or caller supplying only the old install key attempts any admin mutation
+- **WHEN** an anonymous caller, expired session, signed-in caller without the capability or caller supplying only the old install key attempts any admin mutation
 - **THEN** the server denies the mutation before admission and nothing changes; public status, operation status and the report remain readable
+
+#### Scenario: An existing session loses static-data authority
+- **WHEN** a caller loses the last grant before the server admits an Update now, Roll back or set auto-update request
+- **THEN** the server denies the request without writing an operation or setting change; public reads and work already admitted continue
+
+#### Scenario: An auto-update request loses access while waiting for the setting lock
+- **WHEN** an auto-update write or replay waits for the setting lock and its live signing session or last capability grant is revoked before it acquires the lock
+- **THEN** the server denies it without inserting a setting write or confirming a replay
+
+#### Scenario: The final job check refuses a provisional reservation
+- **WHEN** Update now or Roll back holds a provisional slot at its final access check and the grant is revoked or the check cannot confirm authority
+- **THEN** the server releases the slot, writes no operation row, starts no worker and does not settle an uncertain insert
+- **AND** a replay cannot treat the provisional reservation as an admitted job, and a later authorized request can take the slot

@@ -71,7 +71,7 @@ void main() {
     ]) {
       await install.start(policy);
       final admin = await install.signIn(1);
-      expect(admin.admin, isTrue);
+      expect(admin.admin, isFalse);
       final ordinary = await install.signIn(2);
       expect(ordinary.admin, isFalse);
       await install.refresh(
@@ -366,52 +366,43 @@ void main() {
     timeout: _hangGuard,
   );
 
-  test(
-    'a foreign cursor and admin scope cannot widen an exact-session roster',
-    () async {
-      final admin = await install.signIn(1);
-      final outsider = await install.signIn(2);
-      expect(admin.admin, isTrue);
-      await install.link(outsider, 3);
-      await install.link(admin, 100);
-      final survivingSigner = await install.signIn(100);
-      await install.observe(_row(1, 41));
-      await install.observe(_row(100, 42));
-      await install.observe(_row(2, 40));
-      await install.observe(_row(3, 40));
-      await install.addRosterRows(outsider, 6, 54);
-      final foreign = await install.roster(outsider);
-      expect(foreign['accountState'], 'member');
-      final reply = await install.roster(
-        admin,
-        after: foreign['next'] as String,
-      );
-      expect(reply['accountState'], 'none');
-      expect(_observation(reply, 'main')['corporationId'], '41');
-      expect(_observation(reply, 'signing')['corporationId'], '41');
-      final row = _characters(reply).single as Map<String, Object?>;
-      expect(row['characterId'], '100');
-      expect(
-        (row['affiliation'] as Map<String, Object?>)['corporationId'],
-        '42',
-      );
-      final auth = await install.db(
-        (s) => install.sessions.authenticate(s, admin.bearer),
-      );
-      expect(auth?.scopes, contains(Scope.admin));
-      await install.db((s) => install.sessions.signOut(s, admin.bearer));
-      await install.expectDenied(admin);
-      final alreadyAuthenticated = await install.db((s) {
-        s.updateAuthenticated(auth);
-        return MemberRosterEndpoint().page(s, null);
-      });
-      expect(alreadyAuthenticated.status, MemberRosterStatus.denied);
-      expect(alreadyAuthenticated.accountState, isNull);
-      expect(alreadyAuthenticated.main, isNull);
-      expect(alreadyAuthenticated.characters, isEmpty);
-      expect((await install.roster(survivingSigner))['accountState'], 'none');
-    },
-  );
+  test('a foreign cursor and account capabilities do not widen an exact-session roster', () async {
+    final admin = await install.signIn(1);
+    final outsider = await install.signIn(2);
+    expect(admin.admin, isFalse);
+    await install.link(outsider, 3);
+    await install.link(admin, 100);
+    final survivingSigner = await install.signIn(100);
+    await install.observe(_row(1, 41));
+    await install.observe(_row(100, 42));
+    await install.observe(_row(2, 40));
+    await install.observe(_row(3, 40));
+    await install.addRosterRows(outsider, 6, 54);
+    final foreign = await install.roster(outsider);
+    expect(foreign['accountState'], 'member');
+    final reply = await install.roster(admin, after: foreign['next'] as String);
+    expect(reply['accountState'], 'none');
+    expect(_observation(reply, 'main')['corporationId'], '41');
+    expect(_observation(reply, 'signing')['corporationId'], '41');
+    final row = _characters(reply).single as Map<String, Object?>;
+    expect(row['characterId'], '100');
+    expect((row['affiliation'] as Map<String, Object?>)['corporationId'], '42');
+    final auth = await install.db(
+      (s) => install.sessions.authenticate(s, admin.bearer),
+    );
+    expect(auth?.scopes, isEmpty);
+    await install.db((s) => install.sessions.signOut(s, admin.bearer));
+    await install.expectDenied(admin);
+    final alreadyAuthenticated = await install.db((s) {
+      s.updateAuthenticated(auth);
+      return MemberRosterEndpoint().page(s, null);
+    });
+    expect(alreadyAuthenticated.status, MemberRosterStatus.denied);
+    expect(alreadyAuthenticated.accountState, isNull);
+    expect(alreadyAuthenticated.main, isNull);
+    expect(alreadyAuthenticated.characters, isEmpty);
+    expect((await install.roster(survivingSigner))['accountState'], 'none');
+  });
 }
 
 const AffiliationRow _rowOne = (
@@ -469,7 +460,7 @@ final class _Install {
 
   Future<void> start(Map<String, String> env) async {
     await stop();
-    sessions = SsoSessions(now: () => _sessionTime, adminCharacters: {1});
+    sessions = SsoSessions(now: () => _sessionTime, bootstrapCharacters: {1});
     final pod = _pod = KanameServerpod(
       ['--mode', 'test', '--apply-migrations'],
       environment: env,

@@ -473,7 +473,7 @@ final class SsoRoute {
       'memberId': viewer.accountId.toString(),
       'characterId': viewer.identity.characterId.toString(),
       'characterName': viewer.identity.characterName,
-      'admin': viewer.admin,
+      'admin': false, // Kept for older clients that require the boolean.
       'holder': ?holder,
     });
   }
@@ -630,11 +630,13 @@ final class SsoRoute {
 
   /// Validates Serverpod's RPC transport and origin before bearer lookup.
   ///
-  /// The roster has only HTTP RPCs. Serverpod initializes stream-session
-  /// authentication before rejecting an unsupported method, outside the
-  /// roster's HTTP admission limit.
+  /// Roster and access control have only HTTP RPCs. Serverpod initializes a
+  /// stream session before rejecting an unsupported method, outside HTTP
+  /// admission limits.
   bool acceptsRpcSession(Session session) {
-    if (session case MethodStreamSession(endpoint: 'memberRoster')) {
+    if (session case MethodStreamSession(
+      endpoint: 'memberRoster' || 'accessControl',
+    )) {
       return false;
     }
     final request = session.request;

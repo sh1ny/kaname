@@ -1,0 +1,11 @@
+### A grant assignment owned by the access-control module.
+class: AccessGroupGrantRow
+table: access_group_grant
+serverOnly: true
+fields:
+  groupId: int, relation(parent=access_group, onDelete=Restrict)
+  capabilityId: String
+indexes:
+  access_group_grant_unique:
+    fields: groupId, capabilityId
+    unique: true

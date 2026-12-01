@@ -96,6 +96,7 @@ const _callLog = 'lib/src/esi/esi_call_log_store.dart';
 const _affiliation = 'lib/src/affiliation/affiliation_store.dart';
 const _state = 'lib/src/affiliation/member_state_reader.dart';
 const _roster = 'lib/src/esi/member_roster_store.dart';
+const _capabilityGate = 'lib/src/access_control/capability_gate.dart';
 const _tables = {'esi_call_log_entry', 'character_affiliation'};
 const _owners = {
   'EsiCallLogRow': {_callLog},
@@ -108,7 +109,14 @@ const _owners = {
     _affiliation,
     'lib/src/affiliation/affiliation_runtime.dart',
   },
-  'MemberStateReader': {_state, _roster, 'lib/src/kaname_serverpod.dart'},
+  'MemberStateReader': {
+    _state,
+    _roster,
+    _capabilityGate,
+    'lib/src/kaname_serverpod.dart',
+  },
+  'boundRankFor': {_state, _capabilityGate},
+  'readExactProjection': {_capabilityGate},
 };
 
 Iterable<String> _violations(String relative, String source) sync* {

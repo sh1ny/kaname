@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kaname_client/kaname_client.dart';
 
+import '../../access_control/logic/access_visibility.dart';
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
 import '../data/rpc_call.dart';
@@ -220,7 +221,7 @@ class _StaticDataSettingsVisibilityBindingState
         WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
-    widget.router.routeInformationProvider.addListener(_update);
+    widget.router.routerDelegate.addListener(_routeChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _update();
     });
@@ -230,9 +231,9 @@ class _StaticDataSettingsVisibilityBindingState
   void didUpdateWidget(StaticDataSettingsVisibilityBinding oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.router != widget.router) {
-      oldWidget.router.routeInformationProvider.removeListener(_update);
-      widget.router.routeInformationProvider.addListener(_update);
-      _update();
+      oldWidget.router.routerDelegate.removeListener(_routeChanged);
+      widget.router.routerDelegate.addListener(_routeChanged);
+      _routeChanged();
     }
   }
 
@@ -242,19 +243,34 @@ class _StaticDataSettingsVisibilityBindingState
     _update();
   }
 
+  void _routeChanged() {
+    // The delegate changes on system Back as well as GoRouter.push/pop.
+    // Defer provider writes until the router has finished this build.
+    scheduleMicrotask(() {
+      if (mounted) _update();
+    });
+  }
+
   void _update() {
+    final delegate = widget.router.routerDelegate;
+    final path = delegate.currentConfiguration.isEmpty
+        ? null
+        : delegate.state.uri.path;
+    ref
+        .read(connectedAccessVisibilityProvider.notifier)
+        .show(
+          _foreground && (path == '/settings' || path == accessManagementPath)
+              ? path
+              : null,
+        );
     ref
         .read(staticDataSettingsVisibleProvider.notifier)
-        .setVisible(
-          _foreground &&
-              widget.router.routeInformationProvider.value.uri.path ==
-                  '/settings',
-        );
+        .setVisible(_foreground && path == '/settings');
   }
 
   @override
   void dispose() {
-    widget.router.routeInformationProvider.removeListener(_update);
+    widget.router.routerDelegate.removeListener(_routeChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

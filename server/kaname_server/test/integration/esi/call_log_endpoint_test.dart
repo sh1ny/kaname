@@ -7,6 +7,10 @@ import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
+import '../access_control/access_test_install.dart';
+import '../support/observed_database_session.dart';
+import '../support/scratch_database.dart';
+import '../support/test_access.dart';
 import '../test_tools/serverpod_test_tools.dart';
 
 const _operation = 'GetCharactersCharacterIdSkills';
@@ -20,14 +24,13 @@ void main() {
     late _Pilot second;
     late DateTime now;
 
-    TestSessionBuilder signed(_Pilot viewer, {bool admin = false}) =>
-        sessions.copyWith(
-          authentication: AuthenticationOverride.authenticationInfo(
-            viewer.account.toString(),
-            {if (admin) Scope.admin},
-            authId: viewer.session.toString(),
-          ),
-        );
+    TestSessionBuilder signed(_Pilot viewer) => sessions.copyWith(
+      authentication: AuthenticationOverride.authenticationInfo(
+        viewer.account.toString(),
+        {},
+        authId: viewer.session.toString(),
+      ),
+    );
 
     Future<_Pilot> addPilot(int character) => session.db.transaction((
       transaction,
@@ -85,16 +88,18 @@ void main() {
       now = DateTime.now().toUtc();
       session = sessions.build();
       addTearDown(session.close);
-      SsoSessions(
-        now: () => now,
-        adminCharacters: {511, 512},
-      ).bind(session.serverpod);
+      SsoSessions(now: () => now).bind(session.serverpod);
+      bindTestAccess(session.serverpod);
       await session.db.unsafeExecute('DELETE FROM esi_call_log_seal');
       first = await addPilot(511);
       second = await addPilot(512);
+      await session.db.transaction(
+        (tx) => assignTestAdministrator(session, tx, first.account),
+      );
       addTearDown(() async {
         final cleanup = sessions.build();
         try {
+          await cleanup.db.unsafeExecute('DELETE FROM access_group_member');
           await EsiCallLogRow.db.deleteWhere(
             cleanup,
             where: (t) => t.characterId.between(511, 516),
@@ -148,7 +153,7 @@ void main() {
       for (var id = 513; id < 517; id++) {
         await receipt(await addPilot(id), yesterday);
       }
-      final admin = signed(first, admin: true);
+      final admin = signed(first);
       expect(
         (await endpoints.esiCallLog.ownRows(
           admin,
@@ -246,8 +251,11 @@ void main() {
       var clock = at;
       final store = EsiCallLogStore(now: () => clock);
       final reader = EsiCallLogReads(store);
-      final admin = signed(first, admin: true).build();
-      final other = signed(second, admin: true).build();
+      await session.db.transaction(
+        (tx) => assignTestAdministrator(session, tx, second.account),
+      );
+      final admin = signed(first).build();
+      final other = signed(second).build();
       addTearDown(admin.close);
       addTearDown(other.close);
       for (final pilot in [
@@ -267,10 +275,10 @@ void main() {
       expect((await reader.totals(other)).rows.single.total, 6);
     });
 
-    test('revoked allowlisted alt cannot use cached route totals', () async {
+    test('a revoked exact signer cannot use cached route totals', () async {
       final date = DateTime.utc(2026, 11, 25, 9);
       final reader = EsiCallLogReads(EsiCallLogStore(now: () => date));
-      final acting = signed(first, admin: true).build();
+      final acting = signed(first).build();
       addTearDown(acting.close);
       await EsiCallLogRow.db.insertRow(
         session,
@@ -295,8 +303,11 @@ void main() {
     test('newer seal refuses prior results for owners waiters and cache hits before admission', () async {
       var clock = DateTime.utc(2026, 11, 25, 9);
       final store = EsiCallLogStore(now: () => clock);
-      final owner = signed(first, admin: true).build();
-      final waiter = signed(second, admin: true).build();
+      await session.db.transaction(
+        (tx) => assignTestAdministrator(session, tx, second.account),
+      );
+      final owner = signed(first).build();
+      final waiter = signed(second).build();
       addTearDown(owner.close);
       addTearDown(waiter.close);
       for (final pilot in [
@@ -381,4 +392,129 @@ void main() {
       }
     }, timeout: const Timeout(Duration(minutes: 3)));
   }, rollbackDatabase: RollbackDatabase.disabled);
+
+  group('Route totals use only the protected group', () {
+    late AccessTestInstall install;
+    late AccessPilot admin;
+    late AccessPilot member;
+
+    setUpAll(() async {
+      install = AccessTestInstall(await ScratchDatabase.create());
+    });
+    tearDownAll(() => install.database.drop());
+    setUp(() async {
+      await install.start();
+      addTearDown(install.stop);
+      await install.reset();
+      admin = await install.signIn(11);
+      member = await install.signIn(12);
+    });
+
+    test('Static-data administration does not grant route totals', () async {
+      final group = await install.asPilot(
+        admin,
+        (s) => install.endpoint.create(s, 'Publishers', ['static-data.admin']),
+      );
+      final set = await install.asPilot(
+        admin,
+        (s) =>
+            install.endpoint.setMember(s, group.groupId!, member.account, true),
+      );
+      expect(set.status, AccessStatus.ok);
+      expect((await install.summary(member)).capabilityIds, [
+        'static-data.admin',
+      ]);
+      final reader = EsiCallLogReads(EsiCallLogStore(now: () => install.now));
+      expect((await install.asPilot(member, reader.totals)).status, 'denied');
+      expect(
+        (await install.asPilot(member, (s) => reader.own(s, null))).status,
+        'ok',
+      );
+    });
+
+    test('A revoked admin cannot read cached totals', () async {
+      final reader = EsiCallLogReads(EsiCallLogStore(now: () => install.now));
+      expect((await install.asPilot(admin, reader.totals)).status, 'ok');
+      expect(
+        (await install.asPilot(
+          admin,
+          (s) => install.endpoint.setAdministrator(s, member.account, true),
+        )).status,
+        AccessStatus.ok,
+      );
+      expect(
+        (await install.asPilot(
+          admin,
+          (s) => install.endpoint.setAdministrator(s, admin.account, false),
+        )).status,
+        AccessStatus.ok,
+      );
+      expect((await install.asPilot(admin, reader.totals)).status, 'denied');
+      expect(
+        (await install.asPilot(admin, (s) => reader.own(s, null))).status,
+        'ok',
+      );
+    });
+
+    test('Totals leave a slot for own history', () async {
+      final people = [
+        member,
+        for (final n in [13, 14, 15, 16]) await install.signIn(n),
+      ];
+      final allInGate = Completer<void>();
+      final release = Completer<void>();
+      var gateCalls = 0;
+      var sealCalls = 0;
+      final reader = EsiCallLogReads(
+        EsiCallLogStore(now: () => install.now),
+        readSeal: (_) async {
+          sealCalls++;
+          return null;
+        },
+      );
+      final held = [
+        for (final pilot in people.take(3))
+          install.asPilot(pilot, (s) async {
+            final observed = ObservedDatabaseSession(
+              s,
+              beforeTransaction: () async {
+                if (++gateCalls == 3) allInGate.complete();
+                await release.future;
+              },
+            );
+            addTearDown(observed.close);
+            return reader.totals(observed);
+          }),
+      ];
+      try {
+        await Future.any([
+          allInGate.future,
+          for (final reply in held)
+            reply.then(
+              (r) => fail(
+                'Totals settled before entering its bounded authorization: ${r.status}',
+              ),
+            ),
+        ]);
+        await install.asPilot(people[3], (s) async {
+          final extra = ObservedDatabaseSession(s);
+          addTearDown(extra.close);
+          expect((await reader.totals(extra)).status, 'busy');
+          expect(extra.databaseAccesses, 0);
+        });
+        expect(
+          (await install.asPilot(people[4], (s) => reader.own(s, null))).status,
+          'ok',
+        );
+        expect(sealCalls, 0);
+      } finally {
+        release.complete();
+        await Future.wait(held);
+      }
+      expect(
+        (await Future.wait(held)).map((r) => r.status),
+        everyElement('denied'),
+      );
+    }, timeout: const Timeout(Duration(minutes: 3)));
+  });
 }

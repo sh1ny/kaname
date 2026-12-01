@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:kaname_esi_scheduler/kaname_esi_scheduler.dart'
     show EsiPriority;
 
+import 'src/access_control/access_control_ingress.dart';
 import 'src/affiliation/affiliation_runtime.dart';
 import 'src/esi/esi_affiliation_lookup.dart';
 import 'src/esi/member_roster_endpoint.dart';
@@ -118,6 +119,7 @@ Future<void> serve(Serverpod pod) async {
 
   final announcer = buildBundleAnnouncer(pod);
   pod.server.addMiddleware(MemberRosterIngress().middleware);
+  pod.server.addMiddleware(AccessControlIngress().middleware);
   pod.server.addMiddleware(BundleRoute(announcer: announcer).middleware);
   pod.server.addMiddleware(
     ReportRoute(read: () => StaticDataAccess.forPod(pod).report.read())

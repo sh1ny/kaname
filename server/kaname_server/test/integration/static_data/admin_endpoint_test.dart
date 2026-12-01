@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:kaname_client/kaname_client.dart' as api;
-import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/static_data/admin_operation_settler.dart';
 import 'package:kaname_server/src/static_data/admission_connection_attempt.dart';
@@ -42,6 +41,8 @@ void main() {
   Future<void> Function(int call)? beforeSession;
   Future<void> Function(int call)? afterSession;
   Future<void> Function()? beforeOperationLookup;
+  Future<void> Function()? beforeAuthorization;
+  Future<void> Function(int call)? beforeCommit;
 
   Future<void> start({bool admin = false}) async {
     clock = FakeClock();
@@ -54,6 +55,8 @@ void main() {
     beforeSession = null;
     afterSession = null;
     beforeOperationLookup = null;
+    beforeAuthorization = null;
+    beforeCommit = null;
     settings = await server.pod.withSession(migratedDatabaseSettings);
     final scratch = sdeScratchRootFor(settings);
     addTearDown(() async {
@@ -68,12 +71,19 @@ void main() {
       final call = ++poolCalls;
       final probe = beforeOperationLookup;
       beforeOperationLookup = null;
+      final authorize = beforeAuthorization;
+      beforeAuthorization = null;
       await beforeSession?.call(call);
       final value = await server.pod.withSession((session) async {
-        if (probe == null) return action(session);
+        final committing = beforeCommit;
+        if (probe == null && committing == null && authorize == null) {
+          return action(session);
+        }
         final observed = ObservedDatabaseSession(
           session,
           beforeFirstFind: probe,
+          beforeTransaction: authorize,
+          beforeCommit: committing == null ? null : () => committing(call),
         );
         try {
           return await action(observed);
@@ -373,28 +383,118 @@ void main() {
     expect(await operation(42), isNull);
   }, timeout: const Timeout(Duration(minutes: 3)));
 
+  for (final refusal in ['denied', 'unavailable', 'expired']) {
+    test('The provisional slot holder is refused ($refusal)', () async {
+      await start(admin: true);
+      final worker = _ControlledWorker();
+      var settleAttempts = 0;
+      await runWorker(
+        controlled: worker,
+        settleOpen: () {
+          settleAttempts++;
+          return openAdmissionConnection(
+            settings,
+            applicationName: 'refusal-settler',
+          );
+        },
+      );
+      final checking = Completer<void>();
+      final finishCheck = Completer<void>();
+      beforeSession = (call) async {
+        if (call != 2) return;
+        checking.complete();
+        await finishCheck.future;
+      };
+      api.AdminAnswer? contender;
+      final request = update(1);
+      try {
+        await Future.any([
+          checking.future,
+          request.then((_) => fail('The request skipped the provisional slot')),
+        ]);
+        expect((await update(1)).outcome, api.AdminAnswerOutcome.adminBusy);
+        expect(
+          (await client.staticData.operation(_id(1).toString())).state,
+          api.AdminOperationReadState.unknownOperation,
+        );
+        if (refusal == 'expired') {
+          clock.elapse(const Duration(seconds: 5));
+        } else {
+          await server.pod.withSession(
+            (s) => s.db.unsafeExecute(
+              refusal == 'unavailable'
+                  ? 'ALTER TABLE access_group RENAME TO offline_access_group'
+                  : 'DELETE FROM access_group_member',
+            ),
+          );
+          contender = await update(1);
+        }
+      } finally {
+        finishCheck.complete();
+      }
+      final result = await Future.any([
+        request,
+        worker.firstCheck.future.then(
+          (_) => fail('Refused work reached the worker'),
+        ),
+      ]);
+      expect(
+        result.outcome,
+        refusal == 'denied'
+            ? api.AdminAnswerOutcome.notAuthorized
+            : api.AdminAnswerOutcome.updateFailed,
+      );
+      expect(runtime.settler!.activeOperationId, isNull);
+      expect(await operation(1), isNull);
+      expect(worker.checks, isEmpty);
+      expect(settleAttempts, 0);
+      if (contender != null) {
+        expect(contender.toJson(), (await update(1)).toJson());
+        expect(contender.toJson(), result.toJson());
+      }
+      await server.pod.withSession(
+        (s) => s.db.unsafeExecute(
+          refusal == 'unavailable'
+              ? 'ALTER TABLE offline_access_group RENAME TO access_group'
+              : '''
+            INSERT INTO access_group_member ("groupId", "accountId")
+              SELECT g.id, s."accountId" FROM access_group g CROSS JOIN esi_session s
+              WHERE g."systemKey" = 'administrators'
+            ON CONFLICT DO NOTHING
+          ''',
+        ),
+      );
+      final subsequent = update(2);
+      final sent = await Future.any([
+        worker.firstCheck.future,
+        subsequent.then(
+          (_) => fail('A later authorized request could not take the slot'),
+        ),
+      ]);
+      worker.reply(BuildCheckStarted(requestId: sent.requestId));
+      expect((await subsequent).outcome, api.AdminAnswerOutcome.started);
+      worker.reply(
+        BuildCheckFinished(
+          requestId: sent.requestId,
+          result: const BuildUpToDate(901),
+        ),
+      );
+      expect((await ended(2)).outcome, SdeAdminOperationOutcome.upToDate);
+    }, timeout: const Timeout(Duration(minutes: 3)));
+  }
+
   test('final gate sample sees a competing reservation', () async {
     await start(admin: true);
     final worker = _ControlledWorker();
     await runWorker(controlled: worker);
     final reached = Completer<void>();
     final resume = Completer<void>();
-    final admission = StaticDataAccess.forPod(server.pod).admission;
-    final auth = await server.pod.withSession(
-      (s) => staticDataTestAuthentication(s, staticDataTestBearer),
-    );
-    var checks = 0;
-    final delayed = admission.request(
-      _id(41).toString(),
-      kind: SdeAdminOperationKind.updateNow,
-      authorize: (session) async {
-        if (++checks == 1) {
-          reached.complete();
-          await resume.future;
-        }
-        return SsoSessions.liveAdmin(session, auth);
-      },
-    );
+    beforeSession = (call) async {
+      if (call != 1) return;
+      reached.complete();
+      await resume.future;
+    };
+    final delayed = update(41);
     try {
       await Future.any([
         reached.future,
@@ -406,7 +506,7 @@ void main() {
         winner.then((_) => fail('the competing request did not dispatch')),
       ]);
       resume.complete();
-      expect((await delayed).outcome, AdminAnswerOutcome.importRunning);
+      expect((await delayed).outcome, api.AdminAnswerOutcome.importRunning);
       expect(await operation(41), isNull);
       worker.reply(
         BuildCheckFinished(
@@ -423,8 +523,8 @@ void main() {
   for (final revoke in [false, true]) {
     test(
       revoke
-          ? 'a replay rechecks revocation during its fallback lookup'
-          : 'a replay paused in authorization answers from the settled row',
+          ? 'a replay rechecks revocation after beginning its operation lookup'
+          : 'a replay that waits for its lookup answers from the settled row',
       () async {
         await start(admin: true);
         final worker = _ControlledWorker();
@@ -435,96 +535,52 @@ void main() {
             if (message.contains(' ${_id(1)} settled ')) settled.complete();
           },
         );
-        final storageReached = Completer<void>();
-        final store = Completer<void>();
-        final authorizationReached = Completer<void>();
-        final authorize = Completer<void>();
-        final lookupReached = Completer<void>();
-        final finishLookup = Completer<void>();
-        addTearDown(() {
-          if (!store.isCompleted) store.complete();
-          if (!authorize.isCompleted) authorize.complete();
-          if (!finishLookup.isCompleted) finishLookup.complete();
-        });
-        beforeSession = (call) async {
-          if (call == 2) {
-            storageReached.complete();
-            await store.future;
-          }
-        };
         final original = update(1);
-        await Future.any([
-          storageReached.future,
-          original.then(
-            (_) => fail('The operation skipped reservation storage.'),
-          ),
-        ]);
-        final auth = await server.pod.withSession(
-          (s) => staticDataTestAuthentication(s, staticDataTestBearer),
-        );
-        if (revoke) {
-          beforeOperationLookup = () async {
-            lookupReached.complete();
-            await finishLookup.future;
-          };
-        }
-        var checks = 0;
-        final replay = StaticDataAccess.forPod(server.pod).admission.request(
-          _id(1).toString(),
-          kind: SdeAdminOperationKind.updateNow,
-          authorize: (session) async {
-            final live = await SsoSessions.liveAdmin(session, auth);
-            if (++checks == 1) {
-              expect(live, isTrue);
-              authorizationReached.complete();
-              await authorize.future;
-            }
-            return live;
-          },
-        );
-        await Future.any([
-          authorizationReached.future,
-          replay.then((_) => fail('The replay skipped live authorization.')),
-        ]);
-        store.complete();
         final request = await worker.firstCheck.future;
         worker.reply(BuildCheckStarted(requestId: request.requestId));
         expect((await original).outcome, api.AdminAnswerOutcome.started);
-        worker.reply(
-          BuildCheckFinished(
-            requestId: request.requestId,
-            result: const BuildUpToDate(901),
-          ),
-        );
-        await settled.future;
-        expect((await operation(1))?.state, SdeAdminOperationState.ended);
-        authorize.complete();
-        if (revoke) {
-          await Future.any<void>([
+        final lookupReached = Completer<void>();
+        final finishLookup = Completer<void>();
+        beforeOperationLookup = () async {
+          lookupReached.complete();
+          await finishLookup.future;
+        };
+        final replay = update(1);
+        try {
+          await Future.any([
             lookupReached.future,
-            replay.then((_) => fail('The replay skipped its fallback lookup.')),
+            replay.then((_) => fail('The replay skipped its operation lookup')),
           ]);
-          try {
-            final id = int.parse(auth!.authId);
+          worker.reply(
+            BuildCheckFinished(
+              requestId: request.requestId,
+              result: const BuildUpToDate(901),
+            ),
+          );
+          await settled.future;
+          if (revoke) {
             await server.pod.withSession(
-              (s) => SsoSessionRow.db.deleteWhere(
-                s,
-                where: (t) => t.id.equals(id),
-              ),
+              (s) => s.db.unsafeExecute('DELETE FROM access_group_member'),
             );
-          } finally {
-            finishLookup.complete();
           }
+        } finally {
+          finishLookup.complete();
         }
         final answer = await replay;
+        expect(
+          answer.outcome,
+          revoke
+              ? api.AdminAnswerOutcome.notAuthorized
+              : api.AdminAnswerOutcome.ended,
+        );
         if (revoke) {
-          expect(answer.outcome, AdminAnswerOutcome.notAuthorized);
           expect(answer.operation, isNull);
         } else {
-          expect(answer.outcome, AdminAnswerOutcome.ended);
-          expect(answer.operation?.outcome, SdeAdminOperationOutcome.upToDate);
+          expect(
+            answer.operation?.outcome,
+            api.SdeAdminOperationOutcome.upToDate,
+          );
         }
-        expect(checks, 2);
         expect(worker.checks, hasLength(1));
       },
       timeout: const Timeout(Duration(minutes: 3)),
@@ -735,9 +791,79 @@ void main() {
     expect(worker.rollbacks, isEmpty);
   });
 
-  for (final revision in [null, 3, 4]) {
-    test('two ${revision == null ? 'update-now' : 'rollback'} lookups miss, '
-        'then one reservation wins (second revision: $revision)', () async {
+  for (final (revision, otherId) in [
+    (null, 1),
+    (null, 2),
+    (3, 1),
+    (4, 1),
+    (4, 2),
+  ]) {
+    test(
+      'a provisional slot is busy (contender: $otherId, revision: $revision)',
+      () async {
+        await start(admin: true);
+        final worker = _ControlledWorker();
+        await runWorker(controlled: worker);
+        final provisional = Completer<void>();
+        final release = Completer<void>();
+        beforeSession = (call) async {
+          if (call != 2) return;
+          provisional.complete();
+          await release.future;
+        };
+        final first = revision == null ? update(1) : rollback(1, 3);
+        try {
+          await Future.any([
+            provisional.future,
+            first.then(
+              (a) => fail('The request skipped reservation: ${a.outcome}'),
+            ),
+          ]);
+          final contender = revision == null
+              ? await update(otherId)
+              : await rollback(otherId, revision);
+          expect(contender.outcome, api.AdminAnswerOutcome.adminBusy);
+          expect(contender.operation, isNull);
+          expect(await operation(1), isNull);
+          expect(worker.rollbacks, isEmpty);
+          expect(worker.checks, isEmpty);
+        } finally {
+          release.complete();
+        }
+        if (revision == null) {
+          final dispatch = await worker.firstCheck.future;
+          worker.reply(BuildCheckStarted(requestId: dispatch.requestId));
+          expect((await first).outcome, api.AdminAnswerOutcome.started);
+          worker.reply(
+            BuildCheckFinished(
+              requestId: dispatch.requestId,
+              result: const BuildUpToDate(901),
+            ),
+          );
+          await ended(1);
+          expect(worker.checks, hasLength(1));
+        } else {
+          final dispatch = await worker.firstRollback.future;
+          worker.reply(
+            RollbackFinished(
+              requestId: dispatch.requestId,
+              expectedRevision: 3,
+              outcome: RollbackOutcome.buildsChanged,
+            ),
+          );
+          expect((await first).outcome, api.AdminAnswerOutcome.buildsChanged);
+          await ended(1);
+          expect(worker.rollbacks, hasLength(1));
+        }
+        if (otherId != 1) expect(await operation(otherId), isNull);
+      },
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+  }
+
+  for (final (revision, otherId) in [(null, 1), (3, 1), (4, 1), (null, 2)]) {
+    test('a missed lookup crosses insert dispatch '
+        '(contender: $otherId, revision: $revision)', () async {
       await start(admin: true);
       final worker = _ControlledWorker();
       final settled = Completer<void>();
@@ -753,8 +879,18 @@ void main() {
       final firstLookedUp = Completer<void>();
       final storing = Completer<void>();
       final store = Completer<void>();
+      final provisional = Completer<void>();
+      final allowInsert = Completer<void>();
+      final relooking = Completer<void>();
+      final allowReplay = Completer<void>();
       addTearDown(() {
-        for (final gate in [firstLookup, secondLookup, store]) {
+        for (final gate in [
+          firstLookup,
+          secondLookup,
+          store,
+          allowInsert,
+          allowReplay,
+        ]) {
           if (!gate.isCompleted) gate.complete();
         }
       });
@@ -770,21 +906,52 @@ void main() {
       };
       beforeSession = (index) async {
         if (index == 3) {
-          storing.complete();
-          await store.future;
+          provisional.complete();
+          await allowInsert.future;
         }
+        if (index == 4) {
+          relooking.complete();
+          await allowReplay.future;
+        }
+      };
+      beforeCommit = (index) async {
+        if (index != 3) return;
+        storing.complete();
+        await store.future;
       };
       final first = revision == null ? update(1) : rollback(1, 3);
       await firstLookedUp.future;
-      final second = revision == null ? update(1) : rollback(1, revision);
+      final second = revision == null
+          ? update(otherId)
+          : rollback(otherId, revision);
       await bothLookedUp.future;
       firstLookup.complete();
-      await storing.future;
+      await Future.any([
+        provisional.future,
+        first.then(
+          (a) => fail('The request skipped reservation: ${a.outcome}'),
+        ),
+      ]);
       secondLookup.complete();
+      await Future.any([
+        relooking.future,
+        second.then(
+          (a) => fail('The contender skipped relookup: ${a.outcome}'),
+        ),
+      ]);
+      allowInsert.complete();
+      await Future.any([
+        storing.future,
+        first.then((a) => fail('The insert was not dispatched: ${a.outcome}')),
+      ]);
+      // The insert has run, but its transaction has not committed.
+      expect(await operation(1), isNull);
+      allowReplay.complete();
       final repeated = await second;
-      expect(repeated.outcome, switch (revision) {
-        null => api.AdminAnswerOutcome.noAnswerYet,
-        3 => api.AdminAnswerOutcome.outcomeUnknown,
+      expect(repeated.outcome, switch ((otherId, revision)) {
+        (2, _) => api.AdminAnswerOutcome.importRunning,
+        (_, null) => api.AdminAnswerOutcome.noAnswerYet,
+        (_, 3) => api.AdminAnswerOutcome.outcomeUnknown,
         _ => api.AdminAnswerOutcome.malformed,
       });
       expect(poolCalls, 4); // The raced miss checked the database again.
@@ -792,7 +959,7 @@ void main() {
         // The raced replay has released its admission token; only storage is held.
         final inMemory = await rollback(1, revision);
         expect(inMemory.outcome, repeated.outcome);
-        expect(poolCalls, 5); // The replay still checks live authorization.
+        expect(poolCalls, 6); // Both lookups check live authorization.
       }
       expect(worker.rollbacks, isEmpty);
       expect(worker.checks, isEmpty);
@@ -813,6 +980,7 @@ void main() {
           SdeAdminOperationOutcome.upToDate,
         );
         expect(worker.checks, hasLength(1));
+        if (otherId != 1) expect(await operation(otherId), isNull);
         return;
       }
       final dispatch = await worker.firstRollback.future;
@@ -829,7 +997,7 @@ void main() {
     }, timeout: const Timeout(Duration(minutes: 3)));
   }
 
-  for (final otherSlot in ['same', 'free', 'another']) {
+  for (final otherSlot in ['same', 'free', 'another', 'provisional']) {
     test(
       'a delayed first lookup sees X ended even with the slot $otherSlot',
       () async {
@@ -841,13 +1009,18 @@ void main() {
         addTearDown(() {
           if (!release.isCompleted) release.complete();
         });
-        afterSession = (index) async {
-          if (index != 1) return;
+        // The operation lookup already missed, but the live check has not run.
+        beforeAuthorization = () async {
           missed.complete();
           await release.future;
         };
         final stale = update(1);
-        await missed.future;
+        await Future.any([
+          missed.future,
+          stale.then(
+            (a) => fail('The request skipped authorization: ${a.outcome}'),
+          ),
+        ]);
         final fresh = update(1);
         final request = await _until(() async => worker.checks.singleOrNull);
         final store = await PostgresStaticDataStore.open(settings);
@@ -878,6 +1051,24 @@ void main() {
           other = update(2);
           await _until(() async => worker.checks.length == 2 ? true : null);
         }
+        final finishProvisional = Completer<void>();
+        if (otherSlot == 'provisional') {
+          final reserved = Completer<void>();
+          final storeCall = poolCalls + 2;
+          addTearDown(() {
+            if (!finishProvisional.isCompleted) finishProvisional.complete();
+          });
+          beforeSession = (call) async {
+            if (call != storeCall) return;
+            reserved.complete();
+            await finishProvisional.future;
+          };
+          other = update(2);
+          await Future.any([
+            reserved.future,
+            other.then((a) => fail('No provisional slot: ${a.outcome}')),
+          ]);
+        }
         release.complete();
         final answer = await stale;
         expect(answer.outcome, api.AdminAnswerOutcome.ended);
@@ -885,7 +1076,11 @@ void main() {
           answer.operation?.outcome,
           api.SdeAdminOperationOutcome.upToDate,
         );
-        expect(worker.checks, hasLength(other == null ? 1 : 2));
+        expect(worker.checks, hasLength(otherSlot == 'another' ? 2 : 1));
+        if (otherSlot == 'provisional') {
+          finishProvisional.complete();
+          await _until(() async => worker.checks.length == 2 ? true : null);
+        }
         if (other != null) {
           worker.reply(
             BuildCheckFinished(
@@ -904,8 +1099,119 @@ void main() {
           );
         }
       },
+      timeout: const Timeout(Duration(minutes: 3)),
     );
   }
+
+  test(
+    'a second missed lookup still finds X after Y reserves the slot',
+    () async {
+      await start(admin: true);
+      final yCheck = Completer<RunBuildCheck>();
+      final xSettled = Completer<void>();
+      final ySettled = Completer<void>();
+      final worker = _ControlledWorker(
+        onCheck: (check) {
+          if (check.operationId == _id(2).toString()) yCheck.complete(check);
+        },
+      );
+      await runWorker(
+        controlled: worker,
+        settleLog: (_, message) {
+          if (message.contains(' ${_id(1)} settled ')) xSettled.complete();
+          if (message.contains(' ${_id(2)} settled ')) ySettled.complete();
+        },
+      );
+      final confirming = Completer<void>();
+      final commit = Completer<void>();
+      final secondMiss = Completer<void>();
+      final authorizeReplay = Completer<void>();
+      final reserved = Completer<void>();
+      final insertY = Completer<void>();
+      addTearDown(() {
+        for (final release in [commit, authorizeReplay, insertY]) {
+          if (!release.isCompleted) release.complete();
+        }
+      });
+      beforeCommit = (call) async {
+        if (call != 2) return;
+        confirming.complete();
+        await commit.future;
+      };
+      final x = update(1);
+      await Future.any([
+        confirming.future,
+        x.then(
+          (a) => fail('X did not reach insert confirmation: ${a.outcome}'),
+        ),
+      ]);
+
+      afterSession = (call) async {
+        if (call != 3) return;
+        beforeAuthorization = () async {
+          secondMiss.complete();
+          await authorizeReplay.future;
+        };
+      };
+      final replay = update(1);
+      await Future.any([
+        secondMiss.future,
+        replay.then(
+          (a) => fail('The replay did not reach its second miss: ${a.outcome}'),
+        ),
+      ]);
+      expect(await operation(1), isNull);
+      commit.complete();
+      final xDispatch = await worker.firstCheck.future;
+      worker.reply(BuildCheckStarted(requestId: xDispatch.requestId));
+      expect((await x).outcome, api.AdminAnswerOutcome.started);
+      worker.reply(
+        BuildCheckFinished(
+          requestId: xDispatch.requestId,
+          result: const BuildUpToDate(901),
+        ),
+      );
+      await xSettled.future;
+      expect((await operation(1))?.outcome, SdeAdminOperationOutcome.upToDate);
+
+      final nextStore = poolCalls + 2;
+      beforeSession = (call) async {
+        if (call != nextStore) return;
+        reserved.complete();
+        await insertY.future;
+      };
+      final y = update(2);
+      await Future.any([
+        reserved.future,
+        y.then(
+          (a) => fail('Y did not reach its provisional slot: ${a.outcome}'),
+        ),
+      ]);
+      authorizeReplay.complete();
+      final answer = await replay;
+      expect(answer.outcome, api.AdminAnswerOutcome.ended);
+      expect(answer.operation?.outcome, api.SdeAdminOperationOutcome.upToDate);
+      expect(await operation(2), isNull);
+      expect(worker.checks, hasLength(1));
+
+      insertY.complete();
+      final yDispatch = await Future.any([
+        yCheck.future,
+        y.then((a) => fail('Y was not dispatched: ${a.outcome}')),
+      ]);
+      worker.reply(BuildCheckStarted(requestId: yDispatch.requestId));
+      expect((await y).outcome, api.AdminAnswerOutcome.started);
+      worker.reply(
+        BuildCheckFinished(
+          requestId: yDispatch.requestId,
+          result: const BuildUpToDate(901),
+        ),
+      );
+      await ySettled.future;
+      expect((await operation(2))?.outcome, SdeAdminOperationOutcome.upToDate);
+    },
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
 
   for (final ackLost in [false, true]) {
     test(
@@ -1420,7 +1726,6 @@ void main() {
         (await update(2)).outcome,
         api.AdminAnswerOutcome.workerNotRunning,
       );
-      expect(poolCalls, 0);
       expect(worker.checks, isEmpty);
       expect(await operation(2), isNull);
       final setting = await client.staticDataAdmin.setAutoUpdate(
@@ -1437,7 +1742,7 @@ void main() {
   );
 
   test(
-    'missing admin scope takes precedence over closed startup admission',
+    'missing bearer takes precedence over closed startup admission',
     () async {
       await start();
       await runWorker(controlled: _ControlledWorker(), recover: false);
@@ -1471,6 +1776,9 @@ SdeSource _testCcp(ImportSourceSpec _, http.Client _, Directory scratch) {
 }
 
 final class _ControlledWorker implements WorkerProcess {
+  _ControlledWorker({this.onCheck});
+
+  final void Function(RunBuildCheck)? onCheck;
   final _replies = StreamController<Object?>();
   final _exited = Completer<String>();
   final _inbox = workerInboxCodec();
@@ -1492,6 +1800,7 @@ final class _ControlledWorker implements WorkerProcess {
       case final RunBuildCheck request:
         checks.add(request);
         if (!firstCheck.isCompleted) firstCheck.complete(request);
+        onCheck?.call(request);
       case final RunRollback request:
         rollbacks.add(request);
         if (!firstRollback.isCompleted) firstRollback.complete(request);

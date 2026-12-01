@@ -104,10 +104,36 @@ final class MemberStateReader {
     Transaction transaction,
     int accountId,
   ) async {
-    final policy = _policy;
-    if (policy == null) return MemberState.none;
+    final rank = boundRankFor('@account::bigint');
+    if (rank == null) return MemberState.none;
     final rows = await session.db.unsafeQuery(
-      '''
+      rank.sql,
+      parameters: QueryParameters.named({
+        ...rank.parameters,
+        'account': accountId,
+      }),
+      transaction: transaction,
+    );
+    return switch (rows.single.single) {
+      0 => MemberState.none,
+      1 => MemberState.guest,
+      2 => MemberState.member,
+      _ => throw StateError('Invalid member-state rank.'),
+    };
+  }
+
+  /// Supplies the authoritative state projection to the live capability gate.
+  ///
+  /// [accountSql] is a module-owned SQL expression, never request input.
+  /// The projection yields 0 for none, 1 for guest and 2 for member.
+  ({String sql, Map<String, Object?> parameters})? boundRankFor(
+    String accountSql,
+  ) {
+    final policy = _policy;
+    if (policy == null) return null;
+    return (
+      sql:
+          '''
       SELECT COALESCE(MAX(NULLIF(
         COALESCE(
           (@corporations::jsonb ->> a."corporationId"::text)::int,
@@ -123,16 +149,9 @@ final class MemberStateReader {
           OR COALESCE(jsonb_exists(@treeAlliances::jsonb, a."allianceId"::text), false)
           AS inside_tree
       ) AS tree
-      WHERE i."accountId" = @account::bigint AND NOT i.blocked
+      WHERE i."accountId" = $accountSql AND NOT i.blocked
       ''',
-      parameters: QueryParameters.named({...policy, 'account': accountId}),
-      transaction: transaction,
+      parameters: policy,
     );
-    return switch (rows.single.single) {
-      0 => MemberState.none,
-      1 => MemberState.guest,
-      2 => MemberState.member,
-      _ => throw StateError('Invalid member-state rank.'),
-    };
   }
 }

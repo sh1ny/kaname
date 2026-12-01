@@ -1169,9 +1169,6 @@ final class _History implements CallLogAccess {
   final String _bearer;
 
   @override
-  bool get admin => false;
-
-  @override
   Future<EsiCallLogPage> own(EsiCallLogCursor? after) {
     _log.requests.add((bearer: _bearer, after: after));
     final page = Completer<EsiCallLogPage>();

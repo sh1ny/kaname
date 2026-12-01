@@ -1,0 +1,13 @@
+### A member assignment owned by the access-control module.
+class: AccessGroupMemberRow
+table: access_group_member
+serverOnly: true
+fields:
+  groupId: int, relation(parent=access_group, onDelete=Restrict)
+  accountId: int, relation(parent=member_account, onDelete=Restrict)
+indexes:
+  access_group_member_unique:
+    fields: groupId, accountId
+    unique: true
+  access_group_member_account_idx:
+    fields: accountId, groupId

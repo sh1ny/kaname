@@ -1,3 +1,13 @@
+accessControl:
+  - summary:
+  - groups:
+  - assignments:
+  - create:
+  - edit:
+  - archive:
+  - setMember:
+  - setManager:
+  - setAdministrator:
 esiCallLog:
   - ownRows:
   - routeCounts:

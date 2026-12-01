@@ -2,6 +2,8 @@ import 'package:kaname_esi/kaname_esi.dart';
 import 'package:kaname_esi_scheduler/kaname_esi_scheduler.dart';
 import 'package:serverpod/serverpod.dart';
 
+import '../access_control/capability_gate.dart';
+import 'esi_call_log_capabilities.dart';
 import 'sso_sessions.dart';
 
 // Shared by appends and the admin release barrier. This is a different
@@ -10,18 +12,6 @@ const _releaseLock = 682997614;
 const _retention = Duration(days: 7);
 const _aggregateGrace = Duration(minutes: 1);
 const _aggregateRange = Duration(days: 5);
-
-/// Viewer resolved by trusted server code, never populated from RPC arguments.
-final class EsiCallLogViewer {
-  /// Binds a trusted account and its scope for a route aggregate read.
-  const EsiCallLogViewer({required this.member, this.admin = false});
-
-  /// Trusted member identity also recorded on that member's calls.
-  final int member;
-
-  /// Whether this viewer may request route-level aggregates.
-  final bool admin;
-}
 
 /// The account and exact session obtained from server authentication.
 typedef EsiCallLogActor = ({int account, int session});
@@ -371,41 +361,14 @@ final class EsiCallLogStore {
     );
   }
 
-  /// Returns route counts from one fixed window, to a trusted admin only.
-  ///
-  /// No subject or period filter is accepted. Unattributed private calls
-  /// cannot contribute even if a route passes the distinct-member threshold.
-  Future<List<EsiCallLogRouteCount>> routeCounts(
-    Session session,
-    EsiCallLogViewer? viewer,
-  ) async => (await routeCountsWithWindow(session, viewer)).rows;
-
-  /// Selects a seal and reads its rows from a matching database snapshot.
-  Future<({DateTime window, List<EsiCallLogRouteCount> rows})>
-  routeCountsWithWindow(Session session, EsiCallLogViewer? viewer) async {
-    _requireAdmin(viewer);
-    final end = await sealWindow(session);
-    final rows = await countsForSeal(session, viewer, end);
-    if (await currentSeal(session) != end) {
-      throw const EsiCallLogUnavailable._();
-    }
-    return (window: end, rows: rows);
-  }
-
-  static void _requireAdmin(EsiCallLogViewer? viewer) {
-    if (viewer == null || viewer.member <= 0 || !viewer.admin) {
-      throw const EsiCallLogDenied._();
-    }
-  }
-
   /// Computes the selected window only if that seal is present in the same
   /// database snapshot as its inputs. The caller fences response admission.
   Future<List<EsiCallLogRouteCount>> countsForSeal(
     Session session,
-    EsiCallLogViewer? viewer,
+    CapabilityAdmission permit,
     DateTime end,
   ) async {
-    _requireAdmin(viewer);
+    permit.require(esiRouteTotalsCapability);
     final start = end.subtract(_aggregateRange);
     try {
       final rows = await session.db.transaction(

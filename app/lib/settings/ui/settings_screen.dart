@@ -1,6 +1,7 @@
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../access_control/ui/access_settings_section.dart';
 import '../../esi_sso/ui/call_log_panel.dart';
 import '../../esi_sso/ui/esi_account_section.dart';
 import '../../l10n/generated/app_localizations.dart';
@@ -57,6 +58,7 @@ class SettingsScreen extends StatelessWidget {
                   const StaticDataSection(),
                   const SizedBox(height: EmberSpace.xl),
                   const EsiAccountSection(),
+                  const AccessSettingsSection(),
                   const SizedBox(height: EmberSpace.xl),
                   const CallLogPanel(),
                   const AboutSection(),

@@ -37,6 +37,7 @@ import 'package:test/test.dart';
 import '../support/announcer_support.dart';
 import '../support/migrated_database.dart';
 import '../support/sde_bundle_support.dart';
+import '../support/static_data_test_auth.dart';
 import '../support/worker_harness.dart';
 import '../test_tools/serverpod_test_tools.dart';
 
@@ -342,7 +343,10 @@ void main() {
       final answer = await admission.request(
         id,
         kind: SdeAdminOperationKind.updateNow,
-        authorize: (_) async => true,
+        caller: (await staticDataTestAuthentication(
+          session,
+          staticDataTestBearer,
+        ))!,
       );
       expect(answer.outcome, AdminAnswerOutcome.started);
       await _eventually(

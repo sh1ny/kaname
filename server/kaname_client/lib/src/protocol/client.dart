@@ -13,6 +13,16 @@
 import 'dart:async' as _ida;
 
 import 'package:http/http.dart' as _i85jenna;
+import 'package:kaname_client/src/protocol/access_control/access_assignment_kind.dart'
+    as _ix7kziht;
+import 'package:kaname_client/src/protocol/access_control/access_assignment_page.dart'
+    as _ih844u6g;
+import 'package:kaname_client/src/protocol/access_control/access_group_page.dart'
+    as _iriy5mwa;
+import 'package:kaname_client/src/protocol/access_control/access_mutation.dart'
+    as _iyz0vyup;
+import 'package:kaname_client/src/protocol/access_control/access_summary.dart'
+    as _i5kkr105;
 import 'package:kaname_client/src/protocol/esi/esi_call_log_cursor.dart'
     as _isbxvgd1;
 import 'package:kaname_client/src/protocol/esi/esi_call_log_page.dart'
@@ -39,6 +49,103 @@ import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
 import 'protocol.dart' as _il2as5qe;
 
+/// Same-origin HTTP access RPCs. [AccessGroupStore] checks every admission.
+/// {@category Endpoint}
+class EndpointAccessControl extends _isc.EndpointRef {
+  EndpointAccessControl(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'accessControl';
+
+  /// Reads the exact viewer's live access without extending their session.
+  _ida.Future<_i5kkr105.AccessSummary> summary() =>
+      caller.callServerEndpoint<_i5kkr105.AccessSummary>(
+        'accessControl',
+        'summary',
+        {},
+      );
+
+  /// Reads one page of groups the current account may manage.
+  _ida.Future<_iriy5mwa.AccessGroupPage> groups(String? after) =>
+      caller.callServerEndpoint<_iriy5mwa.AccessGroupPage>(
+        'accessControl',
+        'groups',
+        {'after': after},
+      );
+
+  /// Reads one page of exact account IDs assigned to [groupId] in [kind].
+  _ida.Future<_ih844u6g.AccessAssignmentPage> assignments(
+    String groupId,
+    _ix7kziht.AccessAssignmentKind kind,
+    String? after,
+  ) => caller.callServerEndpoint<_ih844u6g.AccessAssignmentPage>(
+    'accessControl',
+    'assignments',
+    {'groupId': groupId, 'kind': kind, 'after': after},
+  );
+
+  /// Creates an ordinary group with its initial grants in one commit.
+  _ida.Future<_iyz0vyup.AccessMutation> create(
+    String label,
+    List<String> grants,
+  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
+    'accessControl',
+    'create',
+    {'label': label, 'grants': grants},
+  );
+
+  /// Replaces the label and ordinary grants of an active manual group.
+  _ida.Future<_iyz0vyup.AccessMutation> edit(
+    String groupId,
+    String label,
+    List<String> grants,
+  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
+    'accessControl',
+    'edit',
+    {'groupId': groupId, 'label': label, 'grants': grants},
+  );
+
+  /// Archives a manual group and removes all its grants and assignments.
+  _ida.Future<_iyz0vyup.AccessMutation> archive(String groupId) =>
+      caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
+        'accessControl',
+        'archive',
+        {'groupId': groupId},
+      );
+
+  /// Changes only the requested ordinary member assignment.
+  _ida.Future<_iyz0vyup.AccessMutation> setMember(
+    String groupId,
+    String accountId,
+    bool assigned,
+  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
+    'accessControl',
+    'setMember',
+    {'groupId': groupId, 'accountId': accountId, 'assigned': assigned},
+  );
+
+  /// Changes the delegation for this ordinary group, not its member grants.
+  _ida.Future<_iyz0vyup.AccessMutation> setManager(
+    String groupId,
+    String accountId,
+    bool assigned,
+  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
+    'accessControl',
+    'setManager',
+    {'groupId': groupId, 'accountId': accountId, 'assigned': assigned},
+  );
+
+  /// Changes a protected assignment without removing the last active admin.
+  _ida.Future<_iyz0vyup.AccessMutation> setAdministrator(
+    String accountId,
+    bool assigned,
+  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
+    'accessControl',
+    'setAdministrator',
+    {'accountId': accountId, 'assigned': assigned},
+  );
+}
+
 /// Viewer-only receipts and fixed-window totals. Callers cannot choose a viewer.
 /// {@category Endpoint}
 class EndpointEsiCallLog extends _isc.EndpointRef {
@@ -56,7 +163,7 @@ class EndpointEsiCallLog extends _isc.EndpointRef {
     {'after': after},
   );
 
-  /// Returns released totals only to an authenticated admin.
+  /// Returns released totals only with the live route-totals capability.
   _ida.Future<_inqxx39c.EsiRouteCountPage> routeCounts() =>
       caller.callServerEndpoint<_inqxx39c.EsiRouteCountPage>(
         'esiCallLog',
@@ -129,7 +236,7 @@ class EndpointHealth extends _isc.EndpointRef {
       caller.callServerEndpoint<_ipujyub9.HealthReport>('health', 'check', {});
 }
 
-/// Static-data mutations require live Kaname admin scope (ADR 0018).
+/// Static-data mutations require live account authority (ADR 0022).
 ///
 /// C11: check the operation id before taking the slot and before dispatch.
 /// C21: settlement owns an admin job from before its admission insert until
@@ -266,6 +373,7 @@ class Client extends _isc.ServerpodClientShared {
              disconnectStreamsOnLostInternetConnection,
          httpClientOverride: httpClientOverride,
        ) {
+    accessControl = EndpointAccessControl(this);
     esiCallLog = EndpointEsiCallLog(this);
     memberAccount = EndpointMemberAccount(this);
     memberRoster = EndpointMemberRoster(this);
@@ -273,6 +381,8 @@ class Client extends _isc.ServerpodClientShared {
     staticDataAdmin = EndpointStaticDataAdmin(this);
     staticData = EndpointStaticData(this);
   }
+
+  late final EndpointAccessControl accessControl;
 
   late final EndpointEsiCallLog esiCallLog;
 
@@ -288,6 +398,7 @@ class Client extends _isc.ServerpodClientShared {
 
   @override
   Map<String, _isc.EndpointRef> get endpointRefLookup => {
+    'accessControl': accessControl,
     'esiCallLog': esiCallLog,
     'memberAccount': memberAccount,
     'memberRoster': memberRoster,

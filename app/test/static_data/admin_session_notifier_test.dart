@@ -117,7 +117,7 @@ final class _Fixture {
         adminSessionElapsedProvider.overrideWithValue(
           () => clock.now().difference(DateTime.utc(2026)),
         ),
-        staticDataAdminBearerProvider.overrideWith(
+        staticDataAdminAuthorityProvider.overrideWith(
           (ref) => ref.watch(testBearerProvider),
         ),
         adminRequestIdProvider.overrideWithValue(() => 'operation-${++next}'),

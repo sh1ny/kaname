@@ -1,6 +1,8 @@
 import 'package:serverpod/serverpod.dart';
 
+import '../access_control/capability_gate.dart';
 import '../generated/protocol.dart';
+import 'static_data_capabilities.dart';
 
 /// The transaction-level advisory lock serializing setting writes (D3).
 const staticDataSettingLockKey = 0x4B414E414D47;
@@ -46,17 +48,24 @@ final class SettingNotConfirmed extends AutoUpdateSettingResult {
   const SettingNotConfirmed();
 }
 
+/// The live signing session did not grant static-data administration.
+final class SettingDenied extends AutoUpdateSettingResult {
+  /// Confirms no mutation or private replay was admitted.
+  const SettingDenied();
+}
+
 /// Serializes revision-fenced writes and their replay checks (D3, C31).
 final class AutoUpdateSettingWriter {
   /// Creates a writer without owning a session.
   const AutoUpdateSettingWriter();
 
-  /// Writes [value] if [expectedRevision] is current, or settles a replay.
+  /// Checks the live [caller] after acquiring the setting writer lock.
   ///
-  /// The caller supplies a dedicated session and validates [writeId]. Errors
-  /// after insert dispatch are unconfirmed, including commit errors (D3).
+  /// The caller validates [writeId]. Failed writes after insert dispatch are
+  /// unconfirmed, including commit failures (D3, ADR 0022).
   Future<AutoUpdateSettingResult> write(
     Session session, {
+    required AuthenticationInfo caller,
     required bool value,
     required SettingRevision expectedRevision,
     required String writeId,
@@ -64,61 +73,92 @@ final class AutoUpdateSettingWriter {
     var insertDispatched = false;
     try {
       final id = UuidValue.fromString(writeId);
+      final gate = CapabilityGate.forPod(session.serverpod);
+      if (gate == null) return const SettingNotSaved();
       return await session.db.transaction((transaction) async {
         await session.db.unsafeQuery(
           'SELECT pg_advisory_xact_lock($staticDataSettingLockKey)',
           transaction: transaction,
         );
-        final replay = await SdeSettingWrite.db.findFirstRow(
+        final access = await gate.authorize(
           session,
-          where: (t) => t.writeId.equals(id),
+          caller,
+          staticDataAdminCapability,
           transaction: transaction,
+          run: (permit) => _protectedSettingWrite(
+            session,
+            transaction,
+            permit,
+            id,
+            value,
+            expectedRevision,
+            () => insertDispatched = true,
+          ),
         );
-        final current = await SdeSettingWrite.db.findFirstRow(
-          session,
-          orderBy: (t) => t.id.desc(),
-          transaction: transaction,
-        );
-        final currentValue = current?.autoUpdate ?? true;
-        final SettingRevision currentRevision = current == null
-            ? NoWrites()
-            : WriteRevision(id: current.id!);
-        if (replay != null) {
-          return SettingConfirmed(currentValue, currentRevision);
-        }
-        final matches = switch ((expectedRevision, currentRevision)) {
-          (NoWrites(), NoWrites()) => true,
-          (
-            WriteRevision(id: final expected),
-            WriteRevision(id: final actual),
-          ) =>
-            expected == actual,
-          _ => false,
+        return switch (access) {
+          CapabilityAllowed(:final value) => value,
+          CapabilityDenied() => const SettingDenied(),
+          CapabilityUnavailable() => const SettingNotSaved(),
         };
-        if (!matches) return SettingChanged(currentValue, currentRevision);
-
-        final row = SdeSettingWrite(
-          writeId: id,
-          autoUpdate: value,
-          createdAt: DateTime.now().toUtc(),
-        );
-        insertDispatched = true;
-        final inserted = await SdeSettingWrite.db.insertRow(
-          session,
-          row,
-          transaction: transaction,
-        );
-        await session.db.unsafeExecute(
-          'DELETE FROM sde_setting_write WHERE id NOT IN '
-          '(SELECT id FROM sde_setting_write ORDER BY id DESC LIMIT 100)',
-          transaction: transaction,
-        );
-        return SettingConfirmed(value, WriteRevision(id: inserted.id!));
       });
     } catch (_) {
       return insertDispatched
           ? const SettingNotConfirmed()
           : const SettingNotSaved();
     }
+  }
+
+  Future<AutoUpdateSettingResult> _protectedSettingWrite(
+    Session session,
+    Transaction transaction,
+    CapabilityAdmission permit,
+    UuidValue id,
+    bool value,
+    SettingRevision expectedRevision,
+    void Function() onInsert,
+  ) async {
+    permit.require(staticDataAdminCapability);
+    final replay = await SdeSettingWrite.db.findFirstRow(
+      session,
+      where: (t) => t.writeId.equals(id),
+      transaction: transaction,
+    );
+    final current = await SdeSettingWrite.db.findFirstRow(
+      session,
+      orderBy: (t) => t.id.desc(),
+      transaction: transaction,
+    );
+    final currentValue = current?.autoUpdate ?? true;
+    final SettingRevision currentRevision = current == null
+        ? NoWrites()
+        : WriteRevision(id: current.id!);
+    if (replay != null) {
+      return SettingConfirmed(currentValue, currentRevision);
+    }
+    final matches = switch ((expectedRevision, currentRevision)) {
+      (NoWrites(), NoWrites()) => true,
+      (WriteRevision(id: final expected), WriteRevision(id: final actual)) =>
+        expected == actual,
+      _ => false,
+    };
+    if (!matches) return SettingChanged(currentValue, currentRevision);
+
+    final row = SdeSettingWrite(
+      writeId: id,
+      autoUpdate: value,
+      createdAt: DateTime.now().toUtc(),
+    );
+    onInsert();
+    final inserted = await SdeSettingWrite.db.insertRow(
+      session,
+      row,
+      transaction: transaction,
+    );
+    await session.db.unsafeExecute(
+      'DELETE FROM sde_setting_write WHERE id NOT IN '
+      '(SELECT id FROM sde_setting_write ORDER BY id DESC LIMIT 100)',
+      transaction: transaction,
+    );
+    return SettingConfirmed(value, WriteRevision(id: inserted.id!));
   }
 }

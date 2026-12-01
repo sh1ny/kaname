@@ -67,7 +67,9 @@ final class ServerSso {
     }
     final now = DateTime.now;
     final sessions = SsoSessions(
-      adminCharacters: _admins(env['KANAME_ESI_SSO_ADMIN_CHARACTERS']),
+      bootstrapCharacters: _bootstrapCharacters(
+        env['KANAME_ESI_SSO_ADMIN_CHARACTERS'],
+      ),
       afterFirstIdentity: afterFirstIdentity,
     );
     final registration = CcpConfidential(id, redirect, secret);
@@ -145,7 +147,7 @@ final class ServerSso {
     return sessions.authenticate(session, bearer);
   }
 
-  static Set<int> _admins(String? setting) {
+  static Set<int> _bootstrapCharacters(String? setting) {
     if (setting == null || setting.isEmpty || setting.length > 4096) {
       return const {};
     }

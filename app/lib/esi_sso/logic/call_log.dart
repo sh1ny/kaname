@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kaname_client/kaname_client.dart';
 
+import '../../access_control/logic/connected_access.dart';
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
 import '../data/call_log_client.dart';
@@ -13,7 +14,7 @@ final callLogAccessProvider = Provider<CallLogAccess?>((ref) {
   if (session == null || server is! ConfiguredServer) return null;
   final token = session.bearerFor(server.uri);
   if (token == null) return null;
-  final client = ClientCallLog(server.uri, token, admin: session.pilot.admin);
+  final client = ClientCallLog(server.uri, token);
   ref.onDispose(client.close);
   return client;
 });
@@ -74,6 +75,8 @@ final callLogProvider = NotifierProvider<CallLogNotifier, CallLogState>(
 final class CallLogNotifier extends Notifier<CallLogState> {
   CallLogAccess? _source;
   int _epoch = 0;
+  CallLogOwn? _lastOwn;
+  AccessReady? _totalsAccess;
 
   @override
   CallLogState build() {
@@ -81,6 +84,14 @@ final class CallLogNotifier extends Notifier<CallLogState> {
     ref.watch(membershipEpochProvider);
     final suspended = ref.watch(membershipReadSuspendedProvider);
     final source = ref.watch(callLogAccessProvider);
+    _lastOwn = null;
+    _totalsAccess = null;
+    ref.listen(connectedAccessProvider, (_, next) {
+      if (_totalsAccess == null || identical(_totalsAccess, next)) return;
+      _totalsAccess = null;
+      _epoch++;
+      state = _lastOwn ?? const CallLogIdle();
+    });
     _source = suspended ? null : source;
     return _source == null ? const CallLogHidden() : const CallLogIdle();
   }
@@ -96,6 +107,7 @@ final class CallLogNotifier extends Notifier<CallLogState> {
     }
     final after = older && before is CallLogOwn ? before.page.next : null;
     if (older && after == null) return;
+    _totalsAccess = null;
     await _load(source, () async {
       final answer = await source.own(after);
       return answer.status == 'ok'
@@ -107,14 +119,20 @@ final class CallLogNotifier extends Notifier<CallLogState> {
   /// Requests the fixed-window admin comparison without caller filters.
   Future<void> totals() async {
     final source = _source;
+    final access = ref.read(connectedAccessProvider);
     if (source == null ||
-        !source.admin ||
+        access is! AccessReady ||
+        !access.allows(esiRouteTotalsPermission) ||
         state is CallLogLoading ||
         ref.read(membershipReadSuspendedProvider)) {
       return;
     }
+    _totalsAccess = access;
     await _load(source, () async {
       final answer = await source.totals();
+      if (answer.status == 'denied' && ref.mounted) {
+        ref.read(connectedAccessProvider.notifier).refuse(access);
+      }
       return answer.status == 'ok'
           ? CallLogTotals(answer)
           : CallLogFailed(busy: answer.status == 'busy');
@@ -141,6 +159,11 @@ final class CallLogNotifier extends Notifier<CallLogState> {
         !identical(ref.read(callLogAccessProvider), source)) {
       return;
     }
+    if (_totalsAccess case final access?
+        when !identical(access, ref.read(connectedAccessProvider))) {
+      return;
+    }
+    if (result case final CallLogOwn own) _lastOwn = own;
     state = result;
   }
 }

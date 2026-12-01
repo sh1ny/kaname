@@ -1,6 +1,6 @@
 # 0018. Scoped static-data administration
 
-- Status: accepted (2026-11-25)
+- Status: superseded by [ADR 0022](0022-account-capabilities.md).
 - Date: 2026-11-25
 - Supersedes: [ADR 0015](0015-interim-install-admin-key.md).
 - Chosen by: user for the cutover; agent for the session mechanism (`esi-sso` S4 and D2).

@@ -1,7 +1,8 @@
 import 'package:kaname_client/kaname_client.dart' as api;
 import 'package:kaname_server/src/esi/sso_sessions.dart';
-import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:serverpod/serverpod.dart';
+
+import 'test_access.dart';
 
 const staticDataTestBearer = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const _character = 700000;
@@ -14,40 +15,12 @@ Future<AuthenticationInfo?> staticDataTestAuthentication(
   if (bearer != staticDataTestBearer) return null;
   final pod = session.serverpod;
   return _fixtures[pod] ??= pod.withSession((owner) async {
-    await owner.db.transaction((tx) async {
-      final identity = await SsoIdentityRow.db.insertRow(
-        owner,
-        SsoIdentityRow(
-          characterId: _character,
-          owner: 'fixture',
-          characterName: 'Admin',
-          blocked: false,
-        ),
-        transaction: tx,
-      );
-      final account = await MemberAccountRow.db.insertRow(
-        owner,
-        MemberAccountRow(mainIdentityId: identity.id!),
-        transaction: tx,
-      );
-      await SsoIdentityRow.db.updateRow(
-        owner,
-        identity.copyWith(accountId: account.id),
-        transaction: tx,
-      );
-      await SsoSessionRow.db.insertRow(
-        owner,
-        SsoSessionRow(
-          digest: ssoDigest(staticDataTestBearer),
-          accountId: account.id!,
-          identityId: identity.id!,
-          expiresAt: DateTime.utc(2100),
-        ),
-        transaction: tx,
-      );
-    });
-    final sessions = SsoSessions(adminCharacters: {_character});
-    sessions.bind(pod);
+    await addTestSigner(
+      owner,
+      character: _character,
+      digest: ssoDigest(bearer),
+    );
+    final sessions = SsoSessions.forPod(pod)!;
     return sessions.authenticate(owner, bearer);
   }, enableLogging: false);
 }

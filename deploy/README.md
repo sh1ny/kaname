@@ -45,10 +45,11 @@ names the variable when one is missing or empty. The file is ignored by git;
 only `deploy/.env.example`, with placeholders, is committed.
 
 Remove `KANAME_ADMIN_KEY` from old installs. The server ignores the former key
-and has no key-check endpoint. To enable static-data actions, configure EVE
-sign-in and add verified character IDs to `KANAME_ESI_SSO_ADMIN_CHARACTERS`.
-Update the server and app together. Public status and job reads still work
-without signing in (ADR 0018).
+and has no key-check endpoint. Configure EVE sign-in and grant
+`static-data.admin` through a group or a member-state rule. See
+[Confidential EVE sign-in](#confidential-eve-sign-in) for first-administrator
+setup. Update the server and app together. Public status and job reads still
+work without signing in (ADR 0018).
 
 ### Organisation tree
 
@@ -92,6 +93,17 @@ unblocked characters. It also shows each character's stored corporation and
 alliance IDs and observation time. A failed ESI lookup keeps the last valid
 observation. Refresh the roster to read the latest saved result. These rules
 do not control sign-in or ESI authorization.
+
+### Permissions from member state
+
+Set `KANAME_STATE_CAPABILITY_GRANTS` in `deploy/.env` and recreate the server
+container to apply it. For example, `member:static-data.admin` lets members
+update or roll back static data and change auto-update. A comma-separated
+list can grant permissions to `member` and `guest` separately. Empty or unset
+grants nothing. `none` is not a valid state grant. A duplicate, unknown or
+reserved permission, a malformed entry, or a value over 16 KiB prevents
+startup and names the setting. Use the protected Administrators group for
+access administration and ESI route totals instead.
 
 ### ESI vault backups
 
@@ -138,22 +150,74 @@ loopback stack can opt into exactly `http://localhost/auth/esi/callback`
 with `KANAME_ESI_SSO_ALLOW_LOCAL_HTTP=true`.
 
 `KANAME_ESI_SSO_ADMIN_CHARACTERS` is a comma-separated list of positive CCP
-character IDs. Missing or invalid input grants no admin scope. The server
-checks the current Kaname session and verified owner before granting that
-scope. ESI permissions come from `KANAME_ESI_SCOPE_POLICY`; a missing or
-invalid policy permits identity sign-in but does not grant a skills scope.
+character IDs. Missing or invalid input leaves first-administrator setup
+disabled. On a fresh or upgraded install, sign in once through a listed
+character to establish the protected **Administrators** group. The first
+eligible ordinary sign-in creates the group and its first membership together.
+Later changes to the list do not change who is an administrator. A character
+known to have transferred cannot claim first-administrator access.
+
+Use **Settings → Access → Manage access groups → Administrators** to appoint
+a second active account.
+Keep a second administrator: removing the last active administrator is
+refused, but a verified CCP transfer can still leave the installation with
+no administrator who can sign in. The server does not re-open first-time
+setup, and assignments never follow a character through transfer.
+
+ESI permissions come from `KANAME_ESI_SCOPE_POLICY`; a missing or invalid
+policy permits identity sign-in but does not grant a skills scope.
 
 The browser callback and completion replies use `no-store` and `no-referrer`.
 Do not log callbacks, their query strings, or authentication request bodies
 and headers at any reverse proxy.
-Skip access logs for the member roster and account RPCs, including requests
-to `/api/memberRoster`, `/api/memberAccount`, and their method paths. The
-shipped Caddy config skips both forms.
+Skip access logs for access control, member roster and account RPCs. The
+shipped Caddy config covers `/api/accessControl`, `/api/memberRoster` and
+`/api/memberAccount`, including their method paths.
 The browser must keep Kaname's short-lived attempt cookie. Other cookies on
 the same host do not affect the sign-in check.
 
 Kaname uses Postgres UTC for session deadlines. Once Postgres commits the
 removal of an expired session, a backward clock step cannot restore it.
+
+### M3 live check
+
+Use the local stack and test accounts. Set `KANAME_ESI_SSO_CLIENT_ID`,
+`KANAME_ESI_SSO_CLIENT_SECRET`, `KANAME_ESI_VAULT_KEY`,
+`KANAME_ESI_SSO_REDIRECT_URI=http://localhost/auth/esi/callback` and
+`KANAME_ESI_SSO_ALLOW_LOCAL_HTTP=true` in `deploy/.env`. Use the same callback
+in the EVE application registration.
+
+1. Set `KANAME_ORG_TREE` to the main character's corporation or alliance,
+   set `KANAME_MEMBER_STATE_RULES=tree=member`, and leave
+   `KANAME_STATE_CAPABILITY_GRANTS` empty. Use an install that has not claimed
+   its first administrator, or start with an existing administrator account.
+   For a first claim, set `KANAME_ESI_SSO_ADMIN_CHARACTERS` to the main's CCP
+   character ID. Run `mise run stack:up` and open `http://localhost/`.
+2. Sign in as the main in **Settings → EVE account** and link an alt using
+   **Link character**. After the server observes affiliation, select
+   **Refresh characters** in **Linked characters**. Check that the roster
+   marks the main and lists the alt, that the main's saved affiliation is
+   inside the tree, and that the account state is **Member**.
+   Copy the account ID, then sign in as the alt in another browser
+   profile. Confirm the same account ID, roster and account state.
+3. Use a separate profile to sign in as a different in-tree account. Copy
+   its account ID. Confirm it has **No access permissions** and no
+   **Auto-update** switch under **Static data**. In the administrator's
+   Settings, choose **Access → Manage access groups → Create group**.
+   Give the group **Manage static data**, save it, open it and add the
+   target account ID under **Members**.
+4. In the target profile, stay signed in and choose **Refresh access**.
+   Confirm **Manage static data** and the **Auto-update** switch appear.
+   Toggle **Auto-update**, wait for the confirmed value, then restore the
+   original value. In the administrator profile, remove that account from
+   the group. In the target profile, refresh access again and check that
+   the switch and permission are gone. Public static-data status is still
+   visible.
+5. In another profile, sign in with an unlinked character outside the tree.
+   After an affiliation observation, select **Refresh characters** and
+   **Refresh access**. Verify there is no member state, no access permission, no
+   group-management action, no static-data controls and no ESI route
+   totals. **My calls** is still available.
 
 ### Upgrading M2 sign-ins to member accounts
 

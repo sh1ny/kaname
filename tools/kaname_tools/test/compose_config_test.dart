@@ -21,6 +21,7 @@ const _secrets = {
 const _optionalServer = {
   'KANAME_ORG_TREE': '',
   'KANAME_MEMBER_STATE_RULES': '',
+  'KANAME_STATE_CAPABILITY_GRANTS': '',
   'KANAME_ESI_SSO_CLIENT_ID': '',
   'KANAME_ESI_SSO_CLIENT_SECRET': '',
   'KANAME_ESI_SSO_REDIRECT_URI': '',

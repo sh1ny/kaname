@@ -9,6 +9,7 @@ fields:
   settingRevision: SettingRevision
   autoUpdate: bool
   busy: bool
+  ### Legacy wire name for whether connected EVE sign-in is enabled.
   adminConfigured: bool
   workerStuck: bool
   settlementStuck: bool

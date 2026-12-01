@@ -81,7 +81,7 @@ final class ReadOnlyAdmin extends AdminSessionState {
   const ReadOnlyAdmin(super.view);
 }
 
-/// This server has verified live admin scope for the current viewer.
+/// The current session has confirmed permission to manage static data.
 final class Admin extends AdminSessionState {
   /// Creates the accepted state for [view].
   const Admin(super.view);

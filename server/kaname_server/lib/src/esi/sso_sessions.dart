@@ -6,16 +6,16 @@ import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:serverpod/serverpod.dart';
 
+import '../access_control/access_bootstrap.dart';
 import '../generated/protocol.dart';
 import 'esi_call_log_store.dart';
 import 'server_esi_vault.dart';
 
-/// Live account and signing character. ESI and admin authority follow the signer.
+/// Live account and exact signing character. ESI authority follows the signer.
 typedef SsoViewer = ({
   int accountId,
   bool? accountExcluded,
   SsoIdentityRow identity,
-  bool admin,
   int sessionId,
 });
 
@@ -69,7 +69,7 @@ final class SsoCharacterGate {
 
 /// Session and identity storage. Only a bearer digest reaches Postgres.
 final class SsoSessions {
-  /// [adminCharacters] contains only operator-approved CCP character IDs.
+  /// [bootstrapCharacters] lists CCP signers eligible for the first admin claim.
   /// Without a test clock, live reads check expiry against the database clock.
   /// [afterCharacterLock] and [callLog] let integration tests advance proof
   /// time at the character or release lock without waiting for a deadline.
@@ -78,15 +78,16 @@ final class SsoSessions {
   /// auth session's disabled logging.
   SsoSessions({
     this._now,
-    Set<int> adminCharacters = const {},
+    Set<int> bootstrapCharacters = const {},
     EsiCallLogStore? callLog,
     this._afterCharacterLock,
     this._afterFirstIdentity,
     this._reportFirstIdentity,
-  }) : _admins = Set.unmodifiable(adminCharacters),
+  }) : _bootstrapCharacters = Set.unmodifiable(bootstrapCharacters),
        _callLog = callLog ?? _defaultCallLog;
 
   static final _bound = Expando<SsoSessions>();
+  static final _unavailableAuthentication = Expando<bool>();
   static final _defaultCallLog = EsiCallLogStore();
   final EsiCallLogStore _callLog;
   final Future<void> Function(int character)? _afterCharacterLock;
@@ -120,38 +121,34 @@ final class SsoSessions {
   /// Returns the session authority installed for [pod], if sign-in is enabled.
   static SsoSessions? forPod(Serverpod pod) => _bound[pod];
 
-  /// Rechecks the original admin bearer in the caller's admitted DB work.
-  static Future<bool> liveAdmin(
-    Session session,
-    AuthenticationInfo? auth,
-  ) async {
-    if (auth == null || !auth.scopes.contains(Scope.admin)) return false;
-    final authority = forPod(session.serverpod);
-    final account = int.tryParse(auth.userIdentifier, radix: 10);
-    final id = int.tryParse(auth.authId, radix: 10);
-    if (authority == null || account == null || id == null) return false;
-    return (await authority.viewerById(session, id, account))?.admin == true;
-  }
-
   /// The main-isolate gate protects grants, holders and ESI dispatch.
   final gate = SsoCharacterGate();
 
   final DateTime Function()? _now;
-  final Set<int> _admins;
+  final Set<int> _bootstrapCharacters;
 
   DateTime _wallNow() => _now?.call().toUtc() ?? DateTime.now().toUtc();
 
   static const _databaseUtc =
       "COALESCE(@clock::timestamp, clock_timestamp() AT TIME ZONE 'UTC')";
+  static const _liveSignerSource = '''
+    FROM esi_session AS s JOIN esi_identity AS i ON i.id = s."identityId"
+    WHERE NOT i.blocked AND i."accountId" = s."accountId"
+    ''';
+  static const _expired = 's."expiresAt" <= $_databaseUtc';
+  static const _exactSession =
+      's.id = @id::bigint AND s."accountId" = @account::bigint';
 
-  /// Whether this install can grant admin scope to a verified character.
-  bool get adminConfigured => _admins.isNotEmpty;
   static final _bearerShape = RegExp(r'^[A-Za-z0-9_-]{43}$');
 
   /// Applies the same Postgres statement budget before and after roster auth.
   static const rosterStatementBudget = "SET LOCAL statement_timeout = '10s'";
 
-  /// Authenticates a Serverpod bearer and derives scope from the live identity.
+  /// Whether this HTTP call's bearer lookup failed instead of denying access.
+  static bool authenticationUnavailable(Session session) =>
+      _unavailableAuthentication[session] ?? false;
+
+  /// Authenticates a bearer to the exact account and session, with no grants.
   Future<AuthenticationInfo?> authenticate(
     Session session,
     String bearer,
@@ -160,10 +157,13 @@ final class SsoSessions {
     final digest = ssoDigest(bearer);
     try {
       final current = switch (session) {
-        MethodCallSession(endpoint: 'memberRoster') =>
+        MethodCallSession(:final endpoint)
+            when endpoint == 'memberRoster' || endpoint == 'accessControl' =>
           await session.db.transaction((tx) async {
             await session.db.unsafeExecute(
-              rosterStatementBudget,
+              endpoint == 'accessControl'
+                  ? "SET LOCAL statement_timeout = '5s'"
+                  : rosterStatementBudget,
               transaction: tx,
             );
             return _live(session, digest: digest, transaction: tx);
@@ -171,10 +171,17 @@ final class SsoSessions {
         _ => await _live(session, digest: digest),
       };
       if (current == null) return null;
-      return AuthenticationInfo(current.accountId.toString(), {
-        if (current.admin) Scope.admin,
-      }, authId: current.sessionId.toString());
+      return AuthenticationInfo(
+        current.accountId.toString(),
+        {},
+        authId: current.sessionId.toString(),
+      );
     } on Exception {
+      if (session case MethodCallSession(
+        endpoint: 'accessControl' || 'staticDataAdmin' || 'esiCallLog',
+      )) {
+        _unavailableAuthentication[session] = true;
+      }
       return null;
     }
   }
@@ -230,6 +237,46 @@ final class SsoSessions {
     transaction: transaction,
   );
 
+  /// Evaluates a module-owned projection for the exact live signing session.
+  ///
+  /// [projection] can use `live.account` inside the same SQL statement; only
+  /// [parameters] carry external values. The caller must commit before
+  /// reporting a denial based on expiry. Lookup failures propagate.
+  Future<T?> readExactProjection<T>(
+    Session session, {
+    required int sessionId,
+    required int accountId,
+    required String projection,
+    required Map<String, Object?> parameters,
+    required Transaction transaction,
+    required T Function(Object?) decode,
+  }) async {
+    final rows = await session.db.unsafeQuery(
+      '''
+      WITH live AS MATERIALIZED (
+        SELECT s.id, s."accountId" AS account, $_expired AS expired
+        $_liveSignerSource AND $_exactSession
+      )
+      SELECT id, expired, CASE WHEN NOT expired THEN ($projection) END
+      FROM live
+      ''',
+      parameters: QueryParameters.named({
+        ...parameters,
+        'id': sessionId,
+        'account': accountId,
+        'clock': _now?.call().toUtc(),
+      }),
+      transaction: transaction,
+    );
+    if (rows.isEmpty) return null;
+    final row = rows.single;
+    if (row[1] == true) {
+      await _deleteExpired(session, sessionId, transaction);
+      return null;
+    }
+    return decode(row[2]);
+  }
+
   Future<SsoViewer?> _live(
     Session session, {
     String? digest,
@@ -242,13 +289,10 @@ final class SsoSessions {
     final rows = await session.db.unsafeQuery(
       '''
       SELECT s.id, s."accountId", i.id, i."characterId", i.owner,
-             i."characterName", i."wasDetached", s."expiresAt" <= $_databaseUtc,
+             i."characterName", i."wasDetached", $_expired,
              i."ownershipGeneration"
              ${includeExclusion ? ', EXISTS (SELECT 1 FROM esi_call_log_exclusion e WHERE e.id = s."accountId")' : ''}
-      FROM esi_session AS s JOIN esi_identity AS i ON i.id = s."identityId"
-      WHERE ${digest != null ? 's.digest = @digest' : 's.id = @id AND s."accountId" = @account'}
-        AND NOT i.blocked
-        AND i."accountId" = s."accountId"
+      $_liveSignerSource AND ${digest != null ? 's.digest = @digest' : _exactSession}
         ${browserAttempt == null ? '' : '''
         AND (i."transferRuntime" IS DISTINCT FROM @runtime::text
              OR i."transferAttempt" < @attempt::bigint)
@@ -285,7 +329,6 @@ final class SsoSessions {
         wasDetached: row[6] as bool,
         ownershipGeneration: row[8] as int,
       ),
-      admin: _admins.contains(character),
       accountExcluded: includeExclusion ? row[9] as bool : null,
       sessionId: exactId,
     );
@@ -456,6 +499,9 @@ final class SsoSessions {
       identity = stored;
     }
     final signer = identity.id!;
+    final bootstrapEligible =
+        identity.ownershipGeneration == 0 &&
+        _bootstrapCharacters.contains(identity.characterId);
     var member = identity.accountId;
     if (member == null) {
       final account = await MemberAccountRow.db.insertRow(
@@ -479,6 +525,10 @@ final class SsoSessions {
           )) {
         throw const SsoProofExpired();
       }
+    } else if (bootstrapEligible) {
+      // Character locks precede account and session locks; claim the protected
+      // row only after both. Group writes never take character locks.
+      await lockAccountMains(session, transaction, member);
     }
     final time = await session.db.unsafeQuery(
       'SELECT $_databaseUtc',
@@ -516,13 +566,17 @@ final class SsoSessions {
       await recordTransferFence(session, transaction, signer, admit: admit);
     }
     if (!admit()) throw const SsoProofExpired();
+    if (bootstrapEligible) {
+      await claimInitialAdministrator(session, transaction, member);
+      if (!admit()) throw const SsoProofExpired();
+    }
     return (
       reply: {
         'session': bearer,
         'memberId': member.toString(),
         'characterId': identity.characterId.toString(),
         'characterName': identity.characterName,
-        'admin': _admins.contains(identity.characterId),
+        'admin': false, // Legacy clients require the field, never an authority.
       },
       insertedIdentity: stored == null ? signer : null,
     );

@@ -1,13 +1,17 @@
 import 'package:serverpod/serverpod.dart';
 
+import '../access_control/capability_gate.dart';
 import '../generated/protocol.dart';
-import 'esi_call_log_store.dart'
-    show EsiCallLogDenied, EsiCallLogStore, EsiCallLogViewer;
+import 'esi_call_log_capabilities.dart';
+import 'esi_call_log_store.dart' show EsiCallLogDenied, EsiCallLogStore;
 import 'sso_sessions.dart';
 
 /// Viewer-only receipts and fixed-window totals. Callers cannot choose a viewer.
 final class EsiCallLogEndpoint extends Endpoint {
   static final _readers = Expando<EsiCallLogReads>();
+
+  @override
+  bool get logSessions => false;
 
   /// Returns the current viewer's bounded page after an optional keyset cursor.
   Future<EsiCallLogPage> ownRows(Session session, EsiCallLogCursor? after) =>
@@ -15,7 +19,7 @@ final class EsiCallLogEndpoint extends Endpoint {
         EsiCallLogStore(),
       )).own(session, after);
 
-  /// Returns released totals only to an authenticated admin.
+  /// Returns released totals only with the live route-totals capability.
   Future<EsiRouteCountPage> routeCounts(Session session) =>
       (_readers[session.serverpod] ??= EsiCallLogReads(
         EsiCallLogStore(),
@@ -38,6 +42,7 @@ final class EsiCallLogReads {
   final Future<DateTime?> Function(Session) _readSeal;
   final Future<void> Function({required bool joining})? _beforeAggregate;
   final _reading = <int>{};
+  var _totalsReading = 0;
   ({DateTime window, EsiRouteCountPage page})? _cached;
   ({DateTime window, Future<EsiRouteCountPage> page})? _computing;
   static final _number = RegExp(r'^[1-9][0-9]{0,18}$');
@@ -95,40 +100,62 @@ final class EsiCallLogReads {
     }
   }
 
-  /// Joins an admitted, successful aggregate calculation for this release.
+  /// Caps totals at three of the shared four slots, including authorization.
   Future<EsiRouteCountPage> totals(Session session) async {
     EsiRouteCountPage failure(String status) =>
         EsiRouteCountPage(status: status, rows: []);
     final auth = session.authenticated;
-    if (auth == null || !auth.scopes.contains(Scope.admin)) {
+    if (SsoSessions.authenticationUnavailable(session)) {
+      return failure('unavailable');
+    }
+    if (auth == null) {
       return failure('denied');
     }
     final member = _id(auth.userIdentifier);
     final id = _id(auth.authId);
-    final authority = SsoSessions.forPod(session.serverpod);
-    if (member == null || id == null || authority == null) {
+    if (member == null || id == null) {
       return failure('denied');
     }
-    if (_reading.length >= 4 || !_reading.add(member)) return failure('busy');
+    if (_totalsReading >= 3 || _reading.length >= 4 || !_reading.add(member)) {
+      return failure('busy');
+    }
+    ++_totalsReading;
     try {
-      final live = await authority.viewerById(session, id, member);
-      if (live?.admin != true) return failure('denied');
-      final viewer = EsiCallLogViewer(member: member, admin: true);
-      final window = await _store.sealWindow(session);
-      final page = await _pageForSeal(session, viewer, window);
-      return await _readSeal(session) == window ? page : failure('unavailable');
-    } on EsiCallLogDenied {
-      return failure('denied');
+      final gate = CapabilityGate.forPod(session.serverpod);
+      if (gate == null) return failure('unavailable');
+      return switch (await gate.authorize(
+        session,
+        auth,
+        esiRouteTotalsCapability,
+        run: (permit) => _admittedTotals(session, permit),
+      )) {
+        CapabilityAllowed(:final value) => value,
+        CapabilityDenied() => failure('denied'),
+        CapabilityUnavailable() => failure('unavailable'),
+      };
     } on Object {
       return failure('unavailable');
     } finally {
+      --_totalsReading;
       _reading.remove(member);
     }
   }
 
+  Future<EsiRouteCountPage> _admittedTotals(
+    Session session,
+    CapabilityAdmission permit,
+  ) async {
+    permit.require(esiRouteTotalsCapability);
+    final window = await _store.sealWindow(session);
+    final page = await _pageForSeal(session, permit, window);
+    return await _readSeal(session) == window
+        ? page
+        : EsiRouteCountPage(status: 'unavailable', rows: []);
+  }
+
   Future<EsiRouteCountPage> _pageForSeal(
     Session session,
-    EsiCallLogViewer viewer,
+    CapabilityAdmission permit,
     DateTime window,
   ) async {
     final cached = _cached;
@@ -139,7 +166,7 @@ final class EsiCallLogReads {
       if (before != null) await before(joining: true);
       return active!.page;
     }
-    final future = _compute(session, viewer, window);
+    final future = _compute(session, permit, window);
     if (active == null || active.window.isBefore(window)) {
       _computing = (window: window, page: future);
     }
@@ -152,12 +179,12 @@ final class EsiCallLogReads {
 
   Future<EsiRouteCountPage> _compute(
     Session session,
-    EsiCallLogViewer viewer,
+    CapabilityAdmission permit,
     DateTime window,
   ) async {
     final before = _beforeAggregate;
     if (before != null) await before(joining: false);
-    final rows = await _store.countsForSeal(session, viewer, window);
+    final rows = await _store.countsForSeal(session, permit, window);
     final page = EsiRouteCountPage(
       status: 'ok',
       rows: List.unmodifiable([

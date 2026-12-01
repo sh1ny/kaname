@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:kaname_static_data/kaname_static_data.dart';
-import 'package:serverpod/serverpod.dart' show Session;
+import 'package:serverpod/serverpod.dart' show AuthenticationInfo, Session;
 
+import '../access_control/capability_gate.dart';
 import '../generated/protocol.dart';
 import '../realtime/server_clock.dart';
 import '../workers/worker_messages.dart';
@@ -11,11 +12,13 @@ import 'admin_operation_settler.dart';
 import 'admin_operation_store.dart';
 import 'public_reason.dart';
 import 'read_work_tokens.dart';
+import 'static_data_capabilities.dart';
+import 'static_data_lock.dart';
 import 'static_data_runtime.dart';
 import 'static_data_start_hook.dart' show WithSession;
 
 /// Admits one durable admin operation on the main isolate (D4, D5, D19, D21).
-/// The endpoint owns key verification; the settler owns committed job outcomes.
+/// Capability admission owns the request; settlement owns committed work.
 final class AdminAdmission {
   /// Uses separate session owners, never the requesting RPC's session.
   AdminAdmission({
@@ -37,33 +40,33 @@ final class AdminAdmission {
   /// Sets the admission budget and action deadline.
   final ServerClock clock;
 
-  _Reservation? _inMemory;
+  _Reservation? _active;
 
-  /// Rechecks the signing session before reserving a job or answering a replay.
-  /// The final gate sample, deadline check and reservation share one
-  /// synchronous turn; none of them runs on stale pre-authorization state.
+  /// Restricts replies and the final insert to live static-data administration.
+  ///
+  /// Admission reads the exact signer and grants in a bounded Postgres
+  /// snapshot. The reservation transaction releases its admission locks
+  /// before any request is sent to the worker.
+  ///
+  /// The slot is provisional until the insert is dispatched under a fresh
+  /// permit. A denied or unavailable check releases it; expiry during the
+  /// insert uses the existing uncertain-insert settlement instead (ADR 0022).
   Future<AdminAnswer> request(
     String rawId, {
     required SdeAdminOperationKind kind,
-    required Future<bool> Function(Session) authorize,
+    required AuthenticationInfo caller,
     int? revision,
   }) async {
     final arrival = clock.now();
-    if (!(runtime.recovery?.admissionOpen ?? false)) {
-      return _answer(AdminAnswerOutcome.workerNotRunning);
-    }
     final id = adminRequestId(rawId);
     if (id == null || (revision != null && revision < 0)) {
       return _answer(AdminAnswerOutcome.malformed);
     }
     final key = (id: id, kind: kind, revision: revision);
-    final pending = _inMemory;
     final attempt = _AdmissionAttempt();
     final deadline = arrival.add(const Duration(seconds: 5));
     final admitted = await _until(
-      pending?.key.id == id
-          ? _answerInMemory(key, pending!, authorize)
-          : _admit(key, attempt, deadline, authorize),
+      _admit(key, attempt, deadline, caller),
       deadline,
       () => _expired(key, attempt),
     );
@@ -71,43 +74,7 @@ final class AdminAdmission {
       case _Refused(:final answer):
         return answer;
       case _Ready(:final reservation, :final supervisor):
-        if (identical(_inMemory, reservation)) _inMemory = null;
         return _send(key, reservation.settler, supervisor, arrival);
-    }
-  }
-
-  Future<_AdmissionResult> _answerInMemory(
-    AdminOperationKey key,
-    _Reservation pending,
-    Future<bool> Function(Session) authorize,
-  ) async {
-    try {
-      final answer = await _withAdminSession((session) async {
-        if (!await authorize(session)) {
-          return _answer(AdminAnswerOutcome.notAuthorized);
-        }
-        if (identical(_inMemory, pending)) {
-          return _remembered(key, pending.key);
-        }
-
-        final row = await readAdminOperation(session, key.id);
-        if (!await authorize(session)) {
-          return _answer(AdminAnswerOutcome.notAuthorized);
-        }
-        if (row != null) return _fromRow(key, row);
-        return switch (_inMemory) {
-          final current? when current.key.id == key.id => _remembered(
-            key,
-            current.key,
-          ),
-          _ => _waiting(key),
-        };
-      });
-      return _Refused(answer);
-    } on _AdminWorkBusy {
-      return _Refused(_answer(AdminAnswerOutcome.adminBusy));
-    } on Exception {
-      return _Refused(_failure(key, PublicReason.postgresUnreachable));
     }
   }
 
@@ -115,74 +82,87 @@ final class AdminAdmission {
     AdminOperationKey key,
     _AdmissionAttempt attempt,
     DateTime deadline,
-    Future<bool> Function(Session) authorize,
+    AuthenticationInfo caller,
   ) async {
     try {
-      final (first, live) = await _lookupAuthorized(key.id, authorize);
+      final first = await _lookupAuthorized(key, caller, deadline);
       if (!_before(deadline)) return _expired(key, attempt);
-      if (!live) return _Refused(_answer(AdminAnswerOutcome.notAuthorized));
-      if (first != null) return _Refused(_fromRow(key, first));
+      if (first != null) return _Refused(first);
 
-      final supervisor = runtime.supervisor;
-      final settler = runtime.settler;
-      final activeId = settler?.activeOperationId;
-      final AdminAnswer? refusal;
-      if (activeId == key.id) {
-        refusal = switch (_inMemory) {
-          final pending? when pending.key.id == key.id => _remembered(
-            key,
-            pending.key,
-          ),
-          _ => _waiting(key),
-        };
-      } else if (activeId != null) {
-        refusal = _answer(AdminAnswerOutcome.importRunning);
-      } else if (supervisor == null ||
-          !supervisor.isRunning ||
-          settler == null ||
-          settler.hasUnansweredRequest) {
-        refusal = _answer(AdminAnswerOutcome.workerNotRunning);
-      } else {
-        refusal = null;
-      }
-      if (refusal != null) {
-        // A lookup miss does not prove the id is still new at this gate.
-        final (found, live) = await _lookupAuthorized(key.id, authorize);
-        if (!_before(deadline)) return _expired(key, attempt);
-        if (!live) return _Refused(_answer(AdminAnswerOutcome.notAuthorized));
-        return _Refused(found == null ? refusal : _fromRow(key, found));
+      WorkerSupervisor? supervisor;
+      AdminAnswer? claimSlot() {
+        if (!_before(deadline)) return null;
+        final refusal = _slotRefusal();
+        if (refusal != null) return _answer(refusal);
+        final settler = runtime.settler!;
+        supervisor = runtime.supervisor!;
+        if (!settler.reserve(
+          operationId: key.id,
+          kind: key.kind,
+          expectedRevision: key.revision,
+        )) {
+          throw StateError('admin slot changed within one synchronous turn');
+        }
+        _active = attempt.reservation = _Reservation(key, settler);
+        return null;
       }
 
+      // When the slot is occupied, the first miss may be stale. Recheck
+      // storage, authority and the current phase before deciding the reply.
+      final refusal = _slotRefusal() == null
+          ? claimSlot()
+          : await _lookupAuthorized(key, caller, deadline, onMiss: claimSlot);
       if (!_before(deadline)) return _expired(key, attempt);
-      if (!settler!.reserve(
-        operationId: key.id,
-        kind: key.kind,
-        expectedRevision: key.revision,
-      )) {
-        // No await occurs between checking the gate above and reserving.
-        throw StateError('admin slot changed within one synchronous turn');
-      }
-      final reservation = attempt.reservation = _Reservation(key, settler);
-      _inMemory = reservation;
+      if (refusal != null) return _Refused(refusal);
+      final reservation = attempt.reservation!;
       final stored = await _withAdminSession((session) async {
-        if (!_before(deadline)) return false;
-        attempt.storeStarted = true;
-        return insertAdminOperation(session, key);
+        final gate = CapabilityGate.forPod(session.serverpod);
+        if (gate == null || !_before(deadline)) return null;
+        return session.db.transaction((tx) async {
+          await session.db.unsafeQuery(
+            'SELECT pg_advisory_xact_lock_shared($staticDataAdmissionLockKey)',
+            transaction: tx,
+          );
+          if (!_before(deadline)) return null;
+          return gate.authorize<bool?>(
+            session,
+            caller,
+            staticDataAdminCapability,
+            transaction: tx,
+            run: (permit) {
+              if (!_before(deadline) ||
+                  !identical(attempt.reservation, reservation)) {
+                return null;
+              }
+              attempt.storeStarted = true;
+              reservation.phase = _SlotPhase.inserting;
+              return insertAdmittedAdminOperation(session, tx, key, permit);
+            },
+          );
+        });
       });
       if (!_before(deadline)) return _expired(key, attempt);
-      if (stored) return _Ready(reservation, supervisor!);
-
-      // A known conflict inserted nothing; the earlier job remains its owner.
-      _discard(attempt);
-      final (found, liveAfterConflict) = await _lookupAuthorized(
-        key.id,
-        authorize,
-      );
-      if (!_before(deadline)) return _expired(key, attempt);
-      if (!liveAfterConflict) {
-        return _Refused(_answer(AdminAnswerOutcome.notAuthorized));
+      switch (stored) {
+        case CapabilityAllowed(value: true):
+          reservation.phase = _SlotPhase.stored;
+          return _Ready(reservation, supervisor!);
+        case CapabilityAllowed(value: false):
+          // A known conflict inserted nothing; the earlier job remains owner.
+          _discard(attempt);
+          final found = await _lookupAuthorized(
+            key,
+            caller,
+            deadline,
+            onMiss: () => _waiting(key),
+          );
+          if (!_before(deadline)) return _expired(key, attempt);
+          return _Refused(found!);
+        case CapabilityDenied():
+          _discard(attempt);
+          return _Refused(_answer(AdminAnswerOutcome.notAuthorized));
+        case _:
+          return _expired(key, attempt);
       }
-      return _Refused(found == null ? _waiting(key) : _fromRow(key, found));
     } on _AdminWorkBusy {
       _discard(attempt);
       return _Refused(_answer(AdminAnswerOutcome.adminBusy));
@@ -191,15 +171,40 @@ final class AdminAdmission {
     }
   }
 
+  _Reservation? get _currentSlot {
+    final reservation = _active;
+    return reservation != null &&
+            identical(reservation.settler, runtime.settler) &&
+            reservation.settler.activeOperationId == reservation.key.id
+        ? reservation
+        : null;
+  }
+
+  (_Reservation?, _SlotPhase?) _sampleSlot() {
+    final reservation = _currentSlot;
+    return (reservation, reservation?.phase);
+  }
+
+  AdminAnswerOutcome? _slotRefusal() {
+    final settler = runtime.settler;
+    final activeId = settler?.activeOperationId;
+    if (activeId != null) {
+      return _currentSlot?.phase == _SlotPhase.provisional
+          ? AdminAnswerOutcome.adminBusy
+          : AdminAnswerOutcome.importRunning;
+    }
+    return runtime.supervisor?.isRunning != true ||
+            settler == null ||
+            settler.hasUnansweredRequest
+        ? AdminAnswerOutcome.workerNotRunning
+        : null;
+  }
+
   _Refused _expired(AdminOperationKey key, _AdmissionAttempt attempt) {
     if (attempt.storeStarted) {
       if (attempt.reservation case final reservation?) {
         attempt.reservation = null;
-        unawaited(
-          reservation.settler.insertUnconfirmed(key.id).then((_) {
-            if (identical(_inMemory, reservation)) _inMemory = null;
-          }),
-        );
+        unawaited(reservation.settler.insertUnconfirmed(key.id));
       }
       return _Refused(_waiting(key));
     }
@@ -211,17 +216,67 @@ final class AdminAdmission {
     if (attempt.reservation case final reservation?) {
       attempt.reservation = null;
       reservation.settler.discard(reservation.key.id);
-      if (identical(_inMemory, reservation)) _inMemory = null;
+      if (identical(_active, reservation)) _active = null;
     }
   }
 
-  Future<(SdeAdminOperation?, bool)> _lookupAuthorized(
-    String id,
-    Future<bool> Function(Session) authorize,
-  ) => _withAdminSession((session) async {
-    final row = await readAdminOperation(session, id);
-    return (row, await authorize(session));
+  Future<AdminAnswer?> _lookupAuthorized(
+    AdminOperationKey key,
+    AuthenticationInfo caller,
+    DateTime deadline, {
+    AdminAnswer? Function()? onMiss,
+  }) => _withAdminSession((session) async {
+    final gate = CapabilityGate.forPod(session.serverpod);
+    if (gate == null) return _failure(key, PublicReason.postgresUnreachable);
+    while (_before(deadline)) {
+      final slot = onMiss == null ? null : _sampleSlot();
+      final row = await readAdminOperation(session, key.id);
+      if (!_before(deadline)) return null;
+      var stale = false;
+      final answer = switch (await gate.authorize(
+        session,
+        caller,
+        staticDataAdminCapability,
+        run: (permit) {
+          // A miss sampled under one reservation cannot justify answering
+          // from a different one. Retry within this checkout and deadline.
+          stale = row == null && slot != null && slot != _sampleSlot();
+          return _answerAfterLookup(permit, key, row, stale ? null : onMiss);
+        },
+      )) {
+        CapabilityAllowed(:final value) => value,
+        CapabilityDenied() => _answer(AdminAnswerOutcome.notAuthorized),
+        CapabilityUnavailable() => _failure(
+          key,
+          PublicReason.postgresUnreachable,
+        ),
+      };
+      if (!stale || answer != null) return answer;
+    }
+    return null;
   });
+
+  AdminAnswer? _answerAfterLookup(
+    CapabilityAdmission permit,
+    AdminOperationKey key,
+    SdeAdminOperation? row,
+    AdminAnswer? Function()? onMiss,
+  ) {
+    permit.require(staticDataAdminCapability);
+    if (!(runtime.recovery?.admissionOpen ?? false)) {
+      return _answer(AdminAnswerOutcome.workerNotRunning);
+    }
+    if (row != null) return _fromRow(key, row);
+    // A first miss can precede a commit or job completion during the gate.
+    // Resolve the bounded relookup before answering from the active slot.
+    if (onMiss == null) return null;
+    if (_currentSlot case final active?
+        when active.phase != _SlotPhase.provisional &&
+            active.key.id == key.id) {
+      return _remembered(key, active.key);
+    }
+    return onMiss();
+  }
 
   Future<T> _withAdminSession<T>(Future<T> Function(Session) work) async =>
       await (tokens.tryRun<T>(ReadWorkKind.admin, (_) => withSession(work)) ??
@@ -382,10 +437,13 @@ final class _AdmissionAttempt {
   _Reservation? reservation;
 }
 
+enum _SlotPhase { provisional, inserting, stored }
+
 final class _Reservation {
   _Reservation(this.key, this.settler);
   final AdminOperationKey key;
   final AdminOperationSettler settler;
+  _SlotPhase phase = _SlotPhase.provisional;
 }
 
 sealed class _AdmissionResult {}

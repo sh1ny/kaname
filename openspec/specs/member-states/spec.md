@@ -19,7 +19,7 @@ The server SHALL read optional `KANAME_MEMBER_STATE_RULES` at startup. It SHALL 
 - **WHEN** an existing install starts without member-state rules
 - **THEN** the server starts and accounts have no member state
 - **AND** eligible affiliation refresh and existing sign-in continue to work
-- **AND** the rules do not change ESI authority or static-data administration
+- **AND** the rules do not change ESI authority, and without state capability grants they do not change static-data administration
 
 #### Scenario: Invalid rule configuration
 - **WHEN** the setting contains an invalid selector, invalid ID or state, a duplicate selector, or more than 16 KiB

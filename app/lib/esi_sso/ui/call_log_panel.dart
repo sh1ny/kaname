@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../access_control/logic/connected_access.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../settings/ui/settings_section.dart';
 import '../logic/call_log.dart';
@@ -15,7 +16,11 @@ final class CallLogPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(callLogProvider);
     if (state is CallLogHidden) return const SizedBox.shrink();
-    final admin = ref.watch(callLogAccessProvider)?.admin ?? false;
+    final admin = ref.watch(
+      connectedAccessProvider.select(
+        (access) => access.allows(esiRouteTotalsPermission),
+      ),
+    );
     final actions = ref.read(callLogProvider.notifier);
     final l10n = AppLocalizations.of(context);
     final loading = state is CallLogLoading;

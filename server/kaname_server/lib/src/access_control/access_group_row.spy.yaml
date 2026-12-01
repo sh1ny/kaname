@@ -1,0 +1,8 @@
+### An install-local manual access group or the permanent Administrators row.
+class: AccessGroupRow
+table: access_group
+serverOnly: true
+fields:
+  label: String
+  systemKey: String?, unique
+  archivedAt: DateTime?

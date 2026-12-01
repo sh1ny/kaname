@@ -28,8 +28,9 @@ final class StaticDataAccess {
   /// Gets the install's shared work, independent of RPC sessions.
   static StaticDataAccess forPod(Serverpod pod) =>
       _byPod[pod] ??= StaticDataAccess(
-        withSession: pod.withSession,
-        adminConfigured: ServerSso.of(pod)?.sessions.adminConfigured ?? false,
+        withSession: <T>(Future<T> Function(Session) action) =>
+            pod.withSession(action, enableLogging: false),
+        adminConfigured: ServerSso.of(pod) != null,
       );
 
   /// Installs isolated test dependencies before sending any RPC to [pod].
@@ -41,7 +42,7 @@ final class StaticDataAccess {
   /// Opens an owner session that stays alive until the work cleans up.
   final WithSession withSession;
 
-  /// Whether the operator configured a running SSO admin allowlist.
+  /// Whether this install accepts connected EVE sign-in; not viewer authority.
   final bool adminConfigured;
 
   /// Supplies request and snapshot deadlines.

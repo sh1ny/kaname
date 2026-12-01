@@ -1,0 +1,1076 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:kaname_app/access_control/logic/access_visibility.dart';
+import 'package:kaname_app/access_control/logic/connected_access.dart';
+import 'package:kaname_app/access_control/ui/access_management_page.dart';
+import 'package:kaname_app/app.dart';
+import 'package:kaname_app/esi_sso/data/connected_account.dart';
+import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/ui/esi_account_section.dart';
+import 'package:kaname_app/l10n/generated/app_localizations.dart';
+import 'package:kaname_app/server/data/server_address.dart';
+import 'package:kaname_app/server/logic/server_status.dart';
+import 'package:kaname_app/settings/data/theme_choice.dart';
+import 'package:kaname_app/settings/logic/app_version.dart';
+import 'package:kaname_app/settings/logic/theme_choice_notifier.dart';
+import 'package:kaname_app/static_data/logic/admin_session_notifier.dart';
+import 'package:kaname_app/static_data/logic/server_static_data_status_notifier.dart';
+import 'package:kaname_app/static_data/logic/static_data_notifier.dart';
+import 'package:kaname_client/kaname_client.dart';
+import 'package:kaname_ember_ui/kaname_ember_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../static_data/server_static_data_status_notifier_test.dart'
+    show FakeStaticDataNotifier, FakeStatusClient;
+
+final _origin = Uri.parse('https://kaname.test/api/');
+const _account = '9007199254740993';
+const _token = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const _admin = 'access.admin';
+const _staticData = 'static-data.admin';
+
+Future<ConnectedSession> _login({
+  String character = '10',
+  String token = _token,
+}) async {
+  final viewer = {
+    'memberId': _account,
+    'characterId': character,
+    'characterName': 'Pilot $character',
+    'admin': true,
+  };
+  final client = MockClient(
+    (r) async => switch (r.url.pathSegments.last) {
+      'begin' => _json({
+        'attemptId': _token,
+        'authorizationUrl': 'https://login.eveonline.com/oauth',
+      }),
+      'complete' => _json({...viewer, 'session': token}),
+      'viewer' => _json(viewer),
+      _ => _json({}),
+    },
+  );
+  addTearDown(client.close);
+  final account = ConnectedAccount(_origin, client, native: false);
+  final (_, attempt) = await account.start();
+  final (_, session) = await account.complete(attempt!);
+  return session!;
+}
+
+http.Response _json(Object body, [int status = 200]) => http.Response(
+  jsonEncode(body),
+  status,
+  headers: {'content-type': 'application/json'},
+);
+
+final _viewer = NotifierProvider<_Viewer, ConnectedSession?>(_Viewer.new);
+
+final class _Viewer extends Notifier<ConnectedSession?> {
+  @override
+  ConnectedSession? build() => null;
+  void use(ConnectedSession? session) => state = session;
+}
+
+final _target = NotifierProvider<_Target, ServerTarget>(_Target.new);
+
+final class _Target extends Notifier<ServerTarget> {
+  @override
+  ServerTarget build() => ConfiguredServer(_origin);
+  void changeHost() =>
+      state = ConfiguredServer(Uri.parse('https://other.test/api/'));
+}
+
+ProviderContainer _container(
+  ConnectedSession session, {
+  bool page = false,
+  bool realRouter = false,
+}) {
+  final container = ProviderContainer.test(
+    overrides: [
+      connectedAccountSessionProvider.overrideWith((ref) => ref.watch(_viewer)),
+      serverTargetProvider.overrideWith((ref) => ref.watch(_target)),
+      desktopAccountProvider.overrideWith((_) async => null),
+      if (realRouter) ...[
+        serverStatusProvider.overrideWithBuild((_, _) => const Unreachable()),
+        appVersionProvider.overrideWithValue('fixture'),
+        themeChoiceProvider.overrideWithBuild((_, _) => ThemeChoice.light),
+        staticDataProvider.overrideWith(FakeStaticDataNotifier.new),
+        staticDataStatusClientProvider.overrideWithValue(FakeStatusClient()),
+      ],
+    ],
+  );
+  container.read(_viewer.notifier).use(session);
+  if (page) {
+    container
+        .read(connectedAccessVisibilityProvider.notifier)
+        .show(accessManagementPath);
+  }
+  return container;
+}
+
+AccessSummary _reply(List<String> grants, {bool delegate = false}) =>
+    AccessSummary(
+      status: AccessStatus.ok,
+      accountId: _account,
+      capabilityIds: grants,
+      managesGroups: delegate || grants.contains(_admin),
+      ordinaryCapabilities: grants.contains(_admin) ? [_staticData] : [],
+    );
+
+String _method(http.Request request) {
+  final method = request.url.pathSegments.last;
+  return method == 'accessControl'
+      ? (jsonDecode(request.body) as Map<String, Object?>)['method'] as String
+      : method;
+}
+
+Future<void> _mount(
+  WidgetTester tester,
+  ProviderContainer container,
+  Widget child,
+) => tester.pumpWidget(
+  UncontrolledProviderScope(
+    container: container,
+    child: MaterialApp(
+      theme: EmberTheme.light(),
+      darkTheme: EmberTheme.dark(),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: child),
+    ),
+  ),
+);
+
+Future<void> _tap(WidgetTester tester, String label) async {
+  final element = find.text(label).last;
+  await tester.ensureVisible(element);
+  await tester.tap(element);
+  await tester.pump();
+}
+
+void main() {
+  test('A user refreshes access with the same bearer', () async {
+    final session = await _login();
+    var grants = <String>[];
+    await http.runWithClient(
+      () async {
+        final container = _container(session);
+        final controls = container.read(connectedAccessProvider.notifier);
+        for (final allowed in [false, true, false]) {
+          grants = allowed ? [_staticData] : [];
+          await controls.refresh();
+          expect(
+            container.read(connectedAccessProvider).allows(_staticData),
+            allowed,
+          );
+          expect(
+            container.read(staticDataAdminAuthorityProvider)?.bearer,
+            allowed ? _token : null,
+          );
+          expect(
+            container.read(connectedAccountSessionProvider),
+            same(session),
+          );
+        }
+      },
+      () => MockClient((request) async {
+        expect(request.url.origin, _origin.origin);
+        expect(request.headers['authorization'], 'Bearer $_token');
+        expect(_method(request), 'summary');
+        return _json(_reply(grants).toJson());
+      }),
+    );
+  });
+
+  testWidgets('Repeated refresh presses share one pending viewer summary', (
+    tester,
+  ) async {
+    final session = await _login();
+    final released = Completer<http.Response>();
+    var pendingReads = 0;
+    var hold = false;
+    await http.runWithClient(
+      () async {
+        final container = _container(session, page: true);
+        await _mount(tester, container, const AccessManagementPage());
+        await tester.pumpAndSettle();
+        expect(find.text('Create group'), findsOneWidget);
+
+        hold = true;
+        await _tap(tester, 'Refresh access');
+        expect(pendingReads, 1);
+        expect(find.text('Create group'), findsNothing);
+        for (var press = 0; press < 5; press++) {
+          await _tap(tester, 'Refresh access');
+        }
+        expect(pendingReads, 1);
+        released.complete(_json(_reply([_admin]).toJson()));
+        await tester.pumpAndSettle();
+        expect(find.text('Create group'), findsOneWidget);
+        expect(pendingReads, 1);
+      },
+      () => MockClient(
+        (request) async => switch (_method(request)) {
+          'groups' => _json(
+            AccessGroupPage(status: AccessStatus.ok, groups: []).toJson(),
+          ),
+          'summary' when hold =>
+            ++pendingReads == 1
+                ? released.future
+                : _json({'status': 'busy'}, 429),
+          'summary' => _json(_reply([_admin]).toJson()),
+          final method => fail('Unexpected access method: $method'),
+        },
+      ),
+    );
+  });
+
+  testWidgets(
+    'Returning to Settings waits for the old summary before rechecking',
+    (tester) async {
+      final session = await _login();
+      final started = Completer<void>();
+      final stale = Completer<http.Response>();
+      final reopened = Completer<http.Response>();
+      var reads = 0;
+      await http.runWithClient(
+        () async {
+          final container = _container(session, page: true);
+          final visibility = container.read(
+            connectedAccessVisibilityProvider.notifier,
+          );
+          final states = <ConnectedAccessState>[];
+          container.listen(
+            connectedAccessProvider,
+            (_, next) => states.add(next),
+          );
+          await started.future;
+          visibility.show(null);
+          visibility.show(accessManagementPath);
+          await tester.pump();
+          expect(reads, 1);
+          final completed = Completer<void>();
+          final subscription = container.listen(connectedAccessProvider, (
+            _,
+            next,
+          ) {
+            if (next is AccessReady && !completed.isCompleted) {
+              completed.complete();
+            }
+          });
+          addTearDown(subscription.close);
+          stale.complete(_json(_reply([_admin]).toJson()));
+          reopened.complete(_json(_reply([]).toJson()));
+          await completed.future;
+          expect(reads, 2);
+          expect(states.where((state) => state.allows(_admin)), isEmpty);
+        },
+        () => MockClient((request) {
+          expect(_method(request), 'summary');
+          if (++reads == 1) {
+            started.complete();
+            return stale.future;
+          }
+          return reopened.future;
+        }),
+      );
+    },
+  );
+
+  for (final signOut in [true, false]) {
+    test(
+      'A delayed access reply follows a server or session change (sign out: $signOut)',
+      () async {
+        final session = await _login();
+        final started = Completer<void>();
+        final release = Completer<http.Response>();
+        await http.runWithClient(
+          () async {
+            final container = _container(session);
+            final pending = container
+                .read(connectedAccessProvider.notifier)
+                .refresh();
+            await Future.any([
+              started.future,
+              pending.then((_) => fail('Summary never sent')),
+            ]);
+            if (signOut) {
+              container.read(_viewer.notifier).use(null);
+            } else {
+              container.read(_target.notifier).changeHost();
+            }
+            expect(
+              container.read(connectedAccessProvider),
+              isA<AccessDisconnected>(),
+            );
+            release.complete(_json(_reply([_admin]).toJson()));
+            await pending;
+            expect(
+              container.read(connectedAccessProvider).allows(_admin),
+              isFalse,
+            );
+            await container.read(connectedAccessProvider.notifier).refresh();
+            expect(
+              container.read(connectedAccessProvider),
+              isA<AccessDisconnected>(),
+            );
+          },
+          () => MockClient((request) {
+            expect(request.url.origin, _origin.origin);
+            started.complete();
+            return release.future;
+          }),
+        );
+      },
+    );
+  }
+
+  test('The access summary is unavailable', () async {
+    final session = await _login();
+    await http.runWithClient(() async {
+      final container = _container(session);
+      await container.read(connectedAccessProvider.notifier).refresh();
+      expect(container.read(connectedAccessProvider), isA<AccessUnavailable>());
+      expect(container.read(connectedAccessProvider).allows(_admin), isFalse);
+      expect(container.read(connectedAccountSessionProvider), same(session));
+    }, () => MockClient((_) async => _json({'error': 'legacy endpoint'}, 404)));
+  });
+
+  testWidgets('A late group reply cannot restore revoked access', (
+    tester,
+  ) async {
+    final session = await _login();
+    final groups = Completer<http.Response>();
+    var groupReads = 0;
+    var manage = true;
+    await http.runWithClient(
+      () async {
+        final container = _container(session, page: true);
+        await _mount(tester, container, const AccessManagementPage());
+        await tester.pump();
+        expect(groupReads, 1);
+        manage = false;
+        await _tap(tester, 'Refresh access');
+        await tester.pump();
+        groups.complete(
+          _json(
+            AccessGroupPage(
+              status: AccessStatus.ok,
+              groups: [
+                AccessGroup(
+                  id: '1',
+                  label: 'Old delegated group',
+                  isProtected: false,
+                ),
+              ],
+            ).toJson(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Old delegated group'), findsNothing);
+        expect(
+          find.text('You do not manage any access groups.'),
+          findsOneWidget,
+        );
+      },
+      () => MockClient(
+        (request) async => switch (_method(request)) {
+          'summary' => _json(_reply([], delegate: manage).toJson()),
+          'groups' => () {
+            groupReads++;
+            return groups.future;
+          }(),
+          _ => fail('Unexpected access request ${request.body}'),
+        },
+      ),
+    );
+  });
+
+  testWidgets(
+    'Pushing Access and returning with system Back each recheck grants',
+    (tester) async {
+      final session = await _login();
+      var summaries = 0;
+      var allowed = true;
+      await http.runWithClient(
+        () async {
+          final container = _container(session, realRouter: true);
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: const KanameApp(initialLocation: '/settings'),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(summaries, 1);
+          await _tap(tester, 'Manage access groups');
+          await tester.pumpAndSettle();
+          expect(summaries, 2);
+          expect(find.text('Create group'), findsOneWidget);
+          expect(container.read(staticDataSettingsVisibleProvider), isFalse);
+          allowed = false;
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          expect(summaries, 3);
+          expect(container.read(staticDataSettingsVisibleProvider), isTrue);
+          expect(find.text('Manage access groups'), findsNothing);
+          expect(
+            container.read(connectedAccessProvider).allows(_admin),
+            isFalse,
+          );
+        },
+        () => MockClient(
+          (request) async => switch (_method(request)) {
+            'summary' => () {
+              summaries++;
+              return _json(_reply(allowed ? [_admin] : []).toJson());
+            }(),
+            'groups' => _json(
+              AccessGroupPage(status: AccessStatus.ok, groups: []).toJson(),
+            ),
+            _ => _json({}, 404),
+          },
+        ),
+      );
+    },
+  );
+
+  testWidgets('Refresh waits for a submitted group write before rereading', (
+    tester,
+  ) async {
+    final session = await _login();
+    final creation = Completer<http.Response>();
+    var started = false;
+    var created = false;
+    var groupReads = 0;
+    await http.runWithClient(
+      () async {
+        final container = _container(session, page: true);
+        await _mount(tester, container, const AccessManagementPage());
+        await tester.pumpAndSettle();
+        expect(groupReads, 1);
+        await _tap(tester, 'Create group');
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'Release engineers');
+        await _tap(tester, 'Save group');
+        await tester.pumpAndSettle();
+        expect(started, isTrue);
+        await _tap(tester, 'Refresh access');
+        await tester.pumpAndSettle();
+        expect(groupReads, 1);
+        expect(find.text('Create group'), findsNothing);
+        expect(container.read(connectedAccessProvider).allows(_admin), isFalse);
+        created = true;
+        creation.complete(
+          _json(AccessMutation(status: AccessStatus.ok, groupId: '4').toJson()),
+        );
+        await tester.pumpAndSettle();
+        expect(groupReads, 2);
+        expect(find.text('Release engineers'), findsOneWidget);
+        expect(find.text('Changes saved.'), findsOneWidget);
+      },
+      () => MockClient(
+        (request) async => switch (_method(request)) {
+          'summary' => _json(_reply([_admin]).toJson()),
+          'groups' => () {
+            groupReads++;
+            return _json(
+              AccessGroupPage(
+                status: AccessStatus.ok,
+                groups: [
+                  if (created)
+                    AccessGroup(
+                      id: '4',
+                      label: 'Release engineers',
+                      isProtected: false,
+                    ),
+                ],
+              ).toJson(),
+            );
+          }(),
+          'create' => () {
+            started = true;
+            return creation.future;
+          }(),
+          final method => fail('Unexpected access method: $method'),
+        },
+      ),
+    );
+  });
+
+  testWidgets('Ingress rate limit says busy, not write unconfirmed', (
+    tester,
+  ) async {
+    final session = await _login();
+    var groupReads = 0;
+    await http.runWithClient(
+      () async {
+        final container = _container(session, page: true);
+        await _mount(tester, container, const AccessManagementPage());
+        await tester.pumpAndSettle();
+        await _tap(tester, 'Create group');
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'Release engineers');
+        await _tap(tester, 'Save group');
+        await tester.pumpAndSettle();
+        expect(find.text('The server is busy. Try again.'), findsOneWidget);
+        expect(groupReads, 1);
+      },
+      () => MockClient(
+        (request) async => switch (_method(request)) {
+          'summary' => _json(_reply([_admin]).toJson()),
+          'groups' => () {
+            groupReads++;
+            return _json(
+              AccessGroupPage(status: AccessStatus.ok, groups: []).toJson(),
+            );
+          }(),
+          'create' => _json({'status': 'busy'}, 429),
+          final method => fail('Unexpected access method: $method'),
+        },
+      ),
+    );
+  });
+
+  testWidgets('Main and alt share one assignable identifier', (tester) async {
+    final main = await _login();
+    final alt = await _login(character: '11', token: 'b' * 43);
+    final container = _container(main);
+    final copied = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') copied.add(call.arguments);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await _mount(
+      tester,
+      container,
+      const SingleChildScrollView(child: EsiAccountSection()),
+    );
+    for (final session in [main, alt]) {
+      container.read(_viewer.notifier).use(session);
+      await tester.pump();
+      expect(find.text(_account), findsOneWidget);
+      await _tap(tester, 'Copy account ID');
+    }
+    expect(copied, [
+      {'text': _account},
+      {'text': _account},
+    ]);
+  });
+
+  for (final change in ['sign-out', 'a server change']) {
+    testWidgets(
+      'A late link reply cannot restore the account ID after $change',
+      (tester) async {
+        final link = Completer<http.Response>();
+        final linkSent = Completer<void>();
+        final viewer = {
+          'memberId': _account,
+          'characterId': '10',
+          'characterName': 'Pilot 10',
+        };
+        await http.runWithClient(
+          () async {
+            final container = ProviderContainer.test(
+              overrides: [
+                serverTargetProvider.overrideWith((ref) => ref.watch(_target)),
+                desktopAccountProvider.overrideWith((_) async => null),
+              ],
+            );
+            await _mount(
+              tester,
+              container,
+              const SingleChildScrollView(child: EsiAccountSection()),
+            );
+            final account = container.read(accountProvider.notifier);
+            await account.start();
+            await account.complete(code: 'sign-in');
+            await tester.pumpAndSettle();
+            expect(find.text(_account), findsOneWidget);
+            expect(find.text('Copy account ID'), findsOneWidget);
+
+            await account.linkCharacter();
+            final completing = account.complete(code: 'link-alt');
+            await Future.any([
+              linkSent.future,
+              completing.then((_) => fail('The link reply was not held')),
+            ]);
+            if (change == 'sign-out') {
+              await account.signOut();
+            } else {
+              container.read(_target.notifier).changeHost();
+            }
+            await tester.pumpAndSettle();
+            expect(find.text(_account), findsNothing);
+
+            link.complete(_json({'status': 'linked'}));
+            await completing;
+            await tester.pumpAndSettle();
+            expect(find.text(_account), findsNothing);
+            expect(find.text('Copy account ID'), findsNothing);
+          },
+          () => MockClient(
+            (request) async => switch (_method(request)) {
+              'begin' => _json({
+                'attemptId': _token,
+                'authorizationUrl': 'https://login.eveonline.com/oauth',
+              }),
+              'complete'
+                  when (jsonDecode(request.body)
+                          as Map<String, Object?>)['link'] ==
+                      true =>
+                () {
+                  linkSent.complete();
+                  return link.future;
+                }(),
+              'complete' => _json({...viewer, 'session': _token}),
+              'viewer' => _json(viewer),
+              'sign-out' => _json({'status': 'signedOut'}),
+              final method => fail('Unexpected account action: $method'),
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  testWidgets('A busy next page leaves the current page and permits retry', (
+    tester,
+  ) async {
+    final session = await _login();
+    var thirdPageRequests = 0;
+    await http.runWithClient(
+      () async {
+        final container = _container(session, page: true);
+        await _mount(tester, container, const AccessManagementPage());
+        await tester.pumpAndSettle();
+        await _tap(tester, 'Next page');
+        await tester.pumpAndSettle();
+        expect(find.text('Group 2'), findsOneWidget);
+
+        await _tap(tester, 'Next page');
+        await tester.pumpAndSettle();
+        expect(find.text('The server is busy. Try again.'), findsOneWidget);
+        expect(find.text('Group 2'), findsOneWidget);
+        expect(find.text('First page'), findsOneWidget);
+
+        await _tap(tester, 'Next page');
+        await tester.pumpAndSettle();
+        expect(find.text('Group 3'), findsOneWidget);
+        expect(find.text('The server is busy. Try again.'), findsNothing);
+        await _tap(tester, 'First page');
+        await tester.pumpAndSettle();
+        expect(find.text('Group 1'), findsOneWidget);
+      },
+      () => MockClient((request) async {
+        switch (_method(request)) {
+          case 'summary':
+            return _json(_reply([_admin]).toJson());
+          case 'groups':
+            final body = jsonDecode(request.body) as Map<String, Object?>;
+            final id = switch (body['after']) {
+              null => '1',
+              '1' => '2',
+              '2' => '3',
+              final cursor => fail('Unexpected group cursor: $cursor'),
+            };
+            if (id == '3' && ++thirdPageRequests == 1) {
+              return _json(
+                AccessGroupPage(status: AccessStatus.busy, groups: []).toJson(),
+              );
+            }
+            return _json(
+              AccessGroupPage(
+                status: AccessStatus.ok,
+                groups: [
+                  AccessGroup(id: id, label: 'Group $id', isProtected: false),
+                ],
+                next: id == '3' ? null : id,
+              ).toJson(),
+            );
+          default:
+            fail('Unexpected access method: ${_method(request)}');
+        }
+      }),
+    );
+  });
+
+  testWidgets('Assignment retry preserves only the current group and role', (
+    tester,
+  ) async {
+    final session = await _login();
+    var busyNext = true;
+    final inputs = <(Object?, Object?, Object?)>[];
+    await http.runWithClient(
+      () async {
+        final container = _container(session, page: true);
+        await _mount(tester, container, const AccessManagementPage());
+        await tester.pumpAndSettle();
+        await _tap(tester, 'Publishers');
+        await tester.pumpAndSettle();
+        await _tap(tester, 'Next page');
+        await tester.pumpAndSettle();
+        expect(find.text('102'), findsOneWidget);
+
+        await _tap(tester, 'Next page');
+        await tester.pumpAndSettle();
+        expect(find.text('The server is busy. Try again.'), findsOneWidget);
+        expect(find.text('102'), findsOneWidget);
+        expect(find.text('First page'), findsOneWidget);
+
+        await _tap(tester, 'Next page');
+        await tester.pumpAndSettle();
+        expect(find.text('103'), findsOneWidget);
+        expect(find.text('The server is busy. Try again.'), findsNothing);
+        await _tap(tester, 'Managers');
+        await tester.pumpAndSettle();
+        expect(find.text('103'), findsNothing);
+        expect(find.text('First page'), findsNothing);
+        await _tap(tester, 'Members');
+        await tester.pumpAndSettle();
+        expect(find.text('101'), findsOneWidget);
+        await _tap(tester, 'Back to groups');
+        await _tap(tester, 'Release engineers');
+        await tester.pumpAndSettle();
+        expect(find.text('101'), findsNothing);
+        expect(find.text('First page'), findsNothing);
+        expect(inputs, [
+          ('1', 'member', null),
+          ('1', 'member', '101'),
+          ('1', 'member', '102'),
+          ('1', 'member', '102'),
+          ('1', 'manager', null),
+          ('1', 'member', null),
+          ('2', 'member', null),
+        ]);
+      },
+      () => MockClient((request) async {
+        switch (_method(request)) {
+          case 'summary':
+            return _json(_reply([_admin]).toJson());
+          case 'groups':
+            return _json(
+              AccessGroupPage(
+                status: AccessStatus.ok,
+                groups: [
+                  AccessGroup(id: '1', label: 'Publishers', isProtected: false),
+                  AccessGroup(
+                    id: '2',
+                    label: 'Release engineers',
+                    isProtected: false,
+                  ),
+                ],
+              ).toJson(),
+            );
+          case 'assignments':
+            final body = jsonDecode(request.body) as Map<String, Object?>;
+            final query = (body['groupId'], body['kind'], body['after']);
+            inputs.add(query);
+            final result = switch (query) {
+              ('1', 'member', null) => AccessAssignmentPage(
+                status: AccessStatus.ok,
+                accountIds: ['101'],
+                next: '101',
+              ),
+              ('1', 'member', '101') => AccessAssignmentPage(
+                status: AccessStatus.ok,
+                accountIds: ['102'],
+                next: '102',
+              ),
+              ('1', 'member', '102') when busyNext => () {
+                busyNext = false;
+                return AccessAssignmentPage(
+                  status: AccessStatus.busy,
+                  accountIds: [],
+                );
+              }(),
+              ('1', 'member', '102') => AccessAssignmentPage(
+                status: AccessStatus.ok,
+                accountIds: ['103'],
+              ),
+              ('1', 'manager', null) ||
+              ('2', 'member', null) => AccessAssignmentPage(
+                status: AccessStatus.unavailable,
+                accountIds: [],
+              ),
+              _ => fail('Unexpected assignment request: $query'),
+            };
+            return _json(result.toJson());
+          default:
+            fail('Unexpected access method: ${_method(request)}');
+        }
+      }),
+    );
+  });
+
+  for (final mode in ['allowed', 'denied', 'new viewer']) {
+    testWidgets(
+      'Unconfirmed assignment reconciles only for the current authorized viewer ($mode)',
+      (tester) async {
+        final session = await _login();
+        final nextToken = 'b' * 43;
+        final alt = await _login(character: '11', token: nextToken);
+        final released = Completer<http.Response>();
+        final assignmentReads = <(String?, Object?, Object?)>[];
+        var sent = false;
+        final kind = mode == 'allowed' ? 'manager' : 'member';
+        await http.runWithClient(
+          () async {
+            final container = _container(session, page: true);
+            await _mount(tester, container, const AccessManagementPage());
+            await tester.pumpAndSettle();
+            await _tap(tester, 'Publishers');
+            await tester.pumpAndSettle();
+            if (kind == 'manager') {
+              await _tap(tester, 'Managers');
+              await tester.pumpAndSettle();
+            }
+            await tester.enterText(find.byType(TextField).last, '921');
+            await _tap(
+              tester,
+              kind == 'manager' ? 'Add manager' : 'Add member',
+            );
+            expect(sent, isTrue);
+            assignmentReads.clear();
+            if (mode == 'new viewer') {
+              container.read(_viewer.notifier).use(alt);
+              await tester.pumpAndSettle();
+            }
+            released.complete(_json({}, 503));
+            await tester.pumpAndSettle();
+
+            if (mode == 'allowed') {
+              expect(find.text('921'), findsOneWidget);
+              expect(find.text('100'), findsNothing);
+              expect(
+                find.textContaining('The server did not confirm the change'),
+                findsOneWidget,
+              );
+              expect(find.text('Add manager'), findsOneWidget);
+            } else {
+              expect(find.text('Publishers'), findsNothing);
+              expect(find.text('100'), findsNothing);
+              expect(find.text('921'), findsNothing);
+            }
+            expect(assignmentReads, [
+              if (mode != 'new viewer') ('Bearer $_token', '1', kind),
+            ]);
+          },
+          () => MockClient(
+            (request) async => switch (_method(request)) {
+              'summary' => _json(_reply([_admin]).toJson()),
+              'groups' => _json(
+                AccessGroupPage(
+                  status: AccessStatus.ok,
+                  groups: [
+                    if (!sent)
+                      AccessGroup(
+                        id: '1',
+                        label: 'Publishers',
+                        isProtected: false,
+                      )
+                    else
+                      AccessGroup(
+                        id: '2',
+                        label: 'Other group',
+                        isProtected: false,
+                      ),
+                  ],
+                ).toJson(),
+              ),
+              'assignments' => () {
+                final body = jsonDecode(request.body) as Map<String, Object?>;
+                assignmentReads.add((
+                  request.headers['authorization'],
+                  body['groupId'],
+                  body['kind'],
+                ));
+                return _json(
+                  AccessAssignmentPage(
+                    status: sent && mode == 'denied'
+                        ? AccessStatus.denied
+                        : AccessStatus.ok,
+                    accountIds: sent
+                        ? (mode == 'denied' ? [] : ['921'])
+                        : ['100'],
+                  ).toJson(),
+                );
+              }(),
+              'setMember' || 'setManager' => () {
+                expect(sent, isFalse);
+                sent = true;
+                return released.future;
+              }(),
+              final method => fail('Unexpected access method: $method'),
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  testWidgets('An empty later group page can return to the first page', (
+    tester,
+  ) async {
+    final session = await _login();
+    await http.runWithClient(
+      () async {
+        final container = _container(session, page: true);
+        await _mount(tester, container, const AccessManagementPage());
+        await tester.pumpAndSettle();
+        await _tap(tester, 'Next page');
+        await tester.pumpAndSettle();
+        expect(find.text('No groups on this page.'), findsOneWidget);
+        expect(find.text('You do not manage any access groups.'), findsNothing);
+        await _tap(tester, 'First page');
+        await tester.pumpAndSettle();
+        expect(find.text('Publishers'), findsOneWidget);
+      },
+      () => MockClient((request) async {
+        if (_method(request) == 'summary') {
+          return _json(_reply([_admin]).toJson());
+        }
+        expect(_method(request), 'groups');
+        final body = jsonDecode(request.body) as Map<String, Object?>;
+        final first = body['after'] == null;
+        return _json(
+          AccessGroupPage(
+            status: AccessStatus.ok,
+            groups: [
+              if (first)
+                AccessGroup(id: '1', label: 'Publishers', isProtected: false),
+            ],
+            next: first ? '1' : null,
+          ).toJson(),
+        );
+      }),
+    );
+  });
+
+  testWidgets(
+    'Admin can archive; a delegate can change members but not archive',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final session = await _login();
+      var admin = true;
+      var archived = false;
+      const target = '9007199254740995';
+      var assigned = false;
+      final calls = <(String, Object?, Object?, Object?)>[];
+      await http.runWithClient(
+        () async {
+          final container = _container(session, page: true);
+          await _mount(tester, container, const AccessManagementPage());
+          await tester.pumpAndSettle();
+          await _tap(tester, 'Old policy');
+          await tester.pumpAndSettle();
+          await _tap(tester, 'Archive group');
+          await tester.pumpAndSettle();
+          expect(
+            find.textContaining('permissions, members and managers'),
+            findsOneWidget,
+          );
+          await _tap(tester, 'Cancel');
+          await tester.pumpAndSettle();
+          expect(calls, isEmpty);
+          await _tap(tester, 'Archive group');
+          await tester.pumpAndSettle();
+          await _tap(tester, 'Archive group');
+          await tester.pumpAndSettle();
+          expect(find.text('Old policy'), findsNothing);
+          admin = false;
+          await _tap(tester, 'Refresh access');
+          await tester.pumpAndSettle();
+          await _tap(tester, 'Publishers');
+          await tester.pumpAndSettle();
+          expect(find.text('Archive group'), findsNothing);
+          expect(find.text('Add manager'), findsNothing);
+          await tester.enterText(find.byType(TextField).last, target);
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+          await tester.pumpAndSettle();
+          await _tap(tester, 'Publishers');
+          await tester.pumpAndSettle();
+          await _tap(tester, 'Remove');
+          await tester.pumpAndSettle();
+          expect(find.text('Remove $target from Publishers?'), findsOneWidget);
+          await _tap(tester, 'Remove');
+          await tester.pumpAndSettle();
+          expect(calls, [
+            ('archive', '2', null, null),
+            ('setMember', '1', target, true),
+            ('setMember', '1', target, false),
+          ]);
+          expect(tester.takeException(), isNull);
+        },
+        () => MockClient(
+          (request) async => switch (_method(request)) {
+            'summary' => _json(
+              _reply(admin ? [_admin] : [], delegate: true).toJson(),
+            ),
+            'groups' => _json(
+              AccessGroupPage(
+                status: AccessStatus.ok,
+                groups: [
+                  AccessGroup(
+                    id: '1',
+                    label: 'Publishers',
+                    isProtected: false,
+                    grants: admin ? [_staticData] : null,
+                  ),
+                  if (admin && !archived)
+                    AccessGroup(
+                      id: '2',
+                      label: 'Old policy',
+                      isProtected: false,
+                      grants: [],
+                    ),
+                ],
+              ).toJson(),
+            ),
+            'assignments' => _json(
+              AccessAssignmentPage(
+                status: AccessStatus.ok,
+                accountIds: [if (assigned) target],
+              ).toJson(),
+            ),
+            final method => () {
+              final body = jsonDecode(request.body) as Map<String, Object?>;
+              calls.add((
+                method,
+                body['groupId'],
+                body['accountId'],
+                body['assigned'],
+              ));
+              if (method == 'archive') archived = true;
+              if (method == 'setMember') assigned = body['assigned'] == true;
+              return _json(
+                AccessMutation(status: AccessStatus.ok, groupId: '1').toJson(),
+              );
+            }(),
+          },
+        ),
+      );
+    },
+  );
+}

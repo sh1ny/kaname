@@ -10,7 +10,8 @@ import 'package:kaname_server/src/static_data/static_data_access.dart';
 import 'package:kaname_static_data/kaname_static_data.dart';
 import 'package:kaname_static_data/testing.dart';
 import 'package:postgres/postgres.dart' as pg;
-import 'package:serverpod/serverpod.dart' show PostgresDatabaseConfig, Session;
+import 'package:serverpod/serverpod.dart'
+    show AuthenticationInfo, PostgresDatabaseConfig, Session;
 import 'package:test/test.dart';
 
 import '../support/announcer_support.dart' show FakeClock;
@@ -27,9 +28,15 @@ void main() {
   withServerpod('Auto-update setting writer (D3)', (sessions, _) {
     const writer = AutoUpdateSettingWriter();
     late Session session;
+    late AuthenticationInfo caller;
 
     setUp(() async {
       session = sessions.build();
+      addTearDown(session.close);
+      caller = (await staticDataTestAuthentication(
+        session,
+        staticDataTestBearer,
+      ))!;
       await session.db.unsafeExecute('TRUNCATE sde_setting_write');
     });
 
@@ -39,6 +46,7 @@ void main() {
       int id,
     ) => writer.write(
       session,
+      caller: caller,
       value: value,
       expectedRevision: revision,
       writeId: _id(id),
@@ -136,6 +144,7 @@ void main() {
         expect(await SdeSettingWrite.db.find(session), isEmpty);
         pending = writer.write(
           sessions.build(),
+          caller: caller,
           value: true,
           expectedRevision: NoWrites(),
           writeId: _id(2),
@@ -158,6 +167,7 @@ void main() {
       );
       final result = await writer.write(
         session,
+        caller: caller,
         value: false,
         expectedRevision: NoWrites(),
         writeId: _id(1),
@@ -193,9 +203,13 @@ void main() {
         'stored setting is off', () async {
       final direct = await migratedDatabaseSettings(session);
       final (server, proxy, observer, settings) = await _gateCommit(direct);
+      final remoteCaller = (await server.pod.withSession(
+        (s) => staticDataTestAuthentication(s, staticDataTestBearer),
+      ))!;
       final pending = server.pod.withSession(
         (owned) => writer.write(
           owned,
+          caller: remoteCaller,
           value: false,
           expectedRevision: NoWrites(),
           writeId: _id(1),
@@ -221,6 +235,7 @@ void main() {
       final refused = await server.pod.withSession(
         (owned) => writer.write(
           owned,
+          caller: remoteCaller,
           value: true,
           expectedRevision: NoWrites(),
           writeId: _id(2),
