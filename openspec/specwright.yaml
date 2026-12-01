@@ -16,7 +16,7 @@ github:
 # Use the Claude CLI's configured model and thinking defaults.
 review:
   cross_model: true
-  order: [omp, codex, claude]
+  order: [claude, omp]
   timeout: 20m
   max_diff_kb: 3072
   preship: true
