@@ -1,0 +1,262 @@
+import 'dart:io';
+
+import 'package:analyzer/dart/analysis/utilities.dart';
+import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+const _gate = 'lib/src/access_control/capability_gate.dart';
+const _groups = 'lib/src/access_control/access_group_store.dart';
+const _bootstrap = 'lib/src/access_control/access_bootstrap.dart';
+const _signIn = 'lib/src/esi/sso_sessions.dart';
+const _jobs = 'lib/src/static_data/admin_admission.dart';
+const _jobStore = 'lib/src/static_data/admin_operation_store.dart';
+const _setting = 'lib/src/static_data/auto_update_setting_writer.dart';
+const _totals = 'lib/src/esi/esi_call_log_endpoint.dart';
+const _callLog = 'lib/src/esi/esi_call_log_store.dart';
+const _grantOwners = {_gate, _groups, _bootstrap};
+const _admissionEffects = {
+  'insertAdmittedAdminOperation': _jobs,
+  '_answerAfterLookup': _jobs,
+  '_protectedSettingWrite': _setting,
+  '_admittedTotals': _totals,
+  '_groupPage': _groups,
+  '_assignmentPage': _groups,
+};
+const _ownedCalls = {
+  'claimInitialAdministrator': _signIn,
+  'countsForSeal': _totals,
+  '_pageForSeal': _totals,
+  '_compute': _totals,
+  '_setEdge': _groups,
+};
+
+void main() {
+  test('A protected operation bypasses the common check', () {
+    expect(
+      _check(_totals, '''
+      Future<void> read() async {
+        final answer = await gate.authorize(session, auth, esiRouteTotalsCapability,
+          run: (permit) => permit.accountId);
+        await _admittedTotals(session, previouslySavedPermit);
+      }
+      '''),
+      ['$_totals: _admittedTotals without its live admission'],
+    );
+    expect(
+      _check(_totals, '''
+      Future<void> read() async => gate.authorize(session, auth, esiRouteTotalsCapability,
+        run: (permit) => _admittedTotals(session, permit));
+      '''),
+      isEmpty,
+    );
+    expect(
+      _check('lib/foreign.dart', '''
+      final x = Scope.admin;
+      final y = AccessGroupGrantRow.db;
+      final z = db.unsafeQuery('SELECT * FROM access_' 'group_manager');
+      '''),
+      unorderedEquals([
+        'lib/foreign.dart: former admin scope',
+        'lib/foreign.dart: access assignment storage',
+      ]),
+    );
+    expect(
+      _check(
+        _jobStore,
+        'void work() => insertAdmittedAdminOperation(s, tx, k, previous);',
+      ),
+      ['$_jobStore: insertAdmittedAdminOperation without its live admission'],
+    );
+    expect(
+      _check(_callLog, 'void work() => countsForSeal(s, previous, end);'),
+      ['$_callLog: countsForSeal outside its owning module'],
+    );
+    expect(
+      _check(_setting, '''
+      void bypass() => SdeSettingWrite.db.insertRow(s, row);
+      '''),
+      ['$_setting: setting write outside its admitted effect'],
+    );
+  });
+
+  test(
+    'Production access storage and protected effects have one authority',
+    () {
+      final server = p.normalize(p.absolute('../../server/kaname_server'));
+      final findings = <String>[];
+      for (final file in Directory(
+        p.join(server, 'lib'),
+      ).listSync(recursive: true).whereType<File>()) {
+        if (!file.path.endsWith('.dart')) continue;
+        final relative = p.split(p.relative(file.path, from: server)).join('/');
+        if (relative.startsWith('lib/src/generated/')) continue;
+        findings.addAll(_check(relative, file.readAsStringSync()));
+      }
+      expect(findings, isEmpty, reason: findings.join('\n'));
+    },
+  );
+}
+
+Set<String> _check(String path, String source) {
+  final visitor = _Boundary(path);
+  parseString(content: source, throwIfDiagnostics: false).unit.accept(visitor);
+  return visitor.findings;
+}
+
+final class _Boundary extends RecursiveAstVisitor<void> {
+  _Boundary(this.path);
+  final String path;
+  final findings = <String>{};
+  static final _grantModel = RegExp(
+    r'^AccessGroup(?:Grant|Manager|Member)?Row(?:Table)?$',
+  );
+  static final _grantTable = RegExp(
+    r'\baccess_group(?:_grant|_manager|_member)?\b',
+    caseSensitive: false,
+  );
+  static final _sqlMutation = RegExp(
+    r'\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?(sde_setting_write|sde_admin_operation)\b',
+    caseSensitive: false,
+  );
+
+  void _report(String detail) => findings.add('$path: $detail');
+
+  void _model(String name) {
+    if (!_grantOwners.contains(path) && _grantModel.hasMatch(name)) {
+      _report('access assignment storage');
+    }
+  }
+
+  void _sql(String? text, AstNode node) {
+    if (text == null) return;
+    if (!_grantOwners.contains(path) && _grantTable.hasMatch(text)) {
+      _report('access assignment storage');
+    }
+    for (final match in _sqlMutation.allMatches(text)) {
+      final table = match.group(1)!.toLowerCase();
+      if (table == 'sde_setting_write' &&
+          (path != _setting || _member(node) != '_protectedSettingWrite')) {
+        _report('setting write outside its admitted effect');
+      }
+      if (table == 'sde_admin_operation' &&
+          match.group(0)!.toUpperCase().startsWith('INSERT') &&
+          (path != _jobStore ||
+              _member(node) != 'insertAdmittedAdminOperation') &&
+          path != 'lib/src/static_data/admin_operation_settler.dart') {
+        _report('job insert outside its admitted effect or settlement');
+      }
+    }
+  }
+
+  String? _member(AstNode node) {
+    for (var parent = node.parent; parent != null; parent = parent.parent) {
+      if (parent is MethodDeclaration) return parent.name.lexeme;
+      if (parent is FunctionDeclaration) return parent.name.lexeme;
+    }
+    return null;
+  }
+
+  @override
+  void visitNamedType(NamedType node) {
+    _model(node.name.lexeme);
+    super.visitNamedType(node);
+  }
+
+  @override
+  void visitSimpleIdentifier(SimpleIdentifier node) => _model(node.name);
+
+  @override
+  void visitSimpleStringLiteral(SimpleStringLiteral node) =>
+      _sql(node.value, node);
+
+  @override
+  void visitAdjacentStrings(AdjacentStrings node) {
+    _sql(node.stringValue, node);
+    super.visitAdjacentStrings(node);
+  }
+
+  @override
+  void visitStringInterpolation(StringInterpolation node) {
+    for (final element in node.elements) {
+      if (element is InterpolationString) _sql(element.value, node);
+    }
+    super.visitStringInterpolation(node);
+  }
+
+  @override
+  void visitPrefixedIdentifier(PrefixedIdentifier node) {
+    if (node.prefix.name == 'Scope' && node.identifier.name == 'admin') {
+      _report('former admin scope');
+    }
+    super.visitPrefixedIdentifier(node);
+  }
+
+  @override
+  void visitPropertyAccess(PropertyAccess node) {
+    if (node.propertyName.name == 'admin' &&
+        node.target.toString().split('.').last == 'Scope') {
+      _report('former admin scope');
+    }
+    super.visitPropertyAccess(node);
+  }
+
+  @override
+  void visitInstanceCreationExpression(InstanceCreationExpression node) {
+    if (node.constructorName.type.name.lexeme == 'Scope' &&
+        node.argumentList.arguments.any(
+          (arg) => arg is StringLiteral && arg.stringValue == 'admin',
+        )) {
+      _report('former admin scope');
+    }
+    super.visitInstanceCreationExpression(node);
+  }
+
+  @override
+  void visitMethodInvocation(MethodInvocation node) {
+    final method = node.methodName.name;
+    if (const {
+          'insert',
+          'insertRow',
+          'update',
+          'updateRow',
+          'deleteWhere',
+          'deleteRow',
+        }.contains(method) &&
+        (node.target?.toString().contains('SdeSettingWrite.db') ?? false) &&
+        (path != _setting || _member(node) != '_protectedSettingWrite')) {
+      _report('setting write outside its admitted effect');
+    }
+    final admittedOwner = _admissionEffects[method];
+    if (admittedOwner != null &&
+        (path != admittedOwner || !_usesAdmission(node))) {
+      _report('$method without its live admission');
+    }
+    final owner = _ownedCalls[method];
+    if (owner != null && path != owner) {
+      _report('$method outside its owning module');
+    }
+    super.visitMethodInvocation(node);
+  }
+
+  bool _usesAdmission(MethodInvocation effect) {
+    for (var parent = effect.parent; parent != null; parent = parent.parent) {
+      if (parent is! FunctionExpression) continue;
+      final name = parent.parameters?.parameters.singleOrNull?.name?.lexeme;
+      final argument = parent.parent;
+      if (name == null ||
+          argument is! NamedArgument ||
+          argument.name.lexeme != 'run') {
+        return false;
+      }
+      final invocation = argument.parent?.parent;
+      return invocation is MethodInvocation &&
+          invocation.methodName.name == 'authorize' &&
+          effect.argumentList.arguments.any(
+            (argument) => argument is SimpleIdentifier && argument.name == name,
+          );
+    }
+    return false;
+  }
+}

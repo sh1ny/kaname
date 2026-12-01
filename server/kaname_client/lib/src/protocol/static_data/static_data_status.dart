@@ -139,6 +139,7 @@ abstract class StaticDataStatus
 
   bool busy;
 
+  /// Legacy wire name for whether connected EVE sign-in is enabled.
   bool adminConfigured;
 
   bool workerStuck;

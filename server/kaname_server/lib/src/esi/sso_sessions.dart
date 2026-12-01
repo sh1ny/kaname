@@ -11,12 +11,11 @@ import '../generated/protocol.dart';
 import 'esi_call_log_store.dart';
 import 'server_esi_vault.dart';
 
-/// Live account and signing character. ESI and admin authority follow the signer.
+/// Live account and exact signing character. ESI authority follows the signer.
 typedef SsoViewer = ({
   int accountId,
   bool? accountExcluded,
   SsoIdentityRow identity,
-  bool admin,
   int sessionId,
 });
 
@@ -70,7 +69,7 @@ final class SsoCharacterGate {
 
 /// Session and identity storage. Only a bearer digest reaches Postgres.
 final class SsoSessions {
-  /// [adminCharacters] contains only operator-approved CCP character IDs.
+  /// [bootstrapCharacters] lists CCP signers eligible for the first admin claim.
   /// Without a test clock, live reads check expiry against the database clock.
   /// [afterCharacterLock] and [callLog] let integration tests advance proof
   /// time at the character or release lock without waiting for a deadline.
@@ -79,12 +78,12 @@ final class SsoSessions {
   /// auth session's disabled logging.
   SsoSessions({
     this._now,
-    Set<int> adminCharacters = const {},
+    Set<int> bootstrapCharacters = const {},
     EsiCallLogStore? callLog,
     this._afterCharacterLock,
     this._afterFirstIdentity,
     this._reportFirstIdentity,
-  }) : _admins = Set.unmodifiable(adminCharacters),
+  }) : _bootstrapCharacters = Set.unmodifiable(bootstrapCharacters),
        _callLog = callLog ?? _defaultCallLog;
 
   static final _bound = Expando<SsoSessions>();
@@ -122,24 +121,11 @@ final class SsoSessions {
   /// Returns the session authority installed for [pod], if sign-in is enabled.
   static SsoSessions? forPod(Serverpod pod) => _bound[pod];
 
-  /// Rechecks the original admin bearer in the caller's admitted DB work.
-  static Future<bool> liveAdmin(
-    Session session,
-    AuthenticationInfo? auth,
-  ) async {
-    if (auth == null || !auth.scopes.contains(Scope.admin)) return false;
-    final authority = forPod(session.serverpod);
-    final account = int.tryParse(auth.userIdentifier, radix: 10);
-    final id = int.tryParse(auth.authId, radix: 10);
-    if (authority == null || account == null || id == null) return false;
-    return (await authority.viewerById(session, id, account))?.admin == true;
-  }
-
   /// The main-isolate gate protects grants, holders and ESI dispatch.
   final gate = SsoCharacterGate();
 
   final DateTime Function()? _now;
-  final Set<int> _admins;
+  final Set<int> _bootstrapCharacters;
 
   DateTime _wallNow() => _now?.call().toUtc() ?? DateTime.now().toUtc();
 
@@ -153,8 +139,6 @@ final class SsoSessions {
   static const _exactSession =
       's.id = @id::bigint AND s."accountId" = @account::bigint';
 
-  /// Whether this install can grant admin scope to a verified character.
-  bool get adminConfigured => _admins.isNotEmpty;
   static final _bearerShape = RegExp(r'^[A-Za-z0-9_-]{43}$');
 
   /// Applies the same Postgres statement budget before and after roster auth.
@@ -164,7 +148,7 @@ final class SsoSessions {
   static bool authenticationUnavailable(Session session) =>
       _unavailableAuthentication[session] ?? false;
 
-  /// Authenticates a Serverpod bearer and derives scope from the live identity.
+  /// Authenticates a bearer to the exact account and session, with no grants.
   Future<AuthenticationInfo?> authenticate(
     Session session,
     String bearer,
@@ -187,11 +171,15 @@ final class SsoSessions {
         _ => await _live(session, digest: digest),
       };
       if (current == null) return null;
-      return AuthenticationInfo(current.accountId.toString(), {
-        if (current.admin) Scope.admin,
-      }, authId: current.sessionId.toString());
+      return AuthenticationInfo(
+        current.accountId.toString(),
+        {},
+        authId: current.sessionId.toString(),
+      );
     } on Exception {
-      if (session case MethodCallSession(endpoint: 'accessControl')) {
+      if (session case MethodCallSession(
+        endpoint: 'accessControl' || 'staticDataAdmin' || 'esiCallLog',
+      )) {
         _unavailableAuthentication[session] = true;
       }
       return null;
@@ -341,7 +329,6 @@ final class SsoSessions {
         wasDetached: row[6] as bool,
         ownershipGeneration: row[8] as int,
       ),
-      admin: _admins.contains(character),
       accountExcluded: includeExclusion ? row[9] as bool : null,
       sessionId: exactId,
     );
@@ -514,7 +501,7 @@ final class SsoSessions {
     final signer = identity.id!;
     final bootstrapEligible =
         identity.ownershipGeneration == 0 &&
-        _admins.contains(identity.characterId);
+        _bootstrapCharacters.contains(identity.characterId);
     var member = identity.accountId;
     if (member == null) {
       final account = await MemberAccountRow.db.insertRow(
@@ -589,7 +576,7 @@ final class SsoSessions {
         'memberId': member.toString(),
         'characterId': identity.characterId.toString(),
         'characterName': identity.characterName,
-        'admin': _admins.contains(identity.characterId),
+        'admin': false, // Legacy clients require the field, never an authority.
       },
       insertedIdentity: stored == null ? signer : null,
     );

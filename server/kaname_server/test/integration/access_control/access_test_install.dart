@@ -46,7 +46,7 @@ final class AccessTestInstall {
 
   Future<void> start({Set<int> bootstrap = const {11}}) async {
     await stop();
-    sso = SsoSessions(now: () => now, adminCharacters: bootstrap);
+    sso = SsoSessions(now: () => now, bootstrapCharacters: bootstrap);
     final current = _pod = KanameServerpod(
       ['--mode', 'test', '--apply-migrations'],
       environment: const {},

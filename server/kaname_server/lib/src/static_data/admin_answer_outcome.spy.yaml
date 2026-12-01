@@ -1,4 +1,4 @@
-### Public admin command outcomes (D9, ADR 0018).
+### Public static-data mutation outcomes (D9, ADR 0022).
 enum: AdminAnswerOutcome
 serialized: byName
 values:

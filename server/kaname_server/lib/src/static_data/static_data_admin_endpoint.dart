@@ -7,7 +7,7 @@ import 'auto_update_setting_writer.dart';
 import 'read_work_tokens.dart';
 import 'static_data_access.dart';
 
-/// Static-data mutations require live Kaname admin scope (ADR 0018).
+/// Static-data mutations require live account authority (ADR 0022).
 ///
 /// C11: check the operation id before taking the slot and before dispatch.
 /// C21: settlement owns an admin job from before its admission insert until
@@ -17,12 +17,15 @@ import 'static_data_access.dart';
 class StaticDataAdminEndpoint extends Endpoint {
   /// Starts an admitted CCP check (D4). The row owns its terminal outcome.
   Future<AdminAnswer> updateNow(Session session, String operationId) {
-    if (!_admin(session)) return Future.value(_denied());
+    if (SsoSessions.authenticationUnavailable(session)) {
+      return Future.value(_jobUnavailable(AdminAnswerOutcome.updateFailed));
+    }
     final auth = session.authenticated;
+    if (auth == null) return Future.value(_denied());
     return StaticDataAccess.forPod(session.serverpod).admission.request(
       operationId,
       kind: SdeAdminOperationKind.updateNow,
-      authorize: (owner) => SsoSessions.liveAdmin(owner, auth),
+      caller: auth,
     );
   }
 
@@ -32,12 +35,15 @@ class StaticDataAdminEndpoint extends Endpoint {
     String operationId,
     int expectedRevision,
   ) {
-    if (!_admin(session)) return Future.value(_denied());
+    if (SsoSessions.authenticationUnavailable(session)) {
+      return Future.value(_jobUnavailable(AdminAnswerOutcome.rollbackFailed));
+    }
     final auth = session.authenticated;
+    if (auth == null) return Future.value(_denied());
     return StaticDataAccess.forPod(session.serverpod).admission.request(
       operationId,
       kind: SdeAdminOperationKind.rollback,
-      authorize: (owner) => SsoSessions.liveAdmin(owner, auth),
+      caller: auth,
       revision: expectedRevision,
     );
   }
@@ -50,8 +56,11 @@ class StaticDataAdminEndpoint extends Endpoint {
     SettingRevision expectedRevision,
     String writeId,
   ) async {
-    if (!_admin(session)) return _denied();
+    if (SsoSessions.authenticationUnavailable(session)) {
+      return AdminAnswer(outcome: AdminAnswerOutcome.settingNotSaved);
+    }
     final auth = session.authenticated;
+    if (auth == null) return _denied();
     final access = StaticDataAccess.forPod(session.serverpod);
     try {
       final invalidRevision = switch (expectedRevision) {
@@ -63,16 +72,12 @@ class StaticDataAdminEndpoint extends Endpoint {
         return AdminAnswer(outcome: AdminAnswerOutcome.malformed);
       }
       AutoUpdateSettingResult completed = const SettingNotSaved();
-      var denied = false;
       final pending = access.tokens.tryRun(
         ReadWorkKind.admin,
         (_) => access.withSession((owner) async {
-          if (!await SsoSessions.liveAdmin(owner, auth)) {
-            denied = true;
-            return completed;
-          }
           completed = await const AutoUpdateSettingWriter().write(
             owner,
+            caller: auth,
             value: value,
             expectedRevision: expectedRevision,
             writeId: canonicalId,
@@ -88,8 +93,8 @@ class StaticDataAdminEndpoint extends Endpoint {
       } on Object {
         // Session checkout or cleanup does not change transaction evidence.
       }
-      if (denied) return _denied();
       return switch (completed) {
+        SettingDenied() => _denied(),
         SettingConfirmed(:final value, :final revision) => AdminAnswer(
           outcome: AdminAnswerOutcome.settingConfirmed,
           autoUpdate: value,
@@ -112,8 +117,8 @@ class StaticDataAdminEndpoint extends Endpoint {
     }
   }
 
-  static bool _admin(Session session) =>
-      session.authenticated?.scopes.contains(Scope.admin) ?? false;
+  static AdminAnswer _jobUnavailable(AdminAnswerOutcome outcome) =>
+      AdminAnswer(outcome: outcome, reason: PublicReason.postgresUnreachable);
 
   static AdminAnswer _denied() =>
       AdminAnswer(outcome: AdminAnswerOutcome.notAuthorized);

@@ -1,8 +1,9 @@
 import 'package:serverpod/serverpod.dart';
 
+import '../access_control/capability_gate.dart';
 import '../generated/protocol.dart';
 import 'public_reason.dart';
-import 'static_data_lock.dart';
+import 'static_data_capabilities.dart';
 
 final _uuidV4 = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
@@ -41,37 +42,47 @@ Future<SdeAdminOperation?> readAdminOperation(
   return row;
 }
 
-/// D21: holds a shared admission lock through the expired-row cleanup and
-/// insert, so a startup recovery from another process orders after the store.
-/// Returns false if the id is already durably in use; does not modify it.
-Future<bool> insertAdminOperation(Session session, AdminOperationKey key) =>
-    session.db.transaction((tx) async {
-      await session.db.unsafeQuery(
-        'SELECT pg_advisory_xact_lock_shared($staticDataAdmissionLockKey)',
-        transaction: tx,
-      );
-      await session.db.unsafeExecute('''
-        DELETE FROM sde_admin_operation WHERE state = 'ended'
-          AND "endedAt" < (clock_timestamp() AT TIME ZONE 'UTC')
-            - interval '30 days'
-      ''', transaction: tx);
-      final inserted = await session.db.unsafeQuery(
-        '''
-        INSERT INTO sde_admin_operation
-          ("operationId", kind, "expectedRevision", state, "createdAt")
-        VALUES (@id::text::uuid, @kind::text, @revision::bigint, 'waiting',
-          clock_timestamp() AT TIME ZONE 'UTC')
-        ON CONFLICT ("operationId") DO NOTHING RETURNING id
-      ''',
-        parameters: QueryParameters.named({
-          'id': key.id,
-          'kind': key.kind.name,
-          'revision': key.revision,
-        }),
-        transaction: tx,
-      );
-      return inserted.isNotEmpty;
-    });
+/// Stores a new admitted operation, or replaces an expired use of its ID.
+///
+/// The caller holds the shared admission lock and current permit. The first
+/// statement is the insert; a failure after it starts is not a known refusal.
+Future<bool> insertAdmittedAdminOperation(
+  Session session,
+  Transaction transaction,
+  AdminOperationKey key,
+  CapabilityAdmission permit,
+) async {
+  permit.require(staticDataAdminCapability);
+  final inserted = await session.db.unsafeQuery(
+    '''
+    INSERT INTO sde_admin_operation
+      ("operationId", kind, "expectedRevision", state, "createdAt")
+    VALUES (@id::text::uuid, @kind::text, @revision::bigint, 'waiting',
+      clock_timestamp() AT TIME ZONE 'UTC')
+    ON CONFLICT ("operationId") DO UPDATE SET
+      id = excluded.id, kind = excluded.kind,
+      "expectedRevision" = excluded."expectedRevision", state = 'waiting',
+      "createdAt" = excluded."createdAt", "endedAt" = NULL, outcome = NULL,
+      "failureReason" = NULL, "activeBuild" = NULL, "changedBuilds" = false
+    WHERE sde_admin_operation.state = 'ended'
+      AND sde_admin_operation."endedAt" <
+        (clock_timestamp() AT TIME ZONE 'UTC') - interval '30 days'
+    RETURNING id
+    ''',
+    parameters: QueryParameters.named({
+      'id': key.id,
+      'kind': key.kind.name,
+      'revision': key.revision,
+    }),
+    transaction: transaction,
+  );
+  await session.db.unsafeExecute('''
+    DELETE FROM sde_admin_operation WHERE state = 'ended'
+      AND "endedAt" < (clock_timestamp() AT TIME ZONE 'UTC')
+        - interval '30 days'
+    ''', transaction: transaction);
+  return inserted.isNotEmpty;
+}
 
 /// Projects the authoritative end into the public RPC surface (D15, D21).
 AdminOperationView adminOperationView(SdeAdminOperation row) =>

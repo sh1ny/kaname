@@ -163,7 +163,7 @@ class EndpointEsiCallLog extends _isc.EndpointRef {
     {'after': after},
   );
 
-  /// Returns released totals only to an authenticated admin.
+  /// Returns released totals only with the live route-totals capability.
   _ida.Future<_inqxx39c.EsiRouteCountPage> routeCounts() =>
       caller.callServerEndpoint<_inqxx39c.EsiRouteCountPage>(
         'esiCallLog',
@@ -236,7 +236,7 @@ class EndpointHealth extends _isc.EndpointRef {
       caller.callServerEndpoint<_ipujyub9.HealthReport>('health', 'check', {});
 }
 
-/// Static-data mutations require live Kaname admin scope (ADR 0018).
+/// Static-data mutations require live account authority (ADR 0022).
 ///
 /// C11: check the operation id before taking the slot and before dispatch.
 /// C21: settlement owns an admin job from before its admission insert until

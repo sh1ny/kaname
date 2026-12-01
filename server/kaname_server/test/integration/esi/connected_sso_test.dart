@@ -29,6 +29,7 @@ import '../esi_call_log_test.dart' show seed;
 import '../support/in_process_pod.dart';
 import '../support/observe_postgres_lock.dart';
 import '../support/observed_database_session.dart';
+import '../support/test_access.dart';
 
 const _serverId = 'fake-server';
 const _serverSecret = 'fake-confidential-sentinel';
@@ -196,7 +197,7 @@ void main() {
     final oauth = CcpOAuth(upstream, now: () => clock);
     final callLog = EsiCallLogStore(now: () => exclusionClock?.call() ?? clock);
     final sessions = SsoSessions(
-      adminCharacters: {409},
+      bootstrapCharacters: {409},
       callLog: callLog,
       afterCharacterLock: (id) async => await afterCharacterLock?.call(id),
       now: () {
@@ -237,6 +238,7 @@ void main() {
       },
     );
     sessions.bind(pod.pod);
+    bindTestAccess(pod.pod);
     addTearDown(pod.stop);
     Future<T> withSession<T>(Future<T> Function(Session) action) =>
         pod.pod.withSession<T>((session) async {
@@ -1881,7 +1883,7 @@ void main() {
       );
       expect(accounts.map((row) => row.single), unorderedEquals(founded));
       return EsiCallLogStore(now: () => end.add(const Duration(minutes: 1)))
-          .routeCountsWithWindow(s, EsiCallLogViewer(member: 1, admin: true));
+          .routeCountsWithWindow(s, await totalsFixture(s));
     }, enableLogging: false);
     expect(released.window, end);
     expect(released.rows, isEmpty);
@@ -2356,24 +2358,23 @@ void main() {
     expect((await post('skills', {}, bearer: alt)).statusCode, 200);
   });
 
-  test('unlisted alt cannot inherit the main administrator access', () async {
+  test('unlisted alt uses account capabilities without inheriting main ESI authority', () async {
     final (main, alt) = await mainAndSkillsAlt();
-    Future<Object?> scope(String bearer) async {
-      final reply = await post('viewer', {}, bearer: bearer);
-      return (jsonDecode(reply.body) as Map<String, Object?>)['admin'];
+    for (final bearer in [main, alt]) {
+      final viewer = await post('viewer', {}, bearer: bearer);
+      expect(
+        (jsonDecode(viewer.body) as Map<String, Object?>)['admin'],
+        isFalse,
+      );
+      final totals = await browser.post(
+        Uri.parse('${pod.baseUrl}esiCallLog/routeCounts'),
+        headers: {...headers(), 'authorization': 'Bearer $bearer'},
+        body: '{}',
+      );
+      expect((jsonDecode(totals.body) as Map<String, Object?>)['status'], 'ok');
     }
-
-    expect(await scope(main), true);
-    expect(await scope(alt), false);
-    final totals = await browser.post(
-      Uri.parse('${pod.baseUrl}esiCallLog/routeCounts'),
-      headers: {...headers(), 'authorization': 'Bearer $alt'},
-      body: '{}',
-    );
-    expect(
-      (jsonDecode(totals.body) as Map<String, Object?>)['status'],
-      'denied',
-    );
+    expect((await post('skills', {}, bearer: main)).statusCode, 403);
+    expect((await post('skills', {}, bearer: alt)).statusCode, 200);
   });
 
   test(
@@ -3930,10 +3931,7 @@ void main() {
     await scheduler.drainCallLog();
     final recordedAt = clock;
     final route = receipts.single.route.operationId;
-    final viewer = EsiCallLogViewer(
-      member: receipts.single.member!,
-      admin: true,
-    );
+    final viewer = await pod.pod.withSession((s) => totalsFixture(s));
     final window = DateTime.utc(clock.year, clock.month, clock.day + 1);
     clock = window.add(const Duration(minutes: 1));
     final store = EsiCallLogStore(now: () => clock);

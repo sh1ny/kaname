@@ -473,7 +473,7 @@ final class SsoRoute {
       'memberId': viewer.accountId.toString(),
       'characterId': viewer.identity.characterId.toString(),
       'characterName': viewer.identity.characterName,
-      'admin': viewer.admin,
+      'admin': false, // Kept for older clients that require the boolean.
       'holder': ?holder,
     });
   }

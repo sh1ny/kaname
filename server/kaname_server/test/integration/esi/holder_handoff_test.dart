@@ -59,7 +59,6 @@ void main() {
     return (
       accountId: account.id!,
       accountExcluded: null,
-      admin: false,
       identity: linked,
       sessionId: login.id!,
     );

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:kaname_esi/kaname_esi.dart';
 import 'package:kaname_esi_scheduler/kaname_esi_scheduler.dart';
+import 'package:kaname_server/src/access_control/capability_gate.dart';
 import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/generated/endpoints.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
@@ -9,10 +10,11 @@ import 'package:postgres/postgres.dart' as pg;
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
-import 'esi_call_log_test.dart' show admin, assets, other, probe, seed;
+import 'esi_call_log_test.dart' show assets, other, probe, seed;
 import 'support/migrated_database.dart';
 import 'support/observe_postgres_lock.dart';
 import 'support/tcp_proxy.dart';
+import 'support/test_access.dart';
 import 'test_tools/serverpod_test_tools.dart';
 
 void main() {
@@ -23,6 +25,7 @@ void main() {
     late Session session;
     late DateTime clock;
     late EsiCallLogStore store;
+    late CapabilityAdmission admin;
 
     setUp(() async {
       session = sessions.build();
@@ -30,6 +33,13 @@ void main() {
       await session.db.unsafeExecute('''
         TRUNCATE esi_call_log_entry, esi_call_log_exclusion, esi_call_log_seal
       ''');
+      await session.db.unsafeExecute(
+        'TRUNCATE access_group_grant, access_group_manager, access_group_member, access_group',
+      );
+      await session.db.unsafeExecute(
+        'DELETE FROM esi_session; UPDATE esi_identity SET "accountId" = NULL; DELETE FROM member_account; DELETE FROM esi_identity',
+      );
+      admin = await totalsFixture(session);
       clock = grace;
       store = EsiCallLogStore(now: () => clock);
     });

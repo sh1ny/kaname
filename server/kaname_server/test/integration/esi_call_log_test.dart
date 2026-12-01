@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:kaname_esi/kaname_esi.dart';
 import 'package:kaname_esi_scheduler/kaname_esi_scheduler.dart';
+import 'package:kaname_server/src/access_control/capability_gate.dart';
 import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:serverpod/serverpod.dart';
@@ -10,14 +11,13 @@ import 'package:test/test.dart';
 
 import 'support/observe_postgres_lock.dart';
 import 'support/observed_database_session.dart';
+import 'support/test_access.dart';
 import 'test_tools/serverpod_test_tools.dart';
 
 const assets = 'GetCharactersCharacterIdAssets';
 const other = 'GetCharactersCharacterIdBlueprints';
 const probe = 'GetStatus';
 final day = DateTime.utc(2000, 11, 25);
-const member = EsiCallLogViewer(member: 1);
-const admin = EsiCallLogViewer(member: 1, admin: true);
 const _actor = (account: 1, session: 1);
 
 Future<void> seed(
@@ -54,6 +54,7 @@ void main() {
   ) {
     late Session session;
     late EsiCallLogStore store;
+    late CapabilityAdmission admin;
     late DateTime now;
     final recent = day.subtract(const Duration(hours: 1));
 
@@ -62,13 +63,11 @@ void main() {
       addTearDown(session.close);
       await session.db.unsafeExecute(
         'TRUNCATE esi_call_log_entry, esi_call_log_seal, esi_session, '
-        'character_affiliation, esi_identity, member_account',
+        'character_affiliation, esi_identity, member_account, access_group, '
+        'access_group_member, access_group_manager, access_group_grant',
       );
       now = day.add(const Duration(minutes: 2));
-      SsoSessions(
-        now: () => now,
-        adminCharacters: {10},
-      ).bind(session.serverpod);
+      SsoSessions(now: () => now).bind(session.serverpod);
       await session.db.transaction((tx) async {
         await session.db.unsafeExecute('''
           INSERT INTO esi_identity (id, "characterId", owner, "characterName", blocked)
@@ -86,7 +85,12 @@ void main() {
           INSERT INTO esi_session (id, "identityId", "accountId", digest, "expiresAt")
           VALUES (1, 1, 1, 'fixture', '2100-01-01')
         ''', transaction: tx);
+        await assignTestAdministrator(session, tx, 1);
       });
+      admin = await testTotalsPermit(
+        session,
+        AuthenticationInfo('1', {}, authId: '1'),
+      );
       store = EsiCallLogStore(now: () => now);
     });
 
@@ -260,17 +264,9 @@ void main() {
       expect((await store.ownRows(session, _actor)).single.character, 10);
     });
 
-    test('missing viewer and member aggregate access denied', () async {
+    test('missing viewer cannot read own history', () async {
       await expectLater(
         store.ownRows(session, null),
-        throwsA(isA<EsiCallLogDenied>()),
-      );
-      await expectLater(
-        store.routeCounts(session, member),
-        throwsA(isA<EsiCallLogDenied>()),
-      );
-      await expectLater(
-        store.routeCounts(session, null),
         throwsA(isA<EsiCallLogDenied>()),
       );
     });
