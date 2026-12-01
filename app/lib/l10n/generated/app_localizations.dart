@@ -1900,6 +1900,12 @@ abstract class AppLocalizations {
   /// **'You do not manage any access groups.'**
   String get accessNoGroups;
 
+  /// No description provided for @accessEmptyGroupPage.
+  ///
+  /// In en, this message translates to:
+  /// **'No groups on this page.'**
+  String get accessEmptyGroupPage;
+
   /// No description provided for @accessNoPermissions.
   ///
   /// In en, this message translates to:

@@ -1015,6 +1015,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accessNoGroups => 'You do not manage any access groups.';
 
   @override
+  String get accessEmptyGroupPage => 'No groups on this page.';
+
+  @override
   String get accessNoPermissions => 'No access permissions.';
 
   @override

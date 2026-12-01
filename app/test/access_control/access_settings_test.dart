@@ -813,6 +813,150 @@ void main() {
     );
   });
 
+  for (final mode in ['allowed', 'denied', 'new viewer']) {
+    testWidgets(
+      'Unconfirmed assignment reconciles only for the current authorized viewer ($mode)',
+      (tester) async {
+        final session = await _login();
+        final nextToken = 'b' * 43;
+        final alt = await _login(character: '11', token: nextToken);
+        final released = Completer<http.Response>();
+        final assignmentReads = <(String?, Object?, Object?)>[];
+        var sent = false;
+        final kind = mode == 'allowed' ? 'manager' : 'member';
+        await http.runWithClient(
+          () async {
+            final container = _container(session, page: true);
+            await _mount(tester, container, const AccessManagementPage());
+            await tester.pumpAndSettle();
+            await _tap(tester, 'Publishers');
+            await tester.pumpAndSettle();
+            if (kind == 'manager') {
+              await _tap(tester, 'Managers');
+              await tester.pumpAndSettle();
+            }
+            await tester.enterText(find.byType(TextField).last, '921');
+            await _tap(
+              tester,
+              kind == 'manager' ? 'Add manager' : 'Add member',
+            );
+            expect(sent, isTrue);
+            assignmentReads.clear();
+            if (mode == 'new viewer') {
+              container.read(_viewer.notifier).use(alt);
+              await tester.pumpAndSettle();
+            }
+            released.complete(_json({}, 503));
+            await tester.pumpAndSettle();
+
+            if (mode == 'allowed') {
+              expect(find.text('921'), findsOneWidget);
+              expect(find.text('100'), findsNothing);
+              expect(
+                find.textContaining('The server did not confirm the change'),
+                findsOneWidget,
+              );
+              expect(find.text('Add manager'), findsOneWidget);
+            } else {
+              expect(find.text('Publishers'), findsNothing);
+              expect(find.text('100'), findsNothing);
+              expect(find.text('921'), findsNothing);
+            }
+            expect(assignmentReads, [
+              if (mode != 'new viewer') ('Bearer $_token', '1', kind),
+            ]);
+          },
+          () => MockClient(
+            (request) async => switch (_method(request)) {
+              'summary' => _json(_reply([_admin]).toJson()),
+              'groups' => _json(
+                AccessGroupPage(
+                  status: AccessStatus.ok,
+                  groups: [
+                    if (!sent)
+                      AccessGroup(
+                        id: '1',
+                        label: 'Publishers',
+                        isProtected: false,
+                      )
+                    else
+                      AccessGroup(
+                        id: '2',
+                        label: 'Other group',
+                        isProtected: false,
+                      ),
+                  ],
+                ).toJson(),
+              ),
+              'assignments' => () {
+                final body = jsonDecode(request.body) as Map<String, Object?>;
+                assignmentReads.add((
+                  request.headers['authorization'],
+                  body['groupId'],
+                  body['kind'],
+                ));
+                return _json(
+                  AccessAssignmentPage(
+                    status: sent && mode == 'denied'
+                        ? AccessStatus.denied
+                        : AccessStatus.ok,
+                    accountIds: sent
+                        ? (mode == 'denied' ? [] : ['921'])
+                        : ['100'],
+                  ).toJson(),
+                );
+              }(),
+              'setMember' || 'setManager' => () {
+                expect(sent, isFalse);
+                sent = true;
+                return released.future;
+              }(),
+              final method => fail('Unexpected access method: $method'),
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  testWidgets('An empty later group page can return to the first page', (
+    tester,
+  ) async {
+    final session = await _login();
+    await http.runWithClient(
+      () async {
+        final container = _container(session, page: true);
+        await _mount(tester, container, const AccessManagementPage());
+        await tester.pumpAndSettle();
+        await _tap(tester, 'Next page');
+        await tester.pumpAndSettle();
+        expect(find.text('No groups on this page.'), findsOneWidget);
+        expect(find.text('You do not manage any access groups.'), findsNothing);
+        await _tap(tester, 'First page');
+        await tester.pumpAndSettle();
+        expect(find.text('Publishers'), findsOneWidget);
+      },
+      () => MockClient((request) async {
+        if (_method(request) == 'summary') {
+          return _json(_reply([_admin]).toJson());
+        }
+        expect(_method(request), 'groups');
+        final body = jsonDecode(request.body) as Map<String, Object?>;
+        final first = body['after'] == null;
+        return _json(
+          AccessGroupPage(
+            status: AccessStatus.ok,
+            groups: [
+              if (first)
+                AccessGroup(id: '1', label: 'Publishers', isProtected: false),
+            ],
+            next: first ? '1' : null,
+          ).toJson(),
+        );
+      }),
+    );
+  });
+
   testWidgets(
     'Admin can archive; a delegate can change members but not archive',
     (tester) async {

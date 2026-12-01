@@ -65,13 +65,22 @@ final class AccessUnavailable extends ConnectedAccessState {
   const AccessUnavailable._({super.afterWrite});
 }
 
+/// Group and role to reread after an assignment write was not confirmed.
+typedef AccessAssignmentReview = ({
+  AccessGroup group,
+  AccessAssignmentKind kind,
+});
+
 /// Identity (not value equality) is the fence for one set of protected replies.
 final class AccessReady extends ConnectedAccessState {
   /// Holds the confirmed result of one exact-session read.
-  const AccessReady(this.summary, {super.afterWrite});
+  const AccessReady(this.summary, {super.afterWrite, this.assignmentReview});
 
   /// Grants and management rights returned by the connected server.
   final AccessSummary summary;
+
+  /// Target only. Read assignments again before presenting the selection.
+  final AccessAssignmentReview? assignmentReview;
 }
 
 /// One presentation authority shared by group settings, static data and ESI.
@@ -85,7 +94,7 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
   int _read = 0;
   int? _summaryGeneration;
   AccessClient? _writing;
-  AccessStatus? _writeOutcome;
+  ({AccessStatus status, AccessAssignmentReview? assignment})? _writeOutcome;
 
   @override
   ConnectedAccessState build() {
@@ -147,8 +156,12 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     state = switch (result) {
       final reply?
           when reply.status == AccessStatus.ok && reply.accountId == account =>
-        AccessReady(reply, afterWrite: afterWrite),
-      _ => AccessUnavailable._(afterWrite: afterWrite),
+        AccessReady(
+          reply,
+          afterWrite: afterWrite?.status,
+          assignmentReview: afterWrite?.assignment,
+        ),
+      _ => AccessUnavailable._(afterWrite: afterWrite?.status),
     };
   }
 
@@ -157,10 +170,12 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
   /// Returns a refusal for the current page, or null when refreshed, revoked
   /// or no longer the same viewer. A lost reply is not a failed write: read
   /// the server's current assignments instead of replaying the mutation.
+  /// [assignment] names the group and role to refresh if the reply is lost.
   Future<AccessStatus?> write(
     AccessReady snapshot,
-    Future<AccessMutation> Function() send,
-  ) async {
+    Future<AccessMutation> Function() send, {
+    AccessAssignmentReview? assignment,
+  }) async {
     final client = ref.read(connectedAccessClientProvider);
     if (client == null || _writing != null || !identical(state, snapshot)) {
       return null;
@@ -187,7 +202,10 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
       return null;
     }
     if (!recheck) return status;
-    _writeOutcome = status;
+    _writeOutcome = (
+      status: status,
+      assignment: status == AccessStatus.notConfirmed ? assignment : null,
+    );
     if (ref.read(connectedAccessVisibilityProvider) != null) {
       await refresh();
     }

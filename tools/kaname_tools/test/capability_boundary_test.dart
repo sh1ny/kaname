@@ -130,6 +130,53 @@ void main() {
     );
   });
 
+  test('Direct static-data writes require a preceding permit check', () {
+    for (final (path, method, write, message) in [
+      (
+        _setting,
+        '_protectedSettingWrite',
+        'await SdeSettingWrite.db.insertRow(s, row);',
+        'setting write outside its admitted effect',
+      ),
+      (
+        _jobStore,
+        'insertAdmittedAdminOperation',
+        "await s.db.unsafeQuery('INSERT INTO sde_admin_operation VALUES (1)');",
+        'job insert outside its admitted effect or settlement',
+      ),
+    ]) {
+      const check = 'permit.require(staticDataAdminCapability);';
+      for (final body in [write, '$write $check']) {
+        expect(
+          _check(
+            path,
+            'Future<void> $method(CapabilityAdmission permit) async { $body }',
+          ),
+          ['$path: $message'],
+        );
+      }
+      expect(
+        _check(
+          path,
+          'Future<void> $method(CapabilityAdmission permit) async { $check $write }',
+        ),
+        isEmpty,
+      );
+    }
+    const recovery =
+        "await tx.execute('INSERT INTO sde_admin_operation VALUES (1)');";
+    expect(
+      _check(
+        _jobSettler,
+        'Future<void> _endUnknownInsert() async { $recovery }',
+      ),
+      isEmpty,
+    );
+    expect(_check(_jobSettler, 'Future<void> bypass() async { $recovery }'), [
+      '$_jobSettler: job insert outside its admitted effect or settlement',
+    ]);
+  });
+
   test('Group owners cannot write around the admitted mutation callback', () {
     for (final source in [
       '''
@@ -277,7 +324,9 @@ final class _Boundary extends RecursiveAstVisitor<void> {
   }
 
   bool _settingWriter(AstNode node) =>
-      path == _setting && _member(node) == '_protectedSettingWrite';
+      path == _setting &&
+      _member(node) == '_protectedSettingWrite' &&
+      _checkedBeforeEffect(node, 'permit');
 
   bool _groupWriter(AstNode node) {
     if (path == _bootstrap) return _member(node) == 'claimInitialAdministrator';
@@ -323,7 +372,11 @@ final class _Boundary extends RecursiveAstVisitor<void> {
   }
 
   bool _jobWriter(AstNode node) => switch ((path, _member(node))) {
-    (_jobStore, 'insertAdmittedAdminOperation') ||
+    (_jobStore, 'insertAdmittedAdminOperation') => _checkedBeforeEffect(
+      node,
+      'permit',
+    ),
+    // This recovery only settles an insert already dispatched or uncertain.
     (_jobSettler, '_endUnknownInsert') => true,
     _ => false,
   };

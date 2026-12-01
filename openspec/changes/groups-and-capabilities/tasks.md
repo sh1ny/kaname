@@ -155,6 +155,8 @@ The owner approved one further fix round (item 222, event `e6303`, "Fix all four
 
 The owner approved one further fix round (item 222, event `e6326`, "Fix all three"). Exercise a second replay miss across slot replacement, repeated summary refreshes for one viewer, and assignment paging failure without retaining a different group's or role's data.
 
+The owner approved one further fix round (item 222, event `e6335`, "Fix all four"). Test permit checks before static-data writes, observe the second bootstrap insert waiting in Postgres, and reconcile an unconfirmed assignment for the same authorized viewer. Empty later group pages must retain the way back.
+
 ## Workflow follow-up
 
 - Specwright pre-ship review, PR checks and both review bots precede archive. Archive on the PR branch, verify the archive-only head and CI, and leave the merge to the owner.

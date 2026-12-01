@@ -29,19 +29,28 @@ Future<T> withPostgresWaitBarrier<T>(Future<T> Function() operation) =>
 
 /// Waits for Postgres to report that [operation] is blocked by [holder].
 /// Fails if the operation settles before the lock wait is observed.
+/// Restrict the observation to a statement with [queryPrefix] when supplied.
 Future<void> observePostgresLock(
   Session observer,
   int holder,
-  Future<Object?> operation,
-) => _observePostgres(
+  Future<Object?> operation, {
+  String? queryPrefix,
+}) => _observePostgres(
   () async {
-    final result = await observer.db.unsafeQuery('''
+    final result = await observer.db.unsafeQuery(
+      '''
       SELECT EXISTS (
         SELECT FROM pg_stat_activity
         WHERE datname = current_database()
           AND @holder::int = ANY(pg_blocking_pids(pid))
+          AND (@prefix::text IS NULL OR starts_with(ltrim(query), @prefix::text))
       )
-      ''', parameters: QueryParameters.named({'holder': holder}));
+      ''',
+      parameters: QueryParameters.named({
+        'holder': holder,
+        'prefix': queryPrefix,
+      }),
+    );
     return result.single.single == true;
   },
   operation,

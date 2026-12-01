@@ -57,38 +57,46 @@ void main() {
   });
 
   test('Two listed signers race on an upgraded database', () async {
-    final firstReady = Completer<void>();
-    final secondStarted = Completer<void>();
+    final firstReady = Completer<int>();
+    late int holder;
     final allowCommit = Completer<void>();
     final first = install.signIn(
       11,
       observe: (s) => ObservedDatabaseSession(
         s,
+        afterBegin: (tx) async {
+          final rows = await s.db.unsafeQuery(
+            'SELECT pg_backend_pid()',
+            transaction: tx,
+          );
+          holder = rows.single.single as int;
+        },
         beforeCommit: () async {
-          firstReady.complete();
+          firstReady.complete(holder);
           await allowCommit.future;
         },
       ),
     );
     late Future<AccessPilot> second;
     try {
-      await Future.any([
+      final backend = await Future.any([
         firstReady.future,
         first.then((_) => fail('First sign-in settled before commit barrier')),
       ]);
-      second = install.signIn(
-        12,
-        observe: (s) => ObservedDatabaseSession(
-          s,
-          afterBegin: (_) async => secondStarted.complete(),
+      second = withPostgresWaitBarrier(
+        () => install.signIn(
+          12,
+          observe: (s) => ObservedDatabaseSession(s, unboundedFirstLock: true),
         ),
       );
-      await Future.any([
-        secondStarted.future,
-        second.then(
-          (_) => fail('Second sign-in settled before transaction barrier'),
+      await install.db(
+        (s) => observePostgresLock(
+          s,
+          backend,
+          second,
+          queryPrefix: 'INSERT INTO access_group (',
         ),
-      ]);
+      );
     } finally {
       allowCommit.complete();
     }

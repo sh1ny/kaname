@@ -139,7 +139,29 @@ class _GroupsState extends ConsumerState<_Groups> {
   @override
   void initState() {
     super.initState();
-    unawaited(_list());
+    unawaited(_open());
+  }
+
+  AccessGroup? _listedGroup(String id) =>
+      _groups?.groups.where((group) => group.id == id).firstOrNull;
+
+  Future<void> _open() async {
+    await _list();
+    if (!_current) return;
+    final review = widget.snapshot.assignmentReview;
+    if (review == null ||
+        !_admin &&
+            (review.group.isProtected ||
+                review.kind == AccessAssignmentKind.manager)) {
+      return;
+    }
+    // The target may be beyond the first group page. Its assignment read is
+    // scoped by the server; display no old assignments or editing defaults.
+    await _assignmentsFor(
+      _listedGroup(review.group.id) ?? review.group,
+      review.kind,
+      restore: true,
+    );
   }
 
   Future<void> _list([String? after]) async {
@@ -167,14 +189,17 @@ class _GroupsState extends ConsumerState<_Groups> {
 
   Future<void> _assignmentsFor(
     AccessGroup group,
-    AccessAssignmentKind kind, [
+    AccessAssignmentKind kind, {
     String? after,
-  ]) async {
+    bool restore = false,
+  }) async {
     final samePageScope = _selected?.id == group.id && _kind == kind;
     setState(() {
       _busy = true;
-      _selected = group;
-      _kind = kind;
+      if (!restore) {
+        _selected = group;
+        _kind = kind;
+      }
       if (!samePageScope) {
         _assignments = null;
         _laterAssignments = false;
@@ -185,6 +210,14 @@ class _GroupsState extends ConsumerState<_Groups> {
       final page = await widget.client.assignments(group.id, kind, after);
       if (!_current || _refused(page.status)) return;
       setState(() {
+        if (restore) {
+          if (page.status != AccessStatus.ok) {
+            _actionResult = page.status;
+            return;
+          }
+          _selected = group;
+          _kind = kind;
+        }
         if (_retryablePage(page.status) &&
             _assignments?.status == AccessStatus.ok) {
           _actionResult = page.status;
@@ -209,7 +242,10 @@ class _GroupsState extends ConsumerState<_Groups> {
     return true;
   }
 
-  Future<void> _write(Future<AccessMutation> Function() send) async {
+  Future<void> _write(
+    Future<AccessMutation> Function() send, {
+    AccessAssignmentReview? assignment,
+  }) async {
     if (!_current || _busy) return;
     setState(() {
       _busy = true;
@@ -217,13 +253,23 @@ class _GroupsState extends ConsumerState<_Groups> {
     });
     final status = await ref
         .read(connectedAccessProvider.notifier)
-        .write(widget.snapshot, send);
+        .write(widget.snapshot, send, assignment: assignment);
     if (!_current) return;
     setState(() {
       _busy = false;
       _actionResult = status;
     });
   }
+
+  Future<void> _assign(
+    AccessGroup group,
+    AccessAssignmentKind kind,
+    String id,
+    bool present,
+  ) => _write(
+    () => widget.client.assign(group, kind, id, present),
+    assignment: (group: group, kind: kind),
+  );
 
   Widget _dialog(Widget Function(BuildContext) child) {
     final snapshot = widget.snapshot;
@@ -285,7 +331,7 @@ class _GroupsState extends ConsumerState<_Groups> {
       l10n.accessRemove,
       l10n.accessRemoveWarning(id, groupName),
     )) {
-      await _write(() => widget.client.assign(group, kind, id, false));
+      await _assign(group, kind, id, false);
     }
   }
 
@@ -318,6 +364,7 @@ class _GroupsState extends ConsumerState<_Groups> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final selection = _selected;
+    final definition = selection == null ? null : _listedGroup(selection.id);
     final groups = _groups;
     final assignments = _assignments;
     final result = _actionResult ?? widget.snapshot.afterWrite;
@@ -343,45 +390,50 @@ class _GroupsState extends ConsumerState<_Groups> {
                 ),
               if (groups != null && groups.status != AccessStatus.ok)
                 _notice(_status(l10n, groups.status))
-              else if (groups != null && groups.groups.isEmpty)
-                Text(l10n.accessNoGroups)
               else if (groups != null) ...[
-                Material(
-                  type: MaterialType.transparency,
-                  child: Column(
-                    children: [
-                      for (final group in groups.groups)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          enabled: !_busy,
-                          title: Text(
-                            group.isProtected
-                                ? l10n.accessAdministrators
-                                : group.label,
-                          ),
-                          subtitle: switch (group.grants) {
-                            final grants?
-                                when !group.isProtected &&
-                                    _admin &&
-                                    grants.isNotEmpty =>
-                              Text(
-                                grants
-                                    .map((id) => _permission(l10n, id))
-                                    .join(', '),
-                              ),
-                            _ => null,
-                          },
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: _busy
-                              ? null
-                              : () => _assignmentsFor(
-                                  group,
-                                  AccessAssignmentKind.member,
+                if (groups.groups.isEmpty)
+                  Text(
+                    _laterGroups
+                        ? l10n.accessEmptyGroupPage
+                        : l10n.accessNoGroups,
+                  )
+                else
+                  Material(
+                    type: MaterialType.transparency,
+                    child: Column(
+                      children: [
+                        for (final group in groups.groups)
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            enabled: !_busy,
+                            title: Text(
+                              group.isProtected
+                                  ? l10n.accessAdministrators
+                                  : group.label,
+                            ),
+                            subtitle: switch (group.grants) {
+                              final grants?
+                                  when !group.isProtected &&
+                                      _admin &&
+                                      grants.isNotEmpty =>
+                                Text(
+                                  grants
+                                      .map((id) => _permission(l10n, id))
+                                      .join(', '),
                                 ),
-                        ),
-                    ],
+                              _ => null,
+                            },
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: _busy
+                                ? null
+                                : () => _assignmentsFor(
+                                    group,
+                                    AccessAssignmentKind.member,
+                                  ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
                 if (groups.next case final after?)
                   _more(l10n, _busy ? null : () => _list(after)),
                 if (_laterGroups)
@@ -411,13 +463,15 @@ class _GroupsState extends ConsumerState<_Groups> {
                           }),
                     child: Text(l10n.accessBackToGroups),
                   ),
-                  if (_admin && !selection.isProtected) ...[
+                  if (_admin &&
+                      definition != null &&
+                      !definition.isProtected) ...[
                     TextButton(
-                      onPressed: _busy ? null : () => _edit(selection),
+                      onPressed: _busy ? null : () => _edit(definition),
                       child: Text(l10n.accessEdit),
                     ),
                     TextButton(
-                      onPressed: _busy ? null : () => _archive(selection),
+                      onPressed: _busy ? null : () => _archive(definition),
                       child: Text(l10n.accessArchive),
                     ),
                   ],
@@ -470,7 +524,8 @@ class _GroupsState extends ConsumerState<_Groups> {
                       l10n,
                       _busy
                           ? null
-                          : () => _assignmentsFor(selection, _kind, after),
+                          : () =>
+                                _assignmentsFor(selection, _kind, after: after),
                     ),
                   if (_laterAssignments)
                     _pageButton(
@@ -488,14 +543,7 @@ class _GroupsState extends ConsumerState<_Groups> {
                           },
                     add: _busy
                         ? null
-                        : (id) => _write(
-                            () => widget.client.assign(
-                              selection,
-                              _kind,
-                              id,
-                              true,
-                            ),
-                          ),
+                        : (id) => _assign(selection, _kind, id, true),
                   ),
                 ],
             ],

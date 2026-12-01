@@ -1038,6 +1038,7 @@
   "accessNoSession": "Sign in to a secure server to check access.",
   "accessUnavailable": "The server could not confirm your access. Refresh access to try again.",
   "accessNoGroups": "You do not manage any access groups.",
+  "accessEmptyGroupPage": "No groups on this page.",
   "accessNoPermissions": "No access permissions.",
   "accessManage": "Manage access groups",
   "accessGroups": "Groups",
