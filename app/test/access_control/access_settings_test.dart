@@ -576,73 +576,81 @@ void main() {
     ]);
   });
 
-  testWidgets('A late link reply cannot restore the signed-out account ID', (
-    tester,
-  ) async {
-    final link = Completer<http.Response>();
-    final linkSent = Completer<void>();
-    final viewer = {
-      'memberId': _account,
-      'characterId': '10',
-      'characterName': 'Pilot 10',
-    };
-    await http.runWithClient(
-      () async {
-        final container = ProviderContainer.test(
-          overrides: [
-            serverTargetProvider.overrideWithValue(ConfiguredServer(_origin)),
-            desktopAccountProvider.overrideWith((_) async => null),
-          ],
-        );
-        await _mount(
-          tester,
-          container,
-          const SingleChildScrollView(child: EsiAccountSection()),
-        );
-        final account = container.read(accountProvider.notifier);
-        await account.start();
-        await account.complete(code: 'sign-in');
-        await tester.pumpAndSettle();
-        expect(find.text(_account), findsOneWidget);
-        expect(find.text('Copy account ID'), findsOneWidget);
+  for (final change in ['sign-out', 'a server change']) {
+    testWidgets(
+      'A late link reply cannot restore the account ID after $change',
+      (tester) async {
+        final link = Completer<http.Response>();
+        final linkSent = Completer<void>();
+        final viewer = {
+          'memberId': _account,
+          'characterId': '10',
+          'characterName': 'Pilot 10',
+        };
+        await http.runWithClient(
+          () async {
+            final container = ProviderContainer.test(
+              overrides: [
+                serverTargetProvider.overrideWith((ref) => ref.watch(_target)),
+                desktopAccountProvider.overrideWith((_) async => null),
+              ],
+            );
+            await _mount(
+              tester,
+              container,
+              const SingleChildScrollView(child: EsiAccountSection()),
+            );
+            final account = container.read(accountProvider.notifier);
+            await account.start();
+            await account.complete(code: 'sign-in');
+            await tester.pumpAndSettle();
+            expect(find.text(_account), findsOneWidget);
+            expect(find.text('Copy account ID'), findsOneWidget);
 
-        await account.linkCharacter();
-        final completing = account.complete(code: 'link-alt');
-        await Future.any([
-          linkSent.future,
-          completing.then((_) => fail('The link reply was not held')),
-        ]);
-        await account.signOut();
-        await tester.pumpAndSettle();
-        expect(find.text(_account), findsNothing);
+            await account.linkCharacter();
+            final completing = account.complete(code: 'link-alt');
+            await Future.any([
+              linkSent.future,
+              completing.then((_) => fail('The link reply was not held')),
+            ]);
+            if (change == 'sign-out') {
+              await account.signOut();
+            } else {
+              container.read(_target.notifier).changeHost();
+            }
+            await tester.pumpAndSettle();
+            expect(find.text(_account), findsNothing);
 
-        link.complete(_json({'status': 'linked'}));
-        await completing;
-        await tester.pumpAndSettle();
-        expect(find.text(_account), findsNothing);
-        expect(find.text('Copy account ID'), findsNothing);
+            link.complete(_json({'status': 'linked'}));
+            await completing;
+            await tester.pumpAndSettle();
+            expect(find.text(_account), findsNothing);
+            expect(find.text('Copy account ID'), findsNothing);
+          },
+          () => MockClient(
+            (request) async => switch (_method(request)) {
+              'begin' => _json({
+                'attemptId': _token,
+                'authorizationUrl': 'https://login.eveonline.com/oauth',
+              }),
+              'complete'
+                  when (jsonDecode(request.body)
+                          as Map<String, Object?>)['link'] ==
+                      true =>
+                () {
+                  linkSent.complete();
+                  return link.future;
+                }(),
+              'complete' => _json({...viewer, 'session': _token}),
+              'viewer' => _json(viewer),
+              'sign-out' => _json({'status': 'signedOut'}),
+              final method => fail('Unexpected account action: $method'),
+            },
+          ),
+        );
       },
-      () => MockClient(
-        (request) async => switch (_method(request)) {
-          'begin' => _json({
-            'attemptId': _token,
-            'authorizationUrl': 'https://login.eveonline.com/oauth',
-          }),
-          'complete'
-              when (jsonDecode(request.body) as Map<String, Object?>)['link'] ==
-                  true =>
-            () {
-              linkSent.complete();
-              return link.future;
-            }(),
-          'complete' => _json({...viewer, 'session': _token}),
-          'viewer' => _json(viewer),
-          'sign-out' => _json({'status': 'signedOut'}),
-          final method => fail('Unexpected account action: $method'),
-        },
-      ),
     );
-  });
+  }
 
   testWidgets('A busy next page leaves the current page and permits retry', (
     tester,

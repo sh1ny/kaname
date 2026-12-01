@@ -52,9 +52,11 @@ void main() {
             ),
           ),
       ]);
-      final extra = await send('accessControl/summary', '{}');
-      expect(extra.statusCode, 429);
-      expect(extra.body, '{"status":"busy"}');
+      for (final path in ['accessControl/summary', 'accessControl%2Fsummary']) {
+        final extra = await send(path, '{}');
+        expect(extra.statusCode, 429);
+        expect(extra.body, '{"status":"busy"}');
+      }
       expect(authCalls, 4);
     } finally {
       release.complete();
