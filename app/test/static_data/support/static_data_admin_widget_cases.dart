@@ -25,6 +25,7 @@ class _FakeAdmin implements StaticDataAdminClient {
   final updates = <Completer<RpcResult<AdminAnswer>>>[];
   final rollbacks = <Completer<RpcResult<AdminAnswer>>>[];
   final reads = <Completer<RpcResult<AdminOperationAnswer>>>[];
+  final settings = <Completer<RpcResult<AdminAnswer>>>[];
   final revisions = <int>[];
 
   RpcCall<T> _pending<T>(List<Completer<RpcResult<T>>> calls) {
@@ -52,7 +53,7 @@ class _FakeAdmin implements StaticDataAdminClient {
     bool value,
     SettingRevision expectedRevision,
     String writeId,
-  ) => _pending(<Completer<RpcResult<AdminAnswer>>>[]);
+  ) => _pending(settings);
   @override
   RpcCall<AdminOperationAnswer> operation(String operationId) =>
       _pending(reads);
@@ -78,7 +79,7 @@ class _Harness {
           ConfiguredServer(Uri.parse(address)),
         ),
         staticDataStatusClientProvider.overrideWithValue(statusClient),
-        staticDataAdminBearerProvider.overrideWith(
+        staticDataAdminAuthorityProvider.overrideWith(
           (ref) => ref.watch(testBearerProvider),
         ),
         staticDataAdminClientProvider.overrideWithValue(api),
@@ -157,10 +158,15 @@ void staticDataAdminWidgetCases() {
       h.dispose();
     },
   );
-  testWidgets('Local stack shows actions after admin sign-in', (tester) async {
+  testWidgets('Local stack shows confirmed capability controls', (
+    tester,
+  ) async {
     final h = _Harness();
     await h.mount(tester);
-    expect(find.text('Sign in with a server admin account.'), findsOneWidget);
+    expect(
+      find.text('These actions require permission to manage static data.'),
+      findsOneWidget,
+    );
     await h.accept(tester);
     expect(find.text('Update now'), findsOneWidget);
     h.dispose();
@@ -219,7 +225,7 @@ void staticDataAdminWidgetCases() {
     );
   }
   testWidgets(
-    'Sign-out or revoked scope hides actions without dropping a followed job',
+    'Sign-out or revoked access hides actions without dropping a followed job',
     (tester) async {
       final h = _Harness();
       await h.mount(tester);
@@ -239,6 +245,25 @@ void staticDataAdminWidgetCases() {
       h.dispose();
     },
   );
+  testWidgets('Permission changes on the same connection', (tester) async {
+    final h = _Harness();
+    await h.mount(tester);
+    await h.accept(tester);
+    final setting = find.byType(SwitchListTile);
+    await tester.ensureVisible(setting);
+    await tester.tap(setting);
+    await tester.pump();
+    h.api.settings.single.complete(
+      RpcAnswered(AdminAnswer(outcome: AdminAnswerOutcome.notAuthorized)),
+    );
+    await tester.pump();
+    expect(setting, findsNothing);
+    expect(find.text('Update now'), findsNothing);
+    await h.accept(tester);
+    expect(setting, findsOneWidget);
+    expect(find.text('Update now'), findsOneWidget);
+    h.dispose();
+  });
   testWidgets('cancelling the rollback confirmation makes no call', (
     tester,
   ) async {

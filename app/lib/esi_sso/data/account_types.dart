@@ -7,7 +7,6 @@ final class AccountPilot {
     required this.characterId,
     required this.name,
     this.memberId,
-    this.admin = false,
     this.holder,
   });
 
@@ -20,9 +19,6 @@ final class AccountPilot {
   /// Kaname member ID for connected sessions only.
   final String? memberId;
 
-  /// Current server admin scope. Native solo never grants it.
-  final bool admin;
-
   /// Fixed server or native holder state; never an upstream diagnostic.
   final String? holder;
 
@@ -32,14 +28,12 @@ final class AccountPilot {
       'characterId': final String id,
       'characterName': final String name,
       'memberId': final String member,
-      'admin': final bool admin,
     }) {
       final result = response as Map<String, Object?>;
       return AccountPilot(
         characterId: id,
         name: name,
         memberId: member,
-        admin: admin,
         holder: result['holder'] is String ? result['holder'] as String : null,
       );
     }

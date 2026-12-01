@@ -1,0 +1,441 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:kaname_app/access_control/logic/access_visibility.dart';
+import 'package:kaname_app/access_control/logic/connected_access.dart';
+import 'package:kaname_app/access_control/ui/access_management_page.dart';
+import 'package:kaname_app/esi_sso/data/connected_account.dart';
+import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/ui/esi_account_section.dart';
+import 'package:kaname_app/l10n/generated/app_localizations.dart';
+import 'package:kaname_app/server/data/server_address.dart';
+import 'package:kaname_app/server/logic/server_status.dart';
+import 'package:kaname_app/static_data/logic/admin_session_notifier.dart';
+import 'package:kaname_client/kaname_client.dart';
+import 'package:kaname_ember_ui/kaname_ember_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+final _origin = Uri.parse('https://kaname.test/api/');
+const _account = '9007199254740993';
+const _token = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const _admin = 'access.admin';
+const _staticData = 'static-data.admin';
+
+Future<ConnectedSession> _login({
+  String character = '10',
+  String token = _token,
+}) async {
+  final viewer = {
+    'memberId': _account,
+    'characterId': character,
+    'characterName': 'Pilot $character',
+    'admin': true,
+  };
+  final client = MockClient(
+    (r) async => switch (r.url.pathSegments.last) {
+      'begin' => _json({
+        'attemptId': _token,
+        'authorizationUrl': 'https://login.eveonline.com/oauth',
+      }),
+      'complete' => _json({...viewer, 'session': token}),
+      'viewer' => _json(viewer),
+      _ => _json({}),
+    },
+  );
+  addTearDown(client.close);
+  final account = ConnectedAccount(_origin, client, native: false);
+  final (_, attempt) = await account.start();
+  final (_, session) = await account.complete(attempt!);
+  return session!;
+}
+
+http.Response _json(Object body, [int status = 200]) => http.Response(
+  jsonEncode(body),
+  status,
+  headers: {'content-type': 'application/json'},
+);
+
+final _viewer = NotifierProvider<_Viewer, ConnectedSession?>(_Viewer.new);
+
+final class _Viewer extends Notifier<ConnectedSession?> {
+  @override
+  ConnectedSession? build() => null;
+  void use(ConnectedSession? session) => state = session;
+}
+
+final _target = NotifierProvider<_Target, ServerTarget>(_Target.new);
+
+final class _Target extends Notifier<ServerTarget> {
+  @override
+  ServerTarget build() => ConfiguredServer(_origin);
+  void changeHost() =>
+      state = ConfiguredServer(Uri.parse('https://other.test/api/'));
+}
+
+ProviderContainer _container(ConnectedSession session, {bool page = false}) {
+  final container = ProviderContainer.test(
+    overrides: [
+      connectedAccountSessionProvider.overrideWith((ref) => ref.watch(_viewer)),
+      serverTargetProvider.overrideWith((ref) => ref.watch(_target)),
+      desktopAccountProvider.overrideWith((_) async => null),
+    ],
+  );
+  container.read(_viewer.notifier).use(session);
+  if (page) {
+    container
+        .read(connectedAccessVisibilityProvider.notifier)
+        .show(accessManagementPath);
+  }
+  return container;
+}
+
+AccessSummary _reply(List<String> grants, {bool delegate = false}) =>
+    AccessSummary(
+      status: AccessStatus.ok,
+      accountId: _account,
+      capabilityIds: grants,
+      managesGroups: delegate || grants.contains(_admin),
+      ordinaryCapabilities: grants.contains(_admin) ? [_staticData] : [],
+    );
+
+String _method(http.Request request) {
+  final method = request.url.pathSegments.last;
+  return method == 'accessControl'
+      ? (jsonDecode(request.body) as Map<String, Object?>)['method'] as String
+      : method;
+}
+
+Future<void> _mount(
+  WidgetTester tester,
+  ProviderContainer container,
+  Widget child,
+) => tester.pumpWidget(
+  UncontrolledProviderScope(
+    container: container,
+    child: MaterialApp(
+      theme: EmberTheme.light(),
+      darkTheme: EmberTheme.dark(),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: child),
+    ),
+  ),
+);
+
+Future<void> _tap(WidgetTester tester, String label) async {
+  final element = find.text(label).last;
+  await tester.ensureVisible(element);
+  await tester.tap(element);
+  await tester.pump();
+}
+
+void main() {
+  test('A user refreshes access with the same bearer', () async {
+    final session = await _login();
+    var grants = <String>[];
+    await http.runWithClient(
+      () async {
+        final container = _container(session);
+        final controls = container.read(connectedAccessProvider.notifier);
+        for (final allowed in [false, true, false]) {
+          grants = allowed ? [_staticData] : [];
+          await controls.refresh();
+          expect(
+            container.read(connectedAccessProvider).allows(_staticData),
+            allowed,
+          );
+          expect(
+            container.read(staticDataAdminAuthorityProvider)?.bearer,
+            allowed ? _token : null,
+          );
+          expect(
+            container.read(connectedAccountSessionProvider),
+            same(session),
+          );
+        }
+      },
+      () => MockClient((request) async {
+        expect(request.url.origin, _origin.origin);
+        expect(request.headers['authorization'], 'Bearer $_token');
+        expect(_method(request), 'summary');
+        return _json(_reply(grants).toJson());
+      }),
+    );
+  });
+
+  for (final signOut in [true, false]) {
+    test(
+      'A delayed access reply follows a server or session change (sign out: $signOut)',
+      () async {
+        final session = await _login();
+        final started = Completer<void>();
+        final release = Completer<http.Response>();
+        await http.runWithClient(
+          () async {
+            final container = _container(session);
+            final pending = container
+                .read(connectedAccessProvider.notifier)
+                .refresh();
+            await Future.any([
+              started.future,
+              pending.then((_) => fail('Summary never sent')),
+            ]);
+            if (signOut) {
+              container.read(_viewer.notifier).use(null);
+            } else {
+              container.read(_target.notifier).changeHost();
+            }
+            expect(
+              container.read(connectedAccessProvider),
+              isA<AccessDisconnected>(),
+            );
+            release.complete(_json(_reply([_admin]).toJson()));
+            await pending;
+            expect(
+              container.read(connectedAccessProvider).allows(_admin),
+              isFalse,
+            );
+            await container.read(connectedAccessProvider.notifier).refresh();
+            expect(
+              container.read(connectedAccessProvider),
+              isA<AccessDisconnected>(),
+            );
+          },
+          () => MockClient((request) {
+            expect(request.url.origin, _origin.origin);
+            started.complete();
+            return release.future;
+          }),
+        );
+      },
+    );
+  }
+
+  test('The access summary is unavailable', () async {
+    final session = await _login();
+    await http.runWithClient(() async {
+      final container = _container(session);
+      await container.read(connectedAccessProvider.notifier).refresh();
+      expect(container.read(connectedAccessProvider), isA<AccessUnavailable>());
+      expect(container.read(connectedAccessProvider).allows(_admin), isFalse);
+      expect(container.read(connectedAccountSessionProvider), same(session));
+    }, () => MockClient((_) async => _json({'error': 'legacy endpoint'}, 404)));
+  });
+
+  testWidgets('A late group reply cannot restore revoked access', (
+    tester,
+  ) async {
+    final session = await _login();
+    final groups = Completer<http.Response>();
+    var groupReads = 0;
+    var manage = true;
+    await http.runWithClient(
+      () async {
+        final container = _container(session, page: true);
+        await _mount(tester, container, const AccessManagementPage());
+        await tester.pump();
+        expect(groupReads, 1);
+        manage = false;
+        await _tap(tester, 'Refresh access');
+        await tester.pump();
+        groups.complete(
+          _json(
+            AccessGroupPage(
+              status: AccessStatus.ok,
+              groups: [
+                AccessGroup(
+                  id: '1',
+                  label: 'Old delegated group',
+                  isProtected: false,
+                ),
+              ],
+            ).toJson(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Old delegated group'), findsNothing);
+        expect(
+          find.text('You do not manage any access groups.'),
+          findsOneWidget,
+        );
+      },
+      () => MockClient(
+        (request) async => switch (_method(request)) {
+          'summary' => _json(_reply([], delegate: manage).toJson()),
+          'groups' => () {
+            groupReads++;
+            return groups.future;
+          }(),
+          _ => fail('Unexpected access request ${request.body}'),
+        },
+      ),
+    );
+  });
+
+  testWidgets('Main and alt share one assignable identifier', (tester) async {
+    final main = await _login();
+    final alt = await _login(character: '11', token: 'b' * 43);
+    final container = _container(main);
+    final copied = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') copied.add(call.arguments);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await _mount(
+      tester,
+      container,
+      const SingleChildScrollView(child: EsiAccountSection()),
+    );
+    for (final session in [main, alt]) {
+      container.read(_viewer.notifier).use(session);
+      await tester.pump();
+      expect(find.text(_account), findsOneWidget);
+      await _tap(tester, 'Copy account ID');
+    }
+    expect(copied, [
+      {'text': _account},
+      {'text': _account},
+    ]);
+  });
+
+  testWidgets('The viewer changes while opening Settings', (tester) async {
+    final session = await _login();
+    final container = _container(session);
+    await _mount(
+      tester,
+      container,
+      const SingleChildScrollView(child: EsiAccountSection()),
+    );
+    expect(find.text(_account), findsOneWidget);
+    container.read(_viewer.notifier).use(null);
+    await tester.pump();
+    expect(find.text(_account), findsNothing);
+    expect(find.text('Copy account ID'), findsNothing);
+  });
+
+  testWidgets(
+    'Admin can archive; a delegate can change members but not archive',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final session = await _login();
+      var admin = true;
+      var archived = false;
+      const target = '9007199254740995';
+      var assigned = false;
+      final calls = <(String, Object?, Object?, Object?)>[];
+      await http.runWithClient(
+        () async {
+          final container = _container(session, page: true);
+          await _mount(tester, container, const AccessManagementPage());
+          await tester.pumpAndSettle();
+          await _tap(tester, 'Old policy');
+          await tester.pumpAndSettle();
+          await _tap(tester, 'Archive group');
+          await tester.pumpAndSettle();
+          expect(
+            find.textContaining('permissions, members and managers'),
+            findsOneWidget,
+          );
+          await _tap(tester, 'Cancel');
+          await tester.pumpAndSettle();
+          expect(calls, isEmpty);
+          await _tap(tester, 'Archive group');
+          await tester.pumpAndSettle();
+          await _tap(tester, 'Archive group');
+          await tester.pumpAndSettle();
+          expect(find.text('Old policy'), findsNothing);
+          admin = false;
+          await _tap(tester, 'Refresh access');
+          await tester.pumpAndSettle();
+          await _tap(tester, 'Publishers');
+          await tester.pumpAndSettle();
+          expect(find.text('Archive group'), findsNothing);
+          expect(find.text('Add manager'), findsNothing);
+          await tester.enterText(find.byType(TextField).last, target);
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+          await tester.pumpAndSettle();
+          await _tap(tester, 'Publishers');
+          await tester.pumpAndSettle();
+          await _tap(tester, 'Remove');
+          await tester.pumpAndSettle();
+          expect(find.text('Remove $target from Publishers?'), findsOneWidget);
+          await _tap(tester, 'Remove');
+          await tester.pumpAndSettle();
+          expect(calls, [
+            ('archive', '2', null, null),
+            ('setMember', '1', target, true),
+            ('setMember', '1', target, false),
+          ]);
+          expect(tester.takeException(), isNull);
+        },
+        () => MockClient(
+          (request) async => switch (_method(request)) {
+            'summary' => _json(
+              _reply(admin ? [_admin] : [], delegate: true).toJson(),
+            ),
+            'groups' => _json(
+              AccessGroupPage(
+                status: AccessStatus.ok,
+                groups: [
+                  AccessGroup(
+                    id: '1',
+                    label: 'Publishers',
+                    isProtected: false,
+                    grants: admin ? [_staticData] : null,
+                  ),
+                  if (admin && !archived)
+                    AccessGroup(
+                      id: '2',
+                      label: 'Old policy',
+                      isProtected: false,
+                      grants: [],
+                    ),
+                ],
+              ).toJson(),
+            ),
+            'assignments' => _json(
+              AccessAssignmentPage(
+                status: AccessStatus.ok,
+                accountIds: [if (assigned) target],
+              ).toJson(),
+            ),
+            final method => () {
+              final body = jsonDecode(request.body) as Map<String, Object?>;
+              calls.add((
+                method,
+                body['groupId'],
+                body['accountId'],
+                body['assigned'],
+              ));
+              if (method == 'archive') archived = true;
+              if (method == 'setMember') assigned = body['assigned'] == true;
+              return _json(
+                AccessMutation(status: AccessStatus.ok, groupId: '1').toJson(),
+              );
+            }(),
+          },
+        ),
+      );
+    },
+  );
+}

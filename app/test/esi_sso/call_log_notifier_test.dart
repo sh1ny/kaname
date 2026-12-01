@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/access_control/logic/connected_access.dart';
 import 'package:kaname_app/esi_sso/data/call_log_client.dart';
 import 'package:kaname_app/esi_sso/logic/call_log.dart';
 import 'package:kaname_app/esi_sso/ui/call_log_panel.dart';
@@ -20,11 +21,28 @@ final class _Access extends Notifier<CallLogAccess?> {
   void use(CallLogAccess? source) => state = source;
 }
 
+final _permissions = NotifierProvider<_Permissions, AccessReady>(
+  _Permissions.new,
+);
+
+final class _Permissions extends Notifier<AccessReady> {
+  @override
+  AccessReady build() => _snapshot(false);
+  void allow(bool totals) => state = _snapshot(totals);
+}
+
+AccessReady _snapshot(bool totals) => AccessReady(
+  AccessSummary(
+    status: AccessStatus.ok,
+    accountId: '4',
+    capabilityIds: [if (totals) esiRouteTotalsPermission],
+    managesGroups: false,
+    ordinaryCapabilities: [],
+  ),
+);
+
 final class _Reader implements CallLogAccess {
   final reply = Completer<EsiCallLogPage>();
-
-  @override
-  bool get admin => false;
 
   @override
   Future<EsiCallLogPage> own(EsiCallLogCursor? after) => reply.future;
@@ -63,14 +81,46 @@ void main() {
     expect(container.read(callLogProvider), isA<CallLogOwn>());
   });
 
+  test('A late aggregate reply cannot restore revoked access', () async {
+    final reader = _AdminReader();
+    final container = ProviderContainer.test(
+      overrides: [
+        serverTargetProvider.overrideWithValue(const NoServer()),
+        callLogAccessProvider.overrideWithValue(reader),
+        connectedAccessProvider.overrideWithBuild(
+          (ref, _) => ref.watch(_permissions),
+        ),
+      ],
+    );
+    final listener = container.listen(callLogProvider, (_, _) {});
+    addTearDown(listener.close);
+    final actions = container.read(callLogProvider.notifier);
+    final permissions = container.read(_permissions.notifier);
+    permissions.allow(true);
+    await actions.own();
+    final own = container.read(callLogProvider);
+    expect(own, isA<CallLogOwn>());
+    final pending = actions.totals();
+    expect(container.read(callLogProvider), isA<CallLogLoading>());
+    permissions.allow(false);
+    expect(container.read(callLogProvider), same(own));
+    reader.aggregate.complete(_aggregate());
+    await pending;
+    expect(container.read(callLogProvider), same(own));
+  });
+
   testWidgets(
     'Member receipts and admin totals are separate and clear at sign-out',
     (tester) async {
       final reader = _Reader();
+      final admin = _AdminReader()..aggregate.complete(_aggregate());
       final container = ProviderContainer.test(
         overrides: [
           serverTargetProvider.overrideWithValue(const NoServer()),
           callLogAccessProvider.overrideWith((ref) => ref.watch(_fixture)),
+          connectedAccessProvider.overrideWithBuild(
+            (ref, _) => ref.watch(_permissions),
+          ),
         ],
       );
       final access = container.read(_fixture.notifier);
@@ -109,7 +159,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('SyntheticOwnOperation'), findsOneWidget);
-      access.use(_AdminReader());
+      access.use(admin);
+      container.read(_permissions.notifier).allow(true);
       await tester.pumpAndSettle();
       expect(find.text('SyntheticOwnOperation'), findsNothing);
       await tester.tap(find.text('Server totals by route'));
@@ -125,22 +176,22 @@ void main() {
 }
 
 final class _AdminReader implements CallLogAccess {
-  @override
-  bool get admin => true;
-
+  final aggregate = Completer<EsiRouteCountPage>();
   @override
   Future<EsiCallLogPage> own(EsiCallLogCursor? after) async =>
-      fail('admin only asked to read aggregates');
+      EsiCallLogPage(status: 'ok', rows: []);
 
   @override
-  Future<EsiRouteCountPage> totals() async => EsiRouteCountPage(
-    status: 'ok',
-    rows: [
-      EsiRouteCount(
-        operation: 'SyntheticAggregateOperation',
-        total: 5,
-        errors: 1,
-      ),
-    ],
-  );
+  Future<EsiRouteCountPage> totals() => aggregate.future;
 }
+
+EsiRouteCountPage _aggregate() => EsiRouteCountPage(
+  status: 'ok',
+  rows: [
+    EsiRouteCount(
+      operation: 'SyntheticAggregateOperation',
+      total: 5,
+      errors: 1,
+    ),
+  ],
+);

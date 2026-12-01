@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:kaname_esi/kaname_esi.dart' show EsiRefusalReason;
@@ -46,6 +47,10 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
     final desktop = desktopState?.value;
     final connection = state.connected;
     final connected = connection?.pilot;
+    final accountId = ref
+        .watch(connectedAccountSessionProvider)
+        ?.pilot
+        .memberId;
     final local = desktop?.pilot;
     final nativeReady = desktop?.clientId != null;
     final idle = state is AccountIdle;
@@ -95,6 +100,18 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
         if (connected != null) ...[
           Text(l10n.esiServerPilot(connected.name)),
           if (serverHolder != null) Text(serverHolder),
+        ],
+        if (accountId case final id?) ...[
+          Text(l10n.accessAccountId),
+          SelectableText(id),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: () => Clipboard.setData(ClipboardData(text: id)),
+              icon: const Icon(Icons.copy),
+              label: Text(l10n.accessCopyId),
+            ),
+          ),
         ],
         if (state case AccountBrowser(:final attempt)) ...[
           Text(

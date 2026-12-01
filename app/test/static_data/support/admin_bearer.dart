@@ -1,12 +1,27 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kaname_app/access_control/logic/connected_access.dart';
+import 'package:kaname_app/static_data/logic/admin_session_notifier.dart';
+import 'package:kaname_client/kaname_client.dart';
 
-final testBearerProvider = NotifierProvider<TestBearer, String?>(
-  TestBearer.new,
-);
+final testBearerProvider =
+    NotifierProvider<TestBearer, StaticDataAdminAuthority?>(TestBearer.new);
 
-final class TestBearer extends Notifier<String?> {
+final class TestBearer extends Notifier<StaticDataAdminAuthority?> {
   @override
-  String? build() => null;
+  StaticDataAdminAuthority? build() => null;
 
-  void set(String? value) => state = value;
+  void set(String? value) => state = value == null
+      ? null
+      : (
+          bearer: value,
+          snapshot: AccessReady(
+            AccessSummary(
+              status: AccessStatus.ok,
+              accountId: '4',
+              capabilityIds: [staticDataAdminPermission],
+              managesGroups: false,
+              ordinaryCapabilities: [],
+            ),
+          ),
+        );
 }

@@ -45,10 +45,11 @@ names the variable when one is missing or empty. The file is ignored by git;
 only `deploy/.env.example`, with placeholders, is committed.
 
 Remove `KANAME_ADMIN_KEY` from old installs. The server ignores the former key
-and has no key-check endpoint. To enable static-data actions, configure EVE
-sign-in and add verified character IDs to `KANAME_ESI_SSO_ADMIN_CHARACTERS`.
-Update the server and app together. Public status and job reads still work
-without signing in (ADR 0018).
+and has no key-check endpoint. Configure EVE sign-in and grant
+`static-data.admin` through a group or a member-state rule. See
+[Confidential EVE sign-in](#confidential-eve-sign-in) for first-administrator
+setup. Update the server and app together. Public status and job reads still
+work without signing in (ADR 0018).
 
 ### Organisation tree
 
@@ -156,7 +157,8 @@ eligible ordinary sign-in creates the group and its first membership together.
 Later changes to the list do not change who is an administrator. A character
 known to have transferred cannot claim first-administrator access.
 
-Use **Settings → Access management** to appoint a second active account.
+Use **Settings → Access → Manage access groups → Administrators** to appoint
+a second active account.
 Keep a second administrator: removing the last active administrator is
 refused, but a verified CCP transfer can still leave the installation with
 no administrator who can sign in. The server does not re-open first-time
@@ -176,6 +178,46 @@ the same host do not affect the sign-in check.
 
 Kaname uses Postgres UTC for session deadlines. Once Postgres commits the
 removal of an expired session, a backward clock step cannot restore it.
+
+### M3 live check
+
+Use the local stack and test accounts. Set `KANAME_ESI_SSO_CLIENT_ID`,
+`KANAME_ESI_SSO_CLIENT_SECRET`, `KANAME_ESI_VAULT_KEY`,
+`KANAME_ESI_SSO_REDIRECT_URI=http://localhost/auth/esi/callback` and
+`KANAME_ESI_SSO_ALLOW_LOCAL_HTTP=true` in `deploy/.env`. Use the same callback
+in the EVE application registration.
+
+1. Set `KANAME_ORG_TREE` to the main character's corporation or alliance,
+   set `KANAME_MEMBER_STATE_RULES=tree=member`, and leave
+   `KANAME_STATE_CAPABILITY_GRANTS` empty. Use an install that has not claimed
+   its first administrator, or start with an existing administrator account.
+   For a first claim, set `KANAME_ESI_SSO_ADMIN_CHARACTERS` to the main's CCP
+   character ID. Run `mise run stack:up` and open `http://localhost/`.
+2. Sign in as the main in **Settings → EVE account** and link an alt using
+   **Link character**. After the server observes affiliation, select
+   **Refresh characters** in **Linked characters**. Check that the roster
+   marks the main and lists the alt, that the main's saved affiliation is
+   inside the tree, and that the account state is **Member**.
+   Copy the account ID, then sign in as the alt in another browser
+   profile. Confirm the same account ID, roster and account state.
+3. Use a separate profile to sign in as a different in-tree account. Copy
+   its account ID. Confirm it has **No access permissions** and no
+   **Auto-update** switch under **Static data**. In the administrator's
+   Settings, choose **Access → Manage access groups → Create group**.
+   Give the group **Manage static data**, save it, open it and add the
+   target account ID under **Members**.
+4. In the target profile, stay signed in and choose **Refresh access**.
+   Confirm **Manage static data** and the **Auto-update** switch appear.
+   Toggle **Auto-update**, wait for the confirmed value, then restore the
+   original value. In the administrator profile, remove that account from
+   the group. In the target profile, refresh access again and check that
+   the switch and permission are gone. Public static-data status is still
+   visible.
+5. In another profile, sign in with an unlinked character outside the tree.
+   After an affiliation observation, select **Refresh characters** and
+   **Refresh access**. Verify there is no member state, no access permission, no
+   group-management action, no static-data controls and no ESI route
+   totals. **My calls** is still available.
 
 ### Upgrading M2 sign-ins to member accounts
 

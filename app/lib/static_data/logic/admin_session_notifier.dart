@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kaname_client/kaname_client.dart';
 
+import '../../access_control/logic/connected_access.dart';
 import '../../esi_sso/logic/account.dart';
 import '../../server/data/secure_for_admin.dart';
 import '../../server/data/server_address.dart';
@@ -28,14 +29,27 @@ ClientStaticDataAdmin _adminClient(Ref ref, Uri uri) {
   return client;
 }
 
-/// Current verified admin bearer for the exact target; null is read-only.
-final staticDataAdminBearerProvider = Provider<String?>((ref) {
+/// An exact bearer and confirmed presentation generation for static data.
+typedef StaticDataAdminAuthority = ({String bearer, AccessReady snapshot});
+
+/// Current static-data authority for the exact target; null is read-only.
+final staticDataAdminAuthorityProvider = Provider<StaticDataAdminAuthority?>((
+  ref,
+) {
   final session = ref.watch(connectedAccountSessionProvider);
-  if (session == null || !session.pilot.admin) return null;
-  return switch (ref.watch(serverTargetProvider)) {
-    ConfiguredServer(:final uri) => session.bearerFor(uri),
-    _ => null,
-  };
+  final snapshot = ref.watch(connectedAccessProvider);
+  if (session == null ||
+      snapshot is! AccessReady ||
+      !snapshot.allows(staticDataAdminPermission)) {
+    return null;
+  }
+  if (ref.watch(serverTargetProvider) case ConfiguredServer(:final uri)
+      when isSecureForAdmin(uri)) {
+    if (session.bearerFor(uri) case final String bearer) {
+      return (bearer: bearer, snapshot: snapshot);
+    }
+  }
+  return null;
 });
 
 /// Monotonic time since an arbitrary origin, used for job limits (D18).
@@ -71,7 +85,7 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
   StaticDataAdminClient? _client;
   late AdminSettingTracker _setting;
   late Duration Function() _elapsed;
-  String? _connectedBearer;
+  StaticDataAdminAuthority? _connectedAuthority;
   late String Function() _newId;
   late Timer Function(Duration, void Function()) _timer;
   bool _built = false;
@@ -97,8 +111,8 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
       NoServer() || InvalidServer() => false,
     };
     _elapsed = ref.read(adminSessionElapsedProvider);
-    _connectedBearer = ref.read(staticDataAdminBearerProvider);
-    _bearer = _connectedBearer;
+    _connectedAuthority = ref.read(staticDataAdminAuthorityProvider);
+    _bearer = _connectedAuthority?.bearer;
     _newId = ref.read(adminRequestIdProvider);
     _timer = ref.read(staticDataTimersProvider);
     _visible = ref.read(staticDataSettingsVisibleProvider);
@@ -112,7 +126,7 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
       _lifetime++;
       _built = false;
       _authorityEpoch++;
-      _connectedBearer = null;
+      _connectedAuthority = null;
       _bearer = null;
       _setting.dispose();
       _pollTimer?.cancel();
@@ -123,10 +137,10 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
       _snapshot = null;
       _configured = null;
     });
-    ref.listen(staticDataAdminBearerProvider, (_, next) {
-      if (_connectedBearer == next) return;
-      _connectedBearer = next;
-      _bearer = next;
+    ref.listen(staticDataAdminAuthorityProvider, (_, next) {
+      if (_connectedAuthority == next) return;
+      _connectedAuthority = next;
+      _bearer = next?.bearer;
       _authorityEpoch++;
       _publish();
     });
@@ -200,6 +214,9 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
     }
     _authorityEpoch++;
     _bearer = null;
+    if (_connectedAuthority?.snapshot case final snapshot?) {
+      ref.read(connectedAccessProvider.notifier).refuse(snapshot);
+    }
     return true;
   }
 

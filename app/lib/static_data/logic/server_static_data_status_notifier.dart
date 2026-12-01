@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kaname_client/kaname_client.dart';
 
+import '../../access_control/logic/access_visibility.dart';
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
 import '../data/rpc_call.dart';
@@ -243,13 +244,17 @@ class _StaticDataSettingsVisibilityBindingState
   }
 
   void _update() {
+    final path = widget.router.routeInformationProvider.value.uri.path;
+    ref
+        .read(connectedAccessVisibilityProvider.notifier)
+        .show(
+          _foreground && (path == '/settings' || path == accessManagementPath)
+              ? path
+              : null,
+        );
     ref
         .read(staticDataSettingsVisibleProvider.notifier)
-        .setVisible(
-          _foreground &&
-              widget.router.routeInformationProvider.value.uri.path ==
-                  '/settings',
-        );
+        .setVisible(_foreground && path == '/settings');
   }
 
   @override

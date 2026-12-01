@@ -946,10 +946,10 @@ abstract class AppLocalizations {
   /// **'Failed, see the server log'**
   String get sdReasonOther;
 
-  /// Static-data mutations require a current administrator session.
+  /// Static-data mutations require a confirmed capability.
   ///
   /// In en, this message translates to:
-  /// **'Sign in with a server admin account.'**
+  /// **'These actions require permission to manage static data.'**
   String get sdAdminSignIn;
 
   /// No administrators are configured for static-data actions.
@@ -1863,6 +1863,240 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Calls: {total} · Errors: {errors}'**
   String esiCallLogRouteCounts(int total, int errors);
+
+  /// No description provided for @accessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Access'**
+  String get accessTitle;
+
+  /// No description provided for @accessRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh access'**
+  String get accessRefresh;
+
+  /// No description provided for @accessChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking access…'**
+  String get accessChecking;
+
+  /// No description provided for @accessNoSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to a secure server to check access.'**
+  String get accessNoSession;
+
+  /// No description provided for @accessUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The server could not confirm your access. Refresh access to try again.'**
+  String get accessUnavailable;
+
+  /// No description provided for @accessNoGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not manage any access groups.'**
+  String get accessNoGroups;
+
+  /// No description provided for @accessNoPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'No access permissions.'**
+  String get accessNoPermissions;
+
+  /// No description provided for @accessManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage access groups'**
+  String get accessManage;
+
+  /// No description provided for @accessGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups'**
+  String get accessGroups;
+
+  /// No description provided for @accessBackToGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to groups'**
+  String get accessBackToGroups;
+
+  /// No description provided for @accessAdministrators.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrators'**
+  String get accessAdministrators;
+
+  /// No description provided for @accessKeepSecondAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep a second administrator on a separate account. You cannot remove the last active administrator.'**
+  String get accessKeepSecondAdmin;
+
+  /// No description provided for @accessCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create group'**
+  String get accessCreate;
+
+  /// No description provided for @accessEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit group'**
+  String get accessEdit;
+
+  /// No description provided for @accessGroupName.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get accessGroupName;
+
+  /// No description provided for @accessRequiredName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a group name.'**
+  String get accessRequiredName;
+
+  /// No description provided for @accessSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save group'**
+  String get accessSave;
+
+  /// No description provided for @accessArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive group'**
+  String get accessArchive;
+
+  /// No description provided for @accessArchiveWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive {group}? This removes its permissions, members and managers. You cannot undo this.'**
+  String accessArchiveWarning(String group);
+
+  /// No description provided for @accessMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Members'**
+  String get accessMembers;
+
+  /// No description provided for @accessManagers.
+  ///
+  /// In en, this message translates to:
+  /// **'Managers'**
+  String get accessManagers;
+
+  /// No description provided for @accessNoAssignments.
+  ///
+  /// In en, this message translates to:
+  /// **'No accounts assigned.'**
+  String get accessNoAssignments;
+
+  /// No description provided for @accessAddMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Add member'**
+  String get accessAddMember;
+
+  /// No description provided for @accessAddManager.
+  ///
+  /// In en, this message translates to:
+  /// **'Add manager'**
+  String get accessAddManager;
+
+  /// No description provided for @accessAppoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Appoint administrator'**
+  String get accessAppoint;
+
+  /// No description provided for @accessRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get accessRemove;
+
+  /// No description provided for @accessRemoveWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {account} from {group}?'**
+  String accessRemoveWarning(String account, String group);
+
+  /// No description provided for @accessNextPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Next page'**
+  String get accessNextPage;
+
+  /// No description provided for @accessFirstPage.
+  ///
+  /// In en, this message translates to:
+  /// **'First page'**
+  String get accessFirstPage;
+
+  /// No description provided for @accessAccountId.
+  ///
+  /// In en, this message translates to:
+  /// **'Account ID'**
+  String get accessAccountId;
+
+  /// No description provided for @accessCopyId.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy account ID'**
+  String get accessCopyId;
+
+  /// No description provided for @accessInvalidAccountId.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the account ID shown in the pilot’s Settings.'**
+  String get accessInvalidAccountId;
+
+  /// No description provided for @accessStaticData.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage static data'**
+  String get accessStaticData;
+
+  /// No description provided for @accessSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes saved.'**
+  String get accessSaved;
+
+  /// No description provided for @accessBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is busy. Try again.'**
+  String get accessBusy;
+
+  /// No description provided for @accessInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The server rejected these values. Check the group name, permissions or account ID.'**
+  String get accessInvalid;
+
+  /// No description provided for @accessNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This group or account is no longer available.'**
+  String get accessNotFound;
+
+  /// No description provided for @accessLastAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot remove the last active administrator.'**
+  String get accessLastAdmin;
+
+  /// No description provided for @accessUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not confirm the change. Check the current assignments before trying again.'**
+  String get accessUnconfirmed;
 }
 
 class _AppLocalizationsDelegate

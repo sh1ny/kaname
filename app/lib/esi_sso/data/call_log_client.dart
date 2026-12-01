@@ -2,9 +2,6 @@ import 'package:kaname_client/kaname_client.dart';
 
 /// A generated client bound to one verified viewer and origin.
 abstract interface class CallLogAccess {
-  /// The server verified this session's admin scope.
-  bool get admin;
-
   /// Lists one page for this viewer without a caller-supplied filter.
   Future<EsiCallLogPage> own(EsiCallLogCursor? after);
 
@@ -27,16 +24,13 @@ final class KanameRpcBearer implements ClientAuthKeyProvider {
 /// A viewer-scoped generated client for the Settings call-log panel.
 final class ClientCallLog implements CallLogAccess {
   /// Binds the client to [base] and a bearer already checked for that origin.
-  ClientCallLog(Uri base, String bearer, {required this.admin})
+  ClientCallLog(Uri base, String bearer)
     : _client = Client(
         base.toString(),
         connectionTimeout: const Duration(seconds: 15),
       )..authKeyProvider = KanameRpcBearer(bearer);
 
   final Client _client;
-
-  @override
-  final bool admin;
 
   @override
   Future<EsiCallLogPage> own(EsiCallLogCursor? after) =>

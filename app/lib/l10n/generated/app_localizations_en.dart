@@ -477,7 +477,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sdReasonOther => 'Failed, see the server log';
 
   @override
-  String get sdAdminSignIn => 'Sign in with a server admin account.';
+  String get sdAdminSignIn =>
+      'These actions require permission to manage static data.';
 
   @override
   String get sdAdminNotConfigured =>
@@ -993,4 +994,131 @@ class AppLocalizationsEn extends AppLocalizations {
   String esiCallLogRouteCounts(int total, int errors) {
     return 'Calls: $total · Errors: $errors';
   }
+
+  @override
+  String get accessTitle => 'Access';
+
+  @override
+  String get accessRefresh => 'Refresh access';
+
+  @override
+  String get accessChecking => 'Checking access…';
+
+  @override
+  String get accessNoSession => 'Sign in to a secure server to check access.';
+
+  @override
+  String get accessUnavailable =>
+      'The server could not confirm your access. Refresh access to try again.';
+
+  @override
+  String get accessNoGroups => 'You do not manage any access groups.';
+
+  @override
+  String get accessNoPermissions => 'No access permissions.';
+
+  @override
+  String get accessManage => 'Manage access groups';
+
+  @override
+  String get accessGroups => 'Groups';
+
+  @override
+  String get accessBackToGroups => 'Back to groups';
+
+  @override
+  String get accessAdministrators => 'Administrators';
+
+  @override
+  String get accessKeepSecondAdmin =>
+      'Keep a second administrator on a separate account. You cannot remove the last active administrator.';
+
+  @override
+  String get accessCreate => 'Create group';
+
+  @override
+  String get accessEdit => 'Edit group';
+
+  @override
+  String get accessGroupName => 'Group name';
+
+  @override
+  String get accessRequiredName => 'Enter a group name.';
+
+  @override
+  String get accessSave => 'Save group';
+
+  @override
+  String get accessArchive => 'Archive group';
+
+  @override
+  String accessArchiveWarning(String group) {
+    return 'Archive $group? This removes its permissions, members and managers. You cannot undo this.';
+  }
+
+  @override
+  String get accessMembers => 'Members';
+
+  @override
+  String get accessManagers => 'Managers';
+
+  @override
+  String get accessNoAssignments => 'No accounts assigned.';
+
+  @override
+  String get accessAddMember => 'Add member';
+
+  @override
+  String get accessAddManager => 'Add manager';
+
+  @override
+  String get accessAppoint => 'Appoint administrator';
+
+  @override
+  String get accessRemove => 'Remove';
+
+  @override
+  String accessRemoveWarning(String account, String group) {
+    return 'Remove $account from $group?';
+  }
+
+  @override
+  String get accessNextPage => 'Next page';
+
+  @override
+  String get accessFirstPage => 'First page';
+
+  @override
+  String get accessAccountId => 'Account ID';
+
+  @override
+  String get accessCopyId => 'Copy account ID';
+
+  @override
+  String get accessInvalidAccountId =>
+      'Enter the account ID shown in the pilot’s Settings.';
+
+  @override
+  String get accessStaticData => 'Manage static data';
+
+  @override
+  String get accessSaved => 'Changes saved.';
+
+  @override
+  String get accessBusy => 'The server is busy. Try again.';
+
+  @override
+  String get accessInvalid =>
+      'The server rejected these values. Check the group name, permissions or account ID.';
+
+  @override
+  String get accessNotFound => 'This group or account is no longer available.';
+
+  @override
+  String get accessLastAdmin =>
+      'You cannot remove the last active administrator.';
+
+  @override
+  String get accessUnconfirmed =>
+      'The server did not confirm the change. Check the current assignments before trying again.';
 }

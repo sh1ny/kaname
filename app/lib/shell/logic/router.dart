@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../access_control/ui/access_management_page.dart';
 import '../../settings/ui/change_report_page.dart';
 import '../ui/app_frame.dart';
 import '../ui/not_found_screen.dart';
@@ -79,6 +80,12 @@ GoRouter buildRouter({
                         path: 'static-data/report',
                         pageBuilder: (context, state) =>
                             _page(state, const ChangeReportPage()),
+                      ),
+                    if (identical(slot, registry.settings))
+                      GoRoute(
+                        path: 'access',
+                        pageBuilder: (context, state) =>
+                            _page(state, const AccessManagementPage()),
                       ),
                   ],
                 ),
