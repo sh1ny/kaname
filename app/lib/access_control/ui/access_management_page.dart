@@ -143,13 +143,23 @@ class _GroupsState extends ConsumerState<_Groups> {
   }
 
   Future<void> _list([String? after]) async {
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _actionResult = null;
+    });
     try {
       final page = await widget.client.groups(after);
       if (!_current || _refused(page.status)) return;
       setState(() {
-        _groups = page;
-        if (page.status == AccessStatus.ok) _laterGroups = after != null;
+        final retryable =
+            page.status == AccessStatus.busy ||
+            page.status == AccessStatus.unavailable;
+        if (retryable && _groups?.status == AccessStatus.ok) {
+          _actionResult = page.status;
+        } else {
+          _groups = page;
+          if (page.status == AccessStatus.ok) _laterGroups = after != null;
+        }
       });
     } on Object {
       if (_current) setState(() => _actionResult = AccessStatus.unavailable);

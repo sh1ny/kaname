@@ -153,6 +153,23 @@ void main() {
         await session.db.unsafeExecute('DELETE FROM $table');
       }
       """,
+      '''
+      void bypass() => _write(session, capability,
+        run: (tx, gate, permit, group, account) async {
+          await AccessGroupRow.db.updateRow(session, group, transaction: tx);
+          await session.db.unsafeExecute('DELETE FROM access_group_grant',
+            transaction: tx);
+        });
+      ''',
+      '''
+      void bypass() => _write(session, capability,
+        run: (tx, gate, permit, group, account) async {
+          if (verify) permit.require(capability);
+          await session.db.unsafeExecute('DELETE FROM access_group_grant',
+            transaction: tx);
+          permit.require(capability);
+        });
+      ''',
     ]) {
       expect(_check(_groups, source), [
         '$_groups: group write outside its admitted effect',
@@ -168,6 +185,7 @@ void main() {
       _check(_groups, '''
       void edit() => _write(session, capability,
         run: (tx, gate, permit, group, account) async {
+          permit.require(capability, groupId: group.id);
           await AccessGroupRow.db.updateRow(session, group, transaction: tx);
           await session.db.unsafeExecute('DELETE FROM access_group_grant',
             transaction: tx);
@@ -261,19 +279,48 @@ final class _Boundary extends RecursiveAstVisitor<void> {
   bool _settingWriter(AstNode node) =>
       path == _setting && _member(node) == '_protectedSettingWrite';
 
-  bool _groupWriter(AstNode node) => switch (path) {
-    _groups =>
-      _member(node) == '_setEdge' ||
-          _admissionParameter(
-                node,
-                gateMethod: '_write',
-                arity: 5,
-                permitIndex: 2,
-              ) !=
-              null,
-    _bootstrap => _member(node) == 'claimInitialAdministrator',
-    _ => false,
-  };
+  bool _groupWriter(AstNode node) {
+    if (path == _bootstrap) return _member(node) == 'claimInitialAdministrator';
+    if (path != _groups) return false;
+    final permit = _member(node) == '_setEdge'
+        ? 'permit'
+        : _admissionParameter(
+            node,
+            gateMethod: '_write',
+            arity: 5,
+            permitIndex: 2,
+          );
+    return permit != null && _checkedBeforeEffect(node, permit);
+  }
+
+  bool _checkedBeforeEffect(AstNode effect, String permit) {
+    var child = effect;
+    for (var parent = child.parent; parent != null; parent = child.parent) {
+      // Require a direct check in the outer function body. A conditional
+      // check, a check in a nested function, or one after the write cannot
+      // guard the effect.
+      if (parent case Block(:final statements)
+          when parent.parent is BlockFunctionBody) {
+        for (final statement in statements) {
+          if (identical(statement, child)) break;
+          if (statement
+              case ExpressionStatement(
+                expression: MethodInvocation(
+                  target: SimpleIdentifier(name: final receiver),
+                  methodName: SimpleIdentifier(name: 'require'),
+                ),
+              )
+              when receiver == permit) {
+            return true;
+          }
+        }
+        return false;
+      }
+      if (parent is FunctionBody) return false;
+      child = parent;
+    }
+    return false;
+  }
 
   bool _jobWriter(AstNode node) => switch ((path, _member(node))) {
     (_jobStore, 'insertAdmittedAdminOperation') ||

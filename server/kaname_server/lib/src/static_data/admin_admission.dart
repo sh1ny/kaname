@@ -246,11 +246,14 @@ final class AdminAdmission {
       return _answer(AdminAnswerOutcome.workerNotRunning);
     }
     if (row != null) return _fromRow(key, row);
+    // A first miss can precede a commit or job completion during the gate.
+    // Resolve the bounded relookup before answering from the active slot.
+    if (onMiss == null) return null;
     if (_currentSlot case final active?
         when active.insertDispatched && active.key.id == key.id) {
       return _remembered(key, active.key);
     }
-    return onMiss?.call();
+    return onMiss();
   }
 
   Future<T> _withAdminSession<T>(Future<T> Function(Session) work) async =>

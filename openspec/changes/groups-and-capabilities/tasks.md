@@ -151,6 +151,8 @@ New or changed behavior starts red. Unchanged cases start green and are re-run i
 - With tokens available, compare denied and unavailable contender replies with an empty slot. Check public reads, no worker or settlement before dispatch, and slot reuse after the holder loses authority, cannot confirm it or expires on the injected clock. Use event barriers and a whole-test hang guard.
 - Observe a real Postgres lock wait during two last-admin removals. Check that the architecture guard rejects direct group writes and that HTTP 429 maps to busy in the access client.
 
+The owner approved one further fix round (item 222, event `e6303`, "Fix all four"). Cover a stale miss before live authorization, direct group writes that ignore or check the permit too late, and an account reply that arrives after sign-out. Keep the last confirmed group page and its navigation when a page request fails and can be retried.
+
 ## Workflow follow-up
 
 - Specwright pre-ship review, PR checks and both review bots precede archive. Archive on the PR branch, verify the archive-only head and CI, and leave the merge to the owner.

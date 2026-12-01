@@ -481,19 +481,133 @@ void main() {
     ]);
   });
 
-  testWidgets('The viewer changes while opening Settings', (tester) async {
-    final session = await _login();
-    final container = _container(session);
-    await _mount(
-      tester,
-      container,
-      const SingleChildScrollView(child: EsiAccountSection()),
+  testWidgets('A late link reply cannot restore the signed-out account ID', (
+    tester,
+  ) async {
+    final link = Completer<http.Response>();
+    final linkSent = Completer<void>();
+    final viewer = {
+      'memberId': _account,
+      'characterId': '10',
+      'characterName': 'Pilot 10',
+    };
+    await http.runWithClient(
+      () async {
+        final container = ProviderContainer.test(
+          overrides: [
+            serverTargetProvider.overrideWithValue(ConfiguredServer(_origin)),
+            desktopAccountProvider.overrideWith((_) async => null),
+          ],
+        );
+        await _mount(
+          tester,
+          container,
+          const SingleChildScrollView(child: EsiAccountSection()),
+        );
+        final account = container.read(accountProvider.notifier);
+        await account.start();
+        await account.complete(code: 'sign-in');
+        await tester.pumpAndSettle();
+        expect(find.text(_account), findsOneWidget);
+        expect(find.text('Copy account ID'), findsOneWidget);
+
+        await account.linkCharacter();
+        final completing = account.complete(code: 'link-alt');
+        await Future.any([
+          linkSent.future,
+          completing.then((_) => fail('The link reply was not held')),
+        ]);
+        await account.signOut();
+        await tester.pumpAndSettle();
+        expect(find.text(_account), findsNothing);
+
+        link.complete(_json({'status': 'linked'}));
+        await completing;
+        await tester.pumpAndSettle();
+        expect(find.text(_account), findsNothing);
+        expect(find.text('Copy account ID'), findsNothing);
+      },
+      () => MockClient(
+        (request) async => switch (_method(request)) {
+          'begin' => _json({
+            'attemptId': _token,
+            'authorizationUrl': 'https://login.eveonline.com/oauth',
+          }),
+          'complete'
+              when (jsonDecode(request.body) as Map<String, Object?>)['link'] ==
+                  true =>
+            () {
+              linkSent.complete();
+              return link.future;
+            }(),
+          'complete' => _json({...viewer, 'session': _token}),
+          'viewer' => _json(viewer),
+          'sign-out' => _json({'status': 'signedOut'}),
+          final method => fail('Unexpected account action: $method'),
+        },
+      ),
     );
-    expect(find.text(_account), findsOneWidget);
-    container.read(_viewer.notifier).use(null);
-    await tester.pump();
-    expect(find.text(_account), findsNothing);
-    expect(find.text('Copy account ID'), findsNothing);
+  });
+
+  testWidgets('A busy next page leaves the current page and permits retry', (
+    tester,
+  ) async {
+    final session = await _login();
+    var thirdPageRequests = 0;
+    await http.runWithClient(
+      () async {
+        final container = _container(session, page: true);
+        await _mount(tester, container, const AccessManagementPage());
+        await tester.pumpAndSettle();
+        await _tap(tester, 'Next page');
+        await tester.pumpAndSettle();
+        expect(find.text('Group 2'), findsOneWidget);
+
+        await _tap(tester, 'Next page');
+        await tester.pumpAndSettle();
+        expect(find.text('The server is busy. Try again.'), findsOneWidget);
+        expect(find.text('Group 2'), findsOneWidget);
+        expect(find.text('First page'), findsOneWidget);
+
+        await _tap(tester, 'Next page');
+        await tester.pumpAndSettle();
+        expect(find.text('Group 3'), findsOneWidget);
+        expect(find.text('The server is busy. Try again.'), findsNothing);
+        await _tap(tester, 'First page');
+        await tester.pumpAndSettle();
+        expect(find.text('Group 1'), findsOneWidget);
+      },
+      () => MockClient((request) async {
+        switch (_method(request)) {
+          case 'summary':
+            return _json(_reply([_admin]).toJson());
+          case 'groups':
+            final body = jsonDecode(request.body) as Map<String, Object?>;
+            final id = switch (body['after']) {
+              null => '1',
+              '1' => '2',
+              '2' => '3',
+              final cursor => fail('Unexpected group cursor: $cursor'),
+            };
+            if (id == '3' && ++thirdPageRequests == 1) {
+              return _json(
+                AccessGroupPage(status: AccessStatus.busy, groups: []).toJson(),
+              );
+            }
+            return _json(
+              AccessGroupPage(
+                status: AccessStatus.ok,
+                groups: [
+                  AccessGroup(id: id, label: 'Group $id', isProtected: false),
+                ],
+                next: id == '3' ? null : id,
+              ).toJson(),
+            );
+          default:
+            fail('Unexpected access method: ${_method(request)}');
+        }
+      }),
+    );
   });
 
   testWidgets(

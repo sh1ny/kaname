@@ -41,6 +41,7 @@ void main() {
   Future<void> Function(int call)? beforeSession;
   Future<void> Function(int call)? afterSession;
   Future<void> Function()? beforeOperationLookup;
+  Future<void> Function()? beforeAuthorization;
   Future<void> Function(int call)? beforeCommit;
 
   Future<void> start({bool admin = false}) async {
@@ -54,6 +55,7 @@ void main() {
     beforeSession = null;
     afterSession = null;
     beforeOperationLookup = null;
+    beforeAuthorization = null;
     beforeCommit = null;
     settings = await server.pod.withSession(migratedDatabaseSettings);
     final scratch = sdeScratchRootFor(settings);
@@ -69,13 +71,18 @@ void main() {
       final call = ++poolCalls;
       final probe = beforeOperationLookup;
       beforeOperationLookup = null;
+      final authorize = beforeAuthorization;
+      beforeAuthorization = null;
       await beforeSession?.call(call);
       final value = await server.pod.withSession((session) async {
         final committing = beforeCommit;
-        if (probe == null && committing == null) return action(session);
+        if (probe == null && committing == null && authorize == null) {
+          return action(session);
+        }
         final observed = ObservedDatabaseSession(
           session,
           beforeFirstFind: probe,
+          beforeTransaction: authorize,
           beforeCommit: committing == null ? null : () => committing(call),
         );
         try {
@@ -952,7 +959,7 @@ void main() {
         // The raced replay has released its admission token; only storage is held.
         final inMemory = await rollback(1, revision);
         expect(inMemory.outcome, repeated.outcome);
-        expect(poolCalls, 5); // The replay still checks live authorization.
+        expect(poolCalls, 6); // Both lookups check live authorization.
       }
       expect(worker.rollbacks, isEmpty);
       expect(worker.checks, isEmpty);
@@ -1002,13 +1009,18 @@ void main() {
         addTearDown(() {
           if (!release.isCompleted) release.complete();
         });
-        afterSession = (index) async {
-          if (index != 1) return;
+        // The operation lookup already missed, but the live check has not run.
+        beforeAuthorization = () async {
           missed.complete();
           await release.future;
         };
         final stale = update(1);
-        await missed.future;
+        await Future.any([
+          missed.future,
+          stale.then(
+            (a) => fail('The request skipped authorization: ${a.outcome}'),
+          ),
+        ]);
         final fresh = update(1);
         final request = await _until(() async => worker.checks.singleOrNull);
         final store = await PostgresStaticDataStore.open(settings);
@@ -1087,6 +1099,7 @@ void main() {
           );
         }
       },
+      timeout: const Timeout(Duration(minutes: 3)),
     );
   }
 
