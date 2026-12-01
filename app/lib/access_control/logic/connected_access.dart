@@ -38,7 +38,10 @@ final connectedAccessClientProvider = Provider<AccessClient?>((ref) {
 
 /// Presentation grants for this exact connection. Every server action rechecks.
 sealed class ConnectedAccessState {
-  const ConnectedAccessState();
+  const ConnectedAccessState({this.afterWrite});
+
+  /// Outcome to report after an access-changing write forces a new snapshot.
+  final AccessStatus? afterWrite;
 
   /// Whether this confirmed snapshot can display the privileged controls.
   bool allows(String id) => switch (this) {
@@ -59,19 +62,16 @@ final class AccessLoading extends ConnectedAccessState {
 
 /// The connected server could not confirm access, including on older servers.
 final class AccessUnavailable extends ConnectedAccessState {
-  const AccessUnavailable._();
+  const AccessUnavailable._({super.afterWrite});
 }
 
 /// Identity (not value equality) is the fence for one set of protected replies.
 final class AccessReady extends ConnectedAccessState {
   /// Holds the confirmed result of one exact-session read.
-  const AccessReady(this.summary, {this.afterWrite});
+  const AccessReady(this.summary, {super.afterWrite});
 
   /// Grants and management rights returned by the connected server.
   final AccessSummary summary;
-
-  /// Outcome to report after an access-changing write forces a new snapshot.
-  final AccessStatus? afterWrite;
 }
 
 /// One presentation authority shared by group settings, static data and ESI.
@@ -83,12 +83,18 @@ final connectedAccessProvider =
 /// Refreshes and invalidates the live access snapshot without signing out.
 final class ConnectedAccess extends Notifier<ConnectedAccessState> {
   int _read = 0;
+  AccessClient? _writing;
+  bool _refreshAfterWrite = false;
+  AccessStatus? _writeOutcome;
 
   @override
   ConnectedAccessState build() {
     final client = ref.watch(connectedAccessClientProvider);
     final viewer = ref.watch(connectedAccountSessionProvider);
     final generation = ++_read;
+    _writing = null;
+    _refreshAfterWrite = false;
+    _writeOutcome = null;
     if (client == null || viewer == null) return const AccessDisconnected._();
     ref.listen(connectedAccessVisibilityProvider, (_, path) {
       if (path != null) unawaited(refresh());
@@ -107,11 +113,15 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     return const AccessLoading._();
   }
 
-  /// Rechecks the same bearer and immediately discards the old grants.
-  Future<void> refresh({AccessStatus? afterWrite}) async {
+  /// Discards the old grants and rechecks, after any submitted write settles.
+  Future<void> refresh() async {
     final client = ref.read(connectedAccessClientProvider);
     final account = ref.read(connectedAccountSessionProvider)?.pilot.memberId;
     if (client == null || account == null) return;
+    if (identical(_writing, client)) {
+      _refreshAfterWrite = true;
+      return;
+    }
     final generation = ++_read;
     state = const AccessLoading._();
     AccessSummary? result;
@@ -125,12 +135,57 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
         !identical(ref.read(connectedAccessClientProvider), client)) {
       return;
     }
+    final afterWrite = _writeOutcome;
+    _writeOutcome = null;
     state = switch (result) {
       final reply?
           when reply.status == AccessStatus.ok && reply.accountId == account =>
         AccessReady(reply, afterWrite: afterWrite),
-      _ => const AccessUnavailable._(),
+      _ => AccessUnavailable._(afterWrite: afterWrite),
     };
+  }
+
+  /// Runs one write for [snapshot] and reconciles it before another read.
+  ///
+  /// Returns a refusal for the current page, or null when refreshed, revoked
+  /// or no longer the same viewer. A lost reply is not a failed write: read
+  /// the server's current assignments instead of replaying the mutation.
+  Future<AccessStatus?> write(
+    AccessReady snapshot,
+    Future<AccessMutation> Function() send,
+  ) async {
+    final client = ref.read(connectedAccessClientProvider);
+    if (client == null || _writing != null || !identical(state, snapshot)) {
+      return null;
+    }
+    _writing = client;
+    AccessStatus status;
+    try {
+      status = (await send()).status;
+    } on Object {
+      status = AccessStatus.notConfirmed;
+    }
+    if (!ref.mounted ||
+        !identical(ref.read(connectedAccessClientProvider), client)) {
+      return null;
+    }
+    _writing = null;
+    final recheck =
+        _refreshAfterWrite ||
+        !identical(state, snapshot) ||
+        status == AccessStatus.ok ||
+        status == AccessStatus.notConfirmed;
+    _refreshAfterWrite = false;
+    if (status == AccessStatus.denied) {
+      refuse(snapshot);
+      return null;
+    }
+    if (!recheck) return status;
+    _writeOutcome = status;
+    if (ref.read(connectedAccessVisibilityProvider) != null) {
+      await refresh();
+    }
+    return null;
   }
 
   /// Clears only the generation that received a server-side refusal.

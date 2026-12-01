@@ -1,4 +1,7 @@
+import 'package:kaname_server/src/access_control/capability_catalogue.dart';
 import 'package:kaname_server/src/access_control/capability_gate.dart';
+import 'package:kaname_server/src/access_control/state_capability_policy.dart';
+import 'package:kaname_server/src/affiliation/member_state_reader.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/kaname_serverpod.dart';
@@ -7,6 +10,7 @@ import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
 import '../support/scratch_database.dart';
+import '../support/test_access.dart';
 
 const _setting = 'KANAME_STATE_CAPABILITY_GRANTS';
 final _now = DateTime.utc(2026, 12, 1, 10);
@@ -146,6 +150,44 @@ void main() {
       ),
     );
     auth = (await db((s) => sso.authenticate(s, bearer)))!;
+  });
+
+  test('The protected group does not inherit new module permissions', () async {
+    const newCapability = Capability('sample.publish', CapabilityKind.ordinary);
+    await db(
+      (s) => s.db.transaction((tx) => assignTestAdministrator(s, tx, account)),
+    );
+    await db((s) async {
+      final catalogue = CapabilityCatalogue([
+        ...CapabilityGate.forPod(s.serverpod)!.catalogue.declarations,
+        newCapability,
+      ]);
+      final gate = CapabilityGate(
+        catalogue: catalogue,
+        policy: StateCapabilityPolicy.fromEnvironment(catalogue, const {}),
+        states: MemberStateReader.forPod(s.serverpod),
+      );
+      final summary = await gate.summary(s, auth);
+      expect(
+        summary,
+        isA<CapabilityAllowed<({int account, List<String> ids})>>(),
+      );
+      final rights =
+          (summary as CapabilityAllowed<({int account, List<String> ids})>)
+              .value
+              .ids;
+      expect(rights, contains(staticDataAdminCapability.id));
+      expect(rights, isNot(contains(newCapability.id)));
+      expect(
+        await gate.authorize(
+          s,
+          auth,
+          newCapability,
+          run: (_) => fail('The new capability was implicitly granted'),
+        ),
+        isA<CapabilityDenied<Never>>(),
+      );
+    });
   });
 
   test('A stale or forged permission is presented', () async {

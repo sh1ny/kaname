@@ -153,7 +153,9 @@ The first eligible ordinary CCP sign-in from `KANAME_ESI_SSO_ADMIN_CHARACTERS` S
 
 ### Requirement: Administrator authority stays with its account
 
-An access administrator SHALL be able to designate another existing account with an unblocked linked signer as an administrator. A removal SHALL NOT take away the last administrator with an unblocked linked signer. A verified transfer SHALL still proceed. It SHALL NOT move account assignments to the new account or reopen bootstrap, even if it leaves no active administrator.
+An access administrator SHALL be able to appoint another existing account with an unblocked linked signer. A removal SHALL leave an administrator with an unblocked linked signer. A verified transfer SHALL proceed even if no active administrator remains. It SHALL NOT move account assignments to the new account or reopen bootstrap.
+
+Delegated managers have [membership authority only](#requirement-delegation-is-specific-to-a-group-and-to-membership).
 
 #### Scenario: Another administrator takes over
 

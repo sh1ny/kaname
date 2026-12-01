@@ -280,6 +280,67 @@ void main() {
     );
   });
 
+  testWidgets('Refresh waits for a submitted group write before rereading', (
+    tester,
+  ) async {
+    final session = await _login();
+    final creation = Completer<http.Response>();
+    var started = false;
+    var created = false;
+    var groupReads = 0;
+    await http.runWithClient(
+      () async {
+        final container = _container(session, page: true);
+        await _mount(tester, container, const AccessManagementPage());
+        await tester.pumpAndSettle();
+        expect(groupReads, 1);
+        await _tap(tester, 'Create group');
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'Release engineers');
+        await _tap(tester, 'Save group');
+        await tester.pumpAndSettle();
+        expect(started, isTrue);
+        await _tap(tester, 'Refresh access');
+        await tester.pumpAndSettle();
+        expect(groupReads, 1);
+        created = true;
+        creation.complete(
+          _json(AccessMutation(status: AccessStatus.ok, groupId: '4').toJson()),
+        );
+        await tester.pumpAndSettle();
+        expect(groupReads, 2);
+        expect(find.text('Release engineers'), findsOneWidget);
+        expect(find.text('Changes saved.'), findsOneWidget);
+      },
+      () => MockClient(
+        (request) async => switch (_method(request)) {
+          'summary' => _json(_reply([_admin]).toJson()),
+          'groups' => () {
+            groupReads++;
+            return _json(
+              AccessGroupPage(
+                status: AccessStatus.ok,
+                groups: [
+                  if (created)
+                    AccessGroup(
+                      id: '4',
+                      label: 'Release engineers',
+                      isProtected: false,
+                    ),
+                ],
+              ).toJson(),
+            );
+          }(),
+          'create' => () {
+            started = true;
+            return creation.future;
+          }(),
+          final method => fail('Unexpected access method: $method'),
+        },
+      ),
+    );
+  });
+
   testWidgets('Main and alt share one assignable identifier', (tester) async {
     final main = await _login();
     final alt = await _login(character: '11', token: 'b' * 43);

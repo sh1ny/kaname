@@ -72,7 +72,14 @@ final class AccessManagementPage extends ConsumerWidget {
                     switch (current) {
                       AccessDisconnected() => Text(l10n.accessNoSession),
                       AccessLoading() => _notice(l10n.accessChecking),
-                      AccessUnavailable() => _notice(l10n.accessUnavailable),
+                      AccessUnavailable(:final afterWrite) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (afterWrite != null)
+                            _notice(_status(l10n, afterWrite)),
+                          _notice(l10n.accessUnavailable),
+                        ],
+                      ),
                       AccessReady(:final summary)
                           when summary.managesGroups && client != null =>
                         _Groups(
@@ -80,7 +87,14 @@ final class AccessManagementPage extends ConsumerWidget {
                           snapshot: current,
                           client: client,
                         ),
-                      AccessReady() => Text(l10n.accessNoGroups),
+                      AccessReady(:final afterWrite) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (afterWrite != null)
+                            _notice(_status(l10n, afterWrite)),
+                          Text(l10n.accessNoGroups),
+                        ],
+                      ),
                     },
                   ],
                 ),
@@ -176,22 +190,14 @@ class _GroupsState extends ConsumerState<_Groups> {
       _busy = true;
       _actionResult = null;
     });
-    AccessStatus status;
-    try {
-      status = (await send()).status;
-    } on Object {
-      status = AccessStatus.notConfirmed;
-    }
-    if (!_current || _refused(status)) return;
-    if (status == AccessStatus.ok || status == AccessStatus.notConfirmed) {
-      final notifier = ref.read(connectedAccessProvider.notifier);
-      await notifier.refresh(afterWrite: status);
-    } else {
-      setState(() {
-        _busy = false;
-        _actionResult = status;
-      });
-    }
+    final status = await ref
+        .read(connectedAccessProvider.notifier)
+        .write(widget.snapshot, send);
+    if (!_current) return;
+    setState(() {
+      _busy = false;
+      _actionResult = status;
+    });
   }
 
   Widget _dialog(Widget Function(BuildContext) child) {

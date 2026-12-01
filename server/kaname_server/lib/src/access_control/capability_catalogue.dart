@@ -3,7 +3,7 @@ enum CapabilityKind {
   /// May come from an ordinary group or startup state policy.
   ordinary,
 
-  /// Granted only by the protected Administrators group.
+  /// Requires an explicit protected Administrators group grant.
   administrator,
 
   /// May also come from a delegation for one ordinary group.
@@ -13,13 +13,18 @@ enum CapabilityKind {
 /// Stable permission declared by the module that checks it.
 final class Capability {
   /// Declares [id] and which [kind] of grant the module accepts.
-  const Capability(this.id, this.kind);
+  const Capability(this.id, this.kind, {this.protectedGroupGrant = false});
 
   /// The ID in deployment configuration, group grants and access summaries.
   final String id;
 
   /// The authoritative sources this capability trusts.
   final CapabilityKind kind;
+
+  /// Whether membership in the protected Administrators group grants this ID.
+  ///
+  /// Registering a new capability never grants it to that group implicitly.
+  final bool protectedGroupGrant;
 }
 
 /// Immutable per-install registry; duplicate declarations stop startup.

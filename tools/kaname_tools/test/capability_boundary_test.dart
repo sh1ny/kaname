@@ -29,7 +29,6 @@ const _ownedCalls = {
   'countsForSeal': _totals,
   '_pageForSeal': _totals,
   '_compute': _totals,
-  '_setEdge': _groups,
 };
 
 void main() {
@@ -78,6 +77,26 @@ void main() {
       void bypass() => SdeSettingWrite.db.insertRow(s, row);
       '''),
       ['$_setting: setting write outside its admitted effect'],
+    );
+    expect(
+      _check(_groups, '''
+      void work() => _setEdge(s, tx, oldPermit, group, account, kind, assigned);
+      '''),
+      ['$_groups: _setEdge without its live admission'],
+    );
+    expect(
+      _check(_groups, '''
+      void work() => _write(session, capability,
+        run: (tx, gate, permit, group, account) =>
+          _setEdge(session, tx, permit, group, account, kind, assigned));
+      '''),
+      isEmpty,
+    );
+    expect(
+      _check(_groups, '''
+      void _write() => run(tx, gate, oldPermit, group, account);
+      '''),
+      ['$_groups: group mutation callback without its live admission'],
     );
   });
 
@@ -237,13 +256,37 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     if (owner != null && path != owner) {
       _report('$method outside its owning module');
     }
+    if (method == '_setEdge' &&
+        (path != _groups ||
+            !_usesAdmission(
+              node,
+              gateMethod: '_write',
+              arity: 5,
+              permitIndex: 2,
+            ))) {
+      _report('_setEdge without its live admission');
+    }
+    if (path == _groups &&
+        method == 'run' &&
+        _member(node) == '_write' &&
+        !_usesAdmission(node)) {
+      _report('group mutation callback without its live admission');
+    }
     super.visitMethodInvocation(node);
   }
 
-  bool _usesAdmission(MethodInvocation effect) {
+  bool _usesAdmission(
+    MethodInvocation effect, {
+    String gateMethod = 'authorize',
+    int arity = 1,
+    int permitIndex = 0,
+  }) {
     for (var parent = effect.parent; parent != null; parent = parent.parent) {
       if (parent is! FunctionExpression) continue;
-      final name = parent.parameters?.parameters.singleOrNull?.name?.lexeme;
+      final parameters = parent.parameters?.parameters;
+      final name = parameters?.length == arity
+          ? parameters![permitIndex].name?.lexeme
+          : null;
       final argument = parent.parent;
       if (name == null ||
           argument is! NamedArgument ||
@@ -252,7 +295,7 @@ final class _Boundary extends RecursiveAstVisitor<void> {
       }
       final invocation = argument.parent?.parent;
       return invocation is MethodInvocation &&
-          invocation.methodName.name == 'authorize' &&
+          invocation.methodName.name == gateMethod &&
           effect.argumentList.arguments.any(
             (argument) => argument is SimpleIdentifier && argument.name == name,
           );

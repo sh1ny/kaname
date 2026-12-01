@@ -195,10 +195,10 @@ final class AccessGroupStore {
     groupId: groupId,
     accountId: accountId,
     run: (tx, _, permit, group, account) async {
-      final id = group!.id!;
-      permit.require(_assignmentCapability(kind), groupId: id);
-      if (group.systemKey != null) return _mutation(AccessStatus.invalid);
-      await _setEdge(session, tx, id, account!, kind, assigned);
+      final row = group!;
+      if (row.systemKey != null) return _mutation(AccessStatus.invalid);
+      await _setEdge(session, tx, permit, row, account!, kind, assigned);
+      final id = row.id!;
       return _mutation(AccessStatus.ok, id);
     },
   );
@@ -214,9 +214,9 @@ final class AccessGroupStore {
     accountId: accountId,
     protected: true,
     run: (tx, _, permit, group, target) async {
-      final id = group!.id!;
+      final row = group!;
+      final id = row.id!;
       final account = target!;
-      permit.require(accessAdminCapability, groupId: id);
       final parameters = QueryParameters.named({
         if (!assigned) 'group': id,
         'account': account,
@@ -249,7 +249,8 @@ final class AccessGroupStore {
       await _setEdge(
         session,
         tx,
-        id,
+        permit,
+        row,
         account,
         AccessAssignmentKind.member,
         assigned,
@@ -469,11 +470,19 @@ final class AccessGroupStore {
   static Future<void> _setEdge(
     Session s,
     Transaction tx,
-    int group,
+    CapabilityAdmission permit,
+    AccessGroupRow group,
     int account,
     AccessAssignmentKind kind,
     bool assigned,
   ) async {
+    final id = group.id!;
+    permit.require(
+      group.systemKey == null
+          ? _assignmentCapability(kind)
+          : accessAdminCapability,
+      groupId: id,
+    );
     final table = _table(kind);
     await s.db.unsafeExecute(
       assigned
@@ -484,7 +493,7 @@ final class AccessGroupStore {
           : '''
       DELETE FROM $table WHERE "groupId" = @group::bigint AND "accountId" = @account::bigint
       ''',
-      parameters: QueryParameters.named({'group': group, 'account': account}),
+      parameters: QueryParameters.named({'group': id, 'account': account}),
       transaction: tx,
     );
   }

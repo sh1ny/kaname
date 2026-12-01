@@ -4,4 +4,5 @@ import '../access_control/capability_catalogue.dart';
 const staticDataAdminCapability = Capability(
   'static-data.admin',
   CapabilityKind.ordinary,
+  protectedGroupGrant: true,
 );

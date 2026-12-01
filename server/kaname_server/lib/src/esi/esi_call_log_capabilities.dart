@@ -4,4 +4,5 @@ import '../access_control/capability_catalogue.dart';
 const esiRouteTotalsCapability = Capability(
   'esi.call-log.totals',
   CapabilityKind.administrator,
+  protectedGroupGrant: true,
 );

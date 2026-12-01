@@ -13,7 +13,7 @@ An account gets ordinary capabilities from its current derived state and its act
 
 On an eligible ordinary verified sign-in, a deployment-listed signing character can claim the protected Administrators group once. The initial assignment and the sign-in commit together. The protected group grants access management, static-data administration and ESI route totals. State and ordinary groups may grant static-data administration, but they cannot grant access management or route totals. Appoint a second active account before removing the first. A removal must leave an active administrator. A verified transfer is never blocked by that rule: it may leave the installation with no active administrator. No automatic reset or repeat claim is available.
 
-Group assignments belong to the stable Kaname account. A transfer never carries an assignment to the new owner's account. A singleton account with assignments cannot be absorbed. After archive removes those assignments, ordinary absorption rules apply.
+Group assignments belong to the stable Kaname account and reference it through restrictive foreign keys. A transfer never carries an assignment to the new owner's account. A singleton account with assignments cannot be absorbed. After archive removes those assignments, ordinary absorption rules apply.
 
 ## Consequences
 

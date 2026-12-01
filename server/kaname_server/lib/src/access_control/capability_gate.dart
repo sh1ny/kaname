@@ -190,6 +190,7 @@ final class _GrantQuery {
           return {
             'id': capability.id,
             'kind': capability.kind.name,
+            'protected_grant': capability.protectedGroupGrant,
             'member': member,
             'guest': guest,
           };
@@ -207,9 +208,10 @@ final class _GrantQuery {
       )
       SELECT ARRAY(
         SELECT c.id
-        FROM jsonb_to_recordset(@checks::jsonb) AS c(id text, kind text, member bool, guest bool)
+        FROM jsonb_to_recordset(@checks::jsonb) AS
+          c(id text, kind text, protected_grant bool, member bool, guest bool)
         CROSS JOIN facts f
-        WHERE f.admin
+        WHERE (f.admin AND c.protected_grant)
            OR CASE c.kind
               WHEN 'ordinary' THEN (f.rank = 2 AND c.member) OR (f.rank = 1 AND c.guest)
                 OR EXISTS (

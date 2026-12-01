@@ -44,6 +44,10 @@ final class AdminAdmission {
 
   /// Restricts replies and the final insert to live static-data administration.
   ///
+  /// Admission reads the exact signer and grants in a bounded Postgres
+  /// snapshot. The reservation transaction releases its admission locks
+  /// before any request is sent to the worker.
+  ///
   /// The slot is provisional until the insert is dispatched under a fresh
   /// permit. A denied or unavailable check releases it; expiry during the
   /// insert uses the existing uncertain-insert settlement instead (ADR 0022).
