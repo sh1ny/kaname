@@ -201,7 +201,7 @@ From an update now or roll back press, before its call is sent, the section SHAL
 - **THEN** following stops and the section shows "Outcome unknown, check the builds"
 
 ### Requirement: An admin can act from the section
-For a signed-in viewer with static-data admin scope, the section SHALL offer "Update now", "Roll back" when a previous build exists, and the auto-update switch. "Roll back" SHALL ask for confirmation naming both builds and SHALL send the revision shown. Update now and roll back SHALL each carry a new operation id. Each action SHALL show while it runs and its answer in text. "Update now" and "Roll back" SHALL NOT be offered while busy or following a job.
+For a signed-in viewer with the static-data administration capability, the section SHALL offer "Update now", "Roll back" when a previous build exists, and the auto-update switch. "Roll back" SHALL ask for confirmation naming both builds and SHALL send the revision shown. Update now and roll back SHALL each carry a new operation id. Each action SHALL show while it runs and its answer in text. "Update now" and "Roll back" SHALL NOT be offered while busy or following a job.
 
 #### Scenario: Update now
 - **WHEN** the admin presses "Update now" and the server answers "started"
@@ -332,14 +332,14 @@ The section SHALL open a change-report page showing the server's report between 
 
 ### Requirement: Static-data controls follow the current admin session
 
-The Static data section SHALL show mutation controls for the current authenticated viewer with admin scope only over HTTPS or over HTTP to this machine (`127.0.0.1`, `::1`, `localhost`). It SHALL NOT ask for an install key. Sign-out, revocation or a different connection SHALL remove stale authority without hiding the public status. Losing authority SHALL NOT cancel an already submitted job on the same server.
+The Static data section SHALL show mutation controls for the current authenticated viewer with the static-data administration capability confirmed by a live access read only over HTTPS or over HTTP to this machine (`127.0.0.1`, `::1`, `localhost`). It SHALL NOT ask for an install key. Sign-out, revocation or a different connection SHALL remove stale authority without hiding the public status. Losing authority SHALL NOT cancel an already submitted job on the same server.
 
 #### Scenario: Signed-in admin sees controls
-- **WHEN** the current server confirms admin scope on a secure connection
+- **WHEN** the current server confirms the static-data administration capability on a secure connection
 - **THEN** the app shows the available admin controls and no key prompt
 
 #### Scenario: Sign-out or revoked scope
-- **WHEN** the viewer signs out or the server rejects the current session's admin authority
+- **WHEN** the viewer signs out or the server denies the current session's static-data administration capability
 - **THEN** the app hides mutation controls, keeps public status readable and can still follow a submitted job on that server
 
 #### Scenario: Insecure remote connection
@@ -351,9 +351,13 @@ The Static data section SHALL show mutation controls for the current authenticat
 - **THEN** the old response cannot remove the new session's admin authority
 
 #### Scenario: Server cannot grant admin access
-- **WHEN** the public status says the server is not configured to grant admin access
+- **WHEN** the public status says connected sign-in is disabled
 - **THEN** the section shows that admin actions are not configured, offers no mutation controls, and still displays the public status
 
 #### Scenario: Local stack
-- **WHEN** the server address is `http://localhost/api/` and the current session has admin scope
+- **WHEN** the server address is `http://localhost/api/` and the server confirms the current session has the static-data administration capability
 - **THEN** the section shows the admin controls
+
+#### Scenario: Permission changes on the same connection
+- **WHEN** the server grants or revokes the capability and the viewer reopens Static data or refreshes access with the same bearer
+- **THEN** the section uses the refreshed capability without asking the viewer to sign in again, and the public status remains readable

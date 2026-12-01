@@ -18,7 +18,7 @@ Connected Settings SHALL let a signed-in viewer copy their exact Kaname account 
 
 ### Requirement: Only an eligible standalone account can supply an already linked alt
 
-Fresh link proof for a character already on the source account SHALL leave membership unchanged. A character on another account SHALL move only if it is the sole linked character and the account has no durable account-owned product data, including group membership, delegated management or administrator authority. Diagnostic receipts SHALL stay with their original account and SHALL NOT prevent linking. The move SHALL end the old account's sessions atomically. Refusal SHALL NOT expose information about the other account.
+Fresh link proof for a character already on the source account SHALL leave membership unchanged. A character on another account SHALL move only if it is the sole linked character and its account has no durable product data, including group membership, delegated management or administrator authority. Diagnostic receipts SHALL stay with their original account and SHALL NOT prevent linking. The move SHALL end the old account's sessions atomically. Refusal SHALL NOT reveal other-account details.
 
 #### Scenario: A previously signed-in alt joins from its standalone account
 

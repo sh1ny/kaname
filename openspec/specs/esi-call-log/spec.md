@@ -48,14 +48,14 @@ Reads SHALL omit rows at least seven days old. Storage SHALL remove expired rows
 
 ### Requirement: Privacy-scoped call-log reads
 
-Own reads, even for admins, SHALL require a live viewer, the receipt's account, a linked and unblocked character, and its current ownership generation. Admin aggregates show only route and error counts, without period or subgroup filters or refusals counted as errors. Private routes need five eligible accounts, configurable upward. Five full UTC days become eligible one minute after UTC midnight by database time. The server SHALL wait for the committed seal before publishing.
+Own reads, even for admins, SHALL require a live viewer, the receipt's account, a linked, unblocked character and its current ownership generation. Only live viewers with the protected ESI route-totals capability SHALL get route and error counts, with no period or subgroup filters or refusals counted as errors. Private routes need five eligible accounts, configurable upward. Publish five full UTC days only after the seal commits and at least one minute after UTC midnight by database time.
 
 #### Scenario: Own rows only
 - **WHEN** a viewer reads a log containing own, other and unattributed rows
 - **THEN** only the viewer's own rows are returned, even when the viewer is an admin
 
 #### Scenario: No trusted viewer or admin grant
-- **WHEN** a read lacks a trusted viewer, or a non-admin requests route aggregates
+- **WHEN** a read lacks a trusted viewer, or a viewer without the ESI route-totals capability requests aggregates
 - **THEN** access is denied without returning call-log data
 
 #### Scenario: Sufficient and insufficient contributors
@@ -99,9 +99,13 @@ Own reads, even for admins, SHALL require a live viewer, the receipt's account, 
 - **WHEN** a pre-midnight append passed its deadline check but remains uncommitted when an admin reads counts after release
 - **THEN** the read includes that row or fails unavailable, and later reads do not vary totals for that window
 
+#### Scenario: Static-data administration does not grant route totals
+- **WHEN** an account receives static-data administration through an ordinary group or state and requests route totals
+- **THEN** no route totals are returned, and the account can still read its own eligible receipts
+
 ### Requirement: The connected app reads the viewer's ESI call log
 
-Authenticated app reads SHALL use the existing privacy-scoped data-access interface. The server SHALL derive the viewer, current ownership and admin grant from validated server identity. Individual reads SHALL offer bounded newest-first pages. Only an admin SHALL receive the existing fixed-window route aggregates. The client SHALL discard results when the viewer or server changes.
+Authenticated app reads SHALL use the privacy-scoped interface. The server SHALL derive the viewer and current ownership from validated identity. Own reads SHALL be bounded newest-first pages. The protected ESI route-totals capability SHALL authorize fixed-window aggregates. The app SHALL discard replies after viewer or server changes. If authority is unconfirmed or lost, the app SHALL clear aggregate rows and discard pending totals without clearing own history for that reason alone.
 
 #### Scenario: A member pages through their own calls
 
@@ -115,7 +119,7 @@ Authenticated app reads SHALL use the existing privacy-scoped data-access interf
 
 #### Scenario: An anonymous or forged viewer requests data
 
-- **WHEN** a caller lacks an authenticated viewer, tries to choose another viewer, or requests aggregates without admin scope
+- **WHEN** a caller lacks an authenticated viewer, tries to choose another viewer, or requests aggregates without the ESI route-totals capability
 - **THEN** no protected data is returned, and a cursor copied from another viewer cannot expose that viewer's rows
 
 #### Scenario: A reply arrives after sign-out or server change
@@ -126,12 +130,23 @@ Authenticated app reads SHALL use the existing privacy-scoped data-access interf
 #### Scenario: Log reads reach the server work limit
 
 - **WHEN** a viewer opens another log read while their first is still running, or a read cannot get a server work slot
-- **THEN** it returns a fixed busy result without sending additional database work or returning another viewer's page
+- **THEN** it returns a fixed busy result without querying capabilities, starting protected work or returning another viewer's page
+
+#### Scenario: Totals leave a slot for own history
+
+- **WHEN** three different accounts' totals requests hold their slots at the capability check and a fourth account requests totals
+- **THEN** the fourth totals request returns `busy` without a capability query, seal read or cache access
+- **AND** while the three slots remain held, another account can read its own eligible receipts
 
 #### Scenario: Admins read the same released window
 
 - **WHEN** two authorized readers request route totals for one released window before the next window opens
 - **THEN** they receive the same counts and only one successful aggregation is needed for that window
+
+#### Scenario: A late aggregate reply cannot restore revoked access
+
+- **WHEN** an allowed totals reply is delayed while the same viewer refreshes and loses authority, then the reply arrives
+- **THEN** no aggregate rows reappear, and the viewer can still read their own eligible receipts
 
 ### Requirement: Receipt ownership and aggregate eligibility follow recorded activity
 
@@ -228,7 +243,7 @@ Until first seal, use database time. No append or exclusion SHALL alter a sealed
 
 ### Requirement: Account changes invalidate affected call-log access
 
-The server SHALL recheck live admin scope before aggregate admission, including cache hits. The app SHALL clear own history and reject pending replies before sending unlink and again on any completion. An ambiguous unlink SHALL keep history unavailable until session recovery. A confirmed link SHALL also invalidate own history even if the acting session stays the same.
+The server SHALL check the live ESI route-totals capability before aggregate admission, including cache hits. The app SHALL clear own history and reject pending replies before sending unlink and again on any completion. An ambiguous unlink SHALL keep history unavailable until session recovery. A confirmed link SHALL also invalidate own history even if the acting session stays the same.
 
 #### Scenario: The remaining member reads history again after unlink
 - **WHEN** a member unlinks an alt and requests a new own page on the same signing session
@@ -244,7 +259,7 @@ The server SHALL recheck live admin scope before aggregate admission, including 
 - **AND** after confirmed old-session revocation and a fresh sign-in, the next history read starts at page one and reflects the settled membership
 
 #### Scenario: A revoked admin cannot read cached totals
-- **WHEN** an allowlisted alt's session is revoked before aggregate admission and the requested window is already cached
+- **WHEN** an administrator's session or the account's route-totals capability is revoked before aggregate admission and the requested window is already cached
 - **THEN** the response is denied and contains no route totals
 
 ### Requirement: A transfer keeps past owners' individual receipts private

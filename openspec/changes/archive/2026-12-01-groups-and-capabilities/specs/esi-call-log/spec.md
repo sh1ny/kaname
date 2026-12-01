@@ -2,7 +2,7 @@
 
 ### Requirement: Privacy-scoped call-log reads
 
-Own reads, even for admins, SHALL require a live viewer, the receipt's account, a linked and unblocked character, and its current ownership generation. Only a live viewer with the protected ESI route-totals capability SHALL receive aggregates. Aggregates show only route and error counts, without period or subgroup filters or refusals counted as errors. Private routes need five eligible accounts, configurable upward. Five full UTC days become eligible one minute after UTC midnight by database time. The server SHALL wait for the committed seal before publishing.
+Own reads, even for admins, SHALL require a live viewer, the receipt's account, a linked, unblocked character and its current ownership generation. Only live viewers with the protected ESI route-totals capability SHALL get route and error counts, with no period or subgroup filters or refusals counted as errors. Private routes need five eligible accounts, configurable upward. Publish five full UTC days only after the seal commits and at least one minute after UTC midnight by database time.
 
 #### Scenario: Own rows only
 - **WHEN** a viewer reads a log containing own, other and unattributed rows
@@ -59,7 +59,7 @@ Own reads, even for admins, SHALL require a live viewer, the receipt's account, 
 
 ### Requirement: The connected app reads the viewer's ESI call log
 
-Authenticated app reads SHALL use the privacy-scoped data-access interface. The server SHALL derive the viewer and current ownership from validated identity. Individual reads SHALL be bounded newest-first pages. The protected ESI route-totals capability SHALL authorize fixed-window aggregates. The app SHALL discard replies after viewer or server changes and SHALL clear aggregate rows and fence pending totals when authority is unconfirmed or lost, without clearing own history solely for that reason.
+Authenticated app reads SHALL use the privacy-scoped interface. The server SHALL derive the viewer and current ownership from validated identity. Own reads SHALL be bounded newest-first pages. The protected ESI route-totals capability SHALL authorize fixed-window aggregates. The app SHALL discard replies after viewer or server changes. If authority is unconfirmed or lost, the app SHALL clear aggregate rows and discard pending totals without clearing own history for that reason alone.
 
 #### Scenario: A member pages through their own calls
 
