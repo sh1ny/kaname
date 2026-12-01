@@ -6,16 +6,50 @@ Status is derived: a change is done when archived on `main`; a milestone is done
 
 ## Now: M4 - Privacy and sync
 
-Put the sharing policies and consent of ADR 0006 on top of M3's members and states, and route every privacy-classed read through the privacy scope. Define the sync protocol and settle field-edit ordering (R51). Run the local store spike (R32), build the solo engine skeleton, and add on-device SDE import and solo auto-update. Check CCP's developer terms for one shared native client ID (R45).
+**Outcome:** every Kaname address needs a signed-in pilot, and signing in is one press. Web sign-in finishes in the same tab with a session cookie that survives a reload, and desktop and phone apps pick up the result by themselves, with a typed code only as a fallback. Signed in, the pilot works in a frame with a labelled rail that shows only shipped areas. The character chip opens the account: characters with names and portraits, the main, alts, permissions in words and signed-in devices. Settings holds only the pilot's own sections; install upkeep moves to Admin, and groups and access move under Corp. On top of M3's members and states, the organisation publishes a sharing policy per data class and members consent to it, revoke it, and see who viewed their data. Every privacy-classed read and stream delivery goes through the privacy scope. A spike chooses the local store (R32). The sync protocol is defined, orders concurrent edits to one field by a hybrid logical clock (R51), and runs end to end on a first synced record.
 
-Changes: to be split with the owner before any M4 change starts.
+**Exit criteria:**
+- Signed out, every address shows the sign-in page, which names where the address leads, and nothing else is reachable. Web sign-in returns to the address the pilot opened, in the same tab, with no second button. The server finishes sign-in on its callback and keeps the session in a secure, HttpOnly, same-origin cookie, so a reload keeps the pilot signed in. Tests cover binding the attempt to the browser that started it, single use and expiry on the new route, and each outcome: cancelled, guest, failed after approval, EVE down, already on another account and no access. Sign-in asks for identity only. (agent)
+- A connected desktop app gets the sign-in result back through a local address, and a phone app through its app link, without a typed code. A forwarded sign-in link cannot complete sign-in for another device. The typed code still works as a fallback. The finding on CCP's terms for one shared native client ID (R45) is recorded in the strategy. (agent)
+- The rail lists only areas whose first module has shipped and that the person's capabilities allow; a test fails if an area without a shipped module appears. The character chip, the status bar's counted problems and the phone bottom bar are on every signed-in screen. No account, corporation or alliance ID is shown in the UI; people are found by searching character names. (agent)
+- Settings holds only the pilot's own sections, each a page. Admin holds install health, static data, the organisation tree and member-state rules, and is visible only with an admin capability. Groups and access live under Corp. (agent)
+- Every privacy-classed read, stream delivery and bus topic goes through one privacy scope for the delivering viewer, and an architecture test fails on any bypass. With no sharing policy, a viewer sees only their own data and org records. Aggregates over non-shared data need at least 5 members and allow no drill-down. (agent)
+- An organisation sharing policy sets, per data class, required, optional or never requested, who may see it and how long it is kept. Policy revisions are versioned. Login and permission requests follow the policy, and never-requested classes get no permission. (agent)
+- Consent is recorded per member, character, organisation and policy revision. A new revision asks for re-consent within a grace period. A revoke hides the data on the server at once and from every viewer on their next fetch or stream update, and nothing from another member stays on a device's disk. Viewing another member's data is audited, and members see the audit of their own data. (agent)
+- The local store spike's result is recorded in an ADR that settles R32. (agent)
+- The sync protocol is specified and versioned with the server: per-user change log with sequence, pull since a sequence, push with base version, and per-field merge ordered by a hybrid logical clock, with the losing value kept in history (R51). A test shows an old offline edit does not overwrite a newer one. (agent)
+- On the local self-host stack, the owner (user):
+  1. opens a deep link signed out, signs in with one press and lands on that page, then reloads and is still signed in;
+  2. signs in on the native desktop without typing a code;
+  3. adds an alt from the character menu, makes it main, and removes a permission;
+  4. finds static data under Admin and groups under Corp;
+  5. publishes a sharing policy with one optional data class, consents as a second test account, and sees the first account read that data;
+  6. revokes the consent, sees the data disappear for the first account, and sees the view in the audit;
+  7. changes the synced setting on the web and sees the desktop pick it up, then changes it on the desktop while it is offline and sees the newer edit win after reconnecting.
 
-## Next: M5 - Character data and member audit
+Before `one-step-sign-in` starts, check CCP's developer terms for one shared native client ID (R45) and record the finding in the strategy (R76). This is a reading and a decision, not a change.
 
-Ingestion recipes, corp data from role tokens, audit and compliance.
+**Changes** (in order; each about one PR):
+1. `app-shell-navigation` - the signed-in frame: a labelled 64–68px rail with an area registry that hides an area until its module ships, the top bar with breadcrumbs, the search and command field and the character chip, counted problems in the status bar, the phone bottom bar, and a command palette for pages and commands. It records the rail and chip in DESIGN.md's "What Kaname changes". Prerequisites: M3's capabilities.
+2. `one-step-sign-in` - the signed-out sign-in page for every address with return to it, same-tab web sign-in finished by the server with an HttpOnly session cookie, identity-only sign-in, and the outcomes table. It amends the archived sign-in security design and restates its guarantees for the new route, and records in an ADR that identity-only sign-in replaces ADR 0006's rule that a login asks for the enabled modules' permissions. Native apps keep the typed code. Prerequisite: `app-shell-navigation`.
+3. `account-and-characters` - the character menu and the Account and characters page: cards with names, portraits and logos, add an alt with undo, make main, remove from account, "Read by" wording instead of holder terms, "Needs signing in again" on the chip, status bar and card, signed-in browsers and devices, and per-character permissions in words, each removable. Prerequisites: `one-step-sign-in`, M3's member accounts and states.
+4. `settings-admin-split` - Settings as the pilot's own sections, each a page; a new Admin area with install health, static data, the organisation tree and member-state rules; groups and access under Corp with a name search and capabilities written as actions; the raw account ID leaves the UI. Prerequisites: `app-shell-navigation`, `account-and-characters`, M3's groups and capabilities.
+5. `native-sign-in-return` - automatic return for connected desktop (a local address) and phone apps (the app link), with the typed code as a fallback and the waiting sheet. Prerequisites: `one-step-sign-in`, the R45 finding.
+6. `privacy-scope` - data classes, one privacy scope for the delivering viewer on every repository read, stream and bus delivery, scoped bus topics enabled, the existing privacy-classed reads (call log, affiliation roster, member states, account data) moved onto it, the k ≥ 5 aggregate rule, and the bypass architecture test. Without a policy the scope allows own data and org records only. Prerequisite: M3's capabilities.
+7. `sharing-policies` - the organisation's versioned sharing policy per data class (required, optional or never requested; who may see it; retention), edited under Corp behind a new Manage sharing policy capability, feeding the privacy scope and replacing the configured ESI permission policy. Prerequisites: `privacy-scope`, `settings-admin-split`.
+8. `member-consent` - consent per member, character, organisation and policy revision; re-consent with a grace period; immediate revoke with stream invalidation; optional opt-ins with a permission request in context; the view audit; and the Privacy and sharing page in Settings, one click from the character menu. Prerequisites: `sharing-policies`, `account-and-characters`.
+9. `local-store-spike` - compare drift with Serverpod's client-side database on all six targets (web included) for the offline cache and the solo store, and record the choice in an ADR that settles R32. Prerequisite: none; it can run beside the UX changes.
+10. `sync-protocol` - the versioned sync protocol: syncable-table columns, per-user change log with compaction, pull and push endpoints, per-field merge ordered by a hybrid logical clock with history (R51), invalidation over a scoped bus topic, the app's offline cache and outbox in the chosen store, and one synced record (the pilot's appearance settings) to prove it end to end. Prerequisites: `local-store-spike`, `privacy-scope`, `settings-admin-split`.
+
+The solo engine skeleton, on-device static-data import and solo auto-update move to M4b (R75). Asking for permissions in context for features lands with the first feature that needs more than identity, in M5 at the latest.
+
+## Next: M4b - Solo engine
+
+The solo engine skeleton on the shared pure-Dart packages and the local store chosen in M4: the job runner, scheduler and governor running in process, with on-device static-data import and solo auto-update. M1 left those two in M4 ([decision S2](changes/archive/2026-11-23-static-data-settings/proposal.md#s2-meaning-of-the-solo-half-before-solo-mode-exists)); this moves them to M4b (R75). Split at M4's close.
 
 ## Later
 
+- M5 - Character data and member audit: ingestion recipes, corp data from role tokens, audit and compliance.
 - M6 - Rules, notifications and Discord v1: rule engine, smart groups, notification bus, Discord linking and role sync, pings. Release 0.1.
 - M7 - Personal space: multi-character console, skill planner, assets, personal worklist, solo complete, solo to join, mobile push (settles R40).
 - M8 - Prices and appraisal: one price service, paste appraisal, order tracker. Release 0.2.
