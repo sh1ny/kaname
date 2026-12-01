@@ -143,7 +143,7 @@ New or changed behavior starts red. Unchanged cases start green and are re-run i
 
 ## 5. Cross-module verification
 
-- [ ] 5.1 Exercise migration on fresh and upgraded databases, exact-session access across the connected UI and protected RPCs, and the proxy's private path rules. Verify scoped analysis, Serverpod and localization drift, and strict OpenSpec validation.
+- [x] 5.1 Exercise migration on fresh and upgraded databases, exact-session access across the connected UI and protected RPCs, and the proxy's private path rules. Verify scoped analysis, Serverpod and localization drift, and strict OpenSpec validation.
 
 ## Workflow follow-up
 
