@@ -57,7 +57,7 @@ New or changed behavior starts red. Unchanged cases start green and are re-run i
 | esi-sso → Connected authority follows the signing character | An unlisted alt signs in to an account with an allowlisted main | `server/kaname_server/test/integration/esi/connected_sso_test.dart` | unlisted alt uses account capabilities without inheriting main ESI authority | green |
 | static-data-admin → Public answers carry only public reasons | Stored reason with a URL | `server/kaname_server/test/integration/static_data/static_data_status_test.dart` | a stored reason with a CCP URL and socket address is shown as a public reason with neither in the answer | green |
 | static-data-admin → Public answers carry only public reasons | Failed import with a path in its error | `server/kaname_server/test/integration/static_data/static_data_status_test.dart` | a failed import with a scratch path shows a public reason and no path | green |
-| static-data-admin → Public answers carry only public reasons | Admin key set | `server/kaname_server/test/integration/static_data/static_data_status_test.dart` | public status flags enabled sign-in without exposing bootstrap or grants | green |
+| static-data-admin → Public answers carry only public reasons | Admin key set | `server/kaname_server/test/integration/static_data/static_data_status_test.dart`, `server/kaname_client/test/stack/stack_test.dart` | public status flags enabled sign-in without exposing bootstrap or grants; public status reports enabled sign-in without exposing bootstrap IDs or credentials | green |
 | static-data-admin → Static-data mutations require an authenticated admin | Scoped admin action | `server/kaname_server/test/integration/static_data/admin_scope_test.dart` | Scoped admin action | green |
 | static-data-admin → Static-data mutations require an authenticated admin | Anonymous, non-admin or former key holder | `server/kaname_server/test/integration/static_data/admin_scope_test.dart` | Anonymous, non-admin or former key holder | green |
 | static-data-admin → Static-data mutations require an authenticated admin | An existing session loses static-data authority | `server/kaname_server/test/integration/static_data/admin_scope_test.dart` | An existing session loses static-data authority | green |
@@ -156,6 +156,8 @@ The owner approved one further fix round (item 222, event `e6303`, "Fix all four
 The owner approved one further fix round (item 222, event `e6326`, "Fix all three"). Exercise a second replay miss across slot replacement, repeated summary refreshes for one viewer, and assignment paging failure without retaining a different group's or role's data.
 
 The owner approved one further fix round (item 222, event `e6335`, "Fix all four"). Test permit checks before static-data writes, observe the second bootstrap insert waiting in Postgres, and reconcile an unconfirmed assignment for the same authorized viewer. Empty later group pages must retain the way back.
+
+The owner authorized one read-only Claude pre-ship review of the unchanged `481f22f38a8027fbdf36bca0f14668d854030122` head (item 222, event `e6340`, “Claude reviews the whole change, once”). Codex rejected the full input at its size limit. Claude reviewed the full change without diff truncation or changes to the tracked reviewer settings; the gate found no blockers. The exception applied only to that head.
 
 ## Workflow follow-up
 

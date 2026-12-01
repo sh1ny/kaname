@@ -299,7 +299,7 @@ void main() {
     }
   }, timeout: _slow);
 
-  test('public status reports configured SSO admins without exposing their IDs or the old key', () async {
+  test('public status reports enabled sign-in without exposing bootstrap IDs or credentials', () async {
     const recreate = [
       'up',
       '--detach',
@@ -318,7 +318,7 @@ void main() {
     const admin = '90123456789';
     for (final (enabled, admins, configured) in [
       (true, admin, true),
-      (true, '', false),
+      (true, '', true),
       (false, admin, false),
     ]) {
       final started = await compose(
