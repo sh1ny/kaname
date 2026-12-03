@@ -12,6 +12,7 @@ import '../../static_data/ui/quick_search_field.dart';
 import '../../static_data/ui/quick_search_keys.dart';
 import '../logic/browser_history_provider.dart';
 import '../logic/router.dart';
+import 'character_chip.dart';
 import 'shell_icon_button.dart';
 import 'shell_keys.dart';
 
@@ -480,14 +481,18 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
           icon: const Icon(Icons.menu),
           onPressed: onDrawerToggle,
         ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: EmberSpace.sm),
-        child: Text(
-          l10n.appTitle,
-          style: EmberType.uiHeading.copyWith(color: colors.ink),
+      Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: EmberSpace.sm),
+          child: Text(
+            l10n.appTitle,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: EmberType.uiHeading.copyWith(color: colors.ink),
+          ),
         ),
       ),
-      const Spacer(),
       if (widget.inlineSearch)
         CompositedTransformTarget(
           key: _searchTarget,
@@ -519,6 +524,8 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
         selectedIcon: const Icon(Icons.view_sidebar),
         onPressed: widget.onInspectorToggle,
       ),
+      const SizedBox(width: EmberSpace.sm),
+      const CharacterChip(),
     ],
   );
 }

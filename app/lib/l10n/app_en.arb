@@ -1089,5 +1089,13 @@
   "navMore": "More",
   "@navMore": {"description": "Label of the phone bottom bar's last item, which opens a sheet listing the areas that do not fit in the bar."},
   "navMoreAreas": "More areas",
-  "@navMoreAreas": {"description": "Screen-reader name of the sheet that the bottom bar's More item opens; it lists the areas that do not fit in the bar."}
+  "@navMoreAreas": {"description": "Screen-reader name of the sheet that the bottom bar's More item opens; it lists the areas that do not fit in the bar."},
+  "chipSignIn": "Sign in",
+  "@chipSignIn": {"description": "The top bar's character chip while no character is signed in; it opens the account section of Settings."},
+  "chipSignedIn": "Signed in",
+  "@chipSignedIn": {"description": "The top bar's character chip when the signed-in character has no name to show."},
+  "chipSignOut": "Sign out",
+  "@chipSignOut": {"description": "Item in the character chip's menu that ends the session."},
+  "chipSignOutBusy": "An account change is finishing.",
+  "@chipSignOutBusy": {"description": "Line under the disabled Sign out item of the character chip's menu while an account change is still finishing."}
 }

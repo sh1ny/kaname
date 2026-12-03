@@ -21,13 +21,13 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 | app-shell → The top bar names where the person is | The not-found state | shell/top_bar_test.dart | breadcrumbs name the not-found state | red |
 | app-shell → The top bar names where the person is | Phone width | shell/top_bar_test.dart | phone top bar shows drawer toggle, page name, search button, inspector toggle and chip | red |
 | app-shell → The top bar names where the person is | A page that is not listed in the search | shell/command_palette_test.dart | an unlisted page opened directly is named by its own label | red |
-| app-shell → The character chip is on every screen | Signed in | shell/character_chip_test.dart | signed in shows initials and name | red |
-| app-shell → The character chip is on every screen | Sign out while an account change finishes | shell/character_chip_test.dart | Sign out is disabled with a reason while the account is busy | red |
-| app-shell → The character chip is on every screen | The session changes with the menu open | shell/character_chip_test.dart | a replaced session closes the menu, focuses the chip, and the retained Sign out for the old session does nothing | red |
-| app-shell → The character chip is on every screen | Signing out from the chip | shell/character_chip_test.dart | Sign out from the menu signs out and shows Sign in | red |
+| app-shell → The character chip is on every screen | Signed in | shell/character_chip_test.dart | signed in shows initials and name | green |
+| app-shell → The character chip is on every screen | Sign out while an account change finishes | shell/character_chip_test.dart | Sign out is disabled with a reason while the account is busy | green |
+| app-shell → The character chip is on every screen | The session changes with the menu open | shell/character_chip_test.dart | a replaced session closes the menu, focuses the chip, and the retained Sign out for the old session does nothing | green |
+| app-shell → The character chip is on every screen | Signing out from the chip | shell/character_chip_test.dart | Sign out from the menu signs out and shows Sign in | green |
 | app-shell → The character chip is on every screen | The phone search is open | shell/top_bar_test.dart | the chip hides while the phone search is open and returns when it closes | red |
-| app-shell → The character chip is on every screen | Signed out | shell/character_chip_test.dart | signed out shows Sign in | red |
-| app-shell → The character chip is on every screen | A name too long for the bar | shell/character_chip_test.dart | a long name ends in an ellipsis and stays the semantic label | red |
+| app-shell → The character chip is on every screen | Signed out | shell/character_chip_test.dart | signed out shows Sign in | green |
+| app-shell → The character chip is on every screen | A name too long for the bar | shell/character_chip_test.dart | a long name ends in an ellipsis and stays the semantic label | green |
 | app-shell → The status bar counts problems | No problems | shell/status_bar_test.dart | no problems shows no count | red |
 | app-shell → The status bar counts problems | One problem | shell/status_bar_test.dart | an unreachable server reads 1 problem and opens the server section | red |
 | app-shell → The status bar counts problems | A refused update while the old game data works | shell/problems_test.dart | a refused replacement with a working bundle is not a problem | red |
@@ -41,8 +41,8 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 | app-shell → The phone bottom bar overflows into More | More areas than fit | shell/bottom_bar_test.dart | seven areas show four and More, with three in the sheet | green |
 | app-shell → The phone bottom bar overflows into More | More goes while its sheet is open | shell/bottom_bar_test.dart | dropping to five areas closes the sheet and focuses a bottom-bar item | green |
 | app-shell → The phone bottom bar overflows into More | Current area behind More | shell/bottom_bar_test.dart | an area opened from More shows More selected | green |
-| app-shell → The frame shows no ID | Signed in with a known account | shell/no_ids_test.dart | no frame text contains the session's character or account ID | red |
-| app-shell → The frame shows no ID | A character with no name | shell/character_chip_test.dart | an empty name shows Signed in with no initials or ID | red |
+| app-shell → The frame shows no ID | Signed in with a known account | shell/no_ids_test.dart | no frame text contains the session's character or account ID | green |
+| app-shell → The frame shows no ID | A character with no name | shell/character_chip_test.dart | an empty name shows Signed in with no initials or ID | green |
 | app-shell → Wide windows show the full desktop frame | Desktop width | shell/app_frame_test.dart | wide window shows top bar, rail, sidebar, main and status bar | green |
 | app-shell → Wide windows show the full desktop frame | Window narrowed across the breakpoint | shell/app_frame_test.dart | narrowing to 1000 turns the open inspector into a sheet and keeps main state | green |
 | app-shell → Narrow windows use bottom navigation | Phone width | shell/app_frame_test.dart | phone width shows the bottom bar with areas and the drawer toggle | green |
@@ -53,7 +53,7 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 | app-shell → Shell text is localised | English device | shell/localisation_test.dart | en-GB shows English labels | red |
 | app-shell → Shell text is localised | Unsupported locale | shell/localisation_test.dart | ja-JP falls back to English without errors | green |
 | app-shell → Shell controls are reachable | Tab through the rail | shell/accessibility_test.dart | rail items take focus in order with the ring and selected state | green |
-| app-shell → Shell controls are reachable | The chip's menu by keyboard | shell/character_chip_test.dart | the chip menu opens, moves and closes by keyboard | red |
+| app-shell → Shell controls are reachable | The chip's menu by keyboard | shell/character_chip_test.dart | the chip menu opens, moves and closes by keyboard | green |
 | app-shell → Shell controls are reachable | Icon-only control without a label | shell/accessibility_test.dart | every icon-only shell control has a semantic label | green |
 | app-command-palette → Pages | A page by name | shell/command_palette_test.dart | licen lists Licences under Settings and opens it | red |
 | app-command-palette → Pages | A page the person may not open | shell/command_palette_test.dart | access management is not listed for unconfirmed or no-groups access | red |
@@ -97,9 +97,9 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 
 ## 3. Character chip and sign out
 
-- [ ] 3.1 Write failing `character_chip_test.dart` rows (signed in, busy Sign out, session replaced with the menu open using two distinct sessions of one character, signing out, signed out, long name, no name, keyboard menu) and `no_ids_test.dart`.
-- [ ] 3.2 Implement `signOutSession` in `app/lib/shell/logic/session_actions.dart` (D16) with C17 as its doc comment, and the chip with its menu, closing when its session changes; the 3.1 tests pass. Check C7's text is in the app-shell spec requirement "The frame shows no account, corporation or alliance ID".
-- [ ] 3.3 Add the character chip entry to DESIGN.md "What Kaname changes"; `mise run check` passes.
+- [x] 3.1 Write failing `character_chip_test.dart` rows (signed in, busy Sign out, session replaced with the menu open using two distinct sessions of one character, signing out, signed out, long name, no name, keyboard menu) and `no_ids_test.dart`.
+- [x] 3.2 Implement `signOutSession` in `app/lib/shell/logic/session_actions.dart` (D16) with C17 as its doc comment, and the chip with its menu, closing when its session changes; the 3.1 tests pass. Check C7's text is in the app-shell spec requirement "The frame shows no account, corporation or alliance ID".
+- [x] 3.3 Add the character chip entry to DESIGN.md "What Kaname changes"; `mise run check` passes.
 
 ## 4. Top bar
 

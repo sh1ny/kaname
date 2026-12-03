@@ -2169,6 +2169,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More areas'**
   String get navMoreAreas;
+
+  /// The top bar's character chip while no character is signed in; it opens the account section of Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get chipSignIn;
+
+  /// The top bar's character chip when the signed-in character has no name to show.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in'**
+  String get chipSignedIn;
+
+  /// Item in the character chip's menu that ends the session.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get chipSignOut;
+
+  /// Line under the disabled Sign out item of the character chip's menu while an account change is still finishing.
+  ///
+  /// In en, this message translates to:
+  /// **'An account change is finishing.'**
+  String get chipSignOutBusy;
 }
 
 class _AppLocalizationsDelegate

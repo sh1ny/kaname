@@ -1157,4 +1157,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navMoreAreas => 'More areas';
+
+  @override
+  String get chipSignIn => 'Sign in';
+
+  @override
+  String get chipSignedIn => 'Signed in';
+
+  @override
+  String get chipSignOut => 'Sign out';
+
+  @override
+  String get chipSignOutBusy => 'An account change is finishing.';
 }

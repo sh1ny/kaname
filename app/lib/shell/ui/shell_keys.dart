@@ -35,4 +35,13 @@ abstract final class ShellKeys {
 
   /// The item of the area with [id] in More's sheet.
   static Key more(String id) => Key('shell.more.$id');
+
+  /// The character chip in the top bar.
+  static const Key chip = Key('shell.chip');
+
+  /// The Settings item of the chip's menu.
+  static const Key chipSettings = Key('shell.chip.settings');
+
+  /// The Sign out item of the chip's menu.
+  static const Key chipSignOut = Key('shell.chip.signOut');
 }
