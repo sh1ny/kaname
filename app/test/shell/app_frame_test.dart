@@ -12,6 +12,7 @@ import 'package:kaname_app/shell/ui/shell_main.dart';
 import 'package:kaname_app/shell/ui/sidebar.dart';
 import 'package:kaname_app/shell/ui/status_bar.dart';
 import 'package:kaname_app/shell/ui/top_bar.dart';
+import 'package:kaname_app/static_data/ui/quick_search_keys.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -175,6 +176,29 @@ void main() {
     );
     expect(barItems, findsOneWidget);
     expect(find.byKey(ShellKeys.bar('settings')), findsOneWidget);
+
+    // The search's Pages group lists only Settings and its pages.
+    await tester.tap(find.byKey(QuickSearchKeys.openButton));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(QuickSearchKeys.field), 'settings');
+    await tester.pump();
+    final pageRows = find.byWidgetPredicate(
+      (widget) => switch (widget.key) {
+        ValueKey<String>(:final value) => value.startsWith('quickSearch.page.'),
+        _ => false,
+      },
+    );
+    expect(
+      [
+        for (final element in pageRows.evaluate())
+          (element.widget.key! as ValueKey<String>).value,
+      ],
+      unorderedEquals([
+        'quickSearch.page.settings',
+        'quickSearch.page.licences',
+        'quickSearch.page.static-data-report',
+      ]),
+    );
   });
 
   testWidgets('the 68px rail shows a label under each icon', (tester) async {

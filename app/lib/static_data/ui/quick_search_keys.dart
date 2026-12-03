@@ -23,4 +23,16 @@ abstract final class QuickSearchKeys {
 
   /// The result at [index], counting from 0.
   static Key result(int index) => Key('quickSearch.result.$index');
+
+  /// The Pages group.
+  static const Key pages = Key('quickSearch.pages');
+
+  /// The Commands group.
+  static const Key commands = Key('quickSearch.commands');
+
+  /// The row of the page with [id].
+  static Key page(String id) => Key('quickSearch.page.$id');
+
+  /// The row of the command with [id].
+  static Key command(String id) => Key('quickSearch.command.$id');
 }

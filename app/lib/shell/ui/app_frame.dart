@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
@@ -35,6 +37,13 @@ import 'top_bar.dart';
 ///
 /// Panels animate over 200ms with Ember's panel easing; when the platform asks
 /// for reduced motion they complete on the next frame.
+///
+/// Ctrl K (Cmd K on macOS) asks the top bar for the search from anywhere in
+/// the frame (design D8). It does nothing while a route above the frame,
+/// such as a dialog, is open, or while focus is in a menu.
+///
+/// C9: Ctrl/Cmd K is the frame's only shortcut. Number-key jumps between
+/// areas were deferred by the owner.
 class AppFrame extends ConsumerStatefulWidget {
   /// Creates the frame around [navigationShell], the current destination.
   const AppFrame({
@@ -62,6 +71,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
   final _closeFocus = FocusNode(debugLabel: 'inspector close');
   final _mainFocus = FocusNode(debugLabel: 'main column');
   final _mainKey = GlobalKey(debugLabel: 'main column');
+  final _searchRequests = _SearchRequests();
 
   /// Who held focus when the inspector opened, to return focus there.
   FocusNode? _opener;
@@ -78,7 +88,17 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     _toggleFocus.dispose();
     _closeFocus.dispose();
     _mainFocus.dispose();
+    _searchRequests.dispose();
     super.dispose();
+  }
+
+  /// Ctrl K: asks the top bar for the search, unless a route above the
+  /// frame or a menu holds the keyboard.
+  void _requestSearch() {
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final focus = FocusManager.instance.primaryFocus?.context;
+    if (focus?.findAncestorWidgetOfExactType<MenuItemButton>() != null) return;
+    _searchRequests.request();
   }
 
   void _onInspectorChanged(bool? previous, bool open) {
@@ -145,6 +165,38 @@ class _AppFrameState extends ConsumerState<AppFrame> {
       path: GoRouterState.of(context).uri.path,
     );
 
+    final apple = switch (defaultTargetPlatform) {
+      TargetPlatform.macOS || TargetPlatform.iOS => true,
+      _ => false,
+    };
+    return CallbackShortcuts(
+      bindings: {
+        SingleActivator(LogicalKeyboardKey.keyK, control: !apple, meta: apple):
+            _requestSearch,
+      },
+      child: _scaffold(
+        colors: colors,
+        l10n: l10n,
+        duration: duration,
+        inspectorOpen: inspectorOpen,
+        selected: selected,
+        destinations: destinations,
+        crumbs: crumbs,
+        closeInspector: closeInspector,
+      ),
+    );
+  }
+
+  Widget _scaffold({
+    required EmberColors colors,
+    required AppLocalizations l10n,
+    required Duration duration,
+    required bool inspectorOpen,
+    required RegisteredArea? selected,
+    required List<ShellDestination> destinations,
+    required List<Crumb> crumbs,
+    required VoidCallback closeInspector,
+  }) {
     return Scaffold(
       backgroundColor: colors.canvas,
       body: LayoutBuilder(
@@ -166,6 +218,8 @@ class _AppFrameState extends ConsumerState<AppFrame> {
               children: [
                 ShellTopBar(
                   crumbs: crumbs,
+                  searchRequests: _searchRequests,
+                  onPageOpened: _mainFocus.requestFocus,
                   inlineSearch: !narrow,
                   inspectorOpen: inspectorOpen,
                   onInspectorToggle: _toggleInspector,
@@ -250,4 +304,9 @@ class _AppFrameState extends ConsumerState<AppFrame> {
       ),
     );
   }
+}
+
+/// Ctrl K presses, for the top bar to answer.
+final class _SearchRequests extends ChangeNotifier {
+  void request() => notifyListeners();
 }

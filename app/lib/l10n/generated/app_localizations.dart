@@ -2241,6 +2241,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The game data could not be used, so there is none to search.'**
   String get problemGameDataRefused;
+
+  /// Search command: switches the app to the dark theme and saves the choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Use dark theme'**
+  String get commandThemeDark;
+
+  /// Search command: switches the app to the light theme and saves the choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Use light theme'**
+  String get commandThemeLight;
+
+  /// Search command: makes the app follow the operating system's light or dark setting and saves the choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow the system theme'**
+  String get commandThemeSystem;
+
+  /// Search command: runs the server health check again.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the server again'**
+  String get commandCheckServer;
+
+  /// Other words, separated by spaces, that find the theme commands in the search. Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'appearance colours colors mode'**
+  String get commandSynonymsTheme;
+
+  /// Other words, separated by spaces, that find Sign in and Sign out in the search. Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'account character log login logout'**
+  String get commandSynonymsAccount;
+
+  /// Other words, separated by spaces, that find Check the server again in the search. Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'connection health status'**
+  String get commandSynonymsServer;
+
+  /// Heading of the search results group that lists pages.
+  ///
+  /// In en, this message translates to:
+  /// **'Pages'**
+  String get paletteGroupPages;
+
+  /// Heading of the search results group that lists commands.
+  ///
+  /// In en, this message translates to:
+  /// **'Commands'**
+  String get paletteGroupCommands;
+
+  /// Heading of the search results group that lists game-data matches, shown when pages or commands are listed above it.
+  ///
+  /// In en, this message translates to:
+  /// **'Game data'**
+  String get paletteGroupGameData;
 }
 
 class _AppLocalizationsDelegate

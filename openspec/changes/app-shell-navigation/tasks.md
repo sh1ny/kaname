@@ -6,7 +6,7 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 
 | Requirement | Scenario | Test file | Test name | State |
 |---|---|---|---|---|
-| app-shell → Areas show only once a module ships | Only Settings has a module | shell/app_frame_test.dart | only Settings is in the rail, bottom bar and search | red |
+| app-shell → Areas show only once a module ships | Only Settings has a module | shell/app_frame_test.dart | only Settings is in the rail, bottom bar and search | green |
 | app-shell → Areas show only once a module ships | An area without a module | shell/area_registry_test.dart | an area with no registered module is never visible | green |
 | app-shell → Areas show only once a module ships | A gated area while capabilities are unconfirmed | shell/area_visibility_test.dart | a gated area is hidden and its address shows not-found in place while unconfirmed | green |
 | app-shell → Areas show only once a module ships | A gated area with its capability | shell/area_visibility_test.dart | a gated area appears when confirmed and shows not-found in place when lost | green |
@@ -20,7 +20,7 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 | app-shell → The top bar names where the person is | A page under Settings | shell/top_bar_test.dart | breadcrumbs name Settings and the page | green |
 | app-shell → The top bar names where the person is | The not-found state | shell/top_bar_test.dart | breadcrumbs name the not-found state | green |
 | app-shell → The top bar names where the person is | Phone width | shell/top_bar_test.dart | phone top bar shows drawer toggle, page name, search button, inspector toggle and chip | green |
-| app-shell → The top bar names where the person is | A page that is not listed in the search | shell/command_palette_test.dart | an unlisted page opened directly is named by its own label | red |
+| app-shell → The top bar names where the person is | A page that is not listed in the search | shell/command_palette_test.dart | an unlisted page opened directly is named by its own label | green |
 | app-shell → The character chip is on every screen | Signed in | shell/character_chip_test.dart | signed in shows initials and name | green |
 | app-shell → The character chip is on every screen | Sign out while an account change finishes | shell/character_chip_test.dart | Sign out is disabled with a reason while the account is busy | green |
 | app-shell → The character chip is on every screen | The session changes with the menu open | shell/character_chip_test.dart | a replaced session closes the menu, focuses the chip, and the retained Sign out for the old session does nothing | green |
@@ -55,29 +55,29 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 | app-shell → Shell controls are reachable | Tab through the rail | shell/accessibility_test.dart | rail items take focus in order with the ring and selected state | green |
 | app-shell → Shell controls are reachable | The chip's menu by keyboard | shell/character_chip_test.dart | the chip menu opens, moves and closes by keyboard | green |
 | app-shell → Shell controls are reachable | Icon-only control without a label | shell/accessibility_test.dart | every icon-only shell control has a semantic label | green |
-| app-command-palette → Pages | A page by name | shell/command_palette_test.dart | licen lists Licences under Settings and opens it | red |
-| app-command-palette → Pages | A page the person may not open | shell/command_palette_test.dart | access management is not listed for unconfirmed or no-groups access | red |
-| app-command-palette → Pages | A delegated group manager | shell/command_palette_test.dart | access management is listed for a delegated group manager | red |
-| app-command-palette → Pages | No page matches | shell/command_palette_test.dart | no page or command match shows only game data | red |
-| app-command-palette → Commands | The highlighted command changes underneath | static_data/quick_search_test.dart | a highlighted Sign in replaced by Sign out clears the highlight and Enter runs nothing | red |
-| app-command-palette → Commands | The session changes under a highlighted Sign out | static_data/quick_search_test.dart | Sign out highlighted for session A runs nothing after B replaces A | red |
-| app-command-palette → Commands | Switching the theme | shell/command_palette_test.dart | Use dark theme switches, saves and closes the search | red |
-| app-command-palette → Commands | Sign-in state decides the command | shell/command_palette_test.dart | signed out lists Sign in, which opens the account section | red |
-| app-command-palette → Commands | A command that cannot run now | shell/command_palette_test.dart | Check the server again is hidden with no or an invalid address | red |
-| app-command-palette → Commands | Sign out while an account change finishes | shell/command_palette_test.dart | Sign out is not listed while the account is busy | red |
-| app-command-palette → Matching | Words in any order | shell/palette_matcher_test.dart | words match in any order | red |
-| app-command-palette → Matching | Name matches come first | shell/palette_matcher_test.dart | name matches come before area matches | red |
-| app-command-palette → Matching | A word that starts no word | shell/palette_matcher_test.dart | a word inside another word does not match | red |
-| app-command-palette → Ctrl K | Wide window | shell/command_palette_test.dart | Ctrl K focuses the inline field above 760px | red |
-| app-command-palette → Ctrl K | Narrow window | shell/command_palette_test.dart | Ctrl K opens the full-width search at 760px and below | red |
-| app-command-palette → Ctrl K | A dialog is open | shell/command_palette_test.dart | Ctrl K does nothing while a dialog is open | red |
-| app-command-palette → Ctrl K | A menu is open | shell/command_palette_test.dart | Ctrl K does nothing while the chip menu is open | red |
+| app-command-palette → Pages | A page by name | shell/command_palette_test.dart | licen lists Licences under Settings and opens it | green |
+| app-command-palette → Pages | A page the person may not open | shell/command_palette_test.dart | access management is not listed for unconfirmed or no-groups access | green |
+| app-command-palette → Pages | A delegated group manager | shell/command_palette_test.dart | access management is listed for a delegated group manager | green |
+| app-command-palette → Pages | No page matches | shell/command_palette_test.dart | no page or command match shows only game data | green |
+| app-command-palette → Commands | The highlighted command changes underneath | static_data/quick_search_test.dart | a highlighted Sign in replaced by Sign out clears the highlight and Enter runs nothing | green |
+| app-command-palette → Commands | The session changes under a highlighted Sign out | static_data/quick_search_test.dart | Sign out highlighted for session A runs nothing after B replaces A | green |
+| app-command-palette → Commands | Switching the theme | shell/command_palette_test.dart | Use dark theme switches, saves and closes the search | green |
+| app-command-palette → Commands | Sign-in state decides the command | shell/command_palette_test.dart | signed out lists Sign in, which opens the account section | green |
+| app-command-palette → Commands | A command that cannot run now | shell/command_palette_test.dart | Check the server again is hidden with no or an invalid address | green |
+| app-command-palette → Commands | Sign out while an account change finishes | shell/command_palette_test.dart | Sign out is not listed while the account is busy | green |
+| app-command-palette → Matching | Words in any order | shell/palette_matcher_test.dart | words match in any order | green |
+| app-command-palette → Matching | Name matches come first | shell/palette_matcher_test.dart | name matches come before area matches | green |
+| app-command-palette → Matching | A word that starts no word | shell/palette_matcher_test.dart | a word inside another word does not match | green |
+| app-command-palette → Ctrl K | Wide window | shell/command_palette_test.dart | Ctrl K focuses the inline field above 760px | green |
+| app-command-palette → Ctrl K | Narrow window | shell/command_palette_test.dart | Ctrl K opens the full-width search at 760px and below | green |
+| app-command-palette → Ctrl K | A dialog is open | shell/command_palette_test.dart | Ctrl K does nothing while a dialog is open | green |
+| app-command-palette → Ctrl K | A menu is open | shell/command_palette_test.dart | Ctrl K does nothing while the chip menu is open | green |
 | static-data-search → Quick search | App update needed while holding a bundle | static_data/quick_search_test.dart | app update notice shows while search still returns results | green |
 | static-data-search → Quick search | Keyboard search | static_data/quick_search_test.dart | keyboard search lists Rifter and arrows move | green |
-| static-data-search → Quick search | Arrow keys cross the groups | static_data/quick_search_test.dart | arrows move from pages to commands to game data | red |
+| static-data-search → Quick search | Arrow keys cross the groups | static_data/quick_search_test.dart | arrows move from pages to commands to game data | green |
 | static-data-search → Quick search | Narrow window | static_data/quick_search_test.dart | narrow window opens full-width search, Escape returns focus | green |
 | static-data-search → Quick search | Empty query | static_data/quick_search_test.dart | empty or blank query shows no list | green |
-| static-data-search → Quick search | No game data yet | static_data/quick_search_test.dart | with no bundle, sett lists Settings and the reason | red |
+| static-data-search → Quick search | No game data yet | static_data/quick_search_test.dart | with no bundle, sett lists Settings and the reason | green |
 | (D15, no spec scenario) | Real browser section links | — | evidence/browser-section-links.md (task 7.6) | red |
 
 ## 1. Areas, modules and the router
@@ -114,10 +114,10 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 
 ## 6. Pages and commands in the search
 
-- [ ] 6.1 Write failing `palette_matcher_test.dart` rows (any order, name first, mid-word) and `command_palette_test.dart` rows (pages by name, access management by capability, no match, theme, Sign in or Sign out, unavailable commands, an unlisted page's breadcrumbs, Ctrl K wide, narrow, with a dialog and with the chip menu open).
-- [ ] 6.2 Implement the matcher, the Pages and Commands groups in the existing panel (D7, D12) and Ctrl/Cmd K (D8); the 6.1 tests pass. Write C9 on `AppFrame`.
-- [ ] 6.3 Move the history tests that use `/home` (`quick_search_test.dart:1159-1223`, `:1395-1424`) to a two-area fixture with a test module, keeping every assertion; write failing `quick_search_test.dart` rows (arrows across groups, no game data yet, a retargeted Sign in, Sign out for a replaced session, the more-matches notice) and `search_history_test.dart` rows (page choice replaces the entry, cancel before settle, re-check at commit, Sign in over the current section, focus, non-navigating commands).
-- [ ] 6.4 Implement the history transaction and highlight identity (D12) in the quick search; the 6.3 tests and the green quick-search rows pass. Write C6 on `ShellTopBar` and C16 on `QuickSearchField`.
+- [x] 6.1 Write failing `palette_matcher_test.dart` rows (any order, name first, mid-word) and `command_palette_test.dart` rows (pages by name, access management by capability, no match, theme, Sign in or Sign out, unavailable commands, an unlisted page's breadcrumbs, Ctrl K wide, narrow, with a dialog and with the chip menu open).
+- [x] 6.2 Implement the matcher, the Pages and Commands groups in the existing panel (D7, D12) and Ctrl/Cmd K (D8); the 6.1 tests pass. Write C9 on `AppFrame`.
+- [x] 6.3 Move the history tests that use `/home` (`quick_search_test.dart:1159-1223`, `:1395-1424`) to a two-area fixture with a test module, keeping every assertion; write failing `quick_search_test.dart` rows (arrows across groups, no game data yet, a retargeted Sign in, Sign out for a replaced session, the more-matches notice) and `search_history_test.dart` rows (page choice replaces the entry, cancel before settle, re-check at commit, Sign in over the current section, focus, non-navigating commands).
+- [x] 6.4 Implement the history transaction and highlight identity (D12) in the quick search; the 6.3 tests and the green quick-search rows pass. Write C6 on `ShellTopBar` and C16 on `QuickSearchField`.
 
 ## 7. Settings section addresses
 

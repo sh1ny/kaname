@@ -1204,4 +1204,34 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get problemGameDataRefused =>
       'The game data could not be used, so there is none to search.';
+
+  @override
+  String get commandThemeDark => 'Use dark theme';
+
+  @override
+  String get commandThemeLight => 'Use light theme';
+
+  @override
+  String get commandThemeSystem => 'Follow the system theme';
+
+  @override
+  String get commandCheckServer => 'Check the server again';
+
+  @override
+  String get commandSynonymsTheme => 'appearance colours colors mode';
+
+  @override
+  String get commandSynonymsAccount => 'account character log login logout';
+
+  @override
+  String get commandSynonymsServer => 'connection health status';
+
+  @override
+  String get paletteGroupPages => 'Pages';
+
+  @override
+  String get paletteGroupCommands => 'Commands';
+
+  @override
+  String get paletteGroupGameData => 'Game data';
 }

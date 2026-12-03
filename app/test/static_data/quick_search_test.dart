@@ -4,10 +4,14 @@ library;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/server/data/server_address.dart';
+import 'package:kaname_app/settings/logic/theme_choice_notifier.dart';
+import 'package:kaname_app/settings/settings_module.dart';
 import 'package:kaname_app/shell/data/browser_history.dart';
+import 'package:kaname_app/shell/logic/area_registry.dart';
 import 'package:kaname_app/shell/ui/shell_icon_button.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
 import 'package:kaname_app/static_data/data/bundle_announcements.dart';
@@ -24,6 +28,7 @@ import '../server/fake_server_health.dart';
 import '../support/fake_browser_history.dart';
 import '../support/pump_shell.dart';
 import '../support/state_probe.dart';
+import '../support/test_sessions.dart';
 import 'support/bundle_fixture.dart';
 import 'support/static_data_fakes.dart';
 
@@ -49,6 +54,8 @@ final class Rig {
     String location = '/home',
     BrowserHistory? browserHistory,
     bool settle = true,
+    List<ShellModule>? modules,
+    List<Override> extraOverrides = const [],
   }) async {
     final harness = await pumpShell(
       tester,
@@ -61,7 +68,8 @@ final class Rig {
       bundleStore: store,
       bundleSource: source,
       bundleDownloader: downloader,
-      modules: probeModules(),
+      modules: modules ?? probeModules(),
+      extraOverrides: extraOverrides,
     );
     // The status bar's health check ends, so no timeout timer stays pending.
     if (health.calls > 0) health.fail('down');
@@ -840,6 +848,168 @@ void main() {
     final panel = tester.getRect(find.byKey(QuickSearchKeys.panel));
     expect(panel.bottom, lessThanOrEqualTo(short.height - keyboard));
     expect(tester.getRect(reason).bottom, lessThanOrEqualTo(panel.bottom));
+  });
+
+  bool selectedKey(WidgetTester tester, Key key) =>
+      isSelectedNode(tester, find.byKey(key));
+
+  testWidgets('arrows move from pages to commands to game data', (
+    tester,
+  ) async {
+    await Rig(kept: fixtureBundle(100, extraTypes: {602: 'Thermal Lance'}))
+        .pump(
+          tester,
+          location: settingsPath,
+          modules: [testAreaModule('thera', 'Thera'), settingsModule],
+        );
+    await tester.tap(find.byKey(QuickSearchKeys.field));
+    await typeQuery(tester, 'the');
+
+    final page = QuickSearchKeys.page('thera');
+    final system = QuickSearchKeys.command('theme.system');
+    final dark = QuickSearchKeys.command('theme.dark');
+    final light = QuickSearchKeys.command('theme.light');
+    final forge = QuickSearchKeys.result(0);
+    expect(inPanel(find.text('Thermal Lance')), findsOne);
+    final order = [page, system, dark, light, forge];
+    for (final (index, _) in order.indexed) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(
+        [for (final other in order) selectedKey(tester, other)],
+        [for (var i = 0; i < order.length; i++) i == index],
+        reason: 'press ${index + 1}',
+      );
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(selectedKey(tester, light), isTrue);
+    expect(selectedKey(tester, forge), isFalse);
+    expect(fieldHasFocus(tester), isTrue);
+  });
+
+  testWidgets('with no bundle, sett lists Settings and the reason', (
+    tester,
+  ) async {
+    await Rig().pump(tester, location: settingsPath);
+    await tester.tap(find.byKey(QuickSearchKeys.field));
+    await typeQuery(tester, 'sett');
+
+    expect(inPanel(find.byKey(QuickSearchKeys.page('settings'))), findsOne);
+    expect(inPanel(find.byKey(QuickSearchKeys.notLoaded)), findsOne);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a highlighted Sign in replaced by Sign out clears the '
+      'highlight and Enter runs nothing', (tester) async {
+    final session = await testSession();
+    final harness = await Rig(kept: copyN).pump(
+      tester,
+      location: licencesPath,
+      extraOverrides: testAccountOverrides,
+    );
+    await tester.tap(find.byKey(QuickSearchKeys.field));
+    await typeQuery(tester, 'sign');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(
+      selectedKey(tester, QuickSearchKeys.command('account.sign-in')),
+      isTrue,
+    );
+
+    harness.container.read(testAccountProvider.notifier).use(session);
+    await tester.pumpAndSettle();
+
+    final signOut = QuickSearchKeys.command('account.sign-out');
+    expect(inPanel(find.byKey(signOut)), findsOne);
+    expect(selectedKey(tester, signOut), isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    final account = harness.container.read(testAccountProvider);
+    expect(account.signOuts, 0);
+    expect(account.session, same(session));
+    expect(
+      harness.router.routeInformationProvider.value.uri.toString(),
+      licencesPath,
+    );
+    expect(inPanel(find.byKey(signOut)), findsOne);
+  });
+
+  testWidgets('Sign out highlighted for session A runs nothing after B '
+      'replaces A', (tester) async {
+    final a = await testSession();
+    final b = await testSession(name: 'Bryn Okoro', characterId: '2112000002');
+    final harness = await Rig(kept: copyN).pump(
+      tester,
+      location: settingsPath,
+      extraOverrides: testAccountOverrides,
+    );
+    final account = harness.container.read(testAccountProvider.notifier);
+    account.use(a);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(QuickSearchKeys.field));
+    await typeQuery(tester, 'sign');
+    final signOut = QuickSearchKeys.command('account.sign-out');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(selectedKey(tester, signOut), isTrue);
+
+    account.use(b);
+    await tester.pumpAndSettle();
+    expect(selectedKey(tester, signOut), isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    final state = harness.container.read(testAccountProvider);
+    expect(state.signOuts, 0);
+    expect(state.session, same(b));
+  });
+
+  testWidgets('the more-matches notice under pages and commands, reached by '
+      'keyboard in a short panel, scrolls into view and Enter does nothing', (
+    tester,
+  ) async {
+    ignoreShellOverflow();
+    final notice = find.text(
+      lookupAppLocalizations(const Locale('en')).searchMoreMatches,
+    );
+    final many = fixtureBundle(
+      100,
+      extraTypes: {for (var i = 0; i < 60; i++) 700 + i: 'Theme $i'},
+    );
+    final harness = await Rig(kept: many).pump(
+      tester,
+      size: const Size(900, 420),
+      location: licencesPath,
+      modules: [testAreaModule('thera', 'Thera'), settingsModule],
+    );
+    final store = harness.container;
+    await tester.tap(find.byKey(QuickSearchKeys.field));
+    await typeQuery(tester, 'the');
+    expect(inPanel(find.byKey(QuickSearchKeys.page('thera'))), findsOne);
+
+    // One page, three commands and fifty hits: the fifty-fifth press is the
+    // notice, and further presses stay there.
+    for (var i = 0; i < 60; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    Rect panel() => tester.getRect(find.byKey(QuickSearchKeys.panel));
+    expect(notice, findsOne);
+    expect(panel().contains(tester.getCenter(notice)), isTrue);
+    expect(selectedKey(tester, QuickSearchKeys.result(49)), isFalse);
+
+    final themeBefore = store.read(themeChoiceProvider);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(store.read(themeChoiceProvider), themeBefore);
+    expect(
+      harness.router.routeInformationProvider.value.uri.toString(),
+      licencesPath,
+    );
+    expect(find.byKey(QuickSearchKeys.panel), findsOne);
   });
 
   testWidgets('empty or blank query shows no list', (tester) async {

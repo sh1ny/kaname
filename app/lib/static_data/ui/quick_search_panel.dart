@@ -5,23 +5,30 @@ import 'package:kaname_static_data_bundle/kaname_static_data_bundle.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../shell/logic/palette.dart';
 import '../../shell/ui/scrim.dart';
 import '../logic/quick_search.dart';
 import '../logic/static_data_state.dart';
 import 'quick_search_keys.dart';
 
-/// The panel under the search field: the matches, or the reason there are
-/// none (design D21, D22).
+/// The panel under the search field: the matching pages and commands, then
+/// the game-data matches or the reason there are none (design D12, D21,
+/// D22).
 ///
-/// A floating Lifted Card with the Float shadow. [state] decides what it
-/// shows; [active] is the index of the highlighted result, or -1 for none.
-/// With [fullWidth] it spans the window, so only its lower corners are
-/// rounded. It paints nothing for [SearchBlank]: the caller shows no panel
-/// then.
+/// A floating Lifted Card with the Float shadow. [items] are the Pages and
+/// Commands rows, [activeItem] the highlighted one or -1; [state] decides
+/// the game-data part, where [active] is the highlighted result or -1. One
+/// row at most is highlighted. With [fullWidth] it spans the window, so only
+/// its lower corners are rounded. With no [items] it paints nothing for
+/// [SearchBlank]: the caller shows no panel then.
 class QuickSearchPanel extends StatefulWidget {
   /// Creates the panel for [state].
   const QuickSearchPanel({
     required this.state,
+    this.items = const [],
+    this.activeItem = -1,
+    this.onItemHover,
+    this.onItemChosen,
     this.active = -1,
     this.onHover,
     this.fullWidth = false,
@@ -29,8 +36,20 @@ class QuickSearchPanel extends StatefulWidget {
     super.key,
   });
 
-  /// What the search shows.
+  /// What the game-data search shows.
   final QuickSearchState state;
+
+  /// The matching pages and commands, Pages first.
+  final List<PaletteItem> items;
+
+  /// The highlighted page or command's index in [items], or -1.
+  final int activeItem;
+
+  /// Called with a page or command's index when the pointer moves onto it.
+  final ValueChanged<int>? onItemHover;
+
+  /// Called with a page or command's index when it is tapped.
+  final ValueChanged<int>? onItemChosen;
 
   /// The highlighted result's index, or -1 when none is highlighted; the
   /// count of results is the more-matches notice after a truncated list,
@@ -71,6 +90,13 @@ class _QuickSearchPanelState extends State<QuickSearchPanel> {
   /// The notice above the results, whose height the reveal skips.
   final _noticeKey = GlobalKey(debugLabel: 'search notice');
 
+  /// The pages and commands above the results, whose height the reveal
+  /// skips too.
+  final _itemsKey = GlobalKey(debugLabel: 'search pages and commands');
+
+  /// The highlighted page or command's row, revealed when it moves.
+  final _activeItemKey = GlobalKey(debugLabel: 'highlighted page or command');
+
   @override
   void dispose() {
     _scroll.dispose();
@@ -98,6 +124,24 @@ class _QuickSearchPanelState extends State<QuickSearchPanel> {
             !identical(widget.state, oldWidget.state))) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
     }
+    if (widget.activeItem >= 0 && widget.activeItem != oldWidget.activeItem) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _revealItem());
+    }
+  }
+
+  /// Scrolls, without animation, so the highlighted page or command is in
+  /// view.
+  void _revealItem() {
+    final row = _activeItemKey.currentContext;
+    if (!mounted || row == null) return;
+    Scrollable.ensureVisible(
+      row,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+    Scrollable.ensureVisible(
+      row,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    );
   }
 
   /// Scrolls, without animation, so the highlighted row is in view; the
@@ -107,7 +151,9 @@ class _QuickSearchPanelState extends State<QuickSearchPanel> {
     if (!mounted || !_scroll.hasClients) return;
     // The row's bounds in the scroll view, after the notice, if any, and
     // the list's padding.
-    final notice = _noticeKey.currentContext?.size?.height ?? 0;
+    final notice =
+        (_itemsKey.currentContext?.size?.height ?? 0) +
+        (_noticeKey.currentContext?.size?.height ?? 0);
     final row = QuickSearchPanel.rowExtent(context);
     final top = notice + _listPadding + widget.active * row;
     final position = _scroll.position;
@@ -156,11 +202,30 @@ class _QuickSearchPanelState extends State<QuickSearchPanel> {
     // whatever room there is scrolls to every result.
     final maxHeight = (media.size.height - keyboard - top - EmberSpace.sm)
         .clamp(0.0, QuickSearchPanel.rowExtent(context) * 11);
+    final items = widget.items.isEmpty
+        ? null
+        : KeyedSubtree(
+            key: _itemsKey,
+            child: _Items(
+              items: widget.items,
+              active: widget.activeItem,
+              activeKey: _activeItemKey,
+              onHover: widget.onItemHover,
+              onChosen: widget.onItemChosen,
+              gameDataHeading: widget.state is! SearchBlank,
+            ),
+          );
     final content = switch (widget.state) {
+      SearchBlank() when items != null => SingleChildScrollView(
+        controller: _scroll,
+        child: items,
+      ),
       SearchBlank() => const SizedBox.shrink(),
       SearchNotLoaded(:final reason) => _NotLoaded(
         key: QuickSearchKeys.notLoaded,
         message: _reasonMessage(l10n, reason),
+        above: items,
+        controller: _scroll,
       ),
       SearchFound(:final results, :final notice) => _Found(
         results: results,
@@ -169,6 +234,7 @@ class _QuickSearchPanelState extends State<QuickSearchPanel> {
         onHover: widget.onHover,
         controller: _scroll,
         noticeKey: _noticeKey,
+        above: items,
       ),
     };
     return DecoratedBox(
@@ -208,19 +274,28 @@ String _reasonMessage(AppLocalizations l10n, NoBundleReason reason) =>
     };
 
 class _NotLoaded extends StatelessWidget {
-  const _NotLoaded({required this.message, super.key});
+  const _NotLoaded({
+    required this.message,
+    required this.above,
+    required this.controller,
+    super.key,
+  });
 
   final String message;
+
+  /// The pages and commands listed above the reason, if any.
+  final Widget? above;
+
+  final ScrollController controller;
 
   @override
   Widget build(BuildContext context) {
     final colors = EmberColors.of(context);
     final l10n = AppLocalizations.of(context);
-    return Semantics(
+    final reason = Semantics(
       liveRegion: true,
       container: true,
-      // Scrolls when the panel is capped shorter than the message.
-      child: SingleChildScrollView(
+      child: Padding(
         padding: const EdgeInsets.all(EmberSpace.md),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -239,6 +314,15 @@ class _NotLoaded extends StatelessWidget {
         ),
       ),
     );
+    // Scrolls when the panel is capped shorter than the message.
+    return SingleChildScrollView(
+      controller: controller,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [?above, reason],
+      ),
+    );
   }
 }
 
@@ -250,7 +334,11 @@ class _Found extends StatelessWidget {
     required this.onHover,
     required this.controller,
     required this.noticeKey,
+    required this.above,
   });
+
+  /// The pages and commands listed above the results, if any.
+  final Widget? above;
 
   final SearchResults results;
   final BundleNotice? notice;
@@ -271,6 +359,7 @@ class _Found extends StatelessWidget {
       controller: controller,
       shrinkWrap: true,
       slivers: [
+        if (above case final above?) SliverToBoxAdapter(child: above),
         if (notice case final notice?)
           SliverToBoxAdapter(
             child: KeyedSubtree(
@@ -477,6 +566,199 @@ class _ResultRow extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The Pages and Commands groups, each under its heading; with
+/// [gameDataHeading] a Game data heading follows them, over the game-data
+/// part.
+class _Items extends StatelessWidget {
+  const _Items({
+    required this.items,
+    required this.active,
+    required this.activeKey,
+    required this.onHover,
+    required this.onChosen,
+    required this.gameDataHeading,
+  });
+
+  final List<PaletteItem> items;
+  final int active;
+  final GlobalKey activeKey;
+  final ValueChanged<int>? onHover;
+  final ValueChanged<int>? onChosen;
+  final bool gameDataHeading;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final extent = QuickSearchPanel.rowExtent(context);
+    Widget group(String heading, Key key, bool Function(PaletteItem) kind) {
+      final rows = [
+        for (final (index, item) in items.indexed)
+          if (kind(item))
+            SizedBox(
+              key: index == active ? activeKey : null,
+              height: extent,
+              child: _ItemRow(
+                item: item,
+                active: index == active,
+                onHover: onHover == null ? null : () => onHover!(index),
+                onTap: onChosen == null ? null : () => onChosen!(index),
+              ),
+            ),
+      ];
+      if (rows.isEmpty) return const SizedBox.shrink();
+      return Semantics(
+        key: key,
+        container: true,
+        explicitChildNodes: true,
+        label: heading,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [_Heading(heading), ...rows],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        _listPadding,
+        _listPadding,
+        _listPadding,
+        0,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          group(
+            l10n.paletteGroupPages,
+            QuickSearchKeys.pages,
+            (item) => item is PalettePage,
+          ),
+          group(
+            l10n.paletteGroupCommands,
+            QuickSearchKeys.commands,
+            (item) => item is PaletteCommand,
+          ),
+          if (gameDataHeading) _Heading(l10n.paletteGroupGameData),
+        ],
+      ),
+    );
+  }
+}
+
+/// A group's heading in the panel.
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = EmberColors.of(context);
+    return ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, EmberSpace.xs, 10, 2),
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: EmberType.label.copyWith(color: colors.inkTertiary),
+        ),
+      ),
+    );
+  }
+}
+
+/// A page or command: its name and, for a page, its area. Tapping it acts.
+class _ItemRow extends StatelessWidget {
+  const _ItemRow({
+    required this.item,
+    required this.active,
+    required this.onHover,
+    required this.onTap,
+  });
+
+  final PaletteItem item;
+  final bool active;
+  final VoidCallback? onHover;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = EmberColors.of(context);
+    final l10n = AppLocalizations.of(context);
+    final (key, area) = switch (item) {
+      PalettePage(:final page, :final area) => (
+        QuickSearchKeys.page(page.id),
+        area.label(l10n),
+      ),
+      PaletteCommand(:final command) => (
+        QuickSearchKeys.command(command.id),
+        null,
+      ),
+    };
+    return MergeSemantics(
+      key: key,
+      child: Semantics(
+        button: true,
+        selected: active,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onHover: onHover == null ? null : (_) => onHover!(),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: active ? colors.hover : null,
+                borderRadius: BorderRadius.circular(EmberRadius.m),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 3,
+                    margin: const EdgeInsets.symmetric(vertical: 6),
+                    decoration: BoxDecoration(
+                      color: active ? colors.accent : null,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    flex: 3,
+                    child: Text(
+                      item.label(l10n),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: EmberType.body.copyWith(color: colors.ink),
+                    ),
+                  ),
+                  if (area != null) ...[
+                    const SizedBox(width: EmberSpace.sm),
+                    Flexible(
+                      flex: 2,
+                      child: Text(
+                        area,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: EmberType.body.copyWith(
+                          color: colors.inkSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                ],
+              ),
             ),
           ),
         ),
