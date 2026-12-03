@@ -106,7 +106,7 @@ class _CharacterChipState extends ConsumerState<CharacterChip>
         MenuItemButton(
           key: ShellKeys.chipSettings,
           focusNode: _firstItem,
-          onPressed: () => context.go('/settings'),
+          onPressed: () => context.go(settingsPath),
           child: Text(l10n.navSettings),
         ),
         MenuItemButton(

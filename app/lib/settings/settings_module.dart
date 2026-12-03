@@ -4,11 +4,11 @@ import '../access_control/logic/access_visibility.dart';
 import '../access_control/logic/connected_access.dart';
 import '../access_control/ui/access_management_page.dart';
 import '../shell/logic/area_registry.dart';
+import 'settings_sections.dart';
 import 'ui/change_report_page.dart';
 import 'ui/settings_screen.dart';
 
-/// The path of the Settings page.
-const String settingsPath = '/settings';
+export 'settings_sections.dart' show settingsPath;
 
 /// The path of the licences page under Settings.
 const String licencesPath = '/settings/licences';

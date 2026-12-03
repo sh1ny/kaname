@@ -5,11 +5,11 @@
 library;
 
 /// The path of the Settings page.
-const String _settingsPath = '/settings';
+const String settingsPath = '/settings';
 
 /// Whether [location] is the Settings page itself, whatever its fragment,
 /// and not a page above it such as the licences.
-bool isSettingsPage(Uri location) => location.path == _settingsPath;
+bool isSettingsPage(Uri location) => location.path == settingsPath;
 
 /// The sections that have an address, by fragment.
 enum SettingsSectionId {
@@ -28,12 +28,12 @@ enum SettingsSectionId {
   final String fragment;
 
   /// The section's address.
-  String get location => '$_settingsPath#$fragment';
+  String get location => '$settingsPath#$fragment';
 
   /// The section [location] names, or null when it names none: another
   /// page, no fragment or an unknown one.
   static SettingsSectionId? of(Uri location) {
-    if (location.path != _settingsPath || !location.hasFragment) return null;
+    if (location.path != settingsPath || !location.hasFragment) return null;
     for (final section in values) {
       if (section.fragment == location.fragment) return section;
     }
