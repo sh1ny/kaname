@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/l10n/generated/app_localizations_en.dart';
 import 'package:kaname_app/settings/settings_module.dart';
 import 'package:kaname_app/shell/logic/area_registry.dart';
 import 'package:kaname_app/shell/logic/area_visibility.dart';
@@ -151,6 +152,34 @@ void main() {
     expect(_offeredCommandIds(harness), isNot(contains('logistics.plan')));
     // The shell's own commands stay.
     expect(_offeredCommandIds(harness), isNotEmpty);
+  });
+
+  testWidgets('a module command matches through its area\'s name', (
+    tester,
+  ) async {
+    final harness = await pumpShell(
+      tester,
+      location: settingsPath,
+      size: _wide,
+      modules: [_logisticsWithCommand(), settingsModule],
+      extraOverrides: [fakeCapabilitiesOverride],
+    );
+    harness.container.read(fakeCapabilitiesProvider.notifier).set({
+      _capability,
+    });
+    await tester.pumpAndSettle();
+
+    final matches = harness.container
+        .read(paletteOfferProvider)
+        .match('logistics haul', AppLocalizationsEn());
+
+    expect(
+      [
+        for (final item in matches)
+          if (item case PaletteCommand(:final command)) command.id,
+      ],
+      ['logistics.plan'],
+    );
   });
 
   testWidgets('an area with no capability needs no access read', (

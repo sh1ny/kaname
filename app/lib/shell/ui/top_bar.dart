@@ -280,6 +280,13 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     final marked = hasSearchMarker(_location);
     final fromBrowser = _reportedByBrowser(_locations!.value);
     if (fromBrowser) _browserReported();
+    // A report that leaves the marked location a page choice was made on
+    // drops the choice for good, even if a later one comes back to it.
+    if (_wait case final _Recording recording
+        when recording.pending != null &&
+            recording.pending!.on != _location.toString()) {
+      _wait = recording.copyWith(pending: null);
+    }
     final ownEntry = _searchOpen && _location.path == _openPath;
     if (marked && !fromBrowser && !ownEntry) {
       // Tied to this report: a Back or Forward the browser reports before

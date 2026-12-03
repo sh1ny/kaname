@@ -701,9 +701,9 @@ class _ItemRow extends StatelessWidget {
         QuickSearchKeys.page(page.id),
         area.label(l10n),
       ),
-      PaletteCommand(:final command) => (
+      PaletteCommand(:final command, :final area) => (
         QuickSearchKeys.command(command.id),
-        null,
+        area?.label(l10n),
       ),
     };
     return MergeSemantics(

@@ -172,10 +172,9 @@ class _AppFrameState extends ConsumerState<AppFrame> {
       path: path,
     );
 
-    final apple = switch (defaultTargetPlatform) {
-      TargetPlatform.macOS || TargetPlatform.iOS => true,
-      _ => false,
-    };
+    // Cmd K on macOS only, as the spec says; an iPad's hardware keyboard
+    // uses Ctrl K like every other platform.
+    final apple = defaultTargetPlatform == TargetPlatform.macOS;
     return CallbackShortcuts(
       bindings: {
         SingleActivator(LogicalKeyboardKey.keyK, control: !apple, meta: apple):

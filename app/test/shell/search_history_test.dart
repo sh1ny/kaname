@@ -201,6 +201,20 @@ void main() {
     expect(browser.history.entries, isNot(contains(licencesPath)));
   });
 
+  testWidgets('an app navigation away and back before the entry is recorded '
+      'still cancels the choice', (tester) async {
+    final browser = _Browser(tester);
+    await browser.pump(location: '/settings#server');
+    await browser.openAndTypeBeforeRecording('licen');
+    await tester.tap(find.byKey(_licences));
+    browser.harness.router.go('/settings?search#account');
+    browser.harness.router.go('/settings?search#server');
+    await tester.pumpAndSettle();
+
+    expect(browser.history.entries, isNot(contains(licencesPath)));
+    expect(browser.location, isNot(licencesPath));
+  });
+
   testWidgets('a Sign in chosen before the entry is recorded is dropped when '
       'someone signs in first, and the search stays open', (tester) async {
     final session = await testSession();

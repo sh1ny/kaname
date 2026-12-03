@@ -41,11 +41,15 @@ final class PalettePage extends PaletteItem {
 
 /// A command that applies now, with what it would do.
 final class PaletteCommand extends PaletteItem {
-  /// Creates the row for [command], which would do [action].
-  const PaletteCommand(this.command, this.action);
+  /// Creates the row for [command], which would do [action]; [area] is the
+  /// area whose module brings it, or null for the shell's own commands.
+  const PaletteCommand(this.command, this.action, {this.area});
 
   /// The command.
   final ShellCommand command;
+
+  /// The area whose module brings the command, or null for a shell command.
+  final RegisteredArea? area;
 
   /// What choosing it does now.
   final CommandAction action;
@@ -137,6 +141,7 @@ final class PaletteOffer {
       for (final item in commands)
         PaletteCandidate(
           name: item.command.label(l10n),
+          area: item.area?.label(l10n),
           synonyms: item.command.synonyms?.call(l10n) ?? const [],
           value: item,
         ),
@@ -156,9 +161,11 @@ final paletteOfferProvider = Provider<PaletteOffer>((ref) {
   final access = checked ? ref.watch(connectedAccessProvider) : null;
   // The shell's own commands, then those of the visible areas' modules: a
   // hidden area's commands leave the search with its pages.
-  final commands = [
-    ...ref.watch(areaRegistryProvider).shellCommands,
-    for (final area in areas) ...area.commands,
+  final commands = <(ShellCommand, RegisteredArea?)>[
+    for (final command in ref.watch(areaRegistryProvider).shellCommands)
+      (command, null),
+    for (final area in areas)
+      for (final command in area.commands) (command, area),
   ];
   return PaletteOffer(
     pages: [
@@ -169,9 +176,9 @@ final paletteOfferProvider = Provider<PaletteOffer>((ref) {
             PalettePage(area, page),
     ],
     commands: [
-      for (final command in commands)
+      for (final (command, area) in commands)
         if (command.offer(ref) case final action?)
-          PaletteCommand(command, action),
+          PaletteCommand(command, action, area: area),
     ],
   );
 });

@@ -372,6 +372,29 @@ void main() {
     expect(_fieldHasFocus(tester), isTrue);
   });
 
+  testWidgets('Ctrl K opens the search on every platform but macOS', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(760, 800));
+
+    await _ctrlK(tester);
+
+    expect(find.byKey(QuickSearchKeys.closeButton), findsOne);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('Cmd K, not Ctrl K, opens the search on macOS', (tester) async {
+    await _pump(tester, size: const Size(760, 800));
+
+    await _ctrlK(tester);
+    expect(find.byKey(QuickSearchKeys.closeButton), findsNothing);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    expect(find.byKey(QuickSearchKeys.closeButton), findsOne);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   testWidgets('Ctrl K does nothing while a dialog is open', (tester) async {
     await _pump(tester);
     final inDialog = FocusNode(debugLabel: 'dialog button');
