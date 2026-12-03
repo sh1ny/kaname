@@ -239,7 +239,10 @@ class _AppFrameState extends ConsumerState<AppFrame> {
                     selected: selected,
                     onSelected: _select,
                   ),
-                ShellStatusBar(trailing: widget.statusBarTrailing),
+                ShellStatusBar(
+                  mainFocus: _mainFocus,
+                  trailing: widget.statusBarTrailing,
+                ),
               ],
             ),
           );

@@ -50,4 +50,10 @@ abstract final class ShellKeys {
 
   /// The current page's name in the narrow top bar.
   static const Key pageTitle = Key('shell.pageTitle');
+
+  /// The status bar's problem count, which opens the list of problems.
+  static const Key problemCount = Key('shell.problemCount');
+
+  /// The entry of the problem with [id] in the status bar's list.
+  static Key problem(String id) => Key('shell.problem.$id');
 }

@@ -1172,4 +1172,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get breadcrumbs => 'Breadcrumbs';
+
+  @override
+  String problemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count problems',
+      one: '1 problem',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get problemList => 'Problems';
+
+  @override
+  String get problemServerUnreachable => 'The server cannot be reached.';
+
+  @override
+  String get problemServerInvalid => 'The server address is not valid.';
+
+  @override
+  String get problemServerDegraded =>
+      'The server reports a dependency that is down.';
+
+  @override
+  String get problemGameDataUpdate =>
+      'The game data needs a newer version of the app.';
+
+  @override
+  String get problemGameDataRefused =>
+      'The game data could not be used, so there is none to search.';
 }

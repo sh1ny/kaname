@@ -1,20 +1,75 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The 28px status bar across the bottom of the window.
+import '../../l10n/generated/app_localizations.dart';
+import '../logic/problems.dart';
+import 'shell_keys.dart';
+
+/// The 28px status bar across the bottom of the window (design D6).
 ///
-/// It holds [trailing] at its right end: a slot that later groups fill (the
-/// server indicator).
-class ShellStatusBar extends StatelessWidget {
+/// At its left it counts the problems the app knows about, with a warning
+/// dot, and shows nothing when there are none. Activating the count lists
+/// each problem in one sentence; choosing one opens where it is fixed. The
+/// list follows the problems while open; when the last one leaves, the list
+/// closes, the count goes and focus moves to [mainFocus]. [trailing] sits at
+/// the right end (the server indicator).
+class ShellStatusBar extends ConsumerStatefulWidget {
   /// Creates the status bar.
-  const ShellStatusBar({this.trailing, super.key});
+  const ShellStatusBar({this.mainFocus, this.trailing, super.key});
+
+  /// The main column's focus, which takes focus when the problems the
+  /// person was looking at all clear.
+  final FocusNode? mainFocus;
 
   /// What to show at the right end, if anything.
   final Widget? trailing;
 
   @override
+  ConsumerState<ShellStatusBar> createState() => _ShellStatusBarState();
+}
+
+class _ShellStatusBarState extends ConsumerState<ShellStatusBar> {
+  final MenuController _menu = MenuController();
+  final FocusNode _count = FocusNode(debugLabel: 'problem count');
+  final FocusNode _firstItem = FocusNode(debugLabel: 'first problem');
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(shellProblemsProvider, (_, next) {
+      if (next.isNotEmpty) return;
+      // The count is about to leave the tree: hand focus on before it goes.
+      final held = _menu.isOpen || _count.hasFocus;
+      if (_menu.isOpen) _menu.close();
+      if (held) widget.mainFocus?.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _count.dispose();
+    _firstItem.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    if (_menu.isOpen) {
+      _menu.close();
+      return;
+    }
+    _menu.open();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _menu.isOpen) _firstItem.requestFocus();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final colors = EmberColors.of(context);
+    final problems = ref.watch(shellProblemsProvider);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.canvas,
@@ -25,11 +80,76 @@ class ShellStatusBar extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: EmberSpace.md),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [?trailing],
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              if (problems.isEmpty)
+                const SizedBox.shrink()
+              else
+                _problemCount(l10n, colors, problems),
+              ?widget.trailing,
+            ],
           ),
         ),
       ),
     );
   }
+
+  Widget _problemCount(
+    AppLocalizations l10n,
+    EmberColors colors,
+    List<ShellProblem> problems,
+  ) => MenuAnchor(
+    controller: _menu,
+    childFocusNode: _count,
+    menuChildren: [
+      Semantics(
+        container: true,
+        explicitChildNodes: true,
+        label: l10n.problemList,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, problem) in problems.indexed)
+              MenuItemButton(
+                key: ShellKeys.problem(problem.id),
+                focusNode: index == 0 ? _firstItem : null,
+                onPressed: () => context.go(problem.location),
+                child: Text(problem.message(l10n)),
+              ),
+          ],
+        ),
+      ),
+    ],
+    builder: (context, controller, _) => TextButton(
+      key: ShellKeys.problemCount,
+      focusNode: _count,
+      onPressed: _toggle,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, EmberSize.statusBar - 4),
+        padding: const EdgeInsets.symmetric(horizontal: EmberSpace.sm),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.warnStrong,
+                shape: BoxShape.circle,
+              ),
+              child: const SizedBox.square(dimension: 8),
+            ),
+          ),
+          const SizedBox(width: EmberSpace.sm),
+          Text(
+            l10n.problemCount(problems.length),
+            style: EmberType.label.copyWith(color: colors.ink),
+          ),
+        ],
+      ),
+    ),
+  );
 }

@@ -2199,6 +2199,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Breadcrumbs'**
   String get breadcrumbs;
+
+  /// Status bar control at the left: how many problems the app knows about. Activating it lists them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 problem} other{{count} problems}}'**
+  String problemCount(int count);
+
+  /// Name of the status bar's list of problems, for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Problems'**
+  String get problemList;
+
+  /// Status bar problem: the last health check failed or timed out. Choosing it opens the server section of Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'The server cannot be reached.'**
+  String get problemServerUnreachable;
+
+  /// Status bar problem: the configured server address is not a valid http or https URL. Choosing it opens the server section of Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'The server address is not valid.'**
+  String get problemServerInvalid;
+
+  /// Status bar problem: the server answered but Postgres or Redis is down. Choosing it opens the server section of Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'The server reports a dependency that is down.'**
+  String get problemServerDegraded;
+
+  /// Status bar problem: the server's game data is in a format this app cannot read. Choosing it opens the game data section of Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'The game data needs a newer version of the app.'**
+  String get problemGameDataUpdate;
+
+  /// Status bar problem: the downloaded game data was refused and the app has no usable game data. Choosing it opens the game data section of Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'The game data could not be used, so there is none to search.'**
+  String get problemGameDataRefused;
 }
 
 class _AppLocalizationsDelegate

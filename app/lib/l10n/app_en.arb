@@ -1099,5 +1099,19 @@
   "chipSignOutBusy": "An account change is finishing.",
   "@chipSignOutBusy": {"description": "Line under the disabled Sign out item of the character chip's menu while an account change is still finishing."},
   "breadcrumbs": "Breadcrumbs",
-  "@breadcrumbs": {"description": "Screen-reader name of the top bar's breadcrumbs, which show the current area and page."}
+  "@breadcrumbs": {"description": "Screen-reader name of the top bar's breadcrumbs, which show the current area and page."},
+  "problemCount": "{count, plural, =1{1 problem} other{{count} problems}}",
+  "@problemCount": {"description": "Status bar control at the left: how many problems the app knows about. Activating it lists them.", "placeholders": {"count": {"type": "int"}}},
+  "problemList": "Problems",
+  "@problemList": {"description": "Name of the status bar's list of problems, for screen readers."},
+  "problemServerUnreachable": "The server cannot be reached.",
+  "@problemServerUnreachable": {"description": "Status bar problem: the last health check failed or timed out. Choosing it opens the server section of Settings."},
+  "problemServerInvalid": "The server address is not valid.",
+  "@problemServerInvalid": {"description": "Status bar problem: the configured server address is not a valid http or https URL. Choosing it opens the server section of Settings."},
+  "problemServerDegraded": "The server reports a dependency that is down.",
+  "@problemServerDegraded": {"description": "Status bar problem: the server answered but Postgres or Redis is down. Choosing it opens the server section of Settings."},
+  "problemGameDataUpdate": "The game data needs a newer version of the app.",
+  "@problemGameDataUpdate": {"description": "Status bar problem: the server's game data is in a format this app cannot read. Choosing it opens the game data section of Settings."},
+  "problemGameDataRefused": "The game data could not be used, so there is none to search.",
+  "@problemGameDataRefused": {"description": "Status bar problem: the downloaded game data was refused and the app has no usable game data. Choosing it opens the game data section of Settings."}
 }

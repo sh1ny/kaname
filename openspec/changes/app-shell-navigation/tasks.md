@@ -28,11 +28,11 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 | app-shell → The character chip is on every screen | The phone search is open | shell/top_bar_test.dart | the chip hides while the phone search is open and returns when it closes | green |
 | app-shell → The character chip is on every screen | Signed out | shell/character_chip_test.dart | signed out shows Sign in | green |
 | app-shell → The character chip is on every screen | A name too long for the bar | shell/character_chip_test.dart | a long name ends in an ellipsis and stays the semantic label | green |
-| app-shell → The status bar counts problems | No problems | shell/status_bar_test.dart | no problems shows no count | red |
-| app-shell → The status bar counts problems | One problem | shell/status_bar_test.dart | an unreachable server reads 1 problem and opens the server section | red |
-| app-shell → The status bar counts problems | A refused update while the old game data works | shell/problems_test.dart | a refused replacement with a working bundle is not a problem | red |
-| app-shell → The status bar counts problems | Two problems | shell/status_bar_test.dart | a degraded server and an app update read 2 problems | red |
-| app-shell → The status bar counts problems | A problem clears while its list is open | shell/status_bar_test.dart | the last problem clearing closes the list and focuses the main column | red |
+| app-shell → The status bar counts problems | No problems | shell/status_bar_test.dart | no problems shows no count | green |
+| app-shell → The status bar counts problems | One problem | shell/status_bar_test.dart | an unreachable server reads 1 problem and opens the server section | green |
+| app-shell → The status bar counts problems | A refused update while the old game data works | shell/problems_test.dart | a refused replacement with a working bundle is not a problem | green |
+| app-shell → The status bar counts problems | Two problems | shell/status_bar_test.dart | a degraded server and an app update read 2 problems | green |
+| app-shell → The status bar counts problems | A problem clears while its list is open | shell/status_bar_test.dart | the last problem clearing closes the list and focuses the main column | green |
 | app-shell → Settings sections have their own addresses | A link to a section | settings/settings_sections_test.dart | a cold link to /settings#server keeps the address, scrolls and focuses the heading | red |
 | app-shell → Settings sections have their own addresses | The same fix chosen again | settings/settings_sections_test.dart | choosing the same problem again scrolls and focuses the section again | red |
 | app-shell → Settings sections have their own addresses | An unknown section | settings/settings_sections_test.dart | an unknown fragment opens Settings at its top | red |
@@ -109,8 +109,8 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 
 ## 5. Problems and the status bar
 
-- [ ] 5.1 Write failing `problems_test.dart` rows (server sources, a check started from a problem, rebuild mid-check, invalid address, game data refused with no bundle versus a refused replacement with a working bundle, clearing) and `status_bar_test.dart` rows (none, one, two, cleared while open).
-- [ ] 5.2 Implement the problem sources and `shellProblemsProvider` (D6, D11) as plain notifiers, and the status bar's count and list; the 5.1 tests pass. Write C5 on `shellProblemsProvider` and C10 on `ShellProblem`.
+- [x] 5.1 Write failing `problems_test.dart` rows (server sources, a check started from a problem, rebuild mid-check, invalid address, game data refused with no bundle versus a refused replacement with a working bundle, clearing) and `status_bar_test.dart` rows (none, one, two, cleared while open).
+- [x] 5.2 Implement the problem sources and `shellProblemsProvider` (D6, D11) as plain notifiers, and the status bar's count and list; the 5.1 tests pass. Write C5 on `shellProblemsProvider` and C10 on `ShellProblem`.
 
 ## 6. Pages and commands in the search
 

@@ -6,12 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../esi_sso/data/connected_account.dart';
 import '../../esi_sso/logic/account.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../settings/settings_sections.dart';
 import '../logic/session_actions.dart';
 import 'shell_keys.dart';
-
-/// Where the chip leads while no one is signed in: the account section of
-/// Settings (design D10).
-const String accountSectionLocation = '/settings#account';
 
 /// The widest the chip's name may grow, by window class.
 const double _wideNameWidth = 160;
