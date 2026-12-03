@@ -1085,5 +1085,9 @@
   "pageChangeReport": "Game data changes",
   "@pageChangeReport": {"description": "Name of the game-data change report page under Settings."},
   "pageAccessManagement": "Access management",
-  "@pageAccessManagement": {"description": "Name of the access management page under Settings."}
+  "@pageAccessManagement": {"description": "Name of the access management page under Settings."},
+  "navMore": "More",
+  "@navMore": {"description": "Label of the phone bottom bar's last item, which opens a sheet listing the areas that do not fit in the bar."},
+  "navMoreAreas": "More areas",
+  "@navMoreAreas": {"description": "Screen-reader name of the sheet that the bottom bar's More item opens; it lists the areas that do not fit in the bar."}
 }

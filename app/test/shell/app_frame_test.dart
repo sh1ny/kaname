@@ -1,9 +1,11 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/shell/logic/inspector_notifier.dart';
 import 'package:kaname_app/shell/ui/bottom_bar.dart';
 import 'package:kaname_app/shell/ui/drawer.dart';
 import 'package:kaname_app/shell/ui/inspector_dock.dart';
 import 'package:kaname_app/shell/ui/inspector_sheet.dart';
+import 'package:kaname_app/shell/ui/nav_item.dart';
 import 'package:kaname_app/shell/ui/rail.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
 import 'package:kaname_app/shell/ui/shell_main.dart';
@@ -37,7 +39,7 @@ void main() {
       tester.getSize(find.byType(ShellStatusBar)).height,
       EmberSize.statusBar,
     );
-    expect(tester.getSize(find.byType(ShellRail)).width, EmberSize.rail);
+    expect(tester.getSize(find.byType(ShellRail)).width, shellRailWidth);
     expect(tester.getSize(find.byType(ShellSidebar)).width, EmberSize.sidebar);
     expect(tester.getSize(find.byType(ShellTopBar)).width, 1440);
     expect(tester.getSize(find.byType(ShellStatusBar)).width, 1440);
@@ -79,7 +81,7 @@ void main() {
   );
 
   testWidgets(
-    'narrow window shows bottom bar with four destinations and no rail',
+    'phone width shows the bottom bar with areas and the drawer toggle',
     (tester) async {
       await pumpShell(
         tester,
@@ -152,5 +154,67 @@ void main() {
       tester.getSize(find.byType(ShellStatusBar)).height,
       EmberSize.statusBar,
     );
+  });
+
+  testWidgets('only Settings is in the rail, bottom bar and search', (
+    tester,
+  ) async {
+    await pumpShell(tester, size: const Size(1440, 900));
+    final railItems = find.descendant(
+      of: find.byType(ShellRail),
+      matching: find.byType(ShellNavItem),
+    );
+    expect(railItems, findsOneWidget);
+    expect(find.byKey(ShellKeys.rail('settings')), findsOneWidget);
+
+    setWindowSize(tester, const Size(390, 800));
+    await tester.pumpAndSettle();
+    final barItems = find.descendant(
+      of: find.byType(ShellBottomBar),
+      matching: find.byType(ShellNavItem),
+    );
+    expect(barItems, findsOneWidget);
+    expect(find.byKey(ShellKeys.bar('settings')), findsOneWidget);
+  });
+
+  testWidgets('the 68px rail shows a label under each icon', (tester) async {
+    await pumpShell(tester, size: const Size(1440, 900));
+
+    expect(tester.getSize(find.byType(ShellRail)).width, 68);
+    final item = find.byKey(ShellKeys.rail('settings'));
+    final icon = find.descendant(of: item, matching: find.byType(Icon));
+    final label = find.descendant(of: item, matching: find.text('Settings'));
+    expect(icon, findsOneWidget);
+    expect(label, findsOneWidget);
+    expect(
+      tester.getTopLeft(label).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(icon).dy),
+    );
+  });
+
+  testWidgets('a long rail label ends in an ellipsis at large text scale', (
+    tester,
+  ) async {
+    const long = 'Administration';
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final semantics = tester.ensureSemantics();
+    await pumpShell(
+      tester,
+      size: const Size(1440, 900),
+      location: '/admin-test',
+      modules: [testAreaModule('admin-test', long), ...probeModules()],
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(ShellRail)).width, 68);
+    final item = find.byKey(ShellKeys.rail('admin-test'));
+    final text = find.descendant(of: item, matching: find.text(long));
+    expect(
+      tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
+      isTrue,
+    );
+    expect(tester.getSemantics(item).label, long);
+    semantics.dispose();
   });
 }

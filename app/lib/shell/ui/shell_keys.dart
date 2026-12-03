@@ -21,9 +21,18 @@ abstract final class ShellKeys {
   /// opener.
   static const Key mainFocus = Key('shell.mainFocus');
 
-  /// The rail item of the slot with [id].
+  /// The rail item of the area with [id].
   static Key rail(String id) => Key('shell.rail.$id');
 
-  /// The bottom-bar item of the slot with [id].
+  /// The bottom-bar item of the area with [id].
   static Key bar(String id) => Key('shell.bar.$id');
+
+  /// The bottom bar's More item.
+  static const Key barMore = Key('shell.bar.more');
+
+  /// The sheet that More opens.
+  static const Key moreSheet = Key('shell.moreSheet');
+
+  /// The item of the area with [id] in More's sheet.
+  static Key more(String id) => Key('shell.more.$id');
 }

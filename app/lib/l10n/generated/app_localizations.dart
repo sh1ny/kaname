@@ -2157,6 +2157,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Access management'**
   String get pageAccessManagement;
+
+  /// Label of the phone bottom bar's last item, which opens a sheet listing the areas that do not fit in the bar.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get navMore;
+
+  /// Screen-reader name of the sheet that the bottom bar's More item opens; it lists the areas that do not fit in the bar.
+  ///
+  /// In en, this message translates to:
+  /// **'More areas'**
+  String get navMoreAreas;
 }
 
 class _AppLocalizationsDelegate

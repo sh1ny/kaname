@@ -1151,4 +1151,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pageAccessManagement => 'Access management';
+
+  @override
+  String get navMore => 'More';
+
+  @override
+  String get navMoreAreas => 'More areas';
 }

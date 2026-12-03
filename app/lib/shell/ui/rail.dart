@@ -6,8 +6,9 @@ import '../logic/area_registry.dart';
 import 'nav_item.dart';
 import 'shell_keys.dart';
 
-/// The icon rail: the visible task areas from the top, the foot areas
-/// (Admin, Settings) at its foot.
+/// The labelled rail (design D2): [shellRailWidth] wide, each visible area
+/// as its icon above its short label, the task areas from the top and the
+/// foot areas (Admin, Settings) at its foot.
 class ShellRail extends StatelessWidget {
   /// Creates the rail.
   const ShellRail({
@@ -31,7 +32,7 @@ class ShellRail extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final colors = EmberColors.of(context);
     Widget item(ShellDestination destination) => Padding(
-      padding: const EdgeInsets.only(bottom: EmberSpace.sm),
+      padding: const EdgeInsets.only(bottom: EmberSpace.xs),
       child: ShellNavItem(
         key: ShellKeys.rail(destination.area.id),
         icon: destination.area.icon,
@@ -50,13 +51,13 @@ class ShellRail extends StatelessWidget {
           border: Border(right: BorderSide(color: colors.hairline)),
         ),
         child: SizedBox(
-          width: EmberSize.rail,
+          width: shellRailWidth,
           child: FocusTraversalGroup(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
+                EmberSpace.xs,
                 EmberSpace.sm,
-                EmberSpace.sm,
-                EmberSpace.sm,
+                EmberSpace.xs,
                 0,
               ),
               child: Column(

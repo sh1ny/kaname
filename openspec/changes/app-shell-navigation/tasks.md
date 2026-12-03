@@ -15,8 +15,8 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 | app-shell → Areas show only once a module ships | An area with no page | shell/area_registry_test.dart | an area whose modules bring no page fails at startup naming the area | green |
 | app-shell → Areas show only once a module ships | A module with commands only | shell/area_registry_test.dart | a page-less module is accepted in an area another module gives a page, in either order | green |
 | app-shell → Areas show only once a module ships | A module registers into an area nobody declared | shell/area_registry_test.dart | registering into an undeclared area fails at startup naming it | green |
-| app-shell → The rail is labelled | Labels under the icons | shell/app_frame_test.dart | the 68px rail shows a label under each icon | red |
-| app-shell → The rail is labelled | A long label in a large text setting | shell/app_frame_test.dart | a long rail label ends in an ellipsis at large text scale | red |
+| app-shell → The rail is labelled | Labels under the icons | shell/app_frame_test.dart | the 68px rail shows a label under each icon | green |
+| app-shell → The rail is labelled | A long label in a large text setting | shell/app_frame_test.dart | a long rail label ends in an ellipsis at large text scale | green |
 | app-shell → The top bar names where the person is | A page under Settings | shell/top_bar_test.dart | breadcrumbs name Settings and the page | red |
 | app-shell → The top bar names where the person is | The not-found state | shell/top_bar_test.dart | breadcrumbs name the not-found state | red |
 | app-shell → The top bar names where the person is | Phone width | shell/top_bar_test.dart | phone top bar shows drawer toggle, page name, search button, inspector toggle and chip | red |
@@ -37,15 +37,15 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 | app-shell → Settings sections have their own addresses | The same fix chosen again | settings/settings_sections_test.dart | choosing the same problem again scrolls and focuses the section again | red |
 | app-shell → Settings sections have their own addresses | An unknown section | settings/settings_sections_test.dart | an unknown fragment opens Settings at its top | red |
 | app-shell → Settings sections have their own addresses | Back from a section | settings/settings_sections_test.dart | Back from /settings#server returns to the licences page | red |
-| app-shell → The phone bottom bar overflows into More | One area | shell/bottom_bar_test.dart | one area shows one selected item | red |
-| app-shell → The phone bottom bar overflows into More | More areas than fit | shell/bottom_bar_test.dart | seven areas show four and More, with three in the sheet | red |
-| app-shell → The phone bottom bar overflows into More | More goes while its sheet is open | shell/bottom_bar_test.dart | dropping to five areas closes the sheet and focuses a bottom-bar item | red |
-| app-shell → The phone bottom bar overflows into More | Current area behind More | shell/bottom_bar_test.dart | an area opened from More shows More selected | red |
+| app-shell → The phone bottom bar overflows into More | One area | shell/bottom_bar_test.dart | one area shows one selected item | green |
+| app-shell → The phone bottom bar overflows into More | More areas than fit | shell/bottom_bar_test.dart | seven areas show four and More, with three in the sheet | green |
+| app-shell → The phone bottom bar overflows into More | More goes while its sheet is open | shell/bottom_bar_test.dart | dropping to five areas closes the sheet and focuses a bottom-bar item | green |
+| app-shell → The phone bottom bar overflows into More | Current area behind More | shell/bottom_bar_test.dart | an area opened from More shows More selected | green |
 | app-shell → The frame shows no ID | Signed in with a known account | shell/no_ids_test.dart | no frame text contains the session's character or account ID | red |
 | app-shell → The frame shows no ID | A character with no name | shell/character_chip_test.dart | an empty name shows Signed in with no initials or ID | red |
 | app-shell → Wide windows show the full desktop frame | Desktop width | shell/app_frame_test.dart | wide window shows top bar, rail, sidebar, main and status bar | green |
 | app-shell → Wide windows show the full desktop frame | Window narrowed across the breakpoint | shell/app_frame_test.dart | narrowing to 1000 turns the open inspector into a sheet and keeps main state | green |
-| app-shell → Narrow windows use bottom navigation | Phone width | shell/app_frame_test.dart | phone width shows the bottom bar with areas and the drawer toggle | red |
+| app-shell → Narrow windows use bottom navigation | Phone width | shell/app_frame_test.dart | phone width shows the bottom bar with areas and the drawer toggle | green |
 | app-shell → Narrow windows use bottom navigation | Drawer closes on navigation | shell/app_frame_test.dart | picking a bottom-bar destination closes the drawer | green |
 | app-shell → Every destination has a route | Deep link on the web | shell/router_test.dart | a deep link opens its page, and a hidden area's path stays in the address | green |
 | app-shell → Every destination has a route | The root address | shell/router_test.dart | the root location redirects to the first visible area | green |
@@ -91,9 +91,9 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 
 ## 2. Rail and bottom bar
 
-- [ ] 2.1 Write failing `app_frame_test.dart` rows (only Settings, labelled 68px rail, long label at large text, phone width) and `bottom_bar_test.dart` rows (one area, seven areas with More, More goes with its sheet open, current area behind More).
-- [ ] 2.2 Implement the labelled 68px rail (D2) as a shell constant, leaving the kit's `rail` token at 52, and the bottom bar with four areas plus More (D4); the 2.1 tests pass and the green rows (desktop width, narrowing, drawer closes, Tab through the rail) still pass.
-- [ ] 2.3 Write C12 into DESIGN.md "What Kaname changes" (the labelled rail, 68px vs the 52px token) and update its bottom-bar entry for areas and More; `mise run check` passes.
+- [x] 2.1 Write failing `app_frame_test.dart` rows (only Settings, labelled 68px rail, long label at large text, phone width) and `bottom_bar_test.dart` rows (one area, seven areas with More, More goes with its sheet open, current area behind More).
+- [x] 2.2 Implement the labelled 68px rail (D2) as a shell constant, leaving the kit's `rail` token at 52, and the bottom bar with four areas plus More (D4); the 2.1 tests pass and the green rows (desktop width, narrowing, drawer closes, Tab through the rail) still pass.
+- [x] 2.3 Write C12 into DESIGN.md "What Kaname changes" (the labelled rail, 68px vs the 52px token) and update its bottom-bar entry for areas and More; `mise run check` passes.
 
 ## 3. Character chip and sign out
 
