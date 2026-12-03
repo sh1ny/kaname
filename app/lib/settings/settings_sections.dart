@@ -7,6 +7,10 @@ library;
 /// The path of the Settings page.
 const String _settingsPath = '/settings';
 
+/// Whether [location] is the Settings page itself, whatever its fragment,
+/// and not a page above it such as the licences.
+bool isSettingsPage(Uri location) => location.path == _settingsPath;
+
 /// The sections that have an address, by fragment.
 enum SettingsSectionId {
   /// The server section.

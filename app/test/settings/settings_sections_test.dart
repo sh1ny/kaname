@@ -147,6 +147,18 @@ void main() {
     });
   }
 
+  testWidgets('a fragment on a Settings child page is not answered for '
+      'Settings', (tester) async {
+    final harness = await _pump(tester, location: '$licencesPath#server');
+
+    harness.router.go(serverSectionLocation);
+    await tester.pumpAndSettle();
+
+    expect(_location(harness), serverSectionLocation);
+    expect(_inView(tester, 'Server'), isTrue);
+    expect(_focus(), 'settings section server');
+  });
+
   testWidgets('Back from /settings#server returns to the licences page', (
     tester,
   ) async {

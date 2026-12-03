@@ -31,9 +31,9 @@ import 'quick_search_panel.dart';
 /// on something else (Sign out for another session), nothing is highlighted
 /// and Enter does nothing until the person moves the highlight again, so a
 /// row that slides into its place is never chosen by a stale Enter. Enter
-/// checks the highlight against what the offer lists at that moment, not as
-/// last built, so a row that stopped applying before the next frame is not
-/// chosen either. A chosen command acts only on the target it was listed
+/// and a tap check the row against what the offer lists at that moment, not
+/// as last built, so a row that stopped applying before the next frame is
+/// not chosen either. A chosen command acts only on the target it was listed
 /// with: its identity carries that target, and [onChoose] receives the row
 /// that holds it. A game-data row's highlight keeps its index, shown on the
 /// last row when shorter results replace the list.
@@ -123,12 +123,7 @@ class _QuickSearchFieldState extends ConsumerState<QuickSearchField> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
-    // What the offer lists now, not as last built: a row that stopped
-    // applying since that build (Sign in once someone signed in) drops its
-    // highlight before Enter can choose it.
-    final items = ref
-        .read(paletteOfferProvider)
-        .match(_controller.text, AppLocalizations.of(context));
+    final items = _liveItems();
     final hits = _count(ref.read(quickSearchProvider));
     final count = items.length + hits;
     final key = event.logicalKey;
@@ -200,9 +195,20 @@ class _QuickSearchFieldState extends ConsumerState<QuickSearchField> {
     ref.read(quickSearchProvider.notifier).setQuery(text);
   }
 
-  /// Hands [item] on; the inline field then clears its query, as Escape
-  /// does.
+  /// What the offer lists now, not as last built: a row that stopped
+  /// applying since that build (Sign in once someone signed in) is not
+  /// there, so neither Enter nor a tap can choose it.
+  List<PaletteItem> _liveItems() => ref
+      .read(paletteOfferProvider)
+      .match(_controller.text, AppLocalizations.of(context));
+
+  /// Hands [item] on, if the offer still lists it; the inline field then
+  /// clears its query, as Escape does.
   void _choose(PaletteItem item) {
+    if (!_liveItems().any((live) => live.identity == item.identity)) {
+      setState(() => _highlight = const _NoHighlight());
+      return;
+    }
     widget.onChoose?.call(item);
     if (!mounted || widget.onClose != null) return;
     _controller.clear();

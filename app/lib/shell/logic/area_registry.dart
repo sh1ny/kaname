@@ -146,7 +146,9 @@ final class ShellPage {
   /// The page's unique id.
   final String id;
 
-  /// The page's unique route path, such as `/settings/licences`.
+  /// The page's unique route path, such as `/settings/licences`, in
+  /// canonical form: a leading `/`, no trailing `/`, no empty segment, no
+  /// query and no fragment. The registry refuses any other form.
   final String path;
 
   /// The page's localised name.
@@ -360,6 +362,14 @@ final class AreaRegistry {
           );
         }
         pageIds[page.id] = module.id;
+        if (!_canonical(page.path)) {
+          throw StateError(
+            'Module "${module.id}" gives page "${page.id}" the path '
+            '"${page.path}", which is not in canonical form: it must start '
+            'with "/", and have no trailing "/", no empty segment, no query '
+            'and no fragment.',
+          );
+        }
         if (_reserved(page.path)) {
           throw StateError(
             'Module "${module.id}" claims the reserved path "${page.path}".',
@@ -435,6 +445,16 @@ final class AreaRegistry {
     }
     return null;
   }
+
+  /// Whether [path] is written the one way the router matches it, so two
+  /// spellings of one address (`/settings`, `/settings/`) never pass as two
+  /// paths.
+  static bool _canonical(String path) =>
+      path.startsWith('/') &&
+      (path == '/' || !path.endsWith('/')) &&
+      !path.contains('//') &&
+      !path.contains('?') &&
+      !path.contains('#');
 
   static bool _reserved(String path) =>
       path == shellRootPath ||

@@ -161,6 +161,36 @@ void main() {
     expect(_selected(tester, ShellKeys.barMore), isTrue);
     expect(_selected(tester, ShellKeys.bar('area1')), isFalse);
   });
+  testWidgets('the More sheet scrolls when its areas need more height than '
+      'the window has', (tester) async {
+    final harness = await pumpShell(
+      tester,
+      size: const Size(390, 390),
+      location: '/area1',
+      modules: _areas(12),
+    );
+    await tester.tap(find.byKey(ShellKeys.barMore));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.byKey(ShellKeys.more('settings')),
+      100,
+      scrollable: find.descendant(
+        of: find.byKey(ShellKeys.moreSheet),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.byKey(ShellKeys.more('settings')));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(
+      harness.router.routeInformationProvider.value.uri.path,
+      settingsPath,
+    );
+  });
+
   testWidgets('widening the window with More open closes the sheet without '
       'an error', (tester) async {
     await pumpShell(

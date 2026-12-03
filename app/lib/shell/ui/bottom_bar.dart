@@ -199,7 +199,9 @@ class _MoreSheet extends StatelessWidget {
       explicitChildNodes: true,
       label: label,
       child: SafeArea(
-        child: Padding(
+        // Scrolls when the areas need more height than the window has, so
+        // the last of them stays reachable.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(EmberSpace.sm),
           child: ValueListenableBuilder<_Overflow>(
             valueListenable: overflow,

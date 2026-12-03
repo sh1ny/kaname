@@ -52,6 +52,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final location = GoRouterState.of(context).uri;
+    // A page above Settings (licences) reports its own address here; its
+    // fragment is not one Settings answered.
+    if (!isSettingsPage(location)) return;
     if (location.fragment == _fragment) return;
     final opening = _fragment == null;
     _fragment = location.fragment;

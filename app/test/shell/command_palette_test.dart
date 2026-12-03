@@ -288,6 +288,21 @@ void main() {
     expect(harness.container.read(testAccountProvider).signOuts, 0);
   });
 
+  testWidgets('a tap on Sign in does nothing once someone has signed in, '
+      'even before the list is rebuilt', (tester) async {
+    final session = await testSession();
+    final harness = await _pump(tester);
+    await _type(tester, 'sign');
+
+    // Signed in, and the tap lands before any frame rebuilds the list.
+    harness.container.read(testAccountProvider.notifier).use(session);
+    await tester.tap(find.byKey(QuickSearchKeys.command('account.sign-in')));
+    await tester.pumpAndSettle();
+
+    expect(_uri(harness).fragment, isEmpty);
+    expect(_uri(harness).path, settingsPath);
+  });
+
   testWidgets('Check the server again is hidden with no or an invalid '
       'address', (tester) async {
     await _pump(tester);

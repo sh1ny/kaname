@@ -123,6 +123,45 @@ void main() {
       );
     });
 
+    for (final path in [
+      'settings',
+      '/market/',
+      '/market//orders',
+      '/market?tab=1',
+      '/market#orders',
+    ]) {
+      test('a page path not in canonical form: $path', () {
+        expect(
+          () => AreaRegistry(
+            modules: [
+              ShellModule(
+                id: 'a',
+                area: BuiltInArea.market,
+                pages: [_page('p', path)],
+              ),
+            ],
+          ),
+          _stateError(['"a"', '"$path"']),
+        );
+      });
+    }
+
+    test('a page claiming Settings with a trailing slash', () {
+      expect(
+        () => AreaRegistry(
+          modules: [
+            settingsModule,
+            ShellModule(
+              id: 'a',
+              area: BuiltInArea.market,
+              pages: [_page('p', '$settingsPath/')],
+            ),
+          ],
+        ),
+        _stateError(['"a"', '"$settingsPath/"']),
+      );
+    });
+
     for (final path in ['/', '/not-found', '/not-found/deeper']) {
       test('a page claiming the shell address $path', () {
         expect(
