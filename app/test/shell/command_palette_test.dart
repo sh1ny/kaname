@@ -483,4 +483,46 @@ void main() {
     expect(FocusManager.instance.primaryFocus, same(focused));
     expect(_fieldHasFocus(tester), isFalse);
   });
+
+  for (final (name, size) in [('desktop', _wide), ('phone', _phone)]) {
+    testWidgets('Ctrl K pressed in the same frame as Enter opens the chip menu '
+        'leaves the menu open and takes no focus ($name)', (tester) async {
+      final session = await testSession();
+      final harness = await _pump(tester, size: size);
+      harness.container.read(testAccountProvider.notifier).use(session);
+      await tester.pumpAndSettle();
+      final chip = Focus.of(
+        tester.element(
+          find
+              .descendant(
+                of: find.byKey(ShellKeys.chip),
+                matching: find.byType(Text),
+              )
+              .first,
+        ),
+      );
+      expect(chip.debugLabel, 'character chip');
+      chip.requestFocus();
+      await tester.pumpAndSettle();
+
+      // No frame between the two presses: the menu is open, but its first
+      // item has not taken focus yet.
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(ShellKeys.chipSignOut), findsOne);
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'chip menu first item',
+      );
+      expect(
+        find.byKey(QuickSearchKeys.field).hitTestable(),
+        size == _wide ? findsOne : findsNothing,
+      );
+      expect(find.byKey(QuickSearchKeys.closeButton), findsNothing);
+    });
+  }
 }

@@ -18,6 +18,7 @@ import 'inspector_sheet.dart';
 import 'nav_item.dart';
 import 'rail.dart';
 import 'shell_main.dart';
+import 'shell_menus.dart';
 import 'sidebar.dart';
 import 'slide_panel_host.dart';
 import 'status_bar.dart';
@@ -72,6 +73,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
   final _mainFocus = FocusNode(debugLabel: 'main column');
   final _mainKey = GlobalKey(debugLabel: 'main column');
   final _searchRequests = _SearchRequests();
+  final _menus = ShellMenus();
 
   /// Who held focus when the inspector opened, to return focus there.
   FocusNode? _opener;
@@ -96,8 +98,9 @@ class _AppFrameState extends ConsumerState<AppFrame> {
   /// frame or a menu holds the keyboard.
   void _requestSearch() {
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-    final focus = FocusManager.instance.primaryFocus?.context;
-    if (focus?.findAncestorWidgetOfExactType<MenuItemButton>() != null) return;
+    // A menu is open from the frame it opens in, before its first item
+    // takes focus.
+    if (_menus.anyOpen) return;
     _searchRequests.request();
   }
 
@@ -180,16 +183,19 @@ class _AppFrameState extends ConsumerState<AppFrame> {
         SingleActivator(LogicalKeyboardKey.keyK, control: !apple, meta: apple):
             _requestSearch,
       },
-      child: _scaffold(
-        colors: colors,
-        l10n: l10n,
-        duration: duration,
-        inspectorOpen: inspectorOpen,
-        selected: selected,
-        destinations: destinations,
-        crumbs: crumbs,
-        title: title,
-        closeInspector: closeInspector,
+      child: ShellMenuScope(
+        menus: _menus,
+        child: _scaffold(
+          colors: colors,
+          l10n: l10n,
+          duration: duration,
+          inspectorOpen: inspectorOpen,
+          selected: selected,
+          destinations: destinations,
+          crumbs: crumbs,
+          title: title,
+          closeInspector: closeInspector,
+        ),
       ),
     );
   }

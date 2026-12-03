@@ -226,7 +226,7 @@ void main() {
       // The retry starts: still no usable game data, still refused last.
       manualStaticData(container).set(
         NoBundle(
-          const Downloading(),
+          const Downloading(retryingRefused: true),
           announced: _build(100),
           lastDownload: refused,
         ),
@@ -270,6 +270,35 @@ void main() {
         NoBundle(
           const Downloading(),
           announced: _build(101),
+          lastDownload: refused,
+        ),
+      );
+      expect(_ids(container), isEmpty);
+    });
+
+    test('a new bundle under the same build number clears the older '
+        'bundle\'s refusal', () {
+      final refused = DownloadFailed(
+        100,
+        DateTime.utc(2026, 12),
+        1,
+        DownloadFailure.refused,
+      );
+      final container = _container(
+        staticData: NoBundle(
+          const BundleRefusedReason(),
+          announced: _build(100),
+          lastDownload: refused,
+        ),
+      );
+      container.listen(shellProblemsProvider, (_, _) {});
+      expect(_ids(container), ['game-data.refused']);
+
+      // The sync's new attempt, for another hash, has no refusal yet.
+      manualStaticData(container).set(
+        NoBundle(
+          const Downloading(),
+          announced: BundleIdentity(build: 100, sha256: 'f' * 64),
           lastDownload: refused,
         ),
       );

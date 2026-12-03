@@ -99,6 +99,8 @@ class _ShellBottomBarState extends State<ShellBottomBar> {
     final l10n = AppLocalizations.of(context);
     final sheet = ModalBottomSheetRoute<void>(
       isScrollControlled: true,
+      // A sheet as tall as the window stays below the status bar or cutout.
+      useSafeArea: true,
       backgroundColor: EmberColors.of(context).raised,
       builder: (context) => _MoreSheet(
         overflow: _overflow,

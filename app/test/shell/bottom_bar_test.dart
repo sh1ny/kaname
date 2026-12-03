@@ -191,6 +191,34 @@ void main() {
     );
   });
 
+  testWidgets('a More sheet that fills the window stays below the top '
+      'inset', (tester) async {
+    await pumpShell(
+      tester,
+      size: const Size(390, 390),
+      location: '/area1',
+      modules: _areas(12),
+    );
+    const top = 44.0;
+    tester.view.padding = FakeViewPadding(
+      top: top * tester.view.devicePixelRatio,
+    );
+    tester.view.viewPadding = FakeViewPadding(
+      top: top * tester.view.devicePixelRatio,
+    );
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(ShellKeys.barMore));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getRect(find.byKey(ShellKeys.moreSheet)).top,
+      greaterThanOrEqualTo(top),
+    );
+  });
+
   testWidgets('widening the window with More open closes the sheet without '
       'an error', (tester) async {
     await pumpShell(

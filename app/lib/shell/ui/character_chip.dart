@@ -10,6 +10,7 @@ import '../../settings/logic/section_requests.dart';
 import '../../settings/settings_sections.dart';
 import '../logic/session_actions.dart';
 import 'shell_keys.dart';
+import 'shell_menus.dart';
 
 /// The widest the chip's name may grow, by window class.
 const double _wideNameWidth = 160;
@@ -36,8 +37,12 @@ class CharacterChip extends ConsumerStatefulWidget {
   ConsumerState<CharacterChip> createState() => _CharacterChipState();
 }
 
-class _CharacterChipState extends ConsumerState<CharacterChip> {
+class _CharacterChipState extends ConsumerState<CharacterChip>
+    with ShellMenuRegistration<CharacterChip> {
   final MenuController _menu = MenuController();
+
+  @override
+  MenuController get shellMenu => _menu;
   final FocusNode _focus = FocusNode(debugLabel: 'character chip');
   final FocusNode _firstItem = FocusNode(debugLabel: 'chip menu first item');
   ConnectedSession? _menuSession;

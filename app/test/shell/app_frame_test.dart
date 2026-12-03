@@ -12,6 +12,7 @@ import 'package:kaname_app/shell/ui/inspector_sheet.dart';
 import 'package:kaname_app/shell/ui/nav_item.dart';
 import 'package:kaname_app/shell/ui/not_found_screen.dart';
 import 'package:kaname_app/shell/ui/rail.dart';
+import 'package:kaname_app/shell/ui/shell_icon_button.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
 import 'package:kaname_app/shell/ui/shell_main.dart';
 import 'package:kaname_app/shell/ui/sidebar.dart';
@@ -299,8 +300,8 @@ void main() {
     expect(find.byType(SettingsScreen), findsOne);
   });
 
-  testWidgets('a scrolled rail keeps every item built, so Tab enters it at '
-      'its first area', (tester) async {
+  testWidgets('Tab enters a scrolled rail at its first area and scrolls it '
+      'into view', (tester) async {
     await pumpShell(
       tester,
       size: const Size(1440, 480),
@@ -310,22 +311,52 @@ void main() {
         settingsModule,
       ],
     );
+    final rail = find.byType(ShellRail);
     await tester.scrollUntilVisible(
       find.byKey(ShellKeys.rail('settings')),
       200,
-      scrollable: find.descendant(
-        of: find.byType(ShellRail),
-        matching: find.byType(Scrollable),
-      ),
+      scrollable: find.descendant(of: rail, matching: find.byType(Scrollable)),
+    );
+    final viewport = tester.getRect(
+      find.descendant(of: rail, matching: find.byType(Scrollable)),
+    );
+    expect(
+      tester.getRect(find.byKey(ShellKeys.rail('area1'))).bottom,
+      lessThanOrEqualTo(viewport.top),
+      reason: 'the first area is scrolled out of view',
     );
 
-    for (var i = 1; i <= 30; i++) {
-      expect(
-        find.byKey(ShellKeys.rail('area$i'), skipOffstage: false),
-        findsOne,
-        reason: 'area$i',
-      );
+    // The top bar comes before the rail in the traversal order.
+    tester
+        .widget<ShellIconButton>(find.byKey(ShellKeys.inspectorToggle))
+        .focusNode!
+        .requestFocus();
+    await tester.pump();
+    final ids = [for (var i = 1; i <= 30; i++) 'area$i', 'settings'];
+    String? focusedRailId() {
+      final focused = FocusManager.instance.primaryFocus;
+      for (final id in ids) {
+        final icon = find.descendant(
+          of: find.byKey(ShellKeys.rail(id), skipOffstage: false),
+          matching: find.byType(Icon, skipOffstage: false),
+        );
+        if (icon.evaluate().isEmpty) continue;
+        if (Focus.of(tester.element(icon)) == focused) return id;
+      }
+      return null;
     }
+
+    String? first;
+    for (var i = 0; i < 12 && first == null; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      first = focusedRailId();
+    }
+
+    expect(first, 'area1');
+    final item = tester.getRect(find.byKey(ShellKeys.rail('area1')));
+    expect(item.top, greaterThanOrEqualTo(viewport.top));
+    expect(item.bottom, lessThanOrEqualTo(viewport.bottom));
   });
 
   testWidgets('the 68px rail shows a label under each icon', (tester) async {

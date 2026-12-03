@@ -7,6 +7,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../settings/logic/section_requests.dart';
 import '../logic/problems.dart';
 import 'shell_keys.dart';
+import 'shell_menus.dart';
 
 /// The 28px status bar across the bottom of the window (design D6).
 ///
@@ -31,8 +32,12 @@ class ShellStatusBar extends ConsumerStatefulWidget {
   ConsumerState<ShellStatusBar> createState() => _ShellStatusBarState();
 }
 
-class _ShellStatusBarState extends ConsumerState<ShellStatusBar> {
+class _ShellStatusBarState extends ConsumerState<ShellStatusBar>
+    with ShellMenuRegistration<ShellStatusBar> {
   final MenuController _menu = MenuController();
+
+  @override
+  MenuController get shellMenu => _menu;
   final FocusNode _count = FocusNode(debugLabel: 'problem count');
   final FocusNode _firstItem = FocusNode(debugLabel: 'first problem');
 

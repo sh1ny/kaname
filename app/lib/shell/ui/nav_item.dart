@@ -65,6 +65,17 @@ class _ShellNavItemState extends State<ShellNavItem> {
   bool _focused = false;
   bool _hovered = false;
 
+  /// Scrolls a focused item into view, by as little as it takes: Tab
+  /// traversal into a scrolled rail or list does not always do it.
+  void _reveal() {
+    for (final policy in [
+      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    ]) {
+      Scrollable.ensureVisible(context, alignmentPolicy: policy);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = EmberColors.of(context);
@@ -142,6 +153,9 @@ class _ShellNavItemState extends State<ShellNavItem> {
         focusNode: widget.focusNode,
         mouseCursor: SystemMouseCursors.click,
         onShowFocusHighlight: (value) => setState(() => _focused = value),
+        onFocusChange: (focused) {
+          if (focused) _reveal();
+        },
         onShowHoverHighlight: (value) => setState(() => _hovered = value),
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
