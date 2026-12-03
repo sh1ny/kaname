@@ -53,7 +53,7 @@ On windows wider than 760 logical pixels, the rail SHALL be 68 logical pixels wi
 - **THEN** the label is cut with an ellipsis, the rail stays 68 pixels wide, no overflow error is reported, and the item's semantic label is the full name
 
 ### Requirement: The top bar names where the person is
-On windows wider than 760 logical pixels, the top bar SHALL show breadcrumbs at its left: the current area, then the current page when it is below the area's first page. The area crumb SHALL lead to the area's first page. On narrow windows the top bar SHALL show only the current page's name there. The app's name SHALL NOT take the place of either.
+On windows wider than 760 logical pixels, the top bar SHALL show breadcrumbs at its left: the current area, then the current page when it is below the area's first page. The area crumb SHALL lead to the area's first page. On narrow windows the top bar SHALL show only the current page's name there, and SHALL keep the inspector toggle between the search button and the chip. The app's name SHALL NOT take the place of either.
 
 #### Scenario: A page under Settings
 - **WHEN** the person opens the licences page on a 1440-pixel window
