@@ -8,22 +8,16 @@ import 'sso_sessions.dart';
 
 /// Viewer-only receipts and fixed-window totals. Callers cannot choose a viewer.
 final class EsiCallLogEndpoint extends Endpoint {
-  static final _readers = Expando<EsiCallLogReads>();
-
   @override
   bool get logSessions => false;
 
   /// Returns the current viewer's bounded page after an optional keyset cursor.
   Future<EsiCallLogPage> ownRows(Session session, EsiCallLogCursor? after) =>
-      (_readers[session.serverpod] ??= EsiCallLogReads(
-        EsiCallLogStore(),
-      )).own(session, after);
+      EsiCallLogReads._forPod(session.serverpod).own(session, after);
 
   /// Returns released totals only with the live route-totals capability.
   Future<EsiRouteCountPage> routeCounts(Session session) =>
-      (_readers[session.serverpod] ??= EsiCallLogReads(
-        EsiCallLogStore(),
-      )).totals(session);
+      EsiCallLogReads._forPod(session.serverpod).totals(session);
 }
 
 /// Per-server admission and one cached result for the current release window.
@@ -38,6 +32,8 @@ final class EsiCallLogReads {
     this._beforeAggregate,
   }) : _readSeal = readSeal ?? _store.currentSeal;
 
+  static final _bound = Expando<EsiCallLogReads>();
+
   final EsiCallLogStore _store;
   final Future<DateTime?> Function(Session) _readSeal;
   final Future<void> Function({required bool joining})? _beforeAggregate;
@@ -46,6 +42,12 @@ final class EsiCallLogReads {
   ({DateTime window, EsiRouteCountPage page})? _cached;
   ({DateTime window, Future<EsiRouteCountPage> page})? _computing;
   static final _number = RegExp(r'^[1-9][0-9]{0,18}$');
+
+  /// Associates [EsiCallLogEndpoint] reads on [pod] with this reader.
+  void bind(Serverpod pod) => _bound[pod] = this;
+
+  static EsiCallLogReads _forPod(Serverpod pod) =>
+      _bound[pod] ??= EsiCallLogReads(EsiCallLogStore());
 
   static int? _id(String value) =>
       _number.hasMatch(value) ? int.tryParse(value, radix: 10) : null;

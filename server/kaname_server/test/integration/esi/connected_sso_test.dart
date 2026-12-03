@@ -11,6 +11,7 @@ import 'package:kaname_esi/kaname_esi.dart';
 import 'package:kaname_esi_scheduler/kaname_esi_scheduler.dart';
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_esi_vault/kaname_esi_vault.dart';
+import 'package:kaname_server/src/esi/esi_call_log_endpoint.dart';
 import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/esi/member_accounts.dart';
 import 'package:kaname_server/src/esi/member_roster_endpoint.dart';
@@ -238,6 +239,7 @@ void main() {
       },
     );
     sessions.bind(pod.pod);
+    EsiCallLogReads(EsiCallLogStore(now: () => clock)).bind(pod.pod);
     bindTestAccess(pod.pod);
     addTearDown(pod.stop);
     Future<T> withSession<T>(Future<T> Function(Session) action) =>
@@ -2239,7 +2241,7 @@ void main() {
       (session) => EsiCallLogRow.db.insertRow(
         session,
         EsiCallLogRow(
-          recordedAt: DateTime.now().toUtc(),
+          recordedAt: clock,
           operation: 'GetCharactersCharacterIdSkills',
           outcome: 'success',
           latencyMicros: 1,
