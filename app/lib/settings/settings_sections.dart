@@ -4,6 +4,39 @@
 /// character chip while signed out, and each status-bar problem.
 library;
 
+/// The path of the Settings page.
+const String _settingsPath = '/settings';
+
+/// The sections that have an address, by fragment.
+enum SettingsSectionId {
+  /// The server section.
+  server('server'),
+
+  /// The account section.
+  account('account'),
+
+  /// The game data section.
+  gameData('game-data');
+
+  const SettingsSectionId(this.fragment);
+
+  /// The fragment that names the section in an address.
+  final String fragment;
+
+  /// The section's address.
+  String get location => '$_settingsPath#$fragment';
+
+  /// The section [location] names, or null when it names none: another
+  /// page, no fragment or an unknown one.
+  static SettingsSectionId? of(Uri location) {
+    if (location.path != _settingsPath || !location.hasFragment) return null;
+    for (final section in values) {
+      if (section.fragment == location.fragment) return section;
+    }
+    return null;
+  }
+}
+
 /// The server section of Settings.
 const String serverSectionLocation = '/settings#server';
 

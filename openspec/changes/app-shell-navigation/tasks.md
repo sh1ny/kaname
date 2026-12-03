@@ -33,10 +33,10 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 | app-shell → The status bar counts problems | A refused update while the old game data works | shell/problems_test.dart | a refused replacement with a working bundle is not a problem | green |
 | app-shell → The status bar counts problems | Two problems | shell/status_bar_test.dart | a degraded server and an app update read 2 problems | green |
 | app-shell → The status bar counts problems | A problem clears while its list is open | shell/status_bar_test.dart | the last problem clearing closes the list and focuses the main column | green |
-| app-shell → Settings sections have their own addresses | A link to a section | settings/settings_sections_test.dart | a cold link to /settings#server keeps the address, scrolls and focuses the heading | red |
-| app-shell → Settings sections have their own addresses | The same fix chosen again | settings/settings_sections_test.dart | choosing the same problem again scrolls and focuses the section again | red |
-| app-shell → Settings sections have their own addresses | An unknown section | settings/settings_sections_test.dart | an unknown fragment opens Settings at its top | red |
-| app-shell → Settings sections have their own addresses | Back from a section | settings/settings_sections_test.dart | Back from /settings#server returns to the licences page | red |
+| app-shell → Settings sections have their own addresses | A link to a section | settings/settings_sections_test.dart | a cold link to /settings#server keeps the address, scrolls and focuses the heading | green |
+| app-shell → Settings sections have their own addresses | The same fix chosen again | settings/settings_sections_test.dart | choosing the same problem again scrolls and focuses the section again | green |
+| app-shell → Settings sections have their own addresses | An unknown section | settings/settings_sections_test.dart | an unknown fragment opens Settings at its top | green |
+| app-shell → Settings sections have their own addresses | Back from a section | settings/settings_sections_test.dart | Back from /settings#server returns to the licences page | green |
 | app-shell → The phone bottom bar overflows into More | One area | shell/bottom_bar_test.dart | one area shows one selected item | green |
 | app-shell → The phone bottom bar overflows into More | More areas than fit | shell/bottom_bar_test.dart | seven areas show four and More, with three in the sheet | green |
 | app-shell → The phone bottom bar overflows into More | More goes while its sheet is open | shell/bottom_bar_test.dart | dropping to five areas closes the sheet and focuses a bottom-bar item | green |
@@ -78,7 +78,7 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 | static-data-search → Quick search | Narrow window | static_data/quick_search_test.dart | narrow window opens full-width search, Escape returns focus | green |
 | static-data-search → Quick search | Empty query | static_data/quick_search_test.dart | empty or blank query shows no list | green |
 | static-data-search → Quick search | No game data yet | static_data/quick_search_test.dart | with no bundle, sett lists Settings and the reason | green |
-| (D15, no spec scenario) | Real browser section links | — | evidence/browser-section-links.md (task 7.6) | red |
+| (D15, no spec scenario) | Real browser section links | — | evidence/browser-section-links.md (task 7.6) | green |
 
 ## 1. Areas, modules and the router
 
@@ -121,12 +121,12 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 
 ## 7. Settings section addresses
 
-- [ ] 7.1 Verify A1 by the first `settings_sections_test.dart` row (cold link scrolls the section into view with `Scrollable.ensureVisible`); a failure is design drift for D10.
-- [ ] 7.2 Write failing `settings_sections_test.dart` rows (cold link, same fix again, unknown fragment, Back, Back and Forward between sections with `FakeBrowserHistory`) and `url_strategy_test.dart` (the strategy factory asks for `includeHash` true).
-- [ ] 7.3 Verify A3: re-read `PathUrlStrategy` in the pinned SDK's `flutter_web_plugins` and confirm `includeHash` keeps the fragment in `getPath()`.
-- [ ] 7.4 Implement section addresses (D10) and `PathUrlStrategy` with `includeHash` true in `main.dart`; the 7.2 tests pass. Check C11 is in the app-shell spec requirement "Settings sections have their own addresses".
-- [ ] 7.5 Run the gaming check, then build the web app (`mise run build:web`) for 7.6.
-- [ ] 7.6 [evidence] Manual browser check (D15): cold load of `/settings#server`, reload, Back and Forward between `/settings#server` and `/settings#account`; at phone width, from `/settings#server` open the search, choose Sign in, then Back and Forward. Record the address, scroll, focused heading and that the search does not reopen → evidence/browser-section-links.md
+- [x] 7.1 Verify A1 by the first `settings_sections_test.dart` row (cold link scrolls the section into view with `Scrollable.ensureVisible`); a failure is design drift for D10.
+- [x] 7.2 Write failing `settings_sections_test.dart` rows (cold link, same fix again, unknown fragment, Back, Back and Forward between sections with `FakeBrowserHistory`) and `url_strategy_test.dart` (the strategy factory asks for `includeHash` true).
+- [x] 7.3 Verify A3: re-read `PathUrlStrategy` in the pinned SDK's `flutter_web_plugins` and confirm `includeHash` keeps the fragment in `getPath()`.
+- [x] 7.4 Implement section addresses (D10) and `PathUrlStrategy` with `includeHash` true in `main.dart`; the 7.2 tests pass. Check C11 is in the app-shell spec requirement "Settings sections have their own addresses".
+- [x] 7.5 Run the gaming check, then build the web app (`mise run build:web`) for 7.6.
+- [x] 7.6 [evidence] Manual browser check (D15): cold load of `/settings#server`, reload, Back and Forward between `/settings#server` and `/settings#account`; at phone width, from `/settings#server` open the search, choose Sign in, then Back and Forward. Record the address, scroll, focused heading and that the search does not reopen → evidence/browser-section-links.md
 
 ## 8. Integration
 

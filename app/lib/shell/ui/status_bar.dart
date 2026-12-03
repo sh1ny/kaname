@@ -4,6 +4,7 @@ import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../settings/logic/section_requests.dart';
 import '../logic/problems.dart';
 import 'shell_keys.dart';
 
@@ -114,7 +115,12 @@ class _ShellStatusBarState extends ConsumerState<ShellStatusBar> {
               MenuItemButton(
                 key: ShellKeys.problem(problem.id),
                 focusNode: index == 0 ? _firstItem : null,
-                onPressed: () => context.go(problem.location),
+                onPressed: () {
+                  ref
+                      .read(settingsSectionRequestProvider.notifier)
+                      .requestFor(problem.location);
+                  context.go(problem.location);
+                },
                 child: Text(problem.message(l10n)),
               ),
           ],

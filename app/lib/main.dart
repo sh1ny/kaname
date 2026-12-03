@@ -17,19 +17,20 @@ import 'static_data/data/bundle_store.dart';
 import 'static_data/data/platform_bundle_store.dart';
 import 'static_data/data/unavailable_bundle_store.dart';
 import 'static_data/logic/static_data_notifier.dart';
+import 'url_strategy.dart';
 
 /// Starts the app.
 ///
 /// Everything the first frame needs is ready before [runApp]: the bundled font
 /// licences are registered (a missing asset fails startup instead of shipping
-/// unlicensed fonts), the URL strategy is set to plain paths, the stored theme
-/// choice is opened (falling back to a store whose saves fail when platform
-/// storage cannot be opened), the app version is read, the server address
-/// is resolved and the bundle store is opened.
+/// unlicensed fonts), the URL strategy is set to plain paths that keep the
+/// fragment, the stored theme choice is opened (falling back to a store whose
+/// saves fail when platform storage cannot be opened), the app version is
+/// read, the server address is resolved and the bundle store is opened.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await EmberFonts.registerLicences();
-  usePathUrlStrategy();
+  setUrlStrategy(kanameUrlStrategy());
 
   final ThemePreferenceStore store = await _openThemeStore();
   final version = await PackageInfoAppVersionSource().read();

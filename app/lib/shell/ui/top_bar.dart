@@ -7,6 +7,7 @@ import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../settings/logic/section_requests.dart';
 import '../../static_data/logic/quick_search.dart';
 import '../../static_data/ui/quick_search_field.dart';
 import '../../static_data/ui/quick_search_keys.dart';
@@ -497,6 +498,7 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
   /// Opens [location], chosen as the row with [identity].
   void _open(String location, PaletteIdentity identity) {
     if (widget.inlineSearch) {
+      _requestSection(location);
       GoRouter.of(context).go(location);
       _afterFrame(() => widget.onPageOpened?.call());
       return;
@@ -505,6 +507,7 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     // Already there: the search closes and nothing is added to history.
     if (withoutSearchMarker(_location) == location) {
       _closeSearch();
+      _requestSection(location);
       return;
     }
     switch (_wait) {
@@ -532,9 +535,14 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     ref.read(quickSearchProvider.notifier).clear();
     setState(() => _searchOpen = false);
     final router = GoRouter.of(context);
+    _requestSection(location);
     Router.neglect(context, () => router.go(location));
     _afterFrame(() => widget.onPageOpened?.call());
   }
+
+  /// A Settings section shows itself again even when it is shown now.
+  void _requestSection(String location) =>
+      ref.read(settingsSectionRequestProvider.notifier).requestFor(location);
 
   @override
   Widget build(BuildContext context) {

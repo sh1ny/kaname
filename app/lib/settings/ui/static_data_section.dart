@@ -12,6 +12,7 @@ import '../../static_data/logic/server_static_data_status_notifier.dart';
 import '../../static_data/logic/static_data_notifier.dart';
 import '../../static_data/logic/static_data_state.dart' as local;
 import '../settings_module.dart';
+import '../settings_sections.dart';
 import 'settings_keys.dart';
 import 'settings_row.dart';
 import 'settings_section.dart';
@@ -38,6 +39,7 @@ final class StaticDataSection extends ConsumerWidget {
     final copy = _StatusCopy(l10n);
     return SettingsSection(
       key: SettingsKeys.staticData,
+      id: SettingsSectionId.gameData,
       title: l10n.sdTitle,
       children: [
         _Group(

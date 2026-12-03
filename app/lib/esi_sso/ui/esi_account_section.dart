@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../settings/settings_sections.dart';
 import '../../settings/ui/settings_section.dart';
 import '../data/account_types.dart';
 import '../data/desktop_platform.dart';
@@ -95,6 +96,7 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
       if (after is AccountIdle) _code.clear();
     });
     return SettingsSection(
+      id: SettingsSectionId.account,
       title: l10n.esiAccountTitle,
       children: [
         if (connected != null) ...[

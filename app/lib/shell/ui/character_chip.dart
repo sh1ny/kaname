@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../esi_sso/data/connected_account.dart';
 import '../../esi_sso/logic/account.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../settings/logic/section_requests.dart';
 import '../../settings/settings_sections.dart';
 import '../logic/session_actions.dart';
 import 'shell_keys.dart';
@@ -80,7 +81,12 @@ class _CharacterChipState extends ConsumerState<CharacterChip> {
         key: ShellKeys.chip,
         focusNode: _focus,
         name: l10n.chipSignIn,
-        onPressed: () => context.go(accountSectionLocation),
+        onPressed: () {
+          ref
+              .read(settingsSectionRequestProvider.notifier)
+              .request(SettingsSectionId.account);
+          context.go(accountSectionLocation);
+        },
       );
     }
     final name = session.pilot.name.trim();

@@ -1,3 +1,5 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +8,8 @@ import '../../esi_sso/ui/call_log_panel.dart';
 import '../../esi_sso/ui/esi_account_section.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../server/ui/server_section.dart';
+import '../logic/section_requests.dart';
+import '../settings_sections.dart';
 import 'about_section.dart';
 import 'appearance_section.dart';
 import 'static_data_section.dart';
@@ -20,54 +24,188 @@ const double _narrowWidth = 600;
 ///
 /// The sections stack vertically and the column scrolls vertically only, so a
 /// 390px window needs no horizontal scrolling.
-class SettingsScreen extends StatelessWidget {
+///
+/// An address naming a section (`#server`, `#account`, `#game-data`) scrolls
+/// that section into view and moves focus to its heading: when Settings opens
+/// on it, when the fragment changes, and on each [SectionRequest], so a
+/// control that leads to the section shown now shows it again. An unknown or
+/// missing fragment leaves Settings where it is, at its top when it opens.
+class SettingsScreen extends ConsumerStatefulWidget {
   /// Creates the screen.
   const SettingsScreen({super.key});
 
   @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  final _headings = <SettingsSectionId, SectionHeadingState>{};
+
+  /// The fragment last answered, so a rebuild does not scroll again.
+  String? _fragment;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final location = GoRouterState.of(context).uri;
+    if (location.fragment == _fragment) return;
+    _fragment = location.fragment;
+    if (SettingsSectionId.of(location) case final section?) {
+      _showAfterFrame(section);
+    }
+  }
+
+  void _showAfterFrame(SettingsSectionId section) {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) _show(section);
+      })
+      ..scheduleFrame();
+  }
+
+  void _show(SettingsSectionId section) {
+    final heading = _headings[section];
+    if (heading == null) return;
+    Scrollable.ensureVisible(heading.context);
+    heading.focus.requestFocus();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    ref.listen(settingsSectionRequestProvider, (_, request) {
+      if (request != null) _showAfterFrame(request.section);
+    });
     final l10n = AppLocalizations.of(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final side = constraints.maxWidth < _narrowWidth
-            ? EmberSpace.lg
-            : EmberSpace.xxl;
-        return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(side, 44, side, EmberSpace.xxl),
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _maxContentWidth),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      l10n.settingsTitle,
-                      style: EmberType.headline.copyWith(
-                        color: EmberColors.of(context).ink,
+    return _SectionHeadings(
+      headings: _headings,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final side = constraints.maxWidth < _narrowWidth
+              ? EmberSpace.lg
+              : EmberSpace.xxl;
+          return SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(side, 44, side, EmberSpace.xxl),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        l10n.settingsTitle,
+                        style: EmberType.headline.copyWith(
+                          color: EmberColors.of(context).ink,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: EmberSpace.xl),
-                  const AppearanceSection(),
-                  const SizedBox(height: EmberSpace.xl),
-                  const ServerSection(),
-                  const SizedBox(height: EmberSpace.xl),
-                  const StaticDataSection(),
-                  const SizedBox(height: EmberSpace.xl),
-                  const EsiAccountSection(),
-                  const AccessSettingsSection(),
-                  const SizedBox(height: EmberSpace.xl),
-                  const CallLogPanel(),
-                  const AboutSection(),
-                ],
+                    const SizedBox(height: EmberSpace.xl),
+                    const AppearanceSection(),
+                    const SizedBox(height: EmberSpace.xl),
+                    const ServerSection(),
+                    const SizedBox(height: EmberSpace.xl),
+                    const StaticDataSection(),
+                    const SizedBox(height: EmberSpace.xl),
+                    const EsiAccountSection(),
+                    const AccessSettingsSection(),
+                    const SizedBox(height: EmberSpace.xl),
+                    const CallLogPanel(),
+                    const AboutSection(),
+                  ],
+                ),
               ),
             ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The section headings Settings can show, by section.
+class _SectionHeadings extends InheritedWidget {
+  const _SectionHeadings({required this.headings, required super.child});
+
+  final Map<SettingsSectionId, SectionHeadingState> headings;
+
+  @override
+  bool updateShouldNotify(_SectionHeadings oldWidget) =>
+      !identical(headings, oldWidget.headings);
+}
+
+/// The heading of a section that has an address: it can take focus, and
+/// registers with the [SettingsScreen] around it.
+class SectionHeading extends StatefulWidget {
+  /// Creates the heading of section [id] around [child].
+  const SectionHeading({required this.id, required this.child, super.key});
+
+  /// The section.
+  final SettingsSectionId id;
+
+  /// The heading's text.
+  final Widget child;
+
+  @override
+  State<SectionHeading> createState() => SectionHeadingState();
+}
+
+/// The state of a [SectionHeading]: its focus node.
+class SectionHeadingState extends State<SectionHeading> {
+  /// The heading's focus node.
+  late final FocusNode focus = FocusNode(
+    debugLabel: 'settings section ${widget.id.fragment}',
+    skipTraversal: true,
+  );
+
+  Map<SettingsSectionId, SectionHeadingState>? _headings;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final headings = context
+        .dependOnInheritedWidgetOfExactType<_SectionHeadings>()
+        ?.headings;
+    if (identical(headings, _headings)) return;
+    _unregister();
+    _headings = headings?..[widget.id] = this;
+  }
+
+  void _unregister() {
+    if (_headings case final headings?
+        when identical(headings[widget.id], this)) {
+      headings.remove(widget.id);
+    }
+  }
+
+  @override
+  void dispose() {
+    _unregister();
+    focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = EmberColors.of(context);
+    return Focus(
+      focusNode: focus,
+      child: ListenableBuilder(
+        listenable: focus,
+        // Ember's focus ring, so a keyboard user sees where focus landed.
+        builder: (context, child) => DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: EmberFocusBorder(
+              radius: EmberRadius.s,
+              focus: colors.focus,
+              ring: focus.hasFocus ? 1 : 0,
+            ),
           ),
-        );
-      },
+          child: child,
+        ),
+        child: widget.child,
+      ),
     );
   }
 }
