@@ -171,4 +171,158 @@ void main() {
       ),
     );
   });
+
+  group('cyclic component schemas', () {
+    EsiSpec specWithSchemas(
+      Map<String, EsiSchema> schemas, {
+      required String entry,
+    }) => EsiSpec(
+      version: esiFixtureDate,
+      compatibilityDates: const [esiFixtureDate],
+      languages: const ['en'],
+      schemas: schemas,
+      operations: [
+        EsiOperation(
+          operationId: 'GetCycle',
+          method: EsiHttpMethod.get,
+          path: '/cycle',
+          tag: 'Cycle',
+          parameters: const [],
+          headers: const {'X-Compatibility-Date'},
+          successStatuses: const [200],
+          successSchema: EsiSchema(EsiRefShape(entry)),
+        ),
+      ],
+    );
+
+    final cyclicCases = <(String, Map<String, EsiSchema>, String, String)>[
+      (
+        'direct self-referencing array',
+        {
+          'Tree': const EsiSchema(
+            EsiArrayShape(EsiSchema(EsiRefShape('Tree'))),
+          ),
+        },
+        'Tree',
+        '#/components/schemas/Tree',
+      ),
+      (
+        'indirect array cycle',
+        {
+          'A': const EsiSchema(EsiArrayShape(EsiSchema(EsiRefShape('B')))),
+          'B': const EsiSchema(EsiArrayShape(EsiSchema(EsiRefShape('A')))),
+        },
+        'A',
+        '#/components/schemas/A',
+      ),
+      (
+        'indirect alias cycle',
+        {
+          'A': const EsiSchema(EsiRefShape('B')),
+          'B': const EsiSchema(EsiRefShape('A')),
+        },
+        'A',
+        '#/components/schemas/A',
+      ),
+      (
+        'mixed alias and array cycle',
+        {
+          'A': const EsiSchema(EsiRefShape('B')),
+          'B': const EsiSchema(EsiArrayShape(EsiSchema(EsiRefShape('A')))),
+        },
+        'A',
+        '#/components/schemas/A',
+      ),
+      (
+        'self-referencing additionalProperties map',
+        {
+          'Dict': const EsiSchema(
+            EsiObjectShape(
+              additionalProperties: EsiSchema(EsiRefShape('Dict')),
+            ),
+          ),
+        },
+        'Dict',
+        '#/components/schemas/Dict',
+      ),
+      (
+        'nullable self-referencing array',
+        {
+          'Tree': const EsiSchema(
+            EsiArrayShape(EsiSchema(EsiRefShape('Tree'))),
+            nullable: true,
+          ),
+        },
+        'Tree',
+        '#/components/schemas/Tree',
+      ),
+    ];
+
+    for (final (name, schemas, entry, pointer) in cyclicCases) {
+      test('refuses $name when spec bypasses the reader', () {
+        final result = renderEsiClient(
+          specWithSchemas(schemas, entry: entry),
+          date: esiFixtureDate,
+        );
+        expect(
+          result,
+          isA<EsiRenderRefused>().having(
+            (r) => r.reason,
+            'reason',
+            allOf(contains('cyclic schema'), contains(pointer)),
+          ),
+        );
+      });
+    }
+
+    test('renders a cycle broken by a named class', () {
+      final document = esiFixture();
+      final schemas = _map(_map(document['components'])['schemas']);
+      schemas['NodeList'] = {
+        'type': 'array',
+        'items': {r'$ref': '#/components/schemas/Node'},
+      };
+      schemas['Node'] = {
+        'type': 'object',
+        'properties': {
+          'kids': {r'$ref': '#/components/schemas/NodeList'},
+        },
+      };
+      _map(_map(schemas['Widget'])['properties'])['nodes'] = {
+        r'$ref': '#/components/schemas/NodeList',
+      };
+
+      final files = _render(document);
+      expect(files['widgets_models.dart'], _has('final List<Node>? kids;'));
+    });
+
+    test('renders a cycle broken by a named oneOf union', () {
+      final document = esiFixture();
+      final schemas = _map(_map(document['components'])['schemas']);
+      schemas['ExprList'] = {
+        'type': 'array',
+        'items': {r'$ref': '#/components/schemas/Expr'},
+      };
+      schemas['Expr'] = {
+        'oneOf': [
+          {
+            'type': 'object',
+            'properties': {
+              'list': {r'$ref': '#/components/schemas/ExprList'},
+            },
+          },
+        ],
+      };
+      _map(_map(schemas['Widget'])['properties'])['exprs'] = {
+        r'$ref': '#/components/schemas/ExprList',
+      };
+
+      final files = _render(document);
+      expect(files['widgets_models.dart'], _has('sealed class Expr {'));
+      expect(
+        files['widgets_models.dart'],
+        _has('final List<EsiOneOf<Expr>> value;'),
+      );
+    });
+  });
 }

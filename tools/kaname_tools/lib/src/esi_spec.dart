@@ -666,6 +666,7 @@ final class _Reader {
       for (final MapEntry(:key, :value) in _schemas.entries)
         key: _schema(value, _child('#/components/schemas', key)),
     };
+    _checkUnnamedCycles();
 
     final operations = <EsiOperation>[];
     final paths = _object(top['paths'], '#/paths');
@@ -969,6 +970,62 @@ final class _Reader {
     EsiBooleanShape() => true,
     _ => false,
   };
+
+  /// Refuses any component schema cycle that passes only through unnamed
+  /// shapes (`$ref`, arrays, and `additionalProperties` maps), which have no
+  /// named Dart class or union to break recursion.
+  void _checkUnnamedCycles() {
+    final checked = <String>{};
+    final visiting = <String>{};
+    final stack = <String>[];
+
+    void walkComponent(String name) {
+      if (checked.contains(name)) return;
+      visiting.add(name);
+      stack.add(name);
+
+      void walkSchema(EsiSchema schema, String path) {
+        switch (schema.shape) {
+          case EsiRefShape(:final name):
+            final refPath = _child(path, r'$ref');
+            if (visiting.contains(name)) {
+              final start = stack.indexOf(name);
+              final cycle = [...stack.sublist(start), name].join(' -> ');
+              _refuse(
+                refPath,
+                'cyclic schema without a named object or oneOf: $cycle',
+              );
+            }
+            walkComponent(name);
+          case EsiArrayShape(:final items):
+            walkSchema(items, _child(path, 'items'));
+          case EsiObjectShape(
+                properties: final properties,
+                additionalProperties: final values?,
+              )
+              when properties.isEmpty:
+            walkSchema(values, _child(path, 'additionalProperties'));
+          case EsiObjectShape() ||
+              EsiOneOfShape() ||
+              EsiIntegerShape() ||
+              EsiNumberShape() ||
+              EsiStringShape() ||
+              EsiBooleanShape() ||
+              EsiAnyShape():
+            return;
+        }
+      }
+
+      walkSchema(_components[name]!, _child('#/components/schemas', name));
+      stack.removeLast();
+      visiting.remove(name);
+      checked.add(name);
+    }
+
+    for (final name in _components.keys) {
+      walkComponent(name);
+    }
+  }
 
   /// [shape], with references followed to the component they name.
   EsiShape _resolved(EsiShape shape) {

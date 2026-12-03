@@ -43,7 +43,7 @@ final class EsiRenderRefused extends EsiRenderResult {
   /// Creates a refusal explained by [reason].
   const EsiRenderRefused(this.reason);
 
-  /// Why, naming both sources of a name collision.
+  /// Why, naming the offending construct or both sources of a name collision.
   final String reason;
 }
 
@@ -69,6 +69,8 @@ EsiRenderResult renderEsiClient(EsiSpec spec, {required String date}) {
     });
   } on _Collision catch (collision) {
     return EsiRenderRefused(collision.reason);
+  } on _Cycle catch (cycle) {
+    return EsiRenderRefused(cycle.reason);
   } on FormatterException catch (e) {
     return EsiRenderRefused(
       'the generated code does not parse, a generator bug: ${e.message()}',
@@ -78,6 +80,12 @@ EsiRenderResult renderEsiClient(EsiSpec spec, {required String date}) {
 
 final class _Collision implements Exception {
   const _Collision(this.reason);
+
+  final String reason;
+}
+
+final class _Cycle implements Exception {
+  const _Cycle(this.reason);
 
   final String reason;
 }
@@ -605,6 +613,7 @@ final class _Renderer {
     for (final name in _takenTypeNames) name: 'the kaname_esi runtime',
   };
   final Map<String, _Ty> _components = {};
+  Set<String> _resolvingUnnamed = {};
   final List<_Named> _types = [];
   final List<_Call> _calls = [];
 
@@ -845,18 +854,25 @@ final class _Renderer {
 
   _Ty _component(String name, String file) {
     if (_components[name] case final ty?) return ty;
-    final schema = spec.schemas[name]!;
     final source = '#/components/schemas/${_pointer(name)}';
-    // A named type is cached as soon as it exists, so a schema that refers
-    // back to itself resolves to it instead of recursing.
-    final ty = _resolve(
-      schema,
-      _typeName(name),
-      source,
-      file,
-      register: (named) => _components[name] = _wrap(schema, _NamedTy(named)),
-    );
-    return _components[name] = ty;
+    if (!_resolvingUnnamed.add(name)) {
+      throw _Cycle('cyclic schema without a named object or oneOf at $source');
+    }
+    try {
+      final schema = spec.schemas[name]!;
+      // A named type is cached as soon as it exists, so a schema that refers
+      // back to itself resolves to it instead of recursing.
+      final ty = _resolve(
+        schema,
+        _typeName(name),
+        source,
+        file,
+        register: (named) => _components[name] = _wrap(schema, _NamedTy(named)),
+      );
+      return _components[name] = ty;
+    } finally {
+      _resolvingUnnamed.remove(name);
+    }
   }
 
   _Enum _declareEnum(
@@ -902,23 +918,29 @@ final class _Renderer {
     register?.call(type);
     final shape = schema.shape as EsiObjectShape;
     final members = <String, String>{};
-    for (final MapEntry(:key, :value) in shape.properties.entries) {
-      final member = _memberName(key, _takenFieldNames);
-      _claimMember(members, member, 'property "$key"', 'class $name');
-      type.fields.add(
-        _Field(
-          key,
-          member,
-          _resolve(
-            value,
-            '$name${_typeName(key)}',
-            '$source/properties/${_pointer(key)}',
-            file,
+    final previous = _resolvingUnnamed;
+    _resolvingUnnamed = {};
+    try {
+      for (final MapEntry(:key, :value) in shape.properties.entries) {
+        final member = _memberName(key, _takenFieldNames);
+        _claimMember(members, member, 'property "$key"', 'class $name');
+        type.fields.add(
+          _Field(
+            key,
+            member,
+            _resolve(
+              value,
+              '$name${_typeName(key)}',
+              '$source/properties/${_pointer(key)}',
+              file,
+            ),
+            required: shape.required.contains(key),
+            doc: value.description ?? value.title,
           ),
-          required: shape.required.contains(key),
-          doc: value.description ?? value.title,
-        ),
-      );
+        );
+      }
+    } finally {
+      _resolvingUnnamed = previous;
     }
     return type;
   }
@@ -935,23 +957,29 @@ final class _Renderer {
     _types.add(type);
     register?.call(type);
     final shape = schema.shape as EsiOneOfShape;
-    for (final (i, variant) in shape.variants.indexed) {
-      final className = '$name${_typeName(variant.key)}';
-      final variantSource = '$source/oneOf/$i';
-      _claim(className, variantSource);
-      type.variants.add(
-        _VariantCase(
-          variant.key,
-          className,
-          _resolve(
-            variant.payload,
-            '${className}Value',
-            '$variantSource/properties/${_pointer(variant.key)}',
-            file,
+    final previous = _resolvingUnnamed;
+    _resolvingUnnamed = {};
+    try {
+      for (final (i, variant) in shape.variants.indexed) {
+        final className = '$name${_typeName(variant.key)}';
+        final variantSource = '$source/oneOf/$i';
+        _claim(className, variantSource);
+        type.variants.add(
+          _VariantCase(
+            variant.key,
+            className,
+            _resolve(
+              variant.payload,
+              '${className}Value',
+              '$variantSource/properties/${_pointer(variant.key)}',
+              file,
+            ),
+            variant.description ?? variant.title,
           ),
-          variant.description ?? variant.title,
-        ),
-      );
+        );
+      }
+    } finally {
+      _resolvingUnnamed = previous;
     }
     return type;
   }
