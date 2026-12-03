@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
@@ -31,8 +32,8 @@ const double _narrowWidth = 600;
 /// control that leads to the section shown now shows it again. An unknown or
 /// missing fragment opens Settings at its top, and a change to one from a
 /// section's fragment returns it there; a rebuild with the same fragment
-/// leaves the scroll where the person put it. Coming back from a page above
-/// Settings counts as opening it again: a section's address shows that
+/// leaves the scroll where the person put it. Coming back from another page
+/// (licences, another area, not-found) counts as opening Settings again: a section's address shows that
 /// section, even when the fragment is the one shown before, and any other
 /// address opens Settings at its top.
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -51,16 +52,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   /// The fragment last answered, so a rebuild does not scroll again.
   String? _fragment;
 
-  /// Whether a page above Settings (licences) was shown since [_fragment]
-  /// was answered: coming back to Settings is then a return, not a rebuild.
+  /// Whether another page (licences, another area, not-found) was shown
+  /// since [_fragment] was answered: coming back to Settings is then a
+  /// return, not a rebuild.
   bool _away = false;
+
+  /// The router's location, which names every branch's page; Settings
+  /// stays mounted while another area or the not-found page is shown.
+  ValueListenable<RouteInformation>? _router;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final location = GoRouterState.of(context).uri;
-    // A page above Settings (licences) reports its own address here; its
-    // fragment is not one Settings answered.
+    final router = GoRouter.of(context).routeInformationProvider;
+    if (!identical(router, _router)) {
+      _router?.removeListener(_onRouterLocation);
+      _router = router..addListener(_onRouterLocation);
+    }
+    _answer(GoRouterState.of(context).uri);
+  }
+
+  /// A location from the router: leaving Settings for another branch is
+  /// noted, so coming back to it, by Back or Forward, shows its section
+  /// again; coming back is answered here, since Settings' own route state
+  /// may not change.
+  void _onRouterLocation() {
+    if (_router?.value.uri case final location?) _answer(location);
+  }
+
+  void _answer(Uri location) {
+    // A page above Settings (licences), another area or the not-found page:
+    // its fragment is not one Settings answered.
     if (!isSettingsPage(location)) {
       _away = true;
       return;
@@ -80,6 +102,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   @override
   void dispose() {
+    _router?.removeListener(_onRouterLocation);
     _scroll.dispose();
     super.dispose();
   }

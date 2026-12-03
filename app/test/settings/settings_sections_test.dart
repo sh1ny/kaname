@@ -6,6 +6,7 @@ import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/settings/settings_module.dart';
 import 'package:kaname_app/settings/settings_sections.dart';
 import 'package:kaname_app/settings/ui/settings_screen.dart';
+import 'package:kaname_app/shell/ui/not_found_screen.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
 import 'package:kaname_app/static_data/ui/quick_search_keys.dart';
 import 'package:material_ui/material_ui.dart';
@@ -228,6 +229,27 @@ void main() {
       expect(_offset(tester), 0);
     });
   }
+
+  testWidgets('Back to another area and Forward to /settings#server shows '
+      'the section again after the person scrolled away', (tester) async {
+    final history = FakeBrowserHistory(tester);
+    final harness = await _pump(tester, location: '/nowhere', history: history);
+    expect(find.byType(NotFoundScreen), findsOne);
+    await _chooseServerProblem(tester);
+    expect(_location(harness), serverSectionLocation);
+    await _resetToTop(tester);
+
+    await history.pressBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(NotFoundScreen), findsOne);
+    await history.pressForward();
+    await tester.pumpAndSettle();
+
+    expect(_location(harness), serverSectionLocation);
+    expect(_offset(tester), greaterThan(0));
+    expect(_inView(tester, 'Server'), isTrue);
+    expect(_focus(), 'settings section server');
+  });
 
   testWidgets('Back and Forward between sections show each section again', (
     tester,

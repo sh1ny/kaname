@@ -318,19 +318,29 @@ void main() {
     expect(find.byKey(QuickSearchKeys.command('server.check')), findsNothing);
   });
 
-  testWidgets('Check the server again is listed with a server address', (
-    tester,
-  ) async {
+  testWidgets('Check the server again is listed with a server address, and '
+      'choosing it starts a check', (tester) async {
     final health = FakeServerHealth();
-    await _pump(tester, target: _server, health: health);
+    final harness = await _pump(tester, target: _server, health: health);
     // The first check ends, so no timeout timer stays pending.
     health.fail('down');
     await tester.pumpAndSettle();
     await _type(tester, 'check');
-    expect(
-      _inPanel(find.byKey(QuickSearchKeys.command('server.check'))),
-      findsOne,
+    final command = _inPanel(
+      find.byKey(QuickSearchKeys.command('server.check')),
     );
+    expect(command, findsOne);
+    final before = _uri(harness);
+    expect(health.calls, 1);
+
+    await tester.tap(command);
+    await tester.pump();
+
+    expect(health.calls, 2, reason: 'choosing it starts a new check');
+    health.fail('down');
+    await tester.pumpAndSettle();
+    expect(find.byKey(QuickSearchKeys.panel), findsNothing);
+    expect(_uri(harness), before, reason: 'no navigation');
   });
 
   testWidgets('Sign out is not listed while the account is busy', (

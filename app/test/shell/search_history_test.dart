@@ -264,10 +264,15 @@ void main() {
     expect(browser.searchOpen, isFalse);
     expect(browser.location, '/settings#account');
     expect(browser.history.current, '/settings#account');
-    final entries = browser.history.entries;
-    for (var i = 1; i < entries.length; i++) {
-      expect(entries[i], isNot(entries[i - 1]), reason: 'entry $i');
-    }
+    // As after Escape: the original entry is current, and the search's own
+    // entry, stepped back off, is the only one after it. No entry was added
+    // for the section, so Back leaves the page instead of reopening the
+    // search.
+    expect(browser.history.entries, [
+      '/settings#account',
+      '/settings?search#account',
+    ]);
+    expect(browser.history.currentTagged, isFalse);
   });
 
   testWidgets('a theme command runs at once and closes the search like '
