@@ -26,7 +26,7 @@ The shell SHALL build its areas from built-in areas (Today, Pilot, Market, Fitti
 - **THEN** the rail lists Market, then Logistics, then Settings at the foot, each with its own label and icon
 
 #### Scenario: Two modules claim one address
-- **WHEN** two registered modules share an id, two pages share an id or a route path, a page path is not in canonical form (a literal path with a leading `/`, no trailing `/`, no empty segment, no query, fragment or route parameter), a module page claims a shell-owned address (`/`, `/not-found` or a path under it), two commands share an id, or a module declares an area whose id is a built-in area's or another declared area's
+- **WHEN** two registered modules share an id, two pages share an id or a route path, a page path is not in canonical form (a literal path, written as the router parses it, with a leading `/`, no trailing `/`, no empty segment, no query, fragment or route parameter), a module page claims a shell-owned address (`/`, `/not-found` or a path under it), two commands share an id, or a module declares an area whose id is a built-in area's or another declared area's
 - **THEN** the app fails at startup with an error that names the duplicate, before any screen is shown
 
 #### Scenario: An area with no page
