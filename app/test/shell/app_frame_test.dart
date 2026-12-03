@@ -1,13 +1,16 @@
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/settings/settings_module.dart';
 import 'package:kaname_app/settings/ui/settings_screen.dart';
+import 'package:kaname_app/shell/logic/area_registry.dart';
 import 'package:kaname_app/shell/logic/inspector_notifier.dart';
 import 'package:kaname_app/shell/ui/bottom_bar.dart';
 import 'package:kaname_app/shell/ui/drawer.dart';
 import 'package:kaname_app/shell/ui/inspector_dock.dart';
 import 'package:kaname_app/shell/ui/inspector_sheet.dart';
 import 'package:kaname_app/shell/ui/nav_item.dart';
+import 'package:kaname_app/shell/ui/not_found_screen.dart';
 import 'package:kaname_app/shell/ui/rail.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
 import 'package:kaname_app/shell/ui/shell_main.dart';
@@ -202,6 +205,53 @@ void main() {
       ]),
     );
   });
+
+  for (final (name, path) in [('Today', '/today'), ('Market', '/market')]) {
+    testWidgets('the built-in area $name, with no module, is not in the '
+        'search and its address shows only the not-found breadcrumb', (
+      tester,
+    ) async {
+      final harness = await pumpShell(tester, size: const Size(1440, 900));
+
+      await tester.tap(find.byKey(QuickSearchKeys.field));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(QuickSearchKeys.field), name);
+      await tester.pump();
+      expect(
+        find.byWidgetPredicate(
+          (widget) => switch (widget.key) {
+            ValueKey<String>(:final value) => value.startsWith(
+              'quickSearch.page.',
+            ),
+            _ => false,
+          },
+        ),
+        findsNothing,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      harness.router.go(path);
+      await tester.pumpAndSettle();
+
+      // An address no page has redirects to the not-found branch.
+      expect(
+        harness.router.routeInformationProvider.value.uri.path,
+        notFoundPath,
+      );
+      expect(find.byType(NotFoundScreen), findsOneWidget);
+      expect(find.byKey(ShellKeys.crumb(0)), findsOneWidget);
+      expect(find.byKey(ShellKeys.crumb(1)), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(ShellKeys.crumb(0)),
+          matching: find.text('Page not found'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(ShellKeys.rail(path.substring(1))), findsNothing);
+    });
+  }
 
   testWidgets('Settings sits at the foot of the rail when the areas fit', (
     tester,

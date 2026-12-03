@@ -32,8 +32,9 @@ const double _narrowWidth = 600;
 /// missing fragment opens Settings at its top, and a change to one from a
 /// section's fragment returns it there; a rebuild with the same fragment
 /// leaves the scroll where the person put it. Coming back from a page above
-/// Settings to a section's address shows that section again, even when the
-/// fragment is the one shown before.
+/// Settings counts as opening it again: a section's address shows that
+/// section, even when the fragment is the one shown before, and any other
+/// address opens Settings at its top.
 class SettingsScreen extends ConsumerStatefulWidget {
   /// Creates the screen.
   const SettingsScreen({super.key});
@@ -72,7 +73,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _fragment = location.fragment;
     if (SettingsSectionId.of(location) case final section?) {
       _showAfterFrame(section);
-    } else if (changed && !opening) {
+    } else if ((changed || returning) && !opening) {
       _toTopAfterFrame();
     }
   }

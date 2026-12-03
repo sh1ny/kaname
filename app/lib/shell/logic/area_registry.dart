@@ -148,8 +148,8 @@ final class ShellPage {
 
   /// The page's unique route path, such as `/settings/licences`, in
   /// canonical form: a leading `/`, no trailing `/`, no empty segment, no
-  /// query, no fragment and no route parameter. The registry refuses any
-  /// other form.
+  /// query, no fragment, no route parameter, and the same once parsed as a
+  /// URI. The registry refuses any other form.
   final String path;
 
   /// The page's localised name.
@@ -376,7 +376,8 @@ final class AreaRegistry {
             'Module "${module.id}" gives page "${page.id}" the path '
             '"${page.path}", which is not in canonical form: it must start '
             'with "/", and have no trailing "/", no empty segment, no query, '
-            'no fragment and no route parameter.',
+            'no fragment, no route parameter, and read the same once parsed '
+            'as a URI.',
           );
         }
         if (_reserved(page.path)) {
@@ -470,14 +471,16 @@ final class AreaRegistry {
   /// Whether [path] is a literal address written the one way the router
   /// matches it, so two spellings of one address (`/settings`, `/settings/`)
   /// never pass as two paths, and no route parameter (`/:name`) can match
-  /// another page's address unseen.
+  /// another page's address unseen. The path must also read the same once
+  /// parsed as a URI, as the router parses it: `/sett%69ngs` is `/settings`.
   static bool _canonical(String path) =>
       path.startsWith('/') &&
       (path == '/' || !path.endsWith('/')) &&
       !path.contains('//') &&
       !path.contains('?') &&
       !path.contains('#') &&
-      !path.contains(':');
+      !path.contains(':') &&
+      Uri.tryParse(path)?.path == path;
 
   static bool _reserved(String path) =>
       path == shellRootPath ||

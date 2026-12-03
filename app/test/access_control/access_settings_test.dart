@@ -499,6 +499,47 @@ void main() {
     },
   );
 
+  testWidgets('Manage access groups in Settings puts the page\'s address in '
+      'the browser, and its Back returns to Settings', (tester) async {
+    final session = await _login();
+    await http.runWithClient(
+      () async {
+        final container = _container(session, realRouter: true);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const KanameApp(initialLocation: '/settings'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        GoRouter router() =>
+            GoRouter.of(tester.element(find.byType(Scaffold).first));
+
+        await _tap(tester, 'Manage access groups');
+        await tester.pumpAndSettle();
+        expect(find.byType(AccessManagementPage), findsOneWidget);
+        expect(
+          router().routeInformationProvider.value.uri.path,
+          accessManagementPath,
+        );
+
+        await _tap(tester, 'Back to Settings');
+        await tester.pumpAndSettle();
+        expect(find.byType(AccessManagementPage), findsNothing);
+        expect(router().routeInformationProvider.value.uri.path, '/settings');
+      },
+      () => MockClient(
+        (request) async => switch (_method(request)) {
+          'summary' => _json(_reply([_admin]).toJson()),
+          'groups' => _json(
+            AccessGroupPage(status: AccessStatus.ok, groups: []).toJson(),
+          ),
+          _ => _json({}, 404),
+        },
+      ),
+    );
+  });
+
   testWidgets('C4: an area gated on a capability confirmed in Settings shows '
       'not-found once Settings is left', (tester) async {
     final session = await _login();

@@ -35,8 +35,9 @@ import 'quick_search_panel.dart';
 /// as last built, so a row that stopped applying before the next frame is
 /// not chosen either. A chosen command acts only on the target it was listed
 /// with: its identity carries that target, and [onChoose] receives the row
-/// that holds it. A game-data row's highlight keeps its index, shown on the
-/// last row when shorter results replace the list.
+/// that holds it. Game-data rows never act, so C16 leaves them out: their
+/// highlight keeps its index, shown on the last row when shorter results
+/// replace the list.
 class QuickSearchField extends ConsumerStatefulWidget {
   /// Creates the field.
   const QuickSearchField({

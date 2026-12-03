@@ -201,6 +201,34 @@ void main() {
     expect(_focus(), 'settings section server');
   });
 
+  for (final target in [settingsPath, '/settings#nothing']) {
+    testWidgets('going from the licences page to $target opens Settings at '
+        'its top after the person scrolled down', (tester) async {
+      final harness = await _pump(tester, location: target);
+      tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(SettingsScreen),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position
+          .jumpTo(400);
+      await tester.pumpAndSettle();
+      expect(_offset(tester), greaterThan(0));
+      harness.router.go(licencesPath);
+      await tester.pumpAndSettle();
+
+      harness.router.go(target);
+      await tester.pumpAndSettle();
+
+      expect(_location(harness), target);
+      expect(_offset(tester), 0);
+    });
+  }
+
   testWidgets('Back and Forward between sections show each section again', (
     tester,
   ) async {
