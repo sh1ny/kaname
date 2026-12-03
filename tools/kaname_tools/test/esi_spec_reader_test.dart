@@ -376,6 +376,74 @@ void main() {
             'the default response is not an object with a string "error" '
                 'field, which the client reads as the error message',
           ),
+          (
+            'a self-referencing array component',
+            (d) => _at(d, ['components', 'schemas'])['Tree'] = {
+              'type': 'array',
+              'items': {r'$ref': '#/components/schemas/Tree'},
+            },
+            r'#/components/schemas/Tree/items/$ref',
+            'cyclic schema without a named object or oneOf: Tree -> Tree',
+          ),
+          (
+            'an indirect array cycle',
+            (d) => _at(d, ['components', 'schemas'])
+              ..['A'] = {
+                'type': 'array',
+                'items': {r'$ref': '#/components/schemas/B'},
+              }
+              ..['B'] = {
+                'type': 'array',
+                'items': {r'$ref': '#/components/schemas/A'},
+              },
+            r'#/components/schemas/B/items/$ref',
+            'cyclic schema without a named object or oneOf: A -> B -> A',
+          ),
+          (
+            'a self-referencing alias component',
+            (d) => _at(d, ['components', 'schemas'])['Self'] = {
+              r'$ref': '#/components/schemas/Self',
+            },
+            r'#/components/schemas/Self/$ref',
+            'cyclic schema without a named object or oneOf: Self -> Self',
+          ),
+          (
+            'an indirect alias cycle',
+            (d) => _at(d, ['components', 'schemas'])
+              ..['A'] = {r'$ref': '#/components/schemas/B'}
+              ..['B'] = {r'$ref': '#/components/schemas/A'},
+            r'#/components/schemas/B/$ref',
+            'cyclic schema without a named object or oneOf: A -> B -> A',
+          ),
+          (
+            'a mixed alias and array cycle',
+            (d) => _at(d, ['components', 'schemas'])
+              ..['A'] = {r'$ref': '#/components/schemas/B'}
+              ..['B'] = {
+                'type': 'array',
+                'items': {r'$ref': '#/components/schemas/A'},
+              },
+            r'#/components/schemas/B/items/$ref',
+            'cyclic schema without a named object or oneOf: A -> B -> A',
+          ),
+          (
+            'a self-referencing additionalProperties map component',
+            (d) => _at(d, ['components', 'schemas'])['Dict'] = {
+              'type': 'object',
+              'additionalProperties': {r'$ref': '#/components/schemas/Dict'},
+            },
+            r'#/components/schemas/Dict/additionalProperties/$ref',
+            'cyclic schema without a named object or oneOf: Dict -> Dict',
+          ),
+          (
+            'a nullable self-referencing array component',
+            (d) => _at(d, ['components', 'schemas'])['Tree'] = {
+              'type': ['array', 'null'],
+              'items': {r'$ref': '#/components/schemas/Tree'},
+            },
+            r'#/components/schemas/Tree/items/$ref',
+            'cyclic schema without a named object or oneOf: Tree -> Tree',
+          ),
         ];
 
     for (final (name, change, path, reason) in cases) {
@@ -390,5 +458,43 @@ void main() {
         );
       });
     }
+  });
+
+  group('cyclic schemas broken by a named object or oneOf are accepted', () {
+    test('array referencing an object that references the array', () {
+      final document = esiFixture();
+      _at(document, ['components', 'schemas'])
+        ..['NodeList'] = {
+          'type': 'array',
+          'items': {r'$ref': '#/components/schemas/Node'},
+        }
+        ..['Node'] = {
+          'type': 'object',
+          'properties': {
+            'kids': {r'$ref': '#/components/schemas/NodeList'},
+          },
+        };
+      expect(const EsiSpecReader().read(document), isA<EsiSpecRead>());
+    });
+
+    test('array referencing a oneOf union that references the array', () {
+      final document = esiFixture();
+      _at(document, ['components', 'schemas'])
+        ..['ExprList'] = {
+          'type': 'array',
+          'items': {r'$ref': '#/components/schemas/Expr'},
+        }
+        ..['Expr'] = {
+          'oneOf': [
+            {
+              'type': 'object',
+              'properties': {
+                'list': {r'$ref': '#/components/schemas/ExprList'},
+              },
+            },
+          ],
+        };
+      expect(const EsiSpecReader().read(document), isA<EsiSpecRead>());
+    });
   });
 }
