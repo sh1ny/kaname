@@ -1169,4 +1169,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chipSignOutBusy => 'An account change is finishing.';
+
+  @override
+  String get breadcrumbs => 'Breadcrumbs';
 }

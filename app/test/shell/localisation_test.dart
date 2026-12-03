@@ -13,7 +13,7 @@ void main() {
       deviceLocale: const Locale('en', 'GB'),
     );
 
-    expect(find.text('Kaname'), findsOneWidget);
+    expect(find.text('Sign in'), findsOneWidget);
     expect(find.text('Appearance'), findsOneWidget);
     expect(find.text('Settings'), findsWidgets);
     expect(_tooltipWithMessage('Open inspector'), findsOneWidget);
@@ -32,7 +32,7 @@ void main() {
       Localizations.localeOf(tester.element(find.text('Appearance'))),
       const Locale('en'),
     );
-    expect(find.text('Kaname'), findsOneWidget);
+    expect(find.text('Sign in'), findsOneWidget);
     expect(find.text('Appearance'), findsOneWidget);
     expect(_tooltipWithMessage('Open inspector'), findsOneWidget);
     expect(tester.takeException(), isNull);

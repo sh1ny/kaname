@@ -12,14 +12,22 @@ import '../../static_data/ui/quick_search_field.dart';
 import '../../static_data/ui/quick_search_keys.dart';
 import '../logic/browser_history_provider.dart';
 import '../logic/router.dart';
+import 'breadcrumbs.dart';
 import 'character_chip.dart';
 import 'shell_icon_button.dart';
 import 'shell_keys.dart';
 
-/// The 44px top bar: the app's name, the sidebar drawer toggle on narrow
-/// windows, quick search and the inspector toggle.
+/// The 44px top bar (design D5): where the person is, quick search, the
+/// inspector toggle and the character chip.
 ///
-/// Quick search is an inline field when [inlineSearch] (wide windows) and,
+/// Above 760px it starts with the breadcrumbs ([crumbs]) and holds the
+/// inline search field, [inlineSearchWidth] wide and narrowing to
+/// [inlineSearchMinWidth] when the bar is short of room. At or below 760px it
+/// starts with the sidebar drawer toggle and the current page's name, then
+/// the search button, the inspector toggle and the chip. The app's name is
+/// not shown; the window title keeps it.
+///
+/// Quick search is an inline field when [inlineSearch] and,
 /// otherwise, a button that opens a full-width search over the bar; Escape or
 /// back closes it and returns focus to the button (design D22). The narrow
 /// search is open exactly while the location carries [searchMarker]: opening
@@ -33,6 +41,7 @@ class ShellTopBar extends ConsumerStatefulWidget {
     required this.inspectorOpen,
     required this.onInspectorToggle,
     required this.inspectorToggleFocus,
+    required this.crumbs,
     this.inlineSearch = false,
     this.onDrawerToggle,
     this.drawerOpen = false,
@@ -49,8 +58,12 @@ class ShellTopBar extends ConsumerStatefulWidget {
   /// focus there.
   final FocusNode inspectorToggleFocus;
 
-  /// Whether quick search is an inline field (wide windows) rather than a
-  /// button that opens a full-width search.
+  /// Where the person is: the breadcrumbs, the current page last.
+  final List<Crumb> crumbs;
+
+  /// Whether quick search is an inline field (above 760px) rather than a
+  /// button that opens a full-width search; it also chooses breadcrumbs over
+  /// the page's name.
   final bool inlineSearch;
 
   /// Called when the drawer toggle is pressed; null hides the toggle (the
@@ -60,8 +73,22 @@ class ShellTopBar extends ConsumerStatefulWidget {
   /// Whether the sidebar drawer is open.
   final bool drawerOpen;
 
-  /// The inline search field's width.
+  /// The inline search field's width when the bar has room.
   static const double inlineSearchWidth = 360;
+
+  /// The narrowest the inline search field gets.
+  static const double inlineSearchMinWidth = 240;
+
+  /// The width the bar keeps for everything but the inline field: the
+  /// breadcrumbs' room, the inspector toggle and the chip.
+  static const double _reservedWidth = 520;
+
+  /// The inline field's width in a bar [barWidth] wide.
+  static double inlineSearchWidthFor(double barWidth) =>
+      (barWidth - _reservedWidth).clamp(
+        inlineSearchMinWidth,
+        inlineSearchWidth,
+      );
 
   @override
   ConsumerState<ShellTopBar> createState() => _ShellTopBarState();
@@ -419,7 +446,13 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
               padding: const EdgeInsets.symmetric(horizontal: EmberSpace.sm),
               child: fullWidthSearch
                   ? _fullWidthSearch(l10n)
-                  : _bar(l10n, colors),
+                  : LayoutBuilder(
+                      builder: (context, constraints) => _bar(
+                        l10n,
+                        colors,
+                        ShellTopBar.inlineSearchWidthFor(constraints.maxWidth),
+                      ),
+                    ),
             ),
           ),
         ),
@@ -471,7 +504,11 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     ),
   );
 
-  Widget _bar(AppLocalizations l10n, EmberColors colors) => Row(
+  Widget _bar(
+    AppLocalizations l10n,
+    EmberColors colors,
+    double fieldWidth,
+  ) => Row(
     children: [
       if (widget.onDrawerToggle case final onDrawerToggle?)
         ShellIconButton(
@@ -482,27 +519,30 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
           onPressed: onDrawerToggle,
         ),
       Expanded(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: EmberSpace.sm),
-          child: Text(
-            l10n.appTitle,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
-            style: EmberType.uiHeading.copyWith(color: colors.ink),
-          ),
-        ),
+        child: widget.inlineSearch
+            ? ShellBreadcrumbs(crumbs: widget.crumbs)
+            : Padding(
+                padding: const EdgeInsets.symmetric(horizontal: EmberSpace.sm),
+                child: Text(
+                  widget.crumbs.last.label,
+                  key: ShellKeys.pageTitle,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: EmberType.uiHeading.copyWith(color: colors.ink),
+                ),
+              ),
       ),
       if (widget.inlineSearch)
         CompositedTransformTarget(
           key: _searchTarget,
           link: _searchLink,
           child: SizedBox(
-            width: ShellTopBar.inlineSearchWidth,
+            width: fieldWidth,
             child: QuickSearchField(
               anchor: _searchLink,
               anchorKey: _searchTarget,
-              panelWidth: ShellTopBar.inlineSearchWidth,
+              panelWidth: fieldWidth,
             ),
           ),
         )

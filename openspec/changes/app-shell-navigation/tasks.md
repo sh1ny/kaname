@@ -17,15 +17,15 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 | app-shell → Areas show only once a module ships | A module registers into an area nobody declared | shell/area_registry_test.dart | registering into an undeclared area fails at startup naming it | green |
 | app-shell → The rail is labelled | Labels under the icons | shell/app_frame_test.dart | the 68px rail shows a label under each icon | green |
 | app-shell → The rail is labelled | A long label in a large text setting | shell/app_frame_test.dart | a long rail label ends in an ellipsis at large text scale | green |
-| app-shell → The top bar names where the person is | A page under Settings | shell/top_bar_test.dart | breadcrumbs name Settings and the page | red |
-| app-shell → The top bar names where the person is | The not-found state | shell/top_bar_test.dart | breadcrumbs name the not-found state | red |
-| app-shell → The top bar names where the person is | Phone width | shell/top_bar_test.dart | phone top bar shows drawer toggle, page name, search button, inspector toggle and chip | red |
+| app-shell → The top bar names where the person is | A page under Settings | shell/top_bar_test.dart | breadcrumbs name Settings and the page | green |
+| app-shell → The top bar names where the person is | The not-found state | shell/top_bar_test.dart | breadcrumbs name the not-found state | green |
+| app-shell → The top bar names where the person is | Phone width | shell/top_bar_test.dart | phone top bar shows drawer toggle, page name, search button, inspector toggle and chip | green |
 | app-shell → The top bar names where the person is | A page that is not listed in the search | shell/command_palette_test.dart | an unlisted page opened directly is named by its own label | red |
 | app-shell → The character chip is on every screen | Signed in | shell/character_chip_test.dart | signed in shows initials and name | green |
 | app-shell → The character chip is on every screen | Sign out while an account change finishes | shell/character_chip_test.dart | Sign out is disabled with a reason while the account is busy | green |
 | app-shell → The character chip is on every screen | The session changes with the menu open | shell/character_chip_test.dart | a replaced session closes the menu, focuses the chip, and the retained Sign out for the old session does nothing | green |
 | app-shell → The character chip is on every screen | Signing out from the chip | shell/character_chip_test.dart | Sign out from the menu signs out and shows Sign in | green |
-| app-shell → The character chip is on every screen | The phone search is open | shell/top_bar_test.dart | the chip hides while the phone search is open and returns when it closes | red |
+| app-shell → The character chip is on every screen | The phone search is open | shell/top_bar_test.dart | the chip hides while the phone search is open and returns when it closes | green |
 | app-shell → The character chip is on every screen | Signed out | shell/character_chip_test.dart | signed out shows Sign in | green |
 | app-shell → The character chip is on every screen | A name too long for the bar | shell/character_chip_test.dart | a long name ends in an ellipsis and stays the semantic label | green |
 | app-shell → The status bar counts problems | No problems | shell/status_bar_test.dart | no problems shows no count | red |
@@ -103,9 +103,9 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 
 ## 4. Top bar
 
-- [ ] 4.1 Write failing `top_bar_test.dart` rows (breadcrumbs under Settings, not-found, phone layout with the inspector toggle, the chip hidden during the phone search, 760 vs 761 pixels) and the `inspector_test.dart` phone toggle row.
-- [ ] 4.2 Implement the top bar (D5, D14): breadcrumbs, the inline field above 760px narrowing from 360 to 240px, the phone search button, the inspector toggle on phones, and the chip; the 4.1 tests pass. Check C14 and C15 are in the app-shell spec requirements "The top bar names where the person is" and "The character chip is on every screen".
-- [ ] 4.3 Update DESIGN.md's top-bar search entry (inline field above 760px); `mise run check` passes.
+- [x] 4.1 Write failing `top_bar_test.dart` rows (breadcrumbs under Settings, not-found, phone layout with the inspector toggle, the chip hidden during the phone search, 760 vs 761 pixels) and the `inspector_test.dart` phone toggle row.
+- [x] 4.2 Implement the top bar (D5, D14): breadcrumbs, the inline field above 760px narrowing from 360 to 240px, the phone search button, the inspector toggle on phones, and the chip; the 4.1 tests pass. Check C14 and C15 are in the app-shell spec requirements "The top bar names where the person is" and "The character chip is on every screen".
+- [x] 4.3 Update DESIGN.md's top-bar search entry (inline field above 760px); `mise run check` passes.
 
 ## 5. Problems and the status bar
 

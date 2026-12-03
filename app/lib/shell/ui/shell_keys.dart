@@ -44,4 +44,10 @@ abstract final class ShellKeys {
 
   /// The Sign out item of the chip's menu.
   static const Key chipSignOut = Key('shell.chip.signOut');
+
+  /// The breadcrumb at [index], the area first.
+  static Key crumb(int index) => Key('shell.crumb.$index');
+
+  /// The current page's name in the narrow top bar.
+  static const Key pageTitle = Key('shell.pageTitle');
 }

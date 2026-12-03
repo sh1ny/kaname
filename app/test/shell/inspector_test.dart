@@ -127,6 +127,20 @@ void main() {
     expect(harness.container.read(inspectorProvider), isFalse);
   });
 
+  testWidgets('the inspector toggle on phones opens the inspector', (
+    tester,
+  ) async {
+    final harness = await pumpShell(tester, size: const Size(390, 800));
+    expect(find.byType(InspectorPanel), findsNothing);
+
+    await tester.tap(find.byKey(ShellKeys.inspectorToggle));
+    await tester.pumpAndSettle();
+
+    expect(harness.container.read(inspectorProvider), isTrue);
+    expect(find.byType(InspectorPanel), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('inspector reaches 352 at 200ms, not before', (tester) async {
     await pumpShell(tester, size: const Size(1440, 900));
     double width() => tester.getSize(find.byType(InspectorDock)).width;

@@ -9,6 +9,7 @@ import '../logic/area_visibility.dart';
 import '../logic/breakpoint.dart';
 import '../logic/inspector_notifier.dart';
 import 'bottom_bar.dart';
+import 'breadcrumbs.dart';
 import 'drawer.dart';
 import 'inspector_dock.dart';
 import 'inspector_sheet.dart';
@@ -137,6 +138,12 @@ class _AppFrameState extends ConsumerState<AppFrame> {
         ShellDestination(area: area, branch: areas.indexOf(area)),
     ];
     void closeInspector() => ref.read(inspectorProvider.notifier).close();
+    final crumbs = crumbsFor(
+      l10n: l10n,
+      registry: widget.registry,
+      area: selected,
+      path: GoRouterState.of(context).uri.path,
+    );
 
     return Scaffold(
       backgroundColor: colors.canvas,
@@ -158,7 +165,8 @@ class _AppFrameState extends ConsumerState<AppFrame> {
             child: Column(
               children: [
                 ShellTopBar(
-                  inlineSearch: breakpoint == ShellBreakpoint.wide,
+                  crumbs: crumbs,
+                  inlineSearch: !narrow,
                   inspectorOpen: inspectorOpen,
                   onInspectorToggle: _toggleInspector,
                   inspectorToggleFocus: _toggleFocus,

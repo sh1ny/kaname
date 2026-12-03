@@ -1097,5 +1097,7 @@
   "chipSignOut": "Sign out",
   "@chipSignOut": {"description": "Item in the character chip's menu that ends the session."},
   "chipSignOutBusy": "An account change is finishing.",
-  "@chipSignOutBusy": {"description": "Line under the disabled Sign out item of the character chip's menu while an account change is still finishing."}
+  "@chipSignOutBusy": {"description": "Line under the disabled Sign out item of the character chip's menu while an account change is still finishing."},
+  "breadcrumbs": "Breadcrumbs",
+  "@breadcrumbs": {"description": "Screen-reader name of the top bar's breadcrumbs, which show the current area and page."}
 }

@@ -2193,6 +2193,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'An account change is finishing.'**
   String get chipSignOutBusy;
+
+  /// Screen-reader name of the top bar's breadcrumbs, which show the current area and page.
+  ///
+  /// In en, this message translates to:
+  /// **'Breadcrumbs'**
+  String get breadcrumbs;
 }
 
 class _AppLocalizationsDelegate

@@ -726,7 +726,7 @@ void main() {
 
   testWidgets('the narrow search results stay above the on-screen keyboard '
       'in a short window', (tester) async {
-    const short = Size(800, 480);
+    const short = Size(700, 480);
     const keyboard = 220.0;
     final many = fixtureBundle(
       100,
@@ -790,7 +790,7 @@ void main() {
 
   testWidgets('with less than three rows of room above the keyboard, the '
       'last result still scrolls fully into view', (tester) async {
-    const short = Size(800, 375);
+    const short = Size(700, 375);
     const keyboard = 260.0;
     ignoreShellOverflow();
     final many = fixtureBundle(
@@ -821,7 +821,7 @@ void main() {
 
   testWidgets('with little room above the keyboard, the no-bundle reason '
       'scrolls into view and nothing in the panel overflows', (tester) async {
-    const short = Size(800, 375);
+    const short = Size(700, 375);
     const keyboard = 260.0;
     ignoreShellOverflow();
     await Rig().pump(tester, size: short);
