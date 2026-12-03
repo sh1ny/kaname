@@ -122,6 +122,14 @@ class _QuickSearchFieldState extends ConsumerState<QuickSearchField> {
     SearchBlank() || SearchNotLoaded() => 0,
   };
 
+  /// The on-screen keyboard's Search key: chooses the highlighted page or
+  /// command, as hardware Enter does; game-data rows only show.
+  void _submit() {
+    final items = _liveItems();
+    final (item, _) = _shown(items, _count(ref.read(quickSearchProvider)));
+    if (item >= 0) _choose(items[item]);
+  }
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final items = _liveItems();
@@ -291,6 +299,7 @@ class _QuickSearchFieldState extends ConsumerState<QuickSearchField> {
               textInputAction: TextInputAction.search,
               // The search action keeps focus, so the results stay open.
               onEditingComplete: () {},
+              onSubmitted: (_) => _submit(),
               style: EmberType.body.copyWith(color: colors.ink),
               cursorColor: colors.ink,
               decoration: InputDecoration(

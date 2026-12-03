@@ -86,7 +86,14 @@ class _AppFrameState extends ConsumerState<AppFrame> {
   ShellBreakpoint? _breakpoint;
 
   @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addEarlyKeyEventHandler(_onKey);
+  }
+
+  @override
   void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
     _toggleFocus.dispose();
     _closeFocus.dispose();
     _mainFocus.dispose();
@@ -94,14 +101,39 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     super.dispose();
   }
 
-  /// Ctrl K: asks the top bar for the search, unless a route above the
-  /// frame or a menu holds the keyboard.
-  void _requestSearch() {
-    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+  /// Ctrl K, or Cmd K on macOS, wherever focus is, ahead of the focus
+  /// tree: a click on a part of the frame that takes no focus leaves focus
+  /// on the route's scope, above any shortcut the frame could hold in its
+  /// own tree.
+  ///
+  /// Cmd K on macOS only, as the spec says; an iPad's hardware keyboard
+  /// uses Ctrl K like every other platform.
+  KeyEventResult _onKey(KeyEvent event) {
+    if (event is KeyUpEvent || event.logicalKey != LogicalKeyboardKey.keyK) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    final apple = defaultTargetPlatform == TargetPlatform.macOS;
+    final modifier = apple
+        ? keyboard.isMetaPressed && !keyboard.isControlPressed
+        : keyboard.isControlPressed && !keyboard.isMetaPressed;
+    if (!modifier || keyboard.isShiftPressed || keyboard.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    // Handled keys never reach the focus tree, as a shortcut's would not.
+    return _requestSearch() ? KeyEventResult.handled : KeyEventResult.ignored;
+  }
+
+  /// Asks the top bar for the search, unless a route above the frame or a
+  /// menu holds the keyboard; returns whether it asked.
+  bool _requestSearch() {
+    if (!mounted) return false;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
     // A menu is open from the frame it opens in, before its first item
     // takes focus.
-    if (_menus.anyOpen) return;
+    if (_menus.anyOpen) return false;
     _searchRequests.request();
+    return true;
   }
 
   void _onInspectorChanged(bool? previous, bool open) {
@@ -175,27 +207,18 @@ class _AppFrameState extends ConsumerState<AppFrame> {
       path: path,
     );
 
-    // Cmd K on macOS only, as the spec says; an iPad's hardware keyboard
-    // uses Ctrl K like every other platform.
-    final apple = defaultTargetPlatform == TargetPlatform.macOS;
-    return CallbackShortcuts(
-      bindings: {
-        SingleActivator(LogicalKeyboardKey.keyK, control: !apple, meta: apple):
-            _requestSearch,
-      },
-      child: ShellMenuScope(
-        menus: _menus,
-        child: _scaffold(
-          colors: colors,
-          l10n: l10n,
-          duration: duration,
-          inspectorOpen: inspectorOpen,
-          selected: selected,
-          destinations: destinations,
-          crumbs: crumbs,
-          title: title,
-          closeInspector: closeInspector,
-        ),
+    return ShellMenuScope(
+      menus: _menus,
+      child: _scaffold(
+        colors: colors,
+        l10n: l10n,
+        duration: duration,
+        inspectorOpen: inspectorOpen,
+        selected: selected,
+        destinations: destinations,
+        crumbs: crumbs,
+        title: title,
+        closeInspector: closeInspector,
       ),
     );
   }

@@ -170,6 +170,22 @@ void main() {
     expect(_uri(harness), before);
   });
 
+  testWidgets('the on-screen Search key runs a highlighted command', (
+    tester,
+  ) async {
+    final store = FakeThemePreferenceStore();
+    await _pump(tester, store: store);
+    await _type(tester, 'dark');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    expect(store.saved, [ThemeChoice.dark]);
+    expect(find.byKey(QuickSearchKeys.panel), findsNothing);
+  });
+
   testWidgets('access management is not listed for unconfirmed or no-groups '
       'access', (tester) async {
     await _pump(tester);
@@ -398,6 +414,23 @@ void main() {
     await _pump(tester);
     await _focusSettingsControl(tester);
     expect(_fieldHasFocus(tester), isFalse);
+
+    await _ctrlK(tester);
+
+    expect(_fieldHasFocus(tester), isTrue);
+  });
+
+  testWidgets('Ctrl K focuses the inline field after a click away left no '
+      'control focused', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.byKey(QuickSearchKeys.field));
+    await tester.pumpAndSettle();
+    expect(_fieldHasFocus(tester), isTrue);
+    // What the field does on a click outside it: focus goes back to the
+    // enclosing scope.
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus, isA<FocusScopeNode>());
 
     await _ctrlK(tester);
 

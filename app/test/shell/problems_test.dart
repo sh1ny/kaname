@@ -141,11 +141,21 @@ void main() {
       () async {
         final health = FakeServerHealth();
         final container = _container(target: _server, health: health);
-        await _settle(container, health);
+        // Settled with the server source as the only reader: the shell's
+        // aggregate is never read, so it cannot keep the source alive.
         final first = container.listen(serverProblemsProvider, (_, _) {});
+        health.fail(StateError('down'));
+        await container.read(serverStatusProvider.notifier).check();
+        expect(first.read().map((problem) => problem.id), [
+          'server.unreachable',
+        ]);
 
         final done = container.read(serverStatusProvider.notifier).check();
+        // The last reader leaves during the check, and the container gets
+        // the turn it would use to dispose what no one reads.
         first.close();
+        await pumpEventQueue();
+        expect(container.read(serverStatusProvider), isA<Checking>());
         final again = container.listen(serverProblemsProvider, (_, _) {});
         expect(again.read().map((problem) => problem.id), [
           'server.unreachable',
