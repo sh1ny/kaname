@@ -1,6 +1,8 @@
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../logic/area_registry.dart';
+
 /// One destination in the rail or the bottom bar.
 ///
 /// The selected item takes the Ember Glow fill and Ember text; a focused item
@@ -120,3 +122,16 @@ class _ShellNavItemState extends State<ShellNavItem> {
 
 /// The side of a rail item: the rail's width less 8px of margin each side.
 const double _railItemExtent = EmberSize.rail - 2 * EmberSpace.sm;
+
+/// A visible area as the rail and the bottom bar show it: the area and the
+/// router branch that holds it.
+final class ShellDestination {
+  /// Pairs [area] with its router [branch].
+  const ShellDestination({required this.area, required this.branch});
+
+  /// The area.
+  final RegisteredArea area;
+
+  /// The index of the area's router branch.
+  final int branch;
+}

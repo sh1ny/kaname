@@ -4,18 +4,6 @@
   "@appTitle": {
     "description": "The app's name, shown in the window or browser tab title."
   },
-  "navHome": "Home",
-  "@navHome": {
-    "description": "Label of the Home destination in the rail, bottom bar and its empty state."
-  },
-  "navPersonal": "Personal",
-  "@navPersonal": {
-    "description": "Label of the Personal destination."
-  },
-  "navOrganisation": "Organisation",
-  "@navOrganisation": {
-    "description": "Label of the Organisation destination."
-  },
   "navSettings": "Settings",
   "@navSettings": {
     "description": "Label of the Settings destination."
@@ -68,9 +56,9 @@
   "@notFoundBody": {
     "description": "Body of the not-found state."
   },
-  "notFoundHome": "Go to Home",
+  "notFoundHome": "Go to the start page",
   "@notFoundHome": {
-    "description": "Label of the control that leads from the not-found state to Home."
+    "description": "Label of the control that leads from the not-found state to the start page."
   },
   "settingsAppearance": "Appearance",
   "@settingsAppearance": {
@@ -1073,5 +1061,29 @@
   "accessInvalid": "The server rejected these values. Check the group name, permissions or account ID.",
   "accessNotFound": "This group or account is no longer available.",
   "accessLastAdmin": "You cannot remove the last active administrator.",
-  "accessUnconfirmed": "The server did not confirm the change. Check the current assignments before trying again."
+  "accessUnconfirmed": "The server did not confirm the change. Check the current assignments before trying again.",
+  "areaToday": "Today",
+  "@areaToday": {"description": "Rail label of the Today area."},
+  "areaPilot": "Pilot",
+  "@areaPilot": {"description": "Rail label of the Pilot area."},
+  "areaMarket": "Market",
+  "@areaMarket": {"description": "Rail label of the Market area."},
+  "areaFittings": "Fittings",
+  "@areaFittings": {"description": "Rail label of the Fittings area."},
+  "areaFleet": "Fleet",
+  "@areaFleet": {"description": "Rail label of the Fleet area."},
+  "areaSpace": "Space",
+  "@areaSpace": {"description": "Rail label of the Space area."},
+  "areaIndustry": "Industry",
+  "@areaIndustry": {"description": "Rail label of the Industry area."},
+  "areaCorp": "Corp",
+  "@areaCorp": {"description": "Rail label of the Corp area."},
+  "areaAdmin": "Admin",
+  "@areaAdmin": {"description": "Rail label of the Admin area."},
+  "pageLicences": "Licences",
+  "@pageLicences": {"description": "Name of the licences page under Settings, in breadcrumbs and search."},
+  "pageChangeReport": "Game data changes",
+  "@pageChangeReport": {"description": "Name of the game-data change report page under Settings."},
+  "pageAccessManagement": "Access management",
+  "@pageAccessManagement": {"description": "Name of the access management page under Settings."}
 }

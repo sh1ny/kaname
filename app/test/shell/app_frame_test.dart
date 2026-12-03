@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/shell/logic/inspector_notifier.dart';
 import 'package:kaname_app/shell/ui/bottom_bar.dart';
 import 'package:kaname_app/shell/ui/drawer.dart';
-import 'package:kaname_app/shell/ui/empty_state.dart';
 import 'package:kaname_app/shell/ui/inspector_dock.dart';
 import 'package:kaname_app/shell/ui/inspector_sheet.dart';
 import 'package:kaname_app/shell/ui/rail.dart';
@@ -51,7 +50,8 @@ void main() {
       final harness = await pumpShell(
         tester,
         size: const Size(1440, 900),
-        registry: probeRegistry(),
+        modules: probeModules(),
+        location: '/home',
       );
       await tester.tap(find.byKey(const Key('probe.tap')));
       await tester.pump();
@@ -81,7 +81,11 @@ void main() {
   testWidgets(
     'narrow window shows bottom bar with four destinations and no rail',
     (tester) async {
-      await pumpShell(tester, size: const Size(390, 800));
+      await pumpShell(
+        tester,
+        size: const Size(390, 800),
+        modules: fourAreaModules(),
+      );
 
       expect(find.byType(ShellBottomBar), findsOneWidget);
       expect(find.byType(ShellRail), findsNothing);
@@ -113,7 +117,11 @@ void main() {
   testWidgets('picking a bottom-bar destination closes the drawer', (
     tester,
   ) async {
-    await pumpShell(tester, size: const Size(390, 800));
+    await pumpShell(
+      tester,
+      size: const Size(390, 800),
+      modules: fourAreaModules(),
+    );
     await tester.tap(find.byKey(ShellKeys.drawerToggle));
     await tester.pumpAndSettle();
     expect(find.byType(ShellDrawer), findsOneWidget);
@@ -122,7 +130,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ShellDrawer), findsNothing);
-    expect(find.widgetWithText(EmptyState, 'Personal'), findsOneWidget);
+    expect(find.text('Personal page'), findsOneWidget);
   });
 
   testWidgets('narrow window keeps the shell inside the system insets', (

@@ -4,13 +4,15 @@ import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../logic/area_registry.dart';
+import '../logic/area_visibility.dart';
 import '../logic/breakpoint.dart';
 import '../logic/inspector_notifier.dart';
-import '../logic/slot_registry.dart';
 import 'bottom_bar.dart';
 import 'drawer.dart';
 import 'inspector_dock.dart';
 import 'inspector_sheet.dart';
+import 'nav_item.dart';
 import 'rail.dart';
 import 'shell_main.dart';
 import 'sidebar.dart';
@@ -41,8 +43,8 @@ class AppFrame extends ConsumerStatefulWidget {
     super.key,
   });
 
-  /// The registry the rail, bottom bar and destinations come from.
-  final SlotRegistry registry;
+  /// The registry whose areas are the router's branches.
+  final AreaRegistry registry;
 
   /// The router's shell: the current branch and the way to switch branch.
   final StatefulNavigationShell navigationShell;
@@ -121,11 +123,19 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : EmberMotion.panel;
-    final registry = widget.registry;
-    final destinations = registry.destinations;
+    final areas = widget.registry.areas;
+    final visible = ref.watch(visibleAreasProvider);
     final current = widget.navigationShell.currentIndex;
-    // The hidden not-found branch comes after the destinations: none selected.
-    final selected = current < destinations.length ? current : null;
+    // The not-found branch comes after the areas, and a hidden area's
+    // address shows not-found in place: either way nothing is selected.
+    final currentArea = current < areas.length ? areas[current] : null;
+    final selected = visible.any((area) => identical(area, currentArea))
+        ? currentArea
+        : null;
+    final destinations = [
+      for (final area in visible)
+        ShellDestination(area: area, branch: areas.indexOf(area)),
+    ];
     void closeInspector() => ref.read(inspectorProvider.notifier).close();
 
     return Scaffold(
@@ -140,9 +150,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
           }
           final narrow = breakpoint == ShellBreakpoint.narrow;
           final sidebar = ShellSidebar(
-            title: selected == null
-                ? l10n.appTitle
-                : destinations[selected].label(l10n),
+            title: selected == null ? l10n.appTitle : selected.label(l10n),
           );
           // The frame keeps inside the system insets (status bar, cutout,
           // home indicator); the canvas fills the rest of the window.
@@ -167,8 +175,8 @@ class _AppFrameState extends ConsumerState<AppFrame> {
                           children: [
                             if (!narrow)
                               ShellRail(
-                                registry: registry,
-                                selectedIndex: selected,
+                                destinations: destinations,
+                                selected: selected,
                                 onSelected: _select,
                               ),
                             if (!narrow) sidebar,
@@ -219,8 +227,8 @@ class _AppFrameState extends ConsumerState<AppFrame> {
                 ),
                 if (narrow)
                   ShellBottomBar(
-                    registry: registry,
-                    selectedIndex: selected,
+                    destinations: destinations,
+                    selected: selected,
                     onSelected: _select,
                   ),
                 ShellStatusBar(trailing: widget.statusBarTrailing),

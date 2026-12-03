@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kaname_app/shell/logic/slot_registry.dart';
-import 'package:kaname_app/shell/ui/empty_state.dart';
+import 'package:kaname_app/settings/settings_module.dart';
+import 'package:kaname_app/shell/logic/area_registry.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/pump_shell.dart';
@@ -14,11 +14,8 @@ void main() {
     );
 
     expect(find.text('Kaname'), findsOneWidget);
-    expect(find.widgetWithText(EmptyState, 'Home'), findsOneWidget);
-    expect(find.text('Nothing here yet.'), findsOneWidget);
-    for (final label in ['Home', 'Personal', 'Organisation', 'Settings']) {
-      expect(find.text(label), findsWidgets, reason: label);
-    }
+    expect(find.text('Appearance'), findsOneWidget);
+    expect(find.text('Settings'), findsWidgets);
     expect(_tooltipWithMessage('Open inspector'), findsOneWidget);
     expect(_tooltipWithMessage('Open sidebar'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -32,12 +29,11 @@ void main() {
     );
 
     expect(
-      Localizations.localeOf(tester.element(find.byType(EmptyState))),
+      Localizations.localeOf(tester.element(find.text('Appearance'))),
       const Locale('en'),
     );
     expect(find.text('Kaname'), findsOneWidget);
-    expect(find.widgetWithText(EmptyState, 'Home'), findsOneWidget);
-    expect(find.text('Nothing here yet.'), findsOneWidget);
+    expect(find.text('Appearance'), findsOneWidget);
     expect(_tooltipWithMessage('Open inspector'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -47,22 +43,26 @@ void main() {
   ) async {
     await pumpShell(
       tester,
-      registry: SlotRegistry(
-        slots: [
-          ModuleSlot(
-            id: 'home',
-            path: '/home',
-            label: (l10n) => l10n.navHome,
-            icon: Icons.home_outlined,
-            builder: (context) => Localizations.override(
-              context: context,
-              locale: const Locale('es'),
-              child: CloseButton(onPressed: () {}),
+      location: '/home',
+      modules: [
+        ShellModule(
+          id: 'test.home',
+          area: BuiltInArea.today,
+          pages: [
+            ShellPage(
+              id: 'home',
+              path: '/home',
+              label: (l10n) => l10n.areaToday,
+              builder: (context) => Localizations.override(
+                context: context,
+                locale: const Locale('es'),
+                child: CloseButton(onPressed: () {}),
+              ),
             ),
-          ),
-        ],
-        settings: SlotRegistry.m0().settings,
-      ),
+          ],
+        ),
+        settingsModule,
+      ],
     );
 
     final tooltip = find.descendant(

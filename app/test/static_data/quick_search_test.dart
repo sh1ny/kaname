@@ -23,6 +23,7 @@ import 'package:material_ui/material_ui.dart';
 import '../server/fake_server_health.dart';
 import '../support/fake_browser_history.dart';
 import '../support/pump_shell.dart';
+import '../support/state_probe.dart';
 import 'support/bundle_fixture.dart';
 import 'support/static_data_fakes.dart';
 
@@ -60,6 +61,7 @@ final class Rig {
       bundleStore: store,
       bundleSource: source,
       bundleDownloader: downloader,
+      modules: probeModules(),
     );
     // The status bar's health check ends, so no timeout timer stays pending.
     if (health.calls > 0) health.fail('down');

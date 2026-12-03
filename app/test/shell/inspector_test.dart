@@ -47,7 +47,8 @@ void main() {
     await pumpShell(
       tester,
       size: const Size(900, 700),
-      registry: probeRegistry(),
+      modules: probeModules(),
+      location: '/home',
     );
     await tester.tap(find.byKey(const Key('probe.tap')));
     await tester.pump();
@@ -72,7 +73,8 @@ void main() {
     await pumpShell(
       tester,
       size: const Size(1440, 900),
-      registry: probeRegistry(),
+      modules: probeModules(),
+      location: '/home',
     );
     await tester.tap(find.byKey(const Key('probe.tap')));
     await tester.pump();
@@ -102,7 +104,7 @@ void main() {
   ) async {
     final harness = await pumpShell(tester, size: const Size(1440, 900));
     final railIcon = find.descendant(
-      of: find.byKey(ShellKeys.rail('home')),
+      of: find.byKey(ShellKeys.rail('settings')),
       matching: find.byType(Icon),
     );
     Focus.of(tester.element(railIcon)).requestFocus();
@@ -114,7 +116,7 @@ void main() {
     // The rail, the opener, leaves the tree at this width.
     setWindowSize(tester, const Size(390, 800));
     await tester.pumpAndSettle();
-    expect(find.byKey(ShellKeys.rail('home')), findsNothing);
+    expect(find.byKey(ShellKeys.rail('settings')), findsNothing);
 
     await tester.tap(find.byKey(ShellKeys.inspectorClose));
     await tester.pumpAndSettle();

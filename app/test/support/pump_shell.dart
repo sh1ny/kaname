@@ -1,6 +1,7 @@
 import 'dart:ui' show Tristate;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kaname_app/app.dart';
@@ -12,8 +13,10 @@ import 'package:kaname_app/settings/logic/app_version.dart';
 import 'package:kaname_app/settings/logic/change_report_source.dart';
 import 'package:kaname_app/settings/logic/theme_choice_notifier.dart';
 import 'package:kaname_app/shell/data/browser_history.dart';
+import 'package:kaname_app/shell/logic/area_registry.dart';
+import 'package:kaname_app/shell/logic/area_visibility.dart';
 import 'package:kaname_app/shell/logic/browser_history_provider.dart';
-import 'package:kaname_app/shell/logic/slot_registry.dart';
+import 'package:kaname_app/shell/logic/shell_commands.dart';
 import 'package:kaname_app/static_data/data/bundle_announcements.dart';
 import 'package:kaname_app/static_data/data/bundle_downloader.dart';
 import 'package:kaname_app/static_data/data/bundle_store.dart';
@@ -60,14 +63,17 @@ final class ShellHarness {
 /// widget test reaches a network. [browserHistory] stands in for the
 /// browser's history; without it the app has none, as on native platforms.
 ///
+/// [modules] replace the app's modules; [extraOverrides] are added last.
+///
 /// [deviceLocale] sets the platform locale; [disableAnimations] stands in for
 /// the platform's reduced-motion setting. With [settle] false only the first
 /// frame is pumped.
 Future<ShellHarness> pumpShell(
   WidgetTester tester, {
-  String location = '/home',
+  String location = '/settings',
   Size size = const Size(900, 700),
-  SlotRegistry? registry,
+  List<ShellModule>? modules,
+  List<Override> extraOverrides = const [],
   bool disableAnimations = false,
   Locale? deviceLocale,
   ThemePreferenceStore? store,
@@ -114,8 +120,13 @@ Future<ShellHarness> pumpShell(
           bundleDownloader ?? FakeBundleDownloader(),
         ),
         browserHistoryProvider.overrideWithValue(browserHistory),
+        if (modules != null)
+          areaRegistryProvider.overrideWithValue(
+            AreaRegistry(modules: modules, shellCommands: shellCommands),
+          ),
+        ...extraOverrides,
       ],
-      child: KanameApp(registry: registry, initialLocation: location),
+      child: KanameApp(initialLocation: location),
     ),
   );
   if (settle) await tester.pumpAndSettle();

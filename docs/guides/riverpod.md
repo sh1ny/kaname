@@ -88,7 +88,12 @@ final container = ProviderContainer.test(
 ## Adding a module
 
 1. Create `app/lib/modules/<module>/` with `ui/`, `logic/` and `data/` as the module needs them.
-2. Register one slot in the registry (`app/lib/shell/logic/slot_registry.dart`): a unique id and route path, a label from `AppLocalizations`, an icon, and the builder of its root screen. The registry refuses duplicates at startup.
-3. Put the module's routes under its own branch: the router builds one `StatefulShellBranch` per slot, so the module keeps its state when the user switches away.
+2. Declare one `ShellModule` (`app/lib/shell/logic/area_registry.dart`) and add it to `appModules` in `app/lib/app_modules.dart`. A module has a unique id, the area it registers into, and its pages and search commands:
+   - `area` is a `BuiltInArea` (Today, Pilot, Market and the others, in a fixed rail order), a `DeclaredArea` with its own id, label and icon, or `AreaById` for an area another module declared. Declared areas sit after the built-in task areas and before Admin and Settings, in registration order.
+   - Each `ShellPage` has a unique id, a unique path, a label from `AppLocalizations` and a builder. An area's first page is its landing page. A page whose path extends another page's path in the same area is its child route, so Back returns to the parent.
+   - `visibleWhen` only decides whether the search lists the page. A page that needs a capability checks it itself.
+   - `AreaRegistry` refuses clashes at startup: repeated ids or paths, `/` or `/not-found`, an unknown area, a declared id that is taken, or an area whose modules bring no page.
+3. The router builds one `StatefulShellBranch` per registered area, so each area keeps its state when the user switches away. An area with a capability shows only while the person's confirmed capabilities include it; otherwise its addresses show the not-found state in place.
 4. Put every user-visible string in `app/lib/l10n/app_en.arb` and regenerate (`mise exec -- flutter gen-l10n` in `app/`; `mise run l10n:check` checks it).
 5. Server data comes through a plain-Dart interface in `data/` and a notifier in `logic/`, as the server status does.
+6. Widget tests pass their own modules to `pumpShell(modules: ...)`, which overrides `areaRegistryProvider`.

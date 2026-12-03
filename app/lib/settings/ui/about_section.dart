@@ -4,8 +4,8 @@ import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
-import '../../shell/logic/router.dart';
 import '../logic/app_version.dart';
+import '../settings_module.dart';
 import 'settings_keys.dart';
 import 'settings_row.dart';
 import 'settings_section.dart';
@@ -41,7 +41,7 @@ class AboutSection extends ConsumerWidget {
             ),
             TextButton(
               key: SettingsKeys.licences,
-              onPressed: () => context.go('/settings/$licencesSubPath'),
+              onPressed: () => context.go(licencesPath),
               child: Text(l10n.aboutLicencesOpen),
             ),
           ],

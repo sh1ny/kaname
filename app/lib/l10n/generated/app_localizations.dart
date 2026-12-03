@@ -100,24 +100,6 @@ abstract class AppLocalizations {
   /// **'Kaname'**
   String get appTitle;
 
-  /// Label of the Home destination in the rail, bottom bar and its empty state.
-  ///
-  /// In en, this message translates to:
-  /// **'Home'**
-  String get navHome;
-
-  /// Label of the Personal destination.
-  ///
-  /// In en, this message translates to:
-  /// **'Personal'**
-  String get navPersonal;
-
-  /// Label of the Organisation destination.
-  ///
-  /// In en, this message translates to:
-  /// **'Organisation'**
-  String get navOrganisation;
-
   /// Label of the Settings destination.
   ///
   /// In en, this message translates to:
@@ -196,10 +178,10 @@ abstract class AppLocalizations {
   /// **'There is nothing at this address.'**
   String get notFoundBody;
 
-  /// Label of the control that leads from the not-found state to Home.
+  /// Label of the control that leads from the not-found state to the start page.
   ///
   /// In en, this message translates to:
-  /// **'Go to Home'**
+  /// **'Go to the start page'**
   String get notFoundHome;
 
   /// Heading of the Appearance section of Settings.
@@ -2103,6 +2085,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The server did not confirm the change. Check the current assignments before trying again.'**
   String get accessUnconfirmed;
+
+  /// Rail label of the Today area.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get areaToday;
+
+  /// Rail label of the Pilot area.
+  ///
+  /// In en, this message translates to:
+  /// **'Pilot'**
+  String get areaPilot;
+
+  /// Rail label of the Market area.
+  ///
+  /// In en, this message translates to:
+  /// **'Market'**
+  String get areaMarket;
+
+  /// Rail label of the Fittings area.
+  ///
+  /// In en, this message translates to:
+  /// **'Fittings'**
+  String get areaFittings;
+
+  /// Rail label of the Fleet area.
+  ///
+  /// In en, this message translates to:
+  /// **'Fleet'**
+  String get areaFleet;
+
+  /// Rail label of the Space area.
+  ///
+  /// In en, this message translates to:
+  /// **'Space'**
+  String get areaSpace;
+
+  /// Rail label of the Industry area.
+  ///
+  /// In en, this message translates to:
+  /// **'Industry'**
+  String get areaIndustry;
+
+  /// Rail label of the Corp area.
+  ///
+  /// In en, this message translates to:
+  /// **'Corp'**
+  String get areaCorp;
+
+  /// Rail label of the Admin area.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin'**
+  String get areaAdmin;
+
+  /// Name of the licences page under Settings, in breadcrumbs and search.
+  ///
+  /// In en, this message translates to:
+  /// **'Licences'**
+  String get pageLicences;
+
+  /// Name of the game-data change report page under Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Game data changes'**
+  String get pageChangeReport;
+
+  /// Name of the access management page under Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Access management'**
+  String get pageAccessManagement;
 }
 
 class _AppLocalizationsDelegate

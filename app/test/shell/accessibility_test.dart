@@ -8,9 +8,11 @@ import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/pump_shell.dart';
+import '../support/state_probe.dart';
 
 const _railIds = ['home', 'personal', 'organisation', 'settings'];
 
+/// Three test areas before Settings, so Tab has a rail to walk.
 /// Which rail item holds primary focus, or null.
 String? _focusedRailId(WidgetTester tester) {
   final focused = FocusManager.instance.primaryFocus;
@@ -44,7 +46,12 @@ void main() {
   testWidgets('rail items take focus in order with the ring and selected '
       'semantics', (tester) async {
     final semantics = tester.ensureSemantics();
-    await pumpShell(tester, size: const Size(1440, 900));
+    await pumpShell(
+      tester,
+      size: const Size(1440, 900),
+      modules: fourAreaModules(),
+      location: '/home',
+    );
 
     // Start from the top bar: the page's own focus scope holds no control,
     // so Tab from it goes nowhere.

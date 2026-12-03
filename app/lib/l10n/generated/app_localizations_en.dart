@@ -13,15 +13,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'Kaname';
 
   @override
-  String get navHome => 'Home';
-
-  @override
-  String get navPersonal => 'Personal';
-
-  @override
-  String get navOrganisation => 'Organisation';
-
-  @override
   String get navSettings => 'Settings';
 
   @override
@@ -61,7 +52,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notFoundBody => 'There is nothing at this address.';
 
   @override
-  String get notFoundHome => 'Go to Home';
+  String get notFoundHome => 'Go to the start page';
 
   @override
   String get settingsAppearance => 'Appearance';
@@ -1124,4 +1115,40 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get accessUnconfirmed =>
       'The server did not confirm the change. Check the current assignments before trying again.';
+
+  @override
+  String get areaToday => 'Today';
+
+  @override
+  String get areaPilot => 'Pilot';
+
+  @override
+  String get areaMarket => 'Market';
+
+  @override
+  String get areaFittings => 'Fittings';
+
+  @override
+  String get areaFleet => 'Fleet';
+
+  @override
+  String get areaSpace => 'Space';
+
+  @override
+  String get areaIndustry => 'Industry';
+
+  @override
+  String get areaCorp => 'Corp';
+
+  @override
+  String get areaAdmin => 'Admin';
+
+  @override
+  String get pageLicences => 'Licences';
+
+  @override
+  String get pageChangeReport => 'Game data changes';
+
+  @override
+  String get pageAccessManagement => 'Access management';
 }

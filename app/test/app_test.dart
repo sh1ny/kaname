@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/settings/ui/settings_screen.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,12 +11,12 @@ void main() {
     addTearDown(binding.platformDispatcher.clearPlatformBrightnessTestValue);
   });
 
-  testWidgets('the app opens on the shell with the Home destination', (
+  testWidgets('the app opens on the first visible area: Settings', (
     tester,
   ) async {
-    await pumpShell(tester);
+    await pumpShell(tester, location: '/');
 
-    expect(find.text('Nothing here yet.'), findsOneWidget);
+    expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
   testWidgets('dark platform brightness renders the Ember dark canvas', (

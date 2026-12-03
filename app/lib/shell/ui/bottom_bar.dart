@@ -2,7 +2,7 @@ import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
-import '../logic/slot_registry.dart';
+import '../logic/area_registry.dart';
 import 'nav_item.dart';
 import 'shell_keys.dart';
 
@@ -16,19 +16,19 @@ import 'shell_keys.dart';
 class ShellBottomBar extends StatelessWidget {
   /// Creates the bottom bar.
   const ShellBottomBar({
-    required this.registry,
-    required this.selectedIndex,
+    required this.destinations,
+    required this.selected,
     required this.onSelected,
     super.key,
   });
 
-  /// The registry the items come from.
-  final SlotRegistry registry;
+  /// The visible areas, in rail order.
+  final List<ShellDestination> destinations;
 
-  /// The selected destination's index, or null when none is selected.
-  final int? selectedIndex;
+  /// The selected area, or null when none is selected.
+  final RegisteredArea? selected;
 
-  /// Called with the destination's index when an item is activated.
+  /// Called with the area's router branch when an item is activated.
   final ValueChanged<int> onSelected;
 
   @override
@@ -49,15 +49,15 @@ class ShellBottomBar extends StatelessWidget {
           child: FocusTraversalGroup(
             child: Row(
               children: [
-                for (final (index, slot) in registry.destinations.indexed)
+                for (final destination in destinations)
                   Expanded(
                     child: ShellNavItem(
-                      key: ShellKeys.bar(slot.id),
-                      icon: slot.icon,
-                      label: slot.label(l10n),
-                      selected: selectedIndex == index,
+                      key: ShellKeys.bar(destination.area.id),
+                      icon: destination.area.icon,
+                      label: destination.area.label(l10n),
+                      selected: identical(selected, destination.area),
                       showLabel: true,
-                      onPressed: () => onSelected(index),
+                      onPressed: () => onSelected(destination.branch),
                     ),
                   ),
               ],

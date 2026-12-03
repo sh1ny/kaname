@@ -11,6 +11,7 @@ import 'package:kaname_client/kaname_client.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/pump_shell.dart';
+import '../support/state_probe.dart';
 import 'fake_server_health.dart';
 
 final _up = HealthReport(
@@ -184,6 +185,7 @@ void main() {
       size: const Size(1440, 900),
       target: _configured,
       health: shownFake,
+      modules: probeModules(),
     );
     shownFake.fail(StateError('connect to 10.0.0.5:8080 refused'));
     await tester.pumpAndSettle();
@@ -200,9 +202,9 @@ void main() {
     }
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byKey(ShellKeys.rail('personal')));
+    await tester.tap(find.byKey(ShellKeys.rail('home')));
     await tester.pumpAndSettle();
-    expect(harness.router.routeInformationProvider.value.uri.path, '/personal');
+    expect(harness.router.routeInformationProvider.value.uri.path, '/home');
   });
 
   test('the default backstop is 10 seconds', () {

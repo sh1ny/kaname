@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'empty_state.dart';
 
-/// The not-found state, shown inside the frame, with a way back to Home.
+/// The not-found state, shown inside the frame, with a way to the start
+/// page (the first visible area's landing page).
 ///
 /// It names no internal detail: not the location, not an error.
 class NotFoundScreen extends StatelessWidget {
@@ -18,7 +19,7 @@ class NotFoundScreen extends StatelessWidget {
       title: l10n.notFoundTitle,
       message: l10n.notFoundBody,
       action: TextButton(
-        onPressed: () => context.go('/home'),
+        onPressed: () => context.go('/'),
         child: Text(l10n.notFoundHome),
       ),
     );

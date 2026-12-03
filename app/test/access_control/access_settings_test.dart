@@ -444,6 +444,49 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Access management opened directly at its address checks access in place',
+    (tester) async {
+      final session = await _login();
+      var summaries = 0;
+      var allowed = true;
+      await http.runWithClient(
+        () async {
+          final container = _container(session, realRouter: true);
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: const KanameApp(initialLocation: accessManagementPath),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(summaries, 1);
+          expect(find.byType(AccessManagementPage), findsOneWidget);
+          expect(find.text('Create group'), findsOneWidget);
+
+          allowed = false;
+          await _tap(tester, 'Refresh access');
+          await tester.pumpAndSettle();
+          expect(summaries, 2);
+          expect(find.byType(AccessManagementPage), findsOneWidget);
+          expect(find.text('Create group'), findsNothing);
+        },
+        () => MockClient(
+          (request) async => switch (_method(request)) {
+            'summary' => () {
+              summaries++;
+              return _json(_reply(allowed ? [_admin] : []).toJson());
+            }(),
+            'groups' => _json(
+              AccessGroupPage(status: AccessStatus.ok, groups: []).toJson(),
+            ),
+            _ => _json({}, 404),
+          },
+        ),
+      );
+    },
+  );
+
   testWidgets('Refresh waits for a submitted group write before rereading', (
     tester,
   ) async {

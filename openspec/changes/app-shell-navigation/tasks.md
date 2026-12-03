@@ -7,14 +7,14 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 | Requirement | Scenario | Test file | Test name | State |
 |---|---|---|---|---|
 | app-shell → Areas show only once a module ships | Only Settings has a module | shell/app_frame_test.dart | only Settings is in the rail, bottom bar and search | red |
-| app-shell → Areas show only once a module ships | An area without a module | shell/area_registry_test.dart | an area with no registered module is never visible | red |
-| app-shell → Areas show only once a module ships | A gated area while capabilities are unconfirmed | shell/area_visibility_test.dart | a gated area is hidden and its address shows not-found in place while unconfirmed | red |
-| app-shell → Areas show only once a module ships | A gated area with its capability | shell/area_visibility_test.dart | a gated area appears when confirmed and shows not-found in place when lost | red |
-| app-shell → Areas show only once a module ships | A module declares its own area | shell/area_registry_test.dart | a declared area sorts after the built-ins and before the foot in registration order | red |
-| app-shell → Areas show only once a module ships | Two modules claim one address | shell/area_registry_test.dart | clashing ids, paths, reserved paths and area ids fail at startup naming the duplicate | red |
-| app-shell → Areas show only once a module ships | An area with no page | shell/area_registry_test.dart | an area whose modules bring no page fails at startup naming the area | red |
-| app-shell → Areas show only once a module ships | A module with commands only | shell/area_registry_test.dart | a page-less module is accepted in an area another module gives a page, in either order | red |
-| app-shell → Areas show only once a module ships | A module registers into an area nobody declared | shell/area_registry_test.dart | registering into an undeclared area fails at startup naming it | red |
+| app-shell → Areas show only once a module ships | An area without a module | shell/area_registry_test.dart | an area with no registered module is never visible | green |
+| app-shell → Areas show only once a module ships | A gated area while capabilities are unconfirmed | shell/area_visibility_test.dart | a gated area is hidden and its address shows not-found in place while unconfirmed | green |
+| app-shell → Areas show only once a module ships | A gated area with its capability | shell/area_visibility_test.dart | a gated area appears when confirmed and shows not-found in place when lost | green |
+| app-shell → Areas show only once a module ships | A module declares its own area | shell/area_registry_test.dart | a declared area sorts after the built-ins and before the foot in registration order | green |
+| app-shell → Areas show only once a module ships | Two modules claim one address | shell/area_registry_test.dart | clashing ids, paths, reserved paths and area ids fail at startup naming the duplicate | green |
+| app-shell → Areas show only once a module ships | An area with no page | shell/area_registry_test.dart | an area whose modules bring no page fails at startup naming the area | green |
+| app-shell → Areas show only once a module ships | A module with commands only | shell/area_registry_test.dart | a page-less module is accepted in an area another module gives a page, in either order | green |
+| app-shell → Areas show only once a module ships | A module registers into an area nobody declared | shell/area_registry_test.dart | registering into an undeclared area fails at startup naming it | green |
 | app-shell → The rail is labelled | Labels under the icons | shell/app_frame_test.dart | the 68px rail shows a label under each icon | red |
 | app-shell → The rail is labelled | A long label in a large text setting | shell/app_frame_test.dart | a long rail label ends in an ellipsis at large text scale | red |
 | app-shell → The top bar names where the person is | A page under Settings | shell/top_bar_test.dart | breadcrumbs name Settings and the page | red |
@@ -47,9 +47,9 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 | app-shell → Wide windows show the full desktop frame | Window narrowed across the breakpoint | shell/app_frame_test.dart | narrowing to 1000 turns the open inspector into a sheet and keeps main state | green |
 | app-shell → Narrow windows use bottom navigation | Phone width | shell/app_frame_test.dart | phone width shows the bottom bar with areas and the drawer toggle | red |
 | app-shell → Narrow windows use bottom navigation | Drawer closes on navigation | shell/app_frame_test.dart | picking a bottom-bar destination closes the drawer | green |
-| app-shell → Every destination has a route | Deep link on the web | shell/router_test.dart | a deep link opens its page, and a hidden area's path stays in the address | red |
-| app-shell → Every destination has a route | The root address | shell/router_test.dart | the root location redirects to the first visible area | red |
-| app-shell → Every destination has a route | Unknown path | shell/router_test.dart | an unknown path shows not-found in place | red |
+| app-shell → Every destination has a route | Deep link on the web | shell/router_test.dart | a deep link opens its page, and a hidden area's path stays in the address | green |
+| app-shell → Every destination has a route | The root address | shell/router_test.dart | the root location redirects to the first visible area | green |
+| app-shell → Every destination has a route | Unknown path | shell/router_test.dart | an unknown path shows not-found in place | green |
 | app-shell → Shell text is localised | English device | shell/localisation_test.dart | en-GB shows English labels | red |
 | app-shell → Shell text is localised | Unsupported locale | shell/localisation_test.dart | ja-JP falls back to English without errors | green |
 | app-shell → Shell controls are reachable | Tab through the rail | shell/accessibility_test.dart | rail items take focus in order with the ring and selected state | green |
@@ -82,12 +82,12 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 
 ## 1. Areas, modules and the router
 
-- [ ] 1.1 Verify A2: write the router test that a location's `#fragment` survives a redirect and a branch switch in `GoRouterState.uri`; run it and record the outcome in the task's commit message. A failure is design drift for D10.
-- [ ] 1.2 Write failing tests in `area_registry_test.dart` (rows: an area without a module, declared area order, clashes, an area with no page, a module with commands only, an undeclared area) and replace `slot_registry_test.dart`; confirm they fail because `ShellModule`/`AreaRegistry` do not exist.
-- [ ] 1.3 Implement `ShellModule`, `ShellPage`, `ShellCommand` and `AreaRegistry` in `app/lib/shell/logic/area_registry.dart` (D1, D9), replacing `slot_registry.dart`; the registry tests pass. Write C2 on `AreaRegistry`, C8 on `ShellModule` and C13 on `ShellPage` as doc comments.
-- [ ] 1.4 Write failing `area_visibility_test.dart` rows (gated unconfirmed, confirmed then lost, today's real binding per C4) and `router_test.dart` rows (deep link, root address, unknown path); update `access_management_page_test.dart` for a directly opened `/settings/access`.
-- [ ] 1.5 Implement `visibleAreasProvider` (D3, fail closed) and one router branch per registered area with not-found in place (D13); remove the Home, Personal and Organisation placeholders under `app/lib/modules/`. The tests from 1.4 pass; write C3 on `buildRouter` and C4 on `visibleAreasProvider`. Check C1's text is in the app-shell spec requirement "Areas show only once a module ships".
-- [ ] 1.6 Rewrite the module-registration steps in `docs/guides/riverpod.md` for `ShellModule` and area branches; verify no reference to `slot_registry.dart` remains (`grep -rn slot_registry app docs`).
+- [x] 1.1 Verify A2: write the router test that a location's `#fragment` survives a redirect and a branch switch in `GoRouterState.uri`; run it and record the outcome in the task's commit message. A failure is design drift for D10.
+- [x] 1.2 Write failing tests in `area_registry_test.dart` (rows: an area without a module, declared area order, clashes, an area with no page, a module with commands only, an undeclared area) and replace `slot_registry_test.dart`; confirm they fail because `ShellModule`/`AreaRegistry` do not exist.
+- [x] 1.3 Implement `ShellModule`, `ShellPage`, `ShellCommand` and `AreaRegistry` in `app/lib/shell/logic/area_registry.dart` (D1, D9), replacing `slot_registry.dart`; the registry tests pass. Write C2 on `AreaRegistry`, C8 on `ShellModule` and C13 on `ShellPage` as doc comments.
+- [x] 1.4 Write failing `area_visibility_test.dart` rows (gated unconfirmed, confirmed then lost, today's real binding per C4) and `router_test.dart` rows (deep link, root address, unknown path); update `access_management_page_test.dart` for a directly opened `/settings/access`.
+- [x] 1.5 Implement `visibleAreasProvider` (D3, fail closed) and one router branch per registered area with not-found in place (D13); remove the Home, Personal and Organisation placeholders under `app/lib/modules/`. The tests from 1.4 pass; write C3 on `buildRouter` and C4 on `visibleAreasProvider`. Check C1's text is in the app-shell spec requirement "Areas show only once a module ships".
+- [x] 1.6 Rewrite the module-registration steps in `docs/guides/riverpod.md` for `ShellModule` and area branches; verify no reference to `slot_registry.dart` remains (`grep -rn slot_registry app docs`).
 
 ## 2. Rail and bottom bar
 
