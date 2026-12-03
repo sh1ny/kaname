@@ -251,6 +251,26 @@ void main() {
     expect(_focus(), 'settings section server');
   });
 
+  testWidgets('the server problem chosen with the phone search open over '
+      '/settings#server leaves focus on the section heading', (tester) async {
+    final harness = await _pump(
+      tester,
+      location: serverSectionLocation,
+      size: _phone,
+      history: FakeBrowserHistory(tester),
+    );
+    await tester.tap(find.byKey(QuickSearchKeys.openButton));
+    await tester.pumpAndSettle();
+    expect(find.byKey(QuickSearchKeys.closeButton), findsOne);
+
+    await _chooseServerProblem(tester);
+
+    expect(find.byKey(QuickSearchKeys.closeButton), findsNothing);
+    expect(_location(harness), serverSectionLocation);
+    expect(_inView(tester, 'Server'), isTrue);
+    expect(_focus(), 'settings section server');
+  });
+
   testWidgets('Back and Forward between sections show each section again', (
     tester,
   ) async {

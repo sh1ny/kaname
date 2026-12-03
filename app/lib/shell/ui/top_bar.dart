@@ -297,7 +297,8 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
       _afterFrame(() {
         if (_browserReports == reports) _dropMarker();
       });
-      if (_searchOpen) _endSearch();
+      // The app navigated: focus is the navigation's to place.
+      if (_searchOpen) _endSearch(focusButton: false);
       return;
     }
     if (marked) _openPath = _location.path;
@@ -306,7 +307,10 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
       case (true, false):
         setState(() => _searchOpen = true);
       case (false, true):
-        _endSearch();
+        // Back closes the search with nothing chosen, so focus returns to
+        // its button; an app navigation (a problem, a link) places focus
+        // itself, such as on a section's heading.
+        _endSearch(focusButton: fromBrowser);
       case _:
         break;
     }
@@ -481,10 +485,12 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     Router.neglect(context, () => router.go(withoutSearchMarker(_location)));
   }
 
-  void _endSearch() {
+  /// Ends the search; with [focusButton], focus returns to the search
+  /// button after the frame.
+  void _endSearch({bool focusButton = true}) {
     ref.read(quickSearchProvider.notifier).clear();
     setState(() => _searchOpen = false);
-    _afterFrame(_searchButtonFocus.requestFocus);
+    if (focusButton) _afterFrame(_searchButtonFocus.requestFocus);
   }
 
   /// Ctrl K: focuses the inline field, or opens the full-width search, or
