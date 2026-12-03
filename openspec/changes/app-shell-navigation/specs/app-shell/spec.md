@@ -11,7 +11,7 @@ The shell SHALL build its areas from built-in areas (Today, Pilot, Market, Fitti
 
 #### Scenario: An area without a module
 - **WHEN** the shell is built with every built-in area and a module registered into Settings only
-- **THEN** no other area appears in the rail, the bottom bar, the breadcrumbs or the search's pages, and opening a built-in area's address shows the not-found state
+- **THEN** no other area appears in the rail, the bottom bar, the breadcrumbs or the search's pages, and opening a built-in area's address shows the not-found state; the test that checks this stays in the suite
 
 #### Scenario: A gated area while capabilities are unconfirmed
 - **WHEN** an area needs a capability, a module is registered into it, and the person's capabilities are not confirmed (signed out, still loading or unavailable)
@@ -26,7 +26,7 @@ The shell SHALL build its areas from built-in areas (Today, Pilot, Market, Fitti
 - **THEN** the rail lists Market, then Logistics, then Settings at the foot, each with its own label and icon
 
 #### Scenario: Two modules claim one address
-- **WHEN** two registered modules share an id, two pages share an id or a route path, a module page claims a shell-owned address (`/`, `/not-found` or a path under it), two commands share an id, or a module declares an area whose id is a built-in area's or another declared area's
+- **WHEN** two registered modules share an id, two pages share an id or a route path, a page path is not in canonical form (a leading `/`, no trailing `/`, no empty segment, no query or fragment), a module page claims a shell-owned address (`/`, `/not-found` or a path under it), two commands share an id, or a module declares an area whose id is a built-in area's or another declared area's
 - **THEN** the app fails at startup with an error that names the duplicate, before any screen is shown
 
 #### Scenario: An area with no page
