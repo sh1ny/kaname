@@ -5,6 +5,7 @@ import 'package:kaname_app/server/logic/server_problems.dart';
 import 'package:kaname_app/server/logic/server_status.dart';
 import 'package:kaname_app/settings/settings_sections.dart';
 import 'package:kaname_app/shell/logic/problems.dart';
+import 'package:kaname_app/static_data/data/bundle_store.dart';
 import 'package:kaname_app/static_data/logic/static_data_state.dart'
     hide Connected;
 import 'package:kaname_client/kaname_client.dart';
@@ -223,8 +224,13 @@ void main() {
       expect(_ids(container), ['game-data.refused']);
 
       // The retry starts: still no usable game data, still refused last.
-      manualStaticData(container)
-          .set(NoBundle(const Downloading(), lastDownload: refused));
+      manualStaticData(container).set(
+        NoBundle(
+          const Downloading(),
+          announced: _build(100),
+          lastDownload: refused,
+        ),
+      );
       expect(_ids(container), ['game-data.refused']);
 
       // The retry fails on the network: the refusal is no longer the cause.
@@ -237,6 +243,34 @@ void main() {
             2,
             DownloadFailure.network,
           ),
+        ),
+      );
+      expect(_ids(container), isEmpty);
+    });
+
+    test('a newly announced bundle that starts downloading clears an older '
+        'bundle\'s refusal', () {
+      final refused = DownloadFailed(
+        100,
+        DateTime.utc(2026, 12),
+        1,
+        DownloadFailure.refused,
+      );
+      final container = _container(
+        staticData: NoBundle(
+          const BundleRefusedReason(),
+          announced: _build(100),
+          lastDownload: refused,
+        ),
+      );
+      container.listen(shellProblemsProvider, (_, _) {});
+      expect(_ids(container), ['game-data.refused']);
+
+      manualStaticData(container).set(
+        NoBundle(
+          const Downloading(),
+          announced: _build(101),
+          lastDownload: refused,
         ),
       );
       expect(_ids(container), isEmpty);
@@ -255,3 +289,6 @@ void main() {
     expect(_ids(container), ['server.degraded', 'game-data.app-update']);
   });
 }
+
+BundleIdentity _build(int build) =>
+    BundleIdentity(build: build, sha256: '0' * 64);

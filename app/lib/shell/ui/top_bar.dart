@@ -532,9 +532,13 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     }
     if (!_searchOpen) return;
     // Already there: the search closes and nothing is added to history.
+    // Focus goes where a page choice sends it, after the search button's
+    // focus that closing schedules: the section's heading, or the page.
     if (withoutSearchMarker(_location) == location) {
       _closeSearch();
-      _requestSection(location);
+      if (!_requestSection(location)) {
+        _afterFrame(() => widget.onPageOpened?.call());
+      }
       return;
     }
     switch (_wait) {

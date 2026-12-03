@@ -253,6 +253,28 @@ void main() {
     expect(browser.searchOpen, isFalse);
   });
 
+  testWidgets('choosing the page already shown closes the search, adds no '
+      'entry and moves focus to the page', (tester) async {
+    final browser = _Browser(tester);
+    await browser.pump();
+    browser.harness.router.go(licencesPath);
+    await tester.pumpAndSettle();
+    await browser.openAndType('licen');
+    await tester.tap(find.byKey(_licences));
+    await tester.pumpAndSettle();
+
+    expect(browser.searchOpen, isFalse);
+    expect(browser.location, licencesPath);
+    expect(browser.history.current, licencesPath);
+    expect(browser.history.entries, [
+      settingsPath,
+      licencesPath,
+      '$licencesPath?search',
+    ]);
+    expect(browser.focusOnPage, isTrue);
+    expect(browser.searchButtonFocused, isFalse);
+  });
+
   testWidgets('Sign in over the account section closes the search and adds '
       'no entry', (tester) async {
     final browser = _Browser(tester);
