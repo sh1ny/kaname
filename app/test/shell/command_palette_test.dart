@@ -136,6 +136,40 @@ void main() {
     );
   });
 
+  testWidgets('the arrows and Enter open a highlighted page', (tester) async {
+    final harness = await _pump(tester);
+    await _type(tester, 'licen');
+    expect(_inPanel(find.byKey(QuickSearchKeys.page('licences'))), findsOne);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(_uri(harness).path, licencesPath);
+    expect(find.byKey(QuickSearchKeys.panel), findsNothing);
+  });
+
+  testWidgets('the arrows and Enter run a highlighted command', (tester) async {
+    final store = FakeThemePreferenceStore();
+    final harness = await _pump(tester, store: store);
+    final before = _uri(harness);
+    await _type(tester, 'dark');
+    expect(
+      _inPanel(find.byKey(QuickSearchKeys.command('theme.dark'))),
+      findsOne,
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(store.saved, [ThemeChoice.dark]);
+    expect(find.byKey(QuickSearchKeys.panel), findsNothing);
+    expect(_uri(harness), before);
+  });
+
   testWidgets('access management is not listed for unconfirmed or no-groups '
       'access', (tester) async {
     await _pump(tester);

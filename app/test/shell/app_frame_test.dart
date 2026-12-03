@@ -299,6 +299,35 @@ void main() {
     expect(find.byType(SettingsScreen), findsOne);
   });
 
+  testWidgets('a scrolled rail keeps every item built, so Tab enters it at '
+      'its first area', (tester) async {
+    await pumpShell(
+      tester,
+      size: const Size(1440, 480),
+      location: '/area1',
+      modules: [
+        for (var i = 1; i <= 30; i++) testAreaModule('area$i', 'Area $i'),
+        settingsModule,
+      ],
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(ShellKeys.rail('settings')),
+      200,
+      scrollable: find.descendant(
+        of: find.byType(ShellRail),
+        matching: find.byType(Scrollable),
+      ),
+    );
+
+    for (var i = 1; i <= 30; i++) {
+      expect(
+        find.byKey(ShellKeys.rail('area$i'), skipOffstage: false),
+        findsOne,
+        reason: 'area$i',
+      );
+    }
+  });
+
   testWidgets('the 68px rail shows a label under each icon', (tester) async {
     await pumpShell(tester, size: const Size(1440, 900));
 

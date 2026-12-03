@@ -68,11 +68,18 @@ class ShellRail extends StatelessWidget {
                 // The page's scroll view keeps the primary controller.
                 primary: false,
                 slivers: [
-                  SliverList.list(
-                    children: [
-                      for (final destination in destinations)
-                        if (!destination.area.foot) item(destination),
-                    ],
+                  // Built all at once, not lazily: a row scrolled far out
+                  // of view stays in the focus order, so Tab enters the
+                  // rail at its first area.
+                  SliverToBoxAdapter(
+                    child: Column(
+                      // As wide as the rail, as a list's rows are.
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final destination in destinations)
+                          if (!destination.area.foot) item(destination),
+                      ],
+                    ),
                   ),
                   SliverFillRemaining(
                     hasScrollBody: false,

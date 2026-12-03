@@ -1,5 +1,7 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
+import 'package:kaname_app/static_data/ui/quick_search_keys.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/pump_shell.dart';
@@ -52,6 +54,35 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(ShellKeys.chipSignOut), findsOne);
       _expectNoIds(tester, 'chip menu');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(ShellKeys.chipSignOut), findsNothing);
+
+      // The search's rows: a page, and Sign out, whose hidden target is
+      // the session.
+      if (find.byKey(QuickSearchKeys.openButton).evaluate().isNotEmpty) {
+        await tester.tap(find.byKey(QuickSearchKeys.openButton));
+        await tester.pumpAndSettle();
+      }
+      for (final (query, row) in [
+        ('settings', QuickSearchKeys.page('settings')),
+        ('sign', QuickSearchKeys.command('account.sign-out')),
+      ]) {
+        await tester.tap(find.byKey(QuickSearchKeys.field));
+        await tester.pump();
+        await tester.enterText(find.byKey(QuickSearchKeys.field), query);
+        await tester.pump(const Duration(milliseconds: 150));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byKey(QuickSearchKeys.panel),
+            matching: find.byKey(row),
+          ),
+          findsOne,
+          reason: query,
+        );
+        _expectNoIds(tester, 'search "$query"');
+      }
     });
   }
 }
