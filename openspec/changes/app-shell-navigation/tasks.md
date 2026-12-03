@@ -50,7 +50,7 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 | app-shell → Every destination has a route | Deep link on the web | shell/router_test.dart | a deep link opens its page, and a hidden area's path stays in the address | green |
 | app-shell → Every destination has a route | The root address | shell/router_test.dart | the root location redirects to the first visible area | green |
 | app-shell → Every destination has a route | Unknown path | shell/router_test.dart | an unknown path shows not-found in place | green |
-| app-shell → Shell text is localised | English device | shell/localisation_test.dart | en-GB shows English labels | red |
+| app-shell → Shell text is localised | English device | shell/localisation_test.dart | en-GB shows English labels | green |
 | app-shell → Shell text is localised | Unsupported locale | shell/localisation_test.dart | ja-JP falls back to English without errors | green |
 | app-shell → Shell controls are reachable | Tab through the rail | shell/accessibility_test.dart | rail items take focus in order with the ring and selected state | green |
 | app-shell → Shell controls are reachable | The chip's menu by keyboard | shell/character_chip_test.dart | the chip menu opens, moves and closes by keyboard | green |
@@ -130,8 +130,8 @@ Every scenario maps to an automated test or, for D15, to the agent's recorded br
 
 ## 8. Integration
 
-- [ ] 8.1 Update `localisation_test.dart` and `accessibility_test.dart` for the new strings and controls; all localisation and accessibility rows pass, including the green ones.
-- [ ] 8.2 Run `mise run check` and `mise run spec:validate`; both pass.
+- [x] 8.1 Update `localisation_test.dart` and `accessibility_test.dart` for the new strings and controls; all localisation and accessibility rows pass, including the green ones.
+- [x] 8.2 Run `mise run check` and `mise run spec:validate`; both pass.
 
 ## Workflow follow-up
 
