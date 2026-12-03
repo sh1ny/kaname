@@ -199,7 +199,7 @@ When the window is at most 760 logical pixels wide, the shell SHALL replace the 
 - **THEN** the drawer closes and the chosen destination is shown
 
 ### Requirement: Every destination has a route and deep links work
-Each visible area and each of its pages SHALL have its own URL path. On the web, the browser address SHALL show the current page's path, opening a valid path directly SHALL show that page, and the browser's back button SHALL return to the previous page. `/` SHALL open the first visible area. An unknown path, or the path of an area that is not visible, SHALL show a not-found state inside the shell with a way to the first visible area; the path of an area that is not visible SHALL stay in the address.
+Each visible area and each of its pages SHALL have its own URL path. On the web, the browser address SHALL show the current page's path, opening a valid path directly SHALL show that page, and browser Back SHALL return to the previous page. `/` SHALL open the first visible area. An unknown path, or the path of an area that is not visible, SHALL show a not-found state inside the shell with a way to the first visible area; the path of an area that is not visible SHALL stay in the address.
 
 #### Scenario: Deep link on the web
 - **WHEN** the web app is opened directly at the Settings path

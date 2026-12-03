@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: The top bar offers quick search
-On windows wider than 760 logical pixels the top bar SHALL hold an inline search field with a result list below it. On windows 760 logical pixels wide or narrower it SHALL hold a search button that opens a full-width search with its results, closed by Escape or back. The field SHALL also list pages and commands above game-data results. Game-data results SHALL list each match's name and kind, with a type's group or a system's region, and the field and its results SHALL be reachable by keyboard and screen reader, with localised text.
+In windows wider than 760 logical pixels the top bar SHALL hold an inline search field with results below it. At 760 logical pixels or narrower it SHALL hold a search button opening a full-width search with results, closed by Escape or back. Pages and commands SHALL be listed above game-data results. Game-data results SHALL list each match's name and kind, with a type's group or a system's region, and the field and results SHALL be reachable by keyboard and screen reader, with localised text.
 
 #### Scenario: App update needed while holding a bundle
 - **WHEN** the app holds build N's bundle and the stream announces a bundle format the app cannot read
