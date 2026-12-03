@@ -45,7 +45,8 @@ import 'shell_keys.dart';
 /// the search closes the usual way; a page, or Sign in, opens with `go` on
 /// a wide window, and in the full-width search replaces the search's
 /// history entry, so Back from the page returns to where the search was
-/// opened. [onPageOpened] then moves focus to the page.
+/// opened. [onPageOpened] then moves focus to the page; a Settings section
+/// focuses its own heading instead (design D10).
 ///
 /// C6: a page choice made in the full-width search before the browser has
 /// recorded the search's entry is held on that wait as its only pending
@@ -54,7 +55,10 @@ import 'shell_keys.dart';
 /// exactly that one and the choice still applies (the page still listed,
 /// Sign in only while signed out). Escape, Back, a resize out of the narrow
 /// layout, any browser report, or a later choice drops it; none commits
-/// once the search is closing.
+/// once the search is closing. One exception: choosing the location already
+/// under the search (Sign in over the account section) closes the search
+/// at once, adds or replaces no entry, and asks Settings to show that
+/// section again, which focuses its heading.
 class ShellTopBar extends ConsumerStatefulWidget {
   /// Creates the top bar.
   const ShellTopBar({
@@ -62,6 +66,7 @@ class ShellTopBar extends ConsumerStatefulWidget {
     required this.onInspectorToggle,
     required this.inspectorToggleFocus,
     required this.crumbs,
+    required this.title,
     this.inlineSearch = false,
     this.onDrawerToggle,
     this.drawerOpen = false,
@@ -82,6 +87,10 @@ class ShellTopBar extends ConsumerStatefulWidget {
 
   /// Where the person is: the breadcrumbs, the current page last.
   final List<Crumb> crumbs;
+
+  /// The current page's name, shown in place of [crumbs] on a narrow
+  /// window.
+  final String title;
 
   /// Whether quick search is an inline field (above 760px) rather than a
   /// button that opens a full-width search; it also chooses breadcrumbs over
@@ -486,7 +495,17 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     switch (item) {
       case PaletteCommand(action: RunNow(:final run)):
         // Against the target it was listed for; history is not touched.
-        run();
+        // Taken before the await: the notice outlives the search.
+        final messenger = ScaffoldMessenger.of(context);
+        final l10n = AppLocalizations.of(context);
+        unawaited(
+          run().then((notice) {
+            if (notice == null) return;
+            messenger
+              ..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(content: Text(notice(l10n))));
+          }),
+        );
         if (!widget.inlineSearch) _closeSearch();
       case PaletteCommand(action: OpenLocation(:final location)):
         _open(location, item.identity);
@@ -498,9 +517,9 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
   /// Opens [location], chosen as the row with [identity].
   void _open(String location, PaletteIdentity identity) {
     if (widget.inlineSearch) {
-      _requestSection(location);
+      final section = _requestSection(location);
       GoRouter.of(context).go(location);
-      _afterFrame(() => widget.onPageOpened?.call());
+      if (!section) _afterFrame(() => widget.onPageOpened?.call());
       return;
     }
     if (!_searchOpen) return;
@@ -535,13 +554,15 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     ref.read(quickSearchProvider.notifier).clear();
     setState(() => _searchOpen = false);
     final router = GoRouter.of(context);
-    _requestSection(location);
+    final section = _requestSection(location);
     Router.neglect(context, () => router.go(location));
-    _afterFrame(() => widget.onPageOpened?.call());
+    if (!section) _afterFrame(() => widget.onPageOpened?.call());
   }
 
-  /// A Settings section shows itself again even when it is shown now.
-  void _requestSection(String location) =>
+  /// A Settings section shows itself again even when it is shown now, and
+  /// its heading takes focus: true when [location] names one, and then the
+  /// page's focus is left to it.
+  bool _requestSection(String location) =>
       ref.read(settingsSectionRequestProvider.notifier).requestFor(location);
 
   @override
@@ -650,7 +671,7 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
             : Padding(
                 padding: const EdgeInsets.symmetric(horizontal: EmberSpace.sm),
                 child: Text(
-                  widget.crumbs.last.label,
+                  widget.title,
                   key: ShellKeys.pageTitle,
                   maxLines: 1,
                   softWrap: false,

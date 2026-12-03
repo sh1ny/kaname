@@ -23,14 +23,18 @@ final class SectionRequests extends Notifier<SectionRequest?> {
   /// Asks Settings to show [section], even if it is the one shown now.
   void request(SettingsSectionId section) => state = SectionRequest(section);
 
-  /// Asks Settings to show the section [location] names, if it names one.
+  /// Asks Settings to show the section [location] names, if it names one,
+  /// and says whether it did.
   ///
   /// A control that opens a location calls this with it, so leading to the
-  /// section shown now scrolls to it and focuses its heading again.
-  void requestFor(String location) {
+  /// section shown now scrolls to it and focuses its heading again. When it
+  /// returns true the heading takes focus, so the caller leaves focus alone.
+  bool requestFor(String location) {
     if (SettingsSectionId.of(Uri.parse(location)) case final section?) {
       request(section);
+      return true;
     }
+    return false;
   }
 }
 

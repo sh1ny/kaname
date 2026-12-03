@@ -218,6 +218,23 @@ void main() {
     expect(find.byKey(QuickSearchKeys.field), findsNothing);
   });
 
+  testWidgets('a theme command whose save fails says the choice was not '
+      'saved', (tester) async {
+    final store = FakeThemePreferenceStore(failSaves: true);
+    await _pump(tester, store: store);
+    await _type(tester, 'dark');
+
+    await tester.tap(find.byKey(QuickSearchKeys.command('theme.dark')));
+    await tester.pumpAndSettle();
+
+    expect(store.saved, isEmpty);
+    expect(
+      Theme.of(tester.element(find.byType(SettingsScreen))).brightness,
+      Brightness.dark,
+    );
+    expect(find.text('Your theme choice was not saved.'), findsOne);
+  });
+
   testWidgets('signed out lists Sign in, which opens the account section', (
     tester,
   ) async {
@@ -251,6 +268,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(harness.container.read(testAccountProvider).signOuts, 1);
+  });
+
+  testWidgets('Enter on a highlighted Sign in does nothing once someone has '
+      'signed in, even before the list is rebuilt', (tester) async {
+    final session = await testSession();
+    final harness = await _pump(tester);
+    await _type(tester, 'sign');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+
+    // Signed in, and Enter before any frame rebuilds the list.
+    harness.container.read(testAccountProvider.notifier).use(session);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(_uri(harness).fragment, isEmpty);
+    expect(_uri(harness).path, settingsPath);
+    expect(harness.container.read(testAccountProvider).signOuts, 0);
   });
 
   testWidgets('Check the server again is hidden with no or an invalid '

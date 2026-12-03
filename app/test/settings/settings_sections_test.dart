@@ -131,6 +131,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final target in ['/settings#nothing', settingsPath]) {
+    testWidgets('leaving a section for $target returns Settings to its top', (
+      tester,
+    ) async {
+      final harness = await _pump(tester, location: accountSectionLocation);
+      expect(_offset(tester), greaterThan(0));
+
+      harness.router.go(target);
+      await tester.pumpAndSettle();
+
+      expect(_location(harness), target);
+      expect(_offset(tester), 0);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('Back from /settings#server returns to the licences page', (
     tester,
   ) async {
@@ -181,6 +197,43 @@ void main() {
       'section with its heading focused', (tester) async {
     final harness = await _pump(tester, location: licencesPath);
     await tester.tap(find.byKey(ShellKeys.chip));
+    await tester.pumpAndSettle();
+
+    expect(_location(harness), accountSectionLocation);
+    expect(_focus(), 'settings section account');
+  });
+
+  testWidgets('Sign in from the inline search over the account section '
+      'focuses its heading again', (tester) async {
+    final harness = await _pump(
+      tester,
+      location: accountSectionLocation,
+      size: const Size(1280, 800),
+    );
+    await _resetToTop(tester);
+    await tester.tap(find.byKey(QuickSearchKeys.field));
+    await tester.pump();
+    await tester.enterText(find.byKey(QuickSearchKeys.field), 'sign');
+    await tester.pump();
+    await tester.tap(find.byKey(QuickSearchKeys.command('account.sign-in')));
+    await tester.pumpAndSettle();
+
+    expect(_location(harness), accountSectionLocation);
+    expect(_focus(), 'settings section account');
+  });
+
+  testWidgets('Sign in from the inline search on another page focuses the '
+      'account heading', (tester) async {
+    final harness = await _pump(
+      tester,
+      location: licencesPath,
+      size: const Size(1280, 800),
+    );
+    await tester.tap(find.byKey(QuickSearchKeys.field));
+    await tester.pump();
+    await tester.enterText(find.byKey(QuickSearchKeys.field), 'sign');
+    await tester.pump();
+    await tester.tap(find.byKey(QuickSearchKeys.command('account.sign-in')));
     await tester.pumpAndSettle();
 
     expect(_location(harness), accountSectionLocation);

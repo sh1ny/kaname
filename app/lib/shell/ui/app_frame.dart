@@ -158,11 +158,18 @@ class _AppFrameState extends ConsumerState<AppFrame> {
         ShellDestination(area: area, branch: areas.indexOf(area)),
     ];
     void closeInspector() => ref.read(inspectorProvider.notifier).close();
+    final path = GoRouterState.of(context).uri.path;
     final crumbs = crumbsFor(
       l10n: l10n,
       registry: widget.registry,
       area: selected,
-      path: GoRouterState.of(context).uri.path,
+      path: path,
+    );
+    final title = pageTitleFor(
+      l10n: l10n,
+      registry: widget.registry,
+      area: selected,
+      path: path,
     );
 
     final apple = switch (defaultTargetPlatform) {
@@ -182,6 +189,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
         selected: selected,
         destinations: destinations,
         crumbs: crumbs,
+        title: title,
         closeInspector: closeInspector,
       ),
     );
@@ -195,6 +203,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     required RegisteredArea? selected,
     required List<ShellDestination> destinations,
     required List<Crumb> crumbs,
+    required String title,
     required VoidCallback closeInspector,
   }) {
     return Scaffold(
@@ -218,6 +227,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
               children: [
                 ShellTopBar(
                   crumbs: crumbs,
+                  title: title,
                   searchRequests: _searchRequests,
                   onPageOpened: _mainFocus.requestFocus,
                   inlineSearch: !narrow,

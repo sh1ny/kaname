@@ -13,12 +13,18 @@ import 'static_data_state.dart';
 ///
 /// "App update needed" holds while the app has no bundle for that reason or
 /// keeps an older bundle with that notice. "Refused" holds only while the
-/// app has no usable game data because a download was refused; a refused
-/// replacement while the older bundle stays in use is not a problem, since
-/// search still works and the sync retries it.
+/// app has no usable game data because a download was refused, through the
+/// retry of that download too, until a bundle is in use or the last
+/// download ends another way; a refused replacement while the older bundle
+/// stays in use is not a problem, since search still works and the sync
+/// retries it.
 final staticDataProblemsProvider = Provider<List<ShellProblem>>(
   (ref) => switch (ref.watch(staticDataProvider)) {
-    NoBundle(reason: BundleRefusedReason()) => const [_refused],
+    NoBundle(reason: BundleRefusedReason()) ||
+    NoBundle(
+      reason: Downloading(),
+      lastDownload: DownloadFailed(reason: DownloadFailure.refused),
+    ) => const [_refused],
     NoBundle(reason: AppUpdateNeededReason()) ||
     BundleReady(notice: AppUpdateNeeded()) => const [_update],
     NoBundle() || BundleReady() => const [],

@@ -35,6 +35,21 @@ List<Crumb> crumbsFor({
   ];
 }
 
+/// The current page's name for the phone's top bar (spec "The top bar names
+/// where the person is"): the page at [path] by its own label, an area's
+/// first page included, so a first page named apart from its area shows its
+/// own name. With no visible [area], the not-found page's name; at an
+/// address no page of the area holds, the area's name.
+String pageTitleFor({
+  required AppLocalizations l10n,
+  required AreaRegistry registry,
+  required RegisteredArea? area,
+  required String path,
+}) {
+  if (area == null) return l10n.notFoundTitle;
+  return registry.pageAt(path)?.label(l10n) ?? area.label(l10n);
+}
+
 /// The top bar's breadcrumbs: each step but the last leads to its page; the
 /// last is the current page and is not a control.
 class ShellBreadcrumbs extends StatelessWidget {

@@ -161,4 +161,24 @@ void main() {
     expect(_selected(tester, ShellKeys.barMore), isTrue);
     expect(_selected(tester, ShellKeys.bar('area1')), isFalse);
   });
+  testWidgets('widening the window with More open closes the sheet without '
+      'an error', (tester) async {
+    await pumpShell(
+      tester,
+      size: _phone,
+      location: '/area1',
+      modules: _areas(6),
+    );
+    await tester.tap(find.byKey(ShellKeys.barMore));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ShellKeys.moreSheet), findsOneWidget);
+
+    setWindowSize(tester, const Size(1280, 800));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ShellBottomBar), findsNothing);
+    expect(find.byKey(ShellKeys.moreSheet), findsNothing);
+    expect(find.text('Area 1 page'), findsOneWidget);
+  });
 }

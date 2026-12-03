@@ -29,7 +29,9 @@ const double _narrowWidth = 600;
 /// that section into view and moves focus to its heading: when Settings opens
 /// on it, when the fragment changes, and on each [SectionRequest], so a
 /// control that leads to the section shown now shows it again. An unknown or
-/// missing fragment leaves Settings where it is, at its top when it opens.
+/// missing fragment opens Settings at its top, and a change to one from a
+/// section's fragment returns it there; a rebuild with the same fragment
+/// leaves the scroll where the person put it.
 class SettingsScreen extends ConsumerStatefulWidget {
   /// Creates the screen.
   const SettingsScreen({super.key});
@@ -41,6 +43,8 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _headings = <SettingsSectionId, SectionHeadingState>{};
 
+  final _scroll = ScrollController();
+
   /// The fragment last answered, so a rebuild does not scroll again.
   String? _fragment;
 
@@ -49,10 +53,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     super.didChangeDependencies();
     final location = GoRouterState.of(context).uri;
     if (location.fragment == _fragment) return;
+    final opening = _fragment == null;
     _fragment = location.fragment;
     if (SettingsSectionId.of(location) case final section?) {
       _showAfterFrame(section);
+    } else if (!opening) {
+      _toTopAfterFrame();
     }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _toTopAfterFrame() {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+      })
+      ..scheduleFrame();
   }
 
   void _showAfterFrame(SettingsSectionId section) {
@@ -84,6 +105,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ? EmberSpace.lg
               : EmberSpace.xxl;
           return SingleChildScrollView(
+            controller: _scroll,
             padding: EdgeInsets.fromLTRB(side, 44, side, EmberSpace.xxl),
             child: Align(
               alignment: Alignment.topLeft,

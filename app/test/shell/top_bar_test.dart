@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/settings/settings_module.dart';
 import 'package:kaname_app/settings/ui/settings_screen.dart';
+import 'package:kaname_app/shell/logic/area_registry.dart';
 import 'package:kaname_app/shell/ui/breadcrumbs.dart';
 import 'package:kaname_app/shell/ui/nav_item.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
@@ -86,6 +87,36 @@ void main() {
       );
     }
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the phone title names a first page by its own label, not '
+      "its area's", (tester) async {
+    await pumpShell(
+      tester,
+      size: _phone,
+      location: '/trade-test',
+      modules: [
+        ShellModule(
+          id: 'test.trade',
+          area: DeclaredArea(
+            id: 'trade-test',
+            label: (_) => 'Market',
+            icon: Icons.circle_outlined,
+          ),
+          pages: [
+            ShellPage(
+              id: 'orders',
+              path: '/trade-test',
+              label: (_) => 'Orders',
+              builder: (_) => const SizedBox.shrink(),
+            ),
+          ],
+        ),
+        settingsModule,
+      ],
+    );
+
+    expect(tester.widget<Text>(find.byKey(ShellKeys.pageTitle)).data, 'Orders');
   });
 
   testWidgets('the chip hides while the phone search is open and returns '

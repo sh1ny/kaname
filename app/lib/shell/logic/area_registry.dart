@@ -186,8 +186,10 @@ final class RunNow extends CommandAction {
   /// follows it, and it is never shown.
   final Object target;
 
-  /// Runs the command.
-  final VoidCallback run;
+  /// Runs the command. It completes with a notice for the person when the
+  /// command did not do all it should (a theme that was applied but not
+  /// stored), or with null.
+  final Future<ShellLabel?> Function() run;
 }
 
 /// Offers a command's current action, or null when the command does not

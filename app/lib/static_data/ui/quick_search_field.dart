@@ -30,9 +30,13 @@ import 'quick_search_panel.dart';
 /// its position. When the row leaves the list, or its command would now act
 /// on something else (Sign out for another session), nothing is highlighted
 /// and Enter does nothing until the person moves the highlight again, so a
-/// row that slides into its place is never chosen by a stale Enter. A
-/// game-data row's highlight keeps its index, shown on the last row when
-/// shorter results replace the list.
+/// row that slides into its place is never chosen by a stale Enter. Enter
+/// checks the highlight against what the offer lists at that moment, not as
+/// last built, so a row that stopped applying before the next frame is not
+/// chosen either. A chosen command acts only on the target it was listed
+/// with: its identity carries that target, and [onChoose] receives the row
+/// that holds it. A game-data row's highlight keeps its index, shown on the
+/// last row when shorter results replace the list.
 class QuickSearchField extends ConsumerStatefulWidget {
   /// Creates the field.
   const QuickSearchField({
@@ -84,9 +88,6 @@ class _QuickSearchFieldState extends ConsumerState<QuickSearchField> {
   /// What is highlighted.
   _Highlight _highlight = const _NoHighlight();
 
-  /// The pages and commands the panel lists now, as last built.
-  List<PaletteItem> _items = const [];
-
   @override
   void initState() {
     super.initState();
@@ -122,7 +123,12 @@ class _QuickSearchFieldState extends ConsumerState<QuickSearchField> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
-    final items = _items;
+    // What the offer lists now, not as last built: a row that stopped
+    // applying since that build (Sign in once someone signed in) drops its
+    // highlight before Enter can choose it.
+    final items = ref
+        .read(paletteOfferProvider)
+        .match(_controller.text, AppLocalizations.of(context));
     final hits = _count(ref.read(quickSearchProvider));
     final count = items.length + hits;
     final key = event.logicalKey;
@@ -219,9 +225,7 @@ class _QuickSearchFieldState extends ConsumerState<QuickSearchField> {
     final l10n = AppLocalizations.of(context);
     final colors = EmberColors.of(context);
     final state = ref.watch(quickSearchProvider);
-    final items = _items = ref
-        .watch(paletteOfferProvider)
-        .match(_controller.text, l10n);
+    final items = ref.watch(paletteOfferProvider).match(_controller.text, l10n);
     final (activeItem, active) = _shown(items, _count(state));
     final showPanel =
         (state is! SearchBlank || items.isNotEmpty) &&

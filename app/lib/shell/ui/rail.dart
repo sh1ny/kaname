@@ -8,7 +8,8 @@ import 'shell_keys.dart';
 
 /// The labelled rail (design D2): [shellRailWidth] wide, each visible area
 /// as its icon above its short label, the task areas from the top and the
-/// foot areas (Admin, Settings) at its foot.
+/// foot areas (Admin, Settings) at its foot. When the areas need more height
+/// than the window has, the rail scrolls, so every area stays reachable.
 class ShellRail extends StatelessWidget {
   /// Creates the rail.
   const ShellRail({
@@ -60,13 +61,29 @@ class ShellRail extends StatelessWidget {
                 EmberSpace.xs,
                 0,
               ),
-              child: Column(
-                children: [
-                  for (final destination in destinations)
-                    if (!destination.area.foot) item(destination),
-                  const Spacer(),
-                  for (final destination in destinations)
-                    if (destination.area.foot) item(destination),
+              // The foot areas fill the room left below the task areas,
+              // ending at the foot; with more areas than the height holds,
+              // the whole rail scrolls instead.
+              child: CustomScrollView(
+                // The page's scroll view keeps the primary controller.
+                primary: false,
+                slivers: [
+                  SliverList.list(
+                    children: [
+                      for (final destination in destinations)
+                        if (!destination.area.foot) item(destination),
+                    ],
+                  ),
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        for (final destination in destinations)
+                          if (destination.area.foot) item(destination),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),

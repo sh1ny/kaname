@@ -204,6 +204,43 @@ void main() {
       manualStaticData(container).set(readyBundle());
       expect(_ids(container), isEmpty);
     });
+
+    test('the refused problem stays while the refused download is retried, '
+        'and clears when the retry fails another way', () {
+      final refused = DownloadFailed(
+        100,
+        DateTime.utc(2026, 12),
+        1,
+        DownloadFailure.refused,
+      );
+      final container = _container(
+        staticData: NoBundle(
+          const BundleRefusedReason(),
+          lastDownload: refused,
+        ),
+      );
+      container.listen(shellProblemsProvider, (_, _) {});
+      expect(_ids(container), ['game-data.refused']);
+
+      // The retry starts: still no usable game data, still refused last.
+      manualStaticData(container)
+          .set(NoBundle(const Downloading(), lastDownload: refused));
+      expect(_ids(container), ['game-data.refused']);
+
+      // The retry fails on the network: the refusal is no longer the cause.
+      manualStaticData(container).set(
+        NoBundle(
+          const ServerUnreachable(),
+          lastDownload: DownloadFailed(
+            100,
+            DateTime.utc(2026, 12, 1, 0, 1),
+            2,
+            DownloadFailure.network,
+          ),
+        ),
+      );
+      expect(_ids(container), isEmpty);
+    });
   });
 
   test('problems from every source are listed in source order', () async {

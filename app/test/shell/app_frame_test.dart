@@ -1,5 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/settings/settings_module.dart';
+import 'package:kaname_app/settings/ui/settings_screen.dart';
 import 'package:kaname_app/shell/logic/inspector_notifier.dart';
 import 'package:kaname_app/shell/ui/bottom_bar.dart';
 import 'package:kaname_app/shell/ui/drawer.dart';
@@ -199,6 +201,52 @@ void main() {
         'quickSearch.page.static-data-report',
       ]),
     );
+  });
+
+  testWidgets('Settings sits at the foot of the rail when the areas fit', (
+    tester,
+  ) async {
+    await pumpShell(
+      tester,
+      size: const Size(1440, 900),
+      modules: fourAreaModules(),
+    );
+
+    final rail = tester.getRect(find.byType(ShellRail));
+    final settings = tester.getRect(find.byKey(ShellKeys.rail('settings')));
+    final organisation = tester.getRect(
+      find.byKey(ShellKeys.rail('organisation')),
+    );
+    expect(rail.bottom - settings.bottom, lessThan(EmberSpace.xl));
+    expect(settings.top - organisation.bottom, greaterThan(rail.height / 2));
+  });
+
+  testWidgets('a rail with more areas than the window holds scrolls to '
+      'reach them all', (tester) async {
+    await pumpShell(
+      tester,
+      size: const Size(1440, 480),
+      location: '/area1',
+      modules: [
+        for (var i = 1; i <= 12; i++) testAreaModule('area$i', 'Area $i'),
+        settingsModule,
+      ],
+    );
+    expect(tester.takeException(), isNull);
+
+    final settings = find.byKey(ShellKeys.rail('settings'));
+    await tester.scrollUntilVisible(
+      settings,
+      100,
+      scrollable: find.descendant(
+        of: find.byType(ShellRail),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(settings);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SettingsScreen), findsOne);
   });
 
   testWidgets('the 68px rail shows a label under each icon', (tester) async {

@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../esi_sso/logic/account.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../../server/logic/server_status.dart';
 import '../../settings/data/theme_choice.dart';
 import '../../settings/logic/theme_choice_notifier.dart';
@@ -39,7 +40,10 @@ final List<ShellCommand> shellCommands = [
       // Bound to the session it is listed for (design D16).
       return RunNow(
         target: session,
-        run: () => actions.signOutSession(session),
+        run: () async {
+          actions.signOutSession(session);
+          return null;
+        },
       );
     },
   ),
@@ -64,15 +68,25 @@ ShellCommand _theme(String id, ThemeChoice choice, ShellLabel label) =>
         final notifier = ref.watch(themeChoiceProvider.notifier);
         return RunNow(
           target: choice,
-          run: () => unawaited(notifier.select(choice)),
+          // Applied either way; the person hears when it was not stored,
+          // as Appearance tells them (design D12).
+          run: () async => switch (await notifier.select(choice)) {
+            ThemeSaveResult.saved => null,
+            ThemeSaveResult.notSaved => _themeNotSaved,
+          },
         );
       },
     );
+
+String _themeNotSaved(AppLocalizations l10n) => l10n.themeNotSaved;
 
 CommandAction _check(Ref ref) {
   final notifier = ref.watch(serverStatusProvider.notifier);
   return RunNow(
     target: ref.watch(serverTargetProvider),
-    run: () => unawaited(notifier.check()),
+    run: () async {
+      unawaited(notifier.check());
+      return null;
+    },
   );
 }
