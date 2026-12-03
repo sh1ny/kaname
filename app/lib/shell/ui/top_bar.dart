@@ -54,8 +54,9 @@ import 'shell_keys.dart';
 /// entry once the entry is recorded, and only if the location is still
 /// exactly that one and the choice still applies (the page still listed,
 /// Sign in only while signed out). Escape, Back, a resize out of the narrow
-/// layout, any browser report, or a later choice drops it; none commits
-/// once the search is closing. One exception: choosing the location already
+/// layout, any browser report, any app navigation that leaves that marked
+/// location (even one that comes back to it before the entry is recorded),
+/// or a later choice drops it; none commits once the search is closing. One exception: choosing the location already
 /// under the search (Sign in over the account section) closes the search
 /// at once, adds or replaces no entry, and asks Settings to show that
 /// section again, which focuses its heading.

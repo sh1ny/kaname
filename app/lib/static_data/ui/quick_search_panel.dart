@@ -116,18 +116,28 @@ class _QuickSearchPanelState extends State<QuickSearchPanel> {
         when !identical(before, after) && _scroll.hasClients) {
       _scroll.jumpTo(0);
     }
-    // A notice that appears or goes moves the rows, and new results under
-    // an unchanged highlight start at the top: either can leave the
-    // highlighted row out of view with the same index (PR #15).
+    // A notice that appears or goes moves the rows, new results under an
+    // unchanged highlight start at the top, and pages or commands that come
+    // or go above the results move them: each can leave the highlighted row
+    // out of view with the same index (PR #15).
+    final stateChanged = !identical(widget.state, oldWidget.state);
     if (widget.active >= 0 &&
         (widget.active != oldWidget.active ||
-            !identical(widget.state, oldWidget.state))) {
+            stateChanged ||
+            !_sameRows(widget.items, oldWidget.items))) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
     }
-    if (widget.activeItem >= 0 && widget.activeItem != oldWidget.activeItem) {
+    if (widget.activeItem >= 0 &&
+        (widget.activeItem != oldWidget.activeItem || stateChanged)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _revealItem());
     }
   }
+
+  /// Whether [a] and [b] list the same rows, in order.
+  static bool _sameRows(List<PaletteItem> a, List<PaletteItem> b) =>
+      a.length == b.length &&
+      [for (var i = 0; i < a.length; i++) i]
+          .every((i) => a[i].identity == b[i].identity);
 
   /// Scrolls, without animation, so the highlighted page or command is in
   /// view.

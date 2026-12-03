@@ -12,6 +12,7 @@ import 'package:kaname_app/settings/logic/theme_choice_notifier.dart';
 import 'package:kaname_app/settings/settings_module.dart';
 import 'package:kaname_app/shell/data/browser_history.dart';
 import 'package:kaname_app/shell/logic/area_registry.dart';
+import 'package:kaname_app/shell/logic/palette.dart';
 import 'package:kaname_app/shell/ui/shell_icon_button.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
 import 'package:kaname_app/static_data/data/bundle_announcements.dart';
@@ -578,6 +579,105 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(QuickSearchKeys.notice), findsOneWidget);
     expectLastInView();
+  });
+
+  group('the highlight stays in view when the rows around it change', () {
+    const room = Size(320, 240);
+    final area = AreaRegistry(
+      modules: [
+        ShellModule(
+          id: 'test.many',
+          area: BuiltInArea.market,
+          pages: [
+            for (var i = 0; i < 12; i++)
+              ShellPage(
+                id: 'page$i',
+                path: '/page$i',
+                label: (_) => 'Page $i',
+                builder: (_) => const SizedBox(),
+              ),
+          ],
+        ),
+      ],
+    ).areas.single;
+    final pages = [for (final page in area.pages) PalettePage(area, page)];
+    SearchResults hits(String name) => SearchResults([
+      for (var i = 0; i < 30; i++)
+        SearchHit(
+          kind: SearchKind.type,
+          id: 700 + i,
+          name: '$name $i',
+          context: 'Frigate',
+        ),
+    ], more: false);
+    Widget panel(
+      QuickSearchState state, {
+      List<PaletteItem> items = const [],
+      int activeItem = -1,
+      int active = -1,
+    }) => MaterialApp(
+      theme: EmberTheme.dark(),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: MediaQuery(
+        data: const MediaQueryData(size: room),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: room.width,
+            child: QuickSearchPanel(
+              state: state,
+              items: items,
+              activeItem: activeItem,
+              active: active,
+              top: () => 0,
+            ),
+          ),
+        ),
+      ),
+    );
+    void expectInView(WidgetTester tester, Finder row) {
+      final shown = tester.getRect(find.byKey(QuickSearchKeys.panel));
+      final rect = tester.getRect(row);
+      expect(rect.top, greaterThanOrEqualTo(shown.top));
+      expect(rect.bottom, lessThanOrEqualTo(shown.bottom));
+    }
+
+    testWidgets('a highlighted page stays in view when new game-data results '
+        'arrive', (tester) async {
+      await tester.pumpWidget(panel(SearchFound(hits('Rifter')), items: pages));
+      // The arrows move the highlight to the last page, which scrolls.
+      await tester.pumpWidget(
+        panel(SearchFound(hits('Rifter')), items: pages, activeItem: 11),
+      );
+      await tester.pumpAndSettle();
+      final last = find.byKey(QuickSearchKeys.page('page11'));
+      expectInView(tester, last);
+
+      await tester.pumpWidget(
+        panel(SearchFound(hits('Slasher')), items: pages, activeItem: 11),
+      );
+      await tester.pumpAndSettle();
+      expectInView(tester, last);
+    });
+
+    testWidgets('a highlighted game-data result stays in view when pages are '
+        'added above it', (tester) async {
+      final results = SearchFound(hits('Rifter'));
+      await tester.pumpWidget(panel(results));
+      // The arrows move the highlight to the last result, which scrolls.
+      await tester.pumpWidget(panel(results, active: 29));
+      await tester.pumpAndSettle();
+      final last = find.byKey(QuickSearchKeys.result(29));
+      expectInView(tester, last);
+
+      await tester.pumpWidget(panel(results, items: pages, active: 29));
+      await tester.pumpAndSettle();
+      expectInView(tester, last);
+    });
   });
 
   testWidgets('arrows scroll the highlighted row fully into view', (
