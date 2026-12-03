@@ -180,6 +180,27 @@ void main() {
     expect(find.byType(LicensePage), findsOne);
   });
 
+  testWidgets('Back from the licences page to /settings#server shows the '
+      'section again after the person scrolled away', (tester) async {
+    final history = FakeBrowserHistory(tester);
+    final harness = await _pump(
+      tester,
+      location: serverSectionLocation,
+      history: history,
+    );
+    await _resetToTop(tester);
+    harness.router.go(licencesPath);
+    await tester.pumpAndSettle();
+
+    await history.pressBack();
+    await tester.pumpAndSettle();
+
+    expect(_location(harness), serverSectionLocation);
+    expect(_offset(tester), greaterThan(0));
+    expect(_inView(tester, 'Server'), isTrue);
+    expect(_focus(), 'settings section server');
+  });
+
   testWidgets('Back and Forward between sections show each section again', (
     tester,
   ) async {

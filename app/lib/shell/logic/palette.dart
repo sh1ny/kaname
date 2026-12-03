@@ -154,7 +154,12 @@ final paletteOfferProvider = Provider<PaletteOffer>((ref) {
     (area) => area.pages.any((page) => page.visibleWhen != null),
   );
   final access = checked ? ref.watch(connectedAccessProvider) : null;
-  final commands = ref.watch(areaRegistryProvider).commands;
+  // The shell's own commands, then those of the visible areas' modules: a
+  // hidden area's commands leave the search with its pages.
+  final commands = [
+    ...ref.watch(areaRegistryProvider).shellCommands,
+    for (final area in areas) ...area.commands,
+  ];
   return PaletteOffer(
     pages: [
       for (final area in areas)

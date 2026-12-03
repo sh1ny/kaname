@@ -31,7 +31,9 @@ const double _narrowWidth = 600;
 /// control that leads to the section shown now shows it again. An unknown or
 /// missing fragment opens Settings at its top, and a change to one from a
 /// section's fragment returns it there; a rebuild with the same fragment
-/// leaves the scroll where the person put it.
+/// leaves the scroll where the person put it. Coming back from a page above
+/// Settings to a section's address shows that section again, even when the
+/// fragment is the one shown before.
 class SettingsScreen extends ConsumerStatefulWidget {
   /// Creates the screen.
   const SettingsScreen({super.key});
@@ -48,19 +50,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   /// The fragment last answered, so a rebuild does not scroll again.
   String? _fragment;
 
+  /// Whether a page above Settings (licences) was shown since [_fragment]
+  /// was answered: coming back to Settings is then a return, not a rebuild.
+  bool _away = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final location = GoRouterState.of(context).uri;
     // A page above Settings (licences) reports its own address here; its
     // fragment is not one Settings answered.
-    if (!isSettingsPage(location)) return;
-    if (location.fragment == _fragment) return;
+    if (!isSettingsPage(location)) {
+      _away = true;
+      return;
+    }
+    final returning = _away;
+    _away = false;
+    final changed = location.fragment != _fragment;
+    if (!changed && !returning) return;
     final opening = _fragment == null;
     _fragment = location.fragment;
     if (SettingsSectionId.of(location) case final section?) {
       _showAfterFrame(section);
-    } else if (!opening) {
+    } else if (changed && !opening) {
       _toTopAfterFrame();
     }
   }

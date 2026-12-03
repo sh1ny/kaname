@@ -129,6 +129,8 @@ void main() {
       '/market//orders',
       '/market?tab=1',
       '/market#orders',
+      '/:name',
+      '/market/:id',
     ]) {
       test('a page path not in canonical form: $path', () {
         expect(

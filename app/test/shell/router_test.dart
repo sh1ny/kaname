@@ -49,6 +49,49 @@ void main() {
     expect(_selected(tester, 'home'), isFalse);
   });
 
+  testWidgets('the first visit to an area opens its landing page, even when '
+      'it sits below a page registered after it', (tester) async {
+    final harness = await pumpShell(
+      tester,
+      location: settingsPath,
+      size: _wide,
+      modules: [
+        ShellModule(
+          id: 'test.trade',
+          area: DeclaredArea(
+            id: 'trade',
+            label: (_) => 'Trade',
+            icon: Icons.storefront,
+          ),
+          pages: [
+            ShellPage(
+              id: 'trade.orders',
+              path: '/trade/orders',
+              label: (_) => 'Orders',
+              builder: (_) => const Text('Orders page'),
+            ),
+            ShellPage(
+              id: 'trade.overview',
+              path: '/trade',
+              label: (_) => 'Overview',
+              builder: (_) => const Text('Overview page'),
+            ),
+          ],
+        ),
+        settingsModule,
+      ],
+    );
+
+    await tester.tap(find.byKey(ShellKeys.rail('trade')));
+    await tester.pumpAndSettle();
+
+    expect(
+      harness.router.routeInformationProvider.value.uri.path,
+      '/trade/orders',
+    );
+    expect(find.text('Orders page'), findsOneWidget);
+  });
+
   testWidgets('a hidden area\'s path stays in the address and shows '
       'not-found in place, with no area selected', (tester) async {
     final harness = await pumpShell(

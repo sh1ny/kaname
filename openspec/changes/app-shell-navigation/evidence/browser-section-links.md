@@ -2,7 +2,7 @@
 
 Date: 2026-12-03, branch `feat/app-shell-navigation` (group 7 work on top of 29bcb51), WSL Ubuntu, Flutter 3.50.1 / Dart 3.14.0 through mise.
 
-Setup: `mise run build:web` (exit 0), then the release web build served by a local static server that answers every path with `index.html`, opened in a Chromium-based browser. No server address is configured, so the status bar shows one problem and Server unreachable; that does not affect the checks below. "Focused heading" means the heading drawn with the orange focus ring and reported as the focused element; "history length" is `history.length` from the page.
+Setup: `mise run build:web` (exit 0), then the release web build served by a local static server that answers every path with `index.html`, opened in a Chromium-based browser. A release web build talks to its own origin's `/api/`, and the static host answers no API there, so the status bar shows one problem and Server unreachable; that does not affect the checks below. "Focused heading" means the heading drawn with the orange focus ring and reported as the focused element; "history length" is `history.length` from the page.
 
 ## Desktop width (1917 x 1291)
 

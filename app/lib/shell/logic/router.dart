@@ -58,7 +58,12 @@ GoRouter buildRouter({
         ),
         branches: [
           for (final area in registry.areas)
-            StatefulShellBranch(routes: _routes(area)),
+            // The area's first visit opens its landing page, which need not
+            // be the first root route of the branch.
+            StatefulShellBranch(
+              initialLocation: area.landing.path,
+              routes: _routes(area),
+            ),
           StatefulShellBranch(
             routes: [
               GoRoute(

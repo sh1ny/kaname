@@ -148,7 +148,8 @@ final class ShellPage {
 
   /// The page's unique route path, such as `/settings/licences`, in
   /// canonical form: a leading `/`, no trailing `/`, no empty segment, no
-  /// query and no fragment. The registry refuses any other form.
+  /// query, no fragment and no route parameter. The registry refuses any
+  /// other form.
   final String path;
 
   /// The page's localised name.
@@ -250,13 +251,17 @@ final class ShellModule {
 
 /// One area with registered modules: its pages, in registration order.
 final class RegisteredArea {
-  RegisteredArea._(this.ref, this.pages);
+  RegisteredArea._(this.ref, this.pages, this.commands);
 
   /// The area's definition.
   final AreaDefinition ref;
 
   /// Every page registered into the area; the first is its landing page.
   final List<ShellPage> pages;
+
+  /// The commands of the modules registered into the area, in registration
+  /// order. The search offers them only while the area is visible.
+  final List<ShellCommand> commands;
 
   /// The area's id.
   String get id => ref.id;
@@ -303,16 +308,18 @@ const String notFoundPath = '/not-found';
 ///
 /// The constructor refuses, with a [StateError] that names the clash, before
 /// any screen is built: repeated module, page or command ids; repeated page
-/// paths; a page on `/`, `/not-found` or under `/not-found`; a declared area
-/// reusing a built-in or declared id; a module naming an unknown area; and an
-/// area whose modules bring no page. The page rule looks at every module of
+/// paths; a page path that is not literal and canonical; a page on `/`,
+/// `/not-found` or under `/not-found`; a declared area reusing a built-in or
+/// declared id; a module naming an unknown area; and an area whose modules
+/// bring no page. The page rule looks at every module of
 /// the area together, after all are registered, so order does not matter.
 final class AreaRegistry {
   /// Builds the registry from [modules] and the shell's own [shellCommands].
   AreaRegistry({
     required List<ShellModule> modules,
     List<ShellCommand> shellCommands = const [],
-  }) : modules = List.unmodifiable(modules) {
+  }) : modules = List.unmodifiable(modules),
+       shellCommands = List.unmodifiable(shellCommands) {
     final moduleIds = <String>{};
     final pageIds = <String, String>{};
     final paths = <String, String>{};
@@ -320,6 +327,7 @@ final class AreaRegistry {
     final declared = <String, DeclaredArea>{};
     final builtInIds = {for (final area in BuiltInArea.values) area.id};
     final pagesByArea = <String, List<ShellPage>>{};
+    final commandsByArea = <String, List<ShellCommand>>{};
     const shellOwner = 'the shell';
     for (final command in shellCommands) {
       if (commandOwners[command.id] case final owner?) {
@@ -354,6 +362,7 @@ final class AreaRegistry {
         );
       }
       final pages = pagesByArea.putIfAbsent(id, () => []);
+      final areaCommands = commandsByArea.putIfAbsent(id, () => []);
       for (final page in module.pages) {
         if (pageIds[page.id] case final owner?) {
           throw StateError(
@@ -366,8 +375,8 @@ final class AreaRegistry {
           throw StateError(
             'Module "${module.id}" gives page "${page.id}" the path '
             '"${page.path}", which is not in canonical form: it must start '
-            'with "/", and have no trailing "/", no empty segment, no query '
-            'and no fragment.',
+            'with "/", and have no trailing "/", no empty segment, no query, '
+            'no fragment and no route parameter.',
           );
         }
         if (_reserved(page.path)) {
@@ -392,6 +401,7 @@ final class AreaRegistry {
           );
         }
         commandOwners[command.id] = 'module "${module.id}"';
+        areaCommands.add(command);
       }
     }
     for (final MapEntry(key: id, value: pages) in pagesByArea.entries) {
@@ -402,12 +412,20 @@ final class AreaRegistry {
     final builtIns = [
       for (final area in BuiltInArea.values)
         if (pagesByArea.containsKey(area.id))
-          RegisteredArea._(area, List.unmodifiable(pagesByArea[area.id]!)),
+          RegisteredArea._(
+            area,
+            List.unmodifiable(pagesByArea[area.id]!),
+            List.unmodifiable(commandsByArea[area.id]!),
+          ),
     ];
     areas = List.unmodifiable([
       ...builtIns.where((area) => !area.foot),
       for (final area in declared.values)
-        RegisteredArea._(area, List.unmodifiable(pagesByArea[area.id]!)),
+        RegisteredArea._(
+          area,
+          List.unmodifiable(pagesByArea[area.id]!),
+          List.unmodifiable(commandsByArea[area.id]!),
+        ),
       ...builtIns.where((area) => area.foot),
     ]);
     commands = List.unmodifiable([
@@ -422,6 +440,9 @@ final class AreaRegistry {
   /// Every area with a registered module, in rail order. The router's branch
   /// index of an area is its index here.
   late final List<RegisteredArea> areas;
+
+  /// The shell's own commands, which belong to no area.
+  final List<ShellCommand> shellCommands;
 
   /// The shell's commands, then every module's, in registration order.
   late final List<ShellCommand> commands;
@@ -446,15 +467,17 @@ final class AreaRegistry {
     return null;
   }
 
-  /// Whether [path] is written the one way the router matches it, so two
-  /// spellings of one address (`/settings`, `/settings/`) never pass as two
-  /// paths.
+  /// Whether [path] is a literal address written the one way the router
+  /// matches it, so two spellings of one address (`/settings`, `/settings/`)
+  /// never pass as two paths, and no route parameter (`/:name`) can match
+  /// another page's address unseen.
   static bool _canonical(String path) =>
       path.startsWith('/') &&
       (path == '/' || !path.endsWith('/')) &&
       !path.contains('//') &&
       !path.contains('?') &&
-      !path.contains('#');
+      !path.contains('#') &&
+      !path.contains(':');
 
   static bool _reserved(String path) =>
       path == shellRootPath ||

@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/settings/settings_module.dart';
+import 'package:kaname_app/shell/logic/area_registry.dart';
 import 'package:kaname_app/shell/logic/area_visibility.dart';
+import 'package:kaname_app/shell/logic/palette.dart';
 import 'package:kaname_app/shell/ui/not_found_screen.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +17,33 @@ const _capability = 'logistics.read';
 List<String> _visibleIds(ShellHarness harness) => [
   for (final area in harness.container.read(visibleAreasProvider)) area.id,
 ];
+
+List<String> _offeredCommandIds(ShellHarness harness) => [
+  for (final item in harness.container.read(paletteOfferProvider).commands)
+    item.command.id,
+];
+
+/// The Logistics test area, gated on [_capability], with a command its
+/// module always offers.
+ShellModule _logisticsWithCommand() {
+  final area = testAreaModule(
+    'logistics',
+    'Logistics',
+    capability: _capability,
+  );
+  return ShellModule(
+    id: area.id,
+    area: area.area,
+    pages: area.pages,
+    commands: [
+      ShellCommand(
+        id: 'logistics.plan',
+        label: (_) => 'Plan a haul',
+        offer: (_) => const OpenLocation('/logistics'),
+      ),
+    ],
+  );
+}
 
 void main() {
   testWidgets('a gated area is hidden and its address shows not-found in '
@@ -95,6 +124,33 @@ void main() {
     expect(harness.container.read(shellCapabilitiesProvider), isNull);
     expect(_visibleIds(harness), ['settings']);
     expect(find.byType(NotFoundScreen), findsOneWidget);
+  });
+
+  testWidgets('a gated area\'s commands leave the search with the area', (
+    tester,
+  ) async {
+    final harness = await pumpShell(
+      tester,
+      location: settingsPath,
+      size: _wide,
+      modules: [_logisticsWithCommand(), settingsModule],
+      extraOverrides: [fakeCapabilitiesOverride],
+    );
+    final capabilities = harness.container.read(
+      fakeCapabilitiesProvider.notifier,
+    );
+
+    expect(_offeredCommandIds(harness), isNot(contains('logistics.plan')));
+
+    capabilities.set({_capability});
+    await tester.pumpAndSettle();
+    expect(_offeredCommandIds(harness), contains('logistics.plan'));
+
+    capabilities.set({'something.else'});
+    await tester.pumpAndSettle();
+    expect(_offeredCommandIds(harness), isNot(contains('logistics.plan')));
+    // The shell's own commands stay.
+    expect(_offeredCommandIds(harness), isNotEmpty);
   });
 
   testWidgets('an area with no capability needs no access read', (
