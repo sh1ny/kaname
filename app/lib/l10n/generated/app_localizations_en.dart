@@ -13,15 +13,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'Kaname';
 
   @override
-  String get navHome => 'Home';
-
-  @override
-  String get navPersonal => 'Personal';
-
-  @override
-  String get navOrganisation => 'Organisation';
-
-  @override
   String get navSettings => 'Settings';
 
   @override
@@ -61,7 +52,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notFoundBody => 'There is nothing at this address.';
 
   @override
-  String get notFoundHome => 'Go to Home';
+  String get notFoundHome => 'Go to the start page';
 
   @override
   String get settingsAppearance => 'Appearance';
@@ -1124,4 +1115,123 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get accessUnconfirmed =>
       'The server did not confirm the change. Check the current assignments before trying again.';
+
+  @override
+  String get areaToday => 'Today';
+
+  @override
+  String get areaPilot => 'Pilot';
+
+  @override
+  String get areaMarket => 'Market';
+
+  @override
+  String get areaFittings => 'Fittings';
+
+  @override
+  String get areaFleet => 'Fleet';
+
+  @override
+  String get areaSpace => 'Space';
+
+  @override
+  String get areaIndustry => 'Industry';
+
+  @override
+  String get areaCorp => 'Corp';
+
+  @override
+  String get areaAdmin => 'Admin';
+
+  @override
+  String get pageLicences => 'Licences';
+
+  @override
+  String get pageChangeReport => 'Game data changes';
+
+  @override
+  String get pageAccessManagement => 'Access management';
+
+  @override
+  String get navMore => 'More';
+
+  @override
+  String get navMoreAreas => 'More areas';
+
+  @override
+  String get chipSignIn => 'Sign in';
+
+  @override
+  String get chipSignedIn => 'Signed in';
+
+  @override
+  String get chipSignOut => 'Sign out';
+
+  @override
+  String get chipSignOutBusy => 'An account change is finishing.';
+
+  @override
+  String get breadcrumbs => 'Breadcrumbs';
+
+  @override
+  String problemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count problems',
+      one: '1 problem',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get problemList => 'Problems';
+
+  @override
+  String get problemServerUnreachable => 'The server cannot be reached.';
+
+  @override
+  String get problemServerInvalid => 'The server address is not valid.';
+
+  @override
+  String get problemServerDegraded =>
+      'The server reports a dependency that is down.';
+
+  @override
+  String get problemGameDataUpdate =>
+      'The game data needs a newer version of the app.';
+
+  @override
+  String get problemGameDataRefused =>
+      'The game data could not be used, so there is none to search.';
+
+  @override
+  String get commandThemeDark => 'Use dark theme';
+
+  @override
+  String get commandThemeLight => 'Use light theme';
+
+  @override
+  String get commandThemeSystem => 'Follow the system theme';
+
+  @override
+  String get commandCheckServer => 'Check the server again';
+
+  @override
+  String get commandSynonymsTheme => 'appearance colours colors mode';
+
+  @override
+  String get commandSynonymsAccount => 'account character log login logout';
+
+  @override
+  String get commandSynonymsServer => 'connection health status';
+
+  @override
+  String get paletteGroupPages => 'Pages';
+
+  @override
+  String get paletteGroupCommands => 'Commands';
+
+  @override
+  String get paletteGroupGameData => 'Game data';
 }

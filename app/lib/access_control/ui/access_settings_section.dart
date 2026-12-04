@@ -56,7 +56,7 @@ final class AccessSettingsSection extends ConsumerWidget {
               if (current case AccessReady(:final summary)
                   when summary.managesGroups)
                 OutlinedButton(
-                  onPressed: () => context.push(accessManagementPath),
+                  onPressed: () => context.go(accessManagementPath),
                   child: Text(l10n.accessManage),
                 ),
             ],

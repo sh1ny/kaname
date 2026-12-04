@@ -43,7 +43,7 @@ Search SHALL read only the bundle in memory and SHALL make no network request.
 - **THEN** the search shows "Static data not loaded yet" with a localised reason (starting, downloading, no server configured, server unreachable, server has no bundle yet, data refused, or app update needed), no exception text, host or port, and no empty result list
 
 ### Requirement: The top bar offers quick search
-On windows wider than 1080 logical pixels the top bar SHALL hold an inline search field with a result list below it. On narrower windows it SHALL hold a search button that opens a full-width search with its results, closed by Escape or back. Results SHALL list each match's name and kind, with a type's group or a system's region, and the field and its results SHALL be reachable by keyboard and screen reader, with localised text.
+In windows wider than 760 logical pixels the top bar SHALL hold an inline search field with results below it. At 760 logical pixels or narrower it SHALL hold a search button opening a full-width search with results, closed by Escape or back. Pages and commands SHALL be listed above game-data results. Game-data results SHALL list each match's name and kind, with a type's group or a system's region, and the field and results SHALL be reachable by keyboard and screen reader, with localised text.
 
 #### Scenario: App update needed while holding a bundle
 - **WHEN** the app holds build N's bundle and the stream announces a bundle format the app cannot read
@@ -53,6 +53,10 @@ On windows wider than 1080 logical pixels the top bar SHALL hold an inline searc
 - **WHEN** the user focuses the search field by keyboard and types `Rifter`
 - **THEN** a result list shows `Rifter` with its group, and the arrow keys move through the results
 
+#### Scenario: Arrow keys cross the groups
+- **WHEN** the user types `se`, the list holds a page, a command and game-data matches, and the user presses the down arrow repeatedly
+- **THEN** the highlight moves from the page to the command to the first game-data match, in the order shown
+
 #### Scenario: Narrow window
 - **WHEN** the window is 390 logical pixels wide and the user activates the search button and presses Escape
 - **THEN** a full-width search opens with the field focused, and Escape closes it and returns focus to the button
@@ -60,3 +64,7 @@ On windows wider than 1080 logical pixels the top bar SHALL hold an inline searc
 #### Scenario: Empty query
 - **WHEN** the search field is empty or holds only spaces
 - **THEN** no result list is shown
+
+#### Scenario: No game data yet
+- **WHEN** the app holds no bundle and the user types `sett`
+- **THEN** the list shows Settings under Pages and says why game data cannot be searched yet

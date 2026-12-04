@@ -1,55 +1,51 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../access_control/ui/access_management_page.dart';
-import '../../settings/ui/change_report_page.dart';
 import '../ui/app_frame.dart';
+import '../ui/area_gate.dart';
 import '../ui/not_found_screen.dart';
-import 'slot_registry.dart';
+import 'area_registry.dart';
 
-/// The path of the hidden not-found branch.
-const String notFoundPath = '/not-found';
-
-/// The sub-path of the licences page under Settings.
-const String licencesSubPath = 'licences';
-
-/// The address of the static data change report under Settings.
-const String staticDataReportPath = '/settings/static-data/report';
+export 'area_registry.dart' show notFoundPath;
 
 NoTransitionPage<void> _page(GoRouterState state, Widget child) =>
     NoTransitionPage<void>(key: state.pageKey, child: child);
 
-/// Builds the app's router: the shell, one branch per [registry] destination,
-/// and a hidden not-found branch.
+/// Builds the app's router: the shell, one branch per registered area of
+/// [registry], and a hidden not-found branch.
 ///
 /// The routes are one `StatefulShellRoute.indexedStack` whose branch `i` is
-/// the registry's destination `i` (the Settings branch also owns
-/// `/settings/licences`), followed by a branch for [notFoundPath] that the
-/// registry does not list, so the rail and the bottom bar select nothing
-/// there. `/` redirects to the first destination (`/home`) and any location
-/// no route matches redirects to [notFoundPath], which renders inside the
-/// frame; there is no `errorBuilder`. Destination pages use no transition:
-/// only panels move (DESIGN.md, the One Motion Rule).
+/// the registry's area `i`, followed by a branch for [notFoundPath] that no
+/// area lists, so the rail and the bottom bar select nothing there. Inside an
+/// area, a page whose path extends another page's path is that page's
+/// child, so Back from it returns to the parent. `/` redirects to
+/// [rootLocation] (the first visible area's landing page) and any location no
+/// route matches redirects to [notFoundPath], which renders inside the frame;
+/// there is no `errorBuilder`. Pages use no transition: only panels move
+/// (DESIGN.md, the One Motion Rule).
+///
+/// C3: branch indices follow registered areas, never visible ones;
+/// visibility is applied in place by each area's page builder ([AreaGate]),
+/// never by redirect, so branches keep their state and saved links survive a
+/// capability read; branches still build lazily (no `preload`), so a
+/// registered but unopened area mounts nothing.
 ///
 /// C10: the shell stays a `StatefulShellRoute`, never a plain `ShellRoute`,
-/// so each destination keeps its state when the user switches away and back
+/// so each area keeps its state when the user switches away and back
 /// (DESIGN.md, the Centre Holds rule). A plain `ShellRoute` was rejected
-/// because it rebuilds the destination on every switch.
-///
-/// C11: branches build lazily; no branch sets `preload`, so the cost grows
-/// only with the destinations the user visits, not with the registry's size.
+/// because it rebuilds the page on every switch.
 ///
 /// [statusBarTrailing] fills the status bar's trailing slot.
 GoRouter buildRouter({
-  required SlotRegistry registry,
-  String initialLocation = '/home',
+  required AreaRegistry registry,
+  required String Function() rootLocation,
+  String initialLocation = shellRootPath,
   Widget? statusBarTrailing,
 }) {
-  final destinations = registry.destinations;
   return GoRouter(
     initialLocation: initialLocation,
     redirect: (context, state) {
-      if (state.uri.path == '/') return destinations.first.path;
+      if (state.uri.path == shellRootPath) return rootLocation();
       if (state.error != null) return notFoundPath;
       return null;
     },
@@ -61,35 +57,12 @@ GoRouter buildRouter({
           statusBarTrailing: statusBarTrailing,
         ),
         branches: [
-          for (final slot in destinations)
+          for (final area in registry.areas)
+            // The area's first visit opens its landing page, which need not
+            // be the first root route of the branch.
             StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: slot.path,
-                  pageBuilder: (context, state) =>
-                      _page(state, Builder(builder: slot.builder)),
-                  routes: [
-                    if (identical(slot, registry.settings))
-                      GoRoute(
-                        path: licencesSubPath,
-                        pageBuilder: (context, state) =>
-                            _page(state, const LicensePage()),
-                      ),
-                    if (identical(slot, registry.settings))
-                      GoRoute(
-                        path: 'static-data/report',
-                        pageBuilder: (context, state) =>
-                            _page(state, const ChangeReportPage()),
-                      ),
-                    if (identical(slot, registry.settings))
-                      GoRoute(
-                        path: 'access',
-                        pageBuilder: (context, state) =>
-                            _page(state, const AccessManagementPage()),
-                      ),
-                  ],
-                ),
-              ],
+              initialLocation: area.landing.path,
+              routes: _routes(area),
             ),
           StatefulShellBranch(
             routes: [
@@ -104,6 +77,44 @@ GoRouter buildRouter({
       ),
     ],
   );
+}
+
+/// The area's pages as a route tree: each page under the page with the
+/// longest path that is a prefix of its own.
+List<RouteBase> _routes(RegisteredArea area) {
+  ShellPage? parentOf(ShellPage page) {
+    ShellPage? best;
+    for (final other in area.pages) {
+      if (identical(other, page)) continue;
+      if (page.path.startsWith('${other.path}/') &&
+          (best == null || other.path.length > best.path.length)) {
+        best = other;
+      }
+    }
+    return best;
+  }
+
+  GoRoute route(ShellPage page, String? parentPath) => GoRoute(
+    path: parentPath == null
+        ? page.path
+        : page.path.substring(parentPath.length + 1),
+    pageBuilder: (context, state) => _page(
+      state,
+      AreaGate(
+        areaId: area.id,
+        child: Builder(builder: page.builder),
+      ),
+    ),
+    routes: [
+      for (final child in area.pages)
+        if (identical(parentOf(child), page)) route(child, page.path),
+    ],
+  );
+
+  return [
+    for (final page in area.pages)
+      if (parentOf(page) == null) route(page, null),
+  ];
 }
 
 /// The query parameter that marks a location where the narrow quick search

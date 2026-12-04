@@ -4,6 +4,7 @@ import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../shell/logic/palette.dart';
 import '../logic/quick_search.dart';
 import 'quick_search_keys.dart';
 import 'quick_search_panel.dart';
@@ -15,10 +16,28 @@ import 'quick_search_panel.dart';
 /// anchored to [anchor], the layer the caller's target wraps, and is
 /// [panelWidth] wide.
 ///
-/// Keyboard: the arrow keys move through the results while focus stays in the
-/// field; Escape clears the query, and with [onClose] also closes the search.
-/// The panel shows while the query is not blank and, inline, while the field
-/// has focus.
+/// The panel lists the matching pages and commands (Pages, then Commands)
+/// at once, above the game-data results, which wait for the debounce.
+/// Choosing a page or command, by Enter or a tap, hands it to [onChoose];
+/// game-data rows only show.
+///
+/// Keyboard: the arrow keys move one highlight through every group while
+/// focus stays in the field; Escape clears the query, and with [onClose] also
+/// closes the search. The panel shows while the query is not blank and,
+/// inline, while the field has focus.
+///
+/// C16: the highlight on a page or command follows that row's identity, not
+/// its position. When the row leaves the list, or its command would now act
+/// on something else (Sign out for another session), nothing is highlighted
+/// and Enter does nothing until the person moves the highlight again, so a
+/// row that slides into its place is never chosen by a stale Enter. Enter
+/// and a tap check the row against what the offer lists at that moment, not
+/// as last built, so a row that stopped applying before the next frame is
+/// not chosen either. A chosen command acts only on the target it was listed
+/// with: its identity carries that target, and [onChoose] receives the row
+/// that holds it. Game-data rows never act, so C16 leaves them out: their
+/// highlight keeps its index, shown on the last row when shorter results
+/// replace the list.
 class QuickSearchField extends ConsumerStatefulWidget {
   /// Creates the field.
   const QuickSearchField({
@@ -26,6 +45,8 @@ class QuickSearchField extends ConsumerStatefulWidget {
     required this.panelWidth,
     this.anchorKey,
     this.onClose,
+    this.onChoose,
+    this.focusNode,
     this.autofocus = false,
     super.key,
   });
@@ -43,6 +64,13 @@ class QuickSearchField extends ConsumerStatefulWidget {
   /// Called when Escape asks to close the search; null for the inline field.
   final VoidCallback? onClose;
 
+  /// Called with the page or command the person chose; the inline field
+  /// clears its query afterwards.
+  final ValueChanged<PaletteItem>? onChoose;
+
+  /// The field's focus node, when the caller moves focus to it (Ctrl K).
+  final FocusNode? focusNode;
+
   /// Whether the field takes focus when it appears.
   final bool autofocus;
 
@@ -52,11 +80,14 @@ class QuickSearchField extends ConsumerStatefulWidget {
 
 class _QuickSearchFieldState extends ConsumerState<QuickSearchField> {
   final _controller = TextEditingController();
-  final _focus = FocusNode(debugLabel: 'quick search field');
+  FocusNode? _ownFocus;
+  FocusNode get _focus =>
+      widget.focusNode ??
+      (_ownFocus ??= FocusNode(debugLabel: 'quick search field'));
   final _overlay = OverlayPortalController(debugLabel: 'quick search panel');
 
-  /// The highlighted result, or -1 when none is.
-  int _active = -1;
+  /// What is highlighted.
+  _Highlight _highlight = const _NoHighlight();
 
   @override
   void initState() {
@@ -74,9 +105,8 @@ class _QuickSearchFieldState extends ConsumerState<QuickSearchField> {
 
   @override
   void dispose() {
-    _focus
-      ..removeListener(_onFocusChanged)
-      ..dispose();
+    _focus.removeListener(_onFocusChanged);
+    _ownFocus?.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -92,19 +122,36 @@ class _QuickSearchFieldState extends ConsumerState<QuickSearchField> {
     SearchBlank() || SearchNotLoaded() => 0,
   };
 
+  /// The on-screen keyboard's Search key: chooses the highlighted page or
+  /// command, as hardware Enter does; game-data rows only show.
+  void _submit() {
+    final items = _liveItems();
+    final (item, _) = _shown(items, _count(ref.read(quickSearchProvider)));
+    if (item >= 0) _choose(items[item]);
+  }
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
-    final count = _count(ref.read(quickSearchProvider));
+    final items = _liveItems();
+    final hits = _count(ref.read(quickSearchProvider));
+    final count = items.length + hits;
     final key = event.logicalKey;
     // Move from the row shown highlighted: results that replaced a longer
-    // list can leave the index past their end (see [_shownActive]).
-    final shown = _shownActive(count);
+    // list can leave a game-data index past their end (see [_shownActive]).
+    final (item, hit) = _shown(items, hits);
+    final shown = item >= 0 ? item : (hit >= 0 ? items.length + hit : -1);
     if (key == LogicalKeyboardKey.arrowDown && count > 0) {
-      setState(() => _active = (shown + 1).clamp(0, count - 1));
+      _moveTo((shown + 1).clamp(0, count - 1), items);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowUp && count > 0) {
-      setState(() => _active = (shown - 1).clamp(-1, count - 1));
+      _moveTo((shown - 1).clamp(-1, count - 1), items);
+      return KeyEventResult.handled;
+    }
+    if ((key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter) &&
+        item >= 0) {
+      _choose(items[item]);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.escape) {
@@ -121,14 +168,60 @@ class _QuickSearchFieldState extends ConsumerState<QuickSearchField> {
     return KeyEventResult.ignored;
   }
 
-  /// The highlighted row among [count] results: the last one when the
+  /// The highlighted game-data stop among [count]: the last one when the
   /// index is past their end, as it is when shorter results replaced the
   /// list it was moved over.
-  int _shownActive(int count) => _active < count ? _active : count - 1;
+  int _shownActive(int index, int count) => index < count ? index : count - 1;
+
+  /// The highlighted row: its index in [items] and its game-data index
+  /// among [hits] stops, at most one of them not -1. A highlighted page or
+  /// command that [items] no longer lists, with the same identity, is
+  /// dropped for good.
+  (int, int) _shown(List<PaletteItem> items, int hits) {
+    switch (_highlight) {
+      case _NoHighlight():
+        return (-1, -1);
+      case _ItemHighlight(:final identity):
+        final index = items.indexWhere((item) => item.identity == identity);
+        if (index < 0) _highlight = const _NoHighlight();
+        return (index, -1);
+      case _HitHighlight(:final index):
+        return (-1, _shownActive(index, hits));
+    }
+  }
+
+  /// Highlights the stop at [index] across [items] and the game data.
+  void _moveTo(int index, List<PaletteItem> items) => setState(() {
+    _highlight = switch (index) {
+      < 0 => const _NoHighlight(),
+      final i when i < items.length => _ItemHighlight(items[i].identity),
+      final i => _HitHighlight(i - items.length),
+    };
+  });
 
   void _changed(String text) {
-    setState(() => _active = -1);
+    setState(() => _highlight = const _NoHighlight());
     ref.read(quickSearchProvider.notifier).setQuery(text);
+  }
+
+  /// What the offer lists now, not as last built: a row that stopped
+  /// applying since that build (Sign in once someone signed in) is not
+  /// there, so neither Enter nor a tap can choose it.
+  List<PaletteItem> _liveItems() => ref
+      .read(paletteOfferProvider)
+      .match(_controller.text, AppLocalizations.of(context));
+
+  /// Hands [item] on, if the offer still lists it; the inline field then
+  /// clears its query, as Escape does.
+  void _choose(PaletteItem item) {
+    if (!_liveItems().any((live) => live.identity == item.identity)) {
+      setState(() => _highlight = const _NoHighlight());
+      return;
+    }
+    widget.onChoose?.call(item);
+    if (!mounted || widget.onClose != null) return;
+    _controller.clear();
+    _changed('');
   }
 
   /// Where the panel's top edge is in the window: below the anchor, by the
@@ -147,10 +240,11 @@ class _QuickSearchFieldState extends ConsumerState<QuickSearchField> {
     final l10n = AppLocalizations.of(context);
     final colors = EmberColors.of(context);
     final state = ref.watch(quickSearchProvider);
-    final count = _count(state);
-    final active = _shownActive(count);
+    final items = ref.watch(paletteOfferProvider).match(_controller.text, l10n);
+    final (activeItem, active) = _shown(items, _count(state));
     final showPanel =
-        state is! SearchBlank && (widget.onClose != null || _focus.hasFocus);
+        (state is! SearchBlank || items.isNotEmpty) &&
+        (widget.onClose != null || _focus.hasFocus);
     return OverlayPortal(
       controller: _overlay,
       overlayChildBuilder: (context) => !showPanel
@@ -169,10 +263,18 @@ class _QuickSearchFieldState extends ConsumerState<QuickSearchField> {
                     width: widget.panelWidth,
                     child: QuickSearchPanel(
                       state: state,
+                      items: items,
+                      activeItem: activeItem,
+                      onItemHover: (index) => setState(
+                        () =>
+                            _highlight = _ItemHighlight(items[index].identity),
+                      ),
+                      onItemChosen: (index) => _choose(items[index]),
                       top: _panelTop,
                       active: active,
                       fullWidth: widget.onClose != null,
-                      onHover: (index) => setState(() => _active = index),
+                      onHover: (index) =>
+                          setState(() => _highlight = _HitHighlight(index)),
                     ),
                   ),
                 ),
@@ -197,6 +299,7 @@ class _QuickSearchFieldState extends ConsumerState<QuickSearchField> {
               textInputAction: TextInputAction.search,
               // The search action keeps focus, so the results stay open.
               onEditingComplete: () {},
+              onSubmitted: (_) => _submit(),
               style: EmberType.body.copyWith(color: colors.ink),
               cursorColor: colors.ink,
               decoration: InputDecoration(
@@ -219,4 +322,29 @@ class _QuickSearchFieldState extends ConsumerState<QuickSearchField> {
       ),
     );
   }
+}
+
+/// What the field highlights.
+sealed class _Highlight {
+  const _Highlight();
+}
+
+/// Nothing.
+final class _NoHighlight extends _Highlight {
+  const _NoHighlight();
+}
+
+/// The page or command with [identity], wherever it is listed.
+final class _ItemHighlight extends _Highlight {
+  const _ItemHighlight(this.identity);
+
+  final PaletteIdentity identity;
+}
+
+/// The game-data stop at [index]: a result, or the more-matches notice
+/// after the last one.
+final class _HitHighlight extends _Highlight {
+  const _HitHighlight(this.index);
+
+  final int index;
 }

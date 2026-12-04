@@ -1,4 +1,5 @@
-import 'package:kaname_app/shell/logic/slot_registry.dart';
+import 'package:kaname_app/settings/settings_module.dart';
+import 'package:kaname_app/shell/logic/area_registry.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A stateful widget that counts taps, to prove a subtree stays mounted.
@@ -24,20 +25,42 @@ class StateProbeState extends State<StateProbe> {
   );
 }
 
-ModuleSlot _slot(String id, WidgetBuilder builder, String label) => ModuleSlot(
-  id: id,
-  path: '/$id',
-  label: (_) => label,
-  icon: Icons.circle_outlined,
-  builder: builder,
+/// A test area, declared by a test module, whose page is at `/<id>`.
+ShellModule testAreaModule(
+  String id,
+  String label, {
+  WidgetBuilder? builder,
+  String? capability,
+}) => ShellModule(
+  id: 'test.$id',
+  area: DeclaredArea(
+    id: id,
+    label: (_) => label,
+    icon: Icons.circle_outlined,
+    capability: capability,
+  ),
+  pages: [
+    ShellPage(
+      id: id,
+      path: '/$id',
+      label: (_) => label,
+      builder: builder ?? (_) => Center(child: Text('$label page')),
+    ),
+  ],
 );
 
-/// A registry like M0's whose Home screen is a [StateProbe].
-SlotRegistry probeRegistry() => SlotRegistry(
-  slots: [
-    _slot('home', (_) => const StateProbe(), 'Home'),
-    _slot('personal', (_) => const SizedBox(), 'Personal'),
-    _slot('organisation', (_) => const SizedBox(), 'Organisation'),
-  ],
-  settings: _slot('settings', (_) => const SizedBox(), 'Settings'),
-);
+/// Settings plus a Home test area, registered first, whose page is a
+/// [StateProbe]: two areas to switch between.
+List<ShellModule> probeModules() => [
+  testAreaModule('home', 'Home', builder: (_) => const StateProbe()),
+  settingsModule,
+];
+
+/// Three test areas (Home, Personal, Organisation), then Settings: four
+/// destinations in rail order.
+List<ShellModule> fourAreaModules() => [
+  testAreaModule('home', 'Home'),
+  testAreaModule('personal', 'Personal'),
+  testAreaModule('organisation', 'Organisation'),
+  settingsModule,
+];

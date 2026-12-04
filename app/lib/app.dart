@@ -6,11 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'server/ui/server_indicator.dart';
 import 'settings/logic/theme_choice_notifier.dart';
+import 'shell/logic/area_registry.dart';
+import 'shell/logic/area_visibility.dart';
 import 'shell/logic/router.dart';
-import 'shell/logic/slot_registry.dart';
 import 'static_data/logic/server_static_data_status_notifier.dart';
 
-/// The Kaname app: the shell over the registry's destinations.
+/// The Kaname app: the shell over the registered modules' areas
+/// ([areaRegistryProvider]).
 ///
 /// Carried constraint C5: `themeAnimationDuration: Duration.zero` stays on the
 /// app's `MaterialApp`. Ember switches themes instantly, so a theme change
@@ -20,12 +22,8 @@ import 'static_data/logic/server_static_data_status_notifier.dart';
 /// theme mode follows [themeChoiceProvider]; the server and theme providers
 /// are overridden by `main()` and by tests.
 class KanameApp extends ConsumerStatefulWidget {
-  /// Creates the app over [registry] (the M0 registry when omitted), starting
-  /// at [initialLocation].
-  const KanameApp({this.registry, this.initialLocation = '/home', super.key});
-
-  /// The module slots to show; the M0 registry when null.
-  final SlotRegistry? registry;
+  /// Creates the app, starting at [initialLocation].
+  const KanameApp({this.initialLocation = shellRootPath, super.key});
 
   /// The location the router starts at.
   final String initialLocation;
@@ -36,7 +34,12 @@ class KanameApp extends ConsumerStatefulWidget {
 
 class _KanameAppState extends ConsumerState<KanameApp> {
   late final GoRouter _router = buildRouter(
-    registry: widget.registry ?? SlotRegistry.m0(),
+    registry: ref.read(areaRegistryProvider),
+    // The first visible area's landing page; while none is visible, the
+    // not-found state.
+    rootLocation: () =>
+        ref.read(visibleAreasProvider).firstOrNull?.landing.path ??
+        notFoundPath,
     initialLocation: widget.initialLocation,
     statusBarTrailing: const ServerStatusIndicator(),
   );

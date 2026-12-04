@@ -1,0 +1,221 @@
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/settings/ui/settings_screen.dart';
+import 'package:kaname_app/shell/ui/shell_keys.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/pump_shell.dart';
+import '../support/test_sessions.dart';
+
+const _wide = Size(1440, 900);
+const _phone = Size(390, 800);
+
+Finder get _chip => find.byKey(ShellKeys.chip);
+
+String? _focusLabel() => FocusManager.instance.primaryFocus?.debugLabel;
+
+Future<ShellHarness> _pump(
+  WidgetTester tester, {
+  Size size = _wide,
+  String location = '/settings',
+}) => pumpShell(
+  tester,
+  size: size,
+  location: location,
+  extraOverrides: testAccountOverrides,
+);
+
+TestAccount _account(ShellHarness harness) =>
+    harness.container.read(testAccountProvider.notifier);
+
+void main() {
+  testWidgets('signed in shows initials and name', (tester) async {
+    final session = await testSession();
+    final harness = await _pump(tester);
+    _account(harness).use(session);
+    await tester.pumpAndSettle();
+
+    expect(find.descendant(of: _chip, matching: find.text('AV')), findsOne);
+    expect(
+      find.descendant(of: _chip, matching: find.text('Aster Vey')),
+      findsOne,
+    );
+
+    await tester.tap(_chip);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(ShellKeys.chipSettings), findsOne);
+    expect(find.byKey(ShellKeys.chipSignOut), findsOne);
+    expect(
+      tester.widget<MenuItemButton>(find.byKey(ShellKeys.chipSignOut)).enabled,
+      isTrue,
+    );
+  });
+
+  testWidgets('Sign out is disabled with a reason while the account is busy', (
+    tester,
+  ) async {
+    final session = await testSession();
+    final harness = await _pump(tester);
+    _account(harness)
+      ..use(session)
+      ..setBusy(true);
+    await tester.pumpAndSettle();
+
+    await tester.tap(_chip);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<MenuItemButton>(find.byKey(ShellKeys.chipSignOut)).enabled,
+      isFalse,
+    );
+    expect(find.text('An account change is finishing.'), findsOne);
+  });
+
+  testWidgets('a replaced session closes the menu, focuses the chip, and the '
+      'retained Sign out for the old session does nothing', (tester) async {
+    // Two distinct sessions of one character: an id comparison would take
+    // them for the same.
+    final first = await testSession(token: 'a' * 43);
+    final second = await testSession(token: 'b' * 43);
+    final harness = await _pump(tester);
+    final account = _account(harness)..use(first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(_chip);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    final retained = tester
+        .widget<MenuItemButton>(find.byKey(ShellKeys.chipSignOut))
+        .onPressed!;
+
+    account.use(second);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(ShellKeys.chipSignOut), findsNothing);
+    expect(_focusLabel(), 'character chip');
+
+    retained();
+    await tester.pumpAndSettle();
+
+    final state = harness.container.read(testAccountProvider);
+    expect(identical(state.session, second), isTrue);
+    expect(state.signOuts, 0);
+    expect(find.descendant(of: _chip, matching: find.text('AV')), findsOne);
+  });
+
+  testWidgets('Sign out from the menu signs out and shows Sign in', (
+    tester,
+  ) async {
+    final session = await testSession();
+    final harness = await _pump(tester);
+    _account(harness).use(session);
+    await tester.pumpAndSettle();
+
+    await tester.tap(_chip);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ShellKeys.chipSignOut));
+    await tester.pumpAndSettle();
+
+    final state = harness.container.read(testAccountProvider);
+    expect(state.signOuts, 1);
+    expect(state.session, isNull);
+    expect(
+      find.descendant(of: _chip, matching: find.text('Sign in')),
+      findsOne,
+    );
+  });
+
+  testWidgets('signed out shows Sign in', (tester) async {
+    final harness = await _pump(tester, location: '/licences-elsewhere');
+
+    expect(
+      find.descendant(of: _chip, matching: find.text('Sign in')),
+      findsOne,
+    );
+
+    await tester.tap(_chip);
+    await tester.pumpAndSettle();
+
+    final uri = harness.router.routeInformationProvider.value.uri;
+    expect(uri.path, '/settings');
+    expect(uri.fragment, 'account');
+    expect(find.byType(SettingsScreen), findsOne);
+  });
+
+  testWidgets('a long name ends in an ellipsis and stays the semantic label', (
+    tester,
+  ) async {
+    const long = 'Commander Aster Vey of the Outer Reaches';
+    final semantics = tester.ensureSemantics();
+    final session = await testSession(name: long);
+    final harness = await _pump(tester, size: _phone);
+    _account(harness).use(session);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final text = find.descendant(of: _chip, matching: find.text(long));
+    expect(
+      tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
+      isTrue,
+    );
+    expect(find.descendant(of: _chip, matching: find.text('CR')), findsOne);
+    expect(tester.getSemantics(_chip).label, long);
+    semantics.dispose();
+  });
+
+  testWidgets('an empty name shows Signed in with no initials or ID', (
+    tester,
+  ) async {
+    final session = await testSession(name: '');
+    final harness = await _pump(tester);
+    _account(harness).use(session);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: _chip, matching: find.text('Signed in')),
+      findsOne,
+    );
+    final texts = find.descendant(of: _chip, matching: find.byType(Text));
+    expect(texts, findsOne, reason: 'no monogram');
+  });
+
+  testWidgets('the chip menu opens, moves and closes by keyboard', (
+    tester,
+  ) async {
+    final session = await testSession();
+    final harness = await _pump(tester);
+    _account(harness).use(session);
+    await tester.pumpAndSettle();
+
+    Focus.of(
+      tester.element(find.descendant(of: _chip, matching: find.byType(Center))),
+    ).requestFocus();
+    await tester.pump();
+    expect(_focusLabel(), 'character chip');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byKey(ShellKeys.chipSettings), findsOne);
+    expect(_focusLabel(), 'chip menu first item');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    final signOut = find.byKey(ShellKeys.chipSignOut);
+    expect(
+      Focus.of(
+        tester.element(
+          find.descendant(of: signOut, matching: find.byType(Text)),
+        ),
+      ).hasPrimaryFocus,
+      isTrue,
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(ShellKeys.chipSettings), findsNothing);
+    expect(_focusLabel(), 'character chip');
+  });
+}

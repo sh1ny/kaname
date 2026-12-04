@@ -118,8 +118,13 @@ final class Starting extends NoBundleReason {
 
 /// A bundle is being downloaded, checked or indexed, or waits its turn.
 final class Downloading extends NoBundleReason {
-  /// Creates the reason.
-  const Downloading();
+  /// Creates the reason; [retryingRefused] when this attempt's last
+  /// download of the same bundle (build and hash) was refused.
+  const Downloading({this.retryingRefused = false});
+
+  /// Whether the bundle being fetched was refused on its last download in
+  /// this attempt, so the refusal still explains why there is no game data.
+  final bool retryingRefused;
 }
 
 /// The app has no usable server address.

@@ -7,18 +7,30 @@ import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../settings/logic/section_requests.dart';
 import '../../static_data/logic/quick_search.dart';
 import '../../static_data/ui/quick_search_field.dart';
 import '../../static_data/ui/quick_search_keys.dart';
+import '../logic/area_registry.dart';
 import '../logic/browser_history_provider.dart';
+import '../logic/palette.dart';
 import '../logic/router.dart';
+import 'breadcrumbs.dart';
+import 'character_chip.dart';
 import 'shell_icon_button.dart';
 import 'shell_keys.dart';
 
-/// The 44px top bar: the app's name, the sidebar drawer toggle on narrow
-/// windows, quick search and the inspector toggle.
+/// The 44px top bar (design D5): where the person is, quick search, the
+/// inspector toggle and the character chip.
 ///
-/// Quick search is an inline field when [inlineSearch] (wide windows) and,
+/// Above 760px it starts with the breadcrumbs ([crumbs]) and holds the
+/// inline search field, [inlineSearchWidth] wide and narrowing to
+/// [inlineSearchMinWidth] when the bar is short of room. At or below 760px it
+/// starts with the sidebar drawer toggle and the current page's name, then
+/// the search button, the inspector toggle and the chip. The app's name is
+/// not shown; the window title keeps it.
+///
+/// Quick search is an inline field when [inlineSearch] and,
 /// otherwise, a button that opens a full-width search over the bar; Escape or
 /// back closes it and returns focus to the button (design D22). The narrow
 /// search is open exactly while the location carries [searchMarker]: opening
@@ -26,15 +38,41 @@ import 'shell_keys.dart';
 /// Back leaves the page. The bar is
 /// always mounted, so it also keeps the static data alive by watching
 /// [quickSearchProvider].
+///
+/// A [searchRequests] notification (Ctrl K) focuses the inline field, or
+/// opens the full-width search. A page or command chosen in the search acts
+/// as design D12 says: a command that does not navigate runs at once and
+/// the search closes the usual way; a page, or Sign in, opens with `go` on
+/// a wide window, and in the full-width search replaces the search's
+/// history entry, so Back from the page returns to where the search was
+/// opened. [onPageOpened] then moves focus to the page; a Settings section
+/// focuses its own heading instead (design D10).
+///
+/// C6: a page choice made in the full-width search before the browser has
+/// recorded the search's entry is held on that wait as its only pending
+/// target, with the full marked location it was made on. It replaces the
+/// entry once the entry is recorded, and only if the location is still
+/// exactly that one and the choice still applies (the page still listed,
+/// Sign in only while signed out). Escape, Back, a resize out of the narrow
+/// layout, any browser report, any app navigation that leaves that marked
+/// location (even one that comes back to it before the entry is recorded),
+/// or a later choice drops it; none commits once the search is closing. One exception: choosing the location already
+/// under the search (Sign in over the account section) closes the search
+/// at once, adds or replaces no entry, and asks Settings to show that
+/// section again, which focuses its heading.
 class ShellTopBar extends ConsumerStatefulWidget {
   /// Creates the top bar.
   const ShellTopBar({
     required this.inspectorOpen,
     required this.onInspectorToggle,
     required this.inspectorToggleFocus,
+    required this.crumbs,
+    required this.title,
     this.inlineSearch = false,
     this.onDrawerToggle,
     this.drawerOpen = false,
+    this.searchRequests,
+    this.onPageOpened,
     super.key,
   });
 
@@ -48,8 +86,16 @@ class ShellTopBar extends ConsumerStatefulWidget {
   /// focus there.
   final FocusNode inspectorToggleFocus;
 
-  /// Whether quick search is an inline field (wide windows) rather than a
-  /// button that opens a full-width search.
+  /// Where the person is: the breadcrumbs, the current page last.
+  final List<Crumb> crumbs;
+
+  /// The current page's name, shown in place of [crumbs] on a narrow
+  /// window.
+  final String title;
+
+  /// Whether quick search is an inline field (above 760px) rather than a
+  /// button that opens a full-width search; it also chooses breadcrumbs over
+  /// the page's name.
   final bool inlineSearch;
 
   /// Called when the drawer toggle is pressed; null hides the toggle (the
@@ -59,8 +105,28 @@ class ShellTopBar extends ConsumerStatefulWidget {
   /// Whether the sidebar drawer is open.
   final bool drawerOpen;
 
-  /// The inline search field's width.
+  /// Notifies when the person asks for the search (Ctrl K).
+  final Listenable? searchRequests;
+
+  /// Called after a page chosen in the search opens, to move focus to it.
+  final VoidCallback? onPageOpened;
+
+  /// The inline search field's width when the bar has room.
   static const double inlineSearchWidth = 360;
+
+  /// The narrowest the inline search field gets.
+  static const double inlineSearchMinWidth = 240;
+
+  /// The width the bar keeps for everything but the inline field: the
+  /// breadcrumbs' room, the inspector toggle and the chip.
+  static const double _reservedWidth = 520;
+
+  /// The inline field's width in a bar [barWidth] wide.
+  static double inlineSearchWidthFor(double barWidth) =>
+      (barWidth - _reservedWidth).clamp(
+        inlineSearchMinWidth,
+        inlineSearchWidth,
+      );
 
   @override
   ConsumerState<ShellTopBar> createState() => _ShellTopBarState();
@@ -72,6 +138,9 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
   /// The widget the search panel hangs from, measured for the panel's room.
   final _searchTarget = GlobalKey(debugLabel: 'search anchor');
   final _searchButtonFocus = FocusNode(debugLabel: 'search button');
+
+  /// The search field's focus, inline or full width: one exists at a time.
+  final _fieldFocus = FocusNode(debugLabel: 'quick search field');
   GoRouteInformationProvider? _locations;
 
   /// Whether the full-width search is open (narrow windows).
@@ -108,6 +177,7 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
+    widget.searchRequests?.addListener(_onSearchRequest);
     // The browser history reads the tag of the entry the page loaded on when
     // it is created, which must come before the router's first report.
     ref.read(browserHistoryProvider);
@@ -151,6 +221,10 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
   @override
   void didUpdateWidget(ShellTopBar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.searchRequests, widget.searchRequests)) {
+      oldWidget.searchRequests?.removeListener(_onSearchRequest);
+      widget.searchRequests?.addListener(_onSearchRequest);
+    }
     if (oldWidget.inlineSearch == widget.inlineSearch) return;
     // The other kind of field replaces the one that held the text, so the
     // query and its results end together with it. A narrow search that was
@@ -171,6 +245,8 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    widget.searchRequests?.removeListener(_onSearchRequest);
+    _fieldFocus.dispose();
     _searchArea.dispose();
     _locations?.removeListener(_onLocation);
     _searchButtonFocus.dispose();
@@ -205,6 +281,13 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     final marked = hasSearchMarker(_location);
     final fromBrowser = _reportedByBrowser(_locations!.value);
     if (fromBrowser) _browserReported();
+    // A report that leaves the marked location a page choice was made on
+    // drops the choice for good, even if a later one comes back to it.
+    if (_wait case final _Recording recording
+        when recording.pending != null &&
+            recording.pending!.on != _location.toString()) {
+      _wait = recording.copyWith(pending: null);
+    }
     final ownEntry = _searchOpen && _location.path == _openPath;
     if (marked && !fromBrowser && !ownEntry) {
       // Tied to this report: a Back or Forward the browser reports before
@@ -214,7 +297,8 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
       _afterFrame(() {
         if (_browserReports == reports) _dropMarker();
       });
-      if (_searchOpen) _endSearch();
+      // The app navigated: focus is the navigation's to place.
+      if (_searchOpen) _endSearch(focusButton: false);
       return;
     }
     if (marked) _openPath = _location.path;
@@ -223,7 +307,10 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
       case (true, false):
         setState(() => _searchOpen = true);
       case (false, true):
-        _endSearch();
+        // Back closes the search with nothing chosen, so focus returns to
+        // its button; an app navigation (a problem, a link) places focus
+        // itself, such as on a section's heading.
+        _endSearch(focusButton: fromBrowser);
       case _:
         break;
     }
@@ -324,6 +411,14 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     if (history == null) return;
     final marked = hasSearchMarker(_location);
     final sameEntry = marked && _location.path == recording.path;
+    if (recording.pending case final pending?
+        when !recording.closeAfter &&
+            _searchOpen &&
+            _location.toString() == pending.on &&
+            ref.read(paletteOfferProvider).offers(pending.identity)) {
+      _commit(pending.location);
+      return;
+    }
     if (recording.closeAfter) {
       if (sameEntry) {
         history.tagCurrentEntry();
@@ -371,7 +466,11 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     }
     switch (_wait) {
       case final _Recording recording:
-        _wait = recording.copyWith(closeAfter: true, reopenAfter: false);
+        _wait = recording.copyWith(
+          closeAfter: true,
+          reopenAfter: false,
+          pending: null,
+        );
       case _SteppingBack():
         break;
       case _Settled():
@@ -386,11 +485,103 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     Router.neglect(context, () => router.go(withoutSearchMarker(_location)));
   }
 
-  void _endSearch() {
+  /// Ends the search; with [focusButton], focus returns to the search
+  /// button after the frame.
+  void _endSearch({bool focusButton = true}) {
     ref.read(quickSearchProvider.notifier).clear();
     setState(() => _searchOpen = false);
-    _afterFrame(_searchButtonFocus.requestFocus);
+    if (focusButton) _afterFrame(_searchButtonFocus.requestFocus);
   }
+
+  /// Ctrl K: focuses the inline field, or opens the full-width search, or
+  /// focuses its field when it is open.
+  void _onSearchRequest() {
+    if (!mounted) return;
+    if (widget.inlineSearch || _searchOpen) {
+      _fieldFocus.requestFocus();
+    } else {
+      _openSearch();
+    }
+  }
+
+  /// Acts on what the person chose in the search (design D12).
+  void _choose(PaletteItem item) {
+    switch (item) {
+      case PaletteCommand(action: RunNow(:final run)):
+        // Against the target it was listed for; history is not touched.
+        // Taken before the await: the notice outlives the search.
+        final messenger = ScaffoldMessenger.of(context);
+        final l10n = AppLocalizations.of(context);
+        unawaited(
+          run().then((notice) {
+            if (notice == null) return;
+            messenger
+              ..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(content: Text(notice(l10n))));
+          }),
+        );
+        if (!widget.inlineSearch) _closeSearch();
+      case PaletteCommand(action: OpenLocation(:final location)):
+        _open(location, item.identity);
+      case PalettePage(:final page):
+        _open(page.path, item.identity);
+    }
+  }
+
+  /// Opens [location], chosen as the row with [identity].
+  void _open(String location, PaletteIdentity identity) {
+    if (widget.inlineSearch) {
+      final section = _requestSection(location);
+      GoRouter.of(context).go(location);
+      if (!section) _afterFrame(() => widget.onPageOpened?.call());
+      return;
+    }
+    if (!_searchOpen) return;
+    // Already there: the search closes and nothing is added to history.
+    // Focus goes where a page choice sends it, after the search button's
+    // focus that closing schedules: the section's heading, or the page.
+    if (withoutSearchMarker(_location) == location) {
+      _closeSearch();
+      if (!_requestSection(location)) {
+        _afterFrame(() => widget.onPageOpened?.call());
+      }
+      return;
+    }
+    switch (_wait) {
+      case _SteppingBack():
+        // The search is closing: nothing commits.
+        break;
+      case final _Recording recording:
+        if (recording.closeAfter) break;
+        // The latest choice replaces any earlier one.
+        _wait = recording.copyWith(
+          pending: (
+            location: location,
+            identity: identity,
+            on: _location.toString(),
+          ),
+        );
+      case _Settled():
+        _commit(location);
+    }
+  }
+
+  /// Replaces the search's marked entry with [location] and closes the
+  /// search, focus going to the page.
+  void _commit(String location) {
+    ref.read(quickSearchProvider.notifier).clear();
+    setState(() => _searchOpen = false);
+    final router = GoRouter.of(context);
+    final section = _requestSection(location);
+    Router.neglect(context, () => router.go(location));
+    if (!section) _afterFrame(() => widget.onPageOpened?.call());
+  }
+
+  /// A Settings section shows itself again even when it is shown now, and
+  /// its heading takes focus: true when [location] names one, and then the
+  /// page's focus is left to it.
+  bool _requestSection(String location) =>
+      ref.read(settingsSectionRequestProvider.notifier).requestFor(location);
 
   @override
   Widget build(BuildContext context) {
@@ -418,7 +609,13 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
               padding: const EdgeInsets.symmetric(horizontal: EmberSpace.sm),
               child: fullWidthSearch
                   ? _fullWidthSearch(l10n)
-                  : _bar(l10n, colors),
+                  : LayoutBuilder(
+                      builder: (context, constraints) => _bar(
+                        l10n,
+                        colors,
+                        ShellTopBar.inlineSearchWidthFor(constraints.maxWidth),
+                      ),
+                    ),
             ),
           ),
         ),
@@ -461,6 +658,8 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
                 // The panel spans the window: the bar's width plus its padding.
                 panelWidth: constraints.maxWidth + 2 * EmberSpace.sm,
                 onClose: _closeSearch,
+                onChoose: _choose,
+                focusNode: _fieldFocus,
                 autofocus: true,
               ),
             ),
@@ -470,7 +669,11 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     ),
   );
 
-  Widget _bar(AppLocalizations l10n, EmberColors colors) => Row(
+  Widget _bar(
+    AppLocalizations l10n,
+    EmberColors colors,
+    double fieldWidth,
+  ) => Row(
     children: [
       if (widget.onDrawerToggle case final onDrawerToggle?)
         ShellIconButton(
@@ -480,24 +683,33 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
           icon: const Icon(Icons.menu),
           onPressed: onDrawerToggle,
         ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: EmberSpace.sm),
-        child: Text(
-          l10n.appTitle,
-          style: EmberType.uiHeading.copyWith(color: colors.ink),
-        ),
+      Expanded(
+        child: widget.inlineSearch
+            ? ShellBreadcrumbs(crumbs: widget.crumbs)
+            : Padding(
+                padding: const EdgeInsets.symmetric(horizontal: EmberSpace.sm),
+                child: Text(
+                  widget.title,
+                  key: ShellKeys.pageTitle,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: EmberType.uiHeading.copyWith(color: colors.ink),
+                ),
+              ),
       ),
-      const Spacer(),
       if (widget.inlineSearch)
         CompositedTransformTarget(
           key: _searchTarget,
           link: _searchLink,
           child: SizedBox(
-            width: ShellTopBar.inlineSearchWidth,
+            width: fieldWidth,
             child: QuickSearchField(
               anchor: _searchLink,
               anchorKey: _searchTarget,
-              panelWidth: ShellTopBar.inlineSearchWidth,
+              panelWidth: fieldWidth,
+              onChoose: _choose,
+              focusNode: _fieldFocus,
             ),
           ),
         )
@@ -519,6 +731,8 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
         selectedIcon: const Icon(Icons.view_sidebar),
         onPressed: widget.onInspectorToggle,
       ),
+      const SizedBox(width: EmberSpace.sm),
+      const CharacterChip(),
     ],
   );
 }
@@ -550,6 +764,7 @@ final class _Recording extends _HistoryWait {
     required this.path,
     required this.closeAfter,
     this.reopenAfter = false,
+    this.pending,
   });
 
   /// Which recording this is, so a stale callback can tell.
@@ -559,16 +774,37 @@ final class _Recording extends _HistoryWait {
   final bool closeAfter;
   final bool reopenAfter;
 
+  /// A page choice made before the entry was recorded: where it leads, the
+  /// row it was, and the full marked location it was made on.
+  final _PendingChoice? pending;
+
   @override
   bool get leaving => closeAfter;
 
-  _Recording copyWith({bool? closeAfter, bool? reopenAfter}) => _Recording(
+  _Recording copyWith({
+    bool? closeAfter,
+    bool? reopenAfter,
+    Object? pending = _keep,
+  }) => _Recording(
     id: id,
     path: path,
     closeAfter: closeAfter ?? this.closeAfter,
     reopenAfter: reopenAfter ?? this.reopenAfter,
+    pending: identical(pending, _keep)
+        ? this.pending
+        : pending as _PendingChoice?,
   );
 }
+
+/// A page choice waiting for the search's entry to be recorded.
+typedef _PendingChoice = ({
+  String location,
+  PaletteIdentity identity,
+  String on,
+});
+
+/// Keeps a [_Recording.copyWith] field as it is.
+const Object _keep = Object();
 
 /// The bar asked the browser to step back off a marked entry and the
 /// browser has not reported the result yet; with [reopenAfter] the search

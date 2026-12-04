@@ -3,7 +3,9 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kaname_app/access_control/logic/access_visibility.dart';
@@ -19,6 +21,12 @@ import 'package:kaname_app/server/logic/server_status.dart';
 import 'package:kaname_app/settings/data/theme_choice.dart';
 import 'package:kaname_app/settings/logic/app_version.dart';
 import 'package:kaname_app/settings/logic/theme_choice_notifier.dart';
+import 'package:kaname_app/settings/settings_module.dart';
+import 'package:kaname_app/shell/logic/area_registry.dart';
+import 'package:kaname_app/shell/logic/area_visibility.dart';
+import 'package:kaname_app/shell/logic/shell_commands.dart';
+import 'package:kaname_app/shell/ui/not_found_screen.dart';
+import 'package:kaname_app/shell/ui/shell_keys.dart';
 import 'package:kaname_app/static_data/logic/admin_session_notifier.dart';
 import 'package:kaname_app/static_data/logic/server_static_data_status_notifier.dart';
 import 'package:kaname_app/static_data/logic/static_data_notifier.dart';
@@ -28,12 +36,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../static_data/server_static_data_status_notifier_test.dart'
     show FakeStaticDataNotifier, FakeStatusClient;
+import '../support/state_probe.dart';
 
 final _origin = Uri.parse('https://kaname.test/api/');
 const _account = '9007199254740993';
 const _token = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const _admin = 'access.admin';
 const _staticData = 'static-data.admin';
+const _gated = 'logistics.read';
 
 Future<ConnectedSession> _login({
   String character = '10',
@@ -90,9 +100,11 @@ ProviderContainer _container(
   ConnectedSession session, {
   bool page = false,
   bool realRouter = false,
+  List<Override> extra = const [],
 }) {
   final container = ProviderContainer.test(
     overrides: [
+      ...extra,
       connectedAccountSessionProvider.overrideWith((ref) => ref.watch(_viewer)),
       serverTargetProvider.overrideWith((ref) => ref.watch(_target)),
       desktopAccountProvider.overrideWith((_) async => null),
@@ -443,6 +455,143 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'Access management opened directly at its address checks access in place',
+    (tester) async {
+      final session = await _login();
+      var summaries = 0;
+      var allowed = true;
+      await http.runWithClient(
+        () async {
+          final container = _container(session, realRouter: true);
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: const KanameApp(initialLocation: accessManagementPath),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(summaries, 1);
+          expect(find.byType(AccessManagementPage), findsOneWidget);
+          expect(find.text('Create group'), findsOneWidget);
+
+          allowed = false;
+          await _tap(tester, 'Refresh access');
+          await tester.pumpAndSettle();
+          expect(summaries, 2);
+          expect(find.byType(AccessManagementPage), findsOneWidget);
+          expect(find.text('Create group'), findsNothing);
+        },
+        () => MockClient(
+          (request) async => switch (_method(request)) {
+            'summary' => () {
+              summaries++;
+              return _json(_reply(allowed ? [_admin] : []).toJson());
+            }(),
+            'groups' => _json(
+              AccessGroupPage(status: AccessStatus.ok, groups: []).toJson(),
+            ),
+            _ => _json({}, 404),
+          },
+        ),
+      );
+    },
+  );
+
+  testWidgets('Manage access groups in Settings puts the page\'s address in '
+      'the browser, and its Back returns to Settings', (tester) async {
+    final session = await _login();
+    await http.runWithClient(
+      () async {
+        final container = _container(session, realRouter: true);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const KanameApp(initialLocation: '/settings'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        GoRouter router() =>
+            GoRouter.of(tester.element(find.byType(Scaffold).first));
+
+        await _tap(tester, 'Manage access groups');
+        await tester.pumpAndSettle();
+        expect(find.byType(AccessManagementPage), findsOneWidget);
+        expect(
+          router().routeInformationProvider.value.uri.path,
+          accessManagementPath,
+        );
+
+        await _tap(tester, 'Back to Settings');
+        await tester.pumpAndSettle();
+        expect(find.byType(AccessManagementPage), findsNothing);
+        expect(router().routeInformationProvider.value.uri.path, '/settings');
+      },
+      () => MockClient(
+        (request) async => switch (_method(request)) {
+          'summary' => _json(_reply([_admin]).toJson()),
+          'groups' => _json(
+            AccessGroupPage(status: AccessStatus.ok, groups: []).toJson(),
+          ),
+          _ => _json({}, 404),
+        },
+      ),
+    );
+  });
+
+  testWidgets('C4: an area gated on a capability confirmed in Settings shows '
+      'not-found once Settings is left', (tester) async {
+    final session = await _login();
+    await http.runWithClient(
+      () async {
+        final container = _container(
+          session,
+          realRouter: true,
+          extra: [
+            areaRegistryProvider.overrideWithValue(
+              AreaRegistry(
+                modules: [
+                  testAreaModule('logistics', 'Logistics', capability: _gated),
+                  settingsModule,
+                ],
+                shellCommands: shellCommands,
+              ),
+            ),
+          ],
+        );
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const KanameApp(initialLocation: '/settings'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        // Confirmed in Settings: the area shows.
+        expect(container.read(shellCapabilitiesProvider), contains(_gated));
+        final rail = find.byKey(ShellKeys.rail('logistics'));
+        expect(rail, findsOneWidget);
+
+        await tester.tap(rail);
+        await tester.pumpAndSettle();
+
+        // Leaving Settings resets the access read: the area fails closed
+        // and its address shows not-found in place.
+        expect(container.read(shellCapabilitiesProvider), isNull);
+        expect(find.byKey(ShellKeys.rail('logistics')), findsNothing);
+        expect(find.byType(NotFoundScreen), findsOneWidget);
+        expect(find.text('Logistics page'), findsNothing);
+        final router = GoRouter.of(tester.element(find.byType(NotFoundScreen)));
+        expect(router.routeInformationProvider.value.uri.path, '/logistics');
+      },
+      () => MockClient(
+        (request) async => switch (_method(request)) {
+          'summary' => _json(_reply([_gated]).toJson()),
+          _ => _json({}, 404),
+        },
+      ),
+    );
+  });
 
   testWidgets('Refresh waits for a submitted group write before rereading', (
     tester,

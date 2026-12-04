@@ -100,24 +100,6 @@ abstract class AppLocalizations {
   /// **'Kaname'**
   String get appTitle;
 
-  /// Label of the Home destination in the rail, bottom bar and its empty state.
-  ///
-  /// In en, this message translates to:
-  /// **'Home'**
-  String get navHome;
-
-  /// Label of the Personal destination.
-  ///
-  /// In en, this message translates to:
-  /// **'Personal'**
-  String get navPersonal;
-
-  /// Label of the Organisation destination.
-  ///
-  /// In en, this message translates to:
-  /// **'Organisation'**
-  String get navOrganisation;
-
   /// Label of the Settings destination.
   ///
   /// In en, this message translates to:
@@ -196,10 +178,10 @@ abstract class AppLocalizations {
   /// **'There is nothing at this address.'**
   String get notFoundBody;
 
-  /// Label of the control that leads from the not-found state to Home.
+  /// Label of the control that leads from the not-found state to the start page.
   ///
   /// In en, this message translates to:
-  /// **'Go to Home'**
+  /// **'Go to the start page'**
   String get notFoundHome;
 
   /// Heading of the Appearance section of Settings.
@@ -2103,6 +2085,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The server did not confirm the change. Check the current assignments before trying again.'**
   String get accessUnconfirmed;
+
+  /// Rail label of the Today area.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get areaToday;
+
+  /// Rail label of the Pilot area.
+  ///
+  /// In en, this message translates to:
+  /// **'Pilot'**
+  String get areaPilot;
+
+  /// Rail label of the Market area.
+  ///
+  /// In en, this message translates to:
+  /// **'Market'**
+  String get areaMarket;
+
+  /// Rail label of the Fittings area.
+  ///
+  /// In en, this message translates to:
+  /// **'Fittings'**
+  String get areaFittings;
+
+  /// Rail label of the Fleet area.
+  ///
+  /// In en, this message translates to:
+  /// **'Fleet'**
+  String get areaFleet;
+
+  /// Rail label of the Space area.
+  ///
+  /// In en, this message translates to:
+  /// **'Space'**
+  String get areaSpace;
+
+  /// Rail label of the Industry area.
+  ///
+  /// In en, this message translates to:
+  /// **'Industry'**
+  String get areaIndustry;
+
+  /// Rail label of the Corp area.
+  ///
+  /// In en, this message translates to:
+  /// **'Corp'**
+  String get areaCorp;
+
+  /// Rail label of the Admin area.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin'**
+  String get areaAdmin;
+
+  /// Name of the licences page under Settings, in breadcrumbs and search.
+  ///
+  /// In en, this message translates to:
+  /// **'Licences'**
+  String get pageLicences;
+
+  /// Name of the game-data change report page under Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Game data changes'**
+  String get pageChangeReport;
+
+  /// Name of the access management page under Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Access management'**
+  String get pageAccessManagement;
+
+  /// Label of the phone bottom bar's last item, which opens a sheet listing the areas that do not fit in the bar.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get navMore;
+
+  /// Screen-reader name of the sheet that the bottom bar's More item opens; it lists the areas that do not fit in the bar.
+  ///
+  /// In en, this message translates to:
+  /// **'More areas'**
+  String get navMoreAreas;
+
+  /// The top bar's character chip while no character is signed in; it opens the account section of Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get chipSignIn;
+
+  /// The top bar's character chip when the signed-in character has no name to show.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in'**
+  String get chipSignedIn;
+
+  /// Item in the character chip's menu that ends the session.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get chipSignOut;
+
+  /// Line under the disabled Sign out item of the character chip's menu while an account change is still finishing.
+  ///
+  /// In en, this message translates to:
+  /// **'An account change is finishing.'**
+  String get chipSignOutBusy;
+
+  /// Screen-reader name of the top bar's breadcrumbs, which show the current area and page.
+  ///
+  /// In en, this message translates to:
+  /// **'Breadcrumbs'**
+  String get breadcrumbs;
+
+  /// Status bar control at the left: how many problems the app knows about. Activating it lists them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 problem} other{{count} problems}}'**
+  String problemCount(int count);
+
+  /// Name of the status bar's list of problems, for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Problems'**
+  String get problemList;
+
+  /// Status bar problem: the last health check failed or timed out. Choosing it opens the server section of Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'The server cannot be reached.'**
+  String get problemServerUnreachable;
+
+  /// Status bar problem: the configured server address is not a valid http or https URL. Choosing it opens the server section of Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'The server address is not valid.'**
+  String get problemServerInvalid;
+
+  /// Status bar problem: the server answered but Postgres or Redis is down. Choosing it opens the server section of Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'The server reports a dependency that is down.'**
+  String get problemServerDegraded;
+
+  /// Status bar problem: the server's game data is in a format this app cannot read. Choosing it opens the game data section of Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'The game data needs a newer version of the app.'**
+  String get problemGameDataUpdate;
+
+  /// Status bar problem: the downloaded game data was refused and the app has no usable game data. Choosing it opens the game data section of Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'The game data could not be used, so there is none to search.'**
+  String get problemGameDataRefused;
+
+  /// Search command: switches the app to the dark theme and saves the choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Use dark theme'**
+  String get commandThemeDark;
+
+  /// Search command: switches the app to the light theme and saves the choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Use light theme'**
+  String get commandThemeLight;
+
+  /// Search command: makes the app follow the operating system's light or dark setting and saves the choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow the system theme'**
+  String get commandThemeSystem;
+
+  /// Search command: runs the server health check again.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the server again'**
+  String get commandCheckServer;
+
+  /// Other words, separated by spaces, that find the theme commands in the search. Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'appearance colours colors mode'**
+  String get commandSynonymsTheme;
+
+  /// Other words, separated by spaces, that find Sign in and Sign out in the search. Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'account character log login logout'**
+  String get commandSynonymsAccount;
+
+  /// Other words, separated by spaces, that find Check the server again in the search. Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'connection health status'**
+  String get commandSynonymsServer;
+
+  /// Heading of the search results group that lists pages.
+  ///
+  /// In en, this message translates to:
+  /// **'Pages'**
+  String get paletteGroupPages;
+
+  /// Heading of the search results group that lists commands.
+  ///
+  /// In en, this message translates to:
+  /// **'Commands'**
+  String get paletteGroupCommands;
+
+  /// Heading of the search results group that lists game-data matches, shown when pages or commands are listed above it.
+  ///
+  /// In en, this message translates to:
+  /// **'Game data'**
+  String get paletteGroupGameData;
 }
 
 class _AppLocalizationsDelegate

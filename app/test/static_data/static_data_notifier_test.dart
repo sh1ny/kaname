@@ -14,6 +14,7 @@ import 'package:kaname_app/static_data/data/bundle_downloader.dart'
 import 'package:kaname_app/static_data/data/bundle_store.dart';
 import 'package:kaname_app/static_data/data/file_bundle_store.dart';
 import 'package:kaname_app/static_data/logic/static_data_notifier.dart';
+import 'package:kaname_app/static_data/logic/static_data_problems.dart';
 import 'package:kaname_app/static_data/logic/static_data_state.dart';
 import 'package:kaname_client/kaname_client.dart'
     show DependencyStatus, HealthReport;
@@ -1144,4 +1145,34 @@ void main() {
       expect(h.logs, contains(contains('storage failed')));
     },
   );
+
+  test('a refused bundle\'s retry is marked as retrying the refusal, and a '
+      'new hash under the same build starts a fresh attempt', () async {
+    final h = Harness();
+    await h.start();
+    await h.send(announce(copyN1));
+    // Other bytes than the announced hash names.
+    await h.deliver(copyN2);
+    expect(h.state, noBundle<BundleRefusedReason>());
+
+    await h.clock.elapse(oneMinute);
+    expect(h.downloader.builds, [buildN + 1, buildN + 1]);
+    expect(
+      (h.state as NoBundle).reason,
+      const Downloading(retryingRefused: true),
+    );
+    expect(h.container.read(staticDataProblemsProvider), hasLength(1));
+
+    await h.send(
+      BundleAnnounced(
+        epoch: 'E1',
+        revision: 2,
+        bundle: BundleIdentity(build: buildN + 1, sha256: 'f' * 64),
+        size: copyN1.bytes.length,
+        formatMajor: bundleFormatMajor,
+      ),
+    );
+    expect((h.state as NoBundle).reason, const Downloading());
+    expect(h.container.read(staticDataProblemsProvider), isEmpty);
+  });
 }

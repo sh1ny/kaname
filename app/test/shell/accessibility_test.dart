@@ -1,16 +1,21 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/server/data/server_address.dart';
+import 'package:kaname_app/settings/settings_module.dart';
 import 'package:kaname_app/shell/logic/inspector_notifier.dart';
 import 'package:kaname_app/shell/ui/nav_item.dart';
 import 'package:kaname_app/shell/ui/shell_icon_button.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
+import 'package:kaname_app/static_data/ui/quick_search_keys.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/pump_shell.dart';
+import '../support/state_probe.dart';
 
 const _railIds = ['home', 'personal', 'organisation', 'settings'];
 
+/// Three test areas before Settings, so Tab has a rail to walk.
 /// Which rail item holds primary focus, or null.
 String? _focusedRailId(WidgetTester tester) {
   final focused = FocusManager.instance.primaryFocus;
@@ -44,7 +49,12 @@ void main() {
   testWidgets('rail items take focus in order with the ring and selected '
       'semantics', (tester) async {
     final semantics = tester.ensureSemantics();
-    await pumpShell(tester, size: const Size(1440, 900));
+    await pumpShell(
+      tester,
+      size: const Size(1440, 900),
+      modules: fourAreaModules(),
+      location: '/home',
+    );
 
     // Start from the top bar: the page's own focus scope holds no control,
     // so Tab from it goes nowhere.
@@ -110,16 +120,34 @@ void main() {
       (w) => w is IconButton || w is ShellNavItem,
     );
 
-    final wide = await pumpShell(tester, size: const Size(1440, 900));
+    // Six areas, so the phone's bottom bar shows More; a page below its
+    // area, so there is a breadcrumb link; an invalid address, so the
+    // status bar counts a problem.
+    final wide = await pumpShell(
+      tester,
+      size: const Size(1440, 900),
+      location: licencesPath,
+      target: const InvalidServer('not a url'),
+      modules: [
+        for (var i = 1; i <= 6; i++) testAreaModule('area$i', 'Area $i'),
+        settingsModule,
+      ],
+    );
     wide.container.read(inspectorProvider.notifier).open();
     await tester.pumpAndSettle();
     expectLabelled(controls, where: 'wide, inspector open');
     expect(find.byKey(ShellKeys.inspectorClose), findsOneWidget);
+    // The shell's labelled controls that are not icon-only.
+    expectLabelled(find.byKey(ShellKeys.crumb(0)), where: 'breadcrumb link');
+    expectLabelled(find.byKey(ShellKeys.chip), where: 'chip');
+    expectLabelled(find.byKey(ShellKeys.problemCount), where: 'problems');
 
     setWindowSize(tester, const Size(390, 800));
     await tester.pumpAndSettle();
     expectLabelled(controls, where: 'narrow, inspector open');
     expect(find.byKey(ShellKeys.drawerToggle), findsOneWidget);
+    expect(find.byKey(QuickSearchKeys.openButton), findsOneWidget);
+    expectLabelled(find.byKey(ShellKeys.barMore), where: 'More');
 
     semantics.dispose();
   });

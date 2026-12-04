@@ -4,18 +4,6 @@
   "@appTitle": {
     "description": "The app's name, shown in the window or browser tab title."
   },
-  "navHome": "Home",
-  "@navHome": {
-    "description": "Label of the Home destination in the rail, bottom bar and its empty state."
-  },
-  "navPersonal": "Personal",
-  "@navPersonal": {
-    "description": "Label of the Personal destination."
-  },
-  "navOrganisation": "Organisation",
-  "@navOrganisation": {
-    "description": "Label of the Organisation destination."
-  },
   "navSettings": "Settings",
   "@navSettings": {
     "description": "Label of the Settings destination."
@@ -68,9 +56,9 @@
   "@notFoundBody": {
     "description": "Body of the not-found state."
   },
-  "notFoundHome": "Go to Home",
+  "notFoundHome": "Go to the start page",
   "@notFoundHome": {
-    "description": "Label of the control that leads from the not-found state to Home."
+    "description": "Label of the control that leads from the not-found state to the start page."
   },
   "settingsAppearance": "Appearance",
   "@settingsAppearance": {
@@ -1073,5 +1061,77 @@
   "accessInvalid": "The server rejected these values. Check the group name, permissions or account ID.",
   "accessNotFound": "This group or account is no longer available.",
   "accessLastAdmin": "You cannot remove the last active administrator.",
-  "accessUnconfirmed": "The server did not confirm the change. Check the current assignments before trying again."
+  "accessUnconfirmed": "The server did not confirm the change. Check the current assignments before trying again.",
+  "areaToday": "Today",
+  "@areaToday": {"description": "Rail label of the Today area."},
+  "areaPilot": "Pilot",
+  "@areaPilot": {"description": "Rail label of the Pilot area."},
+  "areaMarket": "Market",
+  "@areaMarket": {"description": "Rail label of the Market area."},
+  "areaFittings": "Fittings",
+  "@areaFittings": {"description": "Rail label of the Fittings area."},
+  "areaFleet": "Fleet",
+  "@areaFleet": {"description": "Rail label of the Fleet area."},
+  "areaSpace": "Space",
+  "@areaSpace": {"description": "Rail label of the Space area."},
+  "areaIndustry": "Industry",
+  "@areaIndustry": {"description": "Rail label of the Industry area."},
+  "areaCorp": "Corp",
+  "@areaCorp": {"description": "Rail label of the Corp area."},
+  "areaAdmin": "Admin",
+  "@areaAdmin": {"description": "Rail label of the Admin area."},
+  "pageLicences": "Licences",
+  "@pageLicences": {"description": "Name of the licences page under Settings, in breadcrumbs and search."},
+  "pageChangeReport": "Game data changes",
+  "@pageChangeReport": {"description": "Name of the game-data change report page under Settings."},
+  "pageAccessManagement": "Access management",
+  "@pageAccessManagement": {"description": "Name of the access management page under Settings."},
+  "navMore": "More",
+  "@navMore": {"description": "Label of the phone bottom bar's last item, which opens a sheet listing the areas that do not fit in the bar."},
+  "navMoreAreas": "More areas",
+  "@navMoreAreas": {"description": "Screen-reader name of the sheet that the bottom bar's More item opens; it lists the areas that do not fit in the bar."},
+  "chipSignIn": "Sign in",
+  "@chipSignIn": {"description": "The top bar's character chip while no character is signed in; it opens the account section of Settings."},
+  "chipSignedIn": "Signed in",
+  "@chipSignedIn": {"description": "The top bar's character chip when the signed-in character has no name to show."},
+  "chipSignOut": "Sign out",
+  "@chipSignOut": {"description": "Item in the character chip's menu that ends the session."},
+  "chipSignOutBusy": "An account change is finishing.",
+  "@chipSignOutBusy": {"description": "Line under the disabled Sign out item of the character chip's menu while an account change is still finishing."},
+  "breadcrumbs": "Breadcrumbs",
+  "@breadcrumbs": {"description": "Screen-reader name of the top bar's breadcrumbs, which show the current area and page."},
+  "problemCount": "{count, plural, =1{1 problem} other{{count} problems}}",
+  "@problemCount": {"description": "Status bar control at the left: how many problems the app knows about. Activating it lists them.", "placeholders": {"count": {"type": "int"}}},
+  "problemList": "Problems",
+  "@problemList": {"description": "Name of the status bar's list of problems, for screen readers."},
+  "problemServerUnreachable": "The server cannot be reached.",
+  "@problemServerUnreachable": {"description": "Status bar problem: the last health check failed or timed out. Choosing it opens the server section of Settings."},
+  "problemServerInvalid": "The server address is not valid.",
+  "@problemServerInvalid": {"description": "Status bar problem: the configured server address is not a valid http or https URL. Choosing it opens the server section of Settings."},
+  "problemServerDegraded": "The server reports a dependency that is down.",
+  "@problemServerDegraded": {"description": "Status bar problem: the server answered but Postgres or Redis is down. Choosing it opens the server section of Settings."},
+  "problemGameDataUpdate": "The game data needs a newer version of the app.",
+  "@problemGameDataUpdate": {"description": "Status bar problem: the server's game data is in a format this app cannot read. Choosing it opens the game data section of Settings."},
+  "problemGameDataRefused": "The game data could not be used, so there is none to search.",
+  "@problemGameDataRefused": {"description": "Status bar problem: the downloaded game data was refused and the app has no usable game data. Choosing it opens the game data section of Settings."},
+  "commandThemeDark": "Use dark theme",
+  "@commandThemeDark": {"description": "Search command: switches the app to the dark theme and saves the choice."},
+  "commandThemeLight": "Use light theme",
+  "@commandThemeLight": {"description": "Search command: switches the app to the light theme and saves the choice."},
+  "commandThemeSystem": "Follow the system theme",
+  "@commandThemeSystem": {"description": "Search command: makes the app follow the operating system's light or dark setting and saves the choice."},
+  "commandCheckServer": "Check the server again",
+  "@commandCheckServer": {"description": "Search command: runs the server health check again."},
+  "commandSynonymsTheme": "appearance colours colors mode",
+  "@commandSynonymsTheme": {"description": "Other words, separated by spaces, that find the theme commands in the search. Not shown."},
+  "commandSynonymsAccount": "account character log login logout",
+  "@commandSynonymsAccount": {"description": "Other words, separated by spaces, that find Sign in and Sign out in the search. Not shown."},
+  "commandSynonymsServer": "connection health status",
+  "@commandSynonymsServer": {"description": "Other words, separated by spaces, that find Check the server again in the search. Not shown."},
+  "paletteGroupPages": "Pages",
+  "@paletteGroupPages": {"description": "Heading of the search results group that lists pages."},
+  "paletteGroupCommands": "Commands",
+  "@paletteGroupCommands": {"description": "Heading of the search results group that lists commands."},
+  "paletteGroupGameData": "Game data",
+  "@paletteGroupGameData": {"description": "Heading of the search results group that lists game-data matches, shown when pages or commands are listed above it."}
 }

@@ -545,6 +545,11 @@ final class StaticDataSync {
         _Attempt(phase: _Phase.backoff, failure: DownloadFailure.refused) =>
           const BundleRefusedReason(),
         _Attempt(phase: _Phase.backoff) => const ServerUnreachable(),
+        // An attempt is for one bundle identity: a new build or hash starts
+        // a new attempt, with no failure yet.
+        _Attempt(failure: DownloadFailure.refused) => const Downloading(
+          retryingRefused: true,
+        ),
         _Attempt() => const Downloading(),
         null => const Starting(),
       },
