@@ -11,7 +11,7 @@
 min_version = "2026.11.1"
 
 [tools]
-flutter = "3.50.1"
+flutter = "3.50.2"
 java = "temurin-17"
 node = "24"
 "npm:@fission-ai/openspec" = "1.16.0"
