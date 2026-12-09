@@ -25,12 +25,16 @@
 	admin off
 
 	# A proxy failure can reach the runtime error log even when access
-	# logging is disabled. Never include a browser's callback query.
+	# logging is disabled, and it carries the failed request's headers. Never
+	# include a browser's callback query, its session cookie or the header that
+	# names the session it shows (design C10).
 	log {
 		format filter {
 			wrap json
 			fields {
 				request>uri delete
+				request>headers>Cookie delete
+				request>headers>X-Kaname-Session delete
 			}
 		}
 	}

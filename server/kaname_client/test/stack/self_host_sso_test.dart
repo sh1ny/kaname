@@ -13,6 +13,12 @@ const _callback = '/auth/esi/callback';
 const _browserCode = 'synthetic-stack-callback-code';
 const _secret = 'synthetic-stack-client-secret';
 const _vault = 'U1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1M=';
+const _cookieName = '__Host-kaname-session';
+// A well-formed session value that no session was ever issued for: the
+// stack cannot reach CCP, so it cannot mint a live one.
+const _sessionSentinel = 'stackSentinelSessionValue0123456789abcdefgh';
+const _referenceSentinel = 'stack-sentinel-session-reference-0001';
+const _origin = 'http://localhost';
 const _local = {
   'KANAME_ESI_SSO_CLIENT_ID': 'synthetic-stack-client',
   'KANAME_ESI_SSO_CLIENT_SECRET': _secret,
@@ -48,6 +54,23 @@ Future<void> _notAvailable() async {
   }
 }
 
+Map<String, String> _cookieCall({
+  String? origin = _origin,
+  bool marker = true,
+}) => {
+  'cookie': '$_cookieName=$_sessionSentinel',
+  'x-kaname-session': _referenceSentinel,
+  'origin': ?origin,
+  if (marker) 'x-serverpod-auth-mode': 'cookie',
+};
+
+Future<int> _viewer(Map<String, String> headers) async => (await httpRaw(
+  'POST',
+  '/auth/esi/viewer',
+  headers: headers,
+  body: '{}',
+)).status;
+
 void main() {
   const timeout = Timeout(Duration(minutes: 8));
 
@@ -67,6 +90,63 @@ void main() {
     final logs = await compose(['logs', '--no-color', 'caddy', 'server']);
     expect(logs.exitCode, 0);
     for (final value in [_browserCode, _secret, _vault]) {
+      expect(logs.output.contains(value), isFalse);
+    }
+  }, timeout: timeout);
+
+  test('callback headers with a cookie', () async {
+    addTearDown(_recreateServer);
+    await _recreateServer(_local);
+    final answer = await httpRaw(
+      'GET',
+      '$_callback?code=$_browserCode',
+      headers: _cookieCall(),
+    );
+    expect(answer.status, 400);
+    expect(answer.headers['referrer-policy'], ['no-referrer']);
+    expect(answer.headers['cache-control'], ['no-store']);
+    final text = utf8.decode(answer.bytes) + jsonEncode(answer.headers);
+    for (final value in [_sessionSentinel, _referenceSentinel]) {
+      expect(text, isNot(contains(value)));
+    }
+  }, timeout: timeout);
+
+  test('cookie-mode refusals with a live cookie', () async {
+    addTearDown(_recreateServer);
+    await _recreateServer(_local);
+    // Another site's origin, no origin, no marker and a bearer beside the
+    // cookie are not authenticated by the cookie.
+    expect(await _viewer(_cookieCall(origin: 'http://evil.example')), 400);
+    expect(await _viewer(_cookieCall(origin: null)), 401);
+    expect(await _viewer(_cookieCall(marker: false)), 401);
+    expect(
+      await _viewer({
+        ..._cookieCall(),
+        'authorization': 'Bearer $_sessionSentinel',
+      }),
+      401,
+    );
+    // The reference names a session other than the cookie's.
+    expect(await _viewer(_cookieCall()), 409);
+  }, timeout: timeout);
+
+  test('the proxy logs no cookie', () async {
+    addTearDown(_recreateServer);
+    await _recreateServer(_local);
+    final headers = _cookieCall();
+    expect((await httpRaw('GET', '/livez', headers: headers)).status, 200);
+    expect(await _viewer(headers), 409);
+    expect((await compose(['stop', 'server'])).exitCode, 0);
+    final failure = await httpRaw(
+      'POST',
+      '/auth/esi/viewer',
+      headers: headers,
+      body: '{}',
+    );
+    expect(failure.status, 502);
+    final logs = await compose(['logs', '--no-color', 'caddy']);
+    expect(logs.exitCode, 0);
+    for (final value in [_sessionSentinel, _referenceSentinel]) {
       expect(logs.output.contains(value), isFalse);
     }
   }, timeout: timeout);

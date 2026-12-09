@@ -55,7 +55,7 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | esi-sso → The web callback route keeps the attempt guarantees | Exchanges at their limit | `S/integration/esi/sso_web_callback_test.dart` | exchanges at their limit | green |
 | esi-sso → The web callback route keeps the attempt guarantees | Nothing on the callback is logged | `S/integration/esi/sso_web_callback_test.dart` | nothing on the callback is logged | green |
 | esi-sso → The web callback route keeps the attempt guarantees | Callback replies are neither cached nor referred | `S/integration/esi/sso_web_callback_test.dart` | callback replies are neither cached nor referred | green |
-| esi-sso → The web callback route keeps the attempt guarantees | The proxy logs no cookie | `C/stack/self_host_sso_test.dart` | the proxy logs no cookie | red |
+| esi-sso → The web callback route keeps the attempt guarantees | The proxy logs no cookie | `C/stack/self_host_sso_test.dart` | the proxy logs no cookie | green |
 | member-accounts → An ambiguous unlink requires session recovery | An old page arrives during ambiguous unlink recovery | `A/esi_sso/member_accounts_settings_test.dart` | ambiguous unlink fences roster replies until fresh sign-in | green |
 | member-accounts → An ambiguous unlink requires session recovery | Revocation orders with an unsettled unlink | `S/integration/esi/connected_sso_test.dart` | exact revocation orders with unlink in either lock order | green |
 | member-accounts → An ambiguous unlink requires session recovery | Revocation commits but its acknowledgment is lost | `A/esi_sso/member_accounts_settings_test.dart` | lost revocation acknowledgment requires same-session retry then fresh sign-in | green |
@@ -187,9 +187,9 @@ Each implementer packet carries the AGENTS.md "Dart and Flutter code" section an
 
 ## 8. Deployment and stack checks
 
-- [ ] 8.1 Write failing stack checks in `C/stack/self_host_sso_test.dart`: callback headers, cookie-mode refusals with a live cookie, and sentinel cookie and `x-kaname-session` values absent from Caddy's log output on a success, a refusal and the 502 request itself; verify they fail against today's Caddyfile.
-- [ ] 8.2 Extend `deploy/Caddyfile`'s log filter to delete `request>headers>Cookie` and `request>headers>X-Kaname-Session` next to `request>uri` (C10); verify 8.1 passes in CI's `stack` job and flip the proxy row green.
-- [ ] 8.3 Update `deploy/README.md`: Kaname needs a hostname of its own and another port on that hostname is not enough (C11); `http://localhost` only for local development behind `KANAME_ESI_SSO_ALLOW_LOCAL_HTTP`; the outer TLS proxy must not log cookies, the reference header or the callback URI (C10); the owner walk's member-state setup; verify the README names each item and mark the hostname row n/a as checked.
+- [x] 8.1 Write failing stack checks in `C/stack/self_host_sso_test.dart`: callback headers, cookie-mode refusals with a live cookie, and sentinel cookie and `x-kaname-session` values absent from Caddy's log output on a success, a refusal and the 502 request itself; verify they fail against today's Caddyfile.
+- [x] 8.2 Extend `deploy/Caddyfile`'s log filter to delete `request>headers>Cookie` and `request>headers>X-Kaname-Session` next to `request>uri` (C10); verify 8.1 passes in CI's `stack` job and flip the proxy row green.
+- [x] 8.3 Update `deploy/README.md`: Kaname needs a hostname of its own and another port on that hostname is not enough (C11); `http://localhost` only for local development behind `KANAME_ESI_SSO_ALLOW_LOCAL_HTTP`; the outer TLS proxy must not log cookies, the reference header or the callback URI (C10); the owner walk's member-state setup; verify the README names each item and mark the hostname row n/a as checked.
 
 ## 9. App: server address and health
 
