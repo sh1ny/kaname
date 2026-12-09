@@ -250,7 +250,7 @@ A held sign-in outcome SHALL carry the reference of the session it issued. The s
 
 ### Requirement: A permission or add-character outcome refreshes what it may have changed
 
-After a permission or add-character outcome, the starting tab SHALL reload what the write may have changed: after an added character, an ownership change or any unconfirmed outcome, the account, roster and own history; after a grant, an ownership change or any unconfirmed outcome, the holder and permissions. It SHALL show the outcome's words only while it still shows the session that started the attempt.
+After a permission or add-character outcome, the starting tab SHALL reload, for the session its viewer check confirms, what the write may have changed: after an added character, an ownership change or an unconfirmed outcome, the account, roster and own history; after a grant, an ownership change or an unconfirmed outcome, the holder and permissions. With no session it SHALL show sign-in. It SHALL show the words only while it shows the starting session and epoch.
 
 #### Scenario: An ownership change on add-character
 
@@ -264,7 +264,7 @@ After a permission or add-character outcome, the starting tab SHALL reload what 
 
 #### Scenario: Unconfirmed permission
 
-- **WHEN** the starting tab hears that its permission outcome is unknown and its viewer check still reports the session that started the attempt
+- **WHEN** the starting tab hears that its permission outcome is unknown, its viewer check still reports the session that started the attempt, and no other change moved the epoch
 - **THEN** the tab says Kaname couldn't confirm the change and reloads the account, roster, own history, holder and permissions
 
 #### Scenario: Unconfirmed permission after the session was revoked
@@ -279,7 +279,7 @@ After a permission or add-character outcome, the starting tab SHALL reload what 
 
 #### Scenario: Unconfirmed add-character
 
-- **WHEN** the starting tab hears that its add-character outcome is unknown
+- **WHEN** the starting tab hears that its add-character outcome is unknown, its viewer check still reports the session that started the attempt, and no other change moved the epoch
 - **THEN** it says Kaname couldn't confirm the change, and reloads the account, roster, own history, holder and permissions
 
 ### Requirement: The EVE tab goes to the return address when no tab answers

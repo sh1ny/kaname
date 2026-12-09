@@ -137,7 +137,7 @@ TIER: FULL
   | `unknown` for a permission (the callback may have recorded a transfer, `server/kaname_server/lib/src/esi/server_sso_grants.dart:201-246`) | advanced, cleared | reloaded | couldn't confirm, reloaded |
   | `notLinked`, `notGranted`, `onAnotherAccount`, `cancelled`, `failed`, `eveDown`, `ended` | unchanged | unchanged | their own words |
 
-  The refresh runs whatever the tab now shows, since a reload is harmless. The words are shown only while the tab still shows the recorded `sessionRef` and the epoch has not moved past the recorded one for another reason; otherwise the tab drops them and runs a session check. The server write stays bound to the digest `begin` stored (D3). "Already on another account" belongs to add-character only: a permission attempt never returns it.
+  The refresh runs for whatever session the viewer check confirms, since a reload is harmless. When it confirms no session, as after a permission's transfer deletes the starting session, the tab shows sign-in with no words (owner, pre-ship F7). The words are shown only while the tab still shows the recorded `sessionRef` and the epoch has not moved past the recorded one for another reason; otherwise the tab drops them and runs a session check. The server write stays bound to the digest `begin` stored (D3). "Already on another account" belongs to add-character only: a permission attempt never returns it.
 - **Rejected:** refreshing only on `linked` (round 3 finding: `ownershipChanged` and `unknown` can change membership too); announcing any outcome the tab hears (a late outcome for A would show under B).
 - **Reversal cost:** low
 - **Important:** no

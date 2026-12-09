@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
@@ -9,6 +10,7 @@ import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/esi_sso/logic/sign_in.dart';
 
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
+import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_client/kaname_client.dart';
 
 import '../support/pump_shell.dart';
@@ -288,17 +290,49 @@ void main() {
   testWidgets('unconfirmed permission while the session is live', (
     tester,
   ) async {
-    final tab = await _open(tester);
+    var rosterReads = 0;
+    final tab = await _open(
+      tester,
+      prepare: (server) {
+        server.routes['/api/memberRoster/page'] = (request) async {
+          rosterReads++;
+          return json(
+            MemberRosterPage(
+              status: MemberRosterStatus.ok,
+              accountId: '9007199254740993',
+              characters: const [],
+            ).toJson(),
+          );
+        };
+      },
+    );
+    final container = tab.harness.container;
+    container.listen(memberRosterProvider, (_, _) {});
+    await tab.focusBusy(tester);
     await tab.press(WebAttemptKind.permission);
     final epoch = tab.epoch;
     final viewers = tab.viewerRequests;
+    final reads = rosterReads;
 
     tab.rig.attempts.answerWith(lost());
-    await tab.focus(tester);
+    await tab.focusBusy(tester);
 
+    // The epoch moves, so roster cursors and own history are dropped and
+    // read again; the viewer request reloads account, holder and permissions.
     expect(tab.epoch, epoch + 1);
     expect(tab.viewerRequests, greaterThan(viewers));
+    expect(rosterReads, greaterThan(reads));
     expect(_words(tab), WriteWords.unconfirmed);
+    expect(find.byKey(SignInKeys.noticeBar), findsOne);
+    expect(
+      find.descendant(
+        of: find.byKey(SignInKeys.noticeBar),
+        matching: find.text(
+          lookupAppLocalizations(const Locale('en')).writeUnconfirmed,
+        ),
+      ),
+      findsOne,
+    );
   });
 
   testWidgets('unconfirmed permission after the session was revoked', (
@@ -315,6 +349,8 @@ void main() {
 
     expect(tab.harness.container.read(accountProvider).connected, isNull);
     expect(tab.harness.container.read(gateProvider), isA<GateSignIn>());
+    expect(find.byKey(SignInKeys.page), findsOne);
+    expect(find.byKey(SignInKeys.noticeBar), findsNothing);
     expect(_words(tab), isNull);
   });
 
