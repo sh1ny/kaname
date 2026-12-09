@@ -1,4 +1,5 @@
 import 'package:serverpod/serverpod.dart';
+import 'package:serverpod_shared/serverpod_shared.dart';
 
 /// The cross-site checks and cookie reading for a session-cookie request
 /// (design D2).
@@ -47,6 +48,45 @@ abstract final class SsoCookieRequest {
   /// The `Set-Cookie` value that removes the session cookie.
   static const clearing =
       '$cookieName=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0';
+
+  /// The header a tab uses to name the session it shows (design D9).
+  static const sessionHeader = 'x-kaname-session';
+
+  /// The session reference the request names, `null` when it names none, and
+  /// the empty string when the header is repeated.
+  static String? namedSession(Request request) {
+    final values = request.headers[sessionHeader];
+    if (values == null) return null;
+    return values.length == 1 ? values.single : '';
+  }
+
+  /// Whether any `Cookie` header of [request] holds the session cookie, even
+  /// one of the wrong shape or repeated.
+  static bool carriesCookie(Request request) {
+    final headers = request.headers['cookie'];
+    if (headers == null) return false;
+    return headers.any(
+      (header) => header
+          .split(';')
+          .any((part) => part.trim().startsWith('$cookieName=')),
+    );
+  }
+
+  /// Applies the cookie settings for the install at [origin].
+  ///
+  /// Serverpod reads the session cookie only for a call marked as cookie mode
+  /// whose `Origin`, when present, is [origin]. Kaname refuses a missing
+  /// `Origin` itself (see [passesChecks]).
+  static ServerpodConfig configure(
+    ServerpodConfig config, {
+    required String origin,
+  }) => config.copyWith(
+    allowedOrigins: [origin],
+    authCookie: const WebAuthCookieConfig(
+      name: cookieName,
+      sameSite: CookieSameSite.strict,
+    ),
+  );
 
   static String? _only(Request request, String name) {
     final values = request.headers[name];

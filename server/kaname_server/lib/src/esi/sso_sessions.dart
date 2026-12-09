@@ -156,20 +156,11 @@ final class SsoSessions {
     if (!_bearerShape.hasMatch(bearer)) return null;
     final digest = ssoDigest(bearer);
     try {
-      final current = switch (session) {
-        MethodCallSession(:final endpoint)
-            when endpoint == 'memberRoster' || endpoint == 'accessControl' =>
-          await session.db.transaction((tx) async {
-            await session.db.unsafeExecute(
-              endpoint == 'accessControl'
-                  ? "SET LOCAL statement_timeout = '5s'"
-                  : rosterStatementBudget,
-              transaction: tx,
-            );
-            return _live(session, digest: digest, transaction: tx);
-          }),
-        _ => await _live(session, digest: digest),
+      final endpoint = switch (session) {
+        MethodCallSession(:final endpoint) => endpoint,
+        _ => null,
       };
+      final current = await _liveWithin(session, digest, endpoint);
       if (current == null) return null;
       return AuthenticationInfo(
         current.accountId.toString(),
@@ -185,6 +176,42 @@ final class SsoSessions {
       return null;
     }
   }
+
+  /// The statement budget of a lookup made for [endpoint], or `null` for the
+  /// default (design D8).
+  ///
+  /// The roster and access endpoints cap the database work their bearer
+  /// lookup does; the stale-session middleware applies the same cap.
+  static String? statementBudgetFor(String? endpoint) => switch (endpoint) {
+    'memberRoster' => rosterStatementBudget,
+    'accessControl' => "SET LOCAL statement_timeout = '5s'",
+    _ => null,
+  };
+
+  Future<SsoViewer?> _liveWithin(
+    Session session,
+    String digest,
+    String? endpoint,
+  ) => switch (statementBudgetFor(endpoint)) {
+    final budget? => session.db.transaction((tx) async {
+      await session.db.unsafeExecute(budget, transaction: tx);
+      return _live(session, digest: digest, transaction: tx);
+    }),
+    null => _live(session, digest: digest),
+  };
+
+  /// Whether the session cookie value [bearer] still names a live session.
+  ///
+  /// An expired session is deleted. [endpoint] picks the statement budget
+  /// (see [statementBudgetFor]). Lookup errors propagate, so the caller can
+  /// let the call through to its own handling.
+  Future<bool> cookieSessionLive(
+    Session session,
+    String bearer, {
+    String? endpoint,
+  }) async =>
+      _bearerShape.hasMatch(bearer) &&
+      await _liveWithin(session, ssoDigest(bearer), endpoint) != null;
 
   /// Finds the live identity for the supplied bearer, never for a claimed ID.
   Future<SsoViewer?> viewer(Session session, String bearer) async {

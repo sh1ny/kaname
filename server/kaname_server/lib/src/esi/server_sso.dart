@@ -8,6 +8,7 @@ import '../network/trusted_proxies.dart';
 import 'server_esi_runtime.dart';
 import 'server_esi_vault.dart';
 import 'server_sso_grants.dart';
+import 'sso_cookie_request.dart';
 import 'sso_handoff.dart';
 import 'sso_route.dart';
 import 'sso_sessions.dart';
@@ -36,23 +37,31 @@ final class ServerSso {
   /// The confidential callback and browser confirmation routes.
   final SsoRoute route;
 
-  /// Installs SSO before the API listener starts. Bad config fails closed.
-  static ServerSso? install(
-    Serverpod pod,
-    Map<String, String> env, {
-    required ServerEsiRuntime Function() esiRuntime,
-    Future<void> Function(int identityId)? afterFirstIdentity,
-  }) {
-    final id = env['KANAME_ESI_SSO_CLIENT_ID'];
-    final secret = env['KANAME_ESI_SSO_CLIENT_SECRET'];
+  /// The cookie settings Serverpod needs for the registered callback.
+  ///
+  /// The `__Host-kaname-session` cookie and the allowed origins come from the
+  /// origin of the registered callback, so Serverpod refuses a call from any
+  /// other origin and reads the session from the cookie only for the app's
+  /// own. An unusable callback leaves the configuration unchanged: SSO is then
+  /// disabled and no cookie is read (design D1).
+  static ServerpodConfig Function(ServerpodConfig) webSessionConfig(
+    Map<String, String> env,
+  ) => switch (_redirect(env)) {
+    final redirect? => (config) => SsoCookieRequest.configure(
+      config,
+      origin: redirect.origin,
+    ),
+    null => (config) => config,
+  };
+
+  /// The registered callback when it has the shape the install requires.
+  ///
+  /// Plain HTTP counts only as the exact `http://localhost` callback with the
+  /// local-development opt-in.
+  static Uri? _redirect(Map<String, String> env) {
     final redirect = Uri.tryParse(env['KANAME_ESI_SSO_REDIRECT_URI'] ?? '');
     final localhost = env['KANAME_ESI_SSO_ALLOW_LOCAL_HTTP'] == 'true';
-    if (id == null ||
-        !_id.hasMatch(id) ||
-        secret == null ||
-        secret.isEmpty ||
-        secret.length > 512 ||
-        redirect == null ||
+    if (redirect == null ||
         !redirect.hasAuthority ||
         redirect.host.isEmpty ||
         redirect.hasQuery ||
@@ -62,6 +71,28 @@ final class ServerSso {
         (redirect.scheme != 'https' &&
             !(localhost &&
                 redirect.toString() == 'http://localhost/auth/esi/callback'))) {
+      return null;
+    }
+    return redirect;
+  }
+
+  /// Installs SSO before the API listener starts. Bad config fails closed.
+  static ServerSso? install(
+    Serverpod pod,
+    Map<String, String> env, {
+    required ServerEsiRuntime Function() esiRuntime,
+    Future<void> Function(int identityId)? afterFirstIdentity,
+  }) {
+    final id = env['KANAME_ESI_SSO_CLIENT_ID'];
+    final secret = env['KANAME_ESI_SSO_CLIENT_SECRET'];
+    final redirect = _redirect(env);
+    final localhost = env['KANAME_ESI_SSO_ALLOW_LOCAL_HTTP'] == 'true';
+    if (id == null ||
+        !_id.hasMatch(id) ||
+        secret == null ||
+        secret.isEmpty ||
+        secret.length > 512 ||
+        redirect == null) {
       pod.server.addMiddleware(SsoRoute.disabledMiddleware);
       return null;
     }
@@ -143,7 +174,7 @@ final class ServerSso {
     Session session,
     String bearer,
   ) async {
-    if (!route.acceptsRpcSession(session)) return null;
+    if (!route.acceptsRpcSession(session, bearer: bearer)) return null;
     return sessions.authenticate(session, bearer);
   }
 

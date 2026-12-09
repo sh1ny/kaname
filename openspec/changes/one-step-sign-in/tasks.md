@@ -94,14 +94,14 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | web-session → The server finishes web attempts on its callback | The pilot grants the skills permission | `S/integration/esi/sso_web_callback_writes_test.dart` | the pilot grants the skills permission | red |
 | web-session → The server finishes web attempts on its callback | The starting session signed out first | `S/integration/esi/sso_web_callback_writes_test.dart` | the starting session signed out first | red |
 | web-session → The session cookie is HttpOnly and same-origin | The cookie's attributes | `S/integration/esi/sso_web_callback_test.dart` | the cookie's attributes | red |
-| web-session → The session cookie is HttpOnly and same-origin | A reload keeps the pilot signed in | `S/integration/esi/sso_cookie_csrf_test.dart` | a reload keeps the pilot signed in | red |
+| web-session → The session cookie is HttpOnly and same-origin | A reload keeps the pilot signed in | `S/integration/esi/sso_cookie_csrf_test.dart` | a reload keeps the pilot signed in | green |
 | web-session → The session cookie is HttpOnly and same-origin | The deploy guide names the hostname rule | n/a | mechanical check: deploy/README.md names the hostname rule, port sharing and the localhost exception (task 8.3) | n/a |
 | web-session → The session cookie is HttpOnly and same-origin | The session has expired | `A/esi_sso/session_gate_test.dart` | the session has expired | red |
-| web-session → Cookie-authenticated calls are refused from other sites | The app's own call | `S/integration/esi/sso_cookie_csrf_test.dart` | the app's own call | red |
-| web-session → Cookie-authenticated calls are refused from other sites | A cross-site form | `S/integration/esi/sso_cookie_csrf_test.dart` | a cross-site form | red |
-| web-session → Cookie-authenticated calls are refused from other sites | Mixed or repeated credentials | `S/integration/esi/sso_cookie_csrf_test.dart` | mixed or repeated credentials | red |
+| web-session → Cookie-authenticated calls are refused from other sites | The app's own call | `S/integration/esi/sso_cookie_csrf_test.dart` | the app's own call | green |
+| web-session → Cookie-authenticated calls are refused from other sites | A cross-site form | `S/integration/esi/sso_cookie_csrf_test.dart` | a cross-site form | green |
+| web-session → Cookie-authenticated calls are refused from other sites | Mixed or repeated credentials | `S/integration/esi/sso_cookie_csrf_test.dart` | mixed or repeated credentials | green |
 | web-session → A tab acts only as the session it shows | Another tab signs in as someone else | `A/esi_sso/session_credential_test.dart` | another tab signs in as someone else | red |
-| web-session → A tab acts only as the session it shows | Another tab signs in as the same character | `S/integration/esi/sso_cookie_dispatch_test.dart` | another tab signs in as the same character | red |
+| web-session → A tab acts only as the session it shows | Another tab signs in as the same character | `S/integration/esi/sso_cookie_dispatch_test.dart` | another tab signs in as the same character | green |
 | web-session → A tab acts only as the session it shows | Signing out after another tab signed in | `A/esi_sso/session_credential_test.dart` | signing out after another tab signed in | red |
 | web-session → A tab acts only as the session it shows | A capability refusal | `A/esi_sso/session_credential_test.dart` | a capability refusal | red |
 | web-session → The starting tab notices a finished attempt | The pilot closes the EVE tab | `A/esi_sso/session_gate_test.dart` | the pilot closes the EVE tab | red |
@@ -164,9 +164,9 @@ Each implementer packet carries the AGENTS.md "Dart and Flutter code" section an
 
 ## 4. Server: cookie session, cross-site checks and stale cookies
 
-- [ ] 4.1 Write failing tests in `S/integration/esi/sso_cookie_csrf_test.dart` and `S/integration/esi/sso_cookie_dispatch_test.dart` for every row mapped to them, driving stale-cookie cases through the real generated clients and dispatcher for roster, access, call history and static-data admin; verify they fail for the right reason.
-- [ ] 4.2 Derive `authCookie` (`__Host-kaname-session`) and `allowedOrigins` from the registered callback origin; require one marker, one exact `Origin` and no bearer for cookie calls in `acceptsRpcSession` and the routes, refusing streaming sessions (D1, D2); verify the cookie and CSRF rows pass and flip them green.
-- [ ] 4.3 Add the stale-session middleware after the roster and access admission guards: 409 `sessionChanged` on a reference mismatch, 401 for a gone or expired session or a named session with no cookie, pass-through with neither, the roster and access statement budgets for their lookup (D8); verify the dispatch rows pass and flip them green.
+- [x] 4.1 Write failing tests in `S/integration/esi/sso_cookie_csrf_test.dart` and `S/integration/esi/sso_cookie_dispatch_test.dart` for every row mapped to them, driving stale-cookie cases through the real generated clients and dispatcher for roster, access, call history and static-data admin; verify they fail for the right reason.
+- [x] 4.2 Derive `authCookie` (`__Host-kaname-session`) and `allowedOrigins` from the registered callback origin; require one marker, one exact `Origin` and no bearer for cookie calls in `acceptsRpcSession` and the routes, refusing streaming sessions (D1, D2); verify the cookie and CSRF rows pass and flip them green.
+- [x] 4.3 Add the stale-session middleware after the roster and access admission guards: 409 `sessionChanged` on a reference mismatch, 401 for a gone or expired session or a named session with no cookie, pass-through with neither, the roster and access statement budgets for their lookup (D8); verify the dispatch rows pass and flip them green.
 
 ## 5. Server: callback finishes web sign-in
 

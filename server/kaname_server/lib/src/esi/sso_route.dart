@@ -192,6 +192,9 @@ final class SsoRoute {
               origin != _registration.redirectUri.origin)) {
         return _failure(400);
       }
+      if (action != 'session/end' && _namesAnotherSession(request)) {
+        return _failure(409);
+      }
       if (_onlyHeader(request, 'content-type')?.split(';').first !=
           'application/json') {
         return _failure(400);
@@ -260,7 +263,7 @@ final class SsoRoute {
           : _AttemptKind.signIn;
       final returnTo = SsoReturnAddress.normalise(fields['returnTo']);
       final notice = newOAuthProof();
-      final source = _bearer(request);
+      final source = _credential(request);
       final sourceDigest = (scoped || linking) && source != null
           ? ssoDigest(source)
           : null;
@@ -285,7 +288,7 @@ final class SsoRoute {
       try {
         if (scoped || linking) {
           final authority = _grants;
-          final bearer = _bearer(request);
+          final bearer = _credential(request);
           if (bearer == null || (scoped && authority == null)) {
             return _failure(403);
           }
@@ -452,7 +455,7 @@ final class SsoRoute {
           return _failure(403);
         }
         final scoped = attempt.scoped;
-        final bearer = _bearer(request);
+        final bearer = _credential(request);
         if ((scoped != null || link != null) && bearer == null) {
           return _failure(403);
         }
@@ -514,7 +517,7 @@ final class SsoRoute {
   }
 
   Future<Response> _viewer(Request request) async {
-    final bearer = _bearer(request);
+    final bearer = _credential(request);
     if (bearer == null) return _failure(401);
     final (viewer, holder) = await _withSession(
       (s) => s.db.transaction(
@@ -550,7 +553,7 @@ final class SsoRoute {
   }
 
   Future<Response> _signOut(Request request) async {
-    final bearer = _bearer(request);
+    final bearer = _credential(request);
     if (bearer == null) return _failure(401);
     await _withSession((s) => _sessions.signOut(s, bearer));
     return _json(200, {'status': 'signedOut'});
@@ -595,7 +598,7 @@ final class SsoRoute {
   }
 
   Future<Response> _optIn(Request request, Object? input) async {
-    final bearer = _bearer(request);
+    final bearer = _credential(request);
     final authority = _grants;
     if (bearer == null || authority == null) return _failure(403);
     if (input case {'enabled': final bool enabled}) {
@@ -609,7 +612,7 @@ final class SsoRoute {
   }
 
   Future<Response> _readSkills(Request request) async {
-    final bearer = _bearer(request);
+    final bearer = _credential(request);
     if (bearer == null) return _failure(401);
     final skills = _skills;
     if (skills == null) return _failure(503);
@@ -618,7 +621,7 @@ final class SsoRoute {
   }
 
   Future<Response> _takeIntent(Request request, Object? input) async {
-    final bearer = _bearer(request);
+    final bearer = _credential(request);
     final handoff = _handoff;
     if (bearer == null) return _failure(401);
     if (handoff == null) return _failure(503);
@@ -701,7 +704,7 @@ final class SsoRoute {
     Object? input,
   ) async {
     final handoff = _handoff;
-    final bearer = _bearer(request);
+    final bearer = _credential(request);
     if (bearer == null) return _failure(401);
     if (handoff == null) return _failure(503);
     if (input case {'proof': final String proof} when _proof.hasMatch(proof)) {
@@ -742,14 +745,108 @@ final class SsoRoute {
   /// Roster and access control have only HTTP RPCs. Serverpod initializes a
   /// stream session before rejecting an unsupported method, outside HTTP
   /// admission limits.
-  bool acceptsRpcSession(Session session) {
+  ///
+  /// [bearer] is the key Serverpod extracted. A key that can only have come
+  /// from the session cookie authenticates only under D2's checks: one marker,
+  /// one exact `Origin`, no `Authorization` header, an HTTP call, and, when the
+  /// call names a session, the cookie's own. A streaming session that carries
+  /// the session cookie is never authenticated by it.
+  bool acceptsRpcSession(Session session, {String? bearer}) {
     if (session case MethodStreamSession(
       endpoint: 'memberRoster' || 'accessControl',
     )) {
       return false;
     }
     final request = session.request;
-    return request != null && acceptsOrigin(request);
+    if (request == null || !acceptsOrigin(request)) return false;
+    if (bearer == null) return true;
+    if (session is MethodStreamSession) {
+      return !SsoCookieRequest.carriesCookie(request);
+    }
+    final cookie = SsoCookieRequest.sessionValue(request);
+    final fromCookie =
+        request.headers['authorization'] == null || bearer == cookie;
+    if (!fromCookie) return true;
+    return bearer == cookie &&
+        SsoCookieRequest.passesChecks(
+          request,
+          installOrigin: _registration.redirectUri.origin,
+        ) &&
+        !_namesAnotherSession(request);
+  }
+
+  /// Answers a stale or lost cookie session before dispatch (design D8).
+  ///
+  /// For an HTTP RPC that passes D2's checks: a session named by
+  /// `x-kaname-session` that is not the cookie's gets 409 `sessionChanged`,
+  /// with no database work; a cookie whose session is gone or expired, or a
+  /// named session with no cookie, gets 401. A call naming nothing and
+  /// carrying no cookie passes through, so public reads keep working. The
+  /// lookup uses the statement budget of the endpoint (roster, access), and
+  /// runs only once the guards registered before this middleware admit the
+  /// call. A lookup failure passes the call on to its own handling.
+  Middleware get staleSession =>
+      (next) => (request) async {
+        final path = request.url.pathSegments;
+        if (request.method != Method.post ||
+            path.isEmpty ||
+            _matches(path) ||
+            !acceptsOrigin(request) ||
+            !SsoCookieRequest.passesChecks(
+              request,
+              installOrigin: _registration.redirectUri.origin,
+            )) {
+          return next(request);
+        }
+        final named = SsoCookieRequest.namedSession(request);
+        final cookie = SsoCookieRequest.sessionValue(request);
+        if (cookie == null) {
+          return named == null ? next(request) : _failure(401);
+        }
+        if (named != null && named != ssoSessionRef(ssoDigest(cookie))) {
+          return _failure(409);
+        }
+        final bool live;
+        try {
+          live = await _withSession(
+            (session) => _sessions.cookieSessionLive(
+              session,
+              cookie,
+              endpoint: path.first.split('/').first,
+            ),
+          );
+        } on Object {
+          return next(request);
+        }
+        return live ? next(request) : _failure(401);
+      };
+
+  /// Whether a cookie call names a session other than the cookie's.
+  bool _namesAnotherSession(Request request) {
+    final named = SsoCookieRequest.namedSession(request);
+    final cookie = SsoCookieRequest.sessionValue(request);
+    if (named == null ||
+        cookie == null ||
+        !SsoCookieRequest.passesChecks(
+          request,
+          installOrigin: _registration.redirectUri.origin,
+        )) {
+      return false;
+    }
+    return named != ssoSessionRef(ssoDigest(cookie));
+  }
+
+  /// The session value a route call acts as: the bearer, or the session
+  /// cookie when the request has no `Authorization` header and passes D2's
+  /// checks.
+  String? _credential(Request request) {
+    if (request.headers['authorization'] != null) return _bearer(request);
+    return SsoCookieRequest.passesChecks(
+          request,
+          installOrigin: _registration.redirectUri.origin,
+        )
+        ? SsoCookieRequest.sessionValue(request)
+        : null;
   }
 
   /// Checks the request's effective origin without trusting client headers.
@@ -850,6 +947,7 @@ final class SsoRoute {
     'status': switch (status) {
       401 => 'signInRequired',
       403 => 'notAuthorized',
+      409 => 'sessionChanged',
       429 => 'busy',
       503 => 'unavailable',
       _ => 'signInFailed',
