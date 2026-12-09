@@ -121,13 +121,27 @@ abstract final class ClosingPage {
         "EVE Online's sign-in isn't answering. Try again when it's back.",
       SsoOutcomeKind.ended =>
         'This sign-in ended before it finished. Nothing changed.',
+      SsoOutcomeKind.granted => 'The permission was granted.',
+      SsoOutcomeKind.notGranted =>
+        "The permission wasn't granted. Sign in and try again.",
+      SsoOutcomeKind.linked =>
+        'The character was added: ${_escape.convert(name ?? '')}.',
+      SsoOutcomeKind.notLinked =>
+        "The character wasn't added. Sign in and try again.",
+      SsoOutcomeKind.onAnotherAccount =>
+        "That character is already on another Kaname account and wasn't "
+            'added.',
+      SsoOutcomeKind.ownershipChanged =>
+        'That character changed EVE accounts, so it was neither added nor '
+            'granted anything.',
       null => 'Kaname is busy. Try again in a moment.',
-      _ => 'This page has nothing to show.',
     };
     final closing = switch (outcome) {
       SsoOutcomeKind.signedIn ||
       SsoOutcomeKind.guest ||
-      SsoOutcomeKind.noAccess => '<p>You can close this tab.</p>',
+      SsoOutcomeKind.noAccess ||
+      SsoOutcomeKind.granted ||
+      SsoOutcomeKind.linked => '<p>You can close this tab.</p>',
       _ => '',
     };
     return '<!doctype html><html lang="en"><meta charset="utf-8">'

@@ -8,6 +8,37 @@ import 'sso_sessions.dart';
 /// Exact live account and signing session that started a link attempt.
 typedef MemberActor = ({int account, int session, int character});
 
+/// How a link write ended.
+sealed class MemberLinkResult {
+  const MemberLinkResult();
+}
+
+/// The character is on the source account, newly or already.
+final class Linked extends MemberLinkResult {
+  /// Creates the result.
+  const Linked();
+}
+
+/// The character belongs to another account with other characters; nothing
+/// was written.
+final class OnAnotherAccount extends MemberLinkResult {
+  /// Creates the result.
+  const OnAnotherAccount();
+}
+
+/// The character's EVE owner changed: a transfer was recorded and nothing was
+/// linked.
+final class LinkOwnershipChanged extends MemberLinkResult {
+  /// Creates the result.
+  const LinkOwnershipChanged();
+}
+
+/// The link was refused or its proof or session was no longer good.
+final class LinkRefused extends MemberLinkResult {
+  /// Creates the result.
+  const LinkRefused();
+}
+
 /// The account writes and their short, ordered Postgres transactions.
 final class MemberAccounts {
   /// Shares session validation and the durable privacy fence with SSO.
@@ -21,7 +52,7 @@ final class MemberAccounts {
   final Future<void> Function(Session, Transaction)? _afterActorLock;
 
   /// Links only verified claims to the original live actor before expiry.
-  Future<bool> link(
+  Future<MemberLinkResult> link(
     Session session,
     MemberActor actor,
     CcpVerifiedIdentity claims,
@@ -36,14 +67,14 @@ final class MemberAccounts {
 
     int? insertedIdentity;
     try {
-      final linked = await session.db.transaction((tx) async {
-        if (!fresh()) return false;
+      final result = await session.db.transaction<MemberLinkResult>((tx) async {
+        if (!fresh()) return const LinkRefused();
         await _lockCharacters(session, tx, actor.character, claims.characterId);
         final target = await _character(session, tx, claims.characterId);
         if (!fresh() ||
             target != null &&
                 !_sessions.browserProofIsCurrent(target, browserAttempt)) {
-          return false;
+          return const LinkRefused();
         }
         final previous = target?.accountId;
         final mains = await SsoSessions.lockAccountMains(
@@ -55,7 +86,7 @@ final class MemberAccounts {
         if (!await _lockActor(session, tx, actor) ||
             !fresh() ||
             mains.actor == null) {
-          return false;
+          return const LinkRefused();
         }
         if (target != null) {
           if (target.owner != claims.owner) {
@@ -73,10 +104,12 @@ final class MemberAccounts {
               moved.id!,
               admit: fresh,
             );
-            return false;
+            return const LinkOwnershipChanged();
           }
-          if (target.blocked || target.awaitingSignIn) return false;
-          if (previous == actor.account) return true;
+          if (target.blocked || target.awaitingSignIn) {
+            return const LinkRefused();
+          }
+          if (previous == actor.account) return const Linked();
         }
         if (previous != null) {
           final second = await SsoIdentityRow.db.findFirstRow(
@@ -85,7 +118,7 @@ final class MemberAccounts {
                 t.accountId.equals(previous) & t.id.notEquals(target!.id!),
             transaction: tx,
           );
-          if (second != null) return false;
+          if (second != null) return const OnAnotherAccount();
         }
         if (target?.wasDetached == true) {
           // A first exclusion takes the release lock after the actor lock.
@@ -96,10 +129,10 @@ final class MemberAccounts {
             actor.account,
             admit: fresh,
           )) {
-            return false;
+            return const LinkRefused();
           }
         } else if (!fresh()) {
-          return false;
+          return const LinkRefused();
         }
         if (target == null) {
           final inserted = await SsoIdentityRow.db.insertRow(
@@ -139,17 +172,17 @@ final class MemberAccounts {
           );
         }
         if (!fresh()) throw const SsoProofExpired();
-        return true;
+        return const Linked();
       });
       final newIdentity = insertedIdentity;
-      if (linked && newIdentity != null) {
+      if (result is Linked && newIdentity != null) {
         await _sessions.identityCommitted(newIdentity);
       }
-      return linked;
+      return result;
     } on DatabaseForeignKeyViolationException {
-      return false;
+      return const LinkRefused();
     } on SsoProofExpired {
-      return false;
+      return const LinkRefused();
     }
   }
 

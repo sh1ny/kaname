@@ -140,6 +140,7 @@ final class SsoSessions {
       's.id = @id::bigint AND s."accountId" = @account::bigint';
 
   static final _bearerShape = RegExp(r'^[A-Za-z0-9_-]{43}$');
+  static final _digestShape = RegExp(r'^[0-9a-f]{64}$');
 
   /// Applies the same Postgres statement budget before and after roster auth.
   static const rosterStatementBudget = "SET LOCAL statement_timeout = '10s'";
@@ -242,12 +243,40 @@ final class SsoSessions {
     int? browserAttempt,
   }) async {
     if (!_bearerShape.hasMatch(bearer)) return null;
-    return _live(
+    return viewerForKey(
       session,
-      digest: ssoDigest(bearer),
+      SessionKey.of(bearer),
       transaction: transaction,
       browserAttempt: browserAttempt,
     );
+  }
+
+  /// Finds the live identity for the session named by [key].
+  ///
+  /// The same lookup as [viewerForRefresh], for a caller that holds the
+  /// digest and never the credential. Lookup errors propagate.
+  Future<SsoViewer?> viewerForKey(
+    Session session,
+    SessionKey key, {
+    Transaction? transaction,
+    int? browserAttempt,
+  }) async {
+    if (!_digestShape.hasMatch(key.digest)) return null;
+    return _live(
+      session,
+      digest: key.digest,
+      transaction: transaction,
+      browserAttempt: browserAttempt,
+    );
+  }
+
+  /// Like [viewerForKey], but a failed lookup denies, as [viewer] does.
+  Future<SsoViewer?> viewerOf(Session session, SessionKey key) async {
+    try {
+      return await viewerForKey(session, key);
+    } on Exception {
+      return null;
+    }
   }
 
   /// Rechecks the exact session and account selected by Serverpod authentication.
@@ -837,6 +866,15 @@ final class SsoSessions {
       transaction: tx,
     );
   });
+}
+
+/// The stored digest of a session credential.
+///
+/// A write that runs without the request that began it (a web callback)
+/// acts as the session this names, so it never holds the credential.
+extension type const SessionKey(String digest) {
+  /// The key of the session whose credential is [bearer].
+  SessionKey.of(String bearer) : this(ssoDigest(bearer));
 }
 
 /// Digests a high-entropy proof or bearer without retaining the input.

@@ -35,6 +35,7 @@ final class _Attempt {
     required this.returnTo,
     required this.notice,
     this.sourceSessionDigest,
+    this.cookieSource = false,
     this.link,
   });
   final ClientKey client;
@@ -57,8 +58,14 @@ final class _Attempt {
   /// The digest of the session a permission or link attempt acts as.
   final String? sourceSessionDigest;
 
-  /// Whether the callback finishes this attempt as a web sign-in.
-  bool get signsInOnWeb => kind == _AttemptKind.signIn && browserDigest != null;
+  /// Whether [sourceSessionDigest] came from the session cookie of a web
+  /// `begin`, not from a bearer header.
+  final bool cookieSource;
+
+  /// Whether the callback finishes this attempt: a web sign-in, or a web
+  /// permission or link that began as a cookie call (design D3).
+  bool get finishesOnCallback =>
+      browserDigest != null && (kind == _AttemptKind.signIn || cookieSource);
 
   bool claimed = false;
   bool completing = false;
@@ -78,15 +85,40 @@ typedef SsoRequestedGrant = ({
   Set<String> scopes,
 });
 
+/// How a grant write ended.
+sealed class SsoGrantResult {
+  const SsoGrantResult();
+}
+
+/// The grant is stored.
+final class Granted extends SsoGrantResult {
+  /// Creates the result.
+  const Granted();
+}
+
+/// The character's EVE owner changed: a transfer was recorded and nothing was
+/// granted.
+final class GrantOwnershipChanged extends SsoGrantResult {
+  /// Creates the result.
+  const GrantOwnershipChanged();
+}
+
+/// The grant was refused or its session, proof or policy was no longer good.
+final class GrantRefused extends SsoGrantResult {
+  /// Creates the result.
+  const GrantRefused();
+}
+
 /// The scoped grant operations the confidential flow permits after sign-in.
 abstract interface class SsoGrantAuthority {
   /// Resolves permitted scopes using the current verified viewer.
   Future<SsoRequestedGrant?> request(Session session, SsoViewer viewer);
 
-  /// Activates only the matching grant and unchanged session and policy.
-  Future<bool> activate(
+  /// Activates only the matching grant and unchanged session and policy, as
+  /// the session [source] names.
+  Future<SsoGrantResult> activate(
     Session session,
-    String bearer,
+    SessionKey source,
     SsoRequestedGrant expected,
     CcpVerifiedIdentity identity,
     CcpGrant grant,
@@ -281,8 +313,12 @@ final class SsoRoute {
       final notice = newOAuthProof();
       final source = _credential(request);
       final sourceDigest = (scoped || linking) && source != null
-          ? ssoDigest(source)
+          ? SessionKey.of(source).digest
           : null;
+      // Only a cookie call (no `Authorization` header) starts a web attempt
+      // that the callback finishes; a bearer call keeps the native path.
+      final cookieSource =
+          sourceDigest != null && request.headers['authorization'] == null;
       // Reserve before any I/O, including resolving a scoped viewer.
       final attempt = _Attempt(
         client: key,
@@ -297,6 +333,7 @@ final class SsoRoute {
         returnTo: returnTo,
         notice: notice,
         sourceSessionDigest: sourceDigest,
+        cookieSource: cookieSource,
       );
       _register(attempt);
       var active = attempt;
@@ -339,6 +376,7 @@ final class SsoRoute {
             returnTo: returnTo,
             notice: notice,
             sourceSessionDigest: sourceDigest,
+            cookieSource: cookieSource,
           );
           _attempts[active.id] = active;
           _states[active.state] = active;
@@ -381,7 +419,7 @@ final class SsoRoute {
           !_browserMatches(request, attempt)) {
         return _failure(400);
       }
-      final web = attempt.signsInOnWeb;
+      final web = attempt.finishesOnCallback;
       if (query['error'] case ['access_denied']
           when !query.containsKey('code')) {
         _remove(attempt);
@@ -401,7 +439,11 @@ final class SsoRoute {
         if (web) attempt.completing = true;
         _exchanges++;
         try {
-          if (web) return await _finishSignIn(attempt, code);
+          if (web) {
+            return attempt.kind == _AttemptKind.signIn
+                ? await _finishSignIn(attempt, code)
+                : await _finishWrite(attempt, code);
+          }
           final exchange = await _oauth.exchange(_registration, code);
           if (exchange is! CcpGrant) {
             _remove(attempt);
@@ -514,7 +556,116 @@ final class SsoRoute {
     }
   }
 
-  /// Stores a web sign-in's [outcome], then builds the closing page for it.
+  /// Finishes a web permission or add-character attempt on the callback
+  /// (design D3).
+  ///
+  /// C9: a callback write acts only as the session whose digest `begin`
+  /// stored, through the same locked write a native completion uses
+  /// ([SsoGrantAuthority.activate] and [MemberAccounts.link]). Nothing here
+  /// holds the session's credential; a session signed out, unlinked or
+  /// expired before admission fails the write's own recheck and writes
+  /// nothing. The exchange slot is held until the write settles.
+  ///
+  /// A write that throws leaves no held outcome: it may have committed, so
+  /// `complete` answers `unknown`, never "nothing changed".
+  Future<Response> _finishWrite(_Attempt attempt, String code) async {
+    final linking = attempt.kind == _AttemptKind.link;
+    try {
+      final exchange = await _oauth.exchange(_registration, code);
+      if (exchange is! CcpGrant) {
+        _remove(attempt);
+        return _settle(
+          attempt,
+          SsoHeldOutcome(
+            exchange == CcpExchangeFailure.unavailable
+                ? SsoOutcomeKind.eveDown
+                : SsoOutcomeKind.failed,
+          ),
+        );
+      }
+      final identity = await _verifier.verify(
+        exchange.accessToken,
+        clientId: _registration.clientId,
+      );
+      if (identity == CcpJwtFailure.unavailable) {
+        _remove(attempt);
+        return _settle(attempt, const SsoHeldOutcome(SsoOutcomeKind.eveDown));
+      }
+      final scoped = attempt.scoped;
+      final link = attempt.link;
+      final source = attempt.sourceSessionDigest;
+      if (!_isLive(attempt) ||
+          identity is! CcpVerifiedIdentity ||
+          source == null ||
+          !matchesGrantedScopes(scoped?.scopes ?? const {}, identity.scopes) ||
+          (scoped != null && scoped.characterId != identity.characterId)) {
+        _remove(attempt);
+        return _settle(attempt, const SsoHeldOutcome(SsoOutcomeKind.failed));
+      }
+      final key = SessionKey(source);
+      final deadline = identity.expiresAt.isBefore(attempt.expires)
+          ? identity.expiresAt
+          : attempt.expires;
+      final SsoOutcomeKind kind;
+      if (linking) {
+        final result = await _withSession((session) async {
+          final actor = await _sessions.viewerOf(session, key);
+          if (link == null ||
+              actor?.sessionId != link.session ||
+              actor?.accountId != link.account) {
+            return const LinkRefused();
+          }
+          return _memberAccounts.link(
+            session,
+            link,
+            identity,
+            attempt.expires,
+            _now,
+            attempt.order,
+          );
+        });
+        kind = switch (result) {
+          Linked() => SsoOutcomeKind.linked,
+          OnAnotherAccount() => SsoOutcomeKind.onAnotherAccount,
+          LinkOwnershipChanged() => SsoOutcomeKind.ownershipChanged,
+          LinkRefused() => SsoOutcomeKind.notLinked,
+        };
+      } else {
+        final result = await _withSession(
+          (session) => _grants!.activate(
+            session,
+            key,
+            scoped!,
+            identity,
+            exchange,
+            deadline,
+            attempt.order,
+          ),
+        );
+        kind = switch (result) {
+          Granted() => SsoOutcomeKind.granted,
+          GrantOwnershipChanged() => SsoOutcomeKind.ownershipChanged,
+          GrantRefused() => SsoOutcomeKind.notGranted,
+        };
+      }
+      _remove(attempt);
+      return _settle(
+        attempt,
+        SsoHeldOutcome(kind, characterName: identity.name),
+      );
+    } on Object {
+      _remove(attempt);
+      return _settle(
+        attempt,
+        const SsoHeldOutcome(SsoOutcomeKind.failed),
+        status: 503,
+        hold: false,
+      );
+    }
+  }
+
+  /// Stores a web attempt's [outcome] unless [hold] is false, then builds the
+  /// closing page for it.
   ///
   /// The session [cookie] is set only with a signed-in outcome.
   Response _settle(
@@ -522,13 +673,16 @@ final class SsoRoute {
     SsoHeldOutcome outcome, {
     String? cookie,
     int? status,
+    bool hold = true,
   }) {
-    held.store(attempt.id, attempt.proofDigest, outcome);
+    if (hold) held.store(attempt.id, attempt.proofDigest, outcome);
     final signedIn = outcome.kind == SsoOutcomeKind.signedIn;
     return _closing(
       status ??
           switch (outcome.kind) {
-            SsoOutcomeKind.signedIn => 200,
+            SsoOutcomeKind.signedIn ||
+            SsoOutcomeKind.granted ||
+            SsoOutcomeKind.linked => 200,
             SsoOutcomeKind.cancelled || SsoOutcomeKind.ended => 400,
             SsoOutcomeKind.eveDown => 503,
             _ => 403,
@@ -559,10 +713,31 @@ final class SsoRoute {
         : null;
   }
 
-  /// Removes [attempt] and, for a web sign-in, holds it as ended.
+  /// Whether a held outcome of [kind] can answer a tab that names [link] or
+  /// [scoped]: a shared outcome fits any, the others only their own kind.
+  static bool _outcomeFits(
+    SsoOutcomeKind kind, {
+    required bool link,
+    required bool scoped,
+  }) => switch (kind) {
+    SsoOutcomeKind.cancelled ||
+    SsoOutcomeKind.failed ||
+    SsoOutcomeKind.eveDown ||
+    SsoOutcomeKind.ended => !(link && scoped),
+    SsoOutcomeKind.granted || SsoOutcomeKind.notGranted => !link,
+    SsoOutcomeKind.linked ||
+    SsoOutcomeKind.notLinked ||
+    SsoOutcomeKind.onAnotherAccount => !scoped,
+    SsoOutcomeKind.ownershipChanged => !(link && scoped),
+    SsoOutcomeKind.signedIn ||
+    SsoOutcomeKind.guest ||
+    SsoOutcomeKind.noAccess => !link && !scoped,
+  };
+
+  /// Removes [attempt] and, for a web attempt, holds it as ended.
   void _expire(_Attempt attempt) {
     _remove(attempt);
-    if (attempt.signsInOnWeb) {
+    if (attempt.finishesOnCallback) {
       held.store(
         attempt.id,
         attempt.proofDigest,
@@ -576,7 +751,7 @@ final class SsoRoute {
   /// Returns whether it did. An attempt whose write is in flight is left to
   /// settle on its own.
   bool _expireIfDue(_Attempt attempt) {
-    if (!attempt.signsInOnWeb ||
+    if (!attempt.finishesOnCallback ||
         attempt.completing ||
         _now().isBefore(attempt.expires) ||
         !identical(_attempts[attempt.id], attempt)) {
@@ -589,25 +764,26 @@ final class SsoRoute {
   Future<Response> _complete(Request request, Object? input) async {
     if (input case {'attemptId': final String id, 'proof': final String proof}
         when _proof.hasMatch(id) && _proof.hasMatch(proof)) {
-      // A sign-in's proof is never a link's or a permission's.
-      final crossing = input['link'] == true || input['scoped'] == true;
+      final linkFlag = input['link'] == true;
+      final scopedFlag = input['scoped'] == true;
       final known = _attempts[id];
       final attempt = known != null && _expireIfDue(known) ? null : known;
       if (attempt == null) {
-        // A settled web attempt is answered from the held outcome.
-        final settled = crossing
-            ? null
-            : held.read(
-                id,
-                (digest) => ssoDigestMatches(ssoDigest(proof), digest),
-              );
-        if (settled != null) {
+        // A settled web attempt is answered from the held outcome. The flags
+        // a tab names must fit the kind of outcome it reads.
+        final settled = held.read(
+          id,
+          (digest) => ssoDigestMatches(ssoDigest(proof), digest),
+        );
+        if (settled != null &&
+            _outcomeFits(settled.kind, link: linkFlag, scoped: scopedFlag)) {
           return _json(200, SsoCompletionSettled(settled).toJson());
         }
         // A tab of this origin asking after an attempt the server no longer
         // knows is told so; that never means nothing changed.
         if (!held.holds(id) &&
-            !crossing &&
+            !linkFlag &&
+            !scopedFlag &&
             input.length == 2 &&
             _onlyHeader(request, 'origin') ==
                 _registration.redirectUri.origin) {
@@ -615,8 +791,13 @@ final class SsoRoute {
         }
         return _failure(400);
       }
-      if (attempt.signsInOnWeb) {
-        // The callback finishes the sign-in; the tab only reads its outcome
+      // A sign-in's proof is never a link's or a permission's.
+      final crossing =
+          (linkFlag && attempt.kind != _AttemptKind.link) ||
+          (scopedFlag && attempt.kind != _AttemptKind.permission) ||
+          (attempt.kind == _AttemptKind.signIn && (linkFlag || scopedFlag));
+      if (attempt.finishesOnCallback) {
+        // The callback finishes the attempt; the tab only reads its outcome
         // with the attempt's proof, and needs no attempt cookie.
         return !crossing &&
                 ssoDigestMatches(ssoDigest(proof), attempt.proofDigest)
@@ -657,11 +838,12 @@ final class SsoRoute {
         attempt.completing = true;
         try {
           if (link != null) {
+            final key = SessionKey.of(bearer!);
             final linked = await _withSession((session) async {
-              final actor = await _sessions.viewer(session, bearer!);
+              final actor = await _sessions.viewerOf(session, key);
               if (actor?.sessionId != link.session ||
                   actor?.accountId != link.account) {
-                return false;
+                return const LinkRefused();
               }
               return _memberAccounts.link(
                 session,
@@ -672,7 +854,9 @@ final class SsoRoute {
                 attempt.order,
               );
             });
-            return linked ? _json(200, {'status': 'linked'}) : _failure(403);
+            return linked is Linked
+                ? _json(200, {'status': 'linked'})
+                : _failure(403);
           }
           final proofDeadline = identity.expiresAt.isBefore(attempt.expires)
               ? identity.expiresAt
@@ -681,7 +865,7 @@ final class SsoRoute {
             final activated = await _withSession(
               (session) => _grants!.activate(
                 session,
-                bearer!,
+                SessionKey.of(bearer!),
                 scoped,
                 identity,
                 attempt.scopedGrant!,
@@ -689,7 +873,7 @@ final class SsoRoute {
                 attempt.order,
               ),
             );
-            return activated
+            return activated is Granted
                 ? _json(200, {'status': 'authorized'})
                 : _failure(403);
           }

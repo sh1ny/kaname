@@ -222,7 +222,7 @@ void main() {
       ),
       enableLogging: false,
     );
-    expect(linked, isTrue);
+    expect(linked, isA<Linked>());
   }
 
   String cookieOf(_Pilot pilot) => '$_cookieName=${pilot.bearer}';

@@ -38,9 +38,9 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | esi-sso → Each mode signs in through its own CCP registration | Replayed, misrouted or abandoned callback | `S/integration/esi/connected_sso_test.dart` | Replayed, misrouted or abandoned callback | green |
 | esi-sso → Each mode signs in through its own CCP registration | User cancels or callback cannot listen | `A/esi_sso/native_sso_test.dart` | User cancels or callback cannot listen | green |
 | esi-sso → Connected sign-in verifies the consenting browser | Web and native connected completion | `S/integration/esi/connected_sso_test.dart` | web and native connected completion | green |
-| esi-sso → Connected sign-in verifies the consenting browser | The starting session ends before the write is admitted | `S/integration/esi/sso_web_callback_writes_test.dart` | the starting session ends before the write is admitted | red |
-| esi-sso → Connected sign-in verifies the consenting browser | The starting session ends after the write is admitted | `S/integration/esi/sso_web_callback_writes_test.dart` | the starting session ends after the write is admitted | red |
-| esi-sso → Connected sign-in verifies the consenting browser | The character changed EVE accounts | `S/integration/esi/sso_web_callback_writes_test.dart` | the character changed EVE accounts | red |
+| esi-sso → Connected sign-in verifies the consenting browser | The starting session ends before the write is admitted | `S/integration/esi/sso_web_callback_writes_test.dart` | the starting session ends before the write is admitted | green |
+| esi-sso → Connected sign-in verifies the consenting browser | The starting session ends after the write is admitted | `S/integration/esi/sso_web_callback_writes_test.dart` | the starting session ends after the write is admitted | green |
+| esi-sso → Connected sign-in verifies the consenting browser | The character changed EVE accounts | `S/integration/esi/sso_web_callback_writes_test.dart` | the character changed EVE accounts | green |
 | esi-sso → Connected sign-in verifies the consenting browser | A forwarded authorization link cannot yield a session | `S/integration/esi/connected_sso_test.dart` | a forwarded authorization link cannot yield a session | green |
 | esi-sso → Connected sign-in verifies the consenting browser | A callback from the wrong browser does not use the attempt up | `S/integration/esi/sso_web_callback_test.dart` | a callback from the wrong browser does not use the attempt up | green |
 | esi-sso → Connected sign-in verifies the consenting browser | One client cannot fill the global attempt capacity | `S/integration/esi/connected_sso_test.dart` | One client cannot fill the global attempt capacity | green |
@@ -65,7 +65,7 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | member-accounts → An ambiguous unlink requires session recovery | No session survives web recovery | `A/esi_sso/unlink_recovery_web_test.dart` | no session survives web recovery | red |
 | member-accounts → An ambiguous unlink requires session recovery | The tab reloads while the unlink is still pending | `A/esi_sso/unlink_recovery_web_test.dart` | the tab reloads while the unlink is still pending | red |
 | member-accounts → An ambiguous unlink requires session recovery | Web recovery reply is lost | `A/esi_sso/unlink_recovery_web_test.dart` | web recovery reply is lost | red |
-| member-accounts → Linking requires fresh CCP proof and a live source session | A signed-in member links an unlinked alt | `S/integration/esi/sso_web_callback_writes_test.dart` | a signed-in member links an unlinked alt | red |
+| member-accounts → Linking requires fresh CCP proof and a live source session | A signed-in member links an unlinked alt | `S/integration/esi/sso_web_callback_writes_test.dart` | a signed-in member links an unlinked alt | green |
 | member-accounts → Linking requires fresh CCP proof and a live source session | A canceled, stale or mismatched attempt makes no link | `S/integration/esi/connected_sso_test.dart` | canceled stale revoked or mismatched link makes no change | green |
 | member-accounts → Linking requires fresh CCP proof and a live source session | A link proof expires while the membership transaction waits for the release lock | `S/integration/esi/connected_sso_test.dart` | a verified link expires while held at its membership lock | green |
 | member-accounts → Linking requires fresh CCP proof and a live source session | An authorization for a link cannot be used for another purpose | `S/integration/esi/connected_sso_test.dart` | sign-in and link proofs cannot cross purposes | green |
@@ -90,9 +90,9 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | web-session → Attempts from one browser do not displace each other | Two first presses at once | `S/integration/esi/sso_web_callback_test.dart` | two first presses at once | green |
 | web-session → The server finishes web attempts on its callback | The pilot approves on EVE's page | `S/integration/esi/sso_web_callback_test.dart` | the pilot approves on EVE's page | green |
 | web-session → The server finishes web attempts on its callback | The session is never in a page or URL | `S/integration/esi/sso_web_callback_test.dart` | the session is never in a page or URL | green |
-| web-session → The server finishes web attempts on its callback | The pilot adds a character | `S/integration/esi/sso_web_callback_writes_test.dart` | the pilot adds a character | red |
-| web-session → The server finishes web attempts on its callback | The pilot grants the skills permission | `S/integration/esi/sso_web_callback_writes_test.dart` | the pilot grants the skills permission | red |
-| web-session → The server finishes web attempts on its callback | The starting session signed out first | `S/integration/esi/sso_web_callback_writes_test.dart` | the starting session signed out first | red |
+| web-session → The server finishes web attempts on its callback | The pilot adds a character | `S/integration/esi/sso_web_callback_writes_test.dart` | the pilot adds a character | green |
+| web-session → The server finishes web attempts on its callback | The pilot grants the skills permission | `S/integration/esi/sso_web_callback_writes_test.dart` | the pilot grants the skills permission | green |
+| web-session → The server finishes web attempts on its callback | The starting session signed out first | `S/integration/esi/sso_web_callback_writes_test.dart` | the starting session signed out first | green |
 | web-session → The session cookie is HttpOnly and same-origin | The cookie's attributes | `S/integration/esi/sso_web_callback_test.dart` | the cookie's attributes | green |
 | web-session → The session cookie is HttpOnly and same-origin | A reload keeps the pilot signed in | `S/integration/esi/sso_cookie_csrf_test.dart` | a reload keeps the pilot signed in | green |
 | web-session → The session cookie is HttpOnly and same-origin | The deploy guide names the hostname rule | n/a | mechanical check: deploy/README.md names the hostname rule, port sharing and the localhost exception (task 8.3) | n/a |
@@ -136,7 +136,7 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | web-session → Each sign-in outcome has its own words | The attempt ended | `A/esi_sso/session_gate_test.dart` | the attempt ended | red |
 | web-session → Each sign-in outcome has its own words | The outcome was lost | `A/esi_sso/session_gate_test.dart` | the outcome was lost | red |
 | web-session → Each sign-in outcome has its own words | A guest | `A/esi_sso/session_gate_test.dart` | a guest | red |
-| web-session → Each sign-in outcome has its own words | Already on another account | `S/integration/esi/sso_web_callback_writes_test.dart` | already on another account | red |
+| web-session → Each sign-in outcome has its own words | Already on another account | `S/integration/esi/sso_web_callback_writes_test.dart` | already on another account | green |
 | web-session → Each sign-in outcome has its own words | A permission or link whose result is lost | `A/esi_sso/write_outcome_test.dart` | a permission or link whose result is lost | red |
 | web-session → An account without access sees why | No access | `A/esi_sso/session_gate_test.dart` | no access | red |
 | web-session → An account without access sees why | Access is granted later | `A/esi_sso/session_gate_test.dart` | access is granted later | red |
@@ -177,8 +177,8 @@ Each implementer packet carries the AGENTS.md "Dart and Flutter code" section an
 
 ## 6. Server: permission and add-character on the callback
 
-- [ ] 6.1 Write failing tests in `S/integration/esi/sso_web_callback_writes_test.dart` for every row mapped to it, ordering revocations before and after admission with event barriers; verify they fail for the right reason.
-- [ ] 6.2 Store the source session digest at `begin`, key the grant and link writes and their rechecks by `SessionKey`, return the sealed results, and run them on the callback while it holds its exchange slot (D3); write C9 where the design names it; verify 6.1 passes, the existing native rows in `connected_sso_test.dart` still pass, and flip the rows green.
+- [x] 6.1 Write failing tests in `S/integration/esi/sso_web_callback_writes_test.dart` for every row mapped to it, ordering revocations before and after admission with event barriers; verify they fail for the right reason.
+- [x] 6.2 Store the source session digest at `begin`, key the grant and link writes and their rechecks by `SessionKey`, return the sealed results, and run them on the callback while it holds its exchange slot (D3); write C9 where the design names it; verify 6.1 passes, the existing native rows in `connected_sso_test.dart` still pass, and flip the rows green.
 
 ## 7. Server: standing
 

@@ -143,7 +143,7 @@ final class AccessTestInstall {
       final viewer = (await sso.viewerForRefresh(s, actor.bearer))!;
       final observed = observe?.call(s) ?? s;
       if (!identical(observed, s)) addTearDown(observed.close);
-      return MemberAccounts(sso, EsiCallLogStore()).link(
+      final result = await MemberAccounts(sso, EsiCallLogStore()).link(
         observed,
         (
           account: viewer.accountId,
@@ -155,6 +155,7 @@ final class AccessTestInstall {
         () => now,
         sso.registerBrowserAttempt(),
       );
+      return result is Linked;
     });
   }
 

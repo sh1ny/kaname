@@ -182,31 +182,33 @@ final class ServerSsoGrants implements SsoGrantAuthority {
       false;
 
   @override
-  Future<bool> activate(
+  Future<SsoGrantResult> activate(
     Session session,
-    String bearer,
+    SessionKey source,
     SsoRequestedGrant expected,
     CcpVerifiedIdentity identity,
     CcpGrant grant,
     DateTime proofDeadline,
     int browserAttempt,
   ) async {
-    if (identity.characterId != expected.characterId) return false;
+    if (identity.characterId != expected.characterId) {
+      return const GrantRefused();
+    }
     bool admit() => _sessions.proofIsFresh(proofDeadline);
 
     try {
-      return await _gate.run(
+      return await _gate.run<SsoGrantResult>(
             expected.characterId,
-            () => session.db.transaction((tx) async {
-              if (!admit()) return false;
+            () => session.db.transaction<SsoGrantResult>((tx) async {
+              if (!admit()) return const GrantRefused();
               await _sessions.lockIdentityWrite(
                 session,
                 tx,
                 expected.characterId,
               );
-              final current = await _sessions.viewerForRefresh(
+              final current = await _sessions.viewerForKey(
                 session,
-                bearer,
+                source,
                 transaction: tx,
                 browserAttempt: browserAttempt,
               );
@@ -215,7 +217,7 @@ final class ServerSsoGrants implements SsoGrantAuthority {
                   current.identity.characterId != expected.characterId ||
                   current.identity.owner != expected.owner ||
                   !admit()) {
-                return false;
+                return const GrantRefused();
               }
               if (identity.owner != expected.owner) {
                 final mains = await SsoSessions.lockAccountMains(
@@ -237,7 +239,7 @@ final class ServerSsoGrants implements SsoGrantAuthority {
                         ) ==
                         null ||
                     !admit()) {
-                  return false;
+                  return const GrantRefused();
                 }
                 final moved = (await SsoSessions.transferLocked(
                   session,
@@ -253,7 +255,7 @@ final class ServerSsoGrants implements SsoGrantAuthority {
                   moved.id!,
                   admit: admit,
                 );
-                return false;
+                return const GrantOwnershipChanged();
               }
               final observed = await assignment(
                 session,
@@ -273,9 +275,9 @@ final class ServerSsoGrants implements SsoGrantAuthority {
                   expected.assignmentPhase != permitted.assignmentPhase ||
                   !matchesGrantedScopes(permitted.scopes, identity.scopes) ||
                   !matchesGrantedScopes(permitted.scopes, expected.scopes)) {
-                return false;
+                return const GrantRefused();
               }
-              return _vault.activateScoped(
+              final activated = await _vault.activateScoped(
                 session,
                 tx,
                 character: identity.characterId,
@@ -292,11 +294,12 @@ final class ServerSsoGrants implements SsoGrantAuthority {
                   observed,
                 ),
               );
+              return activated ? const Granted() : const GrantRefused();
             }),
           ) ??
-          false;
+          const GrantRefused();
     } on SsoProofExpired {
-      return false;
+      return const GrantRefused();
     }
   }
 

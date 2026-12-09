@@ -546,7 +546,7 @@ final class _Install {
         sessions.registerBrowserAttempt(),
       ),
     );
-    expect(linked, isTrue);
+    expect(linked, isA<Linked>());
   }
 
   Future<MemberAccountStatus> makeMain(_Pilot pilot, int id) => db(

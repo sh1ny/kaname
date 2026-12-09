@@ -134,7 +134,7 @@ void main() {
               () => f.now,
               sessions.registerBrowserAttempt(),
             ),
-            isTrue,
+            isA<Linked>(),
           );
           expect(
             await accounts.link(
@@ -145,7 +145,7 @@ void main() {
               () => f.now,
               sessions.registerBrowserAttempt(),
             ),
-            isTrue,
+            isA<Linked>(),
           );
           final queued = await FutureCallEntry.db.find(
             s,
@@ -217,7 +217,7 @@ void main() {
               () => f.now,
               sessions.registerBrowserAttempt(),
             ),
-            isTrue,
+            isA<Linked>(),
           );
           await entered[102]!.future;
           expect(f.wire.map((call) => call.ids), [
@@ -274,7 +274,7 @@ void main() {
             () => f.now,
             sessions.registerBrowserAttempt(),
           ),
-          isTrue,
+          isA<Linked>(),
         );
         // A deferred constraint rejects the new identity only at commit,
         // after the link transaction body has returned successfully.
@@ -300,7 +300,7 @@ void main() {
             () => f.now,
             sessions.registerBrowserAttempt(),
           ),
-          isFalse,
+          isA<LinkRefused>(),
         );
         expect(
           await SsoIdentityRow.db.findFirstRow(
