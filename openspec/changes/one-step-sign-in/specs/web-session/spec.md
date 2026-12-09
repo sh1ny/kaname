@@ -164,7 +164,7 @@ The session cookie SHALL be named with the `__Host-` prefix and set with Secure,
 
 ### Requirement: Cookie-authenticated calls are refused from other sites
 
-A call that authenticates with the session cookie SHALL be an HTTP request carrying exactly one Origin header equal to the install's origin and exactly one of the app's cookie marker header. A call missing either, repeating either, carrying another origin, carrying a bearer header as well, or arriving over a streaming connection SHALL NOT be authenticated by the cookie and SHALL change nothing.
+A call that authenticates with the session cookie SHALL be an HTTP request carrying exactly one Origin header equal to the install's origin and exactly one of the app's cookie marker header. A call missing either, repeating either, carrying another origin, carrying a bearer header as well, or arriving over a streaming connection SHALL NOT be authenticated by the cookie and SHALL change nothing. Kaname SHALL refuse a missing Origin itself, because Serverpod's cookie mode admits one.
 
 #### Scenario: The app's own call
 
