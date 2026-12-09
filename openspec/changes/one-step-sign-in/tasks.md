@@ -33,28 +33,28 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | app-shell → The character chip is on every screen | The phone search is open | `A/shell/top_bar_test.dart` | the chip hides while the phone search is open and returns when it closes | green |
 | app-shell → The character chip is on every screen | Signed out | `A/shell/character_chip_test.dart` | signed out | red |
 | app-shell → The character chip is on every screen | A name too long for the bar | `A/shell/character_chip_test.dart` | a long name ends in an ellipsis and stays the semantic label | green |
-| esi-sso → Each mode signs in through its own CCP registration | Confidential browser sign-in | `S/integration/esi/sso_web_callback_test.dart` | confidential browser sign-in | red |
+| esi-sso → Each mode signs in through its own CCP registration | Confidential browser sign-in | `S/integration/esi/sso_web_callback_test.dart` | confidential browser sign-in | green |
 | esi-sso → Each mode signs in through its own CCP registration | Native desktop sign-in | `A/esi_sso/native_sso_test.dart` | Native desktop sign-in | green |
 | esi-sso → Each mode signs in through its own CCP registration | Replayed, misrouted or abandoned callback | `S/integration/esi/connected_sso_test.dart` | Replayed, misrouted or abandoned callback | green |
 | esi-sso → Each mode signs in through its own CCP registration | User cancels or callback cannot listen | `A/esi_sso/native_sso_test.dart` | User cancels or callback cannot listen | green |
-| esi-sso → Connected sign-in verifies the consenting browser | Web and native connected completion | `S/integration/esi/connected_sso_test.dart` | web and native connected completion | red |
+| esi-sso → Connected sign-in verifies the consenting browser | Web and native connected completion | `S/integration/esi/connected_sso_test.dart` | web and native connected completion | green |
 | esi-sso → Connected sign-in verifies the consenting browser | The starting session ends before the write is admitted | `S/integration/esi/sso_web_callback_writes_test.dart` | the starting session ends before the write is admitted | red |
 | esi-sso → Connected sign-in verifies the consenting browser | The starting session ends after the write is admitted | `S/integration/esi/sso_web_callback_writes_test.dart` | the starting session ends after the write is admitted | red |
 | esi-sso → Connected sign-in verifies the consenting browser | The character changed EVE accounts | `S/integration/esi/sso_web_callback_writes_test.dart` | the character changed EVE accounts | red |
-| esi-sso → Connected sign-in verifies the consenting browser | A forwarded authorization link cannot yield a session | `S/integration/esi/connected_sso_test.dart` | a forwarded authorization link cannot yield a session | red |
-| esi-sso → Connected sign-in verifies the consenting browser | A callback from the wrong browser does not use the attempt up | `S/integration/esi/sso_web_callback_test.dart` | a callback from the wrong browser does not use the attempt up | red |
+| esi-sso → Connected sign-in verifies the consenting browser | A forwarded authorization link cannot yield a session | `S/integration/esi/connected_sso_test.dart` | a forwarded authorization link cannot yield a session | green |
+| esi-sso → Connected sign-in verifies the consenting browser | A callback from the wrong browser does not use the attempt up | `S/integration/esi/sso_web_callback_test.dart` | a callback from the wrong browser does not use the attempt up | green |
 | esi-sso → Connected sign-in verifies the consenting browser | One client cannot fill the global attempt capacity | `S/integration/esi/connected_sso_test.dart` | One client cannot fill the global attempt capacity | green |
-| esi-sso → Connected sign-in verifies the consenting browser | Held completions retain their attempt slots | `S/integration/esi/sso_web_callback_test.dart` | held completions retain their attempt slots | red |
+| esi-sso → Connected sign-in verifies the consenting browser | Held completions retain their attempt slots | `S/integration/esi/sso_web_callback_test.dart` | held completions retain their attempt slots | green |
 | esi-sso → Sign-in and handoff keep credentials out of diagnostics | Successful login and later refresh | `S/integration/esi/vault_refresh_verification_test.dart` | Successful login and later refresh | green |
 | esi-sso → Sign-in and handoff keep credentials out of diagnostics | Secret-bearing upstream or malformed input | `S/integration/esi/sso_secret_sentinel_test.dart` | Secret-bearing upstream or malformed input | green |
-| esi-sso → Sign-in and handoff keep credentials out of diagnostics | Web script cannot read the session | `S/integration/esi/sso_web_callback_test.dart` | web script cannot read the session | red |
-| esi-sso → Sign-in requests identity only | Plain sign-in | `S/integration/esi/sso_web_callback_test.dart` | plain sign-in | red |
-| esi-sso → Sign-in requests identity only | A sign-in token carries a scope | `S/integration/esi/sso_web_callback_test.dart` | a sign-in token carries a scope | red |
-| esi-sso → The web callback route keeps the attempt guarantees | A second callback with the same state | `S/integration/esi/sso_web_callback_test.dart` | a second callback with the same state | red |
-| esi-sso → The web callback route keeps the attempt guarantees | An expired attempt | `S/integration/esi/sso_web_callback_test.dart` | an expired attempt | red |
-| esi-sso → The web callback route keeps the attempt guarantees | Exchanges at their limit | `S/integration/esi/sso_web_callback_test.dart` | exchanges at their limit | red |
-| esi-sso → The web callback route keeps the attempt guarantees | Nothing on the callback is logged | `S/integration/esi/sso_web_callback_test.dart` | nothing on the callback is logged | red |
-| esi-sso → The web callback route keeps the attempt guarantees | Callback replies are neither cached nor referred | `S/integration/esi/sso_web_callback_test.dart` | callback replies are neither cached nor referred | red |
+| esi-sso → Sign-in and handoff keep credentials out of diagnostics | Web script cannot read the session | `S/integration/esi/sso_web_callback_test.dart` | web script cannot read the session | green |
+| esi-sso → Sign-in requests identity only | Plain sign-in | `S/integration/esi/sso_web_callback_test.dart` | plain sign-in | green |
+| esi-sso → Sign-in requests identity only | A sign-in token carries a scope | `S/integration/esi/sso_web_callback_test.dart` | a sign-in token carries a scope | green |
+| esi-sso → The web callback route keeps the attempt guarantees | A second callback with the same state | `S/integration/esi/sso_web_callback_test.dart` | a second callback with the same state | green |
+| esi-sso → The web callback route keeps the attempt guarantees | An expired attempt | `S/integration/esi/sso_web_callback_test.dart` | an expired attempt | green |
+| esi-sso → The web callback route keeps the attempt guarantees | Exchanges at their limit | `S/integration/esi/sso_web_callback_test.dart` | exchanges at their limit | green |
+| esi-sso → The web callback route keeps the attempt guarantees | Nothing on the callback is logged | `S/integration/esi/sso_web_callback_test.dart` | nothing on the callback is logged | green |
+| esi-sso → The web callback route keeps the attempt guarantees | Callback replies are neither cached nor referred | `S/integration/esi/sso_web_callback_test.dart` | callback replies are neither cached nor referred | green |
 | esi-sso → The web callback route keeps the attempt guarantees | The proxy logs no cookie | `C/stack/self_host_sso_test.dart` | the proxy logs no cookie | red |
 | member-accounts → An ambiguous unlink requires session recovery | An old page arrives during ambiguous unlink recovery | `A/esi_sso/member_accounts_settings_test.dart` | ambiguous unlink fences roster replies until fresh sign-in | green |
 | member-accounts → An ambiguous unlink requires session recovery | Revocation orders with an unsettled unlink | `S/integration/esi/connected_sso_test.dart` | exact revocation orders with unlink in either lock order | green |
@@ -86,14 +86,14 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | web-session → Web sign-in opens EVE in a new tab | The pilot presses the button | `A/esi_sso/sign_in_page_test.dart` | the pilot presses the button | red |
 | web-session → Web sign-in opens EVE in a new tab | The server is busy or unreachable | `A/esi_sso/sign_in_page_test.dart` | the server is busy or unreachable | red |
 | web-session → Web sign-in opens EVE in a new tab | The browser blocks the new tab | `A/esi_sso/sign_in_page_test.dart` | the browser blocks the new tab | red |
-| web-session → Attempts from one browser do not displace each other | Two tabs start attempts | `S/integration/esi/sso_web_callback_test.dart` | two tabs start attempts | red |
-| web-session → Attempts from one browser do not displace each other | Two first presses at once | `S/integration/esi/sso_web_callback_test.dart` | two first presses at once | red |
-| web-session → The server finishes web attempts on its callback | The pilot approves on EVE's page | `S/integration/esi/sso_web_callback_test.dart` | the pilot approves on EVE's page | red |
-| web-session → The server finishes web attempts on its callback | The session is never in a page or URL | `S/integration/esi/sso_web_callback_test.dart` | the session is never in a page or URL | red |
+| web-session → Attempts from one browser do not displace each other | Two tabs start attempts | `S/integration/esi/sso_web_callback_test.dart` | two tabs start attempts | green |
+| web-session → Attempts from one browser do not displace each other | Two first presses at once | `S/integration/esi/sso_web_callback_test.dart` | two first presses at once | green |
+| web-session → The server finishes web attempts on its callback | The pilot approves on EVE's page | `S/integration/esi/sso_web_callback_test.dart` | the pilot approves on EVE's page | green |
+| web-session → The server finishes web attempts on its callback | The session is never in a page or URL | `S/integration/esi/sso_web_callback_test.dart` | the session is never in a page or URL | green |
 | web-session → The server finishes web attempts on its callback | The pilot adds a character | `S/integration/esi/sso_web_callback_writes_test.dart` | the pilot adds a character | red |
 | web-session → The server finishes web attempts on its callback | The pilot grants the skills permission | `S/integration/esi/sso_web_callback_writes_test.dart` | the pilot grants the skills permission | red |
 | web-session → The server finishes web attempts on its callback | The starting session signed out first | `S/integration/esi/sso_web_callback_writes_test.dart` | the starting session signed out first | red |
-| web-session → The session cookie is HttpOnly and same-origin | The cookie's attributes | `S/integration/esi/sso_web_callback_test.dart` | the cookie's attributes | red |
+| web-session → The session cookie is HttpOnly and same-origin | The cookie's attributes | `S/integration/esi/sso_web_callback_test.dart` | the cookie's attributes | green |
 | web-session → The session cookie is HttpOnly and same-origin | A reload keeps the pilot signed in | `S/integration/esi/sso_cookie_csrf_test.dart` | a reload keeps the pilot signed in | green |
 | web-session → The session cookie is HttpOnly and same-origin | The deploy guide names the hostname rule | n/a | mechanical check: deploy/README.md names the hostname rule, port sharing and the localhost exception (task 8.3) | n/a |
 | web-session → The session cookie is HttpOnly and same-origin | The session has expired | `A/esi_sso/session_gate_test.dart` | the session has expired | red |
@@ -116,23 +116,23 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | web-session → A permission or add-character outcome refreshes what it may have changed | Unconfirmed permission | `A/esi_sso/write_outcome_test.dart` | unconfirmed permission | red |
 | web-session → A permission or add-character outcome refreshes what it may have changed | Cancelled in the tab, approved on EVE | `A/esi_sso/write_outcome_test.dart` | cancelled in the tab, approved on EVE | red |
 | web-session → A permission or add-character outcome refreshes what it may have changed | Unconfirmed add-character | `A/esi_sso/write_outcome_test.dart` | unconfirmed add-character | red |
-| web-session → The EVE tab goes to the return address when no tab answers | The starting tab was closed | `S/web/closing_page.test.mjs` | the starting tab was closed | red |
+| web-session → The EVE tab goes to the return address when no tab answers | The starting tab was closed | `S/web/closing_page.test.mjs` | the starting tab was closed | green |
 | web-session → The EVE tab goes to the return address when no tab answers | Another sign-in replaced the cookie first | `A/esi_sso/landing_test.dart` | another sign-in replaced the cookie first | red |
-| web-session → The EVE tab goes to the return address when no tab answers | The starting tab answers | `S/web/closing_page.test.mjs` | the starting tab answers | red |
-| web-session → The EVE tab goes to the return address when no tab answers | Another tab answers | `S/web/closing_page.test.mjs` | another tab answers | red |
+| web-session → The EVE tab goes to the return address when no tab answers | The starting tab answers | `S/web/closing_page.test.mjs` | the starting tab answers | green |
+| web-session → The EVE tab goes to the return address when no tab answers | Another tab answers | `S/web/closing_page.test.mjs` | another tab answers | green |
 | web-session → The server holds the return address | A deep link's address | `S/unit/esi/return_address_test.dart` | a deep link's address | green |
 | web-session → The server holds the return address | An address that leaves the origin | `S/unit/esi/return_address_test.dart` | an address that leaves the origin | green |
-| web-session → The server holds the return address | An address with markup | `S/unit/esi/closing_page_test.dart` | an address with markup | red |
-| web-session → The server holds the return address | A return parameter on the callback | `S/integration/esi/sso_web_callback_test.dart` | a return parameter on the callback | red |
+| web-session → The server holds the return address | An address with markup | `S/unit/esi/closing_page_test.dart` | an address with markup | green |
+| web-session → The server holds the return address | A return parameter on the callback | `S/integration/esi/sso_web_callback_test.dart` | a return parameter on the callback | green |
 | web-session → Sign-out clears the session cookie | The pilot signs out | `S/integration/esi/sso_session_end_test.dart` | the pilot signs out | green |
 | web-session → Sign-out clears the session cookie | The server cannot be reached | `A/esi_sso/session_credential_test.dart` | the server cannot be reached | red |
 | web-session → Sign-out clears the session cookie | A retry is confirmed | `A/esi_sso/session_credential_test.dart` | a retry is confirmed | red |
 | web-session → Sign-out clears the session cookie | The first sign-out ended the session but its reply was lost | `A/esi_sso/session_credential_test.dart` | the first sign-out ended the session but its reply was lost | red |
 | web-session → Sign-out clears the session cookie | Another tab signed in before the retry | `A/esi_sso/session_credential_test.dart` | another tab signed in before the retry | red |
 | web-session → Sign-out clears the session cookie | A late sign-out reply in another tab's sign-in | `A/esi_sso/session_credential_test.dart` | a late sign-out reply in another tab's sign-in | red |
-| web-session → Each sign-in outcome has its own words | Cancelled on EVE's page | `S/integration/esi/sso_web_callback_test.dart` | cancelled on EVE's page | red |
-| web-session → Each sign-in outcome has its own words | Failed after EVE approved | `S/integration/esi/sso_web_callback_test.dart` | failed after EVE approved | red |
-| web-session → Each sign-in outcome has its own words | EVE is down | `S/integration/esi/sso_web_callback_test.dart` | eVE is down | red |
+| web-session → Each sign-in outcome has its own words | Cancelled on EVE's page | `S/integration/esi/sso_web_callback_test.dart` | cancelled on EVE's page | green |
+| web-session → Each sign-in outcome has its own words | Failed after EVE approved | `S/integration/esi/sso_web_callback_test.dart` | failed after EVE approved | green |
+| web-session → Each sign-in outcome has its own words | EVE is down | `S/integration/esi/sso_web_callback_test.dart` | eVE is down | green |
 | web-session → Each sign-in outcome has its own words | The attempt ended | `A/esi_sso/session_gate_test.dart` | the attempt ended | red |
 | web-session → Each sign-in outcome has its own words | The outcome was lost | `A/esi_sso/session_gate_test.dart` | the outcome was lost | red |
 | web-session → Each sign-in outcome has its own words | A guest | `A/esi_sso/session_gate_test.dart` | a guest | red |
@@ -170,10 +170,10 @@ Each implementer packet carries the AGENTS.md "Dart and Flutter code" section an
 
 ## 5. Server: callback finishes web sign-in
 
-- [ ] 5.1 Write failing tests in `S/integration/esi/sso_web_callback_test.dart`, `S/unit/esi/closing_page_test.dart` and `S/web/closing_page.test.mjs` (fake channel, fake timer, fake `sessionStorage`) for every row mapped to them, using the route's injected clock; verify each fails for the right reason.
-- [ ] 5.2 Make sign-in and link authorization ask for identity only and refuse a sign-in token that carries a scope; verify the identity rows pass and flip them green.
-- [ ] 5.3 Reuse the attempt cookie as a browser value and refuse a wrong-browser callback before the claim (D10); finish web sign-in on the callback, set the session cookie, and serve the closing page: compiled-in script with its CSP hash, HTML-safe data block, broadcast, notice answer, and after 2 s the `kaname-landing` entry then `location.replace` (D3, D5); write C6 into the `SsoSessions.signIn` doc comment; verify the callback, cookie, closing-page, outcome and guarantee rows pass and flip them green.
-- [ ] 5.4 Update `connected_sso_test.dart` rows "Web and native connected completion" and "A forwarded authorization link cannot yield a session" for the callback path; verify they pass and flip them green.
+- [x] 5.1 Write failing tests in `S/integration/esi/sso_web_callback_test.dart`, `S/unit/esi/closing_page_test.dart` and `S/web/closing_page.test.mjs` (fake channel, fake timer, fake `sessionStorage`) for every row mapped to them, using the route's injected clock; verify each fails for the right reason.
+- [x] 5.2 Make sign-in and link authorization ask for identity only and refuse a sign-in token that carries a scope; verify the identity rows pass and flip them green.
+- [x] 5.3 Reuse the attempt cookie as a browser value and refuse a wrong-browser callback before the claim (D10); finish web sign-in on the callback, set the session cookie, and serve the closing page: compiled-in script with its CSP hash, HTML-safe data block, broadcast, notice answer, and after 2 s the `kaname-landing` entry then `location.replace` (D3, D5); write C6 into the `SsoSessions.signIn` doc comment; verify the callback, cookie, closing-page, outcome and guarantee rows pass and flip them green.
+- [x] 5.4 Update `connected_sso_test.dart` rows "Web and native connected completion" and "A forwarded authorization link cannot yield a session" for the callback path; verify they pass and flip them green.
 
 ## 6. Server: permission and add-character on the callback
 

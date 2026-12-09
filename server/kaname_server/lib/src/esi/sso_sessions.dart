@@ -431,6 +431,14 @@ final class SsoSessions {
 
   /// Creates a session only after the caller proves browser and app possession.
   /// A fresh owner change claims a new account; a stale proof cannot sign in.
+  ///
+  /// The reply carries the session credential and, as `expiresAt`, the UTC
+  /// instant the session ends. The web callback turns the instant into the
+  /// session cookie's `Max-Age`; a native reply leaves it out.
+  ///
+  /// Known gap (C6): The 24-hour session and the list of signed-in browsers
+  /// belong to `account-and-characters`. Until then every session lasts a
+  /// fixed 24 hours, and nothing lists or revokes a pilot's other browsers.
   Future<Map<String, Object?>?> signIn(
     Session session,
     CcpVerifiedIdentity claims,
@@ -580,6 +588,7 @@ final class SsoSessions {
     if (!admit()) throw const SsoProofExpired();
     final bearer = newOAuthProof();
     final digest = ssoDigest(bearer);
+    final expiresAt = now.add(const Duration(hours: 24));
     await SsoSessionRow.db.insertRow(
       session,
       SsoSessionRow(
@@ -587,7 +596,7 @@ final class SsoSessions {
         ref: ssoSessionRef(digest),
         identityId: signer,
         accountId: member,
-        expiresAt: now.add(const Duration(hours: 24)),
+        expiresAt: expiresAt,
       ),
       transaction: transaction,
     );
@@ -602,6 +611,7 @@ final class SsoSessions {
     return (
       reply: {
         'session': bearer,
+        'expiresAt': expiresAt.toIso8601String(),
         'memberId': member.toString(),
         'characterId': identity.characterId.toString(),
         'characterName': identity.characterName,

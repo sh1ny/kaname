@@ -6,6 +6,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../network/client_identity.dart';
 import '../network/trusted_proxies.dart';
+import 'closing_page.dart';
 import 'esi_call_log_store.dart';
 import 'member_accounts.dart';
 import 'server_sso_grants.dart';
@@ -55,6 +56,10 @@ final class _Attempt {
 
   /// The digest of the session a permission or link attempt acts as.
   final String? sourceSessionDigest;
+
+  /// Whether the callback finishes this attempt as a web sign-in.
+  bool get signsInOnWeb => kind == _AttemptKind.signIn && browserDigest != null;
+
   bool claimed = false;
   bool completing = false;
   String? completionDigest;
@@ -98,6 +103,10 @@ abstract interface class SsoGrantAuthority {
 /// The return address is only the server-normalised value stored with the
 /// attempt: `begin` normalises `returnTo` with [SsoReturnAddress.normalise],
 /// and no callback parameter, page data or later request replaces it.
+///
+/// A web sign-in finishes on the callback: it signs in, sets the session
+/// cookie, stores the settled outcome and serves the closing page. The app's
+/// `complete` call only reads that outcome with the attempt's proof.
 final class SsoRoute {
   /// Binds the handler to its configured install origin and trusted proxy set.
   /// [memberAccounts] lets integration tests hold a real link transaction at
@@ -148,6 +157,13 @@ final class SsoRoute {
   );
   static final _completion = RegExp(r'^[A-Za-z0-9_-]{22}$');
   static const _cookie = '__Host-kaname-sso';
+  static const _callbackKeys = {
+    'code',
+    'state',
+    'error',
+    'error_description',
+    'error_uri',
+  };
   static const _lifetime = Duration(minutes: 5);
   static const _esc = HtmlEscape(HtmlEscapeMode.element);
 
@@ -241,7 +257,7 @@ final class SsoRoute {
           in _attempts.values
               .where((a) => !a.completing && !now.isBefore(a.expires))
               .toList()) {
-        _remove(attempt);
+        _expire(attempt);
       }
       final key = clientKeyFor(
         peer: _peer(request),
@@ -255,7 +271,7 @@ final class SsoRoute {
       final scoped = fields['scoped'] == true;
       final linking = fields['link'] == true;
       if (scoped && linking) return _failure(400);
-      final browser = native ? null : newOAuthProof();
+      final browser = native ? null : _browserValue(request) ?? newOAuthProof();
       final kind = linking
           ? _AttemptKind.link
           : scoped
@@ -354,25 +370,38 @@ final class SsoRoute {
 
   Future<Response> _callback(Request request) async {
     final query = request.url.queryParametersAll;
+    // No parameter can name an address or change anything else.
+    if (!query.keys.every(_callbackKeys.contains)) return _failure(400);
     if (query['state'] case [final state] when _proof.hasMatch(state)) {
       final attempt = _states[state];
+      if (attempt != null) _expireIfDue(attempt);
       if (attempt == null ||
           attempt.claimed ||
           !_isLive(attempt) ||
           !_browserMatches(request, attempt)) {
         return _failure(400);
       }
+      final web = attempt.signsInOnWeb;
       if (query['error'] case ['access_denied']
           when !query.containsKey('code')) {
         _remove(attempt);
-        return _failure(400);
+        return web
+            ? _settle(attempt, const SsoHeldOutcome(SsoOutcomeKind.cancelled))
+            : _failure(400);
       }
       if (query['code'] case [final code]
           when code.isNotEmpty && !query.containsKey('error')) {
-        if (_exchanges >= 8) return _failure(429);
+        if (_exchanges >= 8) {
+          return web
+              ? _closing(429, ClosingPage.render(notice: attempt.notice))
+              : _failure(429);
+        }
         attempt.claimed = true;
+        // A web sign-in holds its slot until its write settles, past expiry.
+        if (web) attempt.completing = true;
         _exchanges++;
         try {
+          if (web) return await _finishSignIn(attempt, code);
           final exchange = await _oauth.exchange(_registration, code);
           if (exchange is! CcpGrant) {
             _remove(attempt);
@@ -413,22 +442,188 @@ final class SsoRoute {
     return _failure(400);
   }
 
+  /// Finishes a web sign-in on the callback (design D3, D5).
+  ///
+  /// The exchange slot is held until the write settles. The settled outcome is
+  /// stored before the reply is built, so a tab told by the page always finds
+  /// it. The session leaves only as the `Set-Cookie` of this reply.
+  Future<Response> _finishSignIn(_Attempt attempt, String code) async {
+    try {
+      final exchange = await _oauth.exchange(_registration, code);
+      if (exchange is! CcpGrant) {
+        _remove(attempt);
+        return _settle(
+          attempt,
+          SsoHeldOutcome(
+            exchange == CcpExchangeFailure.unavailable
+                ? SsoOutcomeKind.eveDown
+                : SsoOutcomeKind.failed,
+          ),
+        );
+      }
+      final identity = await _verifier.verify(
+        exchange.accessToken,
+        clientId: _registration.clientId,
+      );
+      if (identity == CcpJwtFailure.unavailable) {
+        _remove(attempt);
+        return _settle(attempt, const SsoHeldOutcome(SsoOutcomeKind.eveDown));
+      }
+      // A sign-in asks for identity only (C3): a token with any scope grants
+      // more than was requested.
+      if (!_isLive(attempt) ||
+          identity is! CcpVerifiedIdentity ||
+          !matchesGrantedScopes(const {}, identity.scopes)) {
+        _remove(attempt);
+        return _settle(attempt, const SsoHeldOutcome(SsoOutcomeKind.failed));
+      }
+      final deadline = identity.expiresAt.isBefore(attempt.expires)
+          ? identity.expiresAt
+          : attempt.expires;
+      final result = await _withSession(
+        (session) =>
+            _sessions.signIn(session, identity, deadline, attempt.order),
+      );
+      final bearer = result?['session'];
+      final expires = result?['expiresAt'];
+      final maxAge = expires is String
+          ? DateTime.parse(expires).difference(_now()).inSeconds
+          : 0;
+      _remove(attempt);
+      if (bearer is! String || maxAge <= 0) {
+        return _settle(attempt, const SsoHeldOutcome(SsoOutcomeKind.failed));
+      }
+      return _settle(
+        attempt,
+        SsoHeldOutcome(
+          SsoOutcomeKind.signedIn,
+          characterName: identity.name,
+          sessionRef: ssoSessionRef(ssoDigest(bearer)),
+        ),
+        cookie:
+            '${SsoCookieRequest.cookieName}=$bearer; Path=/; Secure; HttpOnly; '
+            'SameSite=Strict; Max-Age=$maxAge',
+      );
+    } on Object {
+      _remove(attempt);
+      return _settle(
+        attempt,
+        const SsoHeldOutcome(SsoOutcomeKind.failed),
+        status: 503,
+      );
+    }
+  }
+
+  /// Stores a web sign-in's [outcome], then builds the closing page for it.
+  ///
+  /// The session [cookie] is set only with a signed-in outcome.
+  Response _settle(
+    _Attempt attempt,
+    SsoHeldOutcome outcome, {
+    String? cookie,
+    int? status,
+  }) {
+    held.store(attempt.id, attempt.proofDigest, outcome);
+    final signedIn = outcome.kind == SsoOutcomeKind.signedIn;
+    return _closing(
+      status ??
+          switch (outcome.kind) {
+            SsoOutcomeKind.signedIn => 200,
+            SsoOutcomeKind.cancelled || SsoOutcomeKind.ended => 400,
+            SsoOutcomeKind.eveDown => 503,
+            _ => 403,
+          },
+      ClosingPage.render(
+        notice: attempt.notice,
+        outcome: outcome.kind,
+        name: outcome.characterName,
+        returnTo: signedIn ? attempt.returnTo : null,
+        sessionRef: outcome.sessionRef,
+      ),
+      cookie: cookie,
+    );
+  }
+
+  /// The value of the one well-formed attempt cookie the request carries.
+  static String? _browserValue(Request request) {
+    final cookie = _onlyHeader(request, 'cookie');
+    if (cookie == null) return null;
+    final values = cookie
+        .split(';')
+        .map((part) => part.trim())
+        .where((part) => part.startsWith('$_cookie='))
+        .map((part) => part.substring(_cookie.length + 1))
+        .toList();
+    return values.length == 1 && _proof.hasMatch(values.single)
+        ? values.single
+        : null;
+  }
+
+  /// Removes [attempt] and, for a web sign-in, holds it as ended.
+  void _expire(_Attempt attempt) {
+    _remove(attempt);
+    if (attempt.signsInOnWeb) {
+      held.store(
+        attempt.id,
+        attempt.proofDigest,
+        const SsoHeldOutcome(SsoOutcomeKind.ended),
+      );
+    }
+  }
+
+  /// Settles a web sign-in that expired before anything claimed it.
+  ///
+  /// Returns whether it did. An attempt whose write is in flight is left to
+  /// settle on its own.
+  bool _expireIfDue(_Attempt attempt) {
+    if (!attempt.signsInOnWeb ||
+        attempt.completing ||
+        _now().isBefore(attempt.expires) ||
+        !identical(_attempts[attempt.id], attempt)) {
+      return false;
+    }
+    _expire(attempt);
+    return true;
+  }
+
   Future<Response> _complete(Request request, Object? input) async {
     if (input case {'attemptId': final String id, 'proof': final String proof}
         when _proof.hasMatch(id) && _proof.hasMatch(proof)) {
-      final attempt = _attempts[id];
+      // A sign-in's proof is never a link's or a permission's.
+      final crossing = input['link'] == true || input['scoped'] == true;
+      final known = _attempts[id];
+      final attempt = known != null && _expireIfDue(known) ? null : known;
       if (attempt == null) {
         // A settled web attempt is answered from the held outcome.
-        final settled = held.read(
-          id,
-          (digest) => ssoDigestMatches(ssoDigest(proof), digest),
-        );
+        final settled = crossing
+            ? null
+            : held.read(
+                id,
+                (digest) => ssoDigestMatches(ssoDigest(proof), digest),
+              );
         if (settled != null) {
           return _json(200, SsoCompletionSettled(settled).toJson());
         }
+        // A tab of this origin asking after an attempt the server no longer
+        // knows is told so; that never means nothing changed.
+        if (!held.holds(id) &&
+            !crossing &&
+            input.length == 2 &&
+            _onlyHeader(request, 'origin') ==
+                _registration.redirectUri.origin) {
+          return _json(200, const SsoCompletionUnknown().toJson());
+        }
+        return _failure(400);
       }
-      if (attempt == null ||
-          attempt.completing ||
+      if (attempt.signsInOnWeb) {
+        // The callback finishes the sign-in; the tab only reads its outcome
+        // with the attempt's proof, and needs no attempt cookie.
+        return !crossing &&
+                ssoDigestMatches(ssoDigest(proof), attempt.proofDigest)
+            ? _json(202, const SsoCompletionPending().toJson())
+            : _failure(400);
+      }
+      if (attempt.completing ||
           !_isLive(attempt) ||
           !_browserMatches(request, attempt) ||
           !ssoDigestMatches(ssoDigest(proof), attempt.proofDigest)) {
@@ -506,7 +701,9 @@ final class SsoRoute {
               attempt.order,
             ),
           );
-          return result == null ? _failure(403) : _json(200, result);
+          return result == null
+              ? _failure(403)
+              : _json(200, {...result}..remove('expiresAt'));
         } finally {
           _remove(attempt);
         }
@@ -921,22 +1118,33 @@ final class SsoRoute {
     }
   }
 
-  static Headers _headers({String? cookie, String? type}) => Headers.build((h) {
-    h['cache-control'] = ['no-store'];
-    h['referrer-policy'] = ['no-referrer'];
-    h['content-security-policy'] = [
-      "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
-    ];
-    h['x-content-type-options'] = ['nosniff'];
-    if (type != null) h['content-type'] = [type];
-    if (cookie != null) h['set-cookie'] = [cookie];
-  });
+  static Headers _headers({String? cookie, String? type, String? csp}) =>
+      Headers.build((h) {
+        h['cache-control'] = ['no-store'];
+        h['referrer-policy'] = ['no-referrer'];
+        h['content-security-policy'] = [
+          csp ?? "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+        ];
+        h['x-content-type-options'] = ['nosniff'];
+        if (type != null) h['content-type'] = [type];
+        if (cookie != null) h['set-cookie'] = [cookie];
+      });
 
   static Response _json(int status, Object data, {String? cookie}) => Response(
     status,
     body: Body.fromString(jsonEncode(data)),
     headers: _headers(cookie: cookie, type: 'application/json'),
   );
+  static Response _closing(int status, String page, {String? cookie}) =>
+      Response(
+        status,
+        body: Body.fromString(page),
+        headers: _headers(
+          cookie: cookie,
+          type: 'text/html; charset=utf-8',
+          csp: ClosingPage.contentSecurityPolicy,
+        ),
+      );
   static Response _html(String content) => Response.ok(
     body: Body.fromString(
       '<!doctype html><html lang="en"><meta charset="utf-8"><title>Kaname sign-in</title>$content</html>',

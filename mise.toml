@@ -308,6 +308,7 @@ description = "Run the server packages' tests; needs the development Redis up (s
 run = [
   { task = "test:server:server" },
   { task = "test:server:client" },
+  { task = "test:server:web" },
 ]
 
 [tasks."test:server:server"]
@@ -319,6 +320,10 @@ run = "dart test --exclude-tags stack,sde-live"
 description = "Run the kaname_client tests without the stack tag"
 dir = "server/kaname_client"
 run = "dart test --exclude-tags stack"
+
+[tasks."test:server:web"]
+description = "Run the callback page script's Node tests (plain node --test; needs no Redis)"
+run = "node --test 'server/kaname_server/test/web/*.test.mjs'"
 
 [tasks."test:sde-live"]
 description = "Opt-in: import CCP's latest build (downloads about 100 MB) into a scratch database and print the measurements; not in CI; needs the development Redis up. SDE_LIVE_REPORT=<file> also writes the Markdown there"

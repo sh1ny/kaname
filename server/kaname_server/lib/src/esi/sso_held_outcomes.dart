@@ -149,6 +149,12 @@ final class SsoHeldOutcomes {
     return held != null && proofMatches(held.proofDigest) ? held.outcome : null;
   }
 
+  /// Whether an outcome is held for [attemptId], whoever may read it.
+  bool holds(String attemptId) {
+    _dropExpired(_now());
+    return _held.containsKey(attemptId);
+  }
+
   void _dropExpired(DateTime now) =>
       _held.removeWhere((_, held) => !now.isBefore(held.until));
 }
