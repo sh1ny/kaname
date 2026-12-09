@@ -9,6 +9,7 @@ import '../network/trusted_proxies.dart';
 import 'esi_call_log_store.dart';
 import 'member_accounts.dart';
 import 'server_sso_grants.dart';
+import 'sso_cookie_request.dart';
 import 'sso_handoff.dart';
 import 'sso_sessions.dart';
 import 'sso_skills.dart';
@@ -114,6 +115,9 @@ final class SsoRoute {
 
   static final _proof = RegExp(r'^[A-Za-z0-9_-]{43}$');
   static final _digest = RegExp(r'^[0-9a-f]{64}$');
+  static final _endBody = RegExp(
+    r'^\s*\{\s*"sessionRef"\s*:\s*"([0-9a-f]{32})"\s*\}\s*$',
+  );
   static final _completion = RegExp(r'^[A-Za-z0-9_-]{22}$');
   static const _cookie = '__Host-kaname-sso';
   static const _lifetime = Duration(minutes: 5);
@@ -138,12 +142,16 @@ final class SsoRoute {
 
   Future<Response> _dispatch(Request request, List<String> path) async {
     try {
-      if (path.length != 3 ||
+      final ending = switch (path) {
+        [_, _, 'session', 'end'] => true,
+        _ => false,
+      };
+      if ((path.length != 3 && !ending) ||
           request.url.toString().length > 8192 ||
           !acceptsOrigin(request)) {
         return _failure(400);
       }
-      final action = path.last;
+      final action = ending ? 'session/end' : path.last;
       if (action == 'callback') {
         return request.method == Method.get
             ? await _callback(request)
@@ -160,17 +168,18 @@ final class SsoRoute {
           'application/json') {
         return _failure(400);
       }
+      final String raw;
       final Object? decoded;
       try {
-        decoded = jsonDecode(
-          await request
-              .readAsString(maxLength: 2048)
-              .timeout(const Duration(seconds: 10)),
-        );
+        raw = await request
+            .readAsString(maxLength: 2048)
+            .timeout(const Duration(seconds: 10));
+        decoded = jsonDecode(raw);
       } on Object {
         return _failure(400);
       }
       return switch (action) {
+        'session/end' => await _endSession(request, raw),
         'begin' => await _begin(request, decoded),
         'complete' => await _complete(request, decoded),
         'viewer' => await _viewer(request),
@@ -474,6 +483,7 @@ final class SsoRoute {
       'characterId': viewer.identity.characterId.toString(),
       'characterName': viewer.identity.characterName,
       'admin': false, // Kept for older clients that require the boolean.
+      'sessionRef': ssoSessionRef(ssoDigest(bearer)),
       'holder': ?holder,
     });
   }
@@ -483,6 +493,44 @@ final class SsoRoute {
     if (bearer == null) return _failure(401);
     await _withSession((s) => _sessions.signOut(s, bearer));
     return _json(200, {'status': 'signedOut'});
+  }
+
+  /// Ends exactly the session a tab names by its reference (design D9).
+  ///
+  /// The body is checked as raw text before any database work, so a repeated
+  /// key or an escaped spelling never reaches a query. The delete waits on the
+  /// row lock an unlink holds, for at most five seconds.
+  Future<Response> _endSession(Request request, String raw) async {
+    if (!SsoCookieRequest.passesChecks(
+      request,
+      installOrigin: _registration.redirectUri.origin,
+    )) {
+      return _failure(400);
+    }
+    final ref = _endBody.firstMatch(raw)?.group(1);
+    if (ref == null) return _failure(400);
+    try {
+      await _withSession(
+        (session) => session.db.transaction((tx) async {
+          await session.db.unsafeExecute(
+            "SET LOCAL lock_timeout = '5s'",
+            transaction: tx,
+          );
+          await session.db.unsafeQuery(
+            'DELETE FROM esi_session WHERE ref = @ref::text RETURNING id',
+            parameters: QueryParameters.named({'ref': ref}),
+            transaction: tx,
+          );
+        }),
+      );
+    } on Object {
+      return _json(503, {'status': 'retry'});
+    }
+    final cookie = SsoCookieRequest.sessionValue(request);
+    final names = cookie != null && ssoSessionRef(ssoDigest(cookie)) == ref;
+    return _json(200, {
+      'status': 'ended',
+    }, cookie: names ? SsoCookieRequest.clearing : null);
   }
 
   Future<Response> _optIn(Request request, Object? input) async {

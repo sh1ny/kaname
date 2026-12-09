@@ -552,10 +552,12 @@ final class SsoSessions {
     }
     if (!admit()) throw const SsoProofExpired();
     final bearer = newOAuthProof();
+    final digest = ssoDigest(bearer);
     await SsoSessionRow.db.insertRow(
       session,
       SsoSessionRow(
-        digest: ssoDigest(bearer),
+        digest: digest,
+        ref: ssoSessionRef(digest),
         identityId: signer,
         accountId: member,
         expiresAt: now.add(const Duration(hours: 24)),
@@ -813,3 +815,10 @@ bool ssoDigestMatches(String actual, String expected) {
   }
   return different == 0;
 }
+
+/// Names a session without being able to act as it: the first 32 hex
+/// characters of SHA-256 over a fixed label and the stored session [digest].
+String ssoSessionRef(String digest) => sha256
+    .convert(utf8.encode('kaname-session-ref-v1\n$digest'))
+    .toString()
+    .substring(0, 32);

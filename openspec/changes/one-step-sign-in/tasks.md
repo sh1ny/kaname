@@ -60,7 +60,7 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | member-accounts → An ambiguous unlink requires session recovery | Revocation orders with an unsettled unlink | `S/integration/esi/connected_sso_test.dart` | exact revocation orders with unlink in either lock order | green |
 | member-accounts → An ambiguous unlink requires session recovery | Revocation commits but its acknowledgment is lost | `A/esi_sso/member_accounts_settings_test.dart` | lost revocation acknowledgment requires same-session retry then fresh sign-in | green |
 | member-accounts → An ambiguous unlink requires session recovery | Another tab replaces the cookie during web recovery | `A/esi_sso/unlink_recovery_web_test.dart` | another tab replaces the cookie during web recovery | red |
-| member-accounts → An ambiguous unlink requires session recovery | Web recovery with no cookie | `S/integration/esi/sso_session_end_test.dart` | web recovery with no cookie | red |
+| member-accounts → An ambiguous unlink requires session recovery | Web recovery with no cookie | `S/integration/esi/sso_session_end_test.dart` | web recovery with no cookie | green |
 | member-accounts → An ambiguous unlink requires session recovery | Web recovery while the cookie names the old session | `A/esi_sso/unlink_recovery_web_test.dart` | web recovery while the cookie names the old session | red |
 | member-accounts → An ambiguous unlink requires session recovery | No session survives web recovery | `A/esi_sso/unlink_recovery_web_test.dart` | no session survives web recovery | red |
 | member-accounts → An ambiguous unlink requires session recovery | The tab reloads while the unlink is still pending | `A/esi_sso/unlink_recovery_web_test.dart` | the tab reloads while the unlink is still pending | red |
@@ -124,7 +124,7 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | web-session → The server holds the return address | An address that leaves the origin | `S/unit/esi/return_address_test.dart` | an address that leaves the origin | red |
 | web-session → The server holds the return address | An address with markup | `S/unit/esi/closing_page_test.dart` | an address with markup | red |
 | web-session → The server holds the return address | A return parameter on the callback | `S/integration/esi/sso_web_callback_test.dart` | a return parameter on the callback | red |
-| web-session → Sign-out clears the session cookie | The pilot signs out | `S/integration/esi/sso_session_end_test.dart` | the pilot signs out | red |
+| web-session → Sign-out clears the session cookie | The pilot signs out | `S/integration/esi/sso_session_end_test.dart` | the pilot signs out | green |
 | web-session → Sign-out clears the session cookie | The server cannot be reached | `A/esi_sso/session_credential_test.dart` | the server cannot be reached | red |
 | web-session → Sign-out clears the session cookie | A retry is confirmed | `A/esi_sso/session_credential_test.dart` | a retry is confirmed | red |
 | web-session → Sign-out clears the session cookie | The first sign-out ended the session but its reply was lost | `A/esi_sso/session_credential_test.dart` | the first sign-out ended the session but its reply was lost | red |
@@ -153,9 +153,9 @@ Each implementer packet carries the AGENTS.md "Dart and Flutter code" section an
 
 ## 2. Server: session reference and ending a session by it
 
-- [ ] 2.1 Write failing tests in `S/integration/esi/sso_session_end_test.dart` for every row mapped to it and the design's end-by-reference rows (raw-body 400 cases with no query, several live legacy NULL rows surviving, only the matching row deleted, `ended` for an absent row, cookie cleared only when it names that session, D2 refusals, both lock orders with an admitted unlink under event barriers, a `lock_timeout` giving 503 `retry`); verify they fail for the missing route.
-- [ ] 2.2 Add the nullable `ref` column with a unique index through a Serverpod migration, write it at sign-in, and add `sessionRef` to the viewer reply (D9); verify the migration applies on a fresh and an existing database in the integration test setup.
-- [ ] 2.3 Implement `POST /auth/esi/session/end` (strict 32-character lowercase hex check before any query, delete by non-NULL `ref` under `SET LOCAL lock_timeout = '5s'`, `ended` or 503 `retry`) and route web sign-out through it; verify 2.1 passes and flip its rows green.
+- [x] 2.1 Write failing tests in `S/integration/esi/sso_session_end_test.dart` for every row mapped to it and the design's end-by-reference rows (raw-body 400 cases with no query, several live legacy NULL rows surviving, only the matching row deleted, `ended` for an absent row, cookie cleared only when it names that session, D2 refusals, both lock orders with an admitted unlink under event barriers, a `lock_timeout` giving 503 `retry`); verify they fail for the missing route.
+- [x] 2.2 Add the nullable `ref` column with a unique index through a Serverpod migration, write it at sign-in, and add `sessionRef` to the viewer reply (D9); verify the migration applies on a fresh and an existing database in the integration test setup.
+- [x] 2.3 Implement `POST /auth/esi/session/end` (strict 32-character lowercase hex check before any query, delete by non-NULL `ref` under `SET LOCAL lock_timeout = '5s'`, `ended` or 503 `retry`) and route web sign-out through it; verify 2.1 passes and flip its rows green.
 
 ## 3. Server: return address, attempt record and held outcomes
 
