@@ -48,6 +48,9 @@ NoTransitionPage<void> _page(GoRouterState state, Widget child) =>
 /// (DESIGN.md, the Centre Holds rule). A plain `ShellRoute` was rejected
 /// because it rebuilds the page on every switch.
 ///
+/// C7 (one-step-sign-in): A desktop or phone app with no server skips the gate
+/// and has no way to add one until M4b's connect flow.
+///
 /// [statusBarTrailing] fills the status bar's trailing slot.
 GoRouter buildRouter({
   required AreaRegistry registry,

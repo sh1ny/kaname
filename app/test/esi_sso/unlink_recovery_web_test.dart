@@ -176,6 +176,65 @@ void main() {
     await unlink;
   });
 
+  test('a refused access call cannot adopt a replacement while the unlink '
+      'is in flight', () async {
+    final held = Completer<void>();
+    final scene = await _Scene.open(unlinkHeld: held);
+    scene.watchRoster();
+    await settle();
+    scene.rosterReads.clear();
+    final shown = scene.tab.session!;
+    final unlink = scene.tab.notifier.unlink(_character);
+    await settle();
+    expect(scene.tab.account, isA<AccountWorking>());
+
+    // Another call is refused with 409 and checks the viewer, which reports
+    // a replacement session.
+    scene.server.signIn(_b, name: 'Other Pilot', memberId: '77');
+    await scene.tab.notifier.checkSession(shown);
+    await settle();
+
+    expect(scene.tab.account, isA<AccountWorking>());
+    expect(scene.tab.session, same(shown));
+    expect(scene.rosterReads, isEmpty);
+
+    // The unlink's reply is lost: recovery, never the replacement.
+    held.complete();
+    await unlink;
+    await settle();
+    expect(scene.tab.account, isA<AccountUnlinkRecovery>());
+    expect(scene.tab.session, isNull);
+    expect(scene.rosterReads, isEmpty);
+  });
+
+  test('a viewer reload cannot adopt a replacement while the unlink is in '
+      'flight', () async {
+    final held = Completer<void>();
+    final scene = await _Scene.open(unlinkHeld: held);
+    scene.watchRoster();
+    await settle();
+    scene.rosterReads.clear();
+    final shown = scene.tab.session!;
+    scene.server.signIn(_b, name: 'Other Pilot', memberId: '77');
+    final viewerHeld = scene.server.holdViewer = Completer<void>();
+    final reload = scene.tab.notifier.reloadViewer();
+    await settle();
+    final unlink = scene.tab.notifier.unlink(_character);
+    await settle();
+    expect(scene.tab.account, isA<AccountWorking>());
+
+    viewerHeld.complete();
+    await reload;
+    await settle();
+
+    expect(scene.tab.account, isA<AccountWorking>());
+    expect(scene.tab.session, same(shown));
+    expect(scene.rosterReads, isEmpty);
+
+    held.complete();
+    await unlink;
+  });
+
   test('web recovery reply is lost', () async {
     final scene = await _Scene.open();
     await scene.unlinkAmbiguously();

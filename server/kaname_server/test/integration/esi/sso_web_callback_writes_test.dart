@@ -186,13 +186,19 @@ void main() {
     );
   });
 
-  Map<String, String> headers({String? cookie, String? session}) => {
+  Map<String, String> headers({
+    String? cookie,
+    String? session,
+    bool name = true,
+  }) => {
     'x-forwarded-proto': 'https',
     'x-forwarded-host': 'kaname.test',
     'x-forwarded-for': '192.0.2.1',
     'origin': _origin,
     'content-type': 'application/json',
     if (session != null) 'x-serverpod-auth-mode': 'cookie',
+    if (session != null && name)
+      'x-kaname-session': ssoSessionRef(ssoDigest(session)),
     if (cookie != null || session != null)
       'cookie': [
         ?cookie,
@@ -200,12 +206,16 @@ void main() {
       ].join('; '),
   };
 
-  Future<http.Response> post(String path, Object body, {String? session}) =>
-      browser.post(
-        Uri.parse('${pod.baseUrl}auth/esi/$path'),
-        headers: headers(session: session),
-        body: jsonEncode(body),
-      );
+  Future<http.Response> post(
+    String path,
+    Object body, {
+    String? session,
+    bool name = true,
+  }) => browser.post(
+    Uri.parse('${pod.baseUrl}auth/esi/$path'),
+    headers: headers(session: session, name: name),
+    body: jsonEncode(body),
+  );
 
   /// Begins a web attempt; a cookie call when [session] is given.
   Future<_Started> begin({
@@ -438,5 +448,123 @@ void main() {
     expect(await outcomeOf(linking), 'onAnotherAccount');
     expect(await accountOf(411), isNot(await accountOf(410)));
     expect(await accountOf(412), await accountOf(411));
+  });
+
+  group('Given a cookie call that names no session', () {
+    test('a protected route does not act as the cookie', () async {
+      final session = await permit();
+      for (final body in [
+        {'scoped': true},
+        {'link': true},
+      ]) {
+        final reply = await post(
+          'begin',
+          {
+            'proofDigest': sha256
+                .convert(utf8.encode(newOAuthProof()))
+                .toString(),
+            'native': false,
+            ...body,
+          },
+          session: session,
+          name: false,
+        );
+        expect(reply.statusCode, 401, reason: '$body');
+      }
+      final optIn = await post(
+        'opt-in',
+        {'enabled': false},
+        session: session,
+        name: false,
+      );
+      expect(optIn.statusCode, 401);
+      // Nothing changed: the opt-in is still on, so a scoped begin works.
+      expect((await begin(session: session, scoped: true)).id, isNotEmpty);
+      final signOut = await post('sign-out', {}, session: session, name: false);
+      expect(signOut.statusCode, 401);
+      expect((await post('viewer', {}, session: session)).statusCode, 200);
+    });
+
+    test(
+      'the viewer check, plain sign-in and the outcome read need none',
+      () async {
+        final session = await signIn(_main);
+        expect(
+          (await post('viewer', {}, session: session, name: false)).statusCode,
+          200,
+        );
+        final start = await begin();
+        final read = await post(
+          'complete',
+          {'attemptId': start.id, 'proof': start.proof},
+          session: session,
+          name: false,
+        );
+        expect(read.statusCode, isNot(401));
+        expect(jsonDecode(read.body), {'status': 'pending'});
+      },
+    );
+  });
+
+  group('Given a session the server no longer holds', () {
+    Map<String, Object?> beginBody(Map<String, Object?> kind) => {
+      'proofDigest': sha256.convert(utf8.encode(newOAuthProof())).toString(),
+      'native': false,
+      ...kind,
+    };
+
+    test('opt-in and scoped and link begin answer 401', () async {
+      final session = await permit();
+      await revoke(session);
+      expect(
+        (await post('opt-in', {'enabled': true}, session: session)).statusCode,
+        401,
+      );
+      for (final kind in [
+        {'scoped': true},
+        {'link': true},
+      ]) {
+        final reply = await post('begin', beginBody(kind), session: session);
+        expect(reply.statusCode, 401, reason: '$kind');
+      }
+    });
+
+    test('a live session without permission keeps 403', () async {
+      final session = await signIn(_main);
+      final reply = await post(
+        'begin',
+        beginBody({'scoped': true}),
+        session: session,
+      );
+      expect(reply.statusCode, 403);
+    });
+
+    test('an inconclusive lookup answers 503', () async {
+      final session = await permit();
+      beforeSession = () async {
+        beforeSession = null;
+        throw StateError('database unavailable');
+      };
+      final reply = await post('opt-in', {'enabled': true}, session: session);
+      expect(reply.statusCode, 503);
+    });
+  });
+
+  test('a write that throws is reported as unconfirmed', () async {
+    final session = await permit();
+    final linking = await begin(session: session, link: true);
+    beforeSession = () async {
+      beforeSession = null;
+      throw StateError('the write lost its connection');
+    };
+    final page = await callback(linking, _alt);
+    expect(page.statusCode, 503);
+    expect(_pageData(page.body)['outcome'], 'unconfirmed');
+    // The starting tab is told the same: nothing is known.
+    final reply = await post('complete', {
+      'attemptId': linking.id,
+      'proof': linking.proof,
+    });
+    expect(jsonDecode(reply.body), {'status': 'unknown'});
   });
 }

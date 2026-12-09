@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kaname_client/kaname_client.dart';
 
 import '../../access_control/logic/connected_access.dart';
+import '../../esi_sso/data/connected_account.dart' show ConnectedSession;
 import '../../esi_sso/data/session_credential.dart';
 import '../../esi_sso/logic/account.dart';
 import '../../esi_sso/logic/session_platform.dart';
@@ -273,6 +274,7 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
     job.sending = true;
     final send = ++job.send;
     final session = _authorityEpoch;
+    final viewer = ref.read(connectedAccountSessionProvider);
     final alreadyFollowing = job.following;
     _publish();
     final call = switch (job.kind) {
@@ -283,26 +285,29 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
         job.expectedRevision!,
       ),
     };
-    unawaited(_waitForSend(job, send, session, alreadyFollowing, call));
+    unawaited(_waitForSend(job, send, session, viewer, alreadyFollowing, call));
   }
 
   Future<void> _waitForSend(
     _Job job,
     int send,
     int session,
+    ConnectedSession? viewer,
     bool alreadyFollowing,
     RpcCall<AdminAnswer> call,
   ) async {
     final result = await call.answer;
     if (!identical(_job, job) || job.send != send) return;
-    _handleSend(job, session, alreadyFollowing, result);
+    _handleSend(job, session, viewer, alreadyFollowing, result);
     if (result is RpcUnanswered<AdminAnswer> &&
         !identical(call.answer, call.settled)) {
       final late = await call.settled;
-      if (late is RpcAnswered<AdminAnswer> &&
+      // A late answer, or a late HTTP refusal, says what the send came to.
+      if ((late is RpcAnswered<AdminAnswer> ||
+              late is RpcUnanswered<AdminAnswer> && late.refusal != null) &&
           identical(_job, job) &&
           job.send == send) {
-        _handleSend(job, session, true, late);
+        _handleSend(job, session, viewer, true, late);
       }
     }
   }
@@ -310,6 +315,7 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
   void _handleSend(
     _Job job,
     int session,
+    ConnectedSession? viewer,
     bool alreadyFollowing,
     RpcResult<AdminAnswer> result,
   ) {
@@ -322,8 +328,12 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
       ),
       RpcUnanswered() => AdminAnswer(outcome: AdminAnswerOutcome.noAnswerYet),
     };
-    _applyDenialAnswer(answer, session);
-    _checkSessionIfAsked(result);
+    // A 403 refuses this key; a 401 or 409 only asks for a session check.
+    if (result is! RpcUnanswered<AdminAnswer> ||
+        result.refusal != SessionRefusal.checkSession) {
+      _applyDenialAnswer(answer, session);
+    }
+    _checkSessionIfAsked(result, viewer);
     _message = AdminJobAnswered(job.kind, answer);
     switch (answer.outcome) {
       case AdminAnswerOutcome.started:
@@ -473,24 +483,33 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
   SendAutoUpdate _sendSetting() {
     final credential = _credential!;
     final client = _client!;
+    final viewer = ref.read(connectedAccountSessionProvider);
     return (value, revision, id) {
       final call = client.setAutoUpdate(credential, value, revision, id);
-      unawaited(call.settled.then(_checkSessionIfAsked));
+      unawaited(
+        call.settled.then((result) => _checkSessionIfAsked(result, viewer)),
+      );
       return call;
     };
   }
 
   /// A 401 or 409 on an admin write asks which session this tab shows
   /// (design D8); a 403 only refuses the write.
-  void _checkSessionIfAsked(RpcResult<AdminAnswer> result) {
+  ///
+  /// [sender] is the session that sent the write. The check is made for it
+  /// alone, so a refusal that arrives after another session took over never
+  /// asks about, or acts on, the new one.
+  void _checkSessionIfAsked(
+    RpcResult<AdminAnswer> result,
+    ConnectedSession? sender,
+  ) {
     if (result is! RpcUnanswered<AdminAnswer> ||
         result.refusal != SessionRefusal.checkSession ||
         !ref.mounted) {
       return;
     }
-    final session = ref.read(connectedAccountSessionProvider);
-    if (session != null) {
-      unawaited(ref.read(accountProvider.notifier).checkSession(session));
+    if (sender != null) {
+      unawaited(ref.read(accountProvider.notifier).checkSession(sender));
     }
   }
 }

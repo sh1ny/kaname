@@ -247,9 +247,12 @@ character's account read as a member.
 1. Set `KANAME_ORG_TREE` to the character's corporation or alliance.
 2. Set `KANAME_MEMBER_STATE_RULES=tree=member`, as in
    [Member states](#member-states). Recreate the server container.
-3. Sign in, then select **Refresh characters** in **Linked characters** if
-   the account still shows no state. The server reads affiliation after the
-   first sign-in.
+3. Sign in in the browser. The server reads the character's affiliation
+   after the first sign-in, so the first page can be the no-access page.
+   Wait a moment, then switch away from the tab and back, or reload it: the
+   web app checks the session again when its tab regains focus, and opens
+   once the account reads as a member. In a desktop or phone app, sign out
+   and sign in again.
 
 A character outside the tree, or one that no rule matches, has no state and
 sees the no-access page.

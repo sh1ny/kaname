@@ -502,6 +502,16 @@ final class ConnectedSession implements HolderRemote {
 
 typedef _Reply = ({int code, Object? body});
 
+/// The most UTF-8 bytes the JSON encoding of a return address may take; the
+/// server uses the same count (design D4).
+const _maxReturnJsonBytes = 1024;
+
+/// [path], or `/` when its JSON encoding, quotes and escapes included, takes
+/// more than [_maxReturnJsonBytes] UTF-8 bytes, so a long deep link never
+/// pushes `begin` past the server's body limit.
+String _boundedReturn(String path) =>
+    utf8.encode(jsonEncode(path)).length <= _maxReturnJsonBytes ? path : '/';
+
 AccountNotice _notice(_Reply reply) => switch (reply.code) {
   200 => AccountNotice.none,
   202 => AccountNotice.pending,
@@ -590,7 +600,7 @@ final class ConnectedAccount {
     final reply = await _request('begin', {
       'native': false,
       'proofDigest': sha256.convert(utf8.encode(proof)).toString(),
-      'returnTo': returnTo,
+      'returnTo': _boundedReturn(returnTo),
       if (kind == WebAttemptKind.link) 'link': true,
       if (kind == WebAttemptKind.permission) 'scoped': true,
     }, credential: kind == WebAttemptKind.signIn ? null : credential);

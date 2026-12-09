@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/access_control/logic/connected_access.dart';
 import 'package:kaname_app/esi_sso/data/session_credential.dart';
+import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/logic/session_platform.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/server/logic/server_status.dart';
 import 'package:kaname_app/static_data/data/admin_client.dart';
@@ -13,6 +16,7 @@ import 'package:kaname_app/static_data/logic/server_static_data_status_notifier.
 import 'package:kaname_app/static_data/logic/static_data_notifier.dart';
 import 'package:kaname_client/kaname_client.dart';
 
+import '../esi_sso/support/web_session_support.dart';
 import 'server_static_data_status_notifier_test.dart'
     show FakeStaticDataNotifier, FakeStatusClient, snapshot;
 import 'support/admin_bearer.dart';
@@ -32,6 +36,17 @@ final class _Pending<T> {
     if (!_answer.isCompleted) _answer.complete(result);
     _settled.complete(result);
   }
+
+  /// The server refused with an HTTP status; the call never ran.
+  void refuse(SessionRefusal refusal, {bool stillOut = false}) {
+    final result = RpcUnanswered<T>(refusal: refusal);
+    if (!_answer.isCompleted) _answer.complete(result);
+    if (!stillOut) _settled.complete(result);
+  }
+
+  /// The settled call refused after the answer deadline passed.
+  void refuseLate(SessionRefusal refusal) =>
+      _settled.complete(RpcUnanswered<T>(refusal: refusal));
 
   void lose({bool stillOut = false}) {
     final result = RpcUnanswered<T>();
@@ -110,13 +125,23 @@ final class _AdminApi implements StaticDataAdminClient {
 }
 
 final class _Fixture {
-  _Fixture() {
+  /// With [browser], the app is a web tab over that server and the admin key
+  /// is the shown session's cookie credential.
+  _Fixture({this.browser}) {
     var next = 0;
+    final web = browser == null ? null : FakeWebPlatform(browser!);
     container = ProviderContainer.test(
       overrides: [
         serverTargetProvider.overrideWithBuild(
-          (_, _) => ConfiguredServer(Uri.parse('http://localhost:8080/')),
+          (_, _) => ConfiguredServer(
+            web == null ? Uri.parse('http://localhost:8080/') : webServerBase,
+          ),
         ),
+        if (web != null) ...[
+          webSessionPlatformProvider.overrideWithValue(web),
+          accountTimersProvider.overrideWithValue(FakeTimers().create),
+          desktopAccountProvider.overrideWith((_) async => null),
+        ],
         staticDataStatusClientProvider.overrideWithValue(status),
         staticDataAdminClientProvider.overrideWithValue(api),
         staticDataProvider.overrideWith(FakeStaticDataNotifier.new),
@@ -125,13 +150,27 @@ final class _Fixture {
           () => clock.now().difference(DateTime.utc(2026)),
         ),
         staticDataAdminAuthorityProvider.overrideWith(
-          (ref) => ref.watch(testBearerProvider),
+          web == null
+              ? (ref) => ref.watch(testBearerProvider)
+              : (ref) {
+                  final session = ref.watch(connectedAccountSessionProvider);
+                  final credential = session?.credentialFor(webServerBase);
+                  return credential == null
+                      ? null
+                      : (
+                          credential: credential,
+                          snapshot:
+                              ref.watch(testBearerProvider)?.snapshot ??
+                              _adminSnapshot,
+                        );
+                },
         ),
         adminRequestIdProvider.overrideWithValue(() => 'operation-${++next}'),
       ],
     );
   }
 
+  final FakeBrowserServer? browser;
   final clock = FakeClock();
   final status = FakeStatusClient();
   final api = _AdminApi();
@@ -155,6 +194,12 @@ final class _Fixture {
     );
     await _flush();
     if (withKey) await accept('key A');
+  }
+
+  /// The tab's viewer check, as a focus does.
+  Future<void> checkViewer() async {
+    await container.read(accountProvider.notifier).checkViewer();
+    await _flush();
   }
 
   Future<void> accept(String key) async {
@@ -200,6 +245,16 @@ final class _Fixture {
     expect(view.job?.canRetry, isTrue);
   }
 }
+
+final _adminSnapshot = AccessReady(
+  AccessSummary(
+    status: AccessStatus.ok,
+    accountId: '4',
+    capabilityIds: [staticDataAdminPermission],
+    managesGroups: false,
+    ordinaryCapabilities: [],
+  ),
+);
 
 AdminOperationView _operation(SdeAdminOperationOutcome outcome) =>
     AdminOperationView(outcome: outcome, changedBuilds: false);
@@ -584,5 +639,109 @@ void main() {
     await f.record(AdminOperationReadState.running);
     await f.clock.elapse(const Duration(seconds: 5));
     expect(f.api.reads.last.id, id);
+  });
+
+  test(
+    'a late HTTP refusal of a press denies it and drops authority',
+    () async {
+      final f = _Fixture();
+      await f.start();
+      f.controller.updateNow();
+      final send = f.api.updates.single;
+      send.result.lose(stillOut: true);
+      await _flush();
+      expect(_answer(f), AdminAnswerOutcome.noAnswerYet);
+      expect(f.view.job?.following, isTrue);
+
+      send.result.refuseLate(SessionRefusal.capability);
+      await _flush();
+
+      expect(_answer(f), AdminAnswerOutcome.notAuthorized);
+      expect(f.state, isA<ReadOnlyAdmin>());
+      // The job is still followed: the refusal says nothing about the send.
+      expect(f.view.job?.following, isTrue);
+    },
+  );
+
+  group('a refusal checks the session that sent the write', () {
+    final a = refOf('a');
+    final b = refOf('b');
+
+    Future<_Fixture> open() async {
+      final server = FakeBrowserServer()..signIn(a);
+      final f = _Fixture(browser: server);
+      await f.checkViewer();
+      await f.start(withKey: false);
+      expect(f.state, isA<Admin>());
+      return f;
+    }
+
+    test('a setting write refused after another session took over', () async {
+      final f = await open();
+      f.controller.setAutoUpdate(false);
+      f.browser!.signIn(b, name: 'Other Pilot', memberId: '77');
+      await f.checkViewer();
+      final viewers = f.browser!.to('/auth/esi/viewer').length;
+
+      f.api.toggles.single.result.refuse(SessionRefusal.checkSession);
+      await _flush();
+
+      // The write belonged to A; B is not asked about it.
+      expect(f.browser!.to('/auth/esi/viewer'), hasLength(viewers));
+      expect(f.view.setting!.notConfirmed, isFalse);
+    });
+
+    test(
+      'a 409 on the write keeps authority and checks the sender once',
+      () async {
+        final f = await open();
+        final access = f.container.read(connectedAccessProvider);
+        f.controller.setAutoUpdate(false);
+        final viewers = f.browser!.to('/auth/esi/viewer').length;
+
+        f.api.toggles.single.result.refuse(SessionRefusal.checkSession);
+        await _flush();
+
+        expect(f.state, isA<Admin>());
+        expect(f.container.read(connectedAccessProvider), same(access));
+        expect(f.browser!.to('/auth/esi/viewer'), hasLength(viewers + 1));
+        expect(f.view.setting!.notConfirmed, isFalse);
+        expect(f.view.setting!.canRetry, isFalse);
+      },
+    );
+
+    test('a 403 on the write drops authority and asks no session', () async {
+      final f = await open();
+      f.controller.setAutoUpdate(false);
+      final viewers = f.browser!.to('/auth/esi/viewer').length;
+
+      f.api.toggles.single.result.refuse(SessionRefusal.capability);
+      await _flush();
+
+      expect(f.state, isA<ReadOnlyAdmin>());
+      expect(f.browser!.to('/auth/esi/viewer'), hasLength(viewers));
+    });
+
+    test('a 409 on a press keeps authority', () async {
+      final f = await open();
+      f.controller.updateNow();
+      f.api.updates.single.result.refuse(SessionRefusal.checkSession);
+      await _flush();
+
+      expect(f.state, isA<Admin>());
+    });
+
+    test('a job press refused after another session took over', () async {
+      final f = await open();
+      f.controller.updateNow();
+      f.browser!.signIn(b, name: 'Other Pilot', memberId: '77');
+      await f.checkViewer();
+      final viewers = f.browser!.to('/auth/esi/viewer').length;
+
+      f.api.updates.single.result.refuse(SessionRefusal.checkSession);
+      await _flush();
+
+      expect(f.browser!.to('/auth/esi/viewer'), hasLength(viewers));
+    });
   });
 }

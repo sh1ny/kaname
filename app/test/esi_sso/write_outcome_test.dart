@@ -1,9 +1,14 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/logic/member_roster.dart';
 import 'package:kaname_app/esi_sso/logic/sign_in.dart';
 
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
+import 'package:kaname_client/kaname_client.dart';
 
 import '../support/pump_shell.dart';
 import 'support/gate_support.dart';
@@ -30,14 +35,26 @@ final class _Tab {
   Future<void> press(WebAttemptKind kind) =>
       flow.pressWrite(kind, rig.opener.open());
 
+  /// Focus without settling, for a busy account whose spinner never rests.
+  Future<void> focusBusy(WidgetTester tester) async {
+    rig.platform.wakeups.focusWindow();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump();
+    }
+  }
+
   Future<void> focus(WidgetTester tester) async {
     rig.platform.wakeups.focusWindow();
     await tester.pumpAndSettle();
   }
 }
 
-Future<_Tab> _open(WidgetTester tester) async {
+Future<_Tab> _open(
+  WidgetTester tester, {
+  void Function(FakeBrowserServer server)? prepare,
+}) async {
   final rig = GateRig()..server.signIn(_a);
+  prepare?.call(rig.server);
   final harness = await rig.pump(tester);
   return _Tab(rig, harness);
 }
@@ -160,6 +177,92 @@ void main() {
     );
   });
 
+  testWidgets('words never outlive the session they were made for', (
+    tester,
+  ) async {
+    final tab = await _open(tester);
+    await tab.press(WebAttemptKind.link);
+    tab.rig.attempts.answerWith(settled('linked'));
+    await tab.focus(tester);
+    expect(_words(tab), WriteWords.added);
+
+    // Another tab signs in as B. The tab finds it by a focus check.
+    tab.rig.server.signIn(_b, name: 'Bo Kaner', characterId: '2112000002');
+    await tab.focus(tester);
+
+    expect(tab.harness.container.read(accountProvider).connected, isNotNull);
+    expect(tab.state.notice, isNull);
+  });
+
+  testWidgets('words are dropped when a call replaces the session', (
+    tester,
+  ) async {
+    final tab = await _open(tester);
+    await tab.press(WebAttemptKind.link);
+    tab.rig.attempts.answerWith(settled('linked'));
+    await tab.focus(tester);
+    expect(_words(tab), WriteWords.added);
+
+    // A refused call checks the session and adopts B; the flow is not asked.
+    tab.rig.server.signIn(_b, name: 'Bo Kaner', characterId: '2112000002');
+    final account = tab.harness.container.read(accountProvider.notifier);
+    await account.checkSession(
+      tab.harness.container.read(accountProvider).connected!,
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tab.harness.container.read(accountProvider).connected?.pilot.name,
+      'Bo Kaner',
+    );
+    expect(tab.state.notice, isNull);
+  });
+
+  testWidgets('words are dropped when the epoch moves after they show', (
+    tester,
+  ) async {
+    final tab = await _open(tester);
+    await tab.press(WebAttemptKind.link);
+    tab.rig.attempts.answerWith(settled('linked'));
+    await tab.focus(tester);
+    expect(_words(tab), WriteWords.added);
+
+    tab.harness.container.read(membershipEpochProvider.notifier).advance();
+    await tester.pumpAndSettle();
+
+    expect(tab.state.notice, isNull);
+  });
+
+  testWidgets('a reload that found the account busy runs when it is idle, '
+      'and only then says granted', (tester) async {
+    final tab = await _open(tester);
+    final optIn = Completer<void>();
+    tab.rig.server.routes['/auth/esi/opt-in'] = (_) async {
+      await optIn.future;
+      return json(const <String, Object?>{});
+    };
+    await tab.press(WebAttemptKind.permission);
+    final account = tab.harness.container.read(accountProvider.notifier);
+    final saving = account.optIn(true);
+    await tester.pump();
+    expect(tab.harness.container.read(accountProvider), isA<AccountWorking>());
+    final viewers = tab.viewerRequests;
+
+    tab.rig.attempts.answerWith(settled('granted'));
+    await tab.focusBusy(tester);
+
+    // The account was busy: nothing was reloaded or announced.
+    expect(_words(tab), isNull);
+    expect(tab.state.attempt, isNull);
+
+    optIn.complete();
+    await saving;
+    await tab.focusBusy(tester);
+
+    expect(tab.viewerRequests, greaterThan(viewers));
+    expect(_words(tab), WriteWords.granted);
+  });
+
   testWidgets('unconfirmed permission', (tester) async {
     final tab = await _open(tester);
     await tab.press(WebAttemptKind.permission);
@@ -175,20 +278,77 @@ void main() {
   });
 
   testWidgets('cancelled in the tab, approved on EVE', (tester) async {
-    final tab = await _open(tester);
+    final staleReply = Completer<void>();
+    final reads = <String?>[];
+    MemberRosterPage page(String id, String? next) => MemberRosterPage(
+      status: MemberRosterStatus.ok,
+      accountId: '9007199254740993',
+      characters: [MemberCharacter(characterId: id, name: id, blocked: false)],
+      next: next,
+    );
+    final tab = await _open(
+      tester,
+      prepare: (server) {
+        server.routes['/api/memberRoster/page'] = (request) async {
+          final after =
+              (jsonDecode(request.body) as Map<String, Object?>)['after']
+                  as String?;
+          reads.add(after);
+          if (after == 'cursor-1') {
+            // The older page, answered only after the refresh.
+            await staleReply.future;
+            return json(page('stale-row', 'stale-cursor').toJson());
+          }
+          return json(
+            (reads.length == 1
+                    ? page('first-row', 'cursor-1')
+                    : page('fresh-row', 'fresh-cursor'))
+                .toJson(),
+          );
+        };
+      },
+    );
+    final container = tab.harness.container;
+    container.listen(memberRosterProvider, (_, _) {});
+    await tab.focusBusy(tester);
+    expect(
+      container.read(memberRosterProvider),
+      isA<MemberRosterReady>().having(
+        (state) => state.page.next,
+        'next',
+        'cursor-1',
+      ),
+    );
+
+    // An older roster page is in flight.
+    unawaited(container.read(memberRosterProvider.notifier).next());
+    await tab.focusBusy(tester);
+    expect(reads, [null, 'cursor-1']);
+
     await tab.press(WebAttemptKind.link);
     tab.flow.cancel();
-    await tester.pumpAndSettle();
+    await tester.pump();
     final epoch = tab.epoch;
     final viewers = tab.viewerRequests;
 
-    // An older roster page is still in flight; the pilot approves on EVE.
+    // The pilot approves on EVE; the link settles for the same session.
     tab.rig.attempts.answerWith(settled('linked'));
-    await tab.focus(tester);
-
+    await tab.focusBusy(tester);
     expect(tab.epoch, epoch + 1);
     expect(tab.viewerRequests, greaterThan(viewers));
     expect(_words(tab), WriteWords.added);
+
+    staleReply.complete();
+    await tab.focusBusy(tester);
+
+    final shown = container.read(memberRosterProvider);
+    expect(shown, isA<MemberRosterReady>());
+    final ready = shown as MemberRosterReady;
+    expect(
+      [for (final row in ready.page.characters) row.characterId],
+      ['fresh-row'],
+    );
+    expect(ready.page.next, 'fresh-cursor');
   });
 
   testWidgets('unconfirmed add-character', (tester) async {

@@ -134,6 +134,9 @@ abstract final class ClosingPage {
       SsoOutcomeKind.ownershipChanged =>
         'That character changed EVE accounts, so it was neither added nor '
             'granted anything.',
+      SsoOutcomeKind.unconfirmed =>
+        "Kaname couldn't confirm the result. It may or may not have been "
+            'saved. Check in Kaname.',
       null => 'Kaname is busy. Try again in a moment.',
     };
     final closing = switch (outcome) {

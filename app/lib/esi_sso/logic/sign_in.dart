@@ -84,14 +84,25 @@ enum WriteWords {
 }
 
 /// A notice over the frame, naming something that just happened.
+///
+/// A notice belongs to the session it was made for, and a write's notice also
+/// to the membership epoch it was made in. It goes when either changes,
+/// whichever path changed it (design D12).
 sealed class GateNotice {
-  const GateNotice();
+  const GateNotice({this.sessionRef, this.epoch});
+
+  /// The session reference the tab showed when the notice was made.
+  final String? sessionRef;
+
+  /// The membership epoch the notice is bound to, or null when only the
+  /// session matters.
+  final int? epoch;
 }
 
 /// The tab signed in as [name], as a guest when [guest].
 final class SignedInNotice extends GateNotice {
   /// Creates the notice.
-  const SignedInNotice(this.name, {this.guest = false});
+  const SignedInNotice(this.name, {this.guest = false, super.sessionRef});
 
   /// The character's name.
   final String name;
@@ -103,14 +114,14 @@ final class SignedInNotice extends GateNotice {
 /// Another sign-in in this browser replaced the session the EVE tab issued.
 final class ReplacedNotice extends GateNotice {
   /// Creates the notice.
-  const ReplacedNotice();
+  const ReplacedNotice({super.sessionRef});
 }
 
 /// A permission or add-character outcome, shown for the session that started
 /// it.
 final class WriteNotice extends GateNotice {
   /// Creates the notice.
-  const WriteNotice(this.words);
+  const WriteNotice(this.words, {super.sessionRef, super.epoch});
 
   /// What happened.
   final WriteWords words;
@@ -196,6 +207,7 @@ final class SignInNotifier extends Notifier<SignInState> {
   Future<void>? _running;
   bool _again = false;
   Landing? _landing;
+  _PendingReload? _pendingReload;
 
   @override
   SignInState build() {
@@ -226,6 +238,15 @@ final class SignInNotifier extends Notifier<SignInState> {
         unawaited(subscription.cancel());
       }
     });
+    _pendingReload = null;
+    // A notice is dropped when the session or epoch it was made for goes,
+    // whichever path changed it; a refresh that found the account busy runs
+    // when the account is idle again.
+    ref.listen(accountProvider, (_, next) {
+      _dropStaleNotice();
+      if (next is AccountIdle) unawaited(_runPendingReload());
+    });
+    ref.listen(membershipEpochProvider, (_, _) => _dropStaleNotice());
     // The landing entry is read and deleted before the first viewer check.
     _landing = web.landing.take();
     unawaited(Future<void>.microtask(check));
@@ -233,6 +254,31 @@ final class SignInNotifier extends Notifier<SignInState> {
   }
 
   AccountNotifier get _account => ref.read(accountProvider.notifier);
+
+  String? get _shownRef => _referenceOf(ref.read(accountProvider).connected);
+
+  /// [notice] while it is still bound to the shown session and epoch.
+  GateNotice? _bound(GateNotice? notice) {
+    if (notice == null) return null;
+    if (notice.sessionRef != _shownRef) return null;
+    if (notice.epoch case final epoch? when epoch != _epoch) return null;
+    return notice;
+  }
+
+  int get _epoch => ref.read(membershipEpochProvider);
+
+  void _dropStaleNotice() {
+    if (!ref.mounted) return;
+    final notice = state.notice;
+    if (notice != null && _bound(notice) == null) {
+      state = SignInState(
+        phase: state.phase,
+        starting: state.starting,
+        attempt: state.attempt,
+        words: state.words,
+      );
+    }
+  }
 
   /// Checks now, as a message or the window's focus does.
   Future<void> check() {
@@ -289,6 +335,7 @@ final class SignInNotifier extends Notifier<SignInState> {
     if (identical(state.attempt, tracked)) {
       state = SignInState(
         phase: state.phase,
+        starting: state.starting,
         words: state.words,
         notice: state.notice,
       );
@@ -328,6 +375,7 @@ final class SignInNotifier extends Notifier<SignInState> {
                   ? SignedInNotice(
                       outcome.name ?? session.pilot.name,
                       guest: standing == AccountStanding.guest,
+                      sessionRef: shown,
                     )
                   : null,
             );
@@ -369,6 +417,7 @@ final class SignInNotifier extends Notifier<SignInState> {
     if (!identical(state.attempt, tracked)) return;
     state = SignInState(
       phase: phase ?? state.phase,
+      starting: state.starting,
       words: words,
       notice: notice,
     );
@@ -410,23 +459,55 @@ final class SignInNotifier extends Notifier<SignInState> {
     _drop(tracked);
     final epochs = ref.read(membershipEpochProvider.notifier);
     if (advance) epochs.advance();
-    if (reload) await _account.reloadViewer();
-    if (!ref.mounted) return;
-    final stillShown =
-        _referenceOf(ref.read(accountProvider).connected) ==
-            tracked.recordedRef &&
-        ref.read(membershipEpochProvider) ==
-            tracked.recordedEpoch + (advance ? 1 : 0);
-    if (stillShown) {
-      state = SignInState(
-        phase: state.phase,
-        words: state.words,
-        notice: WriteNotice(words),
-      );
-    } else {
-      state = SignInState(phase: state.phase, words: state.words);
-      if (!reload) await _account.checkViewer();
+    final pending = _PendingReload(
+      words,
+      tracked.recordedRef,
+      tracked.recordedEpoch + (advance ? 1 : 0),
+    );
+    if (!reload) {
+      _announce(pending);
+      if (!_isShown(pending)) await _account.checkViewer();
+      return;
     }
+    // A reload the account was too busy to run stays pending and is not
+    // announced; it runs when the account is idle again (design D12).
+    _pendingReload = pending;
+    await _runPendingReload();
+  }
+
+  bool _isShown(_PendingReload pending) =>
+      _shownRef == pending.sessionRef && _epoch == pending.epoch;
+
+  /// Shows [pending]'s words only while the tab shows the session and epoch
+  /// the write was recorded for.
+  void _announce(_PendingReload pending) {
+    if (!ref.mounted) return;
+    state = SignInState(
+      phase: state.phase,
+      starting: state.starting,
+      attempt: state.attempt,
+      words: state.words,
+      notice: _isShown(pending)
+          ? WriteNotice(
+              pending.words,
+              sessionRef: pending.sessionRef,
+              epoch: pending.epoch,
+            )
+          : null,
+    );
+  }
+
+  Future<void> _runPendingReload() async {
+    final pending = _pendingReload;
+    if (pending == null || !ref.mounted) return;
+    _pendingReload = null;
+    final ran = await _account.reloadViewer();
+    if (!ref.mounted) return;
+    if (!ran) {
+      _pendingReload ??= pending;
+      return;
+    }
+    _announce(pending);
   }
 
   Future<void> _viewerCheck(
@@ -438,20 +519,24 @@ final class SignInNotifier extends Notifier<SignInState> {
     switch (check) {
       case ViewerCheckSession(:final session):
         GateNotice? notice;
+        final shown = _referenceOf(session);
         if (landing != null) {
-          notice = _referenceOf(session) == landing.sessionRef
+          notice = shown == landing.sessionRef
               ? SignedInNotice(
                   landing.name,
                   guest: session.pilot.standing == AccountStanding.guest,
+                  sessionRef: shown,
                 )
-              : const ReplacedNotice();
+              : ReplacedNotice(sessionRef: shown);
         }
         state = SignInState(
+          starting: state.starting,
           attempt: state.attempt,
-          notice: notice ?? state.notice,
+          notice: notice ?? _bound(state.notice),
         );
       case ViewerCheckNone():
         state = SignInState(
+          starting: state.starting,
           attempt: state.attempt,
           words: landing != null || lostAttempt
               ? SignInWords.notConfirmed
@@ -461,13 +546,18 @@ final class SignInNotifier extends Notifier<SignInState> {
         if (ref.read(accountProvider).connected == null) {
           state = SignInState(
             phase: SignInPhase.unreachable,
+            starting: state.starting,
             attempt: state.attempt,
             words: state.words,
           );
         }
       case ViewerCheckSkipped():
         if (state.phase == SignInPhase.confirming) {
-          state = SignInState(attempt: state.attempt, words: state.words);
+          state = SignInState(
+            starting: state.starting,
+            attempt: state.attempt,
+            words: state.words,
+          );
         }
     }
   }
@@ -536,6 +626,7 @@ final class SignInNotifier extends Notifier<SignInState> {
             reason == AccountNotice.busy
                 ? WriteWords.busy
                 : WriteWords.unavailable,
+            sessionRef: recordedRef,
           ),
         );
         if (reason == AccountNotice.signedOut) unawaited(check());
@@ -552,6 +643,7 @@ final class SignInNotifier extends Notifier<SignInState> {
     if (tracked == null) return;
     state = SignInState(
       phase: state.phase,
+      starting: state.starting,
       attempt: tracked.attempt.kind == WebAttemptKind.signIn
           ? null
           : TrackedAttempt(
@@ -569,6 +661,7 @@ final class SignInNotifier extends Notifier<SignInState> {
   Future<void> tryAgain() {
     state = SignInState(
       phase: SignInPhase.confirming,
+      starting: state.starting,
       attempt: state.attempt,
       words: state.words,
       notice: state.notice,
@@ -581,8 +674,22 @@ final class SignInNotifier extends Notifier<SignInState> {
     if (state.notice == null) return;
     state = SignInState(
       phase: state.phase,
+      starting: state.starting,
       attempt: state.attempt,
       words: state.words,
     );
   }
+}
+
+/// A write outcome whose words wait for the views to reload.
+final class _PendingReload {
+  const _PendingReload(this.words, this.sessionRef, this.epoch);
+
+  final WriteWords words;
+
+  /// The session the write was recorded for.
+  final String? sessionRef;
+
+  /// The membership epoch the words belong to.
+  final int epoch;
 }

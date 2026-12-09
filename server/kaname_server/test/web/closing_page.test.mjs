@@ -123,6 +123,7 @@ test('no outcome but a sign-in success ever navigates', () => {
     'notLinked',
     'onAnotherAccount',
     'ownershipChanged',
+    'unconfirmed',
   ]) {
     const page = run({ ...signedIn, outcome });
     assert.equal(page.timers.length, 0, outcome);

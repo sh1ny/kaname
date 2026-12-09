@@ -716,7 +716,8 @@ final class AccountNotifier extends Notifier<AccountState> {
     final result = await captured.refresh();
     if (!ref.mounted ||
         !identical(state.connected, captured) ||
-        !identical(target, ref.read(serverTargetProvider))) {
+        !identical(target, ref.read(serverTargetProvider)) ||
+        _unlinkInFlight) {
       return;
     }
     switch (result) {
@@ -732,6 +733,17 @@ final class AccountNotifier extends Notifier<AccountState> {
         break;
     }
   }
+
+  /// Whether an unlink holds the session. Its marker is stored and its reply
+  /// may still come, so its own reply, or recovery after it, decides what the
+  /// tab shows next: a check made for another call never adopts a replacement
+  /// meanwhile (design D9). Making a main is not held back: it leaves no
+  /// marker, and a refusal of its own settles it.
+  bool get _unlinkInFlight => switch (state) {
+    AccountWorking(:final connected?, membershipWrite: true) =>
+      _pendingUnlinks.containsKey(connected.origin),
+    _ => false,
+  };
 
   /// Asks the server which session the browser's cookie names and adopts it.
   ///
@@ -772,18 +784,21 @@ final class AccountNotifier extends Notifier<AccountState> {
   /// Another session in the cookie replaces the shown one and no session
   /// signs the tab out, as a session check does; the same session takes its
   /// fresh viewer. Used after a write outcome, where a reload is harmless
-  /// (design D12).
-  Future<void> reloadViewer() async {
+  /// (design D12). Returns false when the account was busy and the reload did
+  /// not run, so the caller can try again once it is idle.
+  Future<bool> reloadViewer() async {
     final captured = state.connected;
     final current = state;
-    if (captured == null || current is! AccountIdle) return;
+    if (captured == null) return true;
+    if (current is! AccountIdle) return false;
     final target = _target;
     final result = await captured.refresh();
     if (!ref.mounted ||
         !identical(state.connected, captured) ||
         !identical(target, ref.read(serverTargetProvider))) {
-      return;
+      return true;
     }
+    if (_unlinkInFlight) return false;
     switch (result) {
       case ViewerRefreshInvalid():
         _epoch++;
@@ -802,10 +817,13 @@ final class AccountNotifier extends Notifier<AccountState> {
             refusal: idle.refusal,
             solo: idle.solo,
           );
+        } else {
+          return false;
         }
       case ViewerRefreshUnavailable():
         break;
     }
+    return true;
   }
 
   /// Starts a web attempt of [kind] for this tab, acting for the shown

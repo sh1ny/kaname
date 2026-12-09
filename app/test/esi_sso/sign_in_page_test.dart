@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/esi_sso/logic/sign_in.dart';
@@ -71,6 +73,35 @@ void main() {
     // A second press starts no second attempt while one waits.
     expect(_enabled(tester), isFalse);
     expect(rig.attempts.begins, hasLength(1));
+  });
+
+  testWidgets('a viewer check while begin is in flight keeps the button off', (
+    tester,
+  ) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester);
+    final held = rig.attempts.holdBegin = Completer<void>();
+
+    await tester.tap(find.byKey(SignInKeys.button));
+    await tester.pump();
+    expect(_flow(harness).starting, isTrue);
+
+    // A focus event runs a viewer check, which finds no session.
+    rig.platform.wakeups.focusWindow();
+    await tester.pump();
+    await tester.pump();
+    expect(_flow(harness).starting, isTrue);
+    expect(_enabled(tester), isFalse);
+
+    // A second press starts nothing.
+    await tester.tap(find.byKey(SignInKeys.button), warnIfMissed: false);
+    await tester.pump();
+    expect(rig.attempts.begins, hasLength(1));
+
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(rig.attempts.begins, hasLength(1));
+    expect(_flow(harness).attempt, isNotNull);
   });
 
   testWidgets('Cancel hides the waiting note and nothing else', (tester) async {

@@ -38,6 +38,12 @@ enum SsoOutcomeKind {
 
   /// The character's ownership changed.
   ownershipChanged,
+
+  /// A write failed part-way and may have committed.
+  ///
+  /// Only the callback page shows it: it is never held, so the starting tab
+  /// reads `unknown` for the same attempt.
+  unconfirmed,
 }
 
 /// A settled outcome kept for the tab that started the attempt.

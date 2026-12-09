@@ -343,16 +343,18 @@ final class SsoRoute {
         if (scoped || linking) {
           final authority = _grants;
           final bearer = _credential(request);
-          if (bearer == null || (scoped && authority == null)) {
-            return _failure(403);
-          }
-          final (grant, link) = await _withSession((session) async {
-            final viewer = await _sessions.viewer(session, bearer);
-            if (viewer == null) return (null, null);
+          if (bearer == null) return _failure(401);
+          if (scoped && authority == null) return _failure(503);
+          // A lookup error propagates to the dispatcher's 503; a session that
+          // is gone answers 401, and 403 stays for a live one.
+          final (found, grant, link) = await _withSession((session) async {
+            final viewer = await _sessions.viewerForRefresh(session, bearer);
+            if (viewer == null) return (false, null, null);
             if (scoped) {
-              return (await authority!.request(session, viewer), null);
+              return (true, await authority!.request(session, viewer), null);
             }
             return (
+              true,
               null,
               (
                 account: viewer.accountId,
@@ -361,6 +363,7 @@ final class SsoRoute {
               ),
             );
           });
+          if (!found) return _failure(401);
           if (grant == null && link == null) return _failure(403);
           if (!_isLive(attempt)) return _failure(400);
           active = _Attempt(
@@ -665,9 +668,10 @@ final class SsoRoute {
       );
     } on Object {
       _remove(attempt);
+      // The write may have committed, so the page claims no rollback.
       return _settle(
         attempt,
-        const SsoHeldOutcome(SsoOutcomeKind.failed),
+        const SsoHeldOutcome(SsoOutcomeKind.unconfirmed),
         status: 503,
         hold: false,
       );
@@ -746,6 +750,8 @@ final class SsoRoute {
     SsoOutcomeKind.notLinked ||
     SsoOutcomeKind.onAnotherAccount => !scoped,
     SsoOutcomeKind.ownershipChanged => !(link && scoped),
+    // Never held: only a callback page shows it.
+    SsoOutcomeKind.unconfirmed => false,
     SsoOutcomeKind.signedIn ||
     SsoOutcomeKind.guest ||
     SsoOutcomeKind.noAccess => !link && !scoped,
@@ -915,7 +921,7 @@ final class SsoRoute {
   }
 
   Future<Response> _viewer(Request request) async {
-    final bearer = _credential(request);
+    final bearer = _credential(request, named: false);
     if (bearer == null) return _failure(401);
     final (viewer, holder) = await _withSession(
       (s) => s.db.transaction(
@@ -1013,13 +1019,21 @@ final class SsoRoute {
   Future<Response> _optIn(Request request, Object? input) async {
     final bearer = _credential(request);
     final authority = _grants;
-    if (bearer == null || authority == null) return _failure(403);
+    if (bearer == null) return _failure(401);
+    if (authority == null) return _failure(503);
     if (input case {'enabled': final bool enabled}) {
+      // A lookup error propagates to the dispatcher's 503; a session that is
+      // missing or gone answers 401, and 403 stays for a live one.
       final written = await _withSession((s) async {
-        final viewer = await _sessions.viewer(s, bearer);
-        return viewer != null && await authority.optIn(s, viewer, enabled);
+        final viewer = await _sessions.viewerForRefresh(s, bearer);
+        if (viewer == null) return null;
+        return await authority.optIn(s, viewer, enabled);
       });
-      return written ? _json(200, {'status': 'recorded'}) : _failure(403);
+      return switch (written) {
+        null => _failure(401),
+        true => _json(200, {'status': 'recorded'}),
+        false => _failure(403),
+      };
     }
     return _failure(400);
   }
@@ -1180,12 +1194,13 @@ final class SsoRoute {
     final fromCookie =
         request.headers['authorization'] == null || bearer == cookie;
     if (!fromCookie) return true;
-    return bearer == cookie &&
+    return cookie != null &&
+        bearer == cookie &&
         SsoCookieRequest.passesChecks(
           request,
           installOrigin: _registration.redirectUri.origin,
         ) &&
-        !_namesAnotherSession(request);
+        _namesThisSession(request, cookie);
   }
 
   /// Answers a stale or lost cookie session before dispatch (design D8).
@@ -1194,7 +1209,8 @@ final class SsoRoute {
   /// `x-kaname-session` that is not the cookie's gets 409 `sessionChanged`,
   /// with no database work; a cookie whose session is gone or expired, or a
   /// named session with no cookie, gets 401. A call naming nothing and
-  /// carrying no cookie passes through, so public reads keep working. The
+  /// carrying no cookie passes through, so public reads keep working; a
+  /// cookie that names nothing gets 401, so the app runs its session check. The
   /// lookup uses the statement budget of the endpoint (roster, access), and
   /// runs only once the guards registered before this middleware admit the
   /// call. A lookup failure passes the call on to its own handling.
@@ -1216,9 +1232,8 @@ final class SsoRoute {
         if (cookie == null) {
           return named == null ? next(request) : _failure(401);
         }
-        if (named != null && named != ssoSessionRef(ssoDigest(cookie))) {
-          return _failure(409);
-        }
+        if (named == null) return _failure(401);
+        if (named != ssoSessionRef(ssoDigest(cookie))) return _failure(409);
         final bool live;
         try {
           live = await _withSession(
@@ -1246,21 +1261,34 @@ final class SsoRoute {
         )) {
       return false;
     }
-    return named != ssoSessionRef(ssoDigest(cookie));
+    return !_namesThisSession(request, cookie);
   }
 
   /// The session value a route call acts as: the bearer, or the session
   /// cookie when the request has no `Authorization` header and passes D2's
   /// checks.
-  String? _credential(Request request) {
+  ///
+  /// A cookie authenticates a protected call only when the call names the
+  /// cookie's own session, exactly once. The viewer check passes
+  /// `named: false`: it is how a tab learns the reference.
+  String? _credential(Request request, {bool named = true}) {
     if (request.headers['authorization'] != null) return _bearer(request);
-    return SsoCookieRequest.passesChecks(
-          request,
-          installOrigin: _registration.redirectUri.origin,
-        )
-        ? SsoCookieRequest.sessionValue(request)
-        : null;
+    if (!SsoCookieRequest.passesChecks(
+      request,
+      installOrigin: _registration.redirectUri.origin,
+    )) {
+      return null;
+    }
+    final cookie = SsoCookieRequest.sessionValue(request);
+    if (cookie == null) return null;
+    return !named || _namesThisSession(request, cookie) ? cookie : null;
   }
+
+  /// Whether [request] names the session of [cookie] by exactly one
+  /// reference.
+  static bool _namesThisSession(Request request, String cookie) =>
+      SsoCookieRequest.namedSession(request) ==
+      ssoSessionRef(ssoDigest(cookie));
 
   /// Checks the request's effective origin without trusting client headers.
   bool acceptsOrigin(Request request) {

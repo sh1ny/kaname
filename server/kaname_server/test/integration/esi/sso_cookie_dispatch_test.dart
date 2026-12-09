@@ -92,6 +92,15 @@ void main() {
       }, timeout: _hangGuard);
     }
 
+    for (final (:name, :call) in _calls) {
+      test('a cookie that names no session gets 401: $name', () async {
+        final pilot = await cookies.signIn(410);
+        final headers = cookies.browserHeaders(pilot, namePilot: false);
+        await expectLater(call(cookies.client(headers)), throwsA(_http(401)));
+        expect(await cookies.sessionExists(pilot), isTrue);
+      }, timeout: _hangGuard);
+    }
+
     test('a gone session is checked after the reference', () async {
       final old = await cookies.signIn(410);
       final replacement = await cookies.signIn(410);

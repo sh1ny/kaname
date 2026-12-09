@@ -51,6 +51,20 @@ void main() {
       expect(decode(reply)['sessionRef'], pilot.ref);
     }, timeout: _hangGuard);
 
+    test('an unnamed cookie call does not authenticate', () async {
+      final unnamed = cookies.browserHeaders(pilot, namePilot: false);
+      await expectLater(
+        cookies.client(unnamed).esiCallLog.ownRows(null),
+        throwsA(
+          isA<wire.ServerpodClientHttpException>().having(
+            (e) => e.statusCode,
+            'statusCode',
+            401,
+          ),
+        ),
+      );
+    }, timeout: _hangGuard);
+
     test('a native bearer call keeps working with no marker', () async {
       final headers = {
         'authorization': ['Bearer ${pilot.bearer}'],

@@ -84,4 +84,15 @@ void main() {
     expect(data['outcome'], 'cancelled');
     expect(dataOf(ClosingPage.render(notice: 'n'))['outcome'], 'busy');
   });
+
+  test('an unconfirmed write carries its outcome and never navigates', () {
+    final html = ClosingPage.render(
+      notice: 'n',
+      outcome: SsoOutcomeKind.unconfirmed,
+    );
+    final data = dataOf(html);
+    expect(data['outcome'], 'unconfirmed');
+    expect(data.containsKey('returnTo'), isFalse);
+    expect(data.containsKey('sessionRef'), isFalse);
+  });
 }
