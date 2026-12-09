@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kaname_app/esi_sso/data/session_credential.dart';
 import 'package:kaname_app/static_data/data/admin_client.dart';
 import 'package:kaname_app/static_data/data/rpc_call.dart';
 import 'package:kaname_client/kaname_client.dart';
@@ -31,8 +32,15 @@ void main() {
     final durations = <Duration>[];
     await runZoned(
       () async {
-        final update = client.updateNow('key', 'update-id');
-        final rollback = client.rollBack('key', 'rollback-id', 42);
+        final update = client.updateNow(
+          const BearerCredential('key'),
+          'update-id',
+        );
+        final rollback = client.rollBack(
+          const BearerCredential('key'),
+          'rollback-id',
+          42,
+        );
         expect(await update.answer, isA<RpcUnanswered<AdminAnswer>>());
         expect(await rollback.answer, isA<RpcUnanswered<AdminAnswer>>());
         expect(durations, contains(const Duration(seconds: 15)));
@@ -94,7 +102,12 @@ void main() {
 
       final write =
           await client
-                  .setAutoUpdate('key', true, WriteRevision(id: 17), 'write-id')
+                  .setAutoUpdate(
+                    const BearerCredential('key'),
+                    true,
+                    WriteRevision(id: 17),
+                    'write-id',
+                  )
                   .answer
               as RpcAnswered<AdminAnswer>;
       expect(write.value.outcome, AdminAnswerOutcome.settingConfirmed);
@@ -130,15 +143,17 @@ void main() {
     );
     addTearDown(client.close);
     expect(
-      await client.updateNow('key', 'id').answer,
+      await client.updateNow(const BearerCredential('key'), 'id').answer,
       isA<RpcUnanswered<AdminAnswer>>(),
     );
     expect(
-      await client.rollBack('key', 'id', 1).answer,
+      await client.rollBack(const BearerCredential('key'), 'id', 1).answer,
       isA<RpcUnanswered<AdminAnswer>>(),
     );
     expect(
-      await client.setAutoUpdate('key', true, NoWrites(), 'id').answer,
+      await client
+          .setAutoUpdate(const BearerCredential('key'), true, NoWrites(), 'id')
+          .answer,
       isA<RpcUnanswered<AdminAnswer>>(),
     );
     expect(requests, isEmpty);

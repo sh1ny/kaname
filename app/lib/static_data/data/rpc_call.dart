@@ -1,3 +1,7 @@
+import 'package:kaname_client/kaname_client.dart';
+
+import '../../esi_sso/data/session_credential.dart';
+
 /// A generated call's public answer, without transport or exception text.
 sealed class RpcResult<T> {
   const RpcResult();
@@ -15,7 +19,13 @@ final class RpcAnswered<T> extends RpcResult<T> {
 /// No server answer was available at the applicable deadline.
 final class RpcUnanswered<T> extends RpcResult<T> {
   /// Represents a timeout, transport failure, or undecodable reply.
-  const RpcUnanswered();
+  ///
+  /// [refusal] is set when the failure was an HTTP 401, 403 or 409, which says
+  /// the request did not run and what that means for the session (design D8).
+  const RpcUnanswered({this.refusal});
+
+  /// What the refusing status says about the session, or null.
+  final SessionRefusal? refusal;
 }
 
 /// The answer the caller may show and the underlying call it still owns (D8).
@@ -32,7 +42,11 @@ typedef RpcCall<T> = ({
 RpcCall<T> startRpc<T>(Future<T> Function() send, {Duration? answerTimeout}) {
   final settled = Future<T>.sync(send).then<RpcResult<T>>(
     RpcAnswered<T>.new,
-    onError: (Object _, StackTrace _) => RpcUnanswered<T>(),
+    onError: (Object error, StackTrace _) => RpcUnanswered<T>(
+      refusal: error is ServerpodClientHttpException
+          ? sessionRefusalOf(error.statusCode)
+          : null,
+    ),
   );
   final answer = answerTimeout == null
       ? settled

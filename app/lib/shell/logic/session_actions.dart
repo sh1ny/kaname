@@ -10,7 +10,10 @@ import '../../esi_sso/logic/account.dart';
 final accountBusyProvider = Provider<bool>(
   (ref) => switch (ref.watch(accountProvider)) {
     AccountUnlinkRecovery() || AccountWorking(membershipWrite: true) => true,
-    AccountIdle() || AccountWorking() || AccountBrowser() => false,
+    AccountIdle() ||
+    AccountWorking() ||
+    AccountBrowser() ||
+    AccountSignOutUnconfirmed() => false,
   },
 );
 

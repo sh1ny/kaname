@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kaname_app/access_control/logic/connected_access.dart';
+import 'package:kaname_app/esi_sso/data/session_credential.dart';
 import 'package:kaname_app/static_data/logic/admin_session_notifier.dart';
 import 'package:kaname_client/kaname_client.dart';
 
@@ -13,7 +14,7 @@ final class TestBearer extends Notifier<StaticDataAdminAuthority?> {
   void set(String? value) => state = value == null
       ? null
       : (
-          bearer: value,
+          credential: BearerCredential(value),
           snapshot: AccessReady(
             AccessSummary(
               status: AccessStatus.ok,

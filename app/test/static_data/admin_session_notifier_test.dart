@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/esi_sso/data/session_credential.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/server/logic/server_status.dart';
 import 'package:kaname_app/static_data/data/admin_client.dart';
@@ -40,9 +41,15 @@ final class _Pending<T> {
 }
 
 final class _Command {
-  _Command(this.key, {this.id, this.revision, this.value, this.expected});
+  _Command(
+    this.credential, {
+    this.id,
+    this.revision,
+    this.value,
+    this.expected,
+  });
 
-  final String key;
+  final SessionCredential credential;
   final String? id;
   final int? revision;
   final bool? value;
@@ -60,7 +67,7 @@ final class _AdminApi implements StaticDataAdminClient {
   final reads = <({String id, _Pending<AdminOperationAnswer> result})>[];
 
   @override
-  RpcCall<AdminAnswer> updateNow(String key, String operationId) {
+  RpcCall<AdminAnswer> updateNow(SessionCredential key, String operationId) {
     final command = _Command(key, id: operationId);
     updates.add(command);
     return command.result.call;
@@ -68,7 +75,7 @@ final class _AdminApi implements StaticDataAdminClient {
 
   @override
   RpcCall<AdminAnswer> rollBack(
-    String key,
+    SessionCredential key,
     String operationId,
     int expectedRevision,
   ) {
@@ -79,7 +86,7 @@ final class _AdminApi implements StaticDataAdminClient {
 
   @override
   RpcCall<AdminAnswer> setAutoUpdate(
-    String key,
+    SessionCredential key,
     bool value,
     SettingRevision expectedRevision,
     String writeId,
@@ -553,7 +560,7 @@ void main() {
       expect(f.state, isA<Admin>());
       expect(f.view.setting?.saving, isFalse);
       f.controller.updateNow();
-      expect(f.api.updates.last.key, 'key B');
+      expect(f.api.updates.last.credential, const BearerCredential('key B'));
     },
   );
 

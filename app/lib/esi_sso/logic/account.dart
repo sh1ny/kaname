@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:kaname_client/kaname_client.dart';
@@ -12,6 +11,9 @@ import '../data/account_types.dart';
 import '../data/connected_account.dart';
 import '../data/desktop_platform.dart';
 import '../data/member_account_client.dart';
+import '../data/session_credential.dart';
+import '../data/web_session_platform.dart';
+import 'session_platform.dart';
 
 /// Sign-in and active action states. Secrets remain in the data boundary.
 sealed class AccountState {
@@ -61,16 +63,53 @@ final class AccountWorking extends AccountState {
   final bool membershipWrite;
 }
 
+/// The session an ambiguous unlink acted under, which only exact revocation
+/// can settle. It is compared by identity.
+final class _Revocation {
+  _Revocation(ConnectedSession this.former)
+    : origin = former.origin,
+      credential = former.credential,
+      base = null;
+
+  /// A web tab that reloaded keeps only the reference, so it needs the
+  /// server's address too.
+  _Revocation.reloaded(Uri this.base, this.credential)
+    : origin = base.origin,
+      former = null;
+
+  /// The server the session belongs to.
+  final String origin;
+
+  /// The server's address when [former] is unknown.
+  final Uri? base;
+
+  /// What ends exactly that session: its bearer, or its reference.
+  final SessionCredential credential;
+
+  /// The session as the tab showed it. Null after a reload, which keeps only
+  /// the reference.
+  final ConnectedSession? former;
+
+  /// Ends exactly this session, with no retry.
+  Future<bool> revoke(http.Client client) =>
+      former?.revoke(client: client) ??
+      ConnectedAccount(
+        base!,
+        client,
+        native: false,
+      ).revokeCredential(credential);
+}
+
 /// The previous unlink may have committed. Only exact revocation can leave
 /// this state; [AccountState.connected] never exposes the former session.
 final class AccountUnlinkRecovery extends AccountState {
   const AccountUnlinkRecovery._(
-    this._former, {
+    this._target, {
     this.revoking = false,
     this._desktopAction,
   }) : super(null);
 
-  final ConnectedSession _former;
+  final _Revocation _target;
 
   /// Prevents concurrent revocation requests for the same session.
   final bool revoking;
@@ -79,6 +118,21 @@ final class AccountUnlinkRecovery extends AccountState {
 
   /// Native actions remain independent of the connected revocation result.
   AccountState get desktopAction => _desktopAction ?? const AccountIdle();
+}
+
+/// A web tab asked the server to end its session and has no confirmation.
+///
+/// The tab acts as no session and does not adopt this one from a viewer check
+/// until the server answers `ended` (design D9).
+final class AccountSignOutUnconfirmed extends AccountState {
+  const AccountSignOutUnconfirmed._(this.sessionRef, {this.sending = false})
+    : super(null);
+
+  /// The reference of the session being ended.
+  final String sessionRef;
+
+  /// Whether a request is in flight.
+  final bool sending;
 }
 
 /// The current app must complete the same CCP attempt with the browser proof.
@@ -150,9 +204,13 @@ final memberAccountClientProvider = Provider.autoDispose<MemberAccountClient?>((
   final session = ref.watch(connectedAccountSessionProvider);
   final target = ref.watch(serverTargetProvider);
   if (session == null || target is! ConfiguredServer) return null;
-  final bearer = session.bearerFor(target.uri);
-  if (bearer == null) return null;
-  final client = MemberAccountClient(target.uri, bearer);
+  final credential = session.credentialFor(target.uri);
+  if (credential == null) return null;
+  final client = MemberAccountClient(
+    target.uri,
+    credential,
+    factory: ref.watch(kanameClientFactoryProvider),
+  );
   ref.onDispose(client.close);
   return client;
 });
@@ -161,8 +219,12 @@ final memberAccountClientProvider = Provider.autoDispose<MemberAccountClient?>((
 final class AccountNotifier extends Notifier<AccountState> {
   ConnectedAccount? _api;
   ServerTarget? _target;
+  WebSessionPlatform? _web;
   int _epoch = 0;
   DateTime? _nextComplete;
+  Future<void>? _checking;
+  Timer? _retryTimer;
+  int _failures = 0;
 
   // A target rebuild drops the viewer, but cannot settle a sent unlink.
   // Keep one exact revocation per origin, never a reusable signed-in viewer.
@@ -173,13 +235,51 @@ final class AccountNotifier extends Notifier<AccountState> {
     _epoch++;
     _api = null;
     _nextComplete = null;
+    _checking = null;
+    _failures = 0;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    ref.onDispose(() => _retryTimer?.cancel());
+    final web = _web = ref.watch(webSessionPlatformProvider);
     final target = _target = ref.watch(serverTargetProvider);
     if (target case ConfiguredServer(:final uri)) {
-      if (!kIsWeb || Uri.base.origin == uri.origin) {
-        final client = http.Client();
+      if (web == null || web.pageOrigin == uri.origin) {
+        final client = web?.routeClient() ?? http.Client();
         ref.onDispose(client.close);
-        _api = ConnectedAccount(uri, client, native: !kIsWeb);
+        _api = ConnectedAccount(uri, client, native: web == null);
       }
+    }
+    var resume = false;
+    if (web != null && _api != null && target is ConfiguredServer) {
+      final subscriptions = [
+        web.wakeups.focus.listen((_) => _wake()),
+        web.wakeups.online.listen((_) => _wake()),
+      ];
+      ref.onDispose(() {
+        for (final subscription in subscriptions) {
+          unawaited(subscription.cancel());
+        }
+      });
+      // A reload forgets sign-out state but not an unlink that may have been
+      // sent: the marker in sessionStorage says to recover it first.
+      if (!_pendingUnlinks.containsKey(_api!.origin)) {
+        if (web.markers.read() case final reference?) {
+          _pendingUnlinks[_api!.origin] = AccountUnlinkRecovery._(
+            _Revocation.reloaded(
+              target.uri,
+              BrowserCookieCredential(reference),
+            ),
+          );
+          resume = true;
+        }
+      }
+    }
+    if (resume) {
+      unawaited(
+        Future<void>.microtask(() async {
+          if (ref.mounted) await recoverUnlink();
+        }),
+      );
     }
     return _pendingUnlinks[_api?.origin] ?? const AccountIdle();
   }
@@ -225,7 +325,16 @@ final class AccountNotifier extends Notifier<AccountState> {
     if (!_current(epoch)) return;
     _nextComplete = null;
     var notice = outcome;
-    if (link && attempt == null && connected != null && _linkRefused(outcome)) {
+    if (connected != null &&
+        _isWeb(connected) &&
+        outcome == AccountNotice.signedOut) {
+      return _refusedBySession(connected, epoch);
+    }
+    if (link &&
+        attempt == null &&
+        connected != null &&
+        !_isWeb(connected) &&
+        _linkRefused(outcome)) {
       notice = await _checkViewerAfterRefusal(connected, outcome);
       if (!_current(epoch)) return;
     }
@@ -246,7 +355,8 @@ final class AccountNotifier extends Notifier<AccountState> {
     ConnectedSession session,
     AccountNotice outcome,
   ) async => switch (await session.refresh()) {
-    ViewerRefreshInvalid() => AccountNotice.signedOut,
+    ViewerRefreshInvalid() ||
+    ViewerRefreshReplaced() => AccountNotice.signedOut,
     _ when outcome == AccountNotice.signedOut => AccountNotice.unavailable,
     _ => outcome,
   };
@@ -306,14 +416,32 @@ final class AccountNotifier extends Notifier<AccountState> {
         target is! ConfiguredServer) {
       return;
     }
-    final bearer = session.bearerFor(target.uri);
-    if (bearer == null) return;
+    final credential = session.credentialFor(target.uri);
+    if (credential == null) return;
     final epoch = ++_epoch;
     if (unlink) {
-      _pendingUnlinks[session.origin] = AccountUnlinkRecovery._(session);
+      _failures = 0;
+      // The marker is the only thing a reload keeps of an unlink in flight, so
+      // it is written first, and an unlink whose marker did not take is not
+      // sent (design D9).
+      if (credential is BrowserCookieCredential &&
+          !(_web?.markers.write(credential.sessionRef) ?? false)) {
+        state = AccountIdle(
+          connected: session,
+          notice: AccountNotice.unavailable,
+        );
+        return;
+      }
+      _pendingUnlinks[session.origin] = AccountUnlinkRecovery._(
+        _Revocation(session),
+      );
     }
     state = AccountWorking(session, membershipWrite: true);
-    final source = MemberAccountClient(target.uri, bearer);
+    final source = MemberAccountClient(
+      target.uri,
+      credential,
+      factory: ref.read(kanameClientFactoryProvider),
+    );
     MemberAccountStatus? result;
     try {
       result = await (unlink
@@ -323,17 +451,24 @@ final class AccountNotifier extends Notifier<AccountState> {
       source.close();
     }
     if (!_current(epoch)) return;
+    ConnectedSession? replacement;
     if (result == null) {
       final check = await session.refresh();
       if (!_current(epoch)) return;
-      result = check is ViewerRefreshInvalid
+      replacement = check is ViewerRefreshReplaced ? check.session : null;
+      result = check is ViewerRefreshInvalid || replacement != null
           ? MemberAccountStatus.denied
           : MemberAccountStatus.unavailable;
     }
     if (unlink && result != MemberAccountStatus.unavailable) {
       _pendingUnlinks.remove(session.origin);
+      _web?.markers.clear();
     }
     ref.read(membershipEpochProvider.notifier).advance();
+    if (replacement != null) {
+      state = AccountIdle(connected: replacement);
+      return;
+    }
     state = switch (result) {
       MemberAccountStatus.mainChanged ||
       MemberAccountStatus.unlinked => AccountIdle(connected: session),
@@ -356,50 +491,71 @@ final class AccountNotifier extends Notifier<AccountState> {
     };
   }
 
-  /// Uses the original bearer only for definitive revocation, never to read
-  /// the roster or history, and does not resend the unlink.
+  /// Ends the session an ambiguous unlink acted under, and nothing else.
+  ///
+  /// It never reads the roster or history and never resends the unlink. A
+  /// native app uses the original bearer. A web tab ends the session by its
+  /// reference, whatever the cookie holds, and retries until the server
+  /// confirms: a 401, a 409 or a missing cookie proves nothing while the
+  /// unlink may be pending (design D9).
   Future<void> recoverUnlink() async {
     final before = state;
     if (before is! AccountUnlinkRecovery || before.revoking) return;
-    final origin = before._former.origin;
-    final pending = _pendingUnlinks[origin];
+    final target = before._target;
+    final pending = _pendingUnlinks[target.origin];
     if (pending == null ||
         pending.revoking ||
-        !identical(pending._former, before._former)) {
+        !identical(pending._target, target)) {
       return;
     }
+    _retryTimer?.cancel();
     _epoch++;
-    final revoking = AccountUnlinkRecovery._(pending._former, revoking: true);
-    _pendingUnlinks[origin] = revoking;
+    final revoking = AccountUnlinkRecovery._(target, revoking: true);
+    _pendingUnlinks[target.origin] = revoking;
     state = AccountUnlinkRecovery._(
-      revoking._former,
+      target,
       revoking: true,
       desktopAction: before._desktopAction,
     );
-    final client = http.Client();
+    final client = _web?.routeClient() ?? http.Client();
     final bool revoked;
     try {
-      revoked = await revoking._former.revoke(client: client);
+      revoked = await target.revoke(client);
     } finally {
       client.close();
     }
     if (!ref.mounted) return;
     if (revoked) {
-      _pendingUnlinks.remove(origin);
+      _pendingUnlinks.remove(target.origin);
+      if (target.credential is BrowserCookieCredential) _web?.markers.clear();
     } else {
-      _pendingUnlinks[origin] = pending;
+      _pendingUnlinks[target.origin] = pending;
     }
     if (ref.read(serverTargetProvider) case ConfiguredServer(:final uri)
-        when uri.origin == origin) {
+        when uri.origin == target.origin) {
       if (state case final AccountUnlinkRecovery current
-          when identical(current._former, revoking._former)) {
-        state = revoked
-            ? current._desktopAction ??
-                  const AccountIdle(notice: AccountNotice.signedOut)
-            : AccountUnlinkRecovery._(
-                current._former,
-                desktopAction: current._desktopAction,
-              );
+          when identical(current._target, target)) {
+        if (!revoked) {
+          state = AccountUnlinkRecovery._(
+            target,
+            desktopAction: current._desktopAction,
+          );
+          if (target.credential is BrowserCookieCredential) {
+            _armRetry(recoverUnlink);
+          }
+        } else if (target.credential is BrowserCookieCredential) {
+          _failures = 0;
+          await _settleOnViewer(
+            () =>
+                state is AccountUnlinkRecovery &&
+                identical((state as AccountUnlinkRecovery)._target, target),
+            signedOut: AccountNotice.signedOut,
+          );
+        } else {
+          state =
+              current._desktopAction ??
+              const AccountIdle(notice: AccountNotice.signedOut);
+        }
       }
     }
   }
@@ -418,16 +574,85 @@ final class AccountNotifier extends Notifier<AccountState> {
   }
 
   /// Drops authority immediately, then attempts to revoke the old server session.
+  ///
+  /// A web tab ends exactly the session it showed, by its reference. Pressed
+  /// again while that is unconfirmed, it retries.
   Future<void> signOut() async {
-    if (state
-        case AccountUnlinkRecovery() || AccountWorking(membershipWrite: true)) {
-      return;
+    switch (state) {
+      case AccountUnlinkRecovery() || AccountWorking(membershipWrite: true):
+        return;
+      case AccountSignOutUnconfirmed():
+        return retrySignOut();
+      default:
+        break;
     }
     _epoch++;
     final former = state.connected;
     ref.read(desktopAccountProvider).value?.cancel();
+    if (former?.credential case BrowserCookieCredential(:final sessionRef)) {
+      _failures = 0;
+      return _endSession(sessionRef);
+    }
     state = const AccountIdle();
     await former?.signOut();
+  }
+
+  /// Asks the server again to end the session an unconfirmed sign-out named.
+  Future<void> retrySignOut() {
+    if (state case AccountSignOutUnconfirmed(
+      :final sessionRef,
+      sending: false,
+    )) {
+      return _endSession(sessionRef);
+    }
+    return Future.value();
+  }
+
+  Future<void> _endSession(String sessionRef) async {
+    final api = _api;
+    _retryTimer?.cancel();
+    state = AccountSignOutUnconfirmed._(sessionRef, sending: true);
+    final ended =
+        api != null &&
+        await api.revokeCredential(BrowserCookieCredential(sessionRef));
+    bool waiting() =>
+        ref.mounted &&
+        identical(api, _api) &&
+        switch (state) {
+          AccountSignOutUnconfirmed(sessionRef: final named) =>
+            named == sessionRef,
+          _ => false,
+        };
+    if (!waiting()) return;
+    if (!ended) {
+      state = AccountSignOutUnconfirmed._(sessionRef);
+      _armRetry(retrySignOut);
+      return;
+    }
+    _failures = 0;
+    await _settleOnViewer(waiting, signedOut: AccountNotice.none);
+  }
+
+  /// After the server confirmed a session ended, a fresh viewer check decides
+  /// what the tab shows: the session the browser now holds, or the sign-in
+  /// page. [stillWaiting] says the tab is still in the state that asked.
+  Future<void> _settleOnViewer(
+    bool Function() stillWaiting, {
+    required AccountNotice signedOut,
+  }) async {
+    final api = _api;
+    if (api == null) return;
+    final viewer = await api.cookieViewer();
+    if (!ref.mounted || !identical(api, _api) || !stillWaiting()) return;
+    _epoch++;
+    ref.read(membershipEpochProvider.notifier).advance();
+    state = switch (viewer) {
+      WebViewerSession(:final session) => AccountIdle(connected: session),
+      WebViewerNone() => AccountIdle(notice: signedOut),
+      WebViewerUnknown() => const AccountIdle(
+        notice: AccountNotice.unavailable,
+      ),
+    };
   }
 
   /// Removes only the session that actually failed, not a newer viewer.
@@ -440,6 +665,105 @@ final class AccountNotifier extends Notifier<AccountState> {
     }
   }
 
+  /// Checks which session the browser holds after a 401 or 409 (design D8).
+  ///
+  /// Adopts what the viewer reports: another session replaces [captured], no
+  /// session signs the tab out, and an unavailable or unchanged reply changes
+  /// nothing. It does nothing when [captured] is no longer the current
+  /// session, so a late refusal cannot undo a newer session, and it never runs
+  /// while a sign-out or recovery is unconfirmed.
+  Future<void> checkSession(ConnectedSession captured) {
+    if (!ref.mounted || !identical(state.connected, captured)) {
+      return Future.value();
+    }
+    return _checking ??= _check(captured).whenComplete(() => _checking = null);
+  }
+
+  Future<void> _check(ConnectedSession captured) async {
+    final target = _target;
+    final result = await captured.refresh();
+    if (!ref.mounted ||
+        !identical(state.connected, captured) ||
+        !identical(target, ref.read(serverTargetProvider))) {
+      return;
+    }
+    switch (result) {
+      case ViewerRefreshInvalid():
+        _epoch++;
+        state =
+            _pendingUnlinks[captured.origin] ??
+            const AccountIdle(notice: AccountNotice.signedOut);
+      case ViewerRefreshReplaced(:final session):
+        _epoch++;
+        state = AccountIdle(connected: session);
+      case ViewerRefreshUpdated() || ViewerRefreshUnavailable():
+        break;
+    }
+  }
+
+  /// Asks the server which session the browser's cookie names and adopts it.
+  ///
+  /// Only an idle web tab adopts: while a sign-out or recovery is unconfirmed
+  /// the tab must not take that session back (design D9).
+  Future<void> checkViewer() async {
+    final api = _api;
+    if (api == null || _web == null || state is! AccountIdle) return;
+    final epoch = _epoch;
+    final viewer = await api.cookieViewer();
+    if (!_current(epoch) || !identical(api, _api) || state is! AccountIdle) {
+      return;
+    }
+    switch (viewer) {
+      case WebViewerSession(:final session):
+        _epoch++;
+        state = AccountIdle(connected: session);
+      case WebViewerNone():
+        _epoch++;
+        state = const AccountIdle();
+      case WebViewerUnknown():
+        break;
+    }
+  }
+
+  /// After a route call answered 401 or 409 for a web tab: checks the viewer,
+  /// then settles the working state if the check changed nothing.
+  Future<void> _refusedBySession(ConnectedSession session, int epoch) async {
+    await checkSession(session);
+    if (_current(epoch) &&
+        state is AccountWorking &&
+        identical(state.connected, session)) {
+      state = AccountIdle(
+        connected: session,
+        notice: AccountNotice.unavailable,
+      );
+    }
+  }
+
+  void _wake() {
+    switch (state) {
+      case AccountSignOutUnconfirmed(sending: false):
+        unawaited(retrySignOut());
+      case AccountUnlinkRecovery(revoking: false):
+        unawaited(recoverUnlink());
+      default:
+        break;
+    }
+  }
+
+  void _armRetry(Future<void> Function() retry) {
+    _retryTimer?.cancel();
+    final delay = _backoff(_failures++);
+    _retryTimer = ref.read(accountTimersProvider)(
+      delay,
+      () => unawaited(retry()),
+    );
+  }
+
+  /// 2, 4, 8, 16 and 32 seconds, then every 60 (design D9).
+  static Duration _backoff(int failures) => failures < 5
+      ? Duration(seconds: 2 << failures)
+      : const Duration(seconds: 60);
+
   /// Records explicit optional consent for this verified connected viewer.
   Future<void> optIn(bool enabled) async {
     final session = state.connected;
@@ -448,6 +772,9 @@ final class AccountNotifier extends Notifier<AccountState> {
     state = AccountWorking(session);
     final notice = await session.optIn(enabled);
     if (!_current(epoch)) return;
+    if (_isWeb(session) && notice == AccountNotice.signedOut) {
+      return _refusedBySession(session, epoch);
+    }
     state = AccountIdle(
       connected: notice == AccountNotice.signedOut ? null : session,
       notice: notice,
@@ -473,6 +800,12 @@ final class AccountNotifier extends Notifier<AccountState> {
         await connected?.skills() ?? (AccountNotice.signedOut, null, null);
     if (!_current(epoch)) return;
     if (connected != null &&
+        _isWeb(connected) &&
+        result.$1 == AccountNotice.signedOut) {
+      return _refusedBySession(connected, epoch);
+    }
+    if (connected != null &&
+        !_isWeb(connected) &&
         (result.$1 == AccountNotice.blocked ||
             result.$1 == AccountNotice.reauthorize ||
             result.$1 == AccountNotice.signedOut ||
@@ -522,7 +855,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     // Preserve the holder conflict check without passing the old bearer to
     // any native operation or returning it to the connected view.
     final binding = current is AccountUnlinkRecovery
-        ? current._former
+        ? current._target.former
         : current.connected;
     final signing = binding?.pilot;
     final origin = binding?.origin;
@@ -571,7 +904,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     final current = state;
     state = current is AccountUnlinkRecovery
         ? AccountUnlinkRecovery._(
-            current._former,
+            current._target,
             revoking: current.revoking,
             desktopAction: action,
           )
@@ -638,6 +971,10 @@ final class AccountNotifier extends Notifier<AccountState> {
         connected: session,
         notice: handoffNotice,
       ),
+      ViewerRefreshReplaced(:final session) => AccountIdle(
+        connected: session,
+        notice: handoffNotice,
+      ),
       ViewerRefreshInvalid() => const AccountIdle(
         notice: AccountNotice.signedOut,
       ),
@@ -647,6 +984,9 @@ final class AccountNotifier extends Notifier<AccountState> {
       ),
     };
   }
+
+  static bool _isWeb(ConnectedSession session) =>
+      session.credential is BrowserCookieCredential;
 
   bool _current(int epoch) =>
       ref.mounted &&

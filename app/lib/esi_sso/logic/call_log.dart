@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kaname_client/kaname_client.dart';
 
@@ -5,16 +7,22 @@ import '../../access_control/logic/connected_access.dart';
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
 import '../data/call_log_client.dart';
+import '../data/session_credential.dart';
 import 'account.dart';
+import 'session_platform.dart';
 
 /// One client for the verified viewer at the current configured server only.
 final callLogAccessProvider = Provider<CallLogAccess?>((ref) {
   final session = ref.watch(connectedAccountSessionProvider);
   final server = ref.watch(serverTargetProvider);
   if (session == null || server is! ConfiguredServer) return null;
-  final token = session.bearerFor(server.uri);
-  if (token == null) return null;
-  final client = ClientCallLog(server.uri, token);
+  final credential = session.credentialFor(server.uri);
+  if (credential == null) return null;
+  final client = ClientCallLog(
+    server.uri,
+    credential,
+    factory: ref.watch(kanameClientFactoryProvider),
+  );
   ref.onDispose(client.close);
   return client;
 });
@@ -147,8 +155,15 @@ final class CallLogNotifier extends Notifier<CallLogState> {
     final revision = ref.read(membershipEpochProvider);
     state = const CallLogLoading();
     CallLogState result;
+    var checkSession = false;
     try {
       result = await load();
+    } on ServerpodClientHttpException catch (error) {
+      // A 403 is a refusal the panel shows; 401 and 409 ask for a session
+      // check (design D8).
+      checkSession =
+          sessionRefusalOf(error.statusCode) == SessionRefusal.checkSession;
+      result = const CallLogFailed();
     } on Object {
       result = const CallLogFailed();
     }
@@ -165,5 +180,10 @@ final class CallLogNotifier extends Notifier<CallLogState> {
     }
     if (result case final CallLogOwn own) _lastOwn = own;
     state = result;
+    if (checkSession) {
+      if (ref.read(connectedAccountSessionProvider) case final session?) {
+        unawaited(ref.read(accountProvider.notifier).checkSession(session));
+      }
+    }
   }
 }

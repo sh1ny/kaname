@@ -1,43 +1,84 @@
 import 'package:http/http.dart' as http;
 import 'package:kaname_client/kaname_client.dart';
 
-import 'call_log_client.dart' show KanameRpcBearer;
+import 'credential_client.dart';
+import 'session_credential.dart';
+
+/// What one roster read says.
+sealed class RosterRead {
+  const RosterRead();
+}
+
+/// The server answered with a typed page, which can itself be a refusal.
+final class RosterAnswered extends RosterRead {
+  /// Wraps the typed page.
+  const RosterAnswered(this.page);
+
+  /// The page, with its status.
+  final MemberRosterPage page;
+}
+
+/// HTTP 401 or 409: the tab's session is not what the server has. The page
+/// says nothing about the roster (design D8).
+final class RosterSessionCheck extends RosterRead {
+  /// The read needs the viewer checked.
+  const RosterSessionCheck();
+}
+
+/// HTTP 403: the account has no capability for the roster. The session is
+/// untouched (design D8).
+final class RosterRefused extends RosterRead {
+  /// The read was refused for this account.
+  const RosterRefused();
+}
 
 /// Generated account client bound to the verified viewer and server origin.
 final class MemberAccountClient {
-  /// [bearer] must already have been matched to [base]'s verified origin.
-  MemberAccountClient(Uri base, String bearer)
-    : _client = Client(
-        base.toString(),
-        connectionTimeout: const Duration(seconds: 15),
-        httpClientOverride: _OriginClient(base.origin, http.Client()),
-      )..authKeyProvider = KanameRpcBearer(bearer);
+  /// [credential] must already have been matched to [base]'s verified origin.
+  MemberAccountClient(
+    Uri base,
+    SessionCredential credential, {
+    KanameClientFactory factory = const KanameClientFactory(),
+  }) : _client = factory.build(
+         base,
+         credential,
+         httpClient: credential is BearerCredential
+             ? _OriginClient(base.origin, http.Client())
+             : null,
+       );
 
   final Client _client;
 
   /// Reads one bounded page. Ingress busy has the same result as account busy.
-  Future<MemberRosterPage> page(String? after) async {
+  Future<RosterRead> page(String? after) async {
     try {
-      return await _client.memberRoster.page(after);
+      return RosterAnswered(await _client.memberRoster.page(after));
     } on ServerpodClientHttpException catch (error) {
-      return MemberRosterPage(
-        status: switch (error.statusCode) {
-          401 || 403 => MemberRosterStatus.denied,
-          429 => MemberRosterStatus.busy,
-          _ => MemberRosterStatus.unavailable,
-        },
-        characters: [],
-      );
+      return switch (sessionRefusalOf(error.statusCode)) {
+        SessionRefusal.checkSession => const RosterSessionCheck(),
+        SessionRefusal.capability => const RosterRefused(),
+        null => RosterAnswered(
+          MemberRosterPage(
+            status: error.statusCode == 429
+                ? MemberRosterStatus.busy
+                : MemberRosterStatus.unavailable,
+            characters: [],
+          ),
+        ),
+      };
     } on Object {
-      return MemberRosterPage(
-        status: MemberRosterStatus.unavailable,
-        characters: [],
+      return RosterAnswered(
+        MemberRosterPage(
+          status: MemberRosterStatus.unavailable,
+          characters: [],
+        ),
       );
     }
   }
 
-  /// Selects a different main. `null` means HTTP rejected authentication
-  /// without a typed result, so the caller must verify the viewer.
+  /// Selects a different main. `null` means HTTP 401 or 409, so the caller
+  /// must check the viewer. HTTP 403 is a refusal and leaves the session
+  /// alone.
   Future<MemberAccountStatus?> makeMain(String character) =>
       _mutate(() => _client.memberAccount.makeMain(character));
 
@@ -63,9 +104,10 @@ final class MemberAccountClient {
     try {
       return (await send()).status;
     } on ServerpodClientHttpException catch (error) {
-      return switch (error.statusCode) {
-        401 || 403 => null,
-        _ => MemberAccountStatus.unavailable,
+      return switch (sessionRefusalOf(error.statusCode)) {
+        SessionRefusal.checkSession => null,
+        SessionRefusal.capability => MemberAccountStatus.refused,
+        null => MemberAccountStatus.unavailable,
       };
     } on Object {
       return MemberAccountStatus.unavailable;

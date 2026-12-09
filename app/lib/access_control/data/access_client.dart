@@ -1,17 +1,21 @@
 import 'package:http/http.dart' as http;
 import 'package:kaname_client/kaname_client.dart';
 
-import '../../esi_sso/data/call_log_client.dart' show KanameRpcBearer;
+import '../../esi_sso/data/credential_client.dart';
+import '../../esi_sso/data/session_credential.dart';
 
-/// The connected access API, bound to the exact viewer's server and bearer.
+/// The connected access API, bound to the exact viewer's server and credential.
 final class AccessClient {
   /// Opens a generated client; the caller checks the server origin first.
-  AccessClient(Uri server, String bearer)
-    : _client = Client(
-        server.toString(),
-        connectionTimeout: const Duration(seconds: 15),
-        httpClientOverride: http.Client(),
-      )..authKeyProvider = KanameRpcBearer(bearer);
+  AccessClient(
+    Uri server,
+    SessionCredential credential, {
+    KanameClientFactory factory = const KanameClientFactory(),
+  }) : _client = factory.build(
+         server,
+         credential,
+         httpClient: credential is BearerCredential ? http.Client() : null,
+       );
 
   final Client _client;
 

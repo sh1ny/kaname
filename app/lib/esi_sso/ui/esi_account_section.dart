@@ -90,7 +90,9 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
     final notice = switch (action) {
       AccountIdle(:final notice) => notice,
       AccountBrowser(:final notice) => notice,
-      AccountWorking() || AccountUnlinkRecovery() => AccountNotice.none,
+      AccountWorking() ||
+      AccountUnlinkRecovery() ||
+      AccountSignOutUnconfirmed() => AccountNotice.none,
     };
     ref.listen(accountProvider, (before, after) {
       if (after is AccountIdle) _code.clear();

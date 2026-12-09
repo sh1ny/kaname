@@ -59,12 +59,12 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | member-accounts → An ambiguous unlink requires session recovery | An old page arrives during ambiguous unlink recovery | `A/esi_sso/member_accounts_settings_test.dart` | ambiguous unlink fences roster replies until fresh sign-in | green |
 | member-accounts → An ambiguous unlink requires session recovery | Revocation orders with an unsettled unlink | `S/integration/esi/connected_sso_test.dart` | exact revocation orders with unlink in either lock order | green |
 | member-accounts → An ambiguous unlink requires session recovery | Revocation commits but its acknowledgment is lost | `A/esi_sso/member_accounts_settings_test.dart` | lost revocation acknowledgment requires same-session retry then fresh sign-in | green |
-| member-accounts → An ambiguous unlink requires session recovery | Another tab replaces the cookie during web recovery | `A/esi_sso/unlink_recovery_web_test.dart` | another tab replaces the cookie during web recovery | red |
+| member-accounts → An ambiguous unlink requires session recovery | Another tab replaces the cookie during web recovery | `A/esi_sso/unlink_recovery_web_test.dart` | another tab replaces the cookie during web recovery | green |
 | member-accounts → An ambiguous unlink requires session recovery | Web recovery with no cookie | `S/integration/esi/sso_session_end_test.dart` | web recovery with no cookie | green |
-| member-accounts → An ambiguous unlink requires session recovery | Web recovery while the cookie names the old session | `A/esi_sso/unlink_recovery_web_test.dart` | web recovery while the cookie names the old session | red |
-| member-accounts → An ambiguous unlink requires session recovery | No session survives web recovery | `A/esi_sso/unlink_recovery_web_test.dart` | no session survives web recovery | red |
-| member-accounts → An ambiguous unlink requires session recovery | The tab reloads while the unlink is still pending | `A/esi_sso/unlink_recovery_web_test.dart` | the tab reloads while the unlink is still pending | red |
-| member-accounts → An ambiguous unlink requires session recovery | Web recovery reply is lost | `A/esi_sso/unlink_recovery_web_test.dart` | web recovery reply is lost | red |
+| member-accounts → An ambiguous unlink requires session recovery | Web recovery while the cookie names the old session | `A/esi_sso/unlink_recovery_web_test.dart` | web recovery while the cookie names the old session | green |
+| member-accounts → An ambiguous unlink requires session recovery | No session survives web recovery | `A/esi_sso/unlink_recovery_web_test.dart` | no session survives web recovery | green |
+| member-accounts → An ambiguous unlink requires session recovery | The tab reloads while the unlink is still pending | `A/esi_sso/unlink_recovery_web_test.dart` | the tab reloads while the unlink is still pending | green |
+| member-accounts → An ambiguous unlink requires session recovery | Web recovery reply is lost | `A/esi_sso/unlink_recovery_web_test.dart` | web recovery reply is lost | green |
 | member-accounts → Linking requires fresh CCP proof and a live source session | A signed-in member links an unlinked alt | `S/integration/esi/sso_web_callback_writes_test.dart` | a signed-in member links an unlinked alt | green |
 | member-accounts → Linking requires fresh CCP proof and a live source session | A canceled, stale or mismatched attempt makes no link | `S/integration/esi/connected_sso_test.dart` | canceled stale revoked or mismatched link makes no change | green |
 | member-accounts → Linking requires fresh CCP proof and a live source session | A link proof expires while the membership transaction waits for the release lock | `S/integration/esi/connected_sso_test.dart` | a verified link expires while held at its membership lock | green |
@@ -100,10 +100,10 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | web-session → Cookie-authenticated calls are refused from other sites | The app's own call | `S/integration/esi/sso_cookie_csrf_test.dart` | the app's own call | green |
 | web-session → Cookie-authenticated calls are refused from other sites | A cross-site form | `S/integration/esi/sso_cookie_csrf_test.dart` | a cross-site form | green |
 | web-session → Cookie-authenticated calls are refused from other sites | Mixed or repeated credentials | `S/integration/esi/sso_cookie_csrf_test.dart` | mixed or repeated credentials | green |
-| web-session → A tab acts only as the session it shows | Another tab signs in as someone else | `A/esi_sso/session_credential_test.dart` | another tab signs in as someone else | red |
+| web-session → A tab acts only as the session it shows | Another tab signs in as someone else | `A/esi_sso/session_credential_test.dart` | another tab signs in as someone else | green |
 | web-session → A tab acts only as the session it shows | Another tab signs in as the same character | `S/integration/esi/sso_cookie_dispatch_test.dart` | another tab signs in as the same character | green |
-| web-session → A tab acts only as the session it shows | Signing out after another tab signed in | `A/esi_sso/session_credential_test.dart` | signing out after another tab signed in | red |
-| web-session → A tab acts only as the session it shows | A capability refusal | `A/esi_sso/session_credential_test.dart` | a capability refusal | red |
+| web-session → A tab acts only as the session it shows | Signing out after another tab signed in | `A/esi_sso/session_credential_test.dart` | signing out after another tab signed in | green |
+| web-session → A tab acts only as the session it shows | A capability refusal | `A/esi_sso/session_credential_test.dart` | a capability refusal | green |
 | web-session → The starting tab notices a finished attempt | The pilot closes the EVE tab | `A/esi_sso/session_gate_test.dart` | the pilot closes the EVE tab | red |
 | web-session → The starting tab notices a finished attempt | The message is lost | `A/esi_sso/session_gate_test.dart` | the message is lost | red |
 | web-session → The starting tab notices a finished attempt | The message arrives during a check | `A/esi_sso/session_gate_test.dart` | the message arrives during a check | red |
@@ -125,11 +125,11 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | web-session → The server holds the return address | An address with markup | `S/unit/esi/closing_page_test.dart` | an address with markup | green |
 | web-session → The server holds the return address | A return parameter on the callback | `S/integration/esi/sso_web_callback_test.dart` | a return parameter on the callback | green |
 | web-session → Sign-out clears the session cookie | The pilot signs out | `S/integration/esi/sso_session_end_test.dart` | the pilot signs out | green |
-| web-session → Sign-out clears the session cookie | The server cannot be reached | `A/esi_sso/session_credential_test.dart` | the server cannot be reached | red |
-| web-session → Sign-out clears the session cookie | A retry is confirmed | `A/esi_sso/session_credential_test.dart` | a retry is confirmed | red |
-| web-session → Sign-out clears the session cookie | The first sign-out ended the session but its reply was lost | `A/esi_sso/session_credential_test.dart` | the first sign-out ended the session but its reply was lost | red |
-| web-session → Sign-out clears the session cookie | Another tab signed in before the retry | `A/esi_sso/session_credential_test.dart` | another tab signed in before the retry | red |
-| web-session → Sign-out clears the session cookie | A late sign-out reply in another tab's sign-in | `A/esi_sso/session_credential_test.dart` | a late sign-out reply in another tab's sign-in | red |
+| web-session → Sign-out clears the session cookie | The server cannot be reached | `A/esi_sso/session_credential_test.dart` | the server cannot be reached | green |
+| web-session → Sign-out clears the session cookie | A retry is confirmed | `A/esi_sso/session_credential_test.dart` | a retry is confirmed | green |
+| web-session → Sign-out clears the session cookie | The first sign-out ended the session but its reply was lost | `A/esi_sso/session_credential_test.dart` | the first sign-out ended the session but its reply was lost | green |
+| web-session → Sign-out clears the session cookie | Another tab signed in before the retry | `A/esi_sso/session_credential_test.dart` | another tab signed in before the retry | green |
+| web-session → Sign-out clears the session cookie | A late sign-out reply in another tab's sign-in | `A/esi_sso/session_credential_test.dart` | a late sign-out reply in another tab's sign-in | green |
 | web-session → Each sign-in outcome has its own words | Cancelled on EVE's page | `S/integration/esi/sso_web_callback_test.dart` | cancelled on EVE's page | green |
 | web-session → Each sign-in outcome has its own words | Failed after EVE approved | `S/integration/esi/sso_web_callback_test.dart` | failed after EVE approved | green |
 | web-session → Each sign-in outcome has its own words | EVE is down | `S/integration/esi/sso_web_callback_test.dart` | eVE is down | green |
@@ -198,9 +198,9 @@ Each implementer packet carries the AGENTS.md "Dart and Flutter code" section an
 
 ## 10. App: credential, sign-out and web recovery
 
-- [ ] 10.1 Write failing tests in `A/esi_sso/session_credential_test.dart` and `A/esi_sso/unlink_recovery_web_test.dart` for every row mapped to them: web clients set `cookieAuth`, send no auth header and send `x-kaname-session`; for each caller a protected read and a mutation map 409 and 401 to a session check and 403 to a refusal and drop late replies; sign-out and recovery retries on the injected clock; the recovery marker written before the unlink is sent; verify they fail.
-- [ ] 10.2 Add the sealed `SessionCredential` and one client factory; move every caller listed in the design to it and remove `bearerFor`; stop mapping 401 to roster denial (D8); verify the credential rows pass and flip them green.
-- [ ] 10.3 Implement the sign-out-unconfirmed state, end-by-reference sign-out and web unlink recovery with its `sessionStorage` marker, precedence over the session check and retries (D9); verify the sign-out and recovery rows pass, the green member-accounts rows still pass, and flip the rows green.
+- [x] 10.1 Write failing tests in `A/esi_sso/session_credential_test.dart` and `A/esi_sso/unlink_recovery_web_test.dart` for every row mapped to them: web clients set `cookieAuth`, send no auth header and send `x-kaname-session`; for each caller a protected read and a mutation map 409 and 401 to a session check and 403 to a refusal and drop late replies; sign-out and recovery retries on the injected clock; the recovery marker written before the unlink is sent; verify they fail.
+- [x] 10.2 Add the sealed `SessionCredential` and one client factory; move every caller listed in the design to it and remove `bearerFor`; stop mapping 401 to roster denial (D8); verify the credential rows pass and flip them green.
+- [x] 10.3 Implement the sign-out-unconfirmed state, end-by-reference sign-out and web unlink recovery with its `sessionStorage` marker, precedence over the session check and retries (D9); verify the sign-out and recovery rows pass, the green member-accounts rows still pass, and flip the rows green.
 
 ## 11. App: gate, sign-in page and outcomes
 

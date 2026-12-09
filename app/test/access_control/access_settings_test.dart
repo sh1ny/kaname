@@ -13,6 +13,7 @@ import 'package:kaname_app/access_control/logic/connected_access.dart';
 import 'package:kaname_app/access_control/ui/access_management_page.dart';
 import 'package:kaname_app/app.dart';
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
+import 'package:kaname_app/esi_sso/data/session_credential.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/ui/esi_account_section.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
@@ -185,8 +186,8 @@ void main() {
             allowed,
           );
           expect(
-            container.read(staticDataAdminAuthorityProvider)?.bearer,
-            allowed ? _token : null,
+            container.read(staticDataAdminAuthorityProvider)?.credential,
+            allowed ? const BearerCredential(_token) : null,
           );
           expect(
             container.read(connectedAccountSessionProvider),

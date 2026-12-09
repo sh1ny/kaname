@@ -7,51 +7,67 @@ import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:kaname_client/kaname_client.dart';
 
-import '../../esi_sso/data/call_log_client.dart' show KanameRpcBearer;
+import '../../esi_sso/data/credential_client.dart';
+import '../../esi_sso/data/session_credential.dart';
 import '../../server/data/secure_for_admin.dart';
 import 'rpc_call.dart';
 
 /// Sends admin commands and reads public operation progress.
 abstract interface class StaticDataAdminClient {
   /// Starts or resends the update identified by [operationId].
-  RpcCall<AdminAnswer> updateNow(String bearer, String operationId);
+  RpcCall<AdminAnswer> updateNow(
+    SessionCredential credential,
+    String operationId,
+  );
 
   /// Starts or resends a rollback against [expectedRevision].
   RpcCall<AdminAnswer> rollBack(
-    String bearer,
+    SessionCredential credential,
     String operationId,
     int expectedRevision,
   );
 
   /// Writes or retries a setting using the same [writeId] and revision.
   RpcCall<AdminAnswer> setAutoUpdate(
-    String bearer,
+    SessionCredential credential,
     bool value,
     SettingRevision expectedRevision,
     String writeId,
   );
 
-  /// Reads public progress for [operationId] without a session bearer.
+  /// Reads public progress for [operationId] without a session credential.
   RpcCall<AdminOperationAnswer> operation(String operationId);
 }
 
 /// A generated-client implementation with bounded answer and transport waits.
 final class ClientStaticDataAdmin implements StaticDataAdminClient {
   /// Creates an adapter for [base], optionally using [httpClientOverride].
-  ClientStaticDataAdmin(Uri base, {http.Client? httpClientOverride})
-    : _secure = isSecureForAdmin(base),
-      _client = Client(
-        base.toString(),
-        connectionTimeout: const Duration(seconds: 45),
-        httpClientOverride: httpClientOverride,
-      );
+  ///
+  /// [factory] builds the public client and one client per admin send.
+  ClientStaticDataAdmin(
+    Uri base, {
+    http.Client? httpClientOverride,
+    KanameClientFactory factory = const KanameClientFactory(),
+  }) : _base = base,
+       _override = httpClientOverride,
+       _factory = factory,
+       _secure = isSecureForAdmin(base),
+       _client = factory.build(
+         base,
+         null,
+         connectionTimeout: const Duration(seconds: 45),
+         httpClient: httpClientOverride,
+       );
 
+  final Uri _base;
+  final http.Client? _override;
+  final KanameClientFactory _factory;
   final bool _secure;
   final Client _client;
 
   RpcCall<AdminAnswer> _admin(
-    String bearer,
-    Future<AdminAnswer> Function() send, {
+    SessionCredential credential,
+    Future<AdminAnswer> Function(Client client) send, {
     Duration? answerTimeout,
   }) {
     if (!_secure) {
@@ -60,46 +76,50 @@ final class ClientStaticDataAdmin implements StaticDataAdminClient {
       );
       return (answer: unanswered, settled: unanswered);
     }
-    return startRpc(() {
-      // Serverpod captures the immutable provider before its first await.
-      // Public reads never inherit it, and settled sends cannot reuse it.
-      _client.authKeyProvider = KanameRpcBearer(bearer);
-      try {
-        return send();
-      } finally {
-        _client.authKeyProvider = null;
-      }
-    }, answerTimeout: answerTimeout);
+    // Each send has its own client, so public reads never inherit the
+    // credential and a settled send cannot reuse it.
+    final client = _factory.build(
+      _base,
+      credential,
+      connectionTimeout: const Duration(seconds: 45),
+      httpClient: _override,
+    );
+    final call = startRpc(() => send(client), answerTimeout: answerTimeout);
+    unawaited(call.settled.whenComplete(client.close));
+    return call;
   }
 
   @override
-  RpcCall<AdminAnswer> updateNow(String bearer, String operationId) => _admin(
-    bearer,
-    () => _client.staticDataAdmin.updateNow(operationId),
+  RpcCall<AdminAnswer> updateNow(
+    SessionCredential credential,
+    String operationId,
+  ) => _admin(
+    credential,
+    (client) => client.staticDataAdmin.updateNow(operationId),
     answerTimeout: const Duration(seconds: 15),
   );
 
   @override
   RpcCall<AdminAnswer> rollBack(
-    String bearer,
+    SessionCredential credential,
     String operationId,
     int expectedRevision,
   ) => _admin(
-    bearer,
-    () => _client.staticDataAdmin.rollBack(operationId, expectedRevision),
+    credential,
+    (client) => client.staticDataAdmin.rollBack(operationId, expectedRevision),
     answerTimeout: const Duration(seconds: 40),
   );
 
   @override
   RpcCall<AdminAnswer> setAutoUpdate(
-    String bearer,
+    SessionCredential credential,
     bool value,
     SettingRevision expectedRevision,
     String writeId,
   ) => _admin(
-    bearer,
-    () =>
-        _client.staticDataAdmin.setAutoUpdate(value, expectedRevision, writeId),
+    credential,
+    (client) =>
+        client.staticDataAdmin.setAutoUpdate(value, expectedRevision, writeId),
   );
 
   @override
