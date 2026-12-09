@@ -33,6 +33,20 @@ final class CapabilityUnavailable<T> extends CapabilityResult<T> {
   const CapabilityUnavailable._() : super._();
 }
 
+/// How a signed-in account is shown to its own pilot (design D7).
+///
+/// Presentation only: every call is still authorized on its own.
+enum AccountStanding {
+  /// Member state member, or a capability despite no member state.
+  member,
+
+  /// Member state guest.
+  guest,
+
+  /// Member state none and no capability.
+  noAccess,
+}
+
 /// A one-operation permit issued only in [CapabilityGate.authorize].
 final class CapabilityAdmission {
   const CapabilityAdmission._(this.accountId, this._capability, this._groupId);
@@ -59,7 +73,8 @@ final class CapabilityGate {
     required this.catalogue,
     required StateCapabilityPolicy policy,
     required MemberStateReader states,
-  }) : _checks = {
+  }) : _states = states,
+       _checks = {
          for (final capability in catalogue.declarations)
            capability: _GrantQuery([capability], policy, states),
        },
@@ -71,6 +86,10 @@ final class CapabilityGate {
   final CapabilityCatalogue catalogue;
   final Map<Capability, _GrantQuery> _checks;
   final _GrantQuery _summary;
+  final MemberStateReader _states;
+
+  /// Reads an account's standing for the exact session that asks.
+  late final SessionStanding standing = SessionStanding._(this);
 
   /// Binds the gate before this Serverpod instance accepts requests.
   void bind(Serverpod pod) => _installed[pod] = this;
@@ -165,6 +184,103 @@ final class CapabilityGate {
       return ids == null
           ? const CapabilityDenied._()
           : CapabilityAllowed._((account: account, ids: ids));
+    } on Exception {
+      return const CapabilityUnavailable._();
+    }
+  }
+}
+
+/// The standing of the account behind one exact session.
+///
+/// It reads this viewer's capability summary, then the account's member
+/// state, each as that session. The two reads can straddle a policy change;
+/// the result then lags by one check, which is acceptable for a page choice.
+final class SessionStanding {
+  const SessionStanding._(this._gate);
+
+  final CapabilityGate _gate;
+
+  /// Reads the standing of [key] through the gate bound to this server.
+  ///
+  /// A server with no gate bound cannot say, so the answer is unavailable.
+  static Future<CapabilityResult<AccountStanding>> of(
+    Session session,
+    SessionKey key,
+  ) async {
+    final gate = CapabilityGate.forPod(session.serverpod);
+    if (gate == null) return const CapabilityUnavailable._();
+    return gate.standing.read(session, key);
+  }
+
+  /// Reads the standing of the session named by [key].
+  ///
+  /// A session that is gone, or ends between the reads, is denied. Either
+  /// read failing is unavailable, never a guess.
+  Future<CapabilityResult<AccountStanding>> read(
+    Session session,
+    SessionKey key,
+  ) async {
+    final authority = SsoSessions.forPod(session.serverpod);
+    if (authority == null) return const CapabilityUnavailable._();
+    final SsoViewer? viewer;
+    try {
+      viewer = await authority.viewerForKey(session, key);
+    } on Exception {
+      return const CapabilityUnavailable._();
+    }
+    if (viewer == null) return const CapabilityDenied._();
+    final summary = await _gate.summary(
+      session,
+      AuthenticationInfo(
+        viewer.accountId.toString(),
+        {},
+        authId: viewer.sessionId.toString(),
+      ),
+    );
+    return switch (summary) {
+      CapabilityAllowed(:final value) => await _rank(
+        session,
+        authority,
+        viewer,
+        value.ids.isNotEmpty,
+      ),
+      CapabilityDenied() => const CapabilityDenied._(),
+      CapabilityUnavailable() => const CapabilityUnavailable._(),
+    };
+  }
+
+  Future<CapabilityResult<AccountStanding>> _rank(
+    Session session,
+    SsoSessions authority,
+    SsoViewer viewer,
+    bool hasCapability,
+  ) async {
+    final rank = _gate._states.boundRankFor('live.account');
+    try {
+      // Without member-state rules every account is none.
+      final value = rank == null
+          ? 0
+          : await session.db.transaction((tx) async {
+              await CapabilityGate.bound(session, tx);
+              return authority.readExactProjection<int>(
+                session,
+                sessionId: viewer.sessionId,
+                accountId: viewer.accountId,
+                projection: rank.sql,
+                parameters: rank.parameters,
+                transaction: tx,
+                decode: (value) => value as int,
+              );
+            });
+      return switch (value) {
+        null => const CapabilityDenied._(),
+        2 => const CapabilityAllowed._(AccountStanding.member),
+        1 => const CapabilityAllowed._(AccountStanding.guest),
+        0 => CapabilityAllowed._(
+          hasCapability ? AccountStanding.member : AccountStanding.noAccess,
+        ),
+        _ => const CapabilityUnavailable._(),
+      };
     } on Exception {
       return const CapabilityUnavailable._();
     }

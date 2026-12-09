@@ -182,8 +182,8 @@ Each implementer packet carries the AGENTS.md "Dart and Flutter code" section an
 
 ## 7. Server: standing
 
-- [ ] 7.1 Write failing tests in `S/integration/esi/sso_viewer_standing_test.dart` (member, guest, noAccess; summary denied gives 401; either read unavailable gives 503; plain `signedIn` on the callback when standing is unavailable); verify they fail.
-- [ ] 7.2 Add `SessionStanding` in `server/kaname_server/lib/src/access_control/capability_gate.dart` and `standing` in the viewer reply (D7); verify 7.1 passes and `tools/kaname_tools/test/esi_call_log_boundary_test.dart` passes with its owner list unchanged.
+- [x] 7.1 Write failing tests in `S/integration/esi/sso_viewer_standing_test.dart` (member, guest, noAccess; summary denied gives 401; either read unavailable gives 503; plain `signedIn` on the callback when standing is unavailable); verify they fail.
+- [x] 7.2 Add `SessionStanding` in `server/kaname_server/lib/src/access_control/capability_gate.dart` and `standing` in the viewer reply (D7); verify 7.1 passes and `tools/kaname_tools/test/esi_call_log_boundary_test.dart` passes with its owner list unchanged.
 
 ## 8. Deployment and stack checks
 

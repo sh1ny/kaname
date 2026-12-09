@@ -18,6 +18,7 @@ import 'package:test/test.dart';
 import '../support/in_process_pod.dart';
 import '../support/observe_postgres_lock.dart';
 import '../support/observed_database_session.dart';
+import '../support/test_access.dart';
 
 const _origin = 'https://kaname.test';
 const _cookieName = '__Host-kaname-session';
@@ -86,6 +87,7 @@ void main() {
     );
     started = pod = await InProcessPod.start(middleware: [route.middleware]);
     sessions.bind(pod.pod);
+    bindTestAccess(pod.pod);
     addTearDown(pod.stop);
   });
 

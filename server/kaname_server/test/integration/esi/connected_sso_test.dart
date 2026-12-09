@@ -864,10 +864,9 @@ void main() {
       resume.complete();
       snapshot = await pending;
     }
-    expect(snapshot.statusCode, 200);
-    final viewer = jsonDecode(snapshot.body) as Map<String, Object?>;
-    expect(viewer['memberId'], signed['memberId']);
-    expect(viewer['holder'], 'serverHeld');
+    // The session ended after the viewer's snapshot, so the standing read that
+    // follows it denies the session (design D7): the ordinary 401.
+    expect(snapshot.statusCode, 401);
     expect((await post('viewer', {}, bearer: bearer)).statusCode, 401);
   }, timeout: const Timeout(Duration(minutes: 3)));
 
@@ -1018,7 +1017,8 @@ void main() {
     expect(webPage.body, isNot(contains(session)));
     expect(webPage.request!.url.toString(), isNot(contains(session)));
     final webOutcome = jsonDecode((await complete(web)).body) as Map;
-    expect(webOutcome['outcome'], 'signedIn');
+    // No member-state rule covers this account, so the sign-in names no access.
+    expect(webOutcome['outcome'], 'noAccess');
     expect(jsonEncode(webOutcome), isNot(contains(session)));
     expect((await post('viewer', {}, bearer: session)).statusCode, 200);
 

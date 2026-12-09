@@ -4,6 +4,7 @@ import 'dart:io' show InternetAddress;
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:serverpod/serverpod.dart';
 
+import '../access_control/capability_gate.dart';
 import '../network/client_identity.dart';
 import '../network/trusted_proxies.dart';
 import 'closing_page.dart';
@@ -535,10 +536,19 @@ final class SsoRoute {
       if (bearer is! String || maxAge <= 0) {
         return _settle(attempt, const SsoHeldOutcome(SsoOutcomeKind.failed));
       }
+      // Standing only picks the words; unavailable is a plain sign-in.
+      final kind = switch (await _standing(SessionKey.of(bearer))) {
+        CapabilityAllowed(value: AccountStanding.guest) => SsoOutcomeKind.guest,
+        CapabilityAllowed(value: AccountStanding.noAccess) =>
+          SsoOutcomeKind.noAccess,
+        CapabilityAllowed(value: AccountStanding.member) ||
+        CapabilityDenied() ||
+        CapabilityUnavailable() => SsoOutcomeKind.signedIn,
+      };
       return _settle(
         attempt,
         SsoHeldOutcome(
-          SsoOutcomeKind.signedIn,
+          kind,
           characterName: identity.name,
           sessionRef: ssoSessionRef(ssoDigest(bearer)),
         ),
@@ -676,11 +686,18 @@ final class SsoRoute {
     bool hold = true,
   }) {
     if (hold) held.store(attempt.id, attempt.proofDigest, outcome);
-    final signedIn = outcome.kind == SsoOutcomeKind.signedIn;
+    final signedIn = switch (outcome.kind) {
+      SsoOutcomeKind.signedIn ||
+      SsoOutcomeKind.guest ||
+      SsoOutcomeKind.noAccess => true,
+      _ => false,
+    };
     return _closing(
       status ??
           switch (outcome.kind) {
             SsoOutcomeKind.signedIn ||
+            SsoOutcomeKind.guest ||
+            SsoOutcomeKind.noAccess ||
             SsoOutcomeKind.granted ||
             SsoOutcomeKind.linked => 200,
             SsoOutcomeKind.cancelled || SsoOutcomeKind.ended => 400,
@@ -923,7 +940,17 @@ final class SsoRoute {
       ),
     );
     if (viewer == null) return _failure(401);
+    final standing = await _standing(SessionKey.of(bearer));
+    final shown = switch (standing) {
+      CapabilityAllowed(:final value) => value,
+      CapabilityDenied() => null,
+      CapabilityUnavailable() => null,
+    };
+    if (shown == null) {
+      return _failure(standing is CapabilityDenied ? 401 : 503);
+    }
     return _json(200, {
+      'standing': shown.name,
       'memberId': viewer.accountId.toString(),
       'characterId': viewer.identity.characterId.toString(),
       'characterName': viewer.identity.characterName,
@@ -932,6 +959,11 @@ final class SsoRoute {
       'holder': ?holder,
     });
   }
+
+  /// The standing of the session named by [key] (design D7), read after the
+  /// viewer's own transaction. Without a bound gate it is unavailable.
+  Future<CapabilityResult<AccountStanding>> _standing(SessionKey key) =>
+      _withSession((s) => SessionStanding.of(s, key));
 
   Future<Response> _signOut(Request request) async {
     final bearer = _credential(request);

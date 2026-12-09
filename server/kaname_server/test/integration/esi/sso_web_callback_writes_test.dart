@@ -17,6 +17,7 @@ import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
 import '../support/in_process_pod.dart';
+import '../support/test_access.dart';
 
 const _serverId = 'fake-server';
 const _serverSecret = 'fake-confidential-sentinel';
@@ -146,6 +147,7 @@ void main() {
       ],
     );
     sessions.bind(pod.pod);
+    bindTestAccess(pod.pod);
     addTearDown(pod.stop);
     final vault = createServerEsiVault(
       pod.pod,
