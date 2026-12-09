@@ -11,8 +11,13 @@ import 'member_accounts.dart';
 import 'server_sso_grants.dart';
 import 'sso_cookie_request.dart';
 import 'sso_handoff.dart';
+import 'sso_held_outcomes.dart';
+import 'sso_return_address.dart';
 import 'sso_sessions.dart';
 import 'sso_skills.dart';
+
+/// What a web attempt asks for.
+enum _AttemptKind { signIn, permission, link }
 
 /// A runtime-local attempt bound to the app and, on web, to its browser.
 final class _Attempt {
@@ -25,6 +30,10 @@ final class _Attempt {
     required this.browserDigest,
     required this.expires,
     required this.scoped,
+    required this.kind,
+    required this.returnTo,
+    required this.notice,
+    this.sourceSessionDigest,
     this.link,
   });
   final ClientKey client;
@@ -36,6 +45,16 @@ final class _Attempt {
   final DateTime expires;
   final SsoRequestedGrant? scoped;
   final MemberActor? link;
+  final _AttemptKind kind;
+
+  /// The normalised return address; the only one ever used (C4).
+  final String returnTo;
+
+  /// The random value that tells the starting tab its own attempt.
+  final String notice;
+
+  /// The digest of the session a permission or link attempt acts as.
+  final String? sourceSessionDigest;
   bool claimed = false;
   bool completing = false;
   String? completionDigest;
@@ -75,6 +94,10 @@ abstract interface class SsoGrantAuthority {
 }
 
 /// Handles confidential SSO without sending the upstream grant to the app.
+///
+/// The return address is only the server-normalised value stored with the
+/// attempt: `begin` normalises `returnTo` with [SsoReturnAddress.normalise],
+/// and no callback parameter, page data or later request replaces it.
 final class SsoRoute {
   /// Binds the handler to its configured install origin and trusted proxy set.
   /// [memberAccounts] lets integration tests hold a real link transaction at
@@ -94,7 +117,12 @@ final class SsoRoute {
     MemberAccounts? memberAccounts,
   }) : _sessions = sessions,
        _memberAccounts =
-           memberAccounts ?? MemberAccounts(sessions, EsiCallLogStore());
+           memberAccounts ?? MemberAccounts(sessions, EsiCallLogStore()) {
+    held = SsoHeldOutcomes(_now);
+  }
+
+  /// Settled web outcomes, stored before the callback reply is sent.
+  late final SsoHeldOutcomes held;
 
   final CcpConfidential _registration;
   final bool _allowLocalHttp;
@@ -225,6 +253,17 @@ final class SsoRoute {
       final linking = fields['link'] == true;
       if (scoped && linking) return _failure(400);
       final browser = native ? null : newOAuthProof();
+      final kind = linking
+          ? _AttemptKind.link
+          : scoped
+          ? _AttemptKind.permission
+          : _AttemptKind.signIn;
+      final returnTo = SsoReturnAddress.normalise(fields['returnTo']);
+      final notice = newOAuthProof();
+      final source = _bearer(request);
+      final sourceDigest = (scoped || linking) && source != null
+          ? ssoDigest(source)
+          : null;
       // Reserve before any I/O, including resolving a scoped viewer.
       final attempt = _Attempt(
         client: key,
@@ -235,6 +274,10 @@ final class SsoRoute {
         browserDigest: browser == null ? null : ssoDigest(browser),
         expires: now.add(_lifetime),
         scoped: null,
+        kind: kind,
+        returnTo: returnTo,
+        notice: notice,
+        sourceSessionDigest: sourceDigest,
       );
       _register(attempt);
       var active = attempt;
@@ -273,6 +316,10 @@ final class SsoRoute {
             expires: attempt.expires,
             scoped: grant,
             link: link,
+            kind: kind,
+            returnTo: returnTo,
+            notice: notice,
+            sourceSessionDigest: sourceDigest,
           );
           _attempts[active.id] = active;
           _states[active.state] = active;
@@ -286,7 +333,11 @@ final class SsoRoute {
         ready = true;
         return _json(
           200,
-          {'attemptId': active.id, 'authorizationUrl': url.toString()},
+          {
+            'attemptId': active.id,
+            'authorizationUrl': url.toString(),
+            if (!native) 'notice': active.notice,
+          },
           cookie: browser == null
               ? null
               : '$_cookie=$browser; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=300',
@@ -363,6 +414,16 @@ final class SsoRoute {
     if (input case {'attemptId': final String id, 'proof': final String proof}
         when _proof.hasMatch(id) && _proof.hasMatch(proof)) {
       final attempt = _attempts[id];
+      if (attempt == null) {
+        // A settled web attempt is answered from the held outcome.
+        final settled = held.read(
+          id,
+          (digest) => ssoDigestMatches(ssoDigest(proof), digest),
+        );
+        if (settled != null) {
+          return _json(200, SsoCompletionSettled(settled).toJson());
+        }
+      }
       if (attempt == null ||
           attempt.completing ||
           !_isLive(attempt) ||

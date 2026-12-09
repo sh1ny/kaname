@@ -120,8 +120,8 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | web-session → The EVE tab goes to the return address when no tab answers | Another sign-in replaced the cookie first | `A/esi_sso/landing_test.dart` | another sign-in replaced the cookie first | red |
 | web-session → The EVE tab goes to the return address when no tab answers | The starting tab answers | `S/web/closing_page.test.mjs` | the starting tab answers | red |
 | web-session → The EVE tab goes to the return address when no tab answers | Another tab answers | `S/web/closing_page.test.mjs` | another tab answers | red |
-| web-session → The server holds the return address | A deep link's address | `S/unit/esi/return_address_test.dart` | a deep link's address | red |
-| web-session → The server holds the return address | An address that leaves the origin | `S/unit/esi/return_address_test.dart` | an address that leaves the origin | red |
+| web-session → The server holds the return address | A deep link's address | `S/unit/esi/return_address_test.dart` | a deep link's address | green |
+| web-session → The server holds the return address | An address that leaves the origin | `S/unit/esi/return_address_test.dart` | an address that leaves the origin | green |
 | web-session → The server holds the return address | An address with markup | `S/unit/esi/closing_page_test.dart` | an address with markup | red |
 | web-session → The server holds the return address | A return parameter on the callback | `S/integration/esi/sso_web_callback_test.dart` | a return parameter on the callback | red |
 | web-session → Sign-out clears the session cookie | The pilot signs out | `S/integration/esi/sso_session_end_test.dart` | the pilot signs out | green |
@@ -159,8 +159,8 @@ Each implementer packet carries the AGENTS.md "Dart and Flutter code" section an
 
 ## 3. Server: return address, attempt record and held outcomes
 
-- [ ] 3.1 Write failing tests in `S/unit/esi/return_address_test.dart` for the normalisation table (JSON-encoded length at 1,024 bytes and one over, multi-byte characters, escapes, query and fragment, a maximal `begin` body within 2,048 bytes); verify they fail for the missing normaliser.
-- [ ] 3.2 Implement the return-address normaliser; keep kind, return address, notice, browser digest and source session digest on the in-memory attempt; hold settled outcomes five minutes, capped at 128, stored before the callback reply is sent, and answer `complete` with `pending`, the outcome or `unknown` (D4); write C4 into the `SsoRoute` doc comment; verify 3.1 passes and flip its rows green.
+- [x] 3.1 Write failing tests in `S/unit/esi/return_address_test.dart` for the normalisation table (JSON-encoded length at 1,024 bytes and one over, multi-byte characters, escapes, query and fragment, a maximal `begin` body within 2,048 bytes); verify they fail for the missing normaliser.
+- [x] 3.2 Implement the return-address normaliser; keep kind, return address, notice, browser digest and source session digest on the in-memory attempt; hold settled outcomes five minutes, capped at 128, stored before the callback reply is sent, and answer `complete` with `pending`, the outcome or `unknown` (D4); write C4 into the `SsoRoute` doc comment; verify 3.1 passes and flip its rows green.
 
 ## 4. Server: cookie session, cross-site checks and stale cookies
 
