@@ -405,7 +405,7 @@ The callback page and the starting tab SHALL show each web attempt outcome in fi
 
 #### Scenario: A permission or link whose result is lost
 
-- **WHEN** the starting tab of a permission or add-character attempt hears that the server no longer knows it
+- **WHEN** the starting tab of a permission or add-character attempt hears that the server no longer knows it, its viewer check still reports the session that started the attempt, and no other change moved the epoch
 - **THEN** it says "Kaname couldn't confirm the change. Your account has been reloaded." and reloads the account, roster and permission views without repeating the change
 
 ### Requirement: An account without access sees why
