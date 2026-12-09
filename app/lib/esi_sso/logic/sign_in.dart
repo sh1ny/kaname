@@ -208,12 +208,18 @@ final class SignInNotifier extends Notifier<SignInState> {
         web.pageOrigin != target.uri.origin) {
       return const SignInState();
     }
+    final channel = ref.watch(signInChannelProvider);
     final subscriptions = [
       web.wakeups.focus.listen((_) => unawaited(check())),
-      ?ref
-          .watch(signInChannelProvider)
-          ?.messages
-          .listen((_) => unawaited(check())),
+      ?channel?.messages.listen((message) {
+        // Only the tab that holds this attempt answers; the page stays where
+        // it is. A message for another notice is a prompt to check, nothing
+        // more (design D5).
+        if (state.attempt?.attempt.notice == message.notice) {
+          channel.answer(message.notice);
+        }
+        unawaited(check());
+      }),
     ];
     ref.onDispose(() {
       for (final subscription in subscriptions) {

@@ -330,6 +330,12 @@ description = "Opt-in: import CCP's latest build (downloads about 100 MB) into a
 dir = "server/kaname_server"
 run = "dart test --tags sde-live"
 
+[tasks."test:browser"]
+description = "Run the browser check: the built web app behind the shipped Caddyfile, the server in process, headless Chrome over the DevTools protocol: mise run test:browser -- <chrome binary> (or set KANAME_CHROME); needs the web build (build:web), the development Redis up, Docker and free ports 80 and 8080"
+# Not part of `check` or `test:server`: it needs Chrome, Docker and the web
+# build. The CI `stack` job runs it after the stack tests.
+run = "node server/kaname_server/test/browser/sign_in_browser_test.mjs"
+
 [tasks."stack:up"]
 description = "Build the web app, then build and start the self-host stack in deploy/ and wait until it is healthy; needs deploy/.env"
 # Caddy serves app/build/web, so the web build comes first. Copy

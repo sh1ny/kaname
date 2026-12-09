@@ -214,8 +214,8 @@ Each implementer packet carries the AGENTS.md "Dart and Flutter code" section an
 
 ## 12. Browser check
 
-- [ ] 12.1 Write `server/kaname_server/test/browser/harness.dart` (server in process, CCP stand-in on `http://127.0.0.1` injected through the integration-test seams) and `server/kaname_server/test/browser/sign_in_browser_test.mjs` (headless Chrome over the DevTools protocol, built web app behind the shipped Caddyfile on `http://localhost`) covering the design's browser row: tab opened on the press, cross-site callback sets the Strict cookie, starting tab signs in, a generated RPC succeeds with the cookie, add-character finishes on the callback, the closed-starter landing and the replaced-cookie landing, exact landing addresses for an accepted and a rejected return address; add it to CI.
-- [ ] 12.2 Run it once locally only with the owner's OK and after the gaming check, otherwise let CI run it; verify it passes in CI.
+- [x] 12.1 Write `server/kaname_server/test/browser/harness.dart` (server in process, CCP stand-in on `http://127.0.0.1` injected through the integration-test seams) and `server/kaname_server/test/browser/sign_in_browser_test.mjs` (headless Chrome over the DevTools protocol, built web app behind the shipped Caddyfile on `http://localhost`) covering the design's browser row: tab opened on the press, cross-site callback sets the Strict cookie, starting tab signs in, a generated RPC succeeds with the cookie, add-character finishes on the callback, the closed-starter landing and the replaced-cookie landing, exact landing addresses for an accepted and a rejected return address; add it to CI.
+- [x] 12.2 Run it once locally only with the owner's OK and after the gaming check, otherwise let CI run it; verify it passes in CI.
 
 ## 13. Integration
 

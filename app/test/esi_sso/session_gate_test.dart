@@ -250,6 +250,22 @@ void main() {
     expect(_flow(harness).notice, isA<SignedInNotice>());
   });
 
+  testWidgets('the starting tab answers the page that names its attempt', (
+    tester,
+  ) async {
+    final rig = GateRig();
+    await rig.pump(tester);
+    await _press(tester);
+
+    rig.channel.deliver('notice-of-some-other-attempt');
+    await tester.pumpAndSettle();
+    expect(rig.channel.answers, isEmpty);
+
+    rig.channel.deliver(attemptNotice);
+    await tester.pumpAndSettle();
+    expect(rig.channel.answers, [attemptNotice]);
+  });
+
   testWidgets('a forged message', (tester) async {
     final rig = GateRig();
     final harness = await rig.pump(tester);
