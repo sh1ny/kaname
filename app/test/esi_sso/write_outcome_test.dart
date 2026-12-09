@@ -285,7 +285,9 @@ void main() {
     expect(_words(tab), WriteWords.granted);
   });
 
-  testWidgets('unconfirmed permission', (tester) async {
+  testWidgets('unconfirmed permission while the session is live', (
+    tester,
+  ) async {
     final tab = await _open(tester);
     await tab.press(WebAttemptKind.permission);
     final epoch = tab.epoch;
@@ -297,6 +299,23 @@ void main() {
     expect(tab.epoch, epoch + 1);
     expect(tab.viewerRequests, greaterThan(viewers));
     expect(_words(tab), WriteWords.unconfirmed);
+  });
+
+  testWidgets('unconfirmed permission after the session was revoked', (
+    tester,
+  ) async {
+    final tab = await _open(tester);
+    await tab.press(WebAttemptKind.permission);
+
+    // The callback moved the character to another EVE account, which
+    // revoked the starting session, and its held outcome was lost.
+    tab.rig.server.live.remove(_a);
+    tab.rig.attempts.answerWith(lost());
+    await tab.focus(tester);
+
+    expect(tab.harness.container.read(accountProvider).connected, isNull);
+    expect(tab.harness.container.read(gateProvider), isA<GateSignIn>());
+    expect(_words(tab), isNull);
   });
 
   testWidgets('cancelled in the tab, approved on EVE', (tester) async {

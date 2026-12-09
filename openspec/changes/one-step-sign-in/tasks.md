@@ -113,7 +113,8 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | web-session → A sign-in is confirmed only for the session it issued | The cookie never arrived | `A/esi_sso/session_gate_test.dart` | the cookie never arrived | green |
 | web-session → A permission or add-character outcome refreshes what it may have changed | An ownership change on add-character | `A/esi_sso/write_outcome_test.dart` | an ownership change on add-character | green |
 | web-session → A permission or add-character outcome refreshes what it may have changed | A late outcome after the tab changed session | `A/esi_sso/write_outcome_test.dart` | a late outcome after the tab changed session | green |
-| web-session → A permission or add-character outcome refreshes what it may have changed | Unconfirmed permission | `A/esi_sso/write_outcome_test.dart` | unconfirmed permission | green |
+| web-session → A permission or add-character outcome refreshes what it may have changed | Unconfirmed permission | `A/esi_sso/write_outcome_test.dart` | unconfirmed permission while the session is live | green |
+| web-session → A permission or add-character outcome refreshes what it may have changed | Unconfirmed permission after the session was revoked | `A/esi_sso/write_outcome_test.dart` | unconfirmed permission after the session was revoked | green |
 | web-session → A permission or add-character outcome refreshes what it may have changed | Cancelled in the tab, approved on EVE | `A/esi_sso/write_outcome_test.dart` | cancelled in the tab, approved on EVE | green |
 | web-session → A permission or add-character outcome refreshes what it may have changed | Unconfirmed add-character | `A/esi_sso/write_outcome_test.dart` | unconfirmed add-character | green |
 | web-session → The EVE tab goes to the return address when no tab answers | The starting tab was closed | `S/web/closing_page.test.mjs` | the starting tab was closed | green |

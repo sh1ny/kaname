@@ -264,8 +264,13 @@ After a permission or add-character outcome, the starting tab SHALL reload what 
 
 #### Scenario: Unconfirmed permission
 
-- **WHEN** a permission callback recorded that the character changed EVE accounts and its held outcome was lost, so the starting tab hears unknown
+- **WHEN** the starting tab hears that its permission outcome is unknown and its viewer check still reports the session that started the attempt
 - **THEN** the tab says Kaname couldn't confirm the change and reloads the account, roster, own history, holder and permissions
+
+#### Scenario: Unconfirmed permission after the session was revoked
+
+- **WHEN** a permission callback recorded that the character changed EVE accounts, which revoked the session that started the attempt, and its held outcome was lost, so the starting tab hears unknown
+- **THEN** the tab's viewer check finds no session, and the tab shows the sign-in page without the couldn't-confirm words or any other permission words
 
 #### Scenario: Cancelled in the tab, approved on EVE
 
