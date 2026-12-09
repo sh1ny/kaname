@@ -62,13 +62,19 @@ final class _Scene {
       (of ?? tab).container.listen(memberRosterProvider, (_, _) {});
 
   /// Sends the unlink whose reply is lost and leaves the tab in recovery.
+  ///
+  /// The tab starts ending the old session at once; the server refuses that
+  /// first attempt, so the tab waits on its 2 second backoff with the end
+  /// route called once.
   Future<void> unlinkAmbiguously() async {
     watchRoster();
     await settle();
     rosterReads.clear();
+    server.endAnswers.insert(0, EndAnswer.retry);
     await tab.notifier.unlink(_character);
     await settle();
     expect(tab.account, isA<AccountUnlinkRecovery>());
+    expect(server.ended, [_a]);
   }
 }
 
@@ -86,7 +92,7 @@ void main() {
     await settle();
 
     // Only the old session ended; the new session and its cookie stay.
-    expect(scene.server.ended, [_a]);
+    expect(scene.server.ended, [_a, _a]);
     expect(scene.server.live.keys, [_b]);
     expect(scene.server.cookie, _b);
     // The viewer check follows the confirmation, and only then do the views
@@ -108,7 +114,7 @@ void main() {
     await scene.tab.notifier.recoverUnlink();
     await settle();
 
-    expect(scene.server.ended, [_a]);
+    expect(scene.server.ended, [_a, _a]);
     expect(scene.server.cookie, isNull);
     expect(scene.tab.session, isNull);
     expect(
@@ -199,6 +205,7 @@ void main() {
     expect(scene.rosterReads, isEmpty);
 
     // The unlink's reply is lost: recovery, never the replacement.
+    scene.server.endAnswers.add(EndAnswer.retry);
     held.complete();
     await unlink;
     await settle();
@@ -248,27 +255,61 @@ void main() {
     expect(scene.server.live, isEmpty);
     expect(scene.tab.account, isA<AccountUnlinkRecovery>());
     expect(scene.tab.platform.markers.value, _a);
-    expect(scene.tab.timers.waiting, [const Duration(seconds: 2)]);
+    expect(scene.tab.timers.waiting, [const Duration(seconds: 4)]);
     expect(scene.rosterReads, isEmpty);
 
     scene.tab.timers.fire();
     await settle();
 
     // The next reply confirms the session is gone.
-    expect(scene.server.ended, [_a, _a]);
+    expect(scene.server.ended, [_a, _a, _a]);
     expect(scene.tab.account, isNot(isA<AccountUnlinkRecovery>()));
     expect(scene.tab.platform.markers.value, isNull);
     expect(scene.tab.session, isNull);
+  });
+
+  test('a lost unlink reply starts ending the old session at once', () async {
+    final scene = await _Scene.open();
+    scene.watchRoster();
+    await settle();
+
+    // No button, focus, online event or reload follows the lost reply.
+    await scene.tab.notifier.unlink(_character);
+    await settle();
+
+    expect(scene.server.ended, [_a]);
+    expect(scene.tab.session, isNull);
+    expect(scene.tab.account, isNot(isA<AccountUnlinkRecovery>()));
+    expect(scene.tab.platform.markers.value, isNull);
+  });
+
+  test('a failed first attempt retries on the clock', () async {
+    final scene = await _Scene.open();
+    scene.server.endAnswers.add(EndAnswer.retry);
+    scene.watchRoster();
+    await settle();
+
+    await scene.tab.notifier.unlink(_character);
+    await settle();
+
+    expect(scene.server.ended, [_a]);
+    expect(scene.tab.account, isA<AccountUnlinkRecovery>());
+    expect(scene.tab.timers.waiting, [const Duration(seconds: 2)]);
+
+    scene.tab.timers.fire();
+    await settle();
+
+    expect(scene.server.ended, [_a, _a]);
+    expect(scene.tab.account, isNot(isA<AccountUnlinkRecovery>()));
   });
 
   group('recovery', () {
     test('retries follow 2, 4, 8, 16 and 32 seconds, then every 60', () async {
       final scene = await _Scene.open();
       await scene.unlinkAmbiguously();
-      scene.server.endAnswers.addAll(List.filled(8, EndAnswer.retry));
+      // The first refusal is the automatic attempt's; seven more follow.
+      scene.server.endAnswers.addAll(List.filled(7, EndAnswer.retry));
 
-      await scene.tab.notifier.recoverUnlink();
-      await settle();
       for (var i = 0; i < 7; i++) {
         scene.tab.timers.fire();
         await settle();
@@ -288,15 +329,15 @@ void main() {
       scene.server.endAnswers.addAll(List.filled(2, EndAnswer.retry));
       await scene.tab.notifier.recoverUnlink();
       await settle();
-      expect(scene.server.ended, [_a]);
+      expect(scene.server.ended, [_a, _a]);
 
       scene.tab.platform.wakeups.focusWindow();
       await settle();
-      expect(scene.server.ended, [_a, _a]);
+      expect(scene.server.ended, [_a, _a, _a]);
 
       scene.tab.platform.wakeups.comeOnline();
       await settle();
-      expect(scene.server.ended, [_a, _a, _a]);
+      expect(scene.server.ended, [_a, _a, _a, _a]);
       expect(scene.tab.account, isNot(isA<AccountUnlinkRecovery>()));
     });
 

@@ -395,12 +395,15 @@ void main() {
     body: jsonEncode(body),
   );
 
+  /// Begins an attempt. A bearer credential only starts a native attempt, so
+  /// [native] defaults to `true` with one and to `false` without.
   Future<_Started> begin({
-    bool native = false,
+    bool? native,
     String? bearer,
     bool link = false,
     String ip = '192.0.2.1',
   }) async {
+    native ??= bearer != null;
     final proof = newOAuthProof();
     final response = await post(
       'begin',
@@ -432,7 +435,7 @@ void main() {
     );
   }
 
-  Future<http.Response> callback(
+  Future<http.Response> rawCallback(
     _Started start, {
     bool withCookie = true,
     String? query,
@@ -449,9 +452,31 @@ void main() {
     );
   }
 
+  /// The typed code each native attempt's callback page showed, by attempt id.
+  final shownCodes = <String, String>{};
+
+  Future<http.Response> callback(
+    _Started start, {
+    bool withCookie = true,
+    String? query,
+    String? host,
+  }) async {
+    final reply = await rawCallback(
+      start,
+      withCookie: withCookie,
+      query: query,
+      host: host,
+    );
+    final shown = RegExp(r'<code>([A-Za-z0-9_-]+)</code>')
+        .firstMatch(reply.body);
+    if (shown != null) shownCodes[start.id] = shown.group(1)!;
+    return reply;
+  }
+
   Future<http.Response> complete(
     _Started start, {
     String? code,
+    bool typed = true,
     bool withCookie = true,
     String? bearer,
     bool link = false,
@@ -461,7 +486,7 @@ void main() {
     {
       'attemptId': start.id,
       'proof': start.proof,
-      'code': ?code,
+      'code': ?(code ?? (typed ? shownCodes[start.id] : null)),
       if (link) 'link': true,
       if (scoped) 'scoped': true,
     },
@@ -1055,7 +1080,7 @@ void main() {
     expect((await complete(web)).statusCode, 202);
     final native = await begin(native: true);
     expect((await callback(native)).statusCode, 200);
-    expect((await complete(native)).statusCode, 202);
+    expect((await complete(native, typed: false)).statusCode, 202);
     expect((await complete(native, code: 'wrong')).statusCode, 400);
     expect(await counts(), [0, 0]);
     // The forwarded attempt stays live for the browser that started it, which
@@ -1075,6 +1100,28 @@ void main() {
     final body = {'proofDigest': 'a' * 64, 'native': true};
     expect((await post('begin', body)).statusCode, 429);
     expect((await post('begin', body, ip: '192.0.2.2')).statusCode, 200);
+  });
+
+  test('A bearer begin that asks for a web attempt is refused', () async {
+    final session = (await signIn())['session'] as String;
+    for (final extra in [
+      {'scoped': true},
+      {'link': true},
+    ]) {
+      // More refusals than one client may hold attempts: none is kept.
+      for (var index = 0; index < 6; index++) {
+        final refused = await post('begin', {
+          'proofDigest': 'a' * 64,
+          'native': false,
+          ...extra,
+        }, bearer: session);
+        expect(refused.statusCode, 400);
+        expect(refused.headers['set-cookie'], isNull);
+      }
+    }
+    for (var index = 0; index < 4; index++) {
+      await begin(native: true);
+    }
   });
 
   for (final global in [false, true]) {
@@ -1263,7 +1310,7 @@ void main() {
   Future<http.Response> linkAlt(
     String bearer,
     int alt, {
-    bool native = false,
+    bool native = true,
   }) async {
     final attempt = await begin(native: native, bearer: bearer, link: true);
     characterId = alt;

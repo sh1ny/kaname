@@ -271,6 +271,32 @@ void main() {
     expect(_pageData(member.body)['outcome'], 'signedIn');
   });
 
+  test('the cookie lifetime is counted after the standing read', () async {
+    final start = await begin();
+    var calls = 0;
+    // The second session the callback opens is the standing read: time passes
+    // there, on the injected clock only.
+    beforeSession = () async {
+      if (++calls != 2) return;
+      beforeSession = null;
+      clock = clock.add(const Duration(seconds: 100));
+    };
+    final page = await browser.get(
+      Uri.parse(
+        '${pod.baseUrl}auth/esi/callback?code=member-code&state=${start.state}',
+      ),
+      headers: headers(cookie: start.cookie),
+    );
+    expect(page.statusCode, 200);
+    expect(calls, 2);
+    final maxAge = RegExp(r'Max-Age=(\d+)')
+        .firstMatch(page.headers['set-cookie']!)!;
+    // The session was made at the fixed clock and lasts a day: the cookie
+    // keeps only what is left after the standing read.
+    const lifetime = 24 * 60 * 60;
+    expect(int.parse(maxAge.group(1)!), lifetime - 100);
+  });
+
   test('a summary that denies the session gives 401', () async {
     final session = await signedIn('member-code');
     var calls = 0;

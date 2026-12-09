@@ -96,6 +96,9 @@ final class FakeBrowserServer {
       case '/auth/esi/session/end':
         final body = jsonDecode(request.body) as Map<String, Object?>;
         final ref = body['sessionRef']! as String;
+        // The cookie the request carried when it reached the server. The
+        // reply clears the browser's cookie by that, whenever it arrives.
+        final carried = cookie;
         ended.add(ref);
         final answer = endAnswers.isEmpty
             ? const ScriptedEnd.ended()
@@ -104,6 +107,10 @@ final class FakeBrowserServer {
         if (answer.applies) {
           live.remove(ref);
           if (cookie == ref) cookie = null;
+        }
+        if (answer.holdFor != null && answer.applies && carried == ref) {
+          // A late reply still clears the cookie, even one set meanwhile.
+          cookie = null;
         }
         if (answer.lost) throw http.ClientException('lost reply');
         return answer.status == 200

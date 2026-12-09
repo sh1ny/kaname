@@ -103,7 +103,7 @@ final gateProvider = Provider<GateState>((ref) {
       case SignInPhase.ready:
         break;
     }
-    final waiting = flow.attempt;
+    final waiting = flow.signInAttempt;
     return waiting != null && waiting.shown
         ? const GateWaiting()
         : const GateSignIn();

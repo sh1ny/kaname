@@ -516,37 +516,52 @@ void main() {
 
     test("a late sign-out reply in another tab's sign-in", () async {
       final server = FakeBrowserServer()..signIn(_a);
+      final statuses = <String?, List<int>>{};
       _protect(server, _roster, (_) => <String, Object?>{});
+      final protectedRoster = server.routes[_roster]!;
+      server.routes[_roster] = (request) async {
+        // The server answers only while the cookie carries the named session.
+        final named = request.headers[sessionRefHeader];
+        final reply = named == server.cookie
+            ? await protectedRoster(request)
+            : _refusal(401);
+        (statuses[request.headers[sessionRefHeader]] ??= []).add(
+          reply.statusCode,
+        );
+        return reply;
+      };
       final first = await WebTab.open(server);
       final second = await WebTab.open(server);
       final reply = Completer<void>();
       server.endAnswers.add(EndAnswer.ended.held(reply));
 
-      // The server read the first tab's cookie; then the second tab signed in
-      // and set a new cookie; only then does the sign-out reply arrive and
-      // clear the cookie the browser holds.
+      // The first tab's sign-out reaches the server carrying cookie A.
       final signOut = first.notifier.signOut();
       await settle();
+      expect(server.ended, [_a]);
+
+      // Another sign-in in the browser sets cookie B, and the second tab,
+      // which showed A, adopts B before the reply comes back.
       server.signIn(_b, name: 'Other Pilot', memberId: '77');
-      server.cookie = null;
+      await second.notifier.checkViewer();
+      expect(second.shownRef, _b);
+
+      // The late reply is for a request that carried A, so it clears the
+      // browser's cookie, which now names B.
       reply.complete();
       await signOut;
+      expect(server.cookie, isNull);
+      expect(server.live.keys, [_b]);
 
-      // The second tab's next call is refused as signed out, and nothing acts
-      // as the ended session.
+      // The second tab's next protected call names B with no cookie behind
+      // it: it is refused, and the tab returns to sign-in.
       second.container.listen(memberRosterProvider, (_, _) {});
       await settle();
+      expect(statuses[_b], [401]);
+      expect(statuses.containsKey(_a), isFalse);
       expect(second.session, isNull);
       expect(second.account, isA<AccountIdle>());
       expect(first.session, isNull);
-      expect(
-        server
-            .to('/auth/esi/viewer')
-            .last
-            .headers
-            .containsKey(sessionRefHeader),
-        isFalse,
-      );
     });
   });
 }

@@ -183,6 +183,13 @@ final class SignInState {
   /// The attempt waiting for an outcome, if any.
   final TrackedAttempt? attempt;
 
+  /// The sign-in attempt waiting for an outcome, if any.
+  ///
+  /// A permission or add-character attempt is not a sign-in: it never shows
+  /// on the signed-out page and never blocks a press there.
+  TrackedAttempt? get signInAttempt =>
+      attempt?.attempt.kind == WebAttemptKind.signIn ? attempt : null;
+
   /// Words for the sign-in page.
   final SignInWords? words;
 
@@ -209,10 +216,15 @@ final class SignInNotifier extends Notifier<SignInState> {
   Landing? _landing;
   _PendingReload? _pendingReload;
 
+  /// Permission and add-character attempts a sign-in press displaced. Their
+  /// outcomes are still read, but they no longer occupy the sign-in controls.
+  final _parked = <TrackedAttempt>[];
+
   @override
   SignInState build() {
     _running = null;
     _again = false;
+    _parked.clear();
     final web = _web = ref.watch(webSessionPlatformProvider);
     final target = ref.watch(serverTargetProvider);
     if (web == null ||
@@ -269,6 +281,10 @@ final class SignInNotifier extends Notifier<SignInState> {
 
   void _dropStaleNotice() {
     if (!ref.mounted) return;
+    // A refresh for a session or epoch that went is not run or announced.
+    if (_pendingReload case final pending? when !_isShown(pending)) {
+      _pendingReload = null;
+    }
     final notice = state.notice;
     if (notice != null && _bound(notice) == null) {
       state = SignInState(
@@ -302,6 +318,8 @@ final class SignInNotifier extends Notifier<SignInState> {
     if (!ref.mounted) return;
     final landing = _landing;
     _landing = null;
+    await _readParked();
+    if (!ref.mounted) return;
     if (state.attempt case final tracked?) {
       final settled = await _readOutcome(tracked);
       if (!ref.mounted) return;
@@ -310,6 +328,28 @@ final class SignInNotifier extends Notifier<SignInState> {
       if (settled || tracked.attempt.kind == WebAttemptKind.signIn) return;
     }
     await _viewerCheck(landing);
+    // A reload that could not finish runs again on the next check.
+    if (ref.mounted && _pendingReload != null) await _runPendingReload();
+  }
+
+  /// Reads the outcome of each displaced write, and settles those that have
+  /// one.
+  Future<void> _readParked() async {
+    for (final tracked in List.of(_parked)) {
+      final outcome = await _account.readWebOutcome(tracked.attempt);
+      if (!ref.mounted || !_parked.contains(tracked)) return;
+      switch (outcome) {
+        case WebOutcomePending() || WebOutcomeUnavailable():
+          break;
+        case WebOutcomeUnknown():
+          _parked.remove(tracked);
+          await _settleWrite(tracked, null);
+        case WebOutcomeSettled(:final kind):
+          _parked.remove(tracked);
+          await _settleWrite(tracked, kind);
+      }
+      if (!ref.mounted) return;
+    }
   }
 
   /// Returns whether the outcome settled the attempt.
@@ -570,10 +610,12 @@ final class SignInNotifier extends Notifier<SignInState> {
 
   /// Presses "Sign in with EVE Online" with the tab [window] the press opened.
   Future<void> press(OpenedWindow? window, String returnTo) async {
-    if (state.starting || state.attempt != null) {
+    if (state.starting || state.signInAttempt != null) {
       window?.close();
       return;
     }
+    // A write the tab left behind keeps being read, off the sign-in controls.
+    if (state.attempt case final write?) _parked.add(write);
     state = SignInState(phase: state.phase, starting: true);
     final begin = await _account.beginWeb(WebAttemptKind.signIn, returnTo);
     if (!ref.mounted) return;

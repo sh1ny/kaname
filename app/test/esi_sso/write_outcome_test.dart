@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/member_roster.dart';
+import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/esi_sso/logic/sign_in.dart';
 
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
@@ -263,6 +264,27 @@ void main() {
     expect(_words(tab), WriteWords.granted);
   });
 
+  testWidgets('a reload that could not reach the viewer says nothing until '
+      'one succeeds', (tester) async {
+    final tab = await _open(tester);
+    await tab.press(WebAttemptKind.permission);
+    // The outcome reads fine; the viewer is unreachable right after.
+    tab.rig.server.routes['/auth/esi/complete'] = (request) {
+      tab.rig.server.down = true;
+      return settled('granted');
+    };
+
+    await tab.focus(tester);
+
+    // The holder and permissions are stale, and the outcome is not confirmed.
+    expect(_words(tab), isNull);
+
+    tab.rig.server.down = false;
+    await tab.focus(tester);
+
+    expect(_words(tab), WriteWords.granted);
+  });
+
   testWidgets('unconfirmed permission', (tester) async {
     final tab = await _open(tester);
     await tab.press(WebAttemptKind.permission);
@@ -392,6 +414,35 @@ void main() {
     tab.rig.attempts.answerWith(settled('linked'));
     await tab.focus(tester);
     expect(_words(tab), WriteWords.added);
+  });
+
+  testWidgets('a write attempt left over from a lost session does not block '
+      'signing in', (tester) async {
+    final tab = await _open(tester);
+    await tab.press(WebAttemptKind.link);
+    expect(tab.state.attempt?.attempt.kind, WebAttemptKind.link);
+
+    // The session ends while the EVE tab is abandoned.
+    tab.rig.server
+      ..live.clear()
+      ..cookie = null;
+    await tab.focus(tester);
+
+    expect(tab.harness.container.read(accountProvider).connected, isNull);
+    // The old write is not the pending sign-in.
+    expect(tab.harness.container.read(gateProvider), isA<GateSignIn>());
+
+    final begins = tab.rig.attempts.begins.length;
+    await tab.flow.press(tab.rig.opener.open(), '/');
+    await tester.pumpAndSettle();
+
+    expect(tab.rig.attempts.begins, hasLength(begins + 1));
+    expect(tab.state.attempt?.attempt.kind, WebAttemptKind.signIn);
+
+    // The old write is still asked about, beside the sign-in.
+    final asked = tab.rig.attempts.completes.length;
+    await tab.focus(tester);
+    expect(tab.rig.attempts.completes.length, asked + 2);
   });
 
   testWidgets('words are dropped when the epoch moved for another reason', (

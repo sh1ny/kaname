@@ -36,7 +36,6 @@ final class _Attempt {
     required this.returnTo,
     required this.notice,
     this.sourceSessionDigest,
-    this.cookieSource = false,
     this.link,
   });
   final ClientKey client;
@@ -59,14 +58,10 @@ final class _Attempt {
   /// The digest of the session a permission or link attempt acts as.
   final String? sourceSessionDigest;
 
-  /// Whether [sourceSessionDigest] came from the session cookie of a web
-  /// `begin`, not from a bearer header.
-  final bool cookieSource;
-
-  /// Whether the callback finishes this attempt: a web sign-in, or a web
-  /// permission or link that began as a cookie call (design D3).
-  bool get finishesOnCallback =>
-      browserDigest != null && (kind == _AttemptKind.signIn || cookieSource);
+  /// Whether the callback finishes this attempt: every web attempt, which is
+  /// bound by the attempt cookie (design D3). A native attempt has no cookie
+  /// and finishes with a typed code through `complete`.
+  bool get finishesOnCallback => browserDigest != null;
 
   bool claimed = false;
   bool completing = false;
@@ -285,6 +280,13 @@ final class SsoRoute {
           _onlyHeader(request, 'origin') != _registration.redirectUri.origin) {
         return _failure(400);
       }
+      // A bearer credential never starts a web attempt: the callback finishes
+      // every web attempt as the cookie session, so that mix has no meaning.
+      if (!native &&
+          (input['scoped'] == true || input['link'] == true) &&
+          request.headers['authorization'] != null) {
+        return _failure(400);
+      }
       final now = _now();
       for (final attempt
           in _attempts.values
@@ -316,10 +318,6 @@ final class SsoRoute {
       final sourceDigest = (scoped || linking) && source != null
           ? SessionKey.of(source).digest
           : null;
-      // Only a cookie call (no `Authorization` header) starts a web attempt
-      // that the callback finishes; a bearer call keeps the native path.
-      final cookieSource =
-          sourceDigest != null && request.headers['authorization'] == null;
       // Reserve before any I/O, including resolving a scoped viewer.
       final attempt = _Attempt(
         client: key,
@@ -334,7 +332,6 @@ final class SsoRoute {
         returnTo: returnTo,
         notice: notice,
         sourceSessionDigest: sourceDigest,
-        cookieSource: cookieSource,
       );
       _register(attempt);
       var active = attempt;
@@ -380,7 +377,6 @@ final class SsoRoute {
             returnTo: returnTo,
             notice: notice,
             sourceSessionDigest: sourceDigest,
-            cookieSource: cookieSource,
           );
           _attempts[active.id] = active;
           _states[active.state] = active;
@@ -532,11 +528,11 @@ final class SsoRoute {
       );
       final bearer = result?['session'];
       final expires = result?['expiresAt'];
-      final maxAge = expires is String
-          ? DateTime.parse(expires).difference(_now()).inSeconds
-          : 0;
+      final expiry = expires is String ? DateTime.parse(expires) : null;
       _remove(attempt);
-      if (bearer is! String || maxAge <= 0) {
+      if (bearer is! String ||
+          expiry == null ||
+          expiry.difference(_now()).inSeconds <= 0) {
         return _settle(attempt, const SsoHeldOutcome(SsoOutcomeKind.failed));
       }
       // Standing only picks the words; unavailable is a plain sign-in.
@@ -548,6 +544,12 @@ final class SsoRoute {
         CapabilityDenied() ||
         CapabilityUnavailable() => SsoOutcomeKind.signedIn,
       };
+      // The standing read takes time: count the cookie's lifetime from now, so
+      // it never outlives the session.
+      final maxAge = expiry.difference(_now()).inSeconds;
+      if (maxAge <= 0) {
+        return _settle(attempt, const SsoHeldOutcome(SsoOutcomeKind.failed));
+      }
       return _settle(
         attempt,
         SsoHeldOutcome(

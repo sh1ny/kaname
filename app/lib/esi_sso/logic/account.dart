@@ -521,6 +521,14 @@ final class AccountNotifier extends Notifier<AccountState> {
         notice: AccountNotice.unavailable,
       ),
     };
+    // A web tab ends the old session by its reference as soon as the unlink
+    // is ambiguous, with no press, focus or reload; a failed attempt arms the
+    // backoff (design D9).
+    if (unlink &&
+        credential is BrowserCookieCredential &&
+        state is AccountUnlinkRecovery) {
+      unawaited(recoverUnlink());
+    }
   }
 
   /// Ends the session an ambiguous unlink acted under, and nothing else.
@@ -784,8 +792,9 @@ final class AccountNotifier extends Notifier<AccountState> {
   /// Another session in the cookie replaces the shown one and no session
   /// signs the tab out, as a session check does; the same session takes its
   /// fresh viewer. Used after a write outcome, where a reload is harmless
-  /// (design D12). Returns false when the account was busy and the reload did
-  /// not run, so the caller can try again once it is idle.
+  /// (design D12). Returns false when the reload did not complete, because the
+  /// account was busy or the server could not be reached, so the caller can
+  /// try again.
   Future<bool> reloadViewer() async {
     final captured = state.connected;
     final current = state;
@@ -821,7 +830,8 @@ final class AccountNotifier extends Notifier<AccountState> {
           return false;
         }
       case ViewerRefreshUnavailable():
-        break;
+        // The holder and permissions are still stale: not done.
+        return false;
     }
     return true;
   }

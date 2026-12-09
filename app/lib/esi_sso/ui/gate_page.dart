@@ -436,7 +436,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     final colors = EmberColors.of(context);
     final usable = web || target is ConfiguredServer && notifier.canConnect;
     final working = account is AccountWorking;
-    final waiting = flow.attempt?.shown ?? false;
+    final waiting = flow.signInAttempt?.shown ?? false;
     final enabled = usable && !working && !waiting && !flow.starting;
     final browser = account is AccountBrowser ? account : null;
     final words = flow.words;
@@ -484,9 +484,9 @@ class _SignInPageState extends ConsumerState<SignInPage> {
             child: _Body(_signInText(l10n, words), widgetKey: SignInKeys.words),
           ),
         ],
-        if (web && waiting && flow.attempt != null)
+        if (web && waiting && flow.signInAttempt != null)
           WaitingNote(
-            onOpen: () => _reopen(flow.attempt!.attempt),
+            onOpen: () => _reopen(flow.signInAttempt!.attempt),
             onCancel: ref.read(signInProvider.notifier).cancel,
           ),
         if (!web) ...[
