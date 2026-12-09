@@ -219,8 +219,8 @@ Each implementer packet carries the AGENTS.md "Dart and Flutter code" section an
 
 ## 13. Integration
 
-- [ ] 13.1 Run `mise run check`, then `mise run build:web` (after the gaming check; one heavy job at a time, CI if the check says the PC is busy); verify both pass.
-- [ ] 13.2 Run `mise run spec:validate` and confirm every test map row is green or n/a; verify it passes.
+- [x] 13.1 Run `mise run check`, then `mise run build:web` (after the gaming check; one heavy job at a time, CI if the check says the PC is busy); verify both pass.
+- [x] 13.2 Run `mise run spec:validate` and confirm every test map row is green or n/a; verify it passes.
 
 ## Workflow follow-up
 

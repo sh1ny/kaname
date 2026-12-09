@@ -644,7 +644,7 @@ void main() {
       final test = stack.runIndex('mise run stack:test');
       final logs = stack.steps.indexWhere(
         (s) =>
-            ((s['run'] as String?) ?? '').contains('compose') &&
+            ((s['run'] as String?) ?? '').contains('deploy/compose.yaml') &&
             ((s['run'] as String?) ?? '').contains(' logs'),
       );
       final down = stack.steps.indexWhere(
