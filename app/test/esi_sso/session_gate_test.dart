@@ -1,0 +1,449 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/logic/session_gate.dart';
+import 'package:kaname_app/esi_sso/logic/sign_in.dart';
+import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
+import 'package:kaname_app/settings/ui/settings_screen.dart';
+import 'package:kaname_app/shell/logic/router.dart' show notFoundPath;
+import 'package:kaname_app/shell/ui/app_frame.dart';
+import 'package:kaname_app/shell/ui/not_found_screen.dart';
+import 'package:kaname_app/shell/ui/shell_keys.dart';
+
+import '../support/pump_shell.dart';
+import 'support/gate_support.dart';
+import 'support/web_session_support.dart';
+
+final _a = refOf('a');
+final _b = refOf('b');
+
+Uri _address(ShellHarness harness) =>
+    harness.router.routeInformationProvider.value.uri;
+
+GateState _gate(ShellHarness harness) => harness.container.read(gateProvider);
+
+SignInState _flow(ShellHarness harness) =>
+    harness.container.read(signInProvider);
+
+Future<void> _press(WidgetTester tester) async {
+  await tester.tap(find.byKey(SignInKeys.button));
+  await tester.pumpAndSettle();
+}
+
+void _expectNoFrame() {
+  expect(find.byType(AppFrame), findsNothing);
+  expect(find.byKey(ShellKeys.chip), findsNothing);
+  expect(find.byType(SettingsScreen), findsNothing);
+}
+
+void main() {
+  testWidgets('server stopped', (tester) async {
+    final rig = GateRig()..server.down = true;
+    final harness = await rig.pump(tester);
+
+    expect(_gate(harness), isA<GateUnreachable>());
+    expect(find.byKey(SignInKeys.unreachable), findsOne);
+    expect(find.byKey(SignInKeys.tryAgain), findsOne);
+    expect(find.textContaining('Exception'), findsNothing);
+    expect(find.textContaining('kaname.test'), findsNothing);
+    _expectNoFrame();
+
+    rig.server.down = false;
+    await tester.tap(find.byKey(SignInKeys.tryAgain));
+    await tester.pumpAndSettle();
+
+    expect(_gate(harness), isA<GateSignIn>());
+    expect(find.byKey(SignInKeys.button), findsOne);
+  });
+
+  testWidgets('the first health check starts with the frame unmounted', (
+    tester,
+  ) async {
+    final rig = GateRig();
+    await rig.pump(tester);
+
+    expect(rig.health.calls, 1);
+    _expectNoFrame();
+  });
+
+  testWidgets('while the first check is out the page says it is confirming', (
+    tester,
+  ) async {
+    final rig = GateRig()..server.holdViewer = Completer<void>();
+    final harness = await rig.pump(tester, settle: false);
+    await tester.pump();
+
+    expect(_gate(harness), isA<GateConfirming>());
+    expect(find.byKey(SignInKeys.confirming), findsOne);
+    expect(find.byKey(SignInKeys.button), findsNothing);
+    _expectNoFrame();
+
+    rig.server.holdViewer!.complete();
+    await tester.pumpAndSettle();
+    expect(_gate(harness), isA<GateSignIn>());
+  });
+
+  testWidgets('deep link signed out', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester, location: '/settings');
+
+    expect(_gate(harness), isA<GateSignIn>());
+    expect(find.byKey(SignInKeys.page), findsOne);
+    expect(_address(harness).path, '/settings');
+  });
+
+  testWidgets('a deep link opened signed out', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester, location: '/settings#account');
+
+    expect(find.byKey(SignInKeys.page), findsOne);
+    expect(_address(harness).path, '/settings');
+    expect(_address(harness).fragment, 'account');
+    _expectNoFrame();
+    expect(find.byKey(ShellKeys.chip), findsNothing);
+  });
+
+  testWidgets('the root address opened signed out', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester, location: '/');
+
+    expect(_address(harness).path, '/');
+    expect(find.byKey(SignInKeys.headingGeneric), findsOne);
+    expect(find.byKey(SignInKeys.headingPage), findsNothing);
+    _expectNoFrame();
+  });
+
+  testWidgets('an unknown address opened signed out', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester, location: '/no-such-area');
+
+    expect(_address(harness).path, '/no-such-area');
+    expect(find.byKey(SignInKeys.headingGeneric), findsOne);
+    _expectNoFrame();
+
+    // After the sign-in, the not-found page is shown at that address.
+    rig.attempts.answerWith(settled('signedIn', name: 'Aster Vey', ref: _a));
+    await _press(tester);
+    rig.server.signIn(_a);
+    rig.channel.deliver(attemptNotice);
+    await tester.pumpAndSettle();
+
+    expect(_address(harness).path, notFoundPath);
+    expect(find.byType(NotFoundScreen), findsOne);
+    expect(find.byType(AppFrame), findsOne);
+  });
+
+  testWidgets('the session ends while a page is open', (tester) async {
+    final rig = GateRig()..server.signIn(_a);
+    final harness = await rig.pump(tester, location: '/settings');
+    expect(_gate(harness), isA<GateOpen>());
+    expect(find.byType(AppFrame), findsOne);
+
+    rig.server.cookie = null;
+    rig.platform.wakeups.focusWindow();
+    await tester.pumpAndSettle();
+
+    expect(_gate(harness), isA<GateSignIn>());
+    expect(find.byKey(SignInKeys.page), findsOne);
+    expect(_address(harness).path, '/settings');
+    _expectNoFrame();
+  });
+
+  testWidgets('the session has expired', (tester) async {
+    // The cookie names a session the server no longer holds.
+    final rig = GateRig()..server.cookie = _a;
+    final harness = await rig.pump(tester);
+
+    expect(rig.server.to('/auth/esi/viewer'), hasLength(1));
+    expect(_gate(harness), isA<GateSignIn>());
+    expect(find.byKey(SignInKeys.page), findsOne);
+  });
+
+  testWidgets('the pilot closes the EVE tab', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester, location: '/settings');
+    rig.attempts.answerWith(settled('signedIn', name: 'Aster Vey', ref: _a));
+    await _press(tester);
+    expect(find.byKey(SignInKeys.waiting), findsOne);
+
+    rig.server.signIn(_a);
+    rig.channel.deliver(attemptNotice);
+    await tester.pumpAndSettle();
+
+    expect(_gate(harness), isA<GateOpen>());
+    expect(find.byType(AppFrame), findsOne);
+    expect(_address(harness).path, '/settings');
+    expect(
+      _flow(harness).notice,
+      isA<SignedInNotice>()
+          .having((notice) => notice.name, 'name', 'Aster Vey')
+          .having((notice) => notice.guest, 'guest', isFalse),
+    );
+    expect(find.byKey(SignInKeys.noticeBar), findsOne);
+    expect(_flow(harness).attempt, isNull);
+  });
+
+  testWidgets('the message is lost', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester);
+    rig.attempts.answerWith(settled('signedIn', name: 'Aster Vey', ref: _a));
+    await _press(tester);
+
+    // No message arrives; the pilot comes back to the tab.
+    rig.server.signIn(_a);
+    rig.platform.wakeups.focusWindow();
+    await tester.pumpAndSettle();
+
+    expect(_gate(harness), isA<GateOpen>());
+    expect(_flow(harness).notice, isA<SignedInNotice>());
+  });
+
+  for (final (outcome, words) in [
+    ('cancelled', SignInWords.cancelled),
+    ('failed', SignInWords.failed),
+    ('eveDown', SignInWords.eveDown),
+  ]) {
+    testWidgets('the message is lost after a $outcome attempt', (tester) async {
+      final rig = GateRig();
+      final harness = await rig.pump(tester);
+      rig.attempts.answerWith(settled(outcome));
+      await _press(tester);
+
+      rig.platform.wakeups.focusWindow();
+      await tester.pumpAndSettle();
+
+      expect(_gate(harness), isA<GateSignIn>());
+      expect(_flow(harness).words, words);
+      expect(find.byKey(SignInKeys.words), findsOne);
+      expect(find.byKey(SignInKeys.waiting), findsNothing);
+      expect(find.byKey(SignInKeys.button), findsOne);
+      expect(_flow(harness).notice, isNull);
+    });
+  }
+
+  testWidgets('the message arrives during a check', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester);
+    await _press(tester);
+
+    // A focus-started check asks, and its reply is still on the way.
+    final reply = Completer<http.Response>();
+    rig.attempts.outcomes.add(() => reply.future);
+    rig.platform.wakeups.focusWindow();
+    await tester.pump();
+    expect(rig.attempts.completes, hasLength(1));
+
+    // The callback page's message arrives before that reply.
+    rig.server.signIn(_a);
+    rig.channel.deliver(attemptNotice);
+    await tester.pump();
+    expect(rig.attempts.completes, hasLength(1));
+
+    rig.attempts.answerWith(settled('signedIn', name: 'Aster Vey', ref: _a));
+    reply.complete(pending());
+    await tester.pumpAndSettle();
+
+    expect(rig.attempts.completes, hasLength(2));
+    expect(_gate(harness), isA<GateOpen>());
+    expect(_flow(harness).notice, isA<SignedInNotice>());
+  });
+
+  testWidgets('a forged message', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester);
+    await _press(tester);
+
+    rig.channel.deliver(attemptNotice);
+    await tester.pumpAndSettle();
+    rig.channel.deliver('notice-of-some-other-attempt');
+    await tester.pumpAndSettle();
+
+    // The server still says the attempt is live, so nothing changed.
+    expect(rig.attempts.completes, isNotEmpty);
+    expect(_gate(harness), isA<GateWaiting>());
+    expect(find.byKey(SignInKeys.waiting), findsOne);
+    expect(_flow(harness).notice, isNull);
+    expect(_flow(harness).attempt, isNotNull);
+    expect(find.byType(AppFrame), findsNothing);
+  });
+
+  testWidgets('the message arrives while the tab is still starting', (
+    tester,
+  ) async {
+    final rig = GateRig()..server.holdViewer = Completer<void>();
+    final harness = await rig.pump(tester, settle: false);
+    await tester.pump();
+    expect(rig.server.to('/auth/esi/viewer'), hasLength(1));
+
+    // The first check answered "no session" when it reached the server; a
+    // sign-in lands, and the callback page's message arrives before it ends.
+    rig.server.signIn(_a);
+    rig.channel.deliver(attemptNotice);
+    rig.server.holdViewer!.complete();
+    await tester.pumpAndSettle();
+
+    expect(rig.server.to('/auth/esi/viewer'), hasLength(2));
+    expect(_gate(harness), isA<GateOpen>());
+    final shown = harness.container.read(accountProvider).connected;
+    expect(shown?.pilot.name, 'Aster Vey');
+  });
+
+  testWidgets('another sign-in replaced the cookie', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester);
+    rig.attempts.answerWith(settled('signedIn', name: 'Aster Vey', ref: _a));
+    await _press(tester);
+
+    // Another tab's sign-in set the cookie after the first attempt finished.
+    rig.server
+      ..signIn(_a)
+      ..signIn(_b, name: 'Bo Kaner', characterId: '2112000002');
+    rig.channel.deliver(attemptNotice);
+    await tester.pumpAndSettle();
+
+    final shown = harness.container.read(accountProvider).connected;
+    expect(shown?.pilot.name, 'Bo Kaner');
+    expect(_gate(harness), isA<GateOpen>());
+    expect(_flow(harness).notice, isNull);
+  });
+
+  testWidgets('the cookie never arrived', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester);
+    rig.attempts.answerWith(settled('signedIn', name: 'Aster Vey', ref: _a));
+    await _press(tester);
+
+    // The server recorded the sign-in; the browser holds no cookie.
+    rig.channel.deliver(attemptNotice);
+    await tester.pumpAndSettle();
+
+    expect(_gate(harness), isA<GateSignIn>());
+    expect(_flow(harness).words, SignInWords.notConfirmed);
+    expect(find.byKey(SignInKeys.button), findsOne);
+    expect(_flow(harness).notice, isNull);
+  });
+
+  testWidgets('the attempt ended', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester);
+    rig.attempts.answerWith(settled('ended'));
+    await _press(tester);
+
+    rig.platform.wakeups.focusWindow();
+    await tester.pumpAndSettle();
+
+    expect(_flow(harness).words, SignInWords.ended);
+    expect(find.byKey(SignInKeys.words), findsOne);
+    expect(find.byKey(SignInKeys.button), findsOne);
+    expect(find.byKey(SignInKeys.waiting), findsNothing);
+  });
+
+  testWidgets('the outcome was lost', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester);
+    rig.attempts.answerWith(lost());
+    await _press(tester);
+
+    rig.platform.wakeups.focusWindow();
+    await tester.pumpAndSettle();
+
+    // The viewer shows no session: not confirmed, and never "nothing changed".
+    expect(_flow(harness).words, SignInWords.notConfirmed);
+    expect(_flow(harness).words, isNot(SignInWords.ended));
+    expect(_flow(harness).words, isNot(SignInWords.cancelled));
+    expect(find.byKey(SignInKeys.button), findsOne);
+  });
+
+  testWidgets('the outcome was lost but the cookie names a session', (
+    tester,
+  ) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester);
+    rig.attempts.answerWith(lost());
+    await _press(tester);
+
+    rig.server.signIn(_a);
+    rig.platform.wakeups.focusWindow();
+    await tester.pumpAndSettle();
+
+    expect(_gate(harness), isA<GateOpen>());
+    expect(harness.container.read(accountProvider).connected, isNotNull);
+  });
+
+  testWidgets('a guest', (tester) async {
+    final rig = GateRig();
+    rig.server.standings[_a] = 'guest';
+    final harness = await rig.pump(tester);
+    rig.attempts.answerWith(settled('guest', name: 'Aster Vey', ref: _a));
+    await _press(tester);
+
+    rig.server.signIn(_a);
+    rig.channel.deliver(attemptNotice);
+    await tester.pumpAndSettle();
+
+    expect(_gate(harness), isA<GateOpen>());
+    expect(
+      _flow(harness).notice,
+      isA<SignedInNotice>().having((notice) => notice.guest, 'guest', isTrue),
+    );
+    expect(find.byKey(SignInKeys.noticeBar), findsOne);
+  });
+
+  testWidgets('no access', (tester) async {
+    final rig = GateRig()..server.signIn(_a);
+    rig.server.standings[_a] = 'noAccess';
+    final harness = await rig.pump(tester, location: '/settings');
+
+    expect(_gate(harness), isA<GateNoAccess>());
+    expect(find.byKey(SignInKeys.noAccess), findsOne);
+    expect(find.byKey(SignInKeys.noAccessSignOut), findsOne);
+    // The test platform is not a desktop holding a reservation.
+    expect(find.byKey(SignInKeys.noAccessReturn), findsNothing);
+    _expectNoFrame();
+    expect(_address(harness).path, '/settings');
+  });
+
+  testWidgets('access is granted later', (tester) async {
+    final rig = GateRig()..server.signIn(_a);
+    rig.server.standings[_a] = 'noAccess';
+    final harness = await rig.pump(tester, location: '/settings');
+    expect(_gate(harness), isA<GateNoAccess>());
+
+    rig.server.standings[_a] = 'member';
+    rig.platform.wakeups.focusWindow();
+    await tester.pumpAndSettle();
+
+    expect(_gate(harness), isA<GateOpen>());
+    expect(find.byType(AppFrame), findsOne);
+    expect(_address(harness).path, '/settings');
+  });
+
+  testWidgets('sign-out the server has not confirmed is not re-adopted', (
+    tester,
+  ) async {
+    final rig = GateRig()..server.signIn(_a);
+    rig.server.endAnswers.add(EndAnswer.retry);
+    final harness = await rig.pump(tester);
+    expect(_gate(harness), isA<GateOpen>());
+
+    await harness.container.read(accountProvider.notifier).signOut();
+    await tester.pumpAndSettle();
+
+    expect(_gate(harness), isA<GateSignOutUnconfirmed>());
+    expect(find.byKey(SignInKeys.signOutUnconfirmed), findsOne);
+    _expectNoFrame();
+
+    // The cookie still names the session, and a check does not take it back.
+    final account = harness.container.read(accountProvider.notifier);
+    expect(await account.checkViewer(), isA<ViewerCheckSkipped>());
+    expect(harness.container.read(accountProvider).connected, isNull);
+
+    await tester.tap(find.byKey(SignInKeys.signOutAgain));
+    await tester.pumpAndSettle();
+
+    expect(_gate(harness), isA<GateSignIn>());
+    expect(find.byKey(SignInKeys.button), findsOne);
+  });
+}

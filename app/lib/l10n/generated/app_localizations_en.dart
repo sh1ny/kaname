@@ -1234,4 +1234,183 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get paletteGroupGameData => 'Game data';
+
+  @override
+  String get gateSignInGeneric => 'Sign in to Kaname';
+
+  @override
+  String get gateSignInToOpen => 'Sign in to open';
+
+  @override
+  String get gateSignInButton => 'Sign in with EVE Online';
+
+  @override
+  String get gateWaitingNote =>
+      'Finish on EVE Online in the other tab. Kaname will notice.';
+
+  @override
+  String get gateOpenEve => 'Open EVE Online';
+
+  @override
+  String get gateCancel => 'Cancel';
+
+  @override
+  String get gateWordsCancelled => 'Sign-in cancelled. Nothing changed.';
+
+  @override
+  String get gateWordsFailed =>
+      'Kaname couldn\'t finish signing you in. Nothing was saved.';
+
+  @override
+  String get gateWordsEveDown =>
+      'EVE Online\'s sign-in isn\'t answering. Try again when it\'s back.';
+
+  @override
+  String get gateWordsEnded =>
+      'This sign-in ended before it finished. Nothing changed.';
+
+  @override
+  String get gateWordsNotConfirmed =>
+      'Kaname couldn\'t confirm the sign-in. Try again.';
+
+  @override
+  String get gateWordsBusy =>
+      'Kaname is busy right now. Try again in a moment.';
+
+  @override
+  String get gateWordsUnavailable =>
+      'Kaname can\'t be reached to sign in. Try again.';
+
+  @override
+  String get gateServerLabel => 'Server';
+
+  @override
+  String get gateChange => 'Change';
+
+  @override
+  String get gateChangeField => 'Server address';
+
+  @override
+  String get gateChangeConfirm => 'Use this server';
+
+  @override
+  String get gateChangeEmpty => 'Enter a server address.';
+
+  @override
+  String get gateChangeInvalid =>
+      'That address can\'t be used. Enter an http or https address.';
+
+  @override
+  String get gateChangeUnavailable => 'The server can\'t be changed here.';
+
+  @override
+  String get gateChangeNotSaved =>
+      'The address couldn\'t be saved on this device.';
+
+  @override
+  String get gateAddressInvalid =>
+      'The server address can\'t be used. Change it to sign in.';
+
+  @override
+  String get gateAddressInsecure =>
+      'Sign-in needs a secure address (https). Change the server to sign in.';
+
+  @override
+  String get gateConfirming => 'Checking your sign-in…';
+
+  @override
+  String get gateUnreachableTitle => 'Kaname can\'t be reached';
+
+  @override
+  String get gateUnreachableBody => 'Check your connection and try again.';
+
+  @override
+  String get gateTryAgain => 'Try again';
+
+  @override
+  String get gateNoAccessTitle => 'You\'re signed in, but have no access yet';
+
+  @override
+  String get gateNoAccessBody => 'Ask your Kaname admin to give you access.';
+
+  @override
+  String get gateSignOutUnconfirmedTitle => 'Sign-out not confirmed';
+
+  @override
+  String get gateSignOutUnconfirmedBody =>
+      'Kaname couldn\'t confirm that you were signed out. Sign out again to be sure.';
+
+  @override
+  String get gateSignOutAgain => 'Sign out again';
+
+  @override
+  String get gateSigningOut => 'Signing out…';
+
+  @override
+  String get gateRecoveringTitle => 'Finishing an earlier change';
+
+  @override
+  String get gateNoticeDismiss => 'Dismiss';
+
+  @override
+  String gateSignedInAs(String name) {
+    return 'Signed in as $name';
+  }
+
+  @override
+  String gateSignedInAsGuest(String name) {
+    return 'Signed in as $name as a guest';
+  }
+
+  @override
+  String get gateReplaced => 'Another sign-in in this browser replaced it.';
+
+  @override
+  String get writeAdded => 'Character added.';
+
+  @override
+  String get writeGranted => 'Skills permission granted.';
+
+  @override
+  String get writeNotAdded => 'The character wasn\'t added.';
+
+  @override
+  String get writeNotGranted => 'The permission wasn\'t granted.';
+
+  @override
+  String get writeOnAnotherAccount =>
+      'That character is already on another Kaname account and wasn\'t added.';
+
+  @override
+  String get writeOwnershipChangedAdd =>
+      'That character changed EVE accounts, so it wasn\'t added.';
+
+  @override
+  String get writeOwnershipChangedGrant =>
+      'That character changed EVE accounts, so nothing was granted.';
+
+  @override
+  String get writeUnconfirmed =>
+      'Kaname couldn\'t confirm the change. Your account has been reloaded.';
+
+  @override
+  String get writeCancelled => 'Cancelled. Nothing changed.';
+
+  @override
+  String get writeFailed => 'Kaname couldn\'t finish. Nothing was saved.';
+
+  @override
+  String get writeEveDown =>
+      'EVE Online isn\'t answering. Try again when it\'s back.';
+
+  @override
+  String get writeEnded =>
+      'This attempt ended before it finished. Nothing changed.';
+
+  @override
+  String get writeBusy => 'Kaname is busy right now. Try again in a moment.';
+
+  @override
+  String get writeUnavailable =>
+      'Kaname can\'t be reached to start this. Try again.';
 }

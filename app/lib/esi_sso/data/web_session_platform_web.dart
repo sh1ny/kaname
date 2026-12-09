@@ -16,6 +16,9 @@ final class _BrowserPlatform implements WebSessionPlatform {
   final markers = _SessionStorageMarker();
 
   @override
+  final landing = _SessionStorageLanding();
+
+  @override
   final wakeups = _WindowWakeups();
 
   @override
@@ -75,6 +78,22 @@ final class _SessionStorageMarker implements RecoveryMarkerStore {
       web.window.sessionStorage.removeItem(_key);
     } on Object {
       // A marker that cannot be removed is read again, and ends with the tab.
+    }
+  }
+}
+
+final class _SessionStorageLanding implements LandingStore {
+  static const _key = 'kaname-landing';
+
+  @override
+  Landing? take() {
+    try {
+      final raw = web.window.sessionStorage.getItem(_key);
+      web.window.sessionStorage.removeItem(_key);
+      if (raw == null || raw.length > 1024) return null;
+      return parseLanding(raw);
+    } on Object {
+      return null;
     }
   }
 }

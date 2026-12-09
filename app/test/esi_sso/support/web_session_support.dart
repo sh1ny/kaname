@@ -36,6 +36,16 @@ final class FakeBrowserServer {
   /// Scripted answers by path. A route answers 200 with `{}` by default.
   final routes = <String, FutureOr<http.Response> Function(http.Request)>{};
 
+  /// The standing the viewer reports by session reference; `member` when
+  /// absent.
+  final standings = <String, String>{};
+
+  /// When true, every request fails as an unreachable server does.
+  bool down = false;
+
+  /// When set, a viewer request waits for it, as a slow server does.
+  Completer<void>? holdViewer;
+
   /// The bodies the end-by-reference route received.
   final ended = <String>[];
 
@@ -64,20 +74,25 @@ final class FakeBrowserServer {
   /// Answers one request.
   Future<http.Response> handle(http.Request request) async {
     requests.add(request);
+    if (down) throw http.ClientException('unreachable');
     switch (request.url.path) {
       case '/auth/esi/viewer':
+        // The server answers from what it holds when the request arrives; a
+        // held request only delays the reply.
         final session = live[cookie];
-        if (cookie == null || session == null) {
-          return json({'status': 'signInRequired'}, 401);
-        }
-        return json({
-          'memberId': session.memberId,
-          'characterId': session.characterId,
-          'characterName': session.name,
-          'admin': false,
-          'sessionRef': cookie,
-          'standing': 'member',
-        });
+        final reply = cookie == null || session == null
+            ? json({'status': 'signInRequired'}, 401)
+            : json({
+                'memberId': session.memberId,
+                'characterId': session.characterId,
+                'characterName': session.name,
+                'admin': false,
+                'sessionRef': cookie,
+                'standing': standings[cookie] ?? 'member',
+              });
+        final hold = holdViewer;
+        if (hold != null) await hold.future;
+        return reply;
       case '/auth/esi/session/end':
         final body = jsonDecode(request.body) as Map<String, Object?>;
         final ref = body['sessionRef']! as String;
@@ -189,6 +204,23 @@ final class FakeMarkers implements RecoveryMarkerStore {
   }
 }
 
+/// The landing entry of a tab, read once.
+final class FakeLanding implements LandingStore {
+  /// The entry the EVE tab left, or null.
+  Landing? entry;
+
+  /// How many times the tab read it.
+  int takes = 0;
+
+  @override
+  Landing? take() {
+    takes++;
+    final value = entry;
+    entry = null;
+    return value;
+  }
+}
+
 /// Focus and online events fired by the test.
 final class FakeWakeups implements BrowserWakeups {
   final _focus = StreamController<void>.broadcast(sync: true);
@@ -223,6 +255,9 @@ final class FakeWebPlatform implements WebSessionPlatform {
 
   @override
   final FakeWakeups wakeups = FakeWakeups();
+
+  @override
+  final FakeLanding landing = FakeLanding();
 
   /// The generated clients that had cookie auth turned on.
   final enabled = <Client>[];

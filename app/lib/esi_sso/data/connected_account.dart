@@ -33,6 +33,138 @@ final class ConnectedAttempt {
   final bool linking;
 }
 
+/// What a web attempt does once it settles.
+enum WebAttemptKind {
+  /// Signs the pilot in.
+  signIn,
+
+  /// Asks for the skills permission for the signed-in session.
+  permission,
+
+  /// Adds a character to the signed-in account.
+  link,
+}
+
+/// A started web attempt. The proof stays in the starting tab's memory.
+final class WebAttempt {
+  const WebAttempt._(this.url, this._id, this._proof, this.notice, this.kind);
+
+  /// EVE's authorization page for this attempt.
+  final Uri url;
+  final String _id;
+  final String _proof;
+
+  /// The non-secret value the callback page names this attempt by.
+  final String notice;
+
+  /// What the attempt does.
+  final WebAttemptKind kind;
+}
+
+/// The server's answer to starting a web attempt.
+sealed class WebBegin {
+  const WebBegin();
+}
+
+/// The server started the attempt.
+final class WebBeginStarted extends WebBegin {
+  /// Carries the attempt.
+  const WebBeginStarted(this.attempt);
+
+  /// The attempt to open and watch.
+  final WebAttempt attempt;
+}
+
+/// The server did not start an attempt.
+final class WebBeginRefused extends WebBegin {
+  /// Names why, as a fixed notice.
+  const WebBeginRefused(this.reason);
+
+  /// [AccountNotice.busy], [AccountNotice.signedOut] or
+  /// [AccountNotice.unavailable].
+  final AccountNotice reason;
+}
+
+/// How a web attempt settled, as the server holds it (design D4).
+enum WebOutcomeKind {
+  /// A sign-in succeeded.
+  signedIn,
+
+  /// A sign-in succeeded for an account with no member standing.
+  guest,
+
+  /// A sign-in succeeded for an account with no access.
+  noAccess,
+
+  /// The pilot cancelled on EVE's page.
+  cancelled,
+
+  /// The server could not finish the attempt.
+  failed,
+
+  /// CCP could not be reached.
+  eveDown,
+
+  /// The attempt expired or its browser value was overwritten.
+  ended,
+
+  /// The skills permission was granted.
+  granted,
+
+  /// The skills permission was not granted.
+  notGranted,
+
+  /// A character was added.
+  linked,
+
+  /// A character was not added.
+  notLinked,
+
+  /// The character belongs to another account.
+  onAnotherAccount,
+
+  /// The character's ownership changed and nothing was granted or added.
+  ownershipChanged,
+}
+
+/// The server's answer to asking for a web attempt's outcome.
+sealed class WebOutcome {
+  const WebOutcome();
+}
+
+/// The attempt is live and has not settled.
+final class WebOutcomePending extends WebOutcome {
+  /// Creates the answer.
+  const WebOutcomePending();
+}
+
+/// The attempt settled.
+final class WebOutcomeSettled extends WebOutcome {
+  /// Creates the answer.
+  const WebOutcomeSettled(this.kind, {this.name, this.sessionRef});
+
+  /// How it settled.
+  final WebOutcomeKind kind;
+
+  /// The character the outcome names, when it names one.
+  final String? name;
+
+  /// The reference of the session a sign-in issued.
+  final String? sessionRef;
+}
+
+/// The server no longer knows the attempt. It never means nothing changed.
+final class WebOutcomeUnknown extends WebOutcome {
+  /// Creates the answer.
+  const WebOutcomeUnknown();
+}
+
+/// The reply settled nothing: a lost reply, a refusal or a malformed body.
+final class WebOutcomeUnavailable extends WebOutcome {
+  /// Creates the answer.
+  const WebOutcomeUnavailable();
+}
+
 /// Whether a viewer check can replace or end the connected session.
 sealed class ViewerRefresh {
   const ViewerRefresh();
@@ -439,6 +571,89 @@ final class ConnectedAccount {
     );
   }
 
+  /// Starts a web attempt for the tab (design D3, D10).
+  ///
+  /// [session] is the signed-in session a permission or link acts for, and is
+  /// null for a sign-in. [returnTo] is the address to open after a sign-in.
+  Future<WebBegin> beginWeb({
+    required WebAttemptKind kind,
+    required String returnTo,
+    ConnectedSession? session,
+  }) async {
+    final credential = session?.credentialFor(_base);
+    if (kind != WebAttemptKind.signIn && credential == null) {
+      return const WebBeginRefused(AccountNotice.signedOut);
+    }
+    final proof = base64Url
+        .encode(List.generate(32, (_) => _random.nextInt(256)))
+        .replaceAll('=', '');
+    final reply = await _request('begin', {
+      'native': false,
+      'proofDigest': sha256.convert(utf8.encode(proof)).toString(),
+      'returnTo': returnTo,
+      if (kind == WebAttemptKind.link) 'link': true,
+      if (kind == WebAttemptKind.permission) 'scoped': true,
+    }, credential: kind == WebAttemptKind.signIn ? null : credential);
+    if ((reply.code, reply.body) case (
+      200,
+      {
+        'attemptId': final String id,
+        'authorizationUrl': final String authorization,
+        'notice': final String notice,
+      },
+    )) {
+      final uri = Uri.tryParse(authorization);
+      if (_shape.hasMatch(id) &&
+          notice.isNotEmpty &&
+          notice.length <= 128 &&
+          uri?.origin == 'https://login.eveonline.com' &&
+          uri!.userInfo.isEmpty) {
+        return WebBeginStarted(WebAttempt._(uri, id, proof, notice, kind));
+      }
+      return const WebBeginRefused(AccountNotice.unavailable);
+    }
+    return WebBeginRefused(switch (reply.code) {
+      429 => AccountNotice.busy,
+      401 || 409 => AccountNotice.signedOut,
+      _ => AccountNotice.unavailable,
+    });
+  }
+
+  /// Asks the server how [attempt] settled, with the attempt's proof and no
+  /// session. The tab acts only on this answer (design D4, C5).
+  ///
+  /// The request names neither a link nor a permission: a live attempt of any
+  /// kind answers pending, and a settled or lost one answers by its id.
+  Future<WebOutcome> readOutcome(WebAttempt attempt) async {
+    final reply = await _request('complete', {
+      'attemptId': attempt._id,
+      'proof': attempt._proof,
+    }, nameSession: false);
+    switch ((reply.code, reply.body)) {
+      case (202, {'status': 'pending'}):
+        return const WebOutcomePending();
+      case (200, {'status': 'unknown'}):
+        return const WebOutcomeUnknown();
+      case (
+        200,
+        {'status': 'settled', 'outcome': final String name} &&
+            final Map<String, Object?> body,
+      ):
+        final kind = WebOutcomeKind.values.asNameMap()[name];
+        if (kind == null) return const WebOutcomeUnavailable();
+        final character = body['characterName'];
+        final reference = body['sessionRef'];
+        return WebOutcomeSettled(
+          kind,
+          name: character is String && character.length <= 200
+              ? character
+              : null,
+          sessionRef: isSessionRef(reference) ? reference as String : null,
+        );
+    }
+    return const WebOutcomeUnavailable();
+  }
+
   /// Redeems a matching browser binding or user-entered native code once.
   Future<(AccountNotice, ConnectedSession?)> complete(
     ConnectedAttempt attempt, {
@@ -534,7 +749,7 @@ final class ConnectedAccount {
           when body.length == 1 && body['status'] == 'signInRequired':
         return const WebViewerNone._();
       case (code: 200, body: final Map<String, Object?> body):
-        final pilot = AccountPilot.parse(body);
+        final pilot = AccountPilot.parse(body, strictStanding: true);
         if (pilot != null && isSessionRef(body['sessionRef'])) {
           return WebViewerSession._(
             ConnectedSession._(

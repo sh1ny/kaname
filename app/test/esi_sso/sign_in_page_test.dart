@@ -1,0 +1,140 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/esi_sso/logic/session_gate.dart';
+import 'package:kaname_app/esi_sso/logic/sign_in.dart';
+import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
+import 'package:kaname_app/shell/ui/app_frame.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/pump_shell.dart';
+import 'support/gate_support.dart';
+
+final _eve = Uri.parse('https://login.eveonline.com/v2/oauth/authorize?x=1');
+
+SignInState _flow(ShellHarness harness) =>
+    harness.container.read(signInProvider);
+
+bool _enabled(WidgetTester tester) =>
+    tester.widget<ButtonStyleButton>(find.byKey(SignInKeys.button)).onPressed !=
+    null;
+
+Future<void> _press(WidgetTester tester) async {
+  await tester.tap(find.byKey(SignInKeys.button));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('a known page', (tester) async {
+    final rig = GateRig();
+    await rig.pump(tester, location: '/settings');
+
+    expect(find.byKey(SignInKeys.headingPage), findsOne);
+    expect(find.byKey(SignInKeys.headingGeneric), findsNothing);
+    expect(
+      tester.widget<Text>(find.byKey(SignInKeys.pageName)).data,
+      'Settings',
+    );
+    expect(find.byKey(SignInKeys.button), findsOne);
+    // The web app's server is its own origin: no server name, no Change.
+    expect(find.byKey(SignInKeys.serverName), findsNothing);
+    expect(find.byKey(SignInKeys.change), findsNothing);
+  });
+
+  testWidgets('an unknown address', (tester) async {
+    final rig = GateRig();
+    await rig.pump(tester, location: '/no-such-area');
+
+    expect(find.byKey(SignInKeys.headingGeneric), findsOne);
+    expect(find.byKey(SignInKeys.headingPage), findsNothing);
+    expect(find.byKey(SignInKeys.pageName), findsNothing);
+    expect(find.textContaining('no-such-area'), findsNothing);
+  });
+
+  testWidgets('the pilot presses the button', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester, location: '/settings');
+
+    await _press(tester);
+
+    // The tab opens during the press, then `begin`, then it is sent to EVE.
+    expect(rig.opener.log, ['open', 'begin', 'navigate']);
+    expect(rig.attempts.begins, hasLength(1));
+    expect(rig.attempts.begins.single['returnTo'], '/settings');
+    expect(rig.attempts.begins.single['native'], false);
+    expect(rig.opener.windows.single.url, _eve);
+    expect(_flow(harness).attempt, isNotNull);
+    expect(harness.container.read(gateProvider), isA<GateWaiting>());
+    expect(find.byKey(SignInKeys.waiting), findsOne);
+    expect(find.byKey(SignInKeys.openEve), findsOne);
+    expect(find.byKey(SignInKeys.cancel), findsOne);
+    expect(find.byType(AppFrame), findsNothing);
+
+    // A second press starts no second attempt while one waits.
+    expect(_enabled(tester), isFalse);
+    expect(rig.attempts.begins, hasLength(1));
+  });
+
+  testWidgets('Cancel hides the waiting note and nothing else', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester);
+    await _press(tester);
+
+    await tester.tap(find.byKey(SignInKeys.cancel));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(SignInKeys.waiting), findsNothing);
+    expect(_enabled(tester), isTrue);
+    expect(_flow(harness).words, isNull);
+    // Nothing was sent to the server to cancel the attempt.
+    expect(rig.server.to('/auth/esi/cancel'), isEmpty);
+    expect(rig.opener.windows.single.closed, isFalse);
+  });
+
+  testWidgets('the server is busy or unreachable', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester);
+
+    rig.attempts.beginStatus = 429;
+    await _press(tester);
+    expect(rig.opener.log, ['open', 'begin', 'close']);
+    expect(_flow(harness).words, SignInWords.busy);
+    expect(find.byKey(SignInKeys.words), findsOne);
+    expect(find.byKey(SignInKeys.waiting), findsNothing);
+    expect(_enabled(tester), isTrue);
+
+    rig.opener.log.clear();
+    rig.attempts.beginStatus = 503;
+    await _press(tester);
+    expect(rig.opener.log, ['open', 'begin', 'close']);
+    expect(_flow(harness).words, SignInWords.unavailable);
+    expect(_enabled(tester), isTrue);
+
+    rig.opener.log.clear();
+    rig.attempts.beginStatus = 200;
+    rig.server.down = true;
+    await _press(tester);
+    expect(_flow(harness).words, SignInWords.unavailable);
+    expect(rig.opener.windows.every((window) => window.closed), isTrue);
+    expect(find.textContaining('Exception'), findsNothing);
+  });
+
+  testWidgets('the browser blocks the new tab', (tester) async {
+    final rig = GateRig();
+    rig.opener.refuse = true;
+    final harness = await rig.pump(tester);
+
+    await _press(tester);
+
+    expect(rig.opener.log, ['open', 'begin']);
+    expect(_flow(harness).attempt, isNotNull);
+    expect(find.byKey(SignInKeys.waiting), findsOne);
+
+    // The link opens EVE's page for the same attempt.
+    rig.opener.refuse = false;
+    await tester.tap(find.byKey(SignInKeys.openEve));
+    await tester.pumpAndSettle();
+
+    expect(rig.opener.log, ['open', 'begin', 'open', 'navigate']);
+    expect(rig.opener.windows.single.url, _eve);
+    expect(rig.attempts.begins, hasLength(1));
+  });
+}

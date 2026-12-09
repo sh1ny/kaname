@@ -9,12 +9,12 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | app-server-connection → Desktop and mobile take an optional build-time server address | Address given | `A/server/server_address_test.dart` | native define http://127.0.0.1:8080/ is the target | green |
 | app-server-connection → Desktop and mobile take an optional build-time server address | A stored address | `A/server/server_target_test.dart` | a stored address | green |
 | app-server-connection → Desktop and mobile take an optional build-time server address | No address | `A/server/server_status_test.dart` | no address gives NotConfigured, makes no call, and the UI shows No server configured | green |
-| app-server-connection → Desktop and mobile take an optional build-time server address | Invalid address | `A/esi_sso/native_sign_in_page_test.dart` | invalid address | red |
-| app-server-connection → An unreachable server is shown without internal detail | Server stopped | `A/esi_sso/session_gate_test.dart` | server stopped | red |
+| app-server-connection → Desktop and mobile take an optional build-time server address | Invalid address | `A/esi_sso/native_sign_in_page_test.dart` | invalid address | green |
+| app-server-connection → An unreachable server is shown without internal detail | Server stopped | `A/esi_sso/session_gate_test.dart` | server stopped | green |
 | app-server-connection → An unreachable server is shown without internal detail | Server stops while signed in | `A/server/server_status_test.dart` | failure or 10s time-out gives Unreachable with no exception text and the shell still navigates | green |
 | app-server-connection → An unreachable server is shown without internal detail | Server comes back | `A/server/server_status_test.dart` | Check again after Unreachable shows the new answer | green |
 | app-shell → Every destination has a route and deep links work | Deep link on the web | `A/shell/router_test.dart` | a deep link opens its page with its area selected | green |
-| app-shell → Every destination has a route and deep links work | Deep link signed out | `A/esi_sso/session_gate_test.dart` | deep link signed out | red |
+| app-shell → Every destination has a route and deep links work | Deep link signed out | `A/esi_sso/session_gate_test.dart` | deep link signed out | green |
 | app-shell → Every destination has a route and deep links work | The root address | `A/shell/router_test.dart` | the root location redirects to the first visible area | green |
 | app-shell → Every destination has a route and deep links work | Unknown path | `A/shell/router_test.dart` | an unknown path shows not-found in place with a way to the first visible area | green |
 | app-shell → Areas show only once a module ships and the person may use them | Only Settings has a module | `A/shell/app_frame_test.dart` | only Settings is in the rail, bottom bar and search | green |
@@ -29,9 +29,9 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | app-shell → The character chip is on every screen | Signed in | `A/shell/character_chip_test.dart` | signed in shows initials and name | green |
 | app-shell → The character chip is on every screen | Sign out while an account change finishes | `A/shell/character_chip_test.dart` | Sign out is disabled with a reason while the account is busy | green |
 | app-shell → The character chip is on every screen | The session changes with the menu open | `A/shell/character_chip_test.dart` | a replaced session closes the menu, focuses the chip, and the retained Sign out for the old session does nothing | green |
-| app-shell → The character chip is on every screen | Signing out from the chip | `A/shell/character_chip_test.dart` | signing out from the chip | red |
+| app-shell → The character chip is on every screen | Signing out from the chip | `A/shell/character_chip_test.dart` | signing out from the chip | green |
 | app-shell → The character chip is on every screen | The phone search is open | `A/shell/top_bar_test.dart` | the chip hides while the phone search is open and returns when it closes | green |
-| app-shell → The character chip is on every screen | Signed out | `A/shell/character_chip_test.dart` | signed out | red |
+| app-shell → The character chip is on every screen | Signed out | `A/shell/character_chip_test.dart` | signed out | green |
 | app-shell → The character chip is on every screen | A name too long for the bar | `A/shell/character_chip_test.dart` | a long name ends in an ellipsis and stays the semantic label | green |
 | esi-sso → Each mode signs in through its own CCP registration | Confidential browser sign-in | `S/integration/esi/sso_web_callback_test.dart` | confidential browser sign-in | green |
 | esi-sso → Each mode signs in through its own CCP registration | Native desktop sign-in | `A/esi_sso/native_sso_test.dart` | Native desktop sign-in | green |
@@ -70,22 +70,22 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | member-accounts → Linking requires fresh CCP proof and a live source session | A link proof expires while the membership transaction waits for the release lock | `S/integration/esi/connected_sso_test.dart` | a verified link expires while held at its membership lock | green |
 | member-accounts → Linking requires fresh CCP proof and a live source session | An authorization for a link cannot be used for another purpose | `S/integration/esi/connected_sso_test.dart` | sign-in and link proofs cannot cross purposes | green |
 | member-accounts → Linking requires fresh CCP proof and a live source session | A link start or completion is refused for the current viewer | `A/esi_sso/member_accounts_settings_test.dart` | $label refusal checks the captured viewer: HTTP $status | green |
-| member-accounts → Linking requires fresh CCP proof and a live source session | Forgetting a web link attempt in the tab does not cancel it | `A/esi_sso/write_outcome_test.dart` | forgetting a web link attempt in the tab does not cancel it | red |
-| web-session → Signed out, every address shows the sign-in page | A deep link opened signed out | `A/esi_sso/session_gate_test.dart` | a deep link opened signed out | red |
-| web-session → Signed out, every address shows the sign-in page | The root address opened signed out | `A/esi_sso/session_gate_test.dart` | the root address opened signed out | red |
-| web-session → Signed out, every address shows the sign-in page | An unknown address opened signed out | `A/esi_sso/session_gate_test.dart` | an unknown address opened signed out | red |
-| web-session → Signed out, every address shows the sign-in page | The session ends while a page is open | `A/esi_sso/session_gate_test.dart` | the session ends while a page is open | red |
-| web-session → Signed out, every address shows the sign-in page | A desktop or phone app with no server | `A/esi_sso/native_sign_in_page_test.dart` | a desktop or phone app with no server | red |
-| web-session → The sign-in page names where the address leads | A known page | `A/esi_sso/sign_in_page_test.dart` | a known page | red |
-| web-session → The sign-in page names where the address leads | An unknown address | `A/esi_sso/sign_in_page_test.dart` | an unknown address | red |
-| web-session → The sign-in page names where the address leads | A connected desktop app | `A/esi_sso/native_sign_in_page_test.dart` | a connected desktop app | red |
-| web-session → A desktop or phone app can change its server on the sign-in page | The pilot changes the server | `A/esi_sso/native_sign_in_page_test.dart` | the pilot changes the server | red |
-| web-session → A desktop or phone app can change its server on the sign-in page | An invalid address | `A/esi_sso/native_sign_in_page_test.dart` | an invalid address | red |
-| web-session → A desktop or phone app can change its server on the sign-in page | An address that isn't secure | `A/esi_sso/native_sign_in_page_test.dart` | an address that isn't secure | red |
-| web-session → A desktop or phone app can change its server on the sign-in page | The build's address is invalid | `A/esi_sso/native_sign_in_page_test.dart` | the build's address is invalid | red |
-| web-session → Web sign-in opens EVE in a new tab | The pilot presses the button | `A/esi_sso/sign_in_page_test.dart` | the pilot presses the button | red |
-| web-session → Web sign-in opens EVE in a new tab | The server is busy or unreachable | `A/esi_sso/sign_in_page_test.dart` | the server is busy or unreachable | red |
-| web-session → Web sign-in opens EVE in a new tab | The browser blocks the new tab | `A/esi_sso/sign_in_page_test.dart` | the browser blocks the new tab | red |
+| member-accounts → Linking requires fresh CCP proof and a live source session | Forgetting a web link attempt in the tab does not cancel it | `A/esi_sso/write_outcome_test.dart` | forgetting a web link attempt in the tab does not cancel it | green |
+| web-session → Signed out, every address shows the sign-in page | A deep link opened signed out | `A/esi_sso/session_gate_test.dart` | a deep link opened signed out | green |
+| web-session → Signed out, every address shows the sign-in page | The root address opened signed out | `A/esi_sso/session_gate_test.dart` | the root address opened signed out | green |
+| web-session → Signed out, every address shows the sign-in page | An unknown address opened signed out | `A/esi_sso/session_gate_test.dart` | an unknown address opened signed out | green |
+| web-session → Signed out, every address shows the sign-in page | The session ends while a page is open | `A/esi_sso/session_gate_test.dart` | the session ends while a page is open | green |
+| web-session → Signed out, every address shows the sign-in page | A desktop or phone app with no server | `A/esi_sso/native_sign_in_page_test.dart` | a desktop or phone app with no server | green |
+| web-session → The sign-in page names where the address leads | A known page | `A/esi_sso/sign_in_page_test.dart` | a known page | green |
+| web-session → The sign-in page names where the address leads | An unknown address | `A/esi_sso/sign_in_page_test.dart` | an unknown address | green |
+| web-session → The sign-in page names where the address leads | A connected desktop app | `A/esi_sso/native_sign_in_page_test.dart` | a connected desktop app | green |
+| web-session → A desktop or phone app can change its server on the sign-in page | The pilot changes the server | `A/esi_sso/native_sign_in_page_test.dart` | the pilot changes the server | green |
+| web-session → A desktop or phone app can change its server on the sign-in page | An invalid address | `A/esi_sso/native_sign_in_page_test.dart` | an invalid address | green |
+| web-session → A desktop or phone app can change its server on the sign-in page | An address that isn't secure | `A/esi_sso/native_sign_in_page_test.dart` | an address that isn't secure | green |
+| web-session → A desktop or phone app can change its server on the sign-in page | The build's address is invalid | `A/esi_sso/native_sign_in_page_test.dart` | the build's address is invalid | green |
+| web-session → Web sign-in opens EVE in a new tab | The pilot presses the button | `A/esi_sso/sign_in_page_test.dart` | the pilot presses the button | green |
+| web-session → Web sign-in opens EVE in a new tab | The server is busy or unreachable | `A/esi_sso/sign_in_page_test.dart` | the server is busy or unreachable | green |
+| web-session → Web sign-in opens EVE in a new tab | The browser blocks the new tab | `A/esi_sso/sign_in_page_test.dart` | the browser blocks the new tab | green |
 | web-session → Attempts from one browser do not displace each other | Two tabs start attempts | `S/integration/esi/sso_web_callback_test.dart` | two tabs start attempts | green |
 | web-session → Attempts from one browser do not displace each other | Two first presses at once | `S/integration/esi/sso_web_callback_test.dart` | two first presses at once | green |
 | web-session → The server finishes web attempts on its callback | The pilot approves on EVE's page | `S/integration/esi/sso_web_callback_test.dart` | the pilot approves on EVE's page | green |
@@ -96,7 +96,7 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | web-session → The session cookie is HttpOnly and same-origin | The cookie's attributes | `S/integration/esi/sso_web_callback_test.dart` | the cookie's attributes | green |
 | web-session → The session cookie is HttpOnly and same-origin | A reload keeps the pilot signed in | `S/integration/esi/sso_cookie_csrf_test.dart` | a reload keeps the pilot signed in | green |
 | web-session → The session cookie is HttpOnly and same-origin | The deploy guide names the hostname rule | n/a | mechanical check: deploy/README.md names the hostname rule, port sharing and the localhost exception (task 8.3) | n/a |
-| web-session → The session cookie is HttpOnly and same-origin | The session has expired | `A/esi_sso/session_gate_test.dart` | the session has expired | red |
+| web-session → The session cookie is HttpOnly and same-origin | The session has expired | `A/esi_sso/session_gate_test.dart` | the session has expired | green |
 | web-session → Cookie-authenticated calls are refused from other sites | The app's own call | `S/integration/esi/sso_cookie_csrf_test.dart` | the app's own call | green |
 | web-session → Cookie-authenticated calls are refused from other sites | A cross-site form | `S/integration/esi/sso_cookie_csrf_test.dart` | a cross-site form | green |
 | web-session → Cookie-authenticated calls are refused from other sites | Mixed or repeated credentials | `S/integration/esi/sso_cookie_csrf_test.dart` | mixed or repeated credentials | green |
@@ -104,20 +104,20 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | web-session → A tab acts only as the session it shows | Another tab signs in as the same character | `S/integration/esi/sso_cookie_dispatch_test.dart` | another tab signs in as the same character | green |
 | web-session → A tab acts only as the session it shows | Signing out after another tab signed in | `A/esi_sso/session_credential_test.dart` | signing out after another tab signed in | green |
 | web-session → A tab acts only as the session it shows | A capability refusal | `A/esi_sso/session_credential_test.dart` | a capability refusal | green |
-| web-session → The starting tab notices a finished attempt | The pilot closes the EVE tab | `A/esi_sso/session_gate_test.dart` | the pilot closes the EVE tab | red |
-| web-session → The starting tab notices a finished attempt | The message is lost | `A/esi_sso/session_gate_test.dart` | the message is lost | red |
-| web-session → The starting tab notices a finished attempt | The message arrives during a check | `A/esi_sso/session_gate_test.dart` | the message arrives during a check | red |
-| web-session → The starting tab notices a finished attempt | A forged message | `A/esi_sso/session_gate_test.dart` | a forged message | red |
-| web-session → The starting tab notices a finished attempt | The message arrives while the tab is still starting | `A/esi_sso/session_gate_test.dart` | the message arrives while the tab is still starting | red |
-| web-session → A sign-in is confirmed only for the session it issued | Another sign-in replaced the cookie | `A/esi_sso/session_gate_test.dart` | another sign-in replaced the cookie | red |
-| web-session → A sign-in is confirmed only for the session it issued | The cookie never arrived | `A/esi_sso/session_gate_test.dart` | the cookie never arrived | red |
-| web-session → A permission or add-character outcome refreshes what it may have changed | An ownership change on add-character | `A/esi_sso/write_outcome_test.dart` | an ownership change on add-character | red |
-| web-session → A permission or add-character outcome refreshes what it may have changed | A late outcome after the tab changed session | `A/esi_sso/write_outcome_test.dart` | a late outcome after the tab changed session | red |
-| web-session → A permission or add-character outcome refreshes what it may have changed | Unconfirmed permission | `A/esi_sso/write_outcome_test.dart` | unconfirmed permission | red |
-| web-session → A permission or add-character outcome refreshes what it may have changed | Cancelled in the tab, approved on EVE | `A/esi_sso/write_outcome_test.dart` | cancelled in the tab, approved on EVE | red |
-| web-session → A permission or add-character outcome refreshes what it may have changed | Unconfirmed add-character | `A/esi_sso/write_outcome_test.dart` | unconfirmed add-character | red |
+| web-session → The starting tab notices a finished attempt | The pilot closes the EVE tab | `A/esi_sso/session_gate_test.dart` | the pilot closes the EVE tab | green |
+| web-session → The starting tab notices a finished attempt | The message is lost | `A/esi_sso/session_gate_test.dart` | the message is lost | green |
+| web-session → The starting tab notices a finished attempt | The message arrives during a check | `A/esi_sso/session_gate_test.dart` | the message arrives during a check | green |
+| web-session → The starting tab notices a finished attempt | A forged message | `A/esi_sso/session_gate_test.dart` | a forged message | green |
+| web-session → The starting tab notices a finished attempt | The message arrives while the tab is still starting | `A/esi_sso/session_gate_test.dart` | the message arrives while the tab is still starting | green |
+| web-session → A sign-in is confirmed only for the session it issued | Another sign-in replaced the cookie | `A/esi_sso/session_gate_test.dart` | another sign-in replaced the cookie | green |
+| web-session → A sign-in is confirmed only for the session it issued | The cookie never arrived | `A/esi_sso/session_gate_test.dart` | the cookie never arrived | green |
+| web-session → A permission or add-character outcome refreshes what it may have changed | An ownership change on add-character | `A/esi_sso/write_outcome_test.dart` | an ownership change on add-character | green |
+| web-session → A permission or add-character outcome refreshes what it may have changed | A late outcome after the tab changed session | `A/esi_sso/write_outcome_test.dart` | a late outcome after the tab changed session | green |
+| web-session → A permission or add-character outcome refreshes what it may have changed | Unconfirmed permission | `A/esi_sso/write_outcome_test.dart` | unconfirmed permission | green |
+| web-session → A permission or add-character outcome refreshes what it may have changed | Cancelled in the tab, approved on EVE | `A/esi_sso/write_outcome_test.dart` | cancelled in the tab, approved on EVE | green |
+| web-session → A permission or add-character outcome refreshes what it may have changed | Unconfirmed add-character | `A/esi_sso/write_outcome_test.dart` | unconfirmed add-character | green |
 | web-session → The EVE tab goes to the return address when no tab answers | The starting tab was closed | `S/web/closing_page.test.mjs` | the starting tab was closed | green |
-| web-session → The EVE tab goes to the return address when no tab answers | Another sign-in replaced the cookie first | `A/esi_sso/landing_test.dart` | another sign-in replaced the cookie first | red |
+| web-session → The EVE tab goes to the return address when no tab answers | Another sign-in replaced the cookie first | `A/esi_sso/landing_test.dart` | another sign-in replaced the cookie first | green |
 | web-session → The EVE tab goes to the return address when no tab answers | The starting tab answers | `S/web/closing_page.test.mjs` | the starting tab answers | green |
 | web-session → The EVE tab goes to the return address when no tab answers | Another tab answers | `S/web/closing_page.test.mjs` | another tab answers | green |
 | web-session → The server holds the return address | A deep link's address | `S/unit/esi/return_address_test.dart` | a deep link's address | green |
@@ -133,14 +133,14 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | web-session → Each sign-in outcome has its own words | Cancelled on EVE's page | `S/integration/esi/sso_web_callback_test.dart` | cancelled on EVE's page | green |
 | web-session → Each sign-in outcome has its own words | Failed after EVE approved | `S/integration/esi/sso_web_callback_test.dart` | failed after EVE approved | green |
 | web-session → Each sign-in outcome has its own words | EVE is down | `S/integration/esi/sso_web_callback_test.dart` | eVE is down | green |
-| web-session → Each sign-in outcome has its own words | The attempt ended | `A/esi_sso/session_gate_test.dart` | the attempt ended | red |
-| web-session → Each sign-in outcome has its own words | The outcome was lost | `A/esi_sso/session_gate_test.dart` | the outcome was lost | red |
-| web-session → Each sign-in outcome has its own words | A guest | `A/esi_sso/session_gate_test.dart` | a guest | red |
+| web-session → Each sign-in outcome has its own words | The attempt ended | `A/esi_sso/session_gate_test.dart` | the attempt ended | green |
+| web-session → Each sign-in outcome has its own words | The outcome was lost | `A/esi_sso/session_gate_test.dart` | the outcome was lost | green |
+| web-session → Each sign-in outcome has its own words | A guest | `A/esi_sso/session_gate_test.dart` | a guest | green |
 | web-session → Each sign-in outcome has its own words | Already on another account | `S/integration/esi/sso_web_callback_writes_test.dart` | already on another account | green |
-| web-session → Each sign-in outcome has its own words | A permission or link whose result is lost | `A/esi_sso/write_outcome_test.dart` | a permission or link whose result is lost | red |
-| web-session → An account without access sees why | No access | `A/esi_sso/session_gate_test.dart` | no access | red |
-| web-session → An account without access sees why | Access is granted later | `A/esi_sso/session_gate_test.dart` | access is granted later | red |
-| web-session → An account without access sees why | A desktop with a reservation has no access | `A/esi_sso/native_sign_in_page_test.dart` | a desktop with a reservation has no access | red |
+| web-session → Each sign-in outcome has its own words | A permission or link whose result is lost | `A/esi_sso/write_outcome_test.dart` | a permission or link whose result is lost | green |
+| web-session → An account without access sees why | No access | `A/esi_sso/session_gate_test.dart` | no access | green |
+| web-session → An account without access sees why | Access is granted later | `A/esi_sso/session_gate_test.dart` | access is granted later | green |
+| web-session → An account without access sees why | A desktop with a reservation has no access | `A/esi_sso/native_sign_in_page_test.dart` | a desktop with a reservation has no access | green |
 
 Each implementer packet carries the AGENTS.md "Dart and Flutter code" section and these skills: `dart-use-pattern-matching`, `dart-write-documentation`, `dart-run-static-analysis`, `dart-add-unit-test`; server groups add `serverpod-overview`, `serverpod-auth`, `serverpod-webserver`, `serverpod-configuration`, `serverpod-database`, `serverpod-migrations`, `serverpod-testing`; app groups add `flutter-apply-architecture-best-practices`, `flutter-setup-declarative-routing`, `flutter-setup-localization`, `flutter-add-widget-test`. No test waits on real time: expiry and retries use injected clocks, orderings use event barriers, and the browser check waits on page events under one generous hang guard.
 
@@ -204,13 +204,13 @@ Each implementer packet carries the AGENTS.md "Dart and Flutter code" section an
 
 ## 11. App: gate, sign-in page and outcomes
 
-- [ ] 11.1 Add `SignInChannel` in `app/lib/esi_sso/data/sign_in_channel.dart` over the `kaname-sign-in` BroadcastChannel, with a fake for tests, and write C5 into its doc comment; verify `mise run analyze` passes.
-- [ ] 11.2 Write failing tests in `A/esi_sso/session_gate_test.dart`, `A/esi_sso/sign_in_page_test.dart`, `A/esi_sso/native_sign_in_page_test.dart`, `A/esi_sso/landing_test.dart`, `A/esi_sso/write_outcome_test.dart` and `A/shell/character_chip_test.dart` for every row mapped to them, with a fake channel, fake window opener, fake storage and fake account client; verify they fail for the right reason.
-- [ ] 11.3 Put the gate in the router: no frame while signed out, the sign-in, waiting, sign-out-unconfirmed, no-access (with Return on a desktop holding a reservation) and unreachable pages, the gate page watching `serverStatusProvider`, and native gating by target (D6); write C7 into the `buildRouter` doc comment; verify the gate and native rows pass and flip them green.
-- [ ] 11.4 Implement the press that opens the tab first, the waiting note with its "Open EVE Online" link, Cancel that only hides the note, the single-flight check with one rerun, the landing entry, and the outcome words (D5, D10); verify the sign-in page, notice and landing rows pass and flip them green.
-- [ ] 11.5 Implement D12's refresh table and its session and epoch fence; verify the write-outcome rows pass and flip them green.
-- [ ] 11.6 Update the chip: signed-out "Sign in" only in a desktop or phone app with no server, and sign-out followed by a viewer check; add the strings to the app's ARB files; verify the chip rows pass and flip them green.
-- [ ] 11.7 Record the sign-in page and gate in DESIGN.md's "What Kaname changes" section; verify the section names them.
+- [x] 11.1 Add `SignInChannel` in `app/lib/esi_sso/data/sign_in_channel.dart` over the `kaname-sign-in` BroadcastChannel, with a fake for tests, and write C5 into its doc comment; verify `mise run analyze` passes.
+- [x] 11.2 Write failing tests in `A/esi_sso/session_gate_test.dart`, `A/esi_sso/sign_in_page_test.dart`, `A/esi_sso/native_sign_in_page_test.dart`, `A/esi_sso/landing_test.dart`, `A/esi_sso/write_outcome_test.dart` and `A/shell/character_chip_test.dart` for every row mapped to them, with a fake channel, fake window opener, fake storage and fake account client; verify they fail for the right reason.
+- [x] 11.3 Put the gate in the router: no frame while signed out, the sign-in, waiting, sign-out-unconfirmed, no-access (with Return on a desktop holding a reservation) and unreachable pages, the gate page watching `serverStatusProvider`, and native gating by target (D6); write C7 into the `buildRouter` doc comment; verify the gate and native rows pass and flip them green.
+- [x] 11.4 Implement the press that opens the tab first, the waiting note with its "Open EVE Online" link, Cancel that only hides the note, the single-flight check with one rerun, the landing entry, and the outcome words (D5, D10); verify the sign-in page, notice and landing rows pass and flip them green.
+- [x] 11.5 Implement D12's refresh table and its session and epoch fence; verify the write-outcome rows pass and flip them green.
+- [x] 11.6 Update the chip: signed-out "Sign in" only in a desktop or phone app with no server, and sign-out followed by a viewer check; add the strings to the app's ARB files; verify the chip rows pass and flip them green.
+- [x] 11.7 Record the sign-in page and gate in DESIGN.md's "What Kaname changes" section; verify the section names them.
 
 ## 12. Browser check
 

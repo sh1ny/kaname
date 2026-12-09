@@ -1,0 +1,582 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../server/data/server_address.dart';
+import '../../server/logic/server_target.dart';
+import '../data/account_types.dart';
+import '../data/connected_account.dart';
+import '../data/session_credential.dart';
+import '../data/web_session_platform.dart';
+import '../data/window_opener.dart';
+import 'account.dart';
+import 'session_platform.dart';
+
+/// Fixed words the sign-in page shows after an attempt that changed nothing,
+/// or could not be confirmed (spec "Each sign-in outcome has its own words").
+enum SignInWords {
+  /// The pilot cancelled on EVE's page.
+  cancelled,
+
+  /// EVE approved but Kaname could not finish the sign-in.
+  failed,
+
+  /// CCP's sign-in did not answer.
+  eveDown,
+
+  /// The attempt expired or its browser value was overwritten.
+  ended,
+
+  /// The server recorded or lost the attempt and the tab cannot confirm a
+  /// session.
+  notConfirmed,
+
+  /// The server was busy and started nothing.
+  busy,
+
+  /// The server could not be reached or refused to start an attempt.
+  unavailable,
+}
+
+/// Fixed words about a permission or add-character outcome (design D12).
+enum WriteWords {
+  /// A character was added.
+  added,
+
+  /// The permission was granted.
+  granted,
+
+  /// The character was not added.
+  notAdded,
+
+  /// The permission was not granted.
+  notGranted,
+
+  /// The character is on another Kaname account and was not added.
+  onAnotherAccount,
+
+  /// The character changed EVE accounts, so it was not added.
+  ownershipChangedAdd,
+
+  /// The character changed EVE accounts, so nothing was granted.
+  ownershipChangedGrant,
+
+  /// The outcome is unknown; the views were reloaded.
+  unconfirmed,
+
+  /// The pilot cancelled on EVE's page.
+  cancelled,
+
+  /// EVE approved but Kaname could not finish.
+  failed,
+
+  /// CCP did not answer.
+  eveDown,
+
+  /// The attempt expired or was overwritten.
+  ended,
+
+  /// The server was busy and started nothing.
+  busy,
+
+  /// The server could not be reached or refused to start an attempt.
+  unavailable,
+}
+
+/// A notice over the frame, naming something that just happened.
+sealed class GateNotice {
+  const GateNotice();
+}
+
+/// The tab signed in as [name], as a guest when [guest].
+final class SignedInNotice extends GateNotice {
+  /// Creates the notice.
+  const SignedInNotice(this.name, {this.guest = false});
+
+  /// The character's name.
+  final String name;
+
+  /// Whether the account is a guest.
+  final bool guest;
+}
+
+/// Another sign-in in this browser replaced the session the EVE tab issued.
+final class ReplacedNotice extends GateNotice {
+  /// Creates the notice.
+  const ReplacedNotice();
+}
+
+/// A permission or add-character outcome, shown for the session that started
+/// it.
+final class WriteNotice extends GateNotice {
+  /// Creates the notice.
+  const WriteNotice(this.words);
+
+  /// What happened.
+  final WriteWords words;
+}
+
+/// What the first viewer check found, and whether it has finished.
+enum SignInPhase {
+  /// The first check has not answered.
+  confirming,
+
+  /// The tab knows what it shows.
+  ready,
+
+  /// The last check settled nothing.
+  unreachable,
+}
+
+/// An attempt the tab started and has not read an outcome for.
+final class TrackedAttempt {
+  /// Creates a record.
+  const TrackedAttempt(
+    this.attempt, {
+    this.shown = true,
+    this.recordedRef,
+    this.recordedEpoch = 0,
+  });
+
+  /// The server's attempt.
+  final WebAttempt attempt;
+
+  /// Whether the waiting note is shown. Cancel hides it and nothing else.
+  final bool shown;
+
+  /// The session reference the tab showed when it pressed, for a permission
+  /// or a link.
+  final String? recordedRef;
+
+  /// The membership epoch when it pressed.
+  final int recordedEpoch;
+}
+
+/// What the web sign-in flow shows.
+final class SignInState {
+  /// Creates a state.
+  const SignInState({
+    this.phase = SignInPhase.ready,
+    this.starting = false,
+    this.attempt,
+    this.words,
+    this.notice,
+  });
+
+  /// Whether the first check has answered.
+  final SignInPhase phase;
+
+  /// A press is waiting for the server to start its attempt.
+  final bool starting;
+
+  /// The attempt waiting for an outcome, if any.
+  final TrackedAttempt? attempt;
+
+  /// Words for the sign-in page.
+  final SignInWords? words;
+
+  /// A notice over the frame.
+  final GateNotice? notice;
+}
+
+/// Owns the web sign-in flow: attempts, the tab's checks and what it says.
+final signInProvider = NotifierProvider<SignInNotifier, SignInState>(
+  SignInNotifier.new,
+);
+
+/// The notifier behind [signInProvider].
+///
+/// A web tab checks, one at a time, when the callback page posts a message
+/// or the window regains focus (design D5). A check asks the server for the
+/// tracked attempt's outcome, or, with no attempt, which session the browser
+/// holds, and acts only on that answer. A message or focus during a check
+/// runs exactly one more check after it.
+final class SignInNotifier extends Notifier<SignInState> {
+  WebSessionPlatform? _web;
+  Future<void>? _running;
+  bool _again = false;
+  Landing? _landing;
+
+  @override
+  SignInState build() {
+    _running = null;
+    _again = false;
+    final web = _web = ref.watch(webSessionPlatformProvider);
+    final target = ref.watch(serverTargetProvider);
+    if (web == null ||
+        target is! ConfiguredServer ||
+        web.pageOrigin != target.uri.origin) {
+      return const SignInState();
+    }
+    final subscriptions = [
+      web.wakeups.focus.listen((_) => unawaited(check())),
+      ?ref
+          .watch(signInChannelProvider)
+          ?.messages
+          .listen((_) => unawaited(check())),
+    ];
+    ref.onDispose(() {
+      for (final subscription in subscriptions) {
+        unawaited(subscription.cancel());
+      }
+    });
+    // The landing entry is read and deleted before the first viewer check.
+    _landing = web.landing.take();
+    unawaited(Future<void>.microtask(check));
+    return const SignInState(phase: SignInPhase.confirming);
+  }
+
+  AccountNotifier get _account => ref.read(accountProvider.notifier);
+
+  /// Checks now, as a message or the window's focus does.
+  Future<void> check() {
+    if (_web == null || !ref.mounted) return Future.value();
+    if (_running != null) {
+      _again = true;
+      return _running!;
+    }
+    return _running = _loop();
+  }
+
+  Future<void> _loop() async {
+    do {
+      _again = false;
+      await _checkOnce();
+    } while (_again && ref.mounted);
+    _running = null;
+  }
+
+  Future<void> _checkOnce() async {
+    if (!ref.mounted) return;
+    final landing = _landing;
+    _landing = null;
+    if (state.attempt case final tracked?) {
+      final settled = await _readOutcome(tracked);
+      if (!ref.mounted) return;
+      // A sign-in waits for its outcome alone; a permission or link also
+      // asks which session the tab should show.
+      if (settled || tracked.attempt.kind == WebAttemptKind.signIn) return;
+    }
+    await _viewerCheck(landing);
+  }
+
+  /// Returns whether the outcome settled the attempt.
+  Future<bool> _readOutcome(TrackedAttempt tracked) async {
+    final outcome = await _account.readWebOutcome(tracked.attempt);
+    if (!ref.mounted || !identical(state.attempt, tracked)) return true;
+    switch (outcome) {
+      case WebOutcomePending() || WebOutcomeUnavailable():
+        return false;
+      case WebOutcomeUnknown():
+        await _settleUnknown(tracked);
+      case WebOutcomeSettled():
+        if (tracked.attempt.kind == WebAttemptKind.signIn) {
+          await _settleSignIn(tracked, outcome);
+        } else {
+          await _settleWrite(tracked, outcome.kind);
+        }
+    }
+    return true;
+  }
+
+  void _drop(TrackedAttempt tracked) {
+    if (identical(state.attempt, tracked)) {
+      state = SignInState(
+        phase: state.phase,
+        words: state.words,
+        notice: state.notice,
+      );
+    }
+  }
+
+  Future<void> _settleUnknown(TrackedAttempt tracked) async {
+    if (tracked.attempt.kind != WebAttemptKind.signIn) {
+      await _settleWrite(tracked, null);
+      return;
+    }
+    // The server no longer knows the attempt: the viewer decides, and "nothing
+    // changed" is never said.
+    _drop(tracked);
+    await _viewerCheck(null, lostAttempt: true);
+  }
+
+  Future<void> _settleSignIn(
+    TrackedAttempt tracked,
+    WebOutcomeSettled outcome,
+  ) async {
+    switch (outcome.kind) {
+      case WebOutcomeKind.signedIn ||
+          WebOutcomeKind.guest ||
+          WebOutcomeKind.noAccess:
+        final check = await _account.checkViewer();
+        if (!ref.mounted || !identical(state.attempt, tracked)) return;
+        switch (check) {
+          case ViewerCheckSession(:final session):
+            final shown = _referenceOf(session);
+            final same = shown != null && shown == outcome.sessionRef;
+            final standing = session.pilot.standing;
+            _set(
+              tracked,
+              phase: SignInPhase.ready,
+              notice: same && standing != AccountStanding.noAccess
+                  ? SignedInNotice(
+                      outcome.name ?? session.pilot.name,
+                      guest: standing == AccountStanding.guest,
+                    )
+                  : null,
+            );
+          case ViewerCheckNone():
+            _set(
+              tracked,
+              phase: SignInPhase.ready,
+              words: SignInWords.notConfirmed,
+            );
+          case ViewerCheckUnknown() || ViewerCheckSkipped():
+            // Nothing settled; the attempt stays for the next check.
+            break;
+        }
+      case WebOutcomeKind.cancelled:
+        _set(tracked, words: SignInWords.cancelled);
+      case WebOutcomeKind.failed:
+        _set(tracked, words: SignInWords.failed);
+      case WebOutcomeKind.eveDown:
+        _set(tracked, words: SignInWords.eveDown);
+      case WebOutcomeKind.ended:
+        _set(tracked, words: SignInWords.ended);
+      case WebOutcomeKind.granted ||
+          WebOutcomeKind.notGranted ||
+          WebOutcomeKind.linked ||
+          WebOutcomeKind.notLinked ||
+          WebOutcomeKind.onAnotherAccount ||
+          WebOutcomeKind.ownershipChanged:
+        _set(tracked, words: SignInWords.notConfirmed);
+    }
+  }
+
+  /// Replaces the tracked attempt with the outcome's result.
+  void _set(
+    TrackedAttempt tracked, {
+    SignInPhase? phase,
+    SignInWords? words,
+    GateNotice? notice,
+  }) {
+    if (!identical(state.attempt, tracked)) return;
+    state = SignInState(
+      phase: phase ?? state.phase,
+      words: words,
+      notice: notice,
+    );
+  }
+
+  /// What a write outcome does to the views, by kind (design D12).
+  Future<void> _settleWrite(
+    TrackedAttempt tracked,
+    WebOutcomeKind? kind,
+  ) async {
+    final link = tracked.attempt.kind == WebAttemptKind.link;
+    final (WriteWords words, bool advance, bool reload) = switch (kind) {
+      WebOutcomeKind.linked when link => (WriteWords.added, true, true),
+      WebOutcomeKind.granted when !link => (WriteWords.granted, false, true),
+      WebOutcomeKind.ownershipChanged => (
+        link
+            ? WriteWords.ownershipChangedAdd
+            : WriteWords.ownershipChangedGrant,
+        true,
+        true,
+      ),
+      WebOutcomeKind.notLinked when link => (WriteWords.notAdded, false, false),
+      WebOutcomeKind.notGranted when !link => (
+        WriteWords.notGranted,
+        false,
+        false,
+      ),
+      WebOutcomeKind.onAnotherAccount when link => (
+        WriteWords.onAnotherAccount,
+        false,
+        false,
+      ),
+      WebOutcomeKind.cancelled => (WriteWords.cancelled, false, false),
+      WebOutcomeKind.failed => (WriteWords.failed, false, false),
+      WebOutcomeKind.eveDown => (WriteWords.eveDown, false, false),
+      WebOutcomeKind.ended => (WriteWords.ended, false, false),
+      _ => (WriteWords.unconfirmed, true, true),
+    };
+    _drop(tracked);
+    final epochs = ref.read(membershipEpochProvider.notifier);
+    if (advance) epochs.advance();
+    if (reload) await _account.reloadViewer();
+    if (!ref.mounted) return;
+    final stillShown =
+        _referenceOf(ref.read(accountProvider).connected) ==
+            tracked.recordedRef &&
+        ref.read(membershipEpochProvider) ==
+            tracked.recordedEpoch + (advance ? 1 : 0);
+    if (stillShown) {
+      state = SignInState(
+        phase: state.phase,
+        words: state.words,
+        notice: WriteNotice(words),
+      );
+    } else {
+      state = SignInState(phase: state.phase, words: state.words);
+      if (!reload) await _account.checkViewer();
+    }
+  }
+
+  Future<void> _viewerCheck(
+    Landing? landing, {
+    bool lostAttempt = false,
+  }) async {
+    final check = await _account.checkViewer();
+    if (!ref.mounted) return;
+    switch (check) {
+      case ViewerCheckSession(:final session):
+        GateNotice? notice;
+        if (landing != null) {
+          notice = _referenceOf(session) == landing.sessionRef
+              ? SignedInNotice(
+                  landing.name,
+                  guest: session.pilot.standing == AccountStanding.guest,
+                )
+              : const ReplacedNotice();
+        }
+        state = SignInState(
+          attempt: state.attempt,
+          notice: notice ?? state.notice,
+        );
+      case ViewerCheckNone():
+        state = SignInState(
+          attempt: state.attempt,
+          words: landing != null || lostAttempt
+              ? SignInWords.notConfirmed
+              : state.words,
+        );
+      case ViewerCheckUnknown():
+        if (ref.read(accountProvider).connected == null) {
+          state = SignInState(
+            phase: SignInPhase.unreachable,
+            attempt: state.attempt,
+            words: state.words,
+          );
+        }
+      case ViewerCheckSkipped():
+        if (state.phase == SignInPhase.confirming) {
+          state = SignInState(attempt: state.attempt, words: state.words);
+        }
+    }
+  }
+
+  static String? _referenceOf(ConnectedSession? session) =>
+      switch (session?.credential) {
+        BrowserCookieCredential(:final sessionRef) => sessionRef,
+        _ => null,
+      };
+
+  /// Presses "Sign in with EVE Online" with the tab [window] the press opened.
+  Future<void> press(OpenedWindow? window, String returnTo) async {
+    if (state.starting || state.attempt != null) {
+      window?.close();
+      return;
+    }
+    state = SignInState(phase: state.phase, starting: true);
+    final begin = await _account.beginWeb(WebAttemptKind.signIn, returnTo);
+    if (!ref.mounted) return;
+    switch (begin) {
+      case WebBeginStarted(:final attempt):
+        window?.navigate(attempt.url);
+        state = SignInState(
+          phase: SignInPhase.ready,
+          attempt: TrackedAttempt(attempt),
+        );
+      case WebBeginRefused(:final reason):
+        window?.close();
+        state = SignInState(
+          phase: SignInPhase.ready,
+          words: reason == AccountNotice.busy
+              ? SignInWords.busy
+              : SignInWords.unavailable,
+        );
+    }
+  }
+
+  /// Presses a permission or add-character button.
+  Future<void> pressWrite(WebAttemptKind kind, OpenedWindow? window) async {
+    final shown = ref.read(accountProvider).connected;
+    if (state.starting || state.attempt != null || shown == null) {
+      window?.close();
+      return;
+    }
+    final recordedRef = _referenceOf(shown);
+    final recordedEpoch = ref.read(membershipEpochProvider);
+    state = SignInState(phase: state.phase, starting: true);
+    final begin = await _account.beginWeb(kind, '/');
+    if (!ref.mounted) return;
+    switch (begin) {
+      case WebBeginStarted(:final attempt):
+        window?.navigate(attempt.url);
+        state = SignInState(
+          phase: state.phase,
+          attempt: TrackedAttempt(
+            attempt,
+            recordedRef: recordedRef,
+            recordedEpoch: recordedEpoch,
+          ),
+        );
+      case WebBeginRefused(:final reason):
+        window?.close();
+        state = SignInState(
+          phase: state.phase,
+          notice: WriteNotice(
+            reason == AccountNotice.busy
+                ? WriteWords.busy
+                : WriteWords.unavailable,
+          ),
+        );
+        if (reason == AccountNotice.signedOut) unawaited(check());
+    }
+  }
+
+  /// Hides the waiting note.
+  ///
+  /// A sign-in attempt's record ends with it, since the viewer check finds a
+  /// sign-in; a permission or link keeps its record until an outcome is read
+  /// (design D10).
+  void cancel() {
+    final tracked = state.attempt;
+    if (tracked == null) return;
+    state = SignInState(
+      phase: state.phase,
+      attempt: tracked.attempt.kind == WebAttemptKind.signIn
+          ? null
+          : TrackedAttempt(
+              tracked.attempt,
+              shown: false,
+              recordedRef: tracked.recordedRef,
+              recordedEpoch: tracked.recordedEpoch,
+            ),
+      words: state.words,
+      notice: state.notice,
+    );
+  }
+
+  /// Checks again after the server could not be reached.
+  Future<void> tryAgain() {
+    state = SignInState(
+      phase: SignInPhase.confirming,
+      attempt: state.attempt,
+      words: state.words,
+      notice: state.notice,
+    );
+    return check();
+  }
+
+  /// Removes the notice over the frame.
+  void dismissNotice() {
+    if (state.notice == null) return;
+    state = SignInState(
+      phase: state.phase,
+      attempt: state.attempt,
+      words: state.words,
+    );
+  }
+}

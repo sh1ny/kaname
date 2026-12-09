@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/credential_client.dart';
+import '../data/sign_in_channel.dart';
 import '../data/web_session_platform.dart';
+import '../data/window_opener.dart';
 
 /// Starts a timer. Tests override [accountTimersProvider] with a fake clock.
 typedef AccountTimerFactory = Timer Function(Duration delay, void Function());
@@ -25,4 +27,17 @@ final kanameClientFactoryProvider = Provider<KanameClientFactory>(
 final accountTimersProvider = Provider<AccountTimerFactory>(
   (ref) =>
       (delay, run) => Timer(delay, run),
+);
+
+/// The `kaname-sign-in` channel, or null where there is none. Tests override
+/// it with a hand-written fake.
+final signInChannelProvider = Provider<SignInChannel?>((ref) {
+  final channel = createSignInChannel();
+  if (channel != null) ref.onDispose(channel.close);
+  return channel;
+});
+
+/// Opens the EVE tab during a press. Tests override it with a fake.
+final windowOpenerProvider = Provider<WindowOpener>(
+  (ref) => createWindowOpener(),
 );

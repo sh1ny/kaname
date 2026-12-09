@@ -135,6 +135,38 @@ final class AccountSignOutUnconfirmed extends AccountState {
   final bool sending;
 }
 
+/// What a web tab's viewer check found.
+sealed class ViewerCheck {
+  const ViewerCheck();
+}
+
+/// The browser holds [session], now the tab's session.
+final class ViewerCheckSession extends ViewerCheck {
+  /// Carries the adopted session.
+  const ViewerCheckSession(this.session);
+
+  /// The session the tab now shows.
+  final ConnectedSession session;
+}
+
+/// The server confirmed that the browser holds no session.
+final class ViewerCheckNone extends ViewerCheck {
+  /// Creates the result.
+  const ViewerCheckNone();
+}
+
+/// The reply settled nothing.
+final class ViewerCheckUnknown extends ViewerCheck {
+  /// Creates the result.
+  const ViewerCheckUnknown();
+}
+
+/// No check ran: the tab is busy, native, or the target changed.
+final class ViewerCheckSkipped extends ViewerCheck {
+  /// Creates the result.
+  const ViewerCheckSkipped();
+}
+
 /// The current app must complete the same CCP attempt with the browser proof.
 final class AccountBrowser extends AccountState {
   /// Stores the attempt for this app only.
@@ -704,25 +736,97 @@ final class AccountNotifier extends Notifier<AccountState> {
   /// Asks the server which session the browser's cookie names and adopts it.
   ///
   /// Only an idle web tab adopts: while a sign-out or recovery is unconfirmed
-  /// the tab must not take that session back (design D9).
-  Future<void> checkViewer() async {
+  /// the tab must not take that session back (design D9). A session the tab
+  /// already shows keeps its identity, so menus offered for it stay valid.
+  Future<ViewerCheck> checkViewer() async {
     final api = _api;
-    if (api == null || _web == null || state is! AccountIdle) return;
+    if (api == null || _web == null || state is! AccountIdle) {
+      return const ViewerCheckSkipped();
+    }
     final epoch = _epoch;
     final viewer = await api.cookieViewer();
     if (!_current(epoch) || !identical(api, _api) || state is! AccountIdle) {
-      return;
+      return const ViewerCheckSkipped();
     }
     switch (viewer) {
       case WebViewerSession(:final session):
-        _epoch++;
-        state = AccountIdle(connected: session);
+        final shown = state.connected;
+        if (shown == null ||
+            shown.credential != session.credential ||
+            shown.pilot.standing != session.pilot.standing) {
+          _epoch++;
+          state = AccountIdle(connected: session);
+        }
+        return ViewerCheckSession(state.connected!);
       case WebViewerNone():
         _epoch++;
         state = const AccountIdle();
+        return const ViewerCheckNone();
       case WebViewerUnknown():
+        return const ViewerCheckUnknown();
+    }
+  }
+
+  /// Reloads the shown session's viewer, holder and permissions.
+  ///
+  /// Another session in the cookie replaces the shown one and no session
+  /// signs the tab out, as a session check does; the same session takes its
+  /// fresh viewer. Used after a write outcome, where a reload is harmless
+  /// (design D12).
+  Future<void> reloadViewer() async {
+    final captured = state.connected;
+    final current = state;
+    if (captured == null || current is! AccountIdle) return;
+    final target = _target;
+    final result = await captured.refresh();
+    if (!ref.mounted ||
+        !identical(state.connected, captured) ||
+        !identical(target, ref.read(serverTargetProvider))) {
+      return;
+    }
+    switch (result) {
+      case ViewerRefreshInvalid():
+        _epoch++;
+        state =
+            _pendingUnlinks[captured.origin] ??
+            const AccountIdle(notice: AccountNotice.signedOut);
+      case ViewerRefreshReplaced(:final session):
+        _epoch++;
+        state = AccountIdle(connected: session);
+      case ViewerRefreshUpdated(:final session):
+        if (state case final AccountIdle idle) {
+          state = AccountIdle(
+            connected: session,
+            notice: idle.notice,
+            skills: idle.skills,
+            refusal: idle.refusal,
+            solo: idle.solo,
+          );
+        }
+      case ViewerRefreshUnavailable():
         break;
     }
+  }
+
+  /// Starts a web attempt of [kind] for this tab, acting for the shown
+  /// session when it is a permission or a link.
+  Future<WebBegin> beginWeb(WebAttemptKind kind, String returnTo) async {
+    final api = _api;
+    if (api == null || !api.secure) {
+      return const WebBeginRefused(AccountNotice.unavailable);
+    }
+    return api.beginWeb(
+      kind: kind,
+      returnTo: returnTo,
+      session: kind == WebAttemptKind.signIn ? null : state.connected,
+    );
+  }
+
+  /// Asks the server how [attempt] settled.
+  Future<WebOutcome> readWebOutcome(WebAttempt attempt) async {
+    final api = _api;
+    if (api == null) return const WebOutcomeUnavailable();
+    return api.readOutcome(attempt);
   }
 
   /// After a route call answered 401 or 409 for a web tab: checks the viewer,
@@ -992,4 +1096,22 @@ final class AccountNotifier extends Notifier<AccountState> {
       ref.mounted &&
       epoch == _epoch &&
       identical(_target, ref.read(serverTargetProvider));
+}
+
+/// Whether a desktop app may return [connection]'s character to the server:
+/// the desktop's own pilot is that character and it holds the character or a
+/// reservation for this server (the account section's Return, design D6).
+bool desktopMayReturn(DesktopAccount? desktop, ConnectedSession? connection) {
+  final local = desktop?.pilot;
+  if (desktop == null || local == null || connection == null) return false;
+  if (connection.pilot.characterId != local.characterId) return false;
+  return const {
+        'taking',
+        'deviceReserved',
+        'solo',
+        'returning',
+        'joining',
+      }.contains(local.holder) ||
+      local.holder == 'blocked' &&
+          desktop.ownsReservationFor(connection.origin, local.characterId);
 }

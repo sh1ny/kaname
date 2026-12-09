@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'esi_sso/logic/session_gate.dart';
+import 'esi_sso/ui/gate_page.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'server/ui/server_indicator.dart';
 import 'settings/logic/theme_choice_notifier.dart';
@@ -33,6 +35,15 @@ class KanameApp extends ConsumerStatefulWidget {
 }
 
 class _KanameAppState extends ConsumerState<KanameApp> {
+  final _gateChanges = _GateChanges();
+
+  @override
+  void initState() {
+    super.initState();
+    // The router's redirect reads the gate, and runs again when it changes.
+    ref.listenManual(gateProvider, (_, _) => _gateChanges.notify());
+  }
+
   late final GoRouter _router = buildRouter(
     registry: ref.read(areaRegistryProvider),
     // The first visible area's landing page; while none is visible, the
@@ -42,11 +53,16 @@ class _KanameAppState extends ConsumerState<KanameApp> {
         notFoundPath,
     initialLocation: widget.initialLocation,
     statusBarTrailing: const ServerStatusIndicator(),
+    gateOpen: () => ref.read(gateProvider) is GateOpen,
+    refreshListenable: _gateChanges,
+    gated: (context, location, frame) =>
+        GateHost(location: location, frame: frame),
   );
 
   @override
   void dispose() {
     _router.dispose();
+    _gateChanges.dispose();
     super.dispose();
   }
 
@@ -72,4 +88,9 @@ class _KanameAppState extends ConsumerState<KanameApp> {
       ),
     );
   }
+}
+
+/// Tells the router that the gate changed.
+final class _GateChanges extends ChangeNotifier {
+  void notify() => notifyListeners();
 }

@@ -1,0 +1,759 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kaname_ember_ui/kaname_ember_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../l10n/generated/app_localizations.dart';
+import '../../server/data/server_address.dart';
+import '../../server/logic/server_status.dart';
+import '../../shell/logic/area_visibility.dart';
+import '../data/account_types.dart';
+import '../data/connected_account.dart';
+import '../data/desktop_platform.dart';
+import '../logic/account.dart';
+import '../logic/session_gate.dart';
+import '../logic/session_platform.dart';
+import '../logic/sign_in.dart';
+import 'sign_in_keys.dart';
+
+/// The widest the gate's column grows, in logical pixels.
+const double _columnWidth = 440;
+
+/// What the router shows for the shell: the frame when the gate is open, with
+/// a notice over it when there is one, and the gate's page otherwise.
+///
+/// The frame is built only while the gate is open, so no area page exists
+/// behind a sign-in page (spec "Signed out, every address shows the sign-in
+/// page"). The frame sits under a stable key, so a notice appearing or going
+/// does not rebuild it.
+class GateHost extends ConsumerWidget {
+  /// Creates the host for the address [location]; [frame] builds the frame.
+  const GateHost({required this.location, required this.frame, super.key});
+
+  /// The address the pilot opened.
+  final Uri location;
+
+  /// Builds the frame.
+  final Widget Function() frame;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final gate = ref.watch(gateProvider);
+    if (gate is! GateOpen) return GatePage(gate: gate, location: location);
+    final notice = ref.watch(signInProvider.select((state) => state.notice));
+    return Column(
+      children: [
+        if (notice != null)
+          GateNoticeBar(key: SignInKeys.noticeBar, notice: notice),
+        Expanded(key: const ValueKey('gate.frame'), child: frame()),
+      ],
+    );
+  }
+}
+
+/// The notice over the frame, naming something that just happened.
+class GateNoticeBar extends ConsumerWidget {
+  /// Creates the bar for [notice].
+  const GateNoticeBar({required this.notice, super.key});
+
+  /// What to say.
+  final GateNotice notice;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final colors = EmberColors.of(context);
+    final text = switch (notice) {
+      SignedInNotice(:final name, guest: true) => l10n.gateSignedInAsGuest(
+        name,
+      ),
+      SignedInNotice(:final name) => l10n.gateSignedInAs(name),
+      ReplacedNotice() => l10n.gateReplaced,
+      WriteNotice(:final words) => _writeText(l10n, words),
+    };
+    return Material(
+      color: colors.panel,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: EmberSpace.lg,
+            vertical: EmberSpace.xs,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    text,
+                    style: EmberType.body.copyWith(color: colors.ink),
+                  ),
+                ),
+              ),
+              TextButton(
+                key: SignInKeys.noticeDismiss,
+                onPressed: ref.read(signInProvider.notifier).dismissNotice,
+                child: Text(l10n.gateNoticeDismiss),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _writeText(AppLocalizations l10n, WriteWords words) => switch (words) {
+  WriteWords.added => l10n.writeAdded,
+  WriteWords.granted => l10n.writeGranted,
+  WriteWords.notAdded => l10n.writeNotAdded,
+  WriteWords.notGranted => l10n.writeNotGranted,
+  WriteWords.onAnotherAccount => l10n.writeOnAnotherAccount,
+  WriteWords.ownershipChangedAdd => l10n.writeOwnershipChangedAdd,
+  WriteWords.ownershipChangedGrant => l10n.writeOwnershipChangedGrant,
+  WriteWords.unconfirmed => l10n.writeUnconfirmed,
+  WriteWords.cancelled => l10n.writeCancelled,
+  WriteWords.failed => l10n.writeFailed,
+  WriteWords.eveDown => l10n.writeEveDown,
+  WriteWords.ended => l10n.writeEnded,
+  WriteWords.busy => l10n.writeBusy,
+  WriteWords.unavailable => l10n.writeUnavailable,
+};
+
+String _signInText(AppLocalizations l10n, SignInWords words) => switch (words) {
+  SignInWords.cancelled => l10n.gateWordsCancelled,
+  SignInWords.failed => l10n.gateWordsFailed,
+  SignInWords.eveDown => l10n.gateWordsEveDown,
+  SignInWords.ended => l10n.gateWordsEnded,
+  SignInWords.notConfirmed => l10n.gateWordsNotConfirmed,
+  SignInWords.busy => l10n.gateWordsBusy,
+  SignInWords.unavailable => l10n.gateWordsUnavailable,
+};
+
+/// The page that stands in for the frame while the gate is not open.
+///
+/// It has no rail, search, chip or bottom bar, and links to nothing.
+class GatePage extends ConsumerWidget {
+  /// Creates the page for [gate] at [location].
+  const GatePage({required this.gate, required this.location, super.key});
+
+  /// What to show.
+  final GateState gate;
+
+  /// The address the pilot opened.
+  final Uri location;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final body = switch (gate) {
+      GateOpen() => const SizedBox.shrink(),
+      GateConfirming() => const _Confirming(),
+      GateSignIn() || GateWaiting() => SignInPage(location: location),
+      GateSignOutUnconfirmed(:final sending) => _SignOutUnconfirmed(
+        sending: sending,
+      ),
+      GateRecovering(:final revoking) => _Recovering(revoking: revoking),
+      GateNoAccess() => const _NoAccess(),
+      GateUnreachable() => const _Unreachable(),
+    };
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(EmberSpace.xl),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _columnWidth),
+              child: body,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text, {this.widgetKey});
+
+  final String text;
+  final Key? widgetKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = EmberColors.of(context);
+    return Semantics(
+      header: true,
+      child: Text(
+        text,
+        key: widgetKey,
+        style: EmberType.title.copyWith(color: colors.ink),
+      ),
+    );
+  }
+}
+
+class _Body extends StatelessWidget {
+  const _Body(this.text, {this.widgetKey});
+
+  final String text;
+  final Key? widgetKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = EmberColors.of(context);
+    return Text(
+      text,
+      key: widgetKey,
+      style: EmberType.body.copyWith(color: colors.inkSecondary),
+    );
+  }
+}
+
+class _Confirming extends StatelessWidget {
+  const _Confirming();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: _Body(
+      AppLocalizations.of(context).gateConfirming,
+      widgetKey: SignInKeys.confirming,
+    ),
+  );
+}
+
+class _Unreachable extends ConsumerWidget {
+  const _Unreachable();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final native = ref.watch(webSessionPlatformProvider) == null;
+    return Column(
+      key: SignInKeys.unreachable,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Heading(l10n.gateUnreachableTitle),
+        const SizedBox(height: EmberSpace.sm),
+        _Body(l10n.gateUnreachableBody),
+        const SizedBox(height: EmberSpace.lg),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FilledButton(
+            key: SignInKeys.tryAgain,
+            onPressed: () => native
+                ? unawaited(ref.read(serverStatusProvider.notifier).check())
+                : unawaited(ref.read(signInProvider.notifier).tryAgain()),
+            child: Text(l10n.gateTryAgain),
+          ),
+        ),
+        if (native) ...[
+          const SizedBox(height: EmberSpace.xl),
+          const ServerBlock(),
+        ],
+      ],
+    );
+  }
+}
+
+class _NoAccess extends ConsumerWidget {
+  const _NoAccess();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final account = ref.read(accountProvider.notifier);
+    final desktop = hasDesktopHolder
+        ? ref.watch(desktopAccountProvider).value
+        : null;
+    final mayReturn = desktopMayReturn(
+      desktop,
+      ref.watch(accountProvider).connected,
+    );
+    return Column(
+      key: SignInKeys.noAccess,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Heading(l10n.gateNoAccessTitle),
+        const SizedBox(height: EmberSpace.sm),
+        _Body(l10n.gateNoAccessBody),
+        const SizedBox(height: EmberSpace.lg),
+        Wrap(
+          spacing: EmberSpace.sm,
+          runSpacing: EmberSpace.sm,
+          children: [
+            FilledButton(
+              key: SignInKeys.noAccessSignOut,
+              onPressed: () => unawaited(account.signOut()),
+              child: Text(l10n.chipSignOut),
+            ),
+            if (mayReturn)
+              OutlinedButton(
+                key: SignInKeys.noAccessReturn,
+                onPressed: () => unawaited(account.returnDesktop()),
+                child: Text(l10n.esiReturnHolder),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SignOutUnconfirmed extends ConsumerWidget {
+  const _SignOutUnconfirmed({required this.sending});
+
+  final bool sending;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      key: SignInKeys.signOutUnconfirmed,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Heading(l10n.gateSignOutUnconfirmedTitle),
+        const SizedBox(height: EmberSpace.sm),
+        _Body(l10n.gateSignOutUnconfirmedBody),
+        const SizedBox(height: EmberSpace.lg),
+        FilledButton(
+          key: SignInKeys.signOutAgain,
+          onPressed: sending
+              ? null
+              : () => unawaited(
+                  ref.read(accountProvider.notifier).retrySignOut(),
+                ),
+          child: Text(sending ? l10n.gateSigningOut : l10n.gateSignOutAgain),
+        ),
+      ],
+    );
+  }
+}
+
+class _Recovering extends ConsumerWidget {
+  const _Recovering({required this.revoking});
+
+  final bool revoking;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      key: SignInKeys.recovering,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Heading(l10n.gateRecoveringTitle),
+        const SizedBox(height: EmberSpace.sm),
+        Semantics(liveRegion: true, child: _Body(l10n.esiRosterRecovery)),
+        const SizedBox(height: EmberSpace.lg),
+        FilledButton(
+          key: SignInKeys.recover,
+          onPressed: revoking
+              ? null
+              : () => unawaited(
+                  ref.read(accountProvider.notifier).recoverUnlink(),
+                ),
+          child: Text(revoking ? l10n.esiRosterRevoking : l10n.esiRosterRevoke),
+        ),
+      ],
+    );
+  }
+}
+
+/// The sign-in page, and its waiting note and outcome words.
+class SignInPage extends ConsumerStatefulWidget {
+  /// Creates the page for the address [location].
+  const SignInPage({required this.location, super.key});
+
+  /// The address the pilot opened.
+  final Uri location;
+
+  @override
+  ConsumerState<SignInPage> createState() => _SignInPageState();
+}
+
+class _SignInPageState extends ConsumerState<SignInPage> {
+  final _code = TextEditingController();
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  String? _pageName(AppLocalizations l10n) {
+    final path = widget.location.path;
+    for (final area in ref.read(areaRegistryProvider).areas) {
+      for (final page in area.pages) {
+        if (page.path == path) return page.label(l10n);
+      }
+    }
+    return null;
+  }
+
+  String get _returnTo {
+    final uri = widget.location;
+    return Uri(
+      path: uri.path,
+      query: uri.hasQuery ? uri.query : null,
+      fragment: uri.hasFragment ? uri.fragment : null,
+    ).toString();
+  }
+
+  void _press(bool web) {
+    if (web) {
+      final window = ref.read(windowOpenerProvider).open();
+      unawaited(ref.read(signInProvider.notifier).press(window, _returnTo));
+    } else {
+      unawaited(ref.read(accountProvider.notifier).start());
+    }
+  }
+
+  void _reopen(WebAttempt attempt) {
+    ref.read(windowOpenerProvider).open()?.navigate(attempt.url);
+  }
+
+  Future<void> _openNative(Uri uri) async {
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } on Object {
+      // The page keeps its instruction; no internal detail is shown.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final web = ref.watch(webSessionPlatformProvider) != null;
+    final flow = ref.watch(signInProvider);
+    final account = ref.watch(accountProvider);
+    final target = ref.watch(serverTargetProvider);
+    final notifier = ref.read(accountProvider.notifier);
+    final name = _pageName(l10n);
+    final colors = EmberColors.of(context);
+    final usable = web || target is ConfiguredServer && notifier.canConnect;
+    final working = account is AccountWorking;
+    final waiting = flow.attempt?.shown ?? false;
+    final enabled = usable && !working && !waiting && !flow.starting;
+    final browser = account is AccountBrowser ? account : null;
+    final words = flow.words;
+    return Column(
+      key: SignInKeys.page,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (name != null)
+          Semantics(
+            header: true,
+            child: Wrap(
+              key: SignInKeys.headingPage,
+              spacing: EmberSpace.sm,
+              children: [
+                Text(
+                  l10n.gateSignInToOpen,
+                  style: EmberType.title.copyWith(color: colors.ink),
+                ),
+                Text(
+                  name,
+                  key: SignInKeys.pageName,
+                  style: EmberType.title.copyWith(color: colors.ink),
+                ),
+              ],
+            ),
+          )
+        else
+          _Heading(
+            l10n.gateSignInGeneric,
+            widgetKey: SignInKeys.headingGeneric,
+          ),
+        const SizedBox(height: EmberSpace.lg),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FilledButton(
+            key: SignInKeys.button,
+            onPressed: enabled ? () => _press(web) : null,
+            child: Text(l10n.gateSignInButton),
+          ),
+        ),
+        if (words != null) ...[
+          const SizedBox(height: EmberSpace.md),
+          Semantics(
+            liveRegion: true,
+            child: _Body(_signInText(l10n, words), widgetKey: SignInKeys.words),
+          ),
+        ],
+        if (web && waiting && flow.attempt != null)
+          WaitingNote(
+            onOpen: () => _reopen(flow.attempt!.attempt),
+            onCancel: ref.read(signInProvider.notifier).cancel,
+          ),
+        if (!web) ...[
+          if (browser != null) _nativeBrowser(l10n, browser, notifier),
+          if (account is AccountIdle && _nativeNotice(l10n, account) != null)
+            Padding(
+              padding: const EdgeInsets.only(top: EmberSpace.md),
+              child: Semantics(
+                liveRegion: true,
+                child: _Body(_nativeNotice(l10n, account)!),
+              ),
+            ),
+          const SizedBox(height: EmberSpace.xl),
+          const ServerBlock(),
+        ],
+      ],
+    );
+  }
+
+  String? _nativeNotice(AppLocalizations l10n, AccountIdle idle) =>
+      switch (idle.notice) {
+        AccountNotice.unavailable => l10n.esiUnavailable,
+        AccountNotice.cancelled => l10n.esiCancelled,
+        AccountNotice.busy => l10n.esiSkillsBusy,
+        _ => null,
+      };
+
+  Widget _nativeBrowser(
+    AppLocalizations l10n,
+    AccountBrowser browser,
+    AccountNotifier notifier,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(top: EmberSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Body(l10n.esiBrowserInstruction),
+          const SizedBox(height: EmberSpace.sm),
+          Wrap(
+            spacing: EmberSpace.sm,
+            children: [
+              OutlinedButton(
+                key: SignInKeys.openEve,
+                onPressed: () => unawaited(_openNative(browser.attempt.url)),
+                child: Text(l10n.esiOpenBrowser),
+              ),
+              TextButton(
+                key: SignInKeys.cancel,
+                onPressed: notifier.cancel,
+                child: Text(l10n.esiCancel),
+              ),
+            ],
+          ),
+          const SizedBox(height: EmberSpace.sm),
+          KeyedSubtree(
+            key: SignInKeys.code,
+            child: TextField(
+              controller: _code,
+              obscureText: true,
+              enableSuggestions: false,
+              autocorrect: false,
+              decoration: InputDecoration(labelText: l10n.esiCompletionCode),
+            ),
+          ),
+          const SizedBox(height: EmberSpace.sm),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilledButton.tonal(
+              key: SignInKeys.finish,
+              onPressed: () =>
+                  unawaited(notifier.complete(code: _code.text.trim())),
+              child: Text(l10n.esiFinishSignIn),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The waiting note: what to do in the other tab, a link to EVE's page and
+/// Cancel, which only hides the note.
+class WaitingNote extends StatelessWidget {
+  /// Creates the note.
+  const WaitingNote({required this.onOpen, required this.onCancel, super.key});
+
+  /// Opens EVE's page for the same attempt.
+  final VoidCallback onOpen;
+
+  /// Hides the note.
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: EmberSpace.md),
+      child: Column(
+        key: SignInKeys.waiting,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(liveRegion: true, child: _Body(l10n.gateWaitingNote)),
+          const SizedBox(height: EmberSpace.sm),
+          Wrap(
+            spacing: EmberSpace.sm,
+            children: [
+              OutlinedButton(
+                key: SignInKeys.openEve,
+                onPressed: onOpen,
+                child: Text(l10n.gateOpenEve),
+              ),
+              TextButton(
+                key: SignInKeys.cancel,
+                onPressed: onCancel,
+                child: Text(l10n.gateCancel),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A desktop or phone app's server: its address, what is wrong with it, and
+/// Change (design D11).
+class ServerBlock extends ConsumerStatefulWidget {
+  /// Creates the block.
+  const ServerBlock({super.key});
+
+  @override
+  ConsumerState<ServerBlock> createState() => _ServerBlockState();
+}
+
+class _ServerBlockState extends ConsumerState<ServerBlock> {
+  final _field = TextEditingController();
+  bool _changing = false;
+  AddressRefusal? _refusal;
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  Future<void> _confirm() async {
+    final change = await ref
+        .read(serverTargetProvider.notifier)
+        .change(_field.text);
+    if (!mounted) return;
+    setState(() {
+      switch (change) {
+        case AddressChanged():
+          _changing = false;
+          _refusal = null;
+          _field.clear();
+        case AddressRefused(:final reason):
+          _refusal = reason;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = EmberColors.of(context);
+    final target = ref.watch(serverTargetProvider);
+    final canConnect = ref.read(accountProvider.notifier).canConnect;
+    final line = switch (target) {
+      InvalidServer() => (SignInKeys.addressInvalid, l10n.gateAddressInvalid),
+      ConfiguredServer() when !canConnect => (
+        SignInKeys.addressInsecure,
+        l10n.gateAddressInsecure,
+      ),
+      _ => null,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (target case ConfiguredServer(:final uri))
+          Row(
+            children: [
+              Text(
+                l10n.gateServerLabel,
+                style: EmberType.label.copyWith(color: colors.inkSecondary),
+              ),
+              const SizedBox(width: EmberSpace.sm),
+              Flexible(
+                child: Text(
+                  uri.toString(),
+                  key: SignInKeys.serverName,
+                  style: EmberType.body.copyWith(color: colors.ink),
+                ),
+              ),
+            ],
+          ),
+        if (line case (final key, final text)) ...[
+          const SizedBox(height: EmberSpace.sm),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              text,
+              key: key,
+              style: EmberType.body.copyWith(color: colors.errInk),
+            ),
+          ),
+        ],
+        const SizedBox(height: EmberSpace.sm),
+        if (!_changing)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              key: SignInKeys.change,
+              onPressed: () => setState(() => _changing = true),
+              child: Text(l10n.gateChange),
+            ),
+          )
+        else ...[
+          KeyedSubtree(
+            key: SignInKeys.changeField,
+            child: TextField(
+              controller: _field,
+              autofocus: true,
+              keyboardType: TextInputType.url,
+              enableSuggestions: false,
+              autocorrect: false,
+              decoration: InputDecoration(labelText: l10n.gateChangeField),
+              onSubmitted: (_) => unawaited(_confirm()),
+            ),
+          ),
+          if (_refusal case final refusal?) ...[
+            const SizedBox(height: EmberSpace.sm),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                switch (refusal) {
+                  AddressRefusal.empty => l10n.gateChangeEmpty,
+                  AddressRefusal.invalid => l10n.gateChangeInvalid,
+                  AddressRefusal.unavailable => l10n.gateChangeUnavailable,
+                  AddressRefusal.notSaved => l10n.gateChangeNotSaved,
+                },
+                key: SignInKeys.changeRefusal,
+                style: EmberType.body.copyWith(color: colors.errInk),
+              ),
+            ),
+          ],
+          const SizedBox(height: EmberSpace.sm),
+          Wrap(
+            spacing: EmberSpace.sm,
+            children: [
+              FilledButton.tonal(
+                key: SignInKeys.changeConfirm,
+                onPressed: () => unawaited(_confirm()),
+                child: Text(l10n.gateChangeConfirm),
+              ),
+              TextButton(
+                onPressed: () => setState(() {
+                  _changing = false;
+                  _refusal = null;
+                }),
+                child: Text(l10n.gateCancel),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}

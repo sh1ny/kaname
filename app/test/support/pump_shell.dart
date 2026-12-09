@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kaname_app/app.dart';
+import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/server/data/server_health.dart';
 import 'package:kaname_app/server/logic/server_status.dart';
@@ -65,6 +66,9 @@ final class ShellHarness {
 ///
 /// [modules] replace the app's modules; [extraOverrides] are added last.
 ///
+/// The sign-in gate is open unless [realGate] is true, so tests of the frame
+/// can use a configured server without signing in.
+///
 /// [deviceLocale] sets the platform locale; [disableAnimations] stands in for
 /// the platform's reduced-motion setting. With [settle] false only the first
 /// frame is pumped.
@@ -86,6 +90,7 @@ Future<ShellHarness> pumpShell(
   BundleDownloader? bundleDownloader,
   BrowserHistory? browserHistory,
   bool settle = true,
+  bool realGate = false,
 }) async {
   setWindowSize(tester, size);
   if (deviceLocale != null) {
@@ -120,6 +125,7 @@ Future<ShellHarness> pumpShell(
           bundleDownloader ?? FakeBundleDownloader(),
         ),
         browserHistoryProvider.overrideWithValue(browserHistory),
+        if (!realGate) gateProvider.overrideWith((ref) => const GateOpen()),
         if (modules != null)
           areaRegistryProvider.overrideWithValue(
             AreaRegistry(modules: modules, shellCommands: shellCommands),

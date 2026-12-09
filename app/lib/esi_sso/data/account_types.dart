@@ -1,5 +1,18 @@
 import 'package:kaname_esi/kaname_esi.dart' show EsiRefusalReason;
 
+/// What the viewer reply says the account may do, for presentation only: every
+/// call is authorized on its own (design D7).
+enum AccountStanding {
+  /// A member, or an account with a capability.
+  member,
+
+  /// Signed in with no member standing.
+  guest,
+
+  /// Member state none and no capability.
+  noAccess,
+}
+
 /// A viewer from a verified Kaname or native authorization. No CCP secret.
 final class AccountPilot {
   /// Public projection used by app state.
@@ -8,6 +21,7 @@ final class AccountPilot {
     required this.name,
     this.memberId,
     this.holder,
+    this.standing = AccountStanding.member,
   });
 
   /// String representation preserves the full ID on web.
@@ -22,15 +36,32 @@ final class AccountPilot {
   /// Fixed server or native holder state; never an upstream diagnostic.
   final String? holder;
 
+  /// What the account may use, as the server reported it.
+  final AccountStanding standing;
+
   /// Decodes a trusted app RPC response; invalid values have no authority.
-  static AccountPilot? parse(Object? response) {
+  ///
+  /// A present `standing` that is not one of the three values makes the reply
+  /// malformed. A missing one reads as `member` unless [strictStanding]: a
+  /// web tab's server ships with the app, so there it is malformed (D7).
+  static AccountPilot? parse(Object? response, {bool strictStanding = false}) {
     if (response case {
       'characterId': final String id,
       'characterName': final String name,
       'memberId': final String member,
     }) {
       final result = response as Map<String, Object?>;
+      final raw = result['standing'];
+      final standing = switch (raw) {
+        null when !strictStanding => AccountStanding.member,
+        'member' => AccountStanding.member,
+        'guest' => AccountStanding.guest,
+        'noAccess' => AccountStanding.noAccess,
+        _ => null,
+      };
+      if (standing == null) return null;
       return AccountPilot(
+        standing: standing,
         characterId: id,
         name: name,
         memberId: member,

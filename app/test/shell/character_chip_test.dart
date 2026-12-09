@@ -1,10 +1,14 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
 import 'package:kaname_app/settings/ui/settings_screen.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../esi_sso/support/gate_support.dart';
+import '../esi_sso/support/web_session_support.dart';
 import '../support/pump_shell.dart';
 import '../support/test_sessions.dart';
 
@@ -217,5 +221,74 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(ShellKeys.chipSettings), findsNothing);
     expect(_focusLabel(), 'character chip');
+  });
+
+  testWidgets('signing out from the chip', (tester) async {
+    final rig = GateRig()..server.signIn(refOf('a'));
+    final harness = await rig.pump(tester, location: '/settings');
+    expect(find.descendant(of: _chip, matching: find.text('AV')), findsOne);
+
+    await tester.tap(_chip);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ShellKeys.chipSignOut));
+    await tester.pumpAndSettle();
+
+    // The session ended, the viewer was checked, and the sign-in page
+    // replaced the frame at the same address.
+    expect(rig.server.ended, [refOf('a')]);
+    expect(rig.server.to('/auth/esi/viewer').length, greaterThan(1));
+    expect(harness.container.read(accountProvider).connected, isNull);
+    expect(find.byKey(SignInKeys.page), findsOne);
+    expect(_chip, findsNothing);
+    expect(harness.router.routeInformationProvider.value.uri.path, '/settings');
+  });
+
+  testWidgets('signing out from the chip shows another tab\'s session', (
+    tester,
+  ) async {
+    final rig = GateRig()..server.signIn(refOf('a'));
+    final harness = await rig.pump(tester, location: '/settings');
+    await tester.tap(_chip);
+    await tester.pumpAndSettle();
+
+    // Another tab signs in as someone else before the sign-out request.
+    rig.server.signIn(refOf('b'), name: 'Bo Kaner', characterId: '2112000002');
+    await tester.tap(find.byKey(ShellKeys.chipSignOut));
+    await tester.pumpAndSettle();
+
+    expect(rig.server.ended, [refOf('a')]);
+    expect(
+      harness.container.read(accountProvider).connected?.pilot.name,
+      'Bo Kaner',
+    );
+    expect(find.byKey(SignInKeys.page), findsNothing);
+    expect(find.descendant(of: _chip, matching: find.text('BK')), findsOne);
+  });
+
+  testWidgets('signed out', (tester) async {
+    // A connected app signed out has no chip: the sign-in page shows alone.
+    final rig = GateRig();
+    await rig.pump(tester, location: '/settings');
+    expect(find.byKey(SignInKeys.page), findsOne);
+    expect(_chip, findsNothing);
+
+    // A desktop or phone app with no server keeps its chip reading "Sign in".
+    await tester.pumpWidget(const SizedBox());
+    final harness = await pumpShell(
+      tester,
+      location: '/settings',
+      extraOverrides: testAccountOverrides,
+      realGate: true,
+    );
+    expect(find.byKey(SignInKeys.page), findsNothing);
+    expect(
+      find.descendant(of: _chip, matching: find.text('Sign in')),
+      findsOne,
+    );
+    await tester.tap(_chip);
+    await tester.pumpAndSettle();
+    final uri = harness.router.routeInformationProvider.value.uri;
+    expect(uri.path, '/settings');
+    expect(uri.fragment, 'account');
   });
 }

@@ -15,6 +15,7 @@ import 'package:kaname_app/app.dart';
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/data/session_credential.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/esi_sso/ui/esi_account_section.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/server/data/server_address.dart';
@@ -110,6 +111,7 @@ ProviderContainer _container(
       serverTargetProvider.overrideWithBuild((ref, _) => ref.watch(_target)),
       desktopAccountProvider.overrideWith((_) async => null),
       if (realRouter) ...[
+        gateProvider.overrideWith((ref) => const GateOpen()),
         serverStatusProvider.overrideWithBuild((_, _) => const Unreachable()),
         appVersionProvider.overrideWithValue('fixture'),
         themeChoiceProvider.overrideWithBuild((_, _) => ThemeChoice.light),

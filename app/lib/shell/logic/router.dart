@@ -8,6 +8,19 @@ import 'area_registry.dart';
 
 export 'area_registry.dart' show notFoundPath;
 
+/// Builds what the shell shows at [location]: the page [frame] builds while
+/// the gate is open, the gate's own page otherwise.
+typedef GatedBuilder = Widget Function(
+  BuildContext context,
+  Uri location,
+  Widget Function() frame,
+);
+
+bool _alwaysOpen() => true;
+
+Widget _ungated(BuildContext context, Uri location, Widget Function() frame) =>
+    frame();
+
 NoTransitionPage<void> _page(GoRouterState state, Widget child) =>
     NoTransitionPage<void>(key: state.pageKey, child: child);
 
@@ -21,7 +34,7 @@ NoTransitionPage<void> _page(GoRouterState state, Widget child) =>
 /// child, so Back from it returns to the parent. `/` redirects to
 /// [rootLocation] (the first visible area's landing page) and any location no
 /// route matches redirects to [notFoundPath], which renders inside the frame;
-/// there is no `errorBuilder`. Pages use no transition: only panels move
+/// the `errorBuilder` only ever shows the gate's page. Pages use no transition: only panels move
 /// (DESIGN.md, the One Motion Rule).
 ///
 /// C3: branch indices follow registered areas, never visible ones;
@@ -41,20 +54,31 @@ GoRouter buildRouter({
   required String Function() rootLocation,
   String initialLocation = shellRootPath,
   Widget? statusBarTrailing,
+  bool Function() gateOpen = _alwaysOpen,
+  Listenable? refreshListenable,
+  GatedBuilder gated = _ungated,
 }) {
   return GoRouter(
     initialLocation: initialLocation,
+    refreshListenable: refreshListenable,
     redirect: (context, state) {
+      if (!gateOpen()) return null;
       if (state.uri.path == shellRootPath) return rootLocation();
       if (state.error != null) return notFoundPath;
       return null;
     },
+    errorBuilder: (context, state) =>
+        gated(context, state.uri, () => const NotFoundScreen()),
     routes: [
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) => AppFrame(
-          registry: registry,
-          navigationShell: navigationShell,
-          statusBarTrailing: statusBarTrailing,
+        builder: (context, state, navigationShell) => gated(
+          context,
+          state.uri,
+          () => AppFrame(
+            registry: registry,
+            navigationShell: navigationShell,
+            statusBarTrailing: statusBarTrailing,
+          ),
         ),
         branches: [
           for (final area in registry.areas)
