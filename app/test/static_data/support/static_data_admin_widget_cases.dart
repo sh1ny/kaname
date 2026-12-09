@@ -75,8 +75,8 @@ class _Harness {
   Future<void> mount(WidgetTester tester) async {
     container = ProviderContainer(
       overrides: [
-        serverTargetProvider.overrideWithValue(
-          ConfiguredServer(Uri.parse(address)),
+        serverTargetProvider.overrideWithBuild(
+          (_, _) => ConfiguredServer(Uri.parse(address)),
         ),
         staticDataStatusClientProvider.overrideWithValue(statusClient),
         staticDataAdminAuthorityProvider.overrideWith(

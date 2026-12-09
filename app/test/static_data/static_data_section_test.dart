@@ -115,8 +115,8 @@ Future<void> _show(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        serverTargetProvider.overrideWithValue(
-          configured
+        serverTargetProvider.overrideWithBuild(
+          (_, _) => configured
               ? ConfiguredServer(Uri.parse('http://localhost:8080/'))
               : const NoServer(),
         ),

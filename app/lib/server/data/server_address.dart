@@ -45,8 +45,9 @@ final class InvalidServer extends ServerTarget {
 /// - A define that does not parse, has no `http` or `https` scheme or has no
 ///   host gives [InvalidServer]. A missing trailing slash is added.
 ///
-/// Carried constraint C3: `KANAME_SERVER_URL` is a build-time stand-in until a
-/// connect flow exists (M2/M4). Profile and release web builds ignore it and
+/// Carried constraint C3: `KANAME_SERVER_URL` is the build-time address. On
+/// native builds an address the pilot stored with Change takes its place (D11,
+/// see `ServerTargetNotifier`). Profile and release web builds ignore it and
 /// always use their own origin's `/api/`; only debug web builds honour it.
 final class ServerAddress {
   /// Creates a resolver over the given platform inputs.

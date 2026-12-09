@@ -7,7 +7,7 @@ Paths are relative to the repository root: `S` is `server/kaname_server/test`, `
 | Requirement | Scenario | Test file | Test name | State |
 |---|---|---|---|---|
 | app-server-connection → Desktop and mobile take an optional build-time server address | Address given | `A/server/server_address_test.dart` | native define http://127.0.0.1:8080/ is the target | green |
-| app-server-connection → Desktop and mobile take an optional build-time server address | A stored address | `A/server/server_target_test.dart` | a stored address | red |
+| app-server-connection → Desktop and mobile take an optional build-time server address | A stored address | `A/server/server_target_test.dart` | a stored address | green |
 | app-server-connection → Desktop and mobile take an optional build-time server address | No address | `A/server/server_status_test.dart` | no address gives NotConfigured, makes no call, and the UI shows No server configured | green |
 | app-server-connection → Desktop and mobile take an optional build-time server address | Invalid address | `A/esi_sso/native_sign_in_page_test.dart` | invalid address | red |
 | app-server-connection → An unreachable server is shown without internal detail | Server stopped | `A/esi_sso/session_gate_test.dart` | server stopped | red |
@@ -193,8 +193,8 @@ Each implementer packet carries the AGENTS.md "Dart and Flutter code" section an
 
 ## 9. App: server address and health
 
-- [ ] 9.1 Write failing tests in `A/server/server_target_test.dart` for every row mapped to it (stored address over the define, Change validates and stores, empty refused, the web ignores storage, a debug web build keeps its define, Change during a held health reply drops it and starts one check for the new target); verify they fail.
-- [ ] 9.2 Make `serverTargetProvider` a notifier backed by `shared_preferences` on native, derive `serverHealthProvider` from the current target, and fence stale replies in `ServerStatusNotifier` (D11); verify 9.1 passes and the existing `server_status_test.dart` and `server_address_test.dart` rows still pass.
+- [x] 9.1 Write failing tests in `A/server/server_target_test.dart` for every row mapped to it (stored address over the define, Change validates and stores, empty refused, the web ignores storage, a debug web build keeps its define, Change during a held health reply drops it and starts one check for the new target); verify they fail.
+- [x] 9.2 Make `serverTargetProvider` a notifier backed by `shared_preferences` on native, derive `serverHealthProvider` from the current target, and fence stale replies in `ServerStatusNotifier` (D11); verify 9.1 passes and the existing `server_status_test.dart` and `server_address_test.dart` rows still pass.
 
 ## 10. App: credential, sign-out and web recovery
 

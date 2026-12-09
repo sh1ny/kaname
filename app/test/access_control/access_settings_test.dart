@@ -106,7 +106,7 @@ ProviderContainer _container(
     overrides: [
       ...extra,
       connectedAccountSessionProvider.overrideWith((ref) => ref.watch(_viewer)),
-      serverTargetProvider.overrideWith((ref) => ref.watch(_target)),
+      serverTargetProvider.overrideWithBuild((ref, _) => ref.watch(_target)),
       desktopAccountProvider.overrideWith((_) async => null),
       if (realRouter) ...[
         serverStatusProvider.overrideWithBuild((_, _) => const Unreachable()),
@@ -740,7 +740,9 @@ void main() {
           () async {
             final container = ProviderContainer.test(
               overrides: [
-                serverTargetProvider.overrideWith((ref) => ref.watch(_target)),
+                serverTargetProvider.overrideWithBuild(
+                  (ref, _) => ref.watch(_target),
+                ),
                 desktopAccountProvider.overrideWith((_) async => null),
               ],
             );

@@ -35,3 +35,16 @@ final class ClientServerHealth implements ServerHealth {
   @override
   Future<HealthReport> check() => _client.health.check();
 }
+
+/// Stands in for the server when no usable address exists.
+///
+/// The status notifier makes no call without a configured server; reaching
+/// this is a bug, so it fails loudly.
+final class UnavailableServerHealth implements ServerHealth {
+  /// Creates the stand-in.
+  const UnavailableServerHealth();
+
+  @override
+  Future<HealthReport> check() =>
+      Future.error(StateError('No server is configured.'));
+}

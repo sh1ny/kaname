@@ -888,7 +888,7 @@ Future<ProviderContainer> _open(
 }) async {
   final scope = ProviderContainer(
     overrides: [
-      serverTargetProvider.overrideWith((ref) => ref.watch(_target)),
+      serverTargetProvider.overrideWithBuild((ref, _) => ref.watch(_target)),
       desktopAccountProvider.overrideWith((_) async => desktop),
       if (history != null)
         callLogAccessProvider.overrideWith((ref) {

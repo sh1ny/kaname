@@ -103,7 +103,7 @@ Future<ShellHarness> pumpShell(
         themePreferenceStoreProvider.overrideWithValue(
           store ?? FakeThemePreferenceStore(),
         ),
-        serverTargetProvider.overrideWithValue(target),
+        serverTargetProvider.overrideWithBuild((_, _) => target),
         serverHealthProvider.overrideWithValue(health ?? FakeServerHealth()),
         serverCheckTimeoutProvider.overrideWithValue(checkTimeout),
         appVersionProvider.overrideWithValue(version),

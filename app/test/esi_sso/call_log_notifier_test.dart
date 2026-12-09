@@ -58,7 +58,7 @@ void main() {
     final current = _Reader();
     final container = ProviderContainer(
       overrides: [
-        serverTargetProvider.overrideWithValue(const NoServer()),
+        serverTargetProvider.overrideWithBuild((_, _) => const NoServer()),
         callLogAccessProvider.overrideWith((ref) => ref.watch(_fixture)),
       ],
     );
@@ -85,7 +85,7 @@ void main() {
     final reader = _AdminReader();
     final container = ProviderContainer.test(
       overrides: [
-        serverTargetProvider.overrideWithValue(const NoServer()),
+        serverTargetProvider.overrideWithBuild((_, _) => const NoServer()),
         callLogAccessProvider.overrideWithValue(reader),
         connectedAccessProvider.overrideWithBuild(
           (ref, _) => ref.watch(_permissions),
@@ -116,7 +116,7 @@ void main() {
       final admin = _AdminReader()..aggregate.complete(_aggregate());
       final container = ProviderContainer.test(
         overrides: [
-          serverTargetProvider.overrideWithValue(const NoServer()),
+          serverTargetProvider.overrideWithBuild((_, _) => const NoServer()),
           callLogAccessProvider.overrideWith((ref) => ref.watch(_fixture)),
           connectedAccessProvider.overrideWithBuild(
             (ref, _) => ref.watch(_permissions),

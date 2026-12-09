@@ -107,8 +107,8 @@ final class _Fixture {
     var next = 0;
     container = ProviderContainer.test(
       overrides: [
-        serverTargetProvider.overrideWithValue(
-          ConfiguredServer(Uri.parse('http://localhost:8080/')),
+        serverTargetProvider.overrideWithBuild(
+          (_, _) => ConfiguredServer(Uri.parse('http://localhost:8080/')),
         ),
         staticDataStatusClientProvider.overrideWithValue(status),
         staticDataAdminClientProvider.overrideWithValue(api),

@@ -69,7 +69,7 @@ final class Harness {
     this.store = store ?? this.fakeStore!;
     container = ProviderContainer.test(
       overrides: [
-        serverTargetProvider.overrideWithValue(target ?? _configured),
+        serverTargetProvider.overrideWithBuild((_, _) => target ?? _configured),
         serverHealthProvider.overrideWithValue(this.health),
         bundleAnnouncementSourceProvider.overrideWithValue(this.source),
         bundleDownloaderProvider.overrideWithValue(this.downloader),
