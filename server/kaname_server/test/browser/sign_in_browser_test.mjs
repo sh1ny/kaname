@@ -446,6 +446,19 @@ function makeTab(browser, tab) {
       })`);
       return box;
     },
+    /**
+     * Waits for the starting tab's answer on this closing page's channel, as
+     * the shim records it in `__seen`; a hung wait names this tab.
+     */
+    async answered() {
+      const entry = { what: `${targetId.slice(0, 4)} hears the starting tab's answer` };
+      pending.add(entry);
+      try {
+        return await self.eval('window.__seen');
+      } finally {
+        pending.delete(entry);
+      }
+    },
     /** Whether the semantics tree has a node for [text] right now. */
     has: (text) =>
       self.eval(`[...document.querySelectorAll('flt-semantics')].some((node) =>
@@ -551,7 +564,7 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
 
     // The starting tab, still behind the EVE tab, answers it with no press
     // or focus; the EVE tab stays put. In front again, it shows the sign-in.
-    const seen = await eve.eval('window.__seen');
+    const seen = await eve.answered();
     assert.equal(seen.type, 'kaname-sign-in-seen');
     await starter.front();
     await starter.label(words('gateSignedInAs', 'Pilot 410'));
@@ -589,7 +602,7 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
     await linkTab.loaded();
     assert.equal(await outcomeOf(linkTab), 'linked');
     // The starting tab answers from behind the link tab, then shows the result.
-    assert.equal((await linkTab.eval('window.__seen')).type, 'kaname-sign-in-seen');
+    assert.equal((await linkTab.answered()).type, 'kaname-sign-in-seen');
     await starter.front();
     await starter.label(arb.writeAdded);
     // The roster refreshes by itself: with no press on the starting tab it
@@ -655,7 +668,7 @@ scenario('an EVE tab that lands after another sign-in replaced the cookie says s
     await harness.release(second.state, 410);
     await second.eve.mainFrame(`${origin}/auth/esi/callback`, secondMark);
     await second.eve.loaded();
-    assert.equal((await second.eve.eval('window.__seen')).type, 'kaname-sign-in-seen');
+    assert.equal((await second.eve.answered()).type, 'kaname-sign-in-seen');
     await second.starter.front();
     await second.starter.label(words('gateSignedInAs', 'Pilot 410'));
 
