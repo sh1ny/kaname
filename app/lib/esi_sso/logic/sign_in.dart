@@ -233,6 +233,12 @@ final class SignInNotifier extends Notifier<SignInState> {
   Landing? _landing;
   _PendingReload? _pendingReload;
 
+  /// Whether a sign-in attempt the server no longer knew was dropped and no
+  /// viewer check has confirmed a session or its absence since. It outlives a
+  /// check that could not be answered, so Try again still says "not
+  /// confirmed" when it finds no session.
+  bool _lostAttempt = false;
+
   /// Permission and add-character attempts a sign-in press displaced. Their
   /// outcomes are still read, but they no longer occupy the sign-in controls.
   final _parked = <TrackedAttempt>[];
@@ -241,6 +247,7 @@ final class SignInNotifier extends Notifier<SignInState> {
   SignInState build() {
     _running = null;
     _again = false;
+    _lostAttempt = false;
     _parked.clear();
     final web = _web = ref.watch(webSessionPlatformProvider);
     final target = ref.watch(serverTargetProvider);
@@ -437,7 +444,8 @@ final class SignInNotifier extends Notifier<SignInState> {
     // The server no longer knows the attempt: the viewer decides, and "nothing
     // changed" is never said.
     _drop(tracked);
-    await _viewerCheck(null, lostAttempt: true);
+    _lostAttempt = true;
+    await _viewerCheck(null);
   }
 
   Future<void> _settleSignIn(
@@ -618,14 +626,12 @@ final class SignInNotifier extends Notifier<SignInState> {
     _announce(pending);
   }
 
-  Future<void> _viewerCheck(
-    Landing? landing, {
-    bool lostAttempt = false,
-  }) async {
+  Future<void> _viewerCheck(Landing? landing) async {
     final check = await _account.checkViewer();
     if (!ref.mounted) return;
     switch (check) {
       case ViewerCheckSession(:final session):
+        _lostAttempt = false;
         GateNotice? notice;
         final shown = _referenceOf(session);
         if (landing != null) {
@@ -645,10 +651,12 @@ final class SignInNotifier extends Notifier<SignInState> {
         );
       case ViewerCheckNone():
         if (landing != null) _landing = null;
+        final lost = _lostAttempt;
+        _lostAttempt = false;
         state = SignInState(
           starting: state.starting,
           attempt: state.attempt,
-          words: landing != null || lostAttempt
+          words: landing != null || lost
               ? SignInWords.notConfirmed
               : state.words,
         );

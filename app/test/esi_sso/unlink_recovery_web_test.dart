@@ -129,6 +129,31 @@ void main() {
     expect(scene.rosterReads, isEmpty);
   });
 
+  test('recovery whose viewer check fails keeps the check open and retries '
+      'only the check', () async {
+    final scene = await _Scene.open();
+    await scene.unlinkAmbiguously();
+    scene.server.signIn(_b, name: 'Other Pilot', memberId: '77');
+    scene.server.viewerDown = true;
+
+    await scene.tab.notifier.recoverUnlink();
+    await settle();
+
+    // The old session ended; what the cookie holds is not established.
+    expect(scene.server.ended, [_a, _a]);
+    expect(scene.tab.account, isA<AccountViewerUnconfirmed>());
+    expect(scene.tab.session, isNull);
+    expect(scene.tab.platform.markers.value, isNull);
+
+    scene.server.viewerDown = false;
+    final check = await scene.tab.notifier.checkViewer();
+    await settle();
+
+    expect(check, isA<ViewerCheckSession>());
+    expect(scene.server.ended, [_a, _a]);
+    expect(scene.tab.shownRef, _b);
+  });
+
   test('no session survives web recovery', () async {
     final scene = await _Scene.open();
     await scene.unlinkAmbiguously();

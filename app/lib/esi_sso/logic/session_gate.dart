@@ -85,6 +85,8 @@ final gateProvider = Provider<GateState>((ref) {
       return GateSignOutUnconfirmed(sending: sending);
     case AccountUnlinkRecovery(:final revoking) when account.connected == null:
       return GateRecovering(revoking: revoking);
+    case AccountViewerUnconfirmed():
+      return const GateUnreachable();
     default:
       break;
   }

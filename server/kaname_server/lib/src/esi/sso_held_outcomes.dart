@@ -133,14 +133,28 @@ final class SsoHeldOutcomes {
 
   /// Holds [outcome] for [attemptId], answerable to [proofDigest].
   ///
+  /// The hold runs [hold] from [settledAt], which defaults to now; an outcome
+  /// whose hold already ended is not stored. When the store is full, the
+  /// entry whose hold ends first is dropped.
+  ///
   /// The caller stores before it sends the callback reply.
-  void store(String attemptId, String proofDigest, SsoHeldOutcome outcome) {
+  void store(
+    String attemptId,
+    String proofDigest,
+    SsoHeldOutcome outcome, {
+    DateTime? settledAt,
+  }) {
     final now = _now();
     _dropExpired(now);
     _held.remove(attemptId);
-    _held[attemptId] = _Held(proofDigest, outcome, now.add(hold));
+    final until = (settledAt ?? now).add(hold);
+    if (!now.isBefore(until)) return;
+    _held[attemptId] = _Held(proofDigest, outcome, until);
     while (_held.length > capacity) {
-      _held.remove(_held.keys.first);
+      final first = _held.entries.reduce(
+        (a, b) => b.value.until.isBefore(a.value.until) ? b : a,
+      );
+      _held.remove(first.key);
     }
   }
 

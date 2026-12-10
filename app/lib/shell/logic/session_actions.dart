@@ -13,7 +13,8 @@ final accountBusyProvider = Provider<bool>(
     AccountIdle() ||
     AccountWorking() ||
     AccountBrowser() ||
-    AccountSignOutUnconfirmed() => false,
+    AccountSignOutUnconfirmed() ||
+    AccountViewerUnconfirmed() => false,
   },
 );
 

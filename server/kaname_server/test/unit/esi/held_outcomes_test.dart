@@ -37,6 +37,48 @@ void main() {
     expect(held.length, 0);
   });
 
+  test('a hold counts from the settlement, not from the store call', () {
+    final settled = now;
+    now = now.add(const Duration(minutes: 4));
+    held.store(
+      'a',
+      'p',
+      const SsoHeldOutcome(SsoOutcomeKind.ended),
+      settledAt: settled,
+    );
+    expect(held.read('a', (_) => true), isNotNull);
+    now = settled.add(const Duration(minutes: 5));
+    expect(held.read('a', (_) => true), isNull);
+  });
+
+  test('an outcome whose hold already ended is not stored', () {
+    final settled = now;
+    now = now.add(const Duration(hours: 3));
+    held.store(
+      'a',
+      'p',
+      const SsoHeldOutcome(SsoOutcomeKind.ended),
+      settledAt: settled,
+    );
+    expect(held.length, 0);
+    expect(held.holds('a'), isFalse);
+  });
+
+  test('a late sweep of old outcomes evicts no recent outcome', () {
+    final old = now;
+    now = now.add(const Duration(minutes: 4));
+    held.store('recent', 'p', const SsoHeldOutcome(SsoOutcomeKind.linked));
+    for (var i = 0; i < 200; i++) {
+      held.store(
+        'old$i',
+        'p',
+        const SsoHeldOutcome(SsoOutcomeKind.ended),
+        settledAt: old,
+      );
+    }
+    expect(held.read('recent', (_) => true), isNotNull);
+  });
+
   test('capped at 128, oldest dropped first', () {
     for (var i = 0; i < 129; i++) {
       held.store('a$i', 'p', const SsoHeldOutcome(SsoOutcomeKind.failed));

@@ -14,9 +14,11 @@ const _browserCode = 'synthetic-stack-callback-code';
 const _secret = 'synthetic-stack-client-secret';
 const _vault = 'U1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1M=';
 const _cookieName = '__Host-kaname-session';
-// A well-formed session value that no session was ever issued for: the
-// stack cannot reach CCP, so it cannot mint a live one.
+// A well-formed session value. The callback tests never issue a session for
+// it; the refusal test seeds one for it, since the stack cannot reach CCP.
 const _sessionSentinel = 'stackSentinelSessionValue0123456789abcdefgh';
+// A well-formed bearer no session was issued for.
+const _otherBearer = 'stackOtherBearerValue0123456789abcdefghijkl';
 const _referenceSentinel = 'stack-sentinel-session-reference-0001';
 const _stateSentinel = 'stack-sentinel-callback-state-0001';
 const _origin = 'http://localhost';
@@ -58,12 +60,63 @@ Future<void> _notAvailable() async {
 Map<String, String> _cookieCall({
   String? origin = _origin,
   bool marker = true,
+  String reference = _referenceSentinel,
 }) => {
   'cookie': '$_cookieName=$_sessionSentinel',
-  'x-kaname-session': _referenceSentinel,
+  'x-kaname-session': reference,
   'origin': ?origin,
   if (marker) 'x-serverpod-auth-mode': 'cookie',
 };
+
+/// Issues a live session for [_sessionSentinel] straight into the stack's
+/// database and returns its reference.
+///
+/// The stack cannot reach CCP, so a sign-in cannot mint one. The rows are the
+/// ones the server would write: the character, its account, and the session
+/// with the cookie's digest and reference.
+Future<String> _seedLiveSession() async {
+  const digest =
+      "encode(sha256(convert_to('$_sessionSentinel', 'UTF8')), 'hex')";
+  await psql(
+    'INSERT INTO esi_identity ("characterId", owner, "characterName", blocked)'
+    " VALUES (90000001, 'stack-owner', 'Stack Pilot', false)",
+  );
+  await psql(
+    'INSERT INTO member_account ("mainIdentityId") '
+    'SELECT id FROM esi_identity WHERE "characterId" = 90000001',
+  );
+  await psql(
+    'UPDATE esi_identity SET "accountId" = '
+    '(SELECT id FROM member_account WHERE "mainIdentityId" = esi_identity.id) '
+    'WHERE "characterId" = 90000001',
+  );
+  final reference = await psql(
+    'INSERT INTO esi_session (digest, ref, "identityId", "accountId", '
+    '"expiresAt") '
+    'SELECT $digest, '
+    "substr(encode(sha256(convert_to('kaname-session-ref-v1' || chr(10) || "
+    "$digest, 'UTF8')), 'hex'), 1, 32), "
+    "id, \"accountId\", (now() at time zone 'utc') + interval '1 day' "
+    'FROM esi_identity WHERE "characterId" = 90000001 RETURNING ref',
+  );
+  return reference.split('\n').first.trim();
+}
+
+/// Removes what [_seedLiveSession] wrote, sessions first.
+Future<void> _removeLiveSession() async {
+  await psql(
+    'DELETE FROM esi_session WHERE "identityId" IN '
+    '(SELECT id FROM esi_identity WHERE "characterId" = 90000001)',
+  );
+  await psql(
+    'UPDATE esi_identity SET "accountId" = NULL WHERE "characterId" = 90000001',
+  );
+  await psql(
+    'DELETE FROM member_account WHERE "mainIdentityId" IN '
+    '(SELECT id FROM esi_identity WHERE "characterId" = 90000001)',
+  );
+  await psql('DELETE FROM esi_identity WHERE "characterId" = 90000001');
+}
 
 Future<int> _viewer(Map<String, String> headers) async => (await httpRaw(
   'POST',
@@ -114,21 +167,36 @@ void main() {
 
   test('cookie-mode refusals with a live cookie', () async {
     addTearDown(_recreateServer);
+    addTearDown(_removeLiveSession);
     await _recreateServer(_local);
+    final reference = await _seedLiveSession();
+    // The same request a signed-in tab sends succeeds through the proxy, so
+    // each refusal below is the server's answer to what is wrong with it.
+    expect(await _viewer(_cookieCall(reference: reference)), 200);
     // Another site's origin, no origin, no marker and a bearer beside the
-    // cookie are not authenticated by the cookie.
-    expect(await _viewer(_cookieCall(origin: 'http://evil.example')), 400);
-    expect(await _viewer(_cookieCall(origin: null)), 401);
-    expect(await _viewer(_cookieCall(marker: false)), 401);
+    // cookie are not authenticated by the live cookie.
+    expect(
+      await _viewer(
+        _cookieCall(origin: 'http://evil.example', reference: reference),
+      ),
+      400,
+    );
+    expect(await _viewer(_cookieCall(origin: null, reference: reference)), 401);
+    expect(
+      await _viewer(_cookieCall(marker: false, reference: reference)),
+      401,
+    );
     expect(
       await _viewer({
-        ..._cookieCall(),
-        'authorization': 'Bearer $_sessionSentinel',
+        ..._cookieCall(reference: reference),
+        'authorization': 'Bearer $_otherBearer',
       }),
       401,
     );
     // The reference names a session other than the cookie's.
     expect(await _viewer(_cookieCall()), 409);
+    // The live session is untouched by the refusals.
+    expect(await _viewer(_cookieCall(reference: reference)), 200);
   }, timeout: timeout);
 
   test('the proxy logs no cookie', () async {

@@ -374,6 +374,18 @@ void main() {
     expect(settled['outcome'], 'ended');
   });
 
+  test('an unclaimed attempt is held from its expiry', () async {
+    final within = await begin();
+    final late = await begin();
+    clock = clock.add(const Duration(minutes: 5, seconds: 4));
+    final settled = jsonDecode((await complete(within)).body) as Map;
+    expect(settled['outcome'], 'ended');
+    // Hours later: expiry plus the hold has long passed, nothing is known.
+    clock = clock.add(const Duration(hours: 3));
+    expect(jsonDecode((await complete(late)).body), {'status': 'unknown'});
+    expect(jsonDecode((await complete(within)).body), {'status': 'unknown'});
+  });
+
   test('exchanges at their limit', () async {
     final starts = [
       for (var i = 0; i < 9; i++) await begin(ip: '192.0.2.${1 + i}'),

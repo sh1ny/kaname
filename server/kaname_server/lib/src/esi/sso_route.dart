@@ -771,6 +771,7 @@ final class SsoRoute {
         attempt.id,
         attempt.proofDigest,
         const SsoHeldOutcome(SsoOutcomeKind.ended),
+        settledAt: attempt.expires,
       );
     }
   }

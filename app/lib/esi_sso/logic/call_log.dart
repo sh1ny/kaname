@@ -13,11 +13,13 @@ import 'session_platform.dart';
 
 /// One client for the verified viewer at the current configured server only.
 final callLogAccessProvider = Provider<CallLogAccess?>((ref) {
-  final session = ref.watch(connectedAccountSessionProvider);
+  // Bound to the exact credential, not to the viewer object, so a plain grant
+  // that reloads the holder keeps the open history (design D12).
+  final bound = ref.watch(connectedAccountBindingProvider);
   final server = ref.watch(serverTargetProvider);
-  if (session == null || server is! ConfiguredServer) return null;
-  final credential = session.credentialFor(server.uri);
-  if (credential == null) return null;
+  if (bound == null || server is! ConfiguredServer) return null;
+  final (:origin, :credential) = bound;
+  if (origin != server.uri.origin) return null;
   final client = ClientCallLog(
     server.uri,
     credential,
@@ -123,7 +125,7 @@ final class CallLogNotifier extends Notifier<CallLogState> {
     ref.watch(membershipEpochProvider);
     final suspended = ref.watch(membershipReadSuspendedProvider);
     final source = ref.watch(callLogAccessProvider);
-    final credential = ref.watch(connectedAccountSessionProvider)?.credential;
+    final credential = ref.watch(connectedAccountBindingProvider)?.credential;
     _lastOwn = null;
     _totalsAccess = null;
     // A restart waits for the viewer check and is for the session it

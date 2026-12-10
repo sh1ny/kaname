@@ -72,6 +72,26 @@ void main() {
     expect(find.byKey(SignInKeys.noticeBar), findsOne);
   });
 
+  testWidgets('a replacement session with no access still shows the notice', (
+    tester,
+  ) async {
+    final rig = GateRig();
+    rig.platform.landing.entry = (sessionRef: _a, name: 'Aster Vey');
+    rig.server.signIn(_b, name: 'Bo Kaner', characterId: '2112000002');
+    rig.server.standings[_b] = 'noAccess';
+    final harness = await rig.pump(tester);
+
+    expect(harness.container.read(gateProvider), isA<GateNoAccess>());
+    expect(_flow(harness).notice, isA<ReplacedNotice>());
+    expect(find.byKey(SignInKeys.noAccess), findsOne);
+    expect(find.byKey(SignInKeys.noticeBar), findsOne);
+
+    await tester.tap(find.byKey(SignInKeys.noticeDismiss));
+    await tester.pumpAndSettle();
+    expect(find.byKey(SignInKeys.noticeBar), findsNothing);
+    expect(find.byKey(SignInKeys.noAccess), findsOne);
+  });
+
   testWidgets('another session of the same character shows the notice', (
     tester,
   ) async {

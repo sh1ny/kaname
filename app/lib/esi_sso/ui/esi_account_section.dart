@@ -87,7 +87,8 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
       AccountBrowser(:final notice) => notice,
       AccountWorking() ||
       AccountUnlinkRecovery() ||
-      AccountSignOutUnconfirmed() => AccountNotice.none,
+      AccountSignOutUnconfirmed() ||
+      AccountViewerUnconfirmed() => AccountNotice.none,
     };
     ref.listen(accountProvider, (before, after) {
       if (after is AccountIdle) _code.clear();

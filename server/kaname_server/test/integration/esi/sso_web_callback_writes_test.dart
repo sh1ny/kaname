@@ -49,6 +49,19 @@ Map<String, Object?> _pageData(String html) {
   return jsonDecode(block!.group(1)!) as Map<String, Object?>;
 }
 
+/// A character name with markup, to prove the page escapes it.
+String _name(int character) => 'Pilot <$character> & Co';
+
+String _escapedName(int character) => 'Pilot &lt;$character&gt; &amp; Co';
+
+/// The visible result text of a closing page, outside its data block.
+String _resultOf(String html) {
+  final main = RegExp(r'<main[^>]*>(.*?)</main>', dotAll: true);
+  final result = main.firstMatch(html);
+  expect(result, isNotNull, reason: 'a visible result');
+  return result!.group(1)!;
+}
+
 void main() {
   late InProcessPod pod;
   late DateTime clock;
@@ -105,7 +118,7 @@ void main() {
           'iss': 'login.eveonline.com',
           'aud': [_serverId, 'EVE Online'],
           'sub': 'CHARACTER:EVE:$character',
-          'name': 'Pilot $character',
+          'name': _name(character),
           'owner': owners[character] ?? _ownerA,
           'exp':
               clock.add(const Duration(minutes: 20)).millisecondsSinceEpoch ~/
@@ -410,7 +423,8 @@ void main() {
     expect(page.statusCode, 200);
     final data = _pageData(page.body);
     expect(data['outcome'], 'linked');
-    expect(data['name'], 'Pilot 411');
+    expect(data['name'], _name(411));
+    expect(_resultOf(page.body), contains(_escapedName(411)));
     expect(await outcomeOf(linking), 'linked');
   });
 
@@ -420,6 +434,9 @@ void main() {
     final page = await callback(granting, _scoped);
     expect(page.statusCode, 200);
     expect(_pageData(page.body)['outcome'], 'granted');
+    expect(_pageData(page.body)['name'], _name(410));
+    expect(_resultOf(page.body), contains(_escapedName(410)));
+    expect(_resultOf(page.body), isNot(contains('<410>')));
     expect(await outcomeOf(granting), 'granted');
     expect(await rows('SELECT phase FROM esi_holder_assignment'), [
       ['serverHeld'],

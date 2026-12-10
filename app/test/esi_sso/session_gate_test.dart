@@ -408,6 +408,51 @@ void main() {
     expect(find.byKey(SignInKeys.button), findsOne);
   });
 
+  testWidgets('a lost outcome whose viewer check fails still says not '
+      'confirmed after Try again finds no session', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester);
+    rig.attempts.answerWith(lost());
+    await _press(tester);
+
+    rig.server.viewerDown = true;
+    rig.platform.wakeups.focusWindow();
+    await tester.pumpAndSettle();
+    expect(_gate(harness), isA<GateUnreachable>());
+
+    rig.server.viewerDown = false;
+    await tester.tap(find.byKey(SignInKeys.tryAgain));
+    await tester.pumpAndSettle();
+
+    expect(_gate(harness), isA<GateSignIn>());
+    expect(_flow(harness).words, SignInWords.notConfirmed);
+    expect(find.byKey(SignInKeys.words), findsOne);
+  });
+
+  testWidgets('a lost outcome whose viewer check fails shows no words once '
+      'Try again finds a session', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester);
+    rig.attempts.answerWith(lost());
+    await _press(tester);
+
+    rig.server.viewerDown = true;
+    rig.platform.wakeups.focusWindow();
+    await tester.pumpAndSettle();
+    rig.server.signIn(_a);
+    rig.server.viewerDown = false;
+    await tester.tap(find.byKey(SignInKeys.tryAgain));
+    await tester.pumpAndSettle();
+
+    expect(_gate(harness), isA<GateOpen>());
+    // Later, with the session gone, the old loss is not announced again.
+    rig.server.live.clear();
+    rig.server.cookie = null;
+    rig.platform.wakeups.focusWindow();
+    await tester.pumpAndSettle();
+    expect(_flow(harness).words, isNull);
+  });
+
   testWidgets('the outcome was lost but the cookie names a session', (
     tester,
   ) async {
@@ -495,6 +540,54 @@ void main() {
     await tester.tap(find.byKey(SignInKeys.signOutAgain));
     await tester.pumpAndSettle();
 
+    expect(_gate(harness), isA<GateSignIn>());
+    expect(find.byKey(SignInKeys.button), findsOne);
+  });
+
+  testWidgets('a sign-out whose viewer check fails keeps the check open and '
+      'retries only the check', (tester) async {
+    final rig = GateRig()..server.signIn(_a);
+    final harness = await rig.pump(tester);
+    expect(_gate(harness), isA<GateOpen>());
+
+    // Another tab holds session B; the check that follows the end fails.
+    rig.server.signIn(_b, name: 'Bo Kaner', characterId: '2112000002');
+    rig.server.viewerDown = true;
+    await harness.container.read(accountProvider.notifier).signOut();
+    await tester.pumpAndSettle();
+
+    expect(rig.server.ended, [_a]);
+    expect(_gate(harness), isA<GateUnreachable>());
+    expect(find.byKey(SignInKeys.unreachable), findsOne);
+    expect(find.byKey(SignInKeys.tryAgain), findsOne);
+    expect(find.byKey(SignInKeys.button), findsNothing);
+    _expectNoFrame();
+
+    rig.server.viewerDown = false;
+    await tester.tap(find.byKey(SignInKeys.tryAgain));
+    await tester.pumpAndSettle();
+
+    // Only the viewer was asked again, and it names B.
+    expect(rig.server.ended, [_a]);
+    expect(_gate(harness), isA<GateOpen>());
+    expect(harness.container.read(accountProvider).connected, isNotNull);
+  });
+
+  testWidgets('a sign-out whose retried check finds no session shows the '
+      'sign-in page', (tester) async {
+    final rig = GateRig()..server.signIn(_a);
+    final harness = await rig.pump(tester);
+    rig.server.viewerDown = true;
+
+    await harness.container.read(accountProvider.notifier).signOut();
+    await tester.pumpAndSettle();
+    expect(_gate(harness), isA<GateUnreachable>());
+
+    rig.server.viewerDown = false;
+    await tester.tap(find.byKey(SignInKeys.tryAgain));
+    await tester.pumpAndSettle();
+
+    expect(rig.server.ended, [_a]);
     expect(_gate(harness), isA<GateSignIn>());
     expect(find.byKey(SignInKeys.button), findsOne);
   });

@@ -54,6 +54,17 @@ void main() {
     expect(dataOf(html)['name'], 'Synthetic <Pilot> & "Co"');
   });
 
+  test('the granted page names the character as escaped text', () {
+    final html = ClosingPage.render(
+      notice: 'n',
+      outcome: SsoOutcomeKind.granted,
+      name: 'Synthetic <Pilot> & "Co"',
+    );
+    final visible = RegExp(r'<main[^>]*>(.*?)</main>').firstMatch(html)!;
+    expect(visible.group(1), contains('Synthetic &lt;Pilot&gt; &amp; "Co"'));
+    expect(visible.group(1), contains('You can close this tab.'));
+  });
+
   test('the CSP hash equals the served script', () {
     final html = ClosingPage.render(
       notice: 'n',

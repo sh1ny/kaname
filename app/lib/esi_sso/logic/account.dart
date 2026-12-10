@@ -135,6 +135,16 @@ final class AccountSignOutUnconfirmed extends AccountState {
   final bool sending;
 }
 
+/// A web tab ended a session, and the viewer check that says which session
+/// the browser holds now could not be answered.
+///
+/// It shows as unreachable, never as signed out, because the cookie may name
+/// another session. Only a viewer check leaves it; the end is not sent again.
+final class AccountViewerUnconfirmed extends AccountState {
+  /// Creates the state.
+  const AccountViewerUnconfirmed._() : super(null);
+}
+
 /// What a web tab's viewer check found.
 sealed class ViewerCheck {
   const ViewerCheck();
@@ -204,6 +214,23 @@ final connectedAccountSessionProvider = Provider<ConnectedSession?>(
   (ref) => ref.watch(accountProvider.select((state) => state.connected)),
 );
 
+/// The credential and origin of the connected session, which a reload of the
+/// same session's holder and permissions leaves equal.
+final connectedAccountBindingProvider =
+    Provider<({String origin, SessionCredential credential})?>(
+      (ref) => ref.watch(
+        accountProvider.select(
+          (state) => switch (state.connected) {
+            final session? => (
+              origin: session.origin,
+              credential: session.credential,
+            ),
+            null => null,
+          },
+        ),
+      ),
+    );
+
 /// A read fence shared by connected roster and history, not by solo views.
 final membershipReadSuspendedProvider = Provider<bool>(
   (ref) => ref.watch(
@@ -233,11 +260,14 @@ final class MembershipEpoch extends Notifier<int> {
 final memberAccountClientProvider = Provider.autoDispose<MemberAccountClient?>((
   ref,
 ) {
-  final session = ref.watch(connectedAccountSessionProvider);
+  // Bound to the exact credential and its origin, not to the viewer object: a
+  // reload that changed only the holder or permissions keeps the client and so
+  // the roster's pages (design D12).
+  final bound = ref.watch(connectedAccountBindingProvider);
   final target = ref.watch(serverTargetProvider);
-  if (session == null || target is! ConfiguredServer) return null;
-  final credential = session.credentialFor(target.uri);
-  if (credential == null) return null;
+  if (bound == null || target is! ConfiguredServer) return null;
+  final (:origin, :credential) = bound;
+  if (origin != target.uri.origin) return null;
   final client = MemberAccountClient(
     target.uri,
     credential,
@@ -689,9 +719,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     state = switch (viewer) {
       WebViewerSession(:final session) => AccountIdle(connected: session),
       WebViewerNone() => AccountIdle(notice: signedOut),
-      WebViewerUnknown() => const AccountIdle(
-        notice: AccountNotice.unavailable,
-      ),
+      WebViewerUnknown() => const AccountViewerUnconfirmed._(),
     };
   }
 
@@ -760,12 +788,14 @@ final class AccountNotifier extends Notifier<AccountState> {
   /// already shows keeps its identity, so menus offered for it stay valid.
   Future<ViewerCheck> checkViewer() async {
     final api = _api;
-    if (api == null || _web == null || state is! AccountIdle) {
+    bool canCheck() =>
+        state is AccountIdle || state is AccountViewerUnconfirmed;
+    if (api == null || _web == null || !canCheck()) {
       return const ViewerCheckSkipped();
     }
     final epoch = _epoch;
     final viewer = await api.cookieViewer();
-    if (!_current(epoch) || !identical(api, _api) || state is! AccountIdle) {
+    if (!_current(epoch) || !identical(api, _api) || !canCheck()) {
       return const ViewerCheckSkipped();
     }
     switch (viewer) {

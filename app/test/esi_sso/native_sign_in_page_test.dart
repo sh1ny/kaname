@@ -8,6 +8,7 @@ import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/esi_sso/logic/session_platform.dart';
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
+import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/server/logic/server_status.dart';
 import 'package:kaname_app/shell/ui/app_frame.dart';
@@ -384,6 +385,59 @@ void main() {
       expect(requests, contains('complete'));
       expect(harness.container.read(gateProvider), isA<GateOpen>());
       expect(find.byType(AppFrame), findsOne);
+    }, () => client);
+  });
+
+  testWidgets('a native completion the server refuses says the fixed refusal', (
+    tester,
+  ) async {
+    final client = MockClient((request) async {
+      return switch (request.url.pathSegments.last) {
+        'begin' => json({
+          'attemptId': 'a' * 43,
+          'authorizationUrl': 'https://login.eveonline.com/oauth',
+        }),
+        'complete' => json({'status': 'refused'}, 403),
+        _ => json(const <String, Object?>{}),
+      };
+    });
+    addTearDown(client.close);
+    await http.runWithClient(() async {
+      final health = FakeServerHealth();
+      final harness = await _pump(
+        tester,
+        target: ConfiguredServer(_server),
+        health: health,
+      );
+      await tester.pump();
+      _answerHealth(health);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(SignInKeys.button));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(SignInKeys.code),
+          matching: find.byType(TextField),
+        ),
+        'typed-code',
+      );
+      await tester.tap(find.byKey(SignInKeys.finish));
+      await tester.pumpAndSettle();
+
+      expect(harness.container.read(gateProvider), isA<GateSignIn>());
+      expect(
+        harness.container.read(accountProvider),
+        isA<AccountIdle>().having(
+          (state) => state.notice,
+          'notice',
+          AccountNotice.blocked,
+        ),
+      );
+      expect(
+        find.text(lookupAppLocalizations(const Locale('en')).esiBlocked),
+        findsOne,
+      );
     }, () => client);
   });
 }

@@ -124,6 +124,68 @@ void main() {
     expect(_words(tab), WriteWords.granted);
   });
 
+  testWidgets('a plain grant keeps the roster pages and an open own history', (
+    tester,
+  ) async {
+    final rosterAfters = <String?>[];
+    final logAfters = <Object?>[];
+    final tab = await _open(
+      tester,
+      prepare: (server) {
+        server.routes['/api/memberRoster/page'] = (request) async {
+          final body = jsonDecode(request.body) as Map<String, Object?>;
+          rosterAfters.add(body['after'] as String?);
+          return json(
+            MemberRosterPage(
+              status: MemberRosterStatus.ok,
+              accountId: '9007199254740993',
+              characters: const [],
+              next: 'cursor-${rosterAfters.length}',
+            ).toJson(),
+          );
+        };
+        server.routes['/api/esiCallLog/ownRows'] = (request) {
+          final body = jsonDecode(request.body) as Map<String, Object?>;
+          logAfters.add(body['after']);
+          return json({
+            '__className__': 'EsiCallLogPage',
+            'status': 'ok',
+            'rows': <Object?>[],
+            'next': {
+              '__className__': 'EsiCallLogCursor',
+              'id': 'row-${logAfters.length}',
+              'recordedAt': DateTime.utc(2026).toIso8601String(),
+            },
+          });
+        };
+      },
+    );
+    final container = tab.harness.container;
+    container.listen(memberRosterProvider, (_, _) {});
+    container.listen(callLogProvider, (_, _) {});
+    await tab.focusBusy(tester);
+    await container.read(callLogProvider.notifier).own();
+    expect(rosterAfters, [null]);
+    expect(logAfters, hasLength(1));
+    final before = container.read(accountProvider).connected;
+
+    await tab.press(WebAttemptKind.permission);
+    final epoch = tab.epoch;
+    final viewers = tab.viewerRequests;
+    tab.rig.attempts.answerWith(settled('granted'));
+    await tab.focusBusy(tester);
+    await tab.focusBusy(tester);
+
+    // The viewer was reloaded, but nothing the views depend on changed.
+    expect(tab.epoch, epoch);
+    expect(tab.viewerRequests, greaterThan(viewers));
+    expect(container.read(accountProvider).connected, isNot(same(before)));
+    expect(rosterAfters, [null]);
+    expect(logAfters, hasLength(1));
+    expect(container.read(memberRosterProvider), isA<MemberRosterReady>());
+    expect(container.read(callLogProvider), isA<CallLogOwn>());
+  });
+
   testWidgets('an ownership change on a permission says nothing was granted', (
     tester,
   ) async {

@@ -143,7 +143,11 @@ mise run stack:down
 The server reads `KANAME_ESI_SSO_CLIENT_ID`, `KANAME_ESI_SSO_CLIENT_SECRET`,
 `KANAME_ESI_SSO_REDIRECT_URI` and `KANAME_ESI_VAULT_KEY` from its environment.
 Use a separate canonical Base64 key encoding 32 random bytes. An absent or
-invalid registration or key disables sign-in and leaves public reads open.
+invalid registration or key disables sign-in. The public API reads stay open,
+but the web app needs a signed-in pilot for every page. Without a valid EVE
+application registration and the vault key, the web app cannot sign anyone in,
+so a browser shows an unreachable-server page even while the server is healthy.
+Check `/readyz` to tell the two apart.
 Keep the client secret and vault key out of app configuration and logs. The
 callback is `/auth/esi/callback` on the configured HTTPS origin. The
 loopback stack can opt into exactly `http://localhost/auth/esi/callback`

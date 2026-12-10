@@ -121,7 +121,8 @@ abstract final class ClosingPage {
         "EVE Online's sign-in isn't answering. Try again when it's back.",
       SsoOutcomeKind.ended =>
         'This sign-in ended before it finished. Nothing changed.',
-      SsoOutcomeKind.granted => 'The permission was granted.',
+      SsoOutcomeKind.granted =>
+        'The permission was granted for ${_escape.convert(name ?? '')}.',
       SsoOutcomeKind.notGranted =>
         "The permission wasn't granted. Sign in and try again.",
       SsoOutcomeKind.linked =>

@@ -273,10 +273,21 @@ class _NoAccess extends ConsumerWidget {
       desktop,
       ref.watch(accountProvider).connected,
     );
+    // Only the replacement is said here: this tab's own sign-in notice is not
+    // offered to an account that cannot open the frame.
+    final notice = ref.watch(
+      signInProvider.select(
+        (state) => state.notice is ReplacedNotice ? state.notice : null,
+      ),
+    );
     return Column(
       key: SignInKeys.noAccess,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (notice != null) ...[
+          GateNoticeBar(key: SignInKeys.noticeBar, notice: notice),
+          const SizedBox(height: EmberSpace.md),
+        ],
         _Heading(l10n.gateNoAccessTitle),
         const SizedBox(height: EmberSpace.sm),
         _Body(l10n.gateNoAccessBody),
@@ -511,6 +522,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
         AccountNotice.unavailable => l10n.esiUnavailable,
         AccountNotice.cancelled => l10n.esiCancelled,
         AccountNotice.busy => l10n.esiSkillsBusy,
+        AccountNotice.blocked => l10n.esiBlocked,
         _ => null,
       };
 
