@@ -284,7 +284,7 @@ After a permission or add-character outcome, the starting tab SHALL reload, for 
 
 ### Requirement: The EVE tab goes to the return address when no tab answers
 
-After a web sign-in succeeds, the callback page SHALL wait for an answer from the starting tab carrying the same notice. Without one in time it SHALL open the return address itself, handing the issued session's reference to that tab only. That page SHALL say "Signed in as" the character only for that session, and otherwise that another sign-in replaced it. An answer from another tab SHALL NOT stop it. A permission or add-character page SHALL never navigate.
+After a web sign-in succeeds, the callback page SHALL wait for an answer carrying the same notice, which coordinates tabs and does not prove its sender. Without one in time it SHALL open the return address itself, handing the issued session's reference to that tab only. That page SHALL say "Signed in as" the character only for that session, otherwise that another sign-in replaced it. An answer with another notice SHALL NOT stop it. A permission or add-character page SHALL never navigate.
 
 #### Scenario: The starting tab was closed
 
