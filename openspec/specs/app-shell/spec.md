@@ -61,18 +61,22 @@ Opening and closing the inspector and its overlay sheet, and opening and closing
 - **THEN** the inspector is fully open on the next frame
 
 ### Requirement: Every destination has a route and deep links work
-Each visible area and each of its pages SHALL have its own URL path. On the web, the browser address SHALL show the current page's path, opening a valid path directly SHALL show that page, and browser Back SHALL return to the previous page. `/` SHALL open the first visible area. An unknown path, or the path of an area that is not visible, SHALL show a not-found state inside the shell with a way to the first visible area; the path of an area that is not visible SHALL stay in the address.
+Each visible area and page SHALL have its own URL path. On the web the address SHALL show the current page's path, opening a valid path SHALL show that page, and Back SHALL return to the previous page. Signed out, any path SHALL show the sign-in page and keep the path. Signed in, `/` SHALL open the first visible area, and an unknown path or one of a hidden area SHALL show a not-found state in the shell with a way to the first visible area; a hidden area's path SHALL stay in the address.
 
 #### Scenario: Deep link on the web
-- **WHEN** the web app is opened directly at the Settings path
+- **WHEN** the web app is opened directly at the Settings path while signed in
 - **THEN** the shell shows the Settings screen with the Settings area selected
 
+#### Scenario: Deep link signed out
+- **WHEN** the web app is opened directly at the Settings path while signed out, and the pilot then signs in
+- **THEN** the sign-in page is shown at that path first, and after sign-in the shell shows the Settings screen at the same path
+
 #### Scenario: The root address
-- **WHEN** the web app is opened at `/` with only Settings visible
+- **WHEN** the web app is opened at `/` while signed in with only Settings visible
 - **THEN** the address becomes the Settings path and the Settings screen is shown
 
 #### Scenario: Unknown path
-- **WHEN** the web app is opened at a path no visible area owns, such as the removed `/home`
+- **WHEN** the web app is opened while signed in at a path no visible area owns, such as the removed `/home`
 - **THEN** the shell shows a not-found state that names no internal detail, with a control that leads to the first visible area, and no exception is reported
 
 ### Requirement: Shell text is localised
@@ -105,7 +109,7 @@ Every rail item, bottom-bar item (More included), breadcrumb link, the character
 The shell SHALL build its areas from built-in areas (Today, Pilot, Market, Fittings, Fleet, Space, Industry, Corp; Admin and Settings at the foot) and from areas that modules declare, each with a label, an icon and an optional capability. Module areas SHALL follow the built-in ones, before the foot. An area SHALL be shown in the frame only when a module is registered into it and, if it names a capability, the person's confirmed capabilities include it.
 
 #### Scenario: Only Settings has a module
-- **WHEN** the app starts with the modules this change ships
+- **WHEN** the app starts with the modules this change ships and shows the frame (signed in, or a desktop app with no server)
 - **THEN** the rail and the bottom bar list Settings and no other area
 
 #### Scenario: An area without a module
@@ -113,7 +117,7 @@ The shell SHALL build its areas from built-in areas (Today, Pilot, Market, Fitti
 - **THEN** no other area appears in the rail, the bottom bar, the breadcrumbs or the search's pages, and opening a built-in area's address shows the not-found state; the test that checks this stays in the suite
 
 #### Scenario: A gated area while capabilities are unconfirmed
-- **WHEN** an area needs a capability, a module is registered into it, and the person's capabilities are not confirmed (signed out, still loading or unavailable)
+- **WHEN** an area needs a capability, a module is registered into it, and the frame is shown while the person's capabilities are not confirmed (signed in and still loading or unavailable, or a desktop app with no server)
 - **THEN** the area is not shown anywhere in the frame, and its address stays as typed and shows the not-found state in place
 
 #### Scenario: A gated area with its capability
@@ -171,7 +175,7 @@ On windows wider than 760 logical pixels, the top bar SHALL show breadcrumbs at 
 - **THEN** the breadcrumbs read Settings, then Access management
 
 ### Requirement: The character chip is on every screen
-The top bar SHALL end with the character chip at every window width, except while the full-width search of a narrow window is open, which takes the whole bar; the chip SHALL come back as soon as that search closes. Signed in, it SHALL show the signed-in character's initials and name, and its menu SHALL offer Settings and Sign out. Signed out, it SHALL read "Sign in" and SHALL open the account section of Settings. The chip SHALL never be placed behind the bottom bar's More item.
+The top bar SHALL end with the character chip at every width, except while a narrow window's full-width search is open; the chip SHALL return when it closes. Signed in, it SHALL show the character's initials and name, and its menu SHALL offer Settings and Sign out. In a desktop or phone app with no server, signed out, it SHALL read "Sign in" and open the account section of Settings. The chip SHALL never be placed behind the bottom bar's More item.
 
 #### Scenario: Signed in
 - **WHEN** a character named Aster Vey is signed in and the person opens the chip
@@ -186,15 +190,15 @@ The top bar SHALL end with the character chip at every window width, except whil
 - **THEN** the menu closes and focus is on the chip before anything else happens, the chip shows the current session's character, and a Sign out activation that was offered for the old session does nothing, so the new session stays signed in
 
 #### Scenario: Signing out from the chip
-- **WHEN** the person chooses Sign out in the chip's menu
-- **THEN** the session ends as the account section's sign-out does, and the chip reads "Sign in"
+- **WHEN** the person chooses Sign out in the chip's menu of a server-connected app
+- **THEN** the session ends as the account section's sign-out does, the app checks the viewer, and the sign-in page replaces the frame unless another tab's session is now the browser's, which is then shown
 
 #### Scenario: The phone search is open
 - **WHEN** the window is 390 pixels wide and the person opens the search, then closes it with Escape
 - **THEN** the chip is not shown while the search is open, and is shown again once it closes
 
 #### Scenario: Signed out
-- **WHEN** no character is signed in and the person activates the chip
+- **WHEN** a desktop app has no server configured, no character is signed in, and the person activates the chip
 - **THEN** the Settings page opens at its account section
 
 #### Scenario: A name too long for the bar
