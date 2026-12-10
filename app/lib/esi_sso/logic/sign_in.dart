@@ -148,10 +148,26 @@ final class TrackedAttempt {
     this.shown = true,
     this.recordedRef,
     this.recordedEpoch = 0,
+    this.settled,
   });
 
   /// The server's attempt.
   final WebAttempt attempt;
+
+  /// The settled outcome a sign-in has already read, kept while the viewer
+  /// check that confirms it could not be reached, so the next check does not
+  /// depend on the server repeating it.
+  final WebOutcomeSettled? settled;
+
+  /// This record with its outcome and visibility replaced.
+  TrackedAttempt copyWith({bool? shown, WebOutcomeSettled? settled}) =>
+      TrackedAttempt(
+        attempt,
+        shown: shown ?? this.shown,
+        recordedRef: recordedRef,
+        recordedEpoch: recordedEpoch,
+        settled: settled ?? this.settled,
+      );
 
   /// Whether the waiting note is shown. Cancel hides it and nothing else.
   final bool shown;
@@ -375,8 +391,12 @@ final class SignInNotifier extends Notifier<SignInState> {
 
   /// Returns whether the outcome settled the attempt.
   Future<bool> _readOutcome(TrackedAttempt tracked) async {
-    final outcome = await _account.readWebOutcome(tracked.attempt);
-    if (!ref.mounted || !identical(state.attempt, tracked)) return true;
+    final outcome =
+        tracked.settled ?? await _account.readWebOutcome(tracked.attempt);
+    if (!ref.mounted || !_tracks(tracked)) return true;
+    // Cancel may have replaced the record since the read began; the outcome is
+    // for the same attempt, so it settles the record the tab holds now.
+    tracked = state.attempt!;
     switch (outcome) {
       case WebOutcomePending() || WebOutcomeUnavailable():
         return false;
@@ -392,8 +412,14 @@ final class SignInNotifier extends Notifier<SignInState> {
     return true;
   }
 
+  /// Whether the tab still holds the attempt [tracked] was made for,
+  /// whether or not its waiting note is shown.
+  bool _tracks(TrackedAttempt tracked) =>
+      state.attempt?.attempt == tracked.attempt ||
+      identical(state.attempt, tracked);
+
   void _drop(TrackedAttempt tracked) {
-    if (identical(state.attempt, tracked)) {
+    if (_tracks(tracked)) {
       state = SignInState(
         phase: state.phase,
         starting: state.starting,
@@ -423,7 +449,8 @@ final class SignInNotifier extends Notifier<SignInState> {
           WebOutcomeKind.guest ||
           WebOutcomeKind.noAccess:
         final check = await _account.checkViewer();
-        if (!ref.mounted || !identical(state.attempt, tracked)) return;
+        if (!ref.mounted || !_tracks(tracked)) return;
+        tracked = state.attempt!;
         switch (check) {
           case ViewerCheckSession(:final session):
             final shown = _referenceOf(session);
@@ -446,7 +473,17 @@ final class SignInNotifier extends Notifier<SignInState> {
               phase: SignInPhase.ready,
               words: SignInWords.notConfirmed,
             );
-          case ViewerCheckUnknown() || ViewerCheckSkipped():
+          case ViewerCheckUnknown():
+            // The sign-in settled but the tab cannot confirm it: the attempt
+            // and its issued session stay, and the page offers Try again.
+            state = SignInState(
+              phase: SignInPhase.unreachable,
+              starting: state.starting,
+              attempt: tracked.copyWith(settled: outcome),
+              words: state.words,
+              notice: state.notice,
+            );
+          case ViewerCheckSkipped():
             // Nothing settled; the attempt stays for the next check.
             break;
         }
@@ -475,7 +512,7 @@ final class SignInNotifier extends Notifier<SignInState> {
     SignInWords? words,
     GateNotice? notice,
   }) {
-    if (!identical(state.attempt, tracked)) return;
+    if (!_tracks(tracked)) return;
     state = SignInState(
       phase: phase ?? state.phase,
       starting: state.starting,
@@ -573,6 +610,10 @@ final class SignInNotifier extends Notifier<SignInState> {
     if (!ran) {
       _pendingReload ??= pending;
       return;
+    }
+    // The viewer is confirmed: an open history may start again at page one.
+    if (ref.read(callLogProvider.exists)) {
+      ref.read(callLogProvider.notifier).resumeRestart();
     }
     _announce(pending);
   }
@@ -691,11 +732,16 @@ final class SignInNotifier extends Notifier<SignInState> {
       case WebBeginRefused(:final reason):
         window?.close();
         state = SignInState(phase: state.phase);
+        // A refusal for a live session is shown and never touches it.
         _announce(
           _PendingReload(
-            reason == AccountNotice.busy
-                ? WriteWords.busy
-                : WriteWords.unavailable,
+            switch (reason) {
+              AccountNotice.busy => WriteWords.busy,
+              AccountNotice.blocked when kind == WebAttemptKind.link =>
+                WriteWords.notAdded,
+              AccountNotice.blocked => WriteWords.notGranted,
+              _ => WriteWords.unavailable,
+            },
             recordedRef,
             recordedEpoch,
           ),
@@ -717,12 +763,7 @@ final class SignInNotifier extends Notifier<SignInState> {
       starting: state.starting,
       attempt: tracked.attempt.kind == WebAttemptKind.signIn
           ? null
-          : TrackedAttempt(
-              tracked.attempt,
-              shown: false,
-              recordedRef: tracked.recordedRef,
-              recordedEpoch: tracked.recordedEpoch,
-            ),
+          : tracked.copyWith(shown: false),
       words: state.words,
       notice: state.notice,
     );

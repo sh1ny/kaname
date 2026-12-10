@@ -91,13 +91,30 @@ final class CallLogNotifier extends Notifier<CallLogState> {
   bool _opened = false;
   bool _restartNext = false;
 
-  /// Asks that an open own history start again at its first page when the
-  /// membership epoch next moves, for the session it shows now (design D12).
+  /// Asks that an open own history start again at its first page, for the
+  /// session it shows now, once [resumeRestart] says the viewer check has
+  /// confirmed which session that is (design D12).
   ///
-  /// A view that is not open stays idle; so does any epoch change nobody
-  /// announced here, such as an unlink.
+  /// The epoch moves first and the viewer reply may replace the session
+  /// object, so nothing is requested until then. A view that is not open stays
+  /// idle; so does any epoch change nobody announced here, such as an unlink.
   void restartOnNextEpoch() {
     if (_opened) _restartNext = true;
+  }
+
+  /// Starts the requested restart, if one waits and the confirmed session is
+  /// still the one the history was open for.
+  ///
+  /// Called after the viewer reload that follows a write outcome finished.
+  /// Another session, or none, leaves the view idle.
+  void resumeRestart() {
+    if (!_restartNext) return;
+    _restartNext = false;
+    if (_source == null ||
+        ref.read(connectedAccountSessionProvider)?.credential != _openedFor) {
+      return;
+    }
+    unawaited(own());
   }
 
   @override
@@ -109,12 +126,11 @@ final class CallLogNotifier extends Notifier<CallLogState> {
     final credential = ref.watch(connectedAccountSessionProvider)?.credential;
     _lastOwn = null;
     _totalsAccess = null;
-    // The restart is for the session the viewer check confirms: another
-    // session, or none, leaves the view idle. A read fence defers it.
-    var restart = false;
+    // A restart waits for the viewer check and is for the session it
+    // confirms: another session, or none, leaves the view idle. A read fence
+    // defers the decision.
     if (!suspended) {
-      restart = _restartNext && source != null && credential == _openedFor;
-      _restartNext = false;
+      if (source == null || credential != _openedFor) _restartNext = false;
       _opened = false;
     }
     ref.listen(connectedAccessProvider, (_, next) {
@@ -124,7 +140,6 @@ final class CallLogNotifier extends Notifier<CallLogState> {
       state = _lastOwn ?? const CallLogIdle();
     });
     _source = suspended ? null : source;
-    if (restart) unawaited(Future<void>.microtask(own));
     return _source == null ? const CallLogHidden() : const CallLogIdle();
   }
 

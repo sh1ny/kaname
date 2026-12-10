@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/call_log.dart';
@@ -568,6 +569,154 @@ void main() {
     final shown = container.read(callLogProvider);
     expect(shown, isA<CallLogOwn>());
     expect((shown as CallLogOwn).page.next?.id, startsWith('g1-'));
+  });
+
+  /// A tab whose own-history route records each request's cursor and holds the
+  /// reply of a page-one request while [page] gives a completer.
+  Future<_Tab> openHistory(
+    WidgetTester tester,
+    List<Object?> afters, {
+    required int Function() generation,
+    required Completer<void>? Function() page,
+  }) => _open(
+    tester,
+    prepare: (server) {
+      server.routes['/api/esiCallLog/ownRows'] = (request) async {
+        final body = jsonDecode(request.body) as Map<String, Object?>;
+        afters.add(body['after']);
+        final hold = page();
+        if (hold != null && body['after'] == null) await hold.future;
+        return json({
+          '__className__': 'EsiCallLogPage',
+          'status': 'ok',
+          'rows': <Object?>[],
+          'next': {
+            '__className__': 'EsiCallLogCursor',
+            'id': 'g${generation()}-${afters.length}',
+            'recordedAt': DateTime.utc(2026).toIso8601String(),
+          },
+        });
+      };
+    },
+  );
+
+  testWidgets('a restart waits for the viewer reply, then shows page one', (
+    tester,
+  ) async {
+    final afters = <Object?>[];
+    var generation = 0;
+    final tab = await openHistory(
+      tester,
+      afters,
+      generation: () => generation,
+      page: () => null,
+    );
+    final container = tab.harness.container;
+    container.listen(callLogProvider, (_, _) {});
+    final history = container.read(callLogProvider.notifier);
+    await history.own();
+    expect(afters, hasLength(1));
+
+    generation = 1;
+    await tab.press(WebAttemptKind.link);
+    final viewer = tab.rig.server.holdViewer = Completer<void>();
+    tab.rig.attempts.answerWith(settled('linked'));
+    final epoch = tab.epoch;
+    await tab.focusBusy(tester);
+
+    // The epoch moved, but no page is asked for until the viewer answers.
+    expect(tab.epoch, epoch + 1);
+    expect(afters, hasLength(1));
+
+    viewer.complete();
+    await tab.focusBusy(tester);
+    await tab.focusBusy(tester);
+
+    expect(afters, hasLength(2));
+    expect(afters.last, isNull);
+    final shown = container.read(callLogProvider);
+    expect(shown, isA<CallLogOwn>());
+    expect((shown as CallLogOwn).page.next?.id, startsWith('g1-'));
+  });
+
+  testWidgets('a page one reply held past the viewer reply is still shown', (
+    tester,
+  ) async {
+    final afters = <Object?>[];
+    var generation = 0;
+    Completer<void>? held;
+    final tab = await openHistory(
+      tester,
+      afters,
+      generation: () => generation,
+      page: () => held,
+    );
+    final container = tab.harness.container;
+    container.listen(callLogProvider, (_, _) {});
+    final history = container.read(callLogProvider.notifier);
+    await history.own();
+
+    generation = 1;
+    held = Completer<void>();
+    await tab.press(WebAttemptKind.link);
+    tab.rig.attempts.answerWith(settled('linked'));
+    await tab.focusBusy(tester);
+    await tab.focusBusy(tester);
+
+    // The viewer answered and page one is in flight for the confirmed session.
+    expect(afters, hasLength(2));
+    expect(container.read(callLogProvider), isA<CallLogLoading>());
+
+    held.complete();
+    await tab.focusBusy(tester);
+
+    final shown = container.read(callLogProvider);
+    expect(shown, isA<CallLogOwn>());
+    expect((shown as CallLogOwn).page.next?.id, startsWith('g1-'));
+  });
+
+  testWidgets('Cancel while the outcome is being read still settles it', (
+    tester,
+  ) async {
+    final tab = await _open(tester);
+    await tab.press(WebAttemptKind.link);
+    final reply = Completer<http.Response>();
+    tab.rig.attempts.outcomes.add(() => reply.future);
+    final epoch = tab.epoch;
+
+    tab.rig.platform.wakeups.focusWindow();
+    await tester.pump();
+    expect(tab.rig.attempts.completes, hasLength(1));
+
+    tab.flow.cancel();
+    reply.complete(settled('linked'));
+    // No further focus: the held reply alone must settle the attempt.
+    for (var i = 0; i < 20; i++) {
+      await tester.pump();
+    }
+
+    expect(tab.rig.attempts.completes, hasLength(1));
+    expect(tab.epoch, epoch + 1);
+    expect(tab.state.attempt, isNull);
+    expect(_words(tab), WriteWords.added);
+  });
+
+  testWidgets('a refused permission begin shows the refusal and keeps the '
+      'session', (tester) async {
+    final tab = await _open(tester);
+    tab.rig.attempts.beginStatus = 403;
+    final account = tab.harness.container.read(accountProvider).connected;
+    final viewers = tab.viewerRequests;
+    final epoch = tab.epoch;
+
+    await tab.press(WebAttemptKind.permission);
+    await tester.pumpAndSettle();
+
+    expect(_words(tab), WriteWords.notGranted);
+    expect(tab.state.attempt, isNull);
+    expect(tab.harness.container.read(accountProvider).connected, account);
+    expect(tab.viewerRequests, viewers);
+    expect(tab.epoch, epoch);
   });
 
   testWidgets('a late refusal of a press made under another session shows '

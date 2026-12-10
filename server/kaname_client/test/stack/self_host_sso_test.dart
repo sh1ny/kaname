@@ -18,6 +18,7 @@ const _cookieName = '__Host-kaname-session';
 // stack cannot reach CCP, so it cannot mint a live one.
 const _sessionSentinel = 'stackSentinelSessionValue0123456789abcdefgh';
 const _referenceSentinel = 'stack-sentinel-session-reference-0001';
+const _stateSentinel = 'stack-sentinel-callback-state-0001';
 const _origin = 'http://localhost';
 const _local = {
   'KANAME_ESI_SSO_CLIENT_ID': 'synthetic-stack-client',
@@ -144,10 +145,24 @@ void main() {
       body: '{}',
     );
     expect(failure.status, 502);
+    // A browser's callback that the proxy cannot forward carries a one-time
+    // authorisation code and the attempt's state in its query.
+    final callback = await httpRaw(
+      'GET',
+      '$_callback?code=$_browserCode&state=$_stateSentinel',
+      headers: headers,
+    );
+    expect(callback.status, 502);
     final logs = await compose(['logs', '--no-color', 'caddy']);
     expect(logs.exitCode, 0);
-    for (final value in [_sessionSentinel, _referenceSentinel]) {
-      expect(logs.output.contains(value), isFalse);
+    for (final value in [
+      _sessionSentinel,
+      _referenceSentinel,
+      _browserCode,
+      _stateSentinel,
+      '$_callback?',
+    ]) {
+      expect(logs.output.contains(value), isFalse, reason: value);
     }
   }, timeout: timeout);
 

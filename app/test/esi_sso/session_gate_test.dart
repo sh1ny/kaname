@@ -115,6 +115,42 @@ void main() {
     _expectNoFrame();
   });
 
+  testWidgets('a settled sign-in with the viewer down offers Try again and '
+      'then confirms the issued session', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester);
+    rig.attempts.answerWith(settled('signedIn', name: 'Aster Vey', ref: _a));
+    await _press(tester);
+    expect(find.byKey(SignInKeys.waiting), findsOne);
+
+    rig.server.signIn(_a);
+    rig.server.viewerDown = true;
+    rig.channel.deliver(attemptNotice);
+    await tester.pumpAndSettle();
+
+    expect(_gate(harness), isA<GateUnreachable>());
+    expect(find.byKey(SignInKeys.unreachable), findsOne);
+    expect(find.byKey(SignInKeys.tryAgain), findsOne);
+    expect(_flow(harness).attempt, isNotNull);
+    _expectNoFrame();
+
+    rig.server.viewerDown = false;
+    await tester.tap(find.byKey(SignInKeys.tryAgain));
+    await tester.pumpAndSettle();
+
+    expect(_gate(harness), isA<GateOpen>());
+    expect(find.byType(AppFrame), findsOne);
+    expect(
+      _flow(harness).notice,
+      isA<SignedInNotice>().having(
+        (notice) => notice.name,
+        'name',
+        'Aster Vey',
+      ),
+    );
+    expect(_flow(harness).attempt, isNull);
+  });
+
   testWidgets('an unknown address opened signed out', (tester) async {
     final rig = GateRig();
     final harness = await rig.pump(tester, location: '/no-such-area');

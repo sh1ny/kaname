@@ -80,7 +80,9 @@ final class WebBeginRefused extends WebBegin {
   /// Names why, as a fixed notice.
   const WebBeginRefused(this.reason);
 
-  /// [AccountNotice.busy], [AccountNotice.signedOut] or
+  /// [AccountNotice.busy], [AccountNotice.signedOut],
+  /// [AccountNotice.blocked] (a live session the server will not act for, such
+  /// as one that cannot request the skills grant) or
   /// [AccountNotice.unavailable].
   final AccountNotice reason;
 }
@@ -625,6 +627,7 @@ final class ConnectedAccount {
     return WebBeginRefused(switch (reply.code) {
       429 => AccountNotice.busy,
       401 || 409 => AccountNotice.signedOut,
+      403 => AccountNotice.blocked,
       _ => AccountNotice.unavailable,
     });
   }

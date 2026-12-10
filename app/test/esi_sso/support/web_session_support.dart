@@ -43,6 +43,9 @@ final class FakeBrowserServer {
   /// When true, every request fails as an unreachable server does.
   bool down = false;
 
+  /// When true, only the viewer request fails as an unreachable server does.
+  bool viewerDown = false;
+
   /// When set, a viewer request waits for it, as a slow server does.
   Completer<void>? holdViewer;
 
@@ -77,6 +80,7 @@ final class FakeBrowserServer {
     if (down) throw http.ClientException('unreachable');
     switch (request.url.path) {
       case '/auth/esi/viewer':
+        if (viewerDown) throw http.ClientException('viewer unreachable');
         // The server answers from what it holds when the request arrives; a
         // held request only delays the reply.
         final session = live[cookie];
