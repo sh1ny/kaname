@@ -63,7 +63,7 @@ A link SHALL start only for a live connected session and complete only for that 
 
 #### Scenario: A canceled, stale or mismatched attempt makes no link
 
-- **WHEN** the pilot cancels on EVE's page, or the callback is spent, expired, misbound, or the original session has expired, signed out or been revoked before completion
+- **WHEN** the pilot cancels on EVE's page, or the callback is spent, expired, misbound, or the original session has expired, signed out or been revoked before the write is admitted
 - **THEN** the attempt cannot change membership, sign in as the alt or activate a grant
 
 #### Scenario: A link proof expires while the membership transaction waits for the release lock
