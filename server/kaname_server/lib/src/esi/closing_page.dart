@@ -86,6 +86,14 @@ abstract final class ClosingPage {
           .replaceAll('\u2028', r'\u2028')
           .replaceAll('\u2029', r'\u2029');
 
+  /// ` for NAME` as escaped text, or nothing when the name is unknown.
+  static String _for(String? name) =>
+      name == null ? '' : ' for ${_escape.convert(name)}';
+
+  /// ` NAME` as escaped text, or nothing when the name is unknown.
+  static String _named(String? name) =>
+      name == null ? '' : ' ${_escape.convert(name)}';
+
   /// Renders the page for a settled [outcome], or the busy page when
   /// [outcome] is `null`.
   ///
@@ -124,17 +132,17 @@ abstract final class ClosingPage {
       SsoOutcomeKind.granted =>
         'The permission was granted for ${_escape.convert(name ?? '')}.',
       SsoOutcomeKind.notGranted =>
-        "The permission wasn't granted. Sign in and try again.",
+        "The permission wasn't granted${_for(name)}. Sign in and try again.",
       SsoOutcomeKind.linked =>
         'The character was added: ${_escape.convert(name ?? '')}.',
       SsoOutcomeKind.notLinked =>
-        "The character wasn't added. Sign in and try again.",
+        "The character${_named(name)} wasn't added. Sign in and try again.",
       SsoOutcomeKind.onAnotherAccount =>
-        "That character is already on another Kaname account and wasn't "
-            'added.',
+        "The character${_named(name)} is already on another Kaname account "
+            "and wasn't added.",
       SsoOutcomeKind.ownershipChanged =>
-        'That character changed EVE accounts, so it was neither added nor '
-            'granted anything.',
+        'The character${_named(name)} changed EVE accounts, so it was '
+            'neither added nor granted anything.',
       SsoOutcomeKind.unconfirmed =>
         "Kaname couldn't confirm the result. It may or may not have been "
             'saved. Check in Kaname.',
@@ -145,7 +153,11 @@ abstract final class ClosingPage {
       SsoOutcomeKind.guest ||
       SsoOutcomeKind.noAccess ||
       SsoOutcomeKind.granted ||
-      SsoOutcomeKind.linked => '<p>You can close this tab.</p>',
+      SsoOutcomeKind.linked ||
+      SsoOutcomeKind.notGranted ||
+      SsoOutcomeKind.notLinked ||
+      SsoOutcomeKind.onAnotherAccount ||
+      SsoOutcomeKind.ownershipChanged => '<p>You can close this tab.</p>',
       _ => '',
     };
     return '<!doctype html><html lang="en"><meta charset="utf-8">'

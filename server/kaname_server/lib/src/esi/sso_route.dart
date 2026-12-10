@@ -537,14 +537,23 @@ final class SsoRoute {
           expiry.difference(_now()).inSeconds <= 0) {
         return _settle(attempt, const SsoHeldOutcome(SsoOutcomeKind.failed));
       }
-      // Standing only picks the words; unavailable is a plain sign-in.
-      final kind = switch (await _standing(SessionKey.of(bearer))) {
+      // Standing only picks the words; unavailable is a plain sign-in. The
+      // sign-in has committed by now, so a read that throws is a plain
+      // sign-in too: `failed` says "Nothing was saved", which is no longer so.
+      CapabilityResult<AccountStanding>? standing;
+      try {
+        standing = await _standing(SessionKey.of(bearer));
+      } on Object {
+        standing = null;
+      }
+      final kind = switch (standing) {
         CapabilityAllowed(value: AccountStanding.guest) => SsoOutcomeKind.guest,
         CapabilityAllowed(value: AccountStanding.noAccess) =>
           SsoOutcomeKind.noAccess,
         CapabilityAllowed(value: AccountStanding.member) ||
         CapabilityDenied() ||
-        CapabilityUnavailable() => SsoOutcomeKind.signedIn,
+        CapabilityUnavailable() ||
+        null => SsoOutcomeKind.signedIn,
       };
       // The standing read takes time: count the cookie's lifetime from now, so
       // it never outlives the session.

@@ -62,6 +62,15 @@ String _resultOf(String html) {
   return result!.group(1)!;
 }
 
+/// A refusal page names the verified character as escaped text and says the
+/// tab can be closed.
+void _expectRefusalPage(String html, int character) {
+  final result = _resultOf(html);
+  expect(result, contains(_escapedName(character)));
+  expect(result, isNot(contains('<$character>')));
+  expect(result, contains('You can close this tab.'));
+}
+
 void main() {
   late InProcessPod pod;
   late DateTime clock;
@@ -326,6 +335,7 @@ void main() {
     };
     final added = await callback(linking, _alt);
     expect(_pageData(added.body)['outcome'], 'notLinked');
+    _expectRefusalPage(added.body, 411);
     expect(await outcomeOf(linking), 'notLinked');
     expect(await accountOf(411), isNull);
     beforeSession = () async {
@@ -333,6 +343,7 @@ void main() {
     };
     final denied = await callback(granting, _scoped);
     expect(_pageData(denied.body)['outcome'], 'notGranted');
+    _expectRefusalPage(denied.body, 410);
     expect(await outcomeOf(granting), 'notGranted');
     expect(await holders(), 0);
   });
@@ -374,6 +385,7 @@ void main() {
     owners[410] = _ownerB;
     final denied = await callback(granting, _scoped);
     expect(_pageData(denied.body)['outcome'], 'ownershipChanged');
+    _expectRefusalPage(denied.body, 410);
     expect(await outcomeOf(granting), 'ownershipChanged');
     expect(await holders(), 0);
 
@@ -385,6 +397,7 @@ void main() {
     owners[411] = _ownerB;
     final added = await callback(linking, _alt);
     expect(_pageData(added.body)['outcome'], 'ownershipChanged');
+    _expectRefusalPage(added.body, 411);
     expect(await outcomeOf(linking), 'ownershipChanged');
     expect(await accountOf(411), isNot(await accountOf(412)));
     // The transfer is recorded: the character awaits its own sign-in.
@@ -449,6 +462,7 @@ void main() {
     await revoke(session);
     final page = await callback(linking, _alt);
     expect(_pageData(page.body)['outcome'], 'notLinked');
+    _expectRefusalPage(page.body, 411);
     expect(await outcomeOf(linking), 'notLinked');
     expect(await accountOf(411), isNull);
   });
@@ -462,6 +476,7 @@ void main() {
     final linking = await begin(session: session, link: true);
     final page = await callback(linking, _alt);
     expect(_pageData(page.body)['outcome'], 'onAnotherAccount');
+    _expectRefusalPage(page.body, 411);
     expect(await outcomeOf(linking), 'onAnotherAccount');
     expect(await accountOf(411), isNot(await accountOf(410)));
     expect(await accountOf(412), await accountOf(411));

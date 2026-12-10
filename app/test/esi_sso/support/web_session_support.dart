@@ -336,6 +336,11 @@ final class FakeTimers {
     return timer;
   }
 
+  /// Fires the oldest waiting timer armed with [delay].
+  void fireDelayed(Duration delay) {
+    _pending.firstWhere((timer) => timer.active && timer.delay == delay).fire();
+  }
+
   /// Fires the oldest waiting timer.
   void fire() {
     final timer = _pending.firstWhere((timer) => timer.active);

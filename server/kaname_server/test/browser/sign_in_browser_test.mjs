@@ -538,6 +538,14 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
       from,
     );
     assert.equal(rpc.secFetchSite, 'same-origin');
+    // A 200 is not a roster: the call can answer a typed denial or
+    // unavailable. The starting tab must show the signed-in character as its
+    // main, and neither failure text.
+    await starter.label(words('esiRosterMain', 'Pilot 410'));
+    for (const failure of [arb.esiSignedOut, arb.esiRosterUnavailable, arb.esiRosterBusy]) {
+      assert.equal(await starter.has(failure), false, `the roster shows no failure: ${failure}`);
+    }
+    assert.equal(await starter.has('Pilot 411'), false, 'the second character is not linked yet');
 
     // Add-character finishes on the callback; the starting tab hears it.
     const linkFrom = { browser: browser.log.length, harness: harness.log.length };
@@ -554,6 +562,10 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
     await linkTab.loaded();
     assert.equal(await outcomeOf(linkTab), 'linked');
     await starter.label(arb.writeAdded);
+    // The roster refreshes by itself: with no press on the starting tab it
+    // lists the character just linked. A stale roster waits here until the
+    // test's own hang guard fails it.
+    await starter.label('Pilot 411');
     assert.ok((await linkTab.location()).startsWith(`${origin}/auth/esi/callback`), 'add-character finishes on the callback');
   } finally {
     await browser.close();

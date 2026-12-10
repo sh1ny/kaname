@@ -640,6 +640,25 @@ void main() {
     expect(settled['outcome'], 'failed');
   });
 
+  test('the standing read fails after the sign-in committed', () async {
+    final start = await begin();
+    var calls = 0;
+    beforeSession = () async {
+      // The first session writes the identity and session; the next one is
+      // the standing read.
+      if (++calls == 2) throw StateError('standing read down');
+    };
+    final page = await callback(start);
+    expect(calls, 2);
+    // The sign-in is saved, so it is reported and cookied as one.
+    expect(page.statusCode, 200);
+    expect(_sessionValue(page), isNotNull);
+    expect(_pageData(page.body)['outcome'], 'signedIn');
+    expect(await sessionCount(), 1);
+    final settled = jsonDecode((await complete(start)).body) as Map;
+    expect(settled['outcome'], 'signedIn');
+  });
+
   test('eVE is down', () async {
     final exchange = await begin();
     final page = await callback(

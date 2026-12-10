@@ -392,6 +392,46 @@ void main() {
     expect(find.byKey(SignInKeys.waiting), findsNothing);
   });
 
+  testWidgets('a first press whose callback never reached the server is read '
+      'as ended at expiry, with no further focus', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester);
+    // The callback was refused for the overwritten browser value, so the
+    // attempt stays live and pending until the server expires it.
+    await _press(tester);
+    rig.platform.wakeups.focusWindow();
+    await tester.pumpAndSettle();
+    expect(_flow(harness).signInAttempt, isNotNull);
+    expect(find.byKey(SignInKeys.waiting), findsOne);
+    expect(rig.timers.waiting, contains(SignInNotifier.attemptExpiryCheck));
+
+    // The clock reaches expiry; the server now answers ended.
+    rig.attempts.answerWith(settled('ended'));
+    rig.timers.fireDelayed(SignInNotifier.attemptExpiryCheck);
+    await tester.pumpAndSettle();
+
+    expect(_flow(harness).words, SignInWords.ended);
+    expect(find.byKey(SignInKeys.button), findsOne);
+    expect(find.byKey(SignInKeys.waiting), findsNothing);
+  });
+
+  testWidgets('an attempt still live at the expiry check is asked about '
+      'again', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester);
+    await _press(tester);
+
+    rig.timers.fireDelayed(SignInNotifier.attemptExpiryCheck);
+    await tester.pumpAndSettle();
+    expect(_flow(harness).signInAttempt, isNotNull);
+    expect(rig.timers.waiting, contains(SignInNotifier.expiryRetry));
+
+    rig.attempts.answerWith(settled('ended'));
+    rig.timers.fireDelayed(SignInNotifier.expiryRetry);
+    await tester.pumpAndSettle();
+    expect(_flow(harness).words, SignInWords.ended);
+  });
+
   testWidgets('the outcome was lost', (tester) async {
     final rig = GateRig();
     final harness = await rig.pump(tester);

@@ -65,6 +65,34 @@ void main() {
     expect(visible.group(1), contains('You can close this tab.'));
   });
 
+  test('every settled refusal names the escaped character and closes', () {
+    for (final outcome in [
+      SsoOutcomeKind.notGranted,
+      SsoOutcomeKind.notLinked,
+      SsoOutcomeKind.onAnotherAccount,
+      SsoOutcomeKind.ownershipChanged,
+    ]) {
+      final html = ClosingPage.render(
+        notice: 'n',
+        outcome: outcome,
+        name: 'Synthetic <Pilot> & "Co"',
+      );
+      final visible = RegExp(r'<main[^>]*>(.*?)</main>').firstMatch(html)!;
+      final reason = outcome.name;
+      expect(
+        visible.group(1),
+        contains('Synthetic &lt;Pilot&gt; &amp; "Co"'),
+        reason: reason,
+      );
+      expect(visible.group(1), isNot(contains('<Pilot>')), reason: reason);
+      expect(
+        visible.group(1),
+        contains('You can close this tab.'),
+        reason: reason,
+      );
+    }
+  });
+
   test('the CSP hash equals the served script', () {
     final html = ClosingPage.render(
       notice: 'n',

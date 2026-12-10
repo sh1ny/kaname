@@ -227,7 +227,17 @@ final signInProvider = NotifierProvider<SignInNotifier, SignInState>(
 /// holds, and acts only on that answer. A message or focus during a check
 /// runs exactly one more check after it.
 final class SignInNotifier extends Notifier<SignInState> {
+  /// How long after a press the tab asks once more for an attempt's outcome:
+  /// the server's five-minute attempt life and a second, so an attempt whose
+  /// callback never reached it is read as ended (design D4).
+  static const attemptExpiryCheck = Duration(minutes: 5, seconds: 1);
+
+  /// How long the tab waits before asking again for an attempt that was still
+  /// live at its expiry check, such as one whose write is still settling.
+  static const expiryRetry = Duration(seconds: 5);
+
   WebSessionPlatform? _web;
+  Timer? _expiryTimer;
   Future<void>? _running;
   bool _again = false;
   Landing? _landing;
@@ -270,6 +280,8 @@ final class SignInNotifier extends Notifier<SignInState> {
       }),
     ];
     ref.onDispose(() {
+      _expiryTimer?.cancel();
+      _expiryTimer = null;
       for (final subscription in subscriptions) {
         unawaited(subscription.cancel());
       }
@@ -290,6 +302,30 @@ final class SignInNotifier extends Notifier<SignInState> {
     _landing = web.landing.take();
     unawaited(Future<void>.microtask(check));
     return const SignInState(phase: SignInPhase.confirming);
+  }
+
+  /// Asks once for [attempt]'s outcome when the server will have expired it.
+  ///
+  /// An attempt whose callback the server refused sends no message, so a tab
+  /// that returns before expiry would otherwise wait with nothing scheduled.
+  /// An attempt still live at the check is asked about again after
+  /// [expiryRetry] (design D4, D5).
+  void _armExpiry(WebAttempt attempt, Duration delay) {
+    _expiryTimer?.cancel();
+    _expiryTimer = ref.read(accountTimersProvider)(
+      delay,
+      () => unawaited(_expiryCheck(attempt)),
+    );
+  }
+
+  Future<void> _expiryCheck(WebAttempt attempt) async {
+    if (!ref.mounted) return;
+    await check();
+    if (!ref.mounted) return;
+    final waiting =
+        state.attempt?.attempt == attempt ||
+        _parked.any((tracked) => tracked.attempt == attempt);
+    if (waiting) _armExpiry(attempt, expiryRetry);
   }
 
   AccountNotifier get _account => ref.read(accountProvider.notifier);
@@ -327,10 +363,9 @@ final class SignInNotifier extends Notifier<SignInState> {
 
   void _dropStaleNotice() {
     if (!ref.mounted) return;
-    // A refresh for a session or epoch that went is not run or announced.
-    if (_pendingReload case final pending? when !_isShown(pending)) {
-      _pendingReload = null;
-    }
+    // A refresh stays pending when its session or epoch went: the viewer
+    // confirms the session to refresh, and only the notice is suppressed
+    // (design D12).
     final notice = state.notice;
     if (notice != null && _bound(notice) == null) {
       state = SignInState(
@@ -578,7 +613,12 @@ final class SignInNotifier extends Notifier<SignInState> {
     );
     if (!reload) {
       _announce(pending);
-      if (!_isShown(pending)) await _account.checkViewer();
+      // A refused link also rechecks the viewer: the callback says the same
+      // when the source session had ended, and the tab must then leave it. A
+      // viewer that confirms the same session keeps the words (design D12).
+      if (!_isShown(pending) || (link && kind == WebOutcomeKind.notLinked)) {
+        await _account.checkViewer();
+      }
       return;
     }
     // A reload the account was too busy to run stays pending and is not
@@ -605,7 +645,7 @@ final class SignInNotifier extends Notifier<SignInState> {
               sessionRef: pending.sessionRef,
               epoch: pending.epoch,
             )
-          : null,
+          : _bound(state.notice),
     );
   }
 
@@ -704,6 +744,7 @@ final class SignInNotifier extends Notifier<SignInState> {
           phase: SignInPhase.ready,
           attempt: TrackedAttempt(attempt),
         );
+        _armExpiry(attempt, attemptExpiryCheck);
       case WebBeginRefused(:final reason):
         window?.close();
         state = SignInState(
@@ -737,6 +778,7 @@ final class SignInNotifier extends Notifier<SignInState> {
         );
         state = SignInState(phase: state.phase, attempt: tracked);
         _parkForeignWrite();
+        _armExpiry(attempt, attemptExpiryCheck);
       case WebBeginRefused(:final reason):
         window?.close();
         state = SignInState(phase: state.phase);

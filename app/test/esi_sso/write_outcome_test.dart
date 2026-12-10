@@ -221,10 +221,32 @@ void main() {
       await tab.focus(tester);
 
       expect(tab.epoch, epoch);
-      expect(tab.viewerRequests, viewers);
+      // The server cannot tell a revoked source session from a live-session
+      // refusal, so a refused link always asks the viewer (design D12).
+      if (outcome == 'notLinked') {
+        expect(tab.viewerRequests, greaterThan(viewers));
+      } else {
+        expect(tab.viewerRequests, viewers);
+      }
       expect(_words(tab), words);
     });
   }
+
+  testWidgets('a link refused after its session was revoked leaves the old '
+      'session', (tester) async {
+    final tab = await _open(tester);
+    await tab.press(WebAttemptKind.link);
+    expect(tab.harness.container.read(accountProvider).connected, isNotNull);
+
+    // The source session ended before the callback: the server refuses.
+    tab.rig.server.live.remove(_a);
+    tab.rig.server.cookie = null;
+    tab.rig.attempts.answerWith(settled('notLinked'));
+    await tab.focus(tester);
+
+    expect(tab.harness.container.read(accountProvider).connected, isNull);
+    expect(_words(tab), isNull);
+  });
 
   testWidgets('a late outcome after the tab changed session', (tester) async {
     final tab = await _open(tester);
@@ -848,6 +870,58 @@ void main() {
     tab.rig.attempts.answerWith(settled('granted'));
     await tab.focus(tester);
     expect(tab.rig.attempts.completes.length, greaterThan(asked));
+    expect(tab.state.notice, isNull);
+  });
+
+  testWidgets('a late link of a parked attempt settled while the shown '
+      'session is busy still reloads it and resumes its history, with no '
+      'notice', (tester) async {
+    final afters = <Object?>[];
+    var generation = 0;
+    final tab = await openHistory(
+      tester,
+      afters,
+      generation: () => generation,
+      page: () => null,
+    );
+    final container = tab.harness.container;
+    container.listen(callLogProvider, (_, _) {});
+    final optIn = Completer<void>();
+    tab.rig.server.routes['/auth/esi/opt-in'] = (_) async {
+      await optIn.future;
+      return json(const <String, Object?>{});
+    };
+    await tab.press(WebAttemptKind.link);
+
+    // Another tab's sign-in replaced the cookie; this tab adopts B and opens
+    // its history.
+    tab.rig.server.signIn(_b, name: 'Bo Kaner', characterId: '2112000002');
+    await tab.focus(tester);
+    expect(container.read(accountProvider).connected?.pilot.name, 'Bo Kaner');
+    await container.read(callLogProvider.notifier).own();
+    expect(afters, hasLength(1));
+
+    // B is busy when A's parked link settles.
+    final saving = container.read(accountProvider.notifier).optIn(true);
+    await tester.pump();
+    expect(container.read(accountProvider), isA<AccountWorking>());
+    generation = 1;
+    tab.rig.attempts.answerWith(settled('linked'));
+    await tab.focusBusy(tester);
+    expect(afters, hasLength(1));
+
+    optIn.complete();
+    await saving;
+    await tab.focusBusy(tester);
+    await tab.focusBusy(tester);
+
+    // B was reloaded and its open history starts again at page one; A's
+    // notice is not shown.
+    expect(afters, hasLength(2));
+    expect(afters.last, isNull);
+    final shown = container.read(callLogProvider);
+    expect(shown, isA<CallLogOwn>());
+    expect((shown as CallLogOwn).page.next?.id, startsWith('g1-'));
     expect(tab.state.notice, isNull);
   });
 
