@@ -86,14 +86,37 @@ final class CallLogNotifier extends Notifier<CallLogState> {
   CallLogOwn? _lastOwn;
   AccessReady? _totalsAccess;
 
+  /// The credential whose own history is open, while it is.
+  SessionCredential? _openedFor;
+  bool _opened = false;
+  bool _restartNext = false;
+
+  /// Asks that an open own history start again at its first page when the
+  /// membership epoch next moves, for the session it shows now (design D12).
+  ///
+  /// A view that is not open stays idle; so does any epoch change nobody
+  /// announced here, such as an unlink.
+  void restartOnNextEpoch() {
+    if (_opened) _restartNext = true;
+  }
+
   @override
   CallLogState build() {
     _epoch++;
     ref.watch(membershipEpochProvider);
     final suspended = ref.watch(membershipReadSuspendedProvider);
     final source = ref.watch(callLogAccessProvider);
+    final credential = ref.watch(connectedAccountSessionProvider)?.credential;
     _lastOwn = null;
     _totalsAccess = null;
+    // The restart is for the session the viewer check confirms: another
+    // session, or none, leaves the view idle. A read fence defers it.
+    var restart = false;
+    if (!suspended) {
+      restart = _restartNext && source != null && credential == _openedFor;
+      _restartNext = false;
+      _opened = false;
+    }
     ref.listen(connectedAccessProvider, (_, next) {
       if (_totalsAccess == null || identical(_totalsAccess, next)) return;
       _totalsAccess = null;
@@ -101,6 +124,7 @@ final class CallLogNotifier extends Notifier<CallLogState> {
       state = _lastOwn ?? const CallLogIdle();
     });
     _source = suspended ? null : source;
+    if (restart) unawaited(Future<void>.microtask(own));
     return _source == null ? const CallLogHidden() : const CallLogIdle();
   }
 
@@ -116,6 +140,8 @@ final class CallLogNotifier extends Notifier<CallLogState> {
     final after = older && before is CallLogOwn ? before.page.next : null;
     if (older && after == null) return;
     _totalsAccess = null;
+    _opened = true;
+    _openedFor = ref.read(connectedAccountSessionProvider)?.credential;
     await _load(source, () async {
       final answer = await source.own(after);
       return answer.status == 'ok'

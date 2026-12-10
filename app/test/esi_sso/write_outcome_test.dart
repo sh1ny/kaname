@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/logic/call_log.dart';
 import 'package:kaname_app/esi_sso/logic/member_roster.dart';
 import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/esi_sso/logic/sign_in.dart';
@@ -12,6 +13,7 @@ import 'package:kaname_app/esi_sso/logic/sign_in.dart';
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_client/kaname_client.dart';
+import 'package:material_ui/material_ui.dart' show FilledButton;
 
 import '../support/pump_shell.dart';
 import 'support/gate_support.dart';
@@ -513,6 +515,129 @@ void main() {
 
     expect(_words(tab), isNull);
     expect(tab.state.attempt, isNull);
+  });
+
+  testWidgets('an open own history restarts at its first page after the epoch '
+      'moves, and an unopened one stays idle', (tester) async {
+    final afters = <Object?>[];
+    var generation = 0;
+    final tab = await _open(
+      tester,
+      prepare: (server) {
+        server.routes['/api/esiCallLog/ownRows'] = (request) {
+          final body = jsonDecode(request.body) as Map<String, Object?>;
+          afters.add(body['after']);
+          final cursor = {
+            '__className__': 'EsiCallLogCursor',
+            'id': 'g$generation-${afters.length}',
+            'recordedAt': DateTime.utc(2026).toIso8601String(),
+          };
+          return json({
+            '__className__': 'EsiCallLogPage',
+            'status': 'ok',
+            'rows': <Object?>[],
+            'next': cursor,
+          });
+        };
+      },
+    );
+    final container = tab.harness.container;
+    container.listen(callLogProvider, (_, _) {});
+    final history = container.read(callLogProvider.notifier);
+
+    // Never opened: an epoch change leaves it idle and asks nothing.
+    container.read(membershipEpochProvider.notifier).advance();
+    await tab.focusBusy(tester);
+    expect(container.read(callLogProvider), isA<CallLogIdle>());
+    expect(afters, isEmpty);
+
+    await history.own();
+    await history.own(older: true);
+    expect(afters, hasLength(2));
+    expect(afters.last, isNotNull);
+
+    generation = 1;
+    await tab.press(WebAttemptKind.link);
+    tab.rig.attempts.answerWith(settled('linked'));
+    await tab.focus(tester);
+    await tab.focusBusy(tester);
+
+    // Page one again, with no cursor, and the rows are the new ones.
+    expect(afters, hasLength(3));
+    expect(afters.last, isNull);
+    final shown = container.read(callLogProvider);
+    expect(shown, isA<CallLogOwn>());
+    expect((shown as CallLogOwn).page.next?.id, startsWith('g1-'));
+  });
+
+  testWidgets('a late refusal of a press made under another session shows '
+      'no notice', (tester) async {
+    final tab = await _open(tester);
+    tab.rig.attempts.holdBegin = Completer<void>();
+    final pressing = tab.press(WebAttemptKind.permission);
+    await tester.pump();
+    expect(tab.state.starting, isTrue);
+
+    // Another tab's sign-in replaced the cookie, and this tab adopts B.
+    tab.rig.server.signIn(_b, name: 'Bo Kaner', characterId: '2112000002');
+    await tab.focusBusy(tester);
+    expect(
+      tab.harness.container.read(accountProvider).connected?.pilot.name,
+      'Bo Kaner',
+    );
+
+    tab.rig.attempts.beginStatus = 503;
+    tab.rig.attempts.holdBegin!.complete();
+    await pressing;
+    await tester.pumpAndSettle();
+
+    expect(tab.state.notice, isNull);
+  });
+
+  testWidgets('a refusal under the shown session records its epoch', (
+    tester,
+  ) async {
+    final tab = await _open(tester);
+    tab.rig.attempts.beginStatus = 503;
+    final epoch = tab.epoch;
+
+    await tab.press(WebAttemptKind.permission);
+    await tester.pumpAndSettle();
+
+    expect(_words(tab), WriteWords.unavailable);
+    expect((tab.state.notice! as WriteNotice).epoch, epoch);
+  });
+
+  testWidgets('a write attempt left under another session is parked: '
+      'Settings keeps its buttons and offers no reopen', (tester) async {
+    final tab = await _open(tester);
+    await tester.ensureVisible(find.byKey(SignInKeys.addCharacter));
+    await tab.press(WebAttemptKind.permission);
+    await tester.pumpAndSettle();
+    expect(find.byKey(SignInKeys.waiting), findsOne);
+
+    // Another tab's sign-in replaced the cookie; this tab adopts B.
+    tab.rig.server.signIn(_b, name: 'Bo Kaner', characterId: '2112000002');
+    await tab.focus(tester);
+    expect(
+      tab.harness.container.read(accountProvider).connected?.pilot.name,
+      'Bo Kaner',
+    );
+
+    expect(tab.state.attempt, isNull);
+    expect(find.byKey(SignInKeys.waiting), findsNothing);
+    for (final key in [SignInKeys.addCharacter, SignInKeys.grantPermission]) {
+      final button = tester.widget<FilledButton>(find.byKey(key));
+      expect(button.onPressed, isNotNull);
+    }
+
+    // A's outcome is still asked about on the next check, and says nothing
+    // under B.
+    final asked = tab.rig.attempts.completes.length;
+    tab.rig.attempts.answerWith(settled('granted'));
+    await tab.focus(tester);
+    expect(tab.rig.attempts.completes.length, greaterThan(asked));
+    expect(tab.state.notice, isNull);
   });
 
   testWidgets('the add-character button opens the tab first', (tester) async {

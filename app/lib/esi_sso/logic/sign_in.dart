@@ -10,6 +10,7 @@ import '../data/session_credential.dart';
 import '../data/web_session_platform.dart';
 import '../data/window_opener.dart';
 import 'account.dart';
+import 'call_log.dart';
 import 'session_platform.dart';
 
 /// Fixed words the sign-in page shows after an attempt that changed nothing,
@@ -255,11 +256,14 @@ final class SignInNotifier extends Notifier<SignInState> {
     // whichever path changed it; a refresh that found the account busy runs
     // when the account is idle again.
     ref.listen(accountProvider, (_, next) {
+      _parkForeignWrite();
       _dropStaleNotice();
       if (next is AccountIdle) unawaited(_runPendingReload());
     });
     ref.listen(membershipEpochProvider, (_, _) => _dropStaleNotice());
-    // The landing entry is read and deleted before the first viewer check.
+    // The storage entry is read and deleted before the first viewer check;
+    // the copy in memory stays until a viewer check confirms a session or
+    // its absence, so a retry after an unavailable answer still has it.
     _landing = web.landing.take();
     unawaited(Future<void>.microtask(check));
     return const SignInState(phase: SignInPhase.confirming);
@@ -278,6 +282,25 @@ final class SignInNotifier extends Notifier<SignInState> {
   }
 
   int get _epoch => ref.read(membershipEpochProvider);
+
+  /// Parks a write attempt recorded for a session the tab no longer shows.
+  ///
+  /// Its outcome is still read and settled, but its controls are not offered
+  /// and its pending state does not disable the buttons under the shown
+  /// session. A signed-out tab keeps it where it is, as before.
+  void _parkForeignWrite() {
+    if (!ref.mounted) return;
+    final tracked = state.attempt;
+    final shown = _shownRef;
+    if (tracked == null ||
+        tracked.attempt.kind == WebAttemptKind.signIn ||
+        shown == null ||
+        tracked.recordedRef == shown) {
+      return;
+    }
+    _parked.add(tracked);
+    _drop(tracked);
+  }
 
   void _dropStaleNotice() {
     if (!ref.mounted) return;
@@ -316,8 +339,6 @@ final class SignInNotifier extends Notifier<SignInState> {
 
   Future<void> _checkOnce() async {
     if (!ref.mounted) return;
-    final landing = _landing;
-    _landing = null;
     await _readParked();
     if (!ref.mounted) return;
     if (state.attempt case final tracked?) {
@@ -327,7 +348,7 @@ final class SignInNotifier extends Notifier<SignInState> {
       // asks which session the tab should show.
       if (settled || tracked.attempt.kind == WebAttemptKind.signIn) return;
     }
-    await _viewerCheck(landing);
+    await _viewerCheck(_landing);
     // A reload that could not finish runs again on the next check.
     if (ref.mounted && _pendingReload != null) await _runPendingReload();
   }
@@ -498,7 +519,13 @@ final class SignInNotifier extends Notifier<SignInState> {
     };
     _drop(tracked);
     final epochs = ref.read(membershipEpochProvider.notifier);
-    if (advance) epochs.advance();
+    if (advance) {
+      // An open own history starts again at its first page.
+      if (ref.read(callLogProvider.exists)) {
+        ref.read(callLogProvider.notifier).restartOnNextEpoch();
+      }
+      epochs.advance();
+    }
     final pending = _PendingReload(
       words,
       tracked.recordedRef,
@@ -561,6 +588,7 @@ final class SignInNotifier extends Notifier<SignInState> {
         GateNotice? notice;
         final shown = _referenceOf(session);
         if (landing != null) {
+          _landing = null;
           notice = shown == landing.sessionRef
               ? SignedInNotice(
                   landing.name,
@@ -575,6 +603,7 @@ final class SignInNotifier extends Notifier<SignInState> {
           notice: notice ?? _bound(state.notice),
         );
       case ViewerCheckNone():
+        if (landing != null) _landing = null;
         state = SignInState(
           starting: state.starting,
           attempt: state.attempt,
@@ -652,23 +681,23 @@ final class SignInNotifier extends Notifier<SignInState> {
     switch (begin) {
       case WebBeginStarted(:final attempt):
         window?.navigate(attempt.url);
-        state = SignInState(
-          phase: state.phase,
-          attempt: TrackedAttempt(
-            attempt,
-            recordedRef: recordedRef,
-            recordedEpoch: recordedEpoch,
-          ),
+        final tracked = TrackedAttempt(
+          attempt,
+          recordedRef: recordedRef,
+          recordedEpoch: recordedEpoch,
         );
+        state = SignInState(phase: state.phase, attempt: tracked);
+        _parkForeignWrite();
       case WebBeginRefused(:final reason):
         window?.close();
-        state = SignInState(
-          phase: state.phase,
-          notice: WriteNotice(
+        state = SignInState(phase: state.phase);
+        _announce(
+          _PendingReload(
             reason == AccountNotice.busy
                 ? WriteWords.busy
                 : WriteWords.unavailable,
-            sessionRef: recordedRef,
+            recordedRef,
+            recordedEpoch,
           ),
         );
         if (reason == AccountNotice.signedOut) unawaited(check());

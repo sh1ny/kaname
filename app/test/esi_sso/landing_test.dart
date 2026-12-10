@@ -114,4 +114,62 @@ void main() {
     expect(rig.platform.landing.takes, 1);
     expect(_flow(harness).notice, isNull);
   });
+  testWidgets('an unavailable first check keeps the entry for Try again: '
+      'signed in', (tester) async {
+    final rig = GateRig();
+    rig.platform.landing.entry = (sessionRef: _a, name: 'Aster Vey');
+    rig.server
+      ..signIn(_a)
+      ..down = true;
+    final harness = await rig.pump(tester);
+    expect(_flow(harness).phase, SignInPhase.unreachable);
+    expect(rig.platform.landing.entry, isNull);
+
+    rig.server.down = false;
+    await harness.container.read(signInProvider.notifier).tryAgain();
+    await tester.pumpAndSettle();
+
+    expect(rig.platform.landing.takes, 1);
+    expect(
+      _flow(harness).notice,
+      isA<SignedInNotice>().having(
+        (notice) => notice.name,
+        'name',
+        'Aster Vey',
+      ),
+    );
+  });
+
+  testWidgets('an unavailable first check keeps the entry for Try again: '
+      'replaced', (tester) async {
+    final rig = GateRig();
+    rig.platform.landing.entry = (sessionRef: _a, name: 'Aster Vey');
+    rig.server
+      ..signIn(_b, name: 'Bo Kaner', characterId: '2112000002')
+      ..down = true;
+    final harness = await rig.pump(tester);
+    expect(_flow(harness).phase, SignInPhase.unreachable);
+
+    rig.server.down = false;
+    await harness.container.read(signInProvider.notifier).tryAgain();
+    await tester.pumpAndSettle();
+
+    expect(_flow(harness).notice, isA<ReplacedNotice>());
+  });
+
+  testWidgets('an unavailable first check keeps the entry for Try again: '
+      'not confirmed', (tester) async {
+    final rig = GateRig();
+    rig.platform.landing.entry = (sessionRef: _a, name: 'Aster Vey');
+    rig.server.down = true;
+    final harness = await rig.pump(tester);
+    expect(_flow(harness).phase, SignInPhase.unreachable);
+
+    rig.server.down = false;
+    await harness.container.read(signInProvider.notifier).tryAgain();
+    await tester.pumpAndSettle();
+
+    expect(harness.container.read(gateProvider), isA<GateSignIn>());
+    expect(_flow(harness).words, SignInWords.notConfirmed);
+  });
 }

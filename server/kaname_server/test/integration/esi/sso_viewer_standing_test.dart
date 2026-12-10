@@ -297,6 +297,43 @@ void main() {
     expect(int.parse(maxAge.group(1)!), lifetime - 100);
   });
 
+  test('complete stays pending while the standing read is held', () async {
+    final start = await begin();
+    final held = Completer<void>();
+    final reached = Completer<void>();
+    var calls = 0;
+    // The second session the callback opens is the standing read: hold it
+    // there, on a completer, with the attempt's write already done.
+    beforeSession = () async {
+      if (++calls != 2) return;
+      beforeSession = null;
+      reached.complete();
+      await held.future;
+    };
+    final page = browser.get(
+      Uri.parse(
+        '${pod.baseUrl}auth/esi/callback?code=member-code&state=${start.state}',
+      ),
+      headers: headers(cookie: start.cookie),
+    );
+    await reached.future;
+    Future<Map<String, Object?>> complete() async {
+      final reply = await browser.post(
+        Uri.parse('${pod.baseUrl}auth/esi/complete'),
+        headers: headers(),
+        body: jsonEncode({'attemptId': start.id, 'proof': start.proof}),
+      );
+      return jsonDecode(reply.body) as Map<String, Object?>;
+    }
+
+    expect((await complete())['status'], 'pending');
+    held.complete();
+    expect((await page).statusCode, 200);
+    final settled = await complete();
+    expect(settled['status'], 'settled');
+    expect(settled['outcome'], 'noAccess');
+  });
+
   test('a summary that denies the session gives 401', () async {
     final session = await signedIn('member-code');
     var calls = 0;

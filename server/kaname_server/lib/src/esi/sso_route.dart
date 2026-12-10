@@ -529,7 +529,9 @@ final class SsoRoute {
       final bearer = result?['session'];
       final expires = result?['expiresAt'];
       final expiry = expires is String ? DateTime.parse(expires) : null;
-      _remove(attempt);
+      // The attempt stays registered through the standing read, so a tab that
+      // asks meanwhile is told `pending`; the `finally` below removes it, and
+      // every path to it has stored its outcome first.
       if (bearer is! String ||
           expiry == null ||
           expiry.difference(_now()).inSeconds <= 0) {
@@ -568,6 +570,8 @@ final class SsoRoute {
         const SsoHeldOutcome(SsoOutcomeKind.failed),
         status: 503,
       );
+    } finally {
+      _remove(attempt);
     }
   }
 
