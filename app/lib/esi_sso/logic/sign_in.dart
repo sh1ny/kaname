@@ -613,10 +613,13 @@ final class SignInNotifier extends Notifier<SignInState> {
     );
     if (!reload) {
       _announce(pending);
-      // A refused link also rechecks the viewer: the callback says the same
-      // when the source session had ended, and the tab must then leave it. A
-      // viewer that confirms the same session keeps the words (design D12).
-      if (!_isShown(pending) || (link && kind == WebOutcomeKind.notLinked)) {
+      // A refused link or permission also rechecks the viewer: the callback
+      // says the same when the source session had ended, and the tab must then
+      // leave it. A viewer that confirms the same session keeps the words
+      // (design D12).
+      if (!_isShown(pending) ||
+          kind == WebOutcomeKind.notLinked && link ||
+          kind == WebOutcomeKind.notGranted && !link) {
         await _account.checkViewer();
       }
       return;

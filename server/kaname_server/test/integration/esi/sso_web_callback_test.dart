@@ -640,6 +640,26 @@ void main() {
     expect(settled['outcome'], 'failed');
   });
 
+  test('a sign-in write that throws is reported as not confirmed', () async {
+    final start = await begin();
+    beforeSession = () async {
+      beforeSession = null;
+      // The write may have committed before the connection dropped, so the
+      // callback cannot say "nothing was saved".
+      throw StateError('the write lost its connection');
+    };
+    final page = await callback(start);
+    expect(page.statusCode, 503);
+    expect(_sessionValue(page), isNull);
+    expect(_pageData(page.body)['outcome'], 'unconfirmed');
+    // The starting tab is told the same: nothing is known, nothing held.
+    final reply = await post('complete', {
+      'attemptId': start.id,
+      'proof': start.proof,
+    });
+    expect(jsonDecode(reply.body), {'status': 'unknown'});
+  });
+
   test('the standing read fails after the sign-in committed', () async {
     final start = await begin();
     var calls = 0;

@@ -222,8 +222,9 @@ void main() {
 
       expect(tab.epoch, epoch);
       // The server cannot tell a revoked source session from a live-session
-      // refusal, so a refused link always asks the viewer (design D12).
-      if (outcome == 'notLinked') {
+      // refusal, so a refused link or permission always asks the viewer
+      // (design D12).
+      if (outcome == 'notLinked' || outcome == 'notGranted') {
         expect(tab.viewerRequests, greaterThan(viewers));
       } else {
         expect(tab.viewerRequests, viewers);
@@ -242,6 +243,22 @@ void main() {
     tab.rig.server.live.remove(_a);
     tab.rig.server.cookie = null;
     tab.rig.attempts.answerWith(settled('notLinked'));
+    await tab.focus(tester);
+
+    expect(tab.harness.container.read(accountProvider).connected, isNull);
+    expect(_words(tab), isNull);
+  });
+
+  testWidgets('a permission refused after its session was revoked leaves the '
+      'old session', (tester) async {
+    final tab = await _open(tester);
+    await tab.press(WebAttemptKind.permission);
+    expect(tab.harness.container.read(accountProvider).connected, isNotNull);
+
+    // The source session ended before the callback: the server refuses.
+    tab.rig.server.live.remove(_a);
+    tab.rig.server.cookie = null;
+    tab.rig.attempts.answerWith(settled('notGranted'));
     await tab.focus(tester);
 
     expect(tab.harness.container.read(accountProvider).connected, isNull);

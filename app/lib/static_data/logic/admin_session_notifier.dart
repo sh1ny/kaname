@@ -307,7 +307,7 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
               late is RpcUnanswered<AdminAnswer> && late.refusal != null) &&
           identical(_job, job) &&
           job.send == send) {
-        _handleSend(job, session, viewer, true, late);
+        _handleSend(job, session, viewer, alreadyFollowing, late);
       }
     }
   }

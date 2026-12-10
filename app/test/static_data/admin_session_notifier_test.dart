@@ -653,13 +653,17 @@ void main() {
       expect(_answer(f), AdminAnswerOutcome.noAnswerYet);
       expect(f.view.job?.following, isTrue);
 
+      final reads = f.api.reads.length;
       send.result.refuseLate(SessionRefusal.capability);
       await _flush();
 
       expect(_answer(f), AdminAnswerOutcome.notAuthorized);
       expect(f.state, isA<ReadOnlyAdmin>());
-      // The job is still followed: the refusal says nothing about the send.
-      expect(f.view.job?.following, isTrue);
+      // The first send never ran, so the job it started is not followed.
+      expect(f.view.job, isNull);
+      expect(_answer(f), AdminAnswerOutcome.notAuthorized);
+      await f.clock.elapse(const Duration(seconds: 30));
+      expect(f.api.reads, hasLength(reads));
     },
   );
 

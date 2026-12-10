@@ -490,6 +490,9 @@ final class SsoRoute {
   /// stored before the reply is built, so a tab told by the page always finds
   /// it. The session leaves only as the `Set-Cookie` of this reply.
   Future<Response> _finishSignIn(_Attempt attempt, String code) async {
+    // Set once the write is under way: from then on a throw leaves the
+    // outcome unknown, because the commit may have landed before the failure.
+    var writing = false;
     try {
       final exchange = await _oauth.exchange(_registration, code);
       if (exchange is! CcpGrant) {
@@ -522,6 +525,7 @@ final class SsoRoute {
       final deadline = identity.expiresAt.isBefore(attempt.expires)
           ? identity.expiresAt
           : attempt.expires;
+      writing = true;
       final result = await _withSession(
         (session) =>
             _sessions.signIn(session, identity, deadline, attempt.order),
@@ -574,11 +578,21 @@ final class SsoRoute {
       );
     } on Object {
       _remove(attempt);
-      return _settle(
-        attempt,
-        const SsoHeldOutcome(SsoOutcomeKind.failed),
-        status: 503,
-      );
+      // Before the write, nothing was saved. From the write on, the identity
+      // and session may have committed, so the page claims no rollback and
+      // nothing is held: `complete` answers `unknown`.
+      return writing
+          ? _settle(
+              attempt,
+              const SsoHeldOutcome(SsoOutcomeKind.unconfirmed),
+              status: 503,
+              hold: false,
+            )
+          : _settle(
+              attempt,
+              const SsoHeldOutcome(SsoOutcomeKind.failed),
+              status: 503,
+            );
     } finally {
       _remove(attempt);
     }
