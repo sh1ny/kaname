@@ -406,6 +406,23 @@ function makeTab(browser, tab) {
     /** Waits until the semantics tree has a node for [text]; returns its box. */
     async label(text) {
       const label = JSON.stringify(text);
+      // A hung label wait names its text, and the hang guard prints what the
+      // tab's semantics tree held instead.
+      const entry = {
+        what: `${targetId.slice(0, 4)} shows ${label}`,
+        shown: () =>
+          self.eval(`JSON.stringify([...document.querySelectorAll('flt-semantics')]
+            .map((n) => n.getAttribute('aria-label') || n.textContent || '')
+            .filter((t) => t.trim()))`),
+      };
+      pending.add(entry);
+      try {
+        return await self.findLabel(label);
+      } finally {
+        pending.delete(entry);
+      }
+    },
+    async findLabel(label) {
       const box = await self.eval(`new Promise((done) => {
         const find = () => {
           const placeholder = document.querySelector('flt-semantics-placeholder');
@@ -445,6 +462,14 @@ function makeTab(browser, tab) {
     },
     async location() {
       return self.eval('location.href');
+    },
+    /**
+     * Brings the tab to the front, as a pilot switching back to it would.
+     * Chrome draws no frame for a hidden tab, so a Flutter page shows its new
+     * state only once it is in front; its code runs either way.
+     */
+    async front() {
+      await send('Page.bringToFront', {}, sessionId);
     },
     async close() {
       await send('Target.closeTarget', { targetId });
@@ -524,10 +549,12 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
     assert.equal(kept.secure, true);
     assert.equal(kept.path, '/');
 
-    // The starting tab signs in; it answers the EVE tab, which stays put.
-    await starter.label(words('gateSignedInAs', 'Pilot 410'));
+    // The starting tab, still behind the EVE tab, answers it with no press
+    // or focus; the EVE tab stays put. In front again, it shows the sign-in.
     const seen = await eve.eval('window.__seen');
     assert.equal(seen.type, 'kaname-sign-in-seen');
+    await starter.front();
+    await starter.label(words('gateSignedInAs', 'Pilot 410'));
     await eve.eval('window.__fire()');
     assert.ok((await eve.location()).startsWith(`${origin}/auth/esi/callback`), 'the answered EVE tab stays on the callback');
 
@@ -561,6 +588,9 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
     await linkTab.mainFrame(`${origin}/auth/esi/callback`, linkMark);
     await linkTab.loaded();
     assert.equal(await outcomeOf(linkTab), 'linked');
+    // The starting tab answers from behind the link tab, then shows the result.
+    assert.equal((await linkTab.eval('window.__seen')).type, 'kaname-sign-in-seen');
+    await starter.front();
     await starter.label(arb.writeAdded);
     // The roster refreshes by itself: with no press on the starting tab it
     // lists the character just linked. A stale roster waits here until the
@@ -588,6 +618,7 @@ async function closedStarter(path, landing) {
     const callback = await eve.mainFrame(`${origin}/auth/esi/callback`, mark);
     const landed = await eve.nextMainFrame(callback.index + 1);
     assert.equal(landed.url, `${origin}${landing}`, 'the exact landing address');
+    await eve.front();
     await eve.label(words('gateSignedInAs', 'Pilot 410'));
   } finally {
     await browser.close();
@@ -624,6 +655,8 @@ scenario('an EVE tab that lands after another sign-in replaced the cookie says s
     await harness.release(second.state, 410);
     await second.eve.mainFrame(`${origin}/auth/esi/callback`, secondMark);
     await second.eve.loaded();
+    assert.equal((await second.eve.eval('window.__seen')).type, 'kaname-sign-in-seen');
+    await second.starter.front();
     await second.starter.label(words('gateSignedInAs', 'Pilot 410'));
 
     // Now the first EVE tab's timer runs: nothing answered it, so it lands.
@@ -631,6 +664,7 @@ scenario('an EVE tab that lands after another sign-in replaced the cookie says s
     await first.eve.eval('window.__fire()');
     const landed = await first.eve.nextMainFrame(landMark);
     assert.equal(landed.url, `${origin}/`);
+    await first.eve.front();
     await first.eve.label(arb.gateReplaced);
     assert.equal(
       await first.eve.has(words('gateSignedInAs', 'Pilot 410')),
@@ -654,7 +688,15 @@ async function cleanup() {
 
 const guard = setTimeout(async () => {
   console.error('hang guard: still waiting for:');
-  for (const { what } of pending) console.error(`  - ${what}`);
+  for (const { what, shown } of pending) {
+    console.error(`  - ${what}`);
+    if (!shown) continue;
+    const seen = await Promise.race([
+      shown().catch((error) => `unreadable: ${error}`),
+      new Promise((done) => setTimeout(() => done('no answer'), 5000)),
+    ]);
+    console.error(`    the tab shows: ${seen}`);
+  }
   await cleanup();
   process.exit(1);
 }, hangGuardMs);
