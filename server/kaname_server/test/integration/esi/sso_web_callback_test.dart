@@ -679,6 +679,29 @@ void main() {
     expect(settled['outcome'], 'signedIn');
   });
 
+  test('the session runs out during the standing read', () async {
+    final start = await begin();
+    var calls = 0;
+    beforeSession = () async {
+      // The first session writes the identity and session; the next one is
+      // the standing read, during which the session's lifetime passes.
+      if (++calls == 2) clock = clock.add(const Duration(days: 2));
+    };
+    final page = await callback(start);
+    expect(calls, 2);
+    // The sign-in committed, so the page cannot say nothing was saved, and it
+    // sets no cookie for a session that has already ended.
+    expect(page.statusCode, 503);
+    expect(_sessionValue(page), isNull);
+    expect(_pageData(page.body)['outcome'], 'unconfirmed');
+    expect(await sessionCount(), 1);
+    final reply = await post('complete', {
+      'attemptId': start.id,
+      'proof': start.proof,
+    });
+    expect(jsonDecode(reply.body), {'status': 'unknown'});
+  });
+
   test('eVE is down', () async {
     final exchange = await begin();
     final page = await callback(

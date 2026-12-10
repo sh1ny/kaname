@@ -530,16 +530,30 @@ final class SsoRoute {
         (session) =>
             _sessions.signIn(session, identity, deadline, attempt.order),
       );
-      final bearer = result?['session'];
-      final expires = result?['expiresAt'];
+      // A refused sign-in (not admitted, or a stale browser proof) committed
+      // nothing, so it is a plain failure.
+      if (result == null) {
+        return _settle(attempt, const SsoHeldOutcome(SsoOutcomeKind.failed));
+      }
+      final bearer = result['session'];
+      final expires = result['expiresAt'];
       final expiry = expires is String ? DateTime.parse(expires) : null;
+      // From here the sign-in has committed. A reply without a usable session,
+      // or a session already over, cannot be cookied, but "Nothing was saved"
+      // would be false: nothing is held and `complete` answers `unknown`.
+      Response unconfirmed() => _settle(
+        attempt,
+        const SsoHeldOutcome(SsoOutcomeKind.unconfirmed),
+        status: 503,
+        hold: false,
+      );
       // The attempt stays registered through the standing read, so a tab that
       // asks meanwhile is told `pending`; the `finally` below removes it, and
       // every path to it has stored its outcome first.
       if (bearer is! String ||
           expiry == null ||
           expiry.difference(_now()).inSeconds <= 0) {
-        return _settle(attempt, const SsoHeldOutcome(SsoOutcomeKind.failed));
+        return unconfirmed();
       }
       // Standing only picks the words; unavailable is a plain sign-in. The
       // sign-in has committed by now, so a read that throws is a plain
@@ -562,9 +576,7 @@ final class SsoRoute {
       // The standing read takes time: count the cookie's lifetime from now, so
       // it never outlives the session.
       final maxAge = expiry.difference(_now()).inSeconds;
-      if (maxAge <= 0) {
-        return _settle(attempt, const SsoHeldOutcome(SsoOutcomeKind.failed));
-      }
+      if (maxAge <= 0) return unconfirmed();
       return _settle(
         attempt,
         SsoHeldOutcome(
