@@ -23,6 +23,7 @@ abstract class SsoSessionRow
     required this.identityId,
     required this.accountId,
     required this.expiresAt,
+    this.ref,
   });
 
   factory SsoSessionRow({
@@ -31,6 +32,7 @@ abstract class SsoSessionRow
     required int identityId,
     required int accountId,
     required DateTime expiresAt,
+    String? ref,
   }) = _SsoSessionRowImpl;
 
   factory SsoSessionRow.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -42,6 +44,7 @@ abstract class SsoSessionRow
       expiresAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['expiresAt'],
       ),
+      ref: jsonSerialization['ref'] as String?,
     );
   }
 
@@ -60,6 +63,9 @@ abstract class SsoSessionRow
 
   DateTime expiresAt;
 
+  /// Non-secret reference derived from the digest. NULL on rows from before it.
+  String? ref;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -72,6 +78,7 @@ abstract class SsoSessionRow
     int? identityId,
     int? accountId,
     DateTime? expiresAt,
+    String? ref,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -82,6 +89,7 @@ abstract class SsoSessionRow
       'identityId': identityId,
       'accountId': accountId,
       'expiresAt': expiresAt.toJson(),
+      if (ref != null) 'ref': ref,
     };
   }
 
@@ -127,12 +135,14 @@ class _SsoSessionRowImpl extends SsoSessionRow {
     required int identityId,
     required int accountId,
     required DateTime expiresAt,
+    String? ref,
   }) : super._(
          id: id,
          digest: digest,
          identityId: identityId,
          accountId: accountId,
          expiresAt: expiresAt,
+         ref: ref,
        );
 
   /// Returns a shallow copy of this [SsoSessionRow]
@@ -145,6 +155,7 @@ class _SsoSessionRowImpl extends SsoSessionRow {
     int? identityId,
     int? accountId,
     DateTime? expiresAt,
+    Object? ref = _Undefined,
   }) {
     return SsoSessionRow(
       id: id is int? ? id : this.id,
@@ -152,6 +163,7 @@ class _SsoSessionRowImpl extends SsoSessionRow {
       identityId: identityId ?? this.identityId,
       accountId: accountId ?? this.accountId,
       expiresAt: expiresAt ?? this.expiresAt,
+      ref: ref is String? ? ref : this.ref,
     );
   }
 }
@@ -170,6 +182,9 @@ class SsoSessionRowUpdateTable extends _is.UpdateTable<SsoSessionRowTable> {
 
   _is.ColumnValue<DateTime, DateTime> expiresAt(DateTime value) =>
       _is.ColumnValue(table.expiresAt, value);
+
+  _is.ColumnValue<String, String> ref(String? value) =>
+      _is.ColumnValue(table.ref, value);
 }
 
 class SsoSessionRowTable extends _is.Table<int?> {
@@ -179,6 +194,7 @@ class SsoSessionRowTable extends _is.Table<int?> {
     identityId = _is.ColumnInt('identityId', this);
     accountId = _is.ColumnInt('accountId', this);
     expiresAt = _is.ColumnDateTime('expiresAt', this);
+    ref = _is.ColumnString('ref', this);
   }
 
   late final SsoSessionRowUpdateTable updateTable;
@@ -191,6 +207,9 @@ class SsoSessionRowTable extends _is.Table<int?> {
 
   late final _is.ColumnDateTime expiresAt;
 
+  /// Non-secret reference derived from the digest. NULL on rows from before it.
+  late final _is.ColumnString ref;
+
   @override
   List<_is.Column> get columns => [
     id,
@@ -198,6 +217,7 @@ class SsoSessionRowTable extends _is.Table<int?> {
     identityId,
     accountId,
     expiresAt,
+    ref,
   ];
 }
 

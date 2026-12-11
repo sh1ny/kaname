@@ -9,6 +9,9 @@ import 'package:kaname_client/kaname_client.dart';
 
 import '../data/server_address.dart';
 import '../data/server_health.dart';
+import 'server_target.dart';
+
+export 'server_target.dart';
 
 /// The server's state, switched over exhaustively by widgets.
 ///
@@ -56,20 +59,6 @@ final class Unreachable extends ServerStatus {
   const Unreachable();
 }
 
-/// The resolved server target.
-///
-/// Has no default: `main()` and tests override it.
-final serverTargetProvider = Provider<ServerTarget>(
-  (ref) => throw UnimplementedError('serverTargetProvider must be overridden'),
-);
-
-/// The health call implementation.
-///
-/// Has no default: `main()` and tests override it.
-final serverHealthProvider = Provider<ServerHealth>(
-  (ref) => throw UnimplementedError('serverHealthProvider must be overridden'),
-);
-
 /// How long the notifier waits for one health call before giving up.
 ///
 /// Defaults to 10 seconds; tests override it with a short duration.
@@ -95,8 +84,13 @@ class ServerStatusNotifier extends Notifier<ServerStatus> {
   late Duration _timeout;
   Future<void>? _inFlight;
 
+  // Bumped by every rebuild. A run keeps the value it started under and drops
+  // its reply when the target has changed since (D11).
+  int _generation = 0;
+
   @override
   ServerStatus build() {
+    _generation++;
     _inFlight = null;
     final target = ref.watch(serverTargetProvider);
     _timeout = ref.watch(serverCheckTimeoutProvider);
@@ -133,6 +127,7 @@ class ServerStatusNotifier extends Notifier<ServerStatus> {
   }
 
   Future<void> _run() async {
+    final generation = _generation;
     ServerStatus result;
     try {
       final report = await _health.check().timeout(_timeout);
@@ -141,7 +136,7 @@ class ServerStatusNotifier extends Notifier<ServerStatus> {
       if (kDebugMode) debugPrint('Server health check failed: $error');
       result = const Unreachable();
     }
-    if (!ref.mounted) return;
+    if (!ref.mounted || generation != _generation) return;
     _inFlight = null;
     state = result;
   }

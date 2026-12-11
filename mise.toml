@@ -308,6 +308,7 @@ description = "Run the server packages' tests; needs the development Redis up (s
 run = [
   { task = "test:server:server" },
   { task = "test:server:client" },
+  { task = "test:server:web" },
 ]
 
 [tasks."test:server:server"]
@@ -320,10 +321,20 @@ description = "Run the kaname_client tests without the stack tag"
 dir = "server/kaname_client"
 run = "dart test --exclude-tags stack"
 
+[tasks."test:server:web"]
+description = "Run the callback page script's Node tests (plain node --test; needs no Redis)"
+run = "node --test 'server/kaname_server/test/web/*.test.mjs'"
+
 [tasks."test:sde-live"]
 description = "Opt-in: import CCP's latest build (downloads about 100 MB) into a scratch database and print the measurements; not in CI; needs the development Redis up. SDE_LIVE_REPORT=<file> also writes the Markdown there"
 dir = "server/kaname_server"
 run = "dart test --tags sde-live"
+
+[tasks."test:browser"]
+description = "Run the browser check: the built web app behind the shipped Caddyfile, the server in process, headless Chrome over the DevTools protocol: mise run test:browser -- <chrome binary> (or set KANAME_CHROME); needs the web build (build:web), the development Redis up, Docker and free ports 80 and 8080"
+# Not part of `check` or `test:server`: it needs Chrome, Docker and the web
+# build. The CI `stack` job runs it after the stack tests.
+run = "node server/kaname_server/test/browser/sign_in_browser_test.mjs"
 
 [tasks."stack:up"]
 description = "Build the web app, then build and start the self-host stack in deploy/ and wait until it is healthy; needs deploy/.env"

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/esi_sso/data/session_credential.dart';
 import 'package:kaname_app/static_data/data/rpc_call.dart';
 import 'package:kaname_app/static_data/logic/admin_setting_tracker.dart';
 import 'package:kaname_client/kaname_client.dart';
@@ -227,6 +228,100 @@ void adminSettingCases() {
       },
     );
 
+    test('a 403 on a write is denied, not uncertain', () async {
+      h.write(false);
+      h.calls.single.refuse(SessionRefusal.capability);
+      await _flush();
+
+      expect(h.tracker.view!.notConfirmed, isFalse);
+      expect(h.tracker.view!.canRetry, isFalse);
+      expect(h.tracker.view!.value, isTrue);
+      expect(h.tracker.view!.notice, AdminAnswerOutcome.notAuthorized);
+      expect(h.refusals, [(AdminAnswerOutcome.notAuthorized, 7)]);
+    });
+
+    test(
+      'a late 403 after the answer deadline is denied, not uncertain',
+      () async {
+        h.write(false);
+        h.calls.single.answerOnlyUnanswered();
+        await _flush();
+        expect(h.tracker.view!.notConfirmed, isTrue);
+
+        h.calls.single.settled.complete(
+          const RpcUnanswered(refusal: SessionRefusal.capability),
+        );
+        await _flush();
+
+        expect(h.tracker.view!.notice, AdminAnswerOutcome.notAuthorized);
+        expect(h.tracker.view!.canRetry, isFalse);
+        expect(h.refusals, [(AdminAnswerOutcome.notAuthorized, 7)]);
+      },
+    );
+
+    test('a 401 or 409 means not applied: no Retry, no denial', () async {
+      h.write(false);
+      h.calls.single.refuse(SessionRefusal.checkSession);
+      await _flush();
+
+      expect(h.tracker.view!.notConfirmed, isFalse);
+      expect(h.tracker.view!.canRetry, isFalse);
+      expect(h.tracker.view!.saving, isFalse);
+      expect(h.tracker.view!.value, isTrue);
+      expect(h.tracker.view!.notice, isNull);
+      expect(h.refusals, isEmpty);
+    });
+
+    test(
+      'a late 401 or 409 after the answer deadline clears the unknown',
+      () async {
+        h.write(false);
+        h.calls.single.answerOnlyUnanswered();
+        await _flush();
+        expect(h.tracker.view!.notConfirmed, isTrue);
+
+        h.calls.single.settled.complete(
+          const RpcUnanswered(refusal: SessionRefusal.checkSession),
+        );
+        await _flush();
+
+        expect(h.tracker.view!.notConfirmed, isFalse);
+        expect(h.tracker.view!.canRetry, isFalse);
+        expect(h.refusals, isEmpty);
+      },
+    );
+
+    test(
+      'a retry refused with 409 leaves the earlier unknown in place',
+      () async {
+        h.write(false);
+        h.calls.single.completeUnanswered();
+        await _flush();
+        h.retry();
+        h.calls.last.refuse(SessionRefusal.checkSession);
+        await _flush();
+
+        expect(h.tracker.view!.notConfirmed, isTrue);
+        expect(h.tracker.view!.canRetry, isTrue);
+        expect(h.refusals, isEmpty);
+      },
+    );
+
+    test(
+      'a retry refused with 403 stays denied beside Not confirmed',
+      () async {
+        h.write(false);
+        h.calls.single.completeUnanswered();
+        await _flush();
+        h.retry();
+        h.calls.last.refuse(SessionRefusal.capability);
+        await _flush();
+
+        expect(h.tracker.view!.notice, AdminAnswerOutcome.notAuthorized);
+        expect(h.refusals, [(AdminAnswerOutcome.notAuthorized, 7)]);
+      },
+    );
+
     test(
       'an old busy refusal leaves a newer uncertain write unchanged',
       () async {
@@ -347,6 +442,13 @@ final class _Call {
   void completeUnanswered() {
     answerOnlyUnanswered();
     settleUnanswered();
+  }
+
+  /// The server refused with an HTTP status before dispatch.
+  void refuse(SessionRefusal refusal) {
+    final result = RpcUnanswered<AdminAnswer>(refusal: refusal);
+    answer.complete(result);
+    settled.complete(result);
   }
 
   void answerOnlyUnanswered() => answer.complete(const RpcUnanswered());

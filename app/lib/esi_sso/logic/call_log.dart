@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kaname_client/kaname_client.dart';
 
@@ -5,16 +7,24 @@ import '../../access_control/logic/connected_access.dart';
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
 import '../data/call_log_client.dart';
+import '../data/session_credential.dart';
 import 'account.dart';
+import 'session_platform.dart';
 
 /// One client for the verified viewer at the current configured server only.
 final callLogAccessProvider = Provider<CallLogAccess?>((ref) {
-  final session = ref.watch(connectedAccountSessionProvider);
+  // Bound to the exact credential, not to the viewer object, so a plain grant
+  // that reloads the holder keeps the open history (design D12).
+  final bound = ref.watch(connectedAccountBindingProvider);
   final server = ref.watch(serverTargetProvider);
-  if (session == null || server is! ConfiguredServer) return null;
-  final token = session.bearerFor(server.uri);
-  if (token == null) return null;
-  final client = ClientCallLog(server.uri, token);
+  if (bound == null || server is! ConfiguredServer) return null;
+  final (:origin, :credential) = bound;
+  if (origin != server.uri.origin) return null;
+  final client = ClientCallLog(
+    server.uri,
+    credential,
+    factory: ref.watch(kanameClientFactoryProvider),
+  );
   ref.onDispose(client.close);
   return client;
 });
@@ -78,14 +88,53 @@ final class CallLogNotifier extends Notifier<CallLogState> {
   CallLogOwn? _lastOwn;
   AccessReady? _totalsAccess;
 
+  /// The credential whose own history is open, while it is.
+  SessionCredential? _openedFor;
+  bool _opened = false;
+  bool _restartNext = false;
+
+  /// Asks that an open own history start again at its first page, for the
+  /// session it shows now, once [resumeRestart] says the viewer check has
+  /// confirmed which session that is (design D12).
+  ///
+  /// The epoch moves first and the viewer reply may replace the session
+  /// object, so nothing is requested until then. A view that is not open stays
+  /// idle; so does any epoch change nobody announced here, such as an unlink.
+  void restartOnNextEpoch() {
+    if (_opened) _restartNext = true;
+  }
+
+  /// Starts the requested restart, if one waits and the confirmed session is
+  /// still the one the history was open for.
+  ///
+  /// Called after the viewer reload that follows a write outcome finished.
+  /// Another session, or none, leaves the view idle.
+  void resumeRestart() {
+    if (!_restartNext) return;
+    _restartNext = false;
+    if (_source == null ||
+        ref.read(connectedAccountSessionProvider)?.credential != _openedFor) {
+      return;
+    }
+    unawaited(own());
+  }
+
   @override
   CallLogState build() {
     _epoch++;
     ref.watch(membershipEpochProvider);
     final suspended = ref.watch(membershipReadSuspendedProvider);
     final source = ref.watch(callLogAccessProvider);
+    final credential = ref.watch(connectedAccountBindingProvider)?.credential;
     _lastOwn = null;
     _totalsAccess = null;
+    // A restart waits for the viewer check and is for the session it
+    // confirms: another session, or none, leaves the view idle. A read fence
+    // defers the decision.
+    if (!suspended) {
+      if (source == null || credential != _openedFor) _restartNext = false;
+      _opened = false;
+    }
     ref.listen(connectedAccessProvider, (_, next) {
       if (_totalsAccess == null || identical(_totalsAccess, next)) return;
       _totalsAccess = null;
@@ -108,6 +157,8 @@ final class CallLogNotifier extends Notifier<CallLogState> {
     final after = older && before is CallLogOwn ? before.page.next : null;
     if (older && after == null) return;
     _totalsAccess = null;
+    _opened = true;
+    _openedFor = ref.read(connectedAccountSessionProvider)?.credential;
     await _load(source, () async {
       final answer = await source.own(after);
       return answer.status == 'ok'
@@ -147,8 +198,15 @@ final class CallLogNotifier extends Notifier<CallLogState> {
     final revision = ref.read(membershipEpochProvider);
     state = const CallLogLoading();
     CallLogState result;
+    var checkSession = false;
     try {
       result = await load();
+    } on ServerpodClientHttpException catch (error) {
+      // A 403 is a refusal the panel shows; 401 and 409 ask for a session
+      // check (design D8).
+      checkSession =
+          sessionRefusalOf(error.statusCode) == SessionRefusal.checkSession;
+      result = const CallLogFailed();
     } on Object {
       result = const CallLogFailed();
     }
@@ -165,5 +223,10 @@ final class CallLogNotifier extends Notifier<CallLogState> {
     }
     if (result case final CallLogOwn own) _lastOwn = own;
     state = result;
+    if (checkSession) {
+      if (ref.read(connectedAccountSessionProvider) case final session?) {
+        unawaited(ref.read(accountProvider.notifier).checkSession(session));
+      }
+    }
   }
 }

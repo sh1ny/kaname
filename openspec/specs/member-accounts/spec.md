@@ -56,7 +56,7 @@ The M2 upgrade SHALL seed one account per M2 identity with that character as mai
 
 ### Requirement: Linking requires fresh CCP proof and a live source session
 
-Kaname SHALL start a link only for a live connected session. Completion SHALL require the same live session, the app and browser proofs, and fresh verified CCP authorization for the alt. A matching owner hash alone SHALL NOT link a character. A successful link SHALL keep the source session and character and request no ESI scopes. Linking SHALL NOT first claim a transferred character, issue a bearer, install an ESI grant, or change holder authorization.
+A link SHALL start only for a live connected session and complete only for that same session, with the browser's proof and fresh verified CCP authorization for the alt; a native completion also needs the app's proof, and a web link finishes on the callback. An owner hash alone SHALL NOT link. A link SHALL keep the source session and character and request no ESI scopes. Linking SHALL NOT first claim a transferred character, issue a bearer, install an ESI grant, or change holder authorization.
 
 #### Scenario: A signed-in member links an unlinked alt
 
@@ -65,7 +65,7 @@ Kaname SHALL start a link only for a live connected session. Completion SHALL re
 
 #### Scenario: A canceled, stale or mismatched attempt makes no link
 
-- **WHEN** the callback is canceled, spent, expired, misbound, or the original session has expired, signed out or been revoked before completion
+- **WHEN** the pilot cancels on EVE's page, or the callback is spent, expired, misbound, or the original session has expired, signed out or been revoked before the write is admitted
 - **THEN** the attempt cannot change membership, sign in as the alt or activate a grant
 
 #### Scenario: A link proof expires while the membership transaction waits for the release lock
@@ -83,6 +83,11 @@ Kaname SHALL start a link only for a live connected session. Completion SHALL re
 - **WHEN** the link route denies authorization to start or complete a link
 - **THEN** the app rechecks the same connected session and clears its roster and own history only if the viewer check confirms the session ended
 - **AND** a live or temporarily unavailable viewer check leaves the connected session in place
+
+#### Scenario: Forgetting a web link attempt in the tab does not cancel it
+
+- **WHEN** the pilot cancels the waiting note in the starting tab and then approves on EVE's page while the attempt and its session are live
+- **THEN** the callback links the alt for that session, and the starting tab finds the change on its next check
 
 ### Requirement: Only an eligible standalone account can supply an already linked alt
 
@@ -226,7 +231,7 @@ The server SHALL deliver account state and observed affiliation as one own-roste
 
 ### Requirement: An ambiguous unlink requires session recovery
 
-As in **Connected Settings shows the account and its characters**, local changes SHALL fence old roster replies and cursors. After ambiguous unlink, clear and withhold roster and own history. Use the old bearer only for exact revocation at its original server. Resume after confirmed committed deletion or absence and fresh sign-in. Auth, database and transport failures do not confirm revocation. Permit retry after lost revocation acknowledgment. Do not retry unlink automatically.
+Local changes SHALL fence old roster replies and cursors. After an ambiguous unlink, roster and own history SHALL be withheld until the old session is confirmed revoked or absent, then shown only for a session whose viewer check follows that. A native app revokes with the old bearer; a web tab ends it by its reference, whatever the cookie holds, retrying until confirmed. Either way, revocation orders with an admitted unlink. Transport, auth and database failures confirm nothing.
 
 #### Scenario: An old page arrives during ambiguous unlink recovery
 
@@ -244,6 +249,37 @@ As in **Connected Settings shows the account and its characters**, local changes
 - **WHEN** the original server deletes the acting session but its acknowledgment is lost
 - **THEN** the views remain uncertain. Retrying with the same bearer confirms that the exact session is absent, and another live session stays valid
 - **AND** the app resumes those views only after fresh sign-in
+
+#### Scenario: Another tab replaces the cookie during web recovery
+
+- **WHEN** an unlink in a web tab has an ambiguous reply and another tab of the same browser signs in before that tab recovers
+- **THEN** the tab ends the old session by its reference, which confirms only after an unlink admitted under it settles and leaves the new session and its cookie in place
+- **AND** the tab's roster and own history resume only for the new session, after that confirmation and a viewer check that follows it, and reflect the settled membership
+
+#### Scenario: Web recovery with no cookie
+
+- **WHEN** a web tab recovers from an ambiguous unlink and the browser holds no session cookie
+- **THEN** the tab ends the old session by its reference, and an unlink arriving after that fails its session recheck
+
+#### Scenario: Web recovery while the cookie names the old session
+
+- **WHEN** a web tab recovers from an ambiguous unlink and the browser's cookie still names the old session
+- **THEN** the tab ends that session, the reply clears the cookie, and the views resume only after a fresh sign-in
+
+#### Scenario: No session survives web recovery
+
+- **WHEN** a web tab's recovery ends the old session and its following viewer check finds no session
+- **THEN** the sign-in page is shown, and the roster and own history appear only after a new sign-in
+
+#### Scenario: The tab reloads while the unlink is still pending
+
+- **WHEN** a web tab sent an unlink, has no reply yet, and reloads
+- **THEN** the reloaded tab still withholds the roster and own history and recovers the old session before showing them
+
+#### Scenario: Web recovery reply is lost
+
+- **WHEN** the server ends the old session but the reply does not arrive
+- **THEN** the tab keeps the views withheld and retries, and the next reply confirms the session is gone
 
 ### Requirement: Roster reads do not queue
 

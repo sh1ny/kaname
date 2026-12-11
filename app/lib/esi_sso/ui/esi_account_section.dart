@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,9 +12,14 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../settings/settings_sections.dart';
 import '../../settings/ui/settings_section.dart';
 import '../data/account_types.dart';
+import '../data/connected_account.dart';
 import '../data/desktop_platform.dart';
 import '../logic/account.dart';
+import '../logic/session_platform.dart';
+import '../logic/sign_in.dart';
+import 'gate_page.dart';
 import 'member_roster_panel.dart';
+import 'sign_in_keys.dart';
 
 /// Connected and solo account actions, with separate dispatch buttons.
 final class EsiAccountSection extends ConsumerStatefulWidget {
@@ -57,23 +64,11 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
     final idle = state is AccountIdle;
     final action = state is AccountUnlinkRecovery ? state.desktopAction : state;
     final canUseDesktop = action is AccountIdle;
-    final mayReturn =
-        local != null &&
-        connection != null &&
-        connected?.characterId == local.characterId &&
-        (const {
-              'taking',
-              'deviceReserved',
-              'solo',
-              'returning',
-              'joining',
-            }.contains(local.holder) ||
-            local.holder == 'blocked' &&
-                desktop?.ownsReservationFor(
-                      connection.origin,
-                      local.characterId,
-                    ) ==
-                    true);
+    final mayReturn = desktopMayReturn(desktop, connection);
+    final web = ref.watch(webSessionPlatformProvider) != null;
+    final flow = ref.watch(signInProvider);
+    final tracked = flow.attempt;
+    final writing = flow.starting || tracked != null;
     final serverHolder = switch (connected?.holder) {
       'serverHeld' => l10n.esiServerHolder,
       'deviceReserved' => l10n.esiOriginalHolder,
@@ -90,7 +85,10 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
     final notice = switch (action) {
       AccountIdle(:final notice) => notice,
       AccountBrowser(:final notice) => notice,
-      AccountWorking() || AccountUnlinkRecovery() => AccountNotice.none,
+      AccountWorking() ||
+      AccountUnlinkRecovery() ||
+      AccountSignOutUnconfirmed() ||
+      AccountViewerUnconfirmed() => AccountNotice.none,
     };
     ref.listen(accountProvider, (before, after) {
       if (after is AccountIdle) _code.clear();
@@ -163,11 +161,19 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
         ] else if (idle && connected != null) ...[
           _buttons([
             FilledButton.tonal(
-              onPressed: account.linkCharacter,
+              key: SignInKeys.addCharacter,
+              onPressed: web
+                  ? (writing ? null : () => _pressWrite(WebAttemptKind.link))
+                  : account.linkCharacter,
               child: Text(l10n.esiRosterLink),
             ),
             FilledButton.tonal(
-              onPressed: () => account.start(scoped: true),
+              key: SignInKeys.grantPermission,
+              onPressed: web
+                  ? (writing
+                        ? null
+                        : () => _pressWrite(WebAttemptKind.permission))
+                  : () => account.start(scoped: true),
               child: Text(l10n.esiAuthorizeServer),
             ),
             OutlinedButton(
@@ -179,6 +185,14 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
               child: Text(l10n.esiSignOut),
             ),
           ]),
+          if (web && tracked != null && tracked.shown)
+            WaitingNote(
+              onOpen: () => ref
+                  .read(windowOpenerProvider)
+                  .open()
+                  ?.navigate(tracked.attempt.url),
+              onCancel: ref.read(signInProvider.notifier).cancel,
+            ),
           _buttons([
             TextButton(
               onPressed: () => account.optIn(true),
@@ -355,6 +369,12 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
               : DateFormat.jms(l10n.localeName))
           .format(local),
     );
+  }
+
+  /// Opens the EVE tab during the press, then starts the attempt (design D10).
+  void _pressWrite(WebAttemptKind kind) {
+    final window = ref.read(windowOpenerProvider).open();
+    unawaited(ref.read(signInProvider.notifier).pressWrite(kind, window));
   }
 
   Wrap _buttons(List<Widget> buttons) =>

@@ -29,7 +29,7 @@ ProviderContainer _container({
 }) {
   final container = ProviderContainer(
     overrides: [
-      serverTargetProvider.overrideWithValue(target),
+      serverTargetProvider.overrideWithBuild((_, _) => target),
       serverHealthProvider.overrideWithValue(health ?? FakeServerHealth()),
       manualStaticDataOverride(staticData),
     ],

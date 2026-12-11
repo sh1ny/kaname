@@ -4,7 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kaname_client/kaname_client.dart';
 
 import '../../access_control/logic/connected_access.dart';
+import '../../esi_sso/data/connected_account.dart' show ConnectedSession;
+import '../../esi_sso/data/session_credential.dart';
 import '../../esi_sso/logic/account.dart';
+import '../../esi_sso/logic/session_platform.dart';
 import '../../server/data/secure_for_admin.dart';
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart' show serverTargetProvider;
@@ -24,13 +27,19 @@ final staticDataAdminClientProvider = Provider<StaticDataAdminClient?>((ref) {
 });
 
 ClientStaticDataAdmin _adminClient(Ref ref, Uri uri) {
-  final client = ClientStaticDataAdmin(uri);
+  final client = ClientStaticDataAdmin(
+    uri,
+    factory: ref.watch(kanameClientFactoryProvider),
+  );
   ref.onDispose(client.close);
   return client;
 }
 
-/// An exact bearer and confirmed presentation generation for static data.
-typedef StaticDataAdminAuthority = ({String bearer, AccessReady snapshot});
+/// An exact credential and confirmed presentation generation for static data.
+typedef StaticDataAdminAuthority = ({
+  SessionCredential credential,
+  AccessReady snapshot,
+});
 
 /// Current static-data authority for the exact target; null is read-only.
 final staticDataAdminAuthorityProvider = Provider<StaticDataAdminAuthority?>((
@@ -45,8 +54,8 @@ final staticDataAdminAuthorityProvider = Provider<StaticDataAdminAuthority?>((
   }
   if (ref.watch(serverTargetProvider) case ConfiguredServer(:final uri)
       when isSecureForAdmin(uri)) {
-    if (session.bearerFor(uri) case final String bearer) {
-      return (bearer: bearer, snapshot: snapshot);
+    if (session.credentialFor(uri) case final SessionCredential credential) {
+      return (credential: credential, snapshot: snapshot);
     }
   }
   return null;
@@ -95,7 +104,7 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
   StaticDataStatus? _snapshot;
   int _lifetime = 0;
   int _authorityEpoch = 0;
-  String? _bearer;
+  SessionCredential? _credential;
   Timer? _pollTimer;
   _Job? _job;
   AdminJobMessage? _message;
@@ -112,7 +121,7 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
     };
     _elapsed = ref.read(adminSessionElapsedProvider);
     _connectedAuthority = ref.read(staticDataAdminAuthorityProvider);
-    _bearer = _connectedAuthority?.bearer;
+    _credential = _connectedAuthority?.credential;
     _newId = ref.read(adminRequestIdProvider);
     _timer = ref.read(staticDataTimersProvider);
     _visible = ref.read(staticDataSettingsVisibleProvider);
@@ -127,7 +136,7 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
       _built = false;
       _authorityEpoch++;
       _connectedAuthority = null;
-      _bearer = null;
+      _credential = null;
       _setting.dispose();
       _pollTimer?.cancel();
       _pollTimer = null;
@@ -140,7 +149,7 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
     ref.listen(staticDataAdminAuthorityProvider, (_, next) {
       if (_connectedAuthority == next) return;
       _connectedAuthority = next;
-      _bearer = next?.bearer;
+      _credential = next?.credential;
       _authorityEpoch++;
       _publish();
     });
@@ -173,7 +182,7 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
     _publish();
   }
 
-  bool get _accepted => _secure && _configured == true && _bearer != null;
+  bool get _accepted => _secure && _configured == true && _credential != null;
 
   AdminSessionState _compose() {
     final job = _job;
@@ -208,12 +217,12 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
 
   bool _applyDenialAnswer(AdminAnswer answer, int session) {
     if (session != _authorityEpoch ||
-        _bearer == null ||
+        _credential == null ||
         answer.outcome != AdminAnswerOutcome.notAuthorized) {
       return false;
     }
     _authorityEpoch++;
-    _bearer = null;
+    _credential = null;
     if (_connectedAuthority?.snapshot case final snapshot?) {
       ref.read(connectedAccessProvider.notifier).refuse(snapshot);
     }
@@ -260,41 +269,45 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
   }
 
   void _send(_Job job) {
-    final bearer = _bearer!;
+    final credential = _credential!;
     final client = _client!;
     job.sending = true;
     final send = ++job.send;
     final session = _authorityEpoch;
+    final viewer = ref.read(connectedAccountSessionProvider);
     final alreadyFollowing = job.following;
     _publish();
     final call = switch (job.kind) {
-      SdeAdminOperationKind.updateNow => client.updateNow(bearer, job.id),
+      SdeAdminOperationKind.updateNow => client.updateNow(credential, job.id),
       SdeAdminOperationKind.rollback => client.rollBack(
-        bearer,
+        credential,
         job.id,
         job.expectedRevision!,
       ),
     };
-    unawaited(_waitForSend(job, send, session, alreadyFollowing, call));
+    unawaited(_waitForSend(job, send, session, viewer, alreadyFollowing, call));
   }
 
   Future<void> _waitForSend(
     _Job job,
     int send,
     int session,
+    ConnectedSession? viewer,
     bool alreadyFollowing,
     RpcCall<AdminAnswer> call,
   ) async {
     final result = await call.answer;
     if (!identical(_job, job) || job.send != send) return;
-    _handleSend(job, session, alreadyFollowing, result);
+    _handleSend(job, session, viewer, alreadyFollowing, result);
     if (result is RpcUnanswered<AdminAnswer> &&
         !identical(call.answer, call.settled)) {
       final late = await call.settled;
-      if (late is RpcAnswered<AdminAnswer> &&
+      // A late answer, or a late HTTP refusal, says what the send came to.
+      if ((late is RpcAnswered<AdminAnswer> ||
+              late is RpcUnanswered<AdminAnswer> && late.refusal != null) &&
           identical(_job, job) &&
           job.send == send) {
-        _handleSend(job, session, true, late);
+        _handleSend(job, session, viewer, alreadyFollowing, late);
       }
     }
   }
@@ -302,15 +315,25 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
   void _handleSend(
     _Job job,
     int session,
+    ConnectedSession? viewer,
     bool alreadyFollowing,
     RpcResult<AdminAnswer> result,
   ) {
     job.sending = false;
     final answer = switch (result) {
       RpcAnswered(:final value) => value,
+      // 401, 403 and 409 mean the request did not run (design D8).
+      RpcUnanswered(refusal: != null) => AdminAnswer(
+        outcome: AdminAnswerOutcome.notAuthorized,
+      ),
       RpcUnanswered() => AdminAnswer(outcome: AdminAnswerOutcome.noAnswerYet),
     };
-    _applyDenialAnswer(answer, session);
+    // A 403 refuses this key; a 401 or 409 only asks for a session check.
+    if (result is! RpcUnanswered<AdminAnswer> ||
+        result.refusal != SessionRefusal.checkSession) {
+      _applyDenialAnswer(answer, session);
+    }
+    _checkSessionIfAsked(result, viewer);
     _message = AdminJobAnswered(job.kind, answer);
     switch (answer.outcome) {
       case AdminAnswerOutcome.started:
@@ -458,10 +481,36 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
   }
 
   SendAutoUpdate _sendSetting() {
-    final bearer = _bearer!;
+    final credential = _credential!;
     final client = _client!;
-    return (value, revision, id) =>
-        client.setAutoUpdate(bearer, value, revision, id);
+    final viewer = ref.read(connectedAccountSessionProvider);
+    return (value, revision, id) {
+      final call = client.setAutoUpdate(credential, value, revision, id);
+      unawaited(
+        call.settled.then((result) => _checkSessionIfAsked(result, viewer)),
+      );
+      return call;
+    };
+  }
+
+  /// A 401 or 409 on an admin write asks which session this tab shows
+  /// (design D8); a 403 only refuses the write.
+  ///
+  /// [sender] is the session that sent the write. The check is made for it
+  /// alone, so a refusal that arrives after another session took over never
+  /// asks about, or acts on, the new one.
+  void _checkSessionIfAsked(
+    RpcResult<AdminAnswer> result,
+    ConnectedSession? sender,
+  ) {
+    if (result is! RpcUnanswered<AdminAnswer> ||
+        result.refusal != SessionRefusal.checkSession ||
+        !ref.mounted) {
+      return;
+    }
+    if (sender != null) {
+      unawaited(ref.read(accountProvider.notifier).checkSession(sender));
+    }
   }
 }
 

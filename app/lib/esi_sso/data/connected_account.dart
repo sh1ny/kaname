@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:kaname_esi/kaname_esi.dart' show EsiRefusalReason;
 
 import 'account_types.dart';
+import 'session_credential.dart';
 
 final _random = Random.secure();
 
@@ -32,6 +33,140 @@ final class ConnectedAttempt {
   final bool linking;
 }
 
+/// What a web attempt does once it settles.
+enum WebAttemptKind {
+  /// Signs the pilot in.
+  signIn,
+
+  /// Asks for the skills permission for the signed-in session.
+  permission,
+
+  /// Adds a character to the signed-in account.
+  link,
+}
+
+/// A started web attempt. The proof stays in the starting tab's memory.
+final class WebAttempt {
+  const WebAttempt._(this.url, this._id, this._proof, this.notice, this.kind);
+
+  /// EVE's authorization page for this attempt.
+  final Uri url;
+  final String _id;
+  final String _proof;
+
+  /// The non-secret value the callback page names this attempt by.
+  final String notice;
+
+  /// What the attempt does.
+  final WebAttemptKind kind;
+}
+
+/// The server's answer to starting a web attempt.
+sealed class WebBegin {
+  const WebBegin();
+}
+
+/// The server started the attempt.
+final class WebBeginStarted extends WebBegin {
+  /// Carries the attempt.
+  const WebBeginStarted(this.attempt);
+
+  /// The attempt to open and watch.
+  final WebAttempt attempt;
+}
+
+/// The server did not start an attempt.
+final class WebBeginRefused extends WebBegin {
+  /// Names why, as a fixed notice.
+  const WebBeginRefused(this.reason);
+
+  /// [AccountNotice.busy], [AccountNotice.signedOut],
+  /// [AccountNotice.blocked] (a live session the server will not act for, such
+  /// as one that cannot request the skills grant) or
+  /// [AccountNotice.unavailable].
+  final AccountNotice reason;
+}
+
+/// How a web attempt settled, as the server holds it (design D4).
+enum WebOutcomeKind {
+  /// A sign-in succeeded.
+  signedIn,
+
+  /// A sign-in succeeded for an account with no member standing.
+  guest,
+
+  /// A sign-in succeeded for an account with no access.
+  noAccess,
+
+  /// The pilot cancelled on EVE's page.
+  cancelled,
+
+  /// The server could not finish the attempt.
+  failed,
+
+  /// CCP could not be reached.
+  eveDown,
+
+  /// The attempt expired or its browser value was overwritten.
+  ended,
+
+  /// The skills permission was granted.
+  granted,
+
+  /// The skills permission was not granted.
+  notGranted,
+
+  /// A character was added.
+  linked,
+
+  /// A character was not added.
+  notLinked,
+
+  /// The character belongs to another account.
+  onAnotherAccount,
+
+  /// The character's ownership changed and nothing was granted or added.
+  ownershipChanged,
+}
+
+/// The server's answer to asking for a web attempt's outcome.
+sealed class WebOutcome {
+  const WebOutcome();
+}
+
+/// The attempt is live and has not settled.
+final class WebOutcomePending extends WebOutcome {
+  /// Creates the answer.
+  const WebOutcomePending();
+}
+
+/// The attempt settled.
+final class WebOutcomeSettled extends WebOutcome {
+  /// Creates the answer.
+  const WebOutcomeSettled(this.kind, {this.name, this.sessionRef});
+
+  /// How it settled.
+  final WebOutcomeKind kind;
+
+  /// The character the outcome names, when it names one.
+  final String? name;
+
+  /// The reference of the session a sign-in issued.
+  final String? sessionRef;
+}
+
+/// The server no longer knows the attempt. It never means nothing changed.
+final class WebOutcomeUnknown extends WebOutcome {
+  /// Creates the answer.
+  const WebOutcomeUnknown();
+}
+
+/// The reply settled nothing: a lost reply, a refusal or a malformed body.
+final class WebOutcomeUnavailable extends WebOutcome {
+  /// Creates the answer.
+  const WebOutcomeUnavailable();
+}
+
 /// Whether a viewer check can replace or end the connected session.
 sealed class ViewerRefresh {
   const ViewerRefresh();
@@ -46,6 +181,15 @@ final class ViewerRefreshUpdated extends ViewerRefresh {
   final ConnectedSession session;
 }
 
+/// A web tab's viewer check found another session in the browser's cookie.
+final class ViewerRefreshReplaced extends ViewerRefresh {
+  /// Carries the session the cookie now holds.
+  const ViewerRefreshReplaced(this.session);
+
+  /// The session the viewer reply names, never the one that was checked.
+  final ConnectedSession session;
+}
+
 /// The viewer route confirmed that the session is invalid.
 final class ViewerRefreshInvalid extends ViewerRefresh {
   const ViewerRefreshInvalid._();
@@ -56,46 +200,94 @@ final class ViewerRefreshUnavailable extends ViewerRefresh {
   const ViewerRefreshUnavailable._();
 }
 
-/// A Kaname bearer held only in memory and used only at its original server.
+/// What a web tab's viewer check found, with no session to compare it with.
+sealed class WebViewer {
+  const WebViewer();
+}
+
+/// The cookie holds a live session.
+final class WebViewerSession extends WebViewer {
+  const WebViewerSession._(this.session);
+
+  /// The session the viewer reply names.
+  final ConnectedSession session;
+}
+
+/// The server confirmed that the browser holds no live session.
+final class WebViewerNone extends WebViewer {
+  const WebViewerNone._();
+}
+
+/// The reply establishes neither a session nor its absence.
+final class WebViewerUnknown extends WebViewer {
+  const WebViewerUnknown._();
+}
+
+/// A connected session held only in memory and used only at its original
+/// server: a bearer on native, the cookie's non-secret reference on the web.
 final class ConnectedSession implements HolderRemote {
-  const ConnectedSession._(this._api, this.pilot, this._bearer);
+  const ConnectedSession._(this._api, this.pilot, this.credential);
   final ConnectedAccount _api;
-  final String _bearer;
+
+  /// How this session authenticates its calls (design D8).
+  final SessionCredential credential;
 
   @override
   final AccountPilot pilot;
   @override
   String get origin => _api.origin;
 
-  /// Sets a bearer only on the same generated-client origin.
-  String? bearerFor(Uri base) => base.origin == origin ? _bearer : null;
+  /// The credential for a client at [base], or null for another origin.
+  SessionCredential? credentialFor(Uri base) =>
+      base.origin == origin ? credential : null;
 
   /// Rechecks viewer and holder state for this exact session.
   ///
   /// Only the viewer route's fixed invalid-session reply confirms sign-out.
   /// A valid viewer can omit its holder, but an invalid holder field does not
-  /// establish that there is no holder.
+  /// establish that there is no holder. A web tab's check can also find that
+  /// another tab's session replaced this one.
   Future<ViewerRefresh> refresh() async {
-    final reply = await _api._request('viewer', const {}, bearer: _bearer);
-    switch (reply) {
-      case (code: 401, body: final Map<String, Object?> body)
-          when body.length == 1 && body['status'] == 'signInRequired':
-        return const ViewerRefreshInvalid._();
-      case (code: 200, body: final Map<String, Object?> body):
-        final current = AccountPilot.parse(body);
-        if (current != null &&
-            current.characterId == pilot.characterId &&
-            current.memberId == pilot.memberId &&
-            (!body.containsKey('holder') ||
-                current.holder?.isNotEmpty == true)) {
-          return ViewerRefreshUpdated(
-            ConnectedSession._(_api, current, _bearer),
-          );
+    switch (credential) {
+      case BrowserCookieCredential():
+        return switch (await _api.cookieViewer()) {
+          WebViewerSession(:final session)
+              when session.credential != credential =>
+            ViewerRefreshReplaced(session),
+          WebViewerSession(:final session)
+              when session.pilot.characterId == pilot.characterId &&
+                  session.pilot.memberId == pilot.memberId =>
+            ViewerRefreshUpdated(session),
+          WebViewerSession() ||
+          WebViewerUnknown() => const ViewerRefreshUnavailable._(),
+          WebViewerNone() => const ViewerRefreshInvalid._(),
+        };
+      case BearerCredential(:final token):
+        final reply = await _api._request(
+          'viewer',
+          const {},
+          credential: credential,
+        );
+        switch (reply) {
+          case (code: 401, body: final Map<String, Object?> body)
+              when body.length == 1 && body['status'] == 'signInRequired':
+            return const ViewerRefreshInvalid._();
+          case (code: 200, body: final Map<String, Object?> body):
+            final current = AccountPilot.parse(body);
+            if (current != null &&
+                current.characterId == pilot.characterId &&
+                current.memberId == pilot.memberId &&
+                (!body.containsKey('holder') ||
+                    current.holder?.isNotEmpty == true)) {
+              return ViewerRefreshUpdated(
+                ConnectedSession._(_api, current, BearerCredential(token)),
+              );
+            }
+          default:
+            break;
         }
-      default:
-        break;
+        return const ViewerRefreshUnavailable._();
     }
-    return const ViewerRefreshUnavailable._();
   }
 
   /// Revokes this token at the server without retry or local persistence.
@@ -110,16 +302,12 @@ final class ConnectedSession implements HolderRemote {
     final api = client == null
         ? _api
         : ConnectedAccount(_api._base, client, native: _api._native);
-    final reply = await api._request('sign-out', const {}, bearer: _bearer);
-    return switch (reply) {
-      (code: 200, body: {'status': 'signedOut'} && Map(length: 1)) => true,
-      _ => false,
-    };
+    return api.revokeCredential(credential);
   }
 
   /// Records consent if the configured skills class is optional.
   Future<AccountNotice> optIn(bool enabled) async => _notice(
-    await _api._request('opt-in', {'enabled': enabled}, bearer: _bearer),
+    await _api._request('opt-in', {'enabled': enabled}, credential: credential),
   );
 
   /// Requests the viewer's scheduled skills read, with no caller-chosen ID.
@@ -127,7 +315,7 @@ final class ConnectedSession implements HolderRemote {
     final result = await _api._request(
       'skills',
       const {},
-      bearer: _bearer,
+      credential: credential,
       keepAuthStatus: true,
     );
     if ((result.code, result.body) case (403, {'status': 'esiReauthorize'})) {
@@ -177,7 +365,7 @@ final class ConnectedSession implements HolderRemote {
   Future<DeviceTakeResult> take(String proof) async {
     final reply = await _api._request('take', {
       'proof': proof,
-    }, bearer: _bearer);
+    }, credential: credential);
     return switch ((reply.code, reply.body)) {
       (
         200,
@@ -205,7 +393,7 @@ final class ConnectedSession implements HolderRemote {
   Future<DeviceTakePreparation> prepareTake() async {
     final reply = await _api._request('take-intent', {
       'action': 'prepare',
-    }, bearer: _bearer);
+    }, credential: credential);
     if ((reply.code, reply.body) case (
       200,
       {'sourceEpoch': final String epoch} && Map(length: 1),
@@ -237,7 +425,7 @@ final class ConnectedSession implements HolderRemote {
       'action': reconcile ? 'reconcile' : 'start',
       'sourceEpoch': expected,
       'proof': proof,
-    }, bearer: _bearer);
+    }, credential: credential);
     return switch ((reply.code, reply.body)) {
       (
         200,
@@ -286,7 +474,7 @@ final class ConnectedSession implements HolderRemote {
       'proof': proof,
       'generation': generation,
       'ownerFingerprint': ownerFingerprint,
-    }, bearer: _bearer);
+    }, credential: credential);
     return switch ((reply.code, reply.body)) {
       (200, {'status': 'confirmed'} && Map(length: 1)) => AccountNotice.none,
       (403, {'status': 'notAuthorized'} && Map(length: 1)) =>
@@ -301,7 +489,7 @@ final class ConnectedSession implements HolderRemote {
         await _api._request('release', {
           'proof': proof,
           'generation': generation,
-        }, bearer: _bearer),
+        }, credential: credential),
       );
 
   @override
@@ -310,16 +498,26 @@ final class ConnectedSession implements HolderRemote {
         await _api._request('join', {
           'proof': proof,
           'ownerFingerprint': ownerFingerprint,
-        }, bearer: _bearer),
+        }, credential: credential),
       );
 }
 
 typedef _Reply = ({int code, Object? body});
 
+/// The most UTF-8 bytes the JSON encoding of a return address may take; the
+/// server uses the same count (design D4).
+const _maxReturnJsonBytes = 1024;
+
+/// [path], or `/` when its JSON encoding, quotes and escapes included, takes
+/// more than [_maxReturnJsonBytes] UTF-8 bytes, so a long deep link never
+/// pushes `begin` past the server's body limit.
+String _boundedReturn(String path) =>
+    utf8.encode(jsonEncode(path)).length <= _maxReturnJsonBytes ? path : '/';
+
 AccountNotice _notice(_Reply reply) => switch (reply.code) {
   200 => AccountNotice.none,
   202 => AccountNotice.pending,
-  401 => AccountNotice.signedOut,
+  401 || 409 => AccountNotice.signedOut,
   403 => AccountNotice.blocked,
   _ => AccountNotice.unavailable,
 };
@@ -345,8 +543,8 @@ final class ConnectedAccount {
     ConnectedSession? session,
     bool link = false,
   }) async {
-    final bearer = session?.bearerFor(_base);
-    if (link && bearer == null) return (AccountNotice.unavailable, null);
+    final credential = session?.credentialFor(_base);
+    if (link && credential == null) return (AccountNotice.unavailable, null);
     final proof = base64Url
         .encode(List.generate(32, (_) => _random.nextInt(256)))
         .replaceAll('=', '');
@@ -354,7 +552,7 @@ final class ConnectedAccount {
       'native': _native,
       'proofDigest': sha256.convert(utf8.encode(proof)).toString(),
       if (link) 'link': true else if (session != null) 'scoped': true,
-    }, bearer: bearer);
+    }, credential: credential);
     if ((reply.code, reply.body) case (
       200,
       {
@@ -385,6 +583,90 @@ final class ConnectedAccount {
     );
   }
 
+  /// Starts a web attempt for the tab (design D3, D10).
+  ///
+  /// [session] is the signed-in session a permission or link acts for, and is
+  /// null for a sign-in. [returnTo] is the address to open after a sign-in.
+  Future<WebBegin> beginWeb({
+    required WebAttemptKind kind,
+    required String returnTo,
+    ConnectedSession? session,
+  }) async {
+    final credential = session?.credentialFor(_base);
+    if (kind != WebAttemptKind.signIn && credential == null) {
+      return const WebBeginRefused(AccountNotice.signedOut);
+    }
+    final proof = base64Url
+        .encode(List.generate(32, (_) => _random.nextInt(256)))
+        .replaceAll('=', '');
+    final reply = await _request('begin', {
+      'native': false,
+      'proofDigest': sha256.convert(utf8.encode(proof)).toString(),
+      'returnTo': _boundedReturn(returnTo),
+      if (kind == WebAttemptKind.link) 'link': true,
+      if (kind == WebAttemptKind.permission) 'scoped': true,
+    }, credential: kind == WebAttemptKind.signIn ? null : credential);
+    if ((reply.code, reply.body) case (
+      200,
+      {
+        'attemptId': final String id,
+        'authorizationUrl': final String authorization,
+        'notice': final String notice,
+      },
+    )) {
+      final uri = Uri.tryParse(authorization);
+      if (_shape.hasMatch(id) &&
+          notice.isNotEmpty &&
+          notice.length <= 128 &&
+          uri?.origin == 'https://login.eveonline.com' &&
+          uri!.userInfo.isEmpty) {
+        return WebBeginStarted(WebAttempt._(uri, id, proof, notice, kind));
+      }
+      return const WebBeginRefused(AccountNotice.unavailable);
+    }
+    return WebBeginRefused(switch (reply.code) {
+      429 => AccountNotice.busy,
+      401 || 409 => AccountNotice.signedOut,
+      403 => AccountNotice.blocked,
+      _ => AccountNotice.unavailable,
+    });
+  }
+
+  /// Asks the server how [attempt] settled, with the attempt's proof and no
+  /// session. The tab acts only on this answer (design D4, C5).
+  ///
+  /// The request names neither a link nor a permission: a live attempt of any
+  /// kind answers pending, and a settled or lost one answers by its id.
+  Future<WebOutcome> readOutcome(WebAttempt attempt) async {
+    final reply = await _request('complete', {
+      'attemptId': attempt._id,
+      'proof': attempt._proof,
+    }, nameSession: false);
+    switch ((reply.code, reply.body)) {
+      case (202, {'status': 'pending'}):
+        return const WebOutcomePending();
+      case (200, {'status': 'unknown'}):
+        return const WebOutcomeUnknown();
+      case (
+        200,
+        {'status': 'settled', 'outcome': final String name} &&
+            final Map<String, Object?> body,
+      ):
+        final kind = WebOutcomeKind.values.asNameMap()[name];
+        if (kind == null) return const WebOutcomeUnavailable();
+        final character = body['characterName'];
+        final reference = body['sessionRef'];
+        return WebOutcomeSettled(
+          kind,
+          name: character is String && character.length <= 200
+              ? character
+              : null,
+          sessionRef: isSessionRef(reference) ? reference as String : null,
+        );
+    }
+    return const WebOutcomeUnavailable();
+  }
+
   /// Redeems a matching browser binding or user-entered native code once.
   Future<(AccountNotice, ConnectedSession?)> complete(
     ConnectedAttempt attempt, {
@@ -399,7 +681,7 @@ final class ConnectedAccount {
         'code': ?code,
         if (attempt.linking) 'link': true,
       },
-      bearer: session?.bearerFor(_base),
+      credential: session?.credentialFor(_base),
       keepAuthStatus: attempt.scoped,
     );
     if (attempt.scoped) {
@@ -410,7 +692,9 @@ final class ConnectedAccount {
           ? AccountNotice.blocked
           : AccountNotice.unavailable;
       return switch (await session?.refresh()) {
-        ViewerRefreshInvalid() || null => (AccountNotice.signedOut, null),
+        ViewerRefreshInvalid() ||
+        ViewerRefreshReplaced() ||
+        null => (AccountNotice.signedOut, null),
         ViewerRefreshUpdated(session: final updated) when reply.code == 200 => (
           AccountNotice.none,
           updated,
@@ -432,7 +716,11 @@ final class ConnectedAccount {
     if ((pilot, reply.body)
         case (final AccountPilot current, {'session': final String bearer})
         when _shape.hasMatch(bearer)) {
-      final issued = ConnectedSession._(this, current, bearer);
+      final issued = ConnectedSession._(
+        this,
+        current,
+        BearerCredential(bearer),
+      );
       if (await issued.refresh() case ViewerRefreshUpdated(:final session)) {
         return (AccountNotice.none, session);
       }
@@ -440,11 +728,62 @@ final class ConnectedAccount {
     return (AccountNotice.unavailable, null);
   }
 
+  /// Ends the session [credential] names. Only a fixed acknowledgment of its
+  /// deletion or absence confirms it; any other reply, or none, confirms
+  /// nothing.
+  Future<bool> revokeCredential(SessionCredential credential) async {
+    switch (credential) {
+      case BearerCredential():
+        final reply = await _request(
+          'sign-out',
+          const {},
+          credential: credential,
+        );
+        return switch (reply) {
+          (code: 200, body: {'status': 'signedOut'} && Map(length: 1)) => true,
+          _ => false,
+        };
+      case BrowserCookieCredential(:final sessionRef):
+        final reply = await _request('session/end', {
+          'sessionRef': sessionRef,
+        }, nameSession: false);
+        return switch (reply) {
+          (code: 200, body: {'status': 'ended'} && Map(length: 1)) => true,
+          _ => false,
+        };
+    }
+  }
+
+  /// Asks the server which session the browser's cookie holds, naming none.
+  Future<WebViewer> cookieViewer() async {
+    final reply = await _request('viewer', const {}, nameSession: false);
+    switch (reply) {
+      case (code: 401, body: final Map<String, Object?> body)
+          when body.length == 1 && body['status'] == 'signInRequired':
+        return const WebViewerNone._();
+      case (code: 200, body: final Map<String, Object?> body):
+        final pilot = AccountPilot.parse(body, strictStanding: true);
+        if (pilot != null && isSessionRef(body['sessionRef'])) {
+          return WebViewerSession._(
+            ConnectedSession._(
+              this,
+              pilot,
+              BrowserCookieCredential(body['sessionRef']! as String),
+            ),
+          );
+        }
+      default:
+        break;
+    }
+    return const WebViewerUnknown._();
+  }
+
   Future<_Reply> _request(
     String action,
     Map<String, Object?> body, {
-    String? bearer,
+    SessionCredential? credential,
     bool keepAuthStatus = false,
+    bool nameSession = true,
   }) async {
     if (!secure) return (code: 0, body: null);
     final abort = Completer<void>();
@@ -460,7 +799,17 @@ final class ConnectedAccount {
             ..followRedirects = false
             ..headers['content-type'] = 'application/json'
             ..body = jsonEncode(body);
-      if (bearer != null) request.headers['authorization'] = 'Bearer $bearer';
+      switch (credential) {
+        case BearerCredential(:final token):
+          request.headers['authorization'] = 'Bearer $token';
+        case BrowserCookieCredential(:final sessionRef):
+          if (nameSession) request.headers[sessionRefHeader] = sessionRef;
+        case null:
+          break;
+      }
+      // A web tab's calls carry the cookie marker even when no cookie may
+      // exist, so a recovery with no cookie is still a cookie call.
+      if (!_native) request.headers[authModeHeader] = authModeCookie;
       final response = await _http.send(request);
       if (keepAuthStatus &&
           (response.statusCode == 401 || response.statusCode == 403)) {

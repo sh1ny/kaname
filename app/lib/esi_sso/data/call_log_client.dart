@@ -1,5 +1,8 @@
 import 'package:kaname_client/kaname_client.dart';
 
+import 'credential_client.dart';
+import 'session_credential.dart';
+
 /// A generated client bound to one verified viewer and origin.
 abstract interface class CallLogAccess {
   /// Lists one page for this viewer without a caller-supplied filter.
@@ -9,26 +12,15 @@ abstract interface class CallLogAccess {
   Future<EsiRouteCountPage> totals();
 }
 
-/// Serverpod emits an auth header, never a bearer in an RPC parameter.
-final class KanameRpcBearer implements ClientAuthKeyProvider {
-  /// Captures one bearer for this request or bound viewer client.
-  const KanameRpcBearer(this._token);
-
-  final String _token;
-
-  @override
-  Future<String> get authHeaderValue async =>
-      wrapAsBearerAuthHeaderValue(_token);
-}
-
 /// A viewer-scoped generated client for the Settings call-log panel.
 final class ClientCallLog implements CallLogAccess {
-  /// Binds the client to [base] and a bearer already checked for that origin.
-  ClientCallLog(Uri base, String bearer)
-    : _client = Client(
-        base.toString(),
-        connectionTimeout: const Duration(seconds: 15),
-      )..authKeyProvider = KanameRpcBearer(bearer);
+  /// Binds the client to [base] and a credential already checked for that
+  /// origin.
+  ClientCallLog(
+    Uri base,
+    SessionCredential credential, {
+    KanameClientFactory factory = const KanameClientFactory(),
+  }) : _client = factory.build(base, credential);
 
   final Client _client;
 

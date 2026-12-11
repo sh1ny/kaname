@@ -201,22 +201,36 @@ typedef RawHttpAnswer = ({
 /// Sends [method] to [path] on the stack's origin and returns the answer with
 /// every response header and the body as bytes, so a binary body such as
 /// WebAssembly is never decoded as text.
-Future<RawHttpAnswer> httpRaw(String method, String path) async {
+///
+/// [headers] are request headers, each sent once; [body] is sent as JSON.
+Future<RawHttpAnswer> httpRaw(
+  String method,
+  String path, {
+  Map<String, String> headers = const {},
+  String? body,
+}) async {
   final client = HttpClient();
   try {
     final request = await client.openUrl(
       method,
       Uri.parse('$stackOrigin$path'),
     );
+    for (final header in headers.entries) {
+      request.headers.set(header.key, header.value);
+    }
+    if (body != null) {
+      request.headers.contentType = ContentType.json;
+      request.write(body);
+    }
     final response = await request.close();
-    final headers = <String, List<String>>{};
-    response.headers.forEach((name, values) => headers[name] = values);
+    final answered = <String, List<String>>{};
+    response.headers.forEach((name, values) => answered[name] = values);
     final builder = BytesBuilder(copy: false);
     await response.forEach(builder.add);
     return (
       status: response.statusCode,
       contentType: response.headers.contentType?.mimeType ?? '',
-      headers: headers,
+      headers: answered,
       bytes: builder.takeBytes(),
     );
   } finally {

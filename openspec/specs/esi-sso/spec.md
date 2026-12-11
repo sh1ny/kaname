@@ -12,7 +12,7 @@ The server SHALL use a confidential authorization code exchange and keep its cli
 #### Scenario: Confidential browser sign-in
 
 - **WHEN** CCP returns a valid code and state to the self-host's registered HTTPS callback
-- **THEN** only the server exchanges the code using its registration and secret, and only the initiating app can complete the Kaname sign-in
+- **THEN** only the server exchanges the code using its registration and secret; a web attempt finishes only in the browser that started it, and a native attempt only in the app that started it
 
 #### Scenario: Native desktop sign-in
 
@@ -31,17 +31,37 @@ The server SHALL use a confidential authorization code exchange and keep its cli
 
 ### Requirement: Connected sign-in verifies the consenting browser
 
-The server SHALL bind connected authorization to the approving browser and initiating app. A separate browser SHALL give the user a single-use completion code for that app. The server SHALL verify both proofs before identity, session or vault changes. A valid completion SHALL consume the proof once and keep its existing browser-attempt slot until the handler settles, even if the proof expires during completion.
+The server SHALL bind each connected attempt to its initiator before identity, session or vault changes and use it once. A web attempt SHALL be bound by the attempt cookie and finish on the callback; a permission or add-character write SHALL run for the session that started it, under that write's locks. A native attempt SHALL need the app's proof and a single-use code from the approving browser. An admitted completion SHALL keep its attempt slot until it settles, even past expiry.
 
 #### Scenario: Web and native connected completion
 
-- **WHEN** the initiating web browser presents its matching browser binding, or a native app presents the completion code the user obtained in the callback browser, together with the matching attempt proof
-- **THEN** the server can complete that attempt once; it does not put a session credential in the redirect URL or callback page
+- **WHEN** the callback for a live web attempt arrives with the attempt cookie of the browser that started it, or a native app presents the completion code the user obtained in the callback browser together with the matching attempt proof
+- **THEN** the server completes that attempt once: every web attempt on the callback, and a native attempt in the app's completion reply, with no web session credential in the redirect URL, the callback page or a JSON reply
+
+#### Scenario: The starting session ends before the write is admitted
+
+- **WHEN** the session that started a web permission or add-character attempt is signed out, unlinked or expired before the callback's write passes its admission check
+- **THEN** the write grants and links nothing, and the callback page says the permission wasn't granted or the character wasn't added
+
+#### Scenario: The starting session ends after the write is admitted
+
+- **WHEN** that session is revoked after the callback's write passed its admission check
+- **THEN** the write settles under its existing rules, and the revoked session admits no further work
+
+#### Scenario: The character changed EVE accounts
+
+- **WHEN** a web permission or add-character callback finds that the character's EVE owner has changed
+- **THEN** the server records the transfer as a native completion would, grants or links nothing, and the page says it wasn't granted or added without saying nothing changed
 
 #### Scenario: A forwarded authorization link cannot yield a session
 
-- **WHEN** a user approves a forwarded CCP authorization link in another browser and the initiating app lacks the matched browser binding or the code issued to the consenting browser
-- **THEN** the initiating app cannot redeem a session or activate a grant for the user, even if it can prove that it started the attempt
+- **WHEN** a user approves a forwarded CCP authorization link in another browser that lacks the attempt cookie, or a native app lacks the code issued to the consenting browser
+- **THEN** no session is issued, no grant is activated and no character is linked, even if the initiator can prove it started the attempt
+
+#### Scenario: A callback from the wrong browser does not use the attempt up
+
+- **WHEN** a callback for a live web attempt arrives with a valid state but another browser's attempt cookie, and the browser that started the attempt then completes its own callback
+- **THEN** the first callback is refused before the attempt is claimed and exchanges no code, and the second finishes the attempt
 
 #### Scenario: One client cannot fill the global attempt capacity
 
@@ -51,7 +71,7 @@ The server SHALL bind connected authorization to the approving browser and initi
 #### Scenario: Held completions retain their attempt slots
 
 - **WHEN** valid completions are held at the existing attempt limit and those attempts pass their expiry
-- **THEN** another begin at that limit gets busy, and replaying a consumed proof starts no second write
+- **THEN** another begin at that limit gets busy, and replaying a consumed proof or callback starts no second write
 - **AND** as soon as a completion settles, its slot can admit a new attempt
 
 ### Requirement: Accept only validated CCP character identity
@@ -197,7 +217,7 @@ Kaname SHALL require explicit handoff and confirmed source parking before the de
 
 ### Requirement: Sign-in and handoff keep credentials out of diagnostics
 
-Kaname SHALL keep bearer and refresh tokens, session credentials, authorization codes, PKCE verifiers, client secrets and vault keys out of logs and error responses. Persisted credentials SHALL be encrypted or stored only as non-reversible verifiers. Public responses SHALL use fixed failure classes; the only credential returned to the app SHALL be its own Kaname session credential over the sign-in completion channel.
+Kaname SHALL keep bearer and refresh tokens, session credentials, authorization codes, PKCE verifiers, client secrets and vault keys out of logs and error responses. Persisted credentials SHALL be encrypted or stored only as non-reversible verifiers. Public responses SHALL use fixed failure classes. The app's own session SHALL reach a web browser only as an HttpOnly cookie, and a native app only in its completion reply.
 
 #### Scenario: Successful login and later refresh
 
@@ -208,6 +228,11 @@ Kaname SHALL keep bearer and refresh tokens, session credentials, authorization 
 
 - **WHEN** a malformed callback or upstream failure contains a secret sentinel in a URL, body, error or header
 - **THEN** no sentinel appears in a stored record, log line or public error response
+
+#### Scenario: Web script cannot read the session
+
+- **WHEN** a web sign-in finishes and the app then calls the server
+- **THEN** no reply body, page or URL carries the session value, and the session cookie is HttpOnly
 
 ### Requirement: The desktop restores local state after a definitively refused take
 
@@ -540,3 +565,51 @@ Transfer SHALL NOT change the holder assignment, generation or proof. The server
 - **WHEN** the server commits the reservation but the reply is lost before the original desktop saves it, and that desktop reopens its `taking` journal after transfer
 - **THEN** transfer leaves the committed assignment intact and the desktop's Take replay stays pending without a new owner fingerprint
 - **AND** the desktop keeps its original proof and sends no release on Return. Server ESI stays blocked.
+
+### Requirement: Sign-in requests identity only
+
+A connected or native sign-in, and a link of another character, SHALL request no ESI scope from CCP. Only a separate permission request for an enabled module SHALL request scopes, under the configured policy.
+
+#### Scenario: Plain sign-in
+
+- **WHEN** a pilot starts sign-in on the web or in a native app
+- **THEN** the CCP authorization URL names no scope
+
+#### Scenario: A sign-in token carries a scope
+
+- **WHEN** a sign-in's verified token lists any scope
+- **THEN** the server refuses it as granting more than requested and creates no session
+
+### Requirement: The web callback route keeps the attempt guarantees
+
+Web attempts SHALL keep the earlier guarantees on the callback route: the attempt cookie binds the attempt to its browser, a callback is used once, an attempt expires five minutes after it starts, the global and per-client attempt limits and the exchange limit apply, the callback and its replies are not logged, and every reply is sent with `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+
+#### Scenario: A second callback with the same state
+
+- **WHEN** a callback for a web attempt that has already been claimed arrives again, even with the right cookie
+- **THEN** it is refused with the fixed failure and no second exchange or session is made
+
+#### Scenario: An expired attempt
+
+- **WHEN** the callback for a web attempt arrives five minutes or more after the attempt started
+- **THEN** it is refused, exchanges no code and sets no session cookie
+
+#### Scenario: Exchanges at their limit
+
+- **WHEN** the server is already exchanging the maximum number of codes and another callback arrives
+- **THEN** that callback gets the fixed busy page and its attempt stays unclaimed
+
+#### Scenario: Nothing on the callback is logged
+
+- **WHEN** a callback with a code, state and cookie is handled, whether it succeeds or fails
+- **THEN** no request or session log entry records its URL, cookie or reply
+
+#### Scenario: Callback replies are neither cached nor referred
+
+- **WHEN** the callback replies with a page, success or failure
+- **THEN** the reply carries `Cache-Control: no-store` and `Referrer-Policy: no-referrer`
+
+#### Scenario: The proxy logs no cookie
+
+- **WHEN** requests carrying a session cookie and a callback code pass through the shipped proxy, including one the server behind it fails
+- **THEN** no proxy log line holds the cookie value, the code or the callback URI

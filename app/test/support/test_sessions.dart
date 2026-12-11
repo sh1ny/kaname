@@ -19,12 +19,14 @@ Future<ConnectedSession> testSession({
   String characterId = '2112000001',
   String accountId = '9007199254740993',
   String token = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  String? standing,
 }) async {
   final viewer = {
     'memberId': accountId,
     'characterId': characterId,
     'characterName': name,
     'admin': false,
+    'standing': ?standing,
   };
   http.Response json(Object body) => http.Response(
     jsonEncode(body),

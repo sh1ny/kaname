@@ -395,12 +395,15 @@ void main() {
     body: jsonEncode(body),
   );
 
+  /// Begins an attempt. A bearer credential only starts a native attempt, so
+  /// [native] defaults to `true` with one and to `false` without.
   Future<_Started> begin({
-    bool native = false,
+    bool? native,
     String? bearer,
     bool link = false,
     String ip = '192.0.2.1',
   }) async {
+    native ??= bearer != null;
     final proof = newOAuthProof();
     final response = await post(
       'begin',
@@ -432,7 +435,7 @@ void main() {
     );
   }
 
-  Future<http.Response> callback(
+  Future<http.Response> rawCallback(
     _Started start, {
     bool withCookie = true,
     String? query,
@@ -449,9 +452,31 @@ void main() {
     );
   }
 
+  /// The typed code each native attempt's callback page showed, by attempt id.
+  final shownCodes = <String, String>{};
+
+  Future<http.Response> callback(
+    _Started start, {
+    bool withCookie = true,
+    String? query,
+    String? host,
+  }) async {
+    final reply = await rawCallback(
+      start,
+      withCookie: withCookie,
+      query: query,
+      host: host,
+    );
+    final shown = RegExp(r'<code>([A-Za-z0-9_-]+)</code>')
+        .firstMatch(reply.body);
+    if (shown != null) shownCodes[start.id] = shown.group(1)!;
+    return reply;
+  }
+
   Future<http.Response> complete(
     _Started start, {
     String? code,
+    bool typed = true,
     bool withCookie = true,
     String? bearer,
     bool link = false,
@@ -461,7 +486,7 @@ void main() {
     {
       'attemptId': start.id,
       'proof': start.proof,
-      'code': ?code,
+      'code': ?(code ?? (typed ? shownCodes[start.id] : null)),
       if (link) 'link': true,
       if (scoped) 'scoped': true,
     },
@@ -469,12 +494,31 @@ void main() {
     bearer: bearer,
   );
 
+  /// The session a callback sets, read from its cookie.
+  String sessionIn(http.Response reply) {
+    final cookie = reply.headers['set-cookie']!;
+    expect(cookie, startsWith('__Host-kaname-session='));
+    expect(cookie, contains('HttpOnly'));
+    return cookie.split(';').first.substring('__Host-kaname-session='.length);
+  }
+
+  /// The session a finished web callback set, described by its viewer.
+  Future<Map<String, Object?>> sessionOf(http.Response page) async {
+    expect(page.statusCode, 200);
+    final session = sessionIn(page);
+    final viewer = await post('viewer', {}, bearer: session);
+    expect(viewer.statusCode, 200);
+    return {
+      ...(jsonDecode(viewer.body) as Map<String, Object?>),
+      'session': session,
+    };
+  }
+
+  /// Signs in on the web: the callback finishes it and sets the cookie, so
+  /// the session value is read from that cookie and described by the viewer.
   Future<Map<String, Object?>> signIn() async {
     final start = await begin();
-    expect((await callback(start)).statusCode, 200);
-    final response = await complete(start);
-    expect(response.statusCode, 200);
-    return jsonDecode(response.body) as Map<String, Object?>;
+    return sessionOf(await callback(start));
   }
 
   Future<void> authorize(String session) async {
@@ -845,10 +889,9 @@ void main() {
       resume.complete();
       snapshot = await pending;
     }
-    expect(snapshot.statusCode, 200);
-    final viewer = jsonDecode(snapshot.body) as Map<String, Object?>;
-    expect(viewer['memberId'], signed['memberId']);
-    expect(viewer['holder'], 'serverHeld');
+    // The session ended after the viewer's snapshot, so the standing read that
+    // follows it denies the session (design D7): the ordinary 401.
+    expect(snapshot.statusCode, 401);
     expect((await post('viewer', {}, bearer: bearer)).statusCode, 401);
   }, timeout: const Timeout(Duration(minutes: 3)));
 
@@ -860,14 +903,15 @@ void main() {
       cookie: 'first=${'x' * 2100}; ${start.cookie}; last=${'y' * 2100}',
       proof: start.proof,
     );
-    expect((await callback(browserCookies)).statusCode, 200);
-    final response = await complete(browserCookies);
+    final response = await callback(browserCookies);
     expect(response.statusCode, 200);
-    final data = jsonDecode(response.body) as Map<String, Object?>;
+    final data = await sessionOf(response);
     expect(exchanges, 1);
     expect(data['session'], isNotEmpty);
     expect(jsonEncode(data), isNot(contains(_serverSecret)));
     expect(jsonEncode(data), isNot(contains('fixture-refresh-secret')));
+    expect(response.body, isNot(contains(_serverSecret)));
+    expect(response.body, isNot(contains('fixture-refresh-secret')));
   });
 
   test('Skills refusals preserve their reasons and retry times', () async {
@@ -986,11 +1030,29 @@ void main() {
   });
 
   test('Web and native connected completion', () async {
+    // A web attempt finishes on the callback, with no completion request: the
+    // session reaches the browser only as an HttpOnly cookie.
+    final web = await begin();
+    final webPage = await callback(web);
+    expect(webPage.statusCode, 200);
+    final cookie = webPage.headers['set-cookie']!;
+    final session = sessionIn(webPage);
+    expect(cookie, contains('HttpOnly'));
+    expect(cookie, contains('SameSite=Strict'));
+    expect(webPage.body, isNot(contains(session)));
+    expect(webPage.request!.url.toString(), isNot(contains(session)));
+    final webOutcome = jsonDecode((await complete(web)).body) as Map;
+    // No member-state rule covers this account, so the sign-in names no access.
+    expect(webOutcome['outcome'], 'noAccess');
+    expect(jsonEncode(webOutcome), isNot(contains(session)));
+    expect((await post('viewer', {}, bearer: session)).statusCode, 200);
+
     final start = await begin(native: true);
     final page = await callback(start);
     expect(page.statusCode, 200);
     expect(page.headers['cache-control'], 'no-store');
     expect(page.headers['referrer-policy'], 'no-referrer');
+    expect(page.headers['set-cookie'], isNull);
     expect(page.body, contains('Synthetic &lt;Pilot&gt;'));
     final code = RegExp(r'<code>([A-Za-z0-9_-]+)</code>')
         .firstMatch(page.body)!
@@ -999,27 +1061,36 @@ void main() {
     expect(response.statusCode, 200);
     final data = jsonDecode(response.body) as Map<String, Object?>;
     expect(page.body, isNot(contains(data['session'] as String)));
+    // A native reply keeps its fixed shape: no expiry field leaks into it.
+    expect(data.containsKey('expiresAt'), isFalse);
     expect((await complete(start, code: code)).statusCode, 400);
   });
 
   test('A forwarded authorization link cannot yield a session', () async {
+    Future<List<Object?>> counts() => pod.pod.withSession(
+      (s) async => (await s.db.unsafeQuery(
+        'SELECT (SELECT count(*) FROM esi_identity), '
+        '(SELECT count(*) FROM esi_session)',
+      )).single.toList(),
+    );
     final web = await begin();
     expect((await callback(web, withCookie: false)).statusCode, 400);
     expect(exchanges, 0);
+    // The initiator proving it started the attempt reads only "pending".
     expect((await complete(web)).statusCode, 202);
     final native = await begin(native: true);
     expect((await callback(native)).statusCode, 200);
-    expect((await complete(native)).statusCode, 202);
+    expect((await complete(native, typed: false)).statusCode, 202);
     expect((await complete(native, code: 'wrong')).statusCode, 400);
-    expect(
-      await pod.pod.withSession(
-        (s) async =>
-            (await s.db.unsafeQuery('SELECT count(*) FROM esi_identity'))
-                .single
-                .single,
-      ),
-      0,
-    );
+    expect(await counts(), [0, 0]);
+    // The forwarded attempt stays live for the browser that started it, which
+    // alone finishes it on the callback.
+    final page = await callback(web);
+    expect(page.statusCode, 200);
+    expect(sessionIn(page), isNotEmpty);
+    expect(await counts(), [1, 1]);
+    expect((await callback(web, withCookie: false)).statusCode, 400);
+    expect(await counts(), [1, 1]);
   });
 
   test('One client cannot fill the global attempt capacity', () async {
@@ -1031,12 +1102,41 @@ void main() {
     expect((await post('begin', body, ip: '192.0.2.2')).statusCode, 200);
   });
 
+  test('A bearer begin that asks for a web attempt is refused', () async {
+    final session = (await signIn())['session'] as String;
+    for (final extra in [
+      {'scoped': true},
+      {'link': true},
+    ]) {
+      // More refusals than one client may hold attempts: none is kept.
+      for (var index = 0; index < 6; index++) {
+        final refused = await post('begin', {
+          'proofDigest': 'a' * 64,
+          'native': false,
+          ...extra,
+        }, bearer: session);
+        expect(refused.statusCode, 400);
+        expect(refused.headers['set-cookie'], isNull);
+      }
+    }
+    for (var index = 0; index < 4; index++) {
+      await begin(native: true);
+    }
+  });
+
   for (final global in [false, true]) {
     test(global ? 'expired completions hold global slots through settlement' : 'consumed completions hold per-client slots without blocking another client', () async {
       final starts = <_Started>[];
+      final codes = <String, String>{};
+      Future<http.Response> finish(_Started start) =>
+          complete(start, code: codes[start.id]);
       for (var i = 0; i < (global ? 128 : 4); i++) {
-        final attempt = await begin(ip: '192.0.2.${1 + i ~/ 4}');
-        expect((await callback(attempt)).statusCode, 200);
+        final attempt = await begin(native: true, ip: '192.0.2.${1 + i ~/ 4}');
+        final page = await callback(attempt);
+        expect(page.statusCode, 200);
+        codes[attempt.id] = RegExp(r'<code>([A-Za-z0-9_-]+)</code>')
+            .firstMatch(page.body)!
+            .group(1)!;
         starts.add(attempt);
       }
       final firstEntered = Completer<void>();
@@ -1047,7 +1147,7 @@ void main() {
         firstEntered.complete();
         await firstRelease.future;
       };
-      final first = complete(starts.first);
+      final first = finish(starts.first);
       Future<List<http.Response>>? rest;
       final beginBody = {'proofDigest': 'a' * 64, 'native': true};
       try {
@@ -1060,14 +1160,14 @@ void main() {
           if (++waiting == starts.length - 1) restEntered.complete();
           await restRelease.future;
         };
-        final pending = rest = Future.wait(starts.skip(1).map(complete));
+        final pending = rest = Future.wait(starts.skip(1).map(finish));
         await Future.any([
           restEntered.future,
           pending.then(
             (_) => fail('The remaining completions skipped admission.'),
           ),
         ]);
-        expect((await complete(starts.first)).statusCode, 400);
+        expect((await finish(starts.first)).statusCode, 400);
         final blockedIp = global ? '192.0.2.200' : '192.0.2.1';
         expect((await post('begin', beginBody, ip: blockedIp)).statusCode, 429);
         if (!global) {
@@ -1182,21 +1282,18 @@ void main() {
   test('concurrent first sign-ins create only one account', () async {
     final first = await begin();
     final second = await begin();
-    expect((await callback(first)).statusCode, 200);
-    expect((await callback(second)).statusCode, 200);
     final (firstReply, secondReply) = await competeForCharacter(
       410,
-      first: () => complete(first),
-      second: () => complete(second),
+      first: () => callback(first),
+      second: () => callback(second),
       installBarrier: (hold) =>
           afterCharacterLock = hold == null ? null : (_) => hold(),
     );
     final responses = [firstReply, secondReply];
-    final viewers = [
-      for (final response in responses)
-        jsonDecode(response.body) as Map<String, Object?>,
-    ];
     expect(responses.map((response) => response.statusCode), [200, 200]);
+    final viewers = [
+      for (final response in responses) await sessionOf(response),
+    ];
     expect(viewers.first['memberId'], viewers.last['memberId']);
     expect(viewers.first['session'], isNot(viewers.last['session']));
     final rows = await pod.pod.withSession(
@@ -1213,7 +1310,7 @@ void main() {
   Future<http.Response> linkAlt(
     String bearer,
     int alt, {
-    bool native = false,
+    bool native = true,
   }) async {
     final attempt = await begin(native: native, bearer: bearer, link: true);
     characterId = alt;
@@ -1359,6 +1456,14 @@ void main() {
       403,
     );
     final signInAttempt = await begin();
+    expect(
+      (await complete(signInAttempt, bearer: bearer, link: true)).statusCode,
+      400,
+    );
+    expect(
+      (await complete(signInAttempt, bearer: bearer, scoped: true)).statusCode,
+      400,
+    );
     expect((await callback(signInAttempt)).statusCode, 200);
     expect(
       (await complete(signInAttempt, bearer: bearer, link: true)).statusCode,
@@ -2005,9 +2110,8 @@ void main() {
       final original = await signIn();
       final attempt = await begin();
       final deadline = clock.add(const Duration(minutes: 5));
-      expect((await callback(attempt)).statusCode, 200);
       final response = await expireAtCharacterLock(
-        () => complete(attempt),
+        () => callback(attempt),
         deadline,
       );
       expect(response.statusCode, 403);
@@ -2092,13 +2196,12 @@ void main() {
       identityLifetime = const Duration(minutes: 2);
       final deadline = clock.add(identityLifetime);
       final attempt = await begin();
-      expect((await callback(attempt)).statusCode, 200);
       var reachedReleaseLock = false;
       exclusionClock = () {
         reachedReleaseLock = true;
         return clock = deadline;
       };
-      final reply = await complete(attempt);
+      final reply = await callback(attempt);
       expect(reachedReleaseLock, isTrue);
       expect(reply.statusCode, 403);
       expect(await persisted(), [null, 1, 1, 0]);
@@ -2558,10 +2661,7 @@ void main() {
     final first = await signIn();
     owner = 'RElGRkVSRU5U';
     final next = await begin();
-    expect((await callback(next)).statusCode, 200);
-    final reply = await complete(next);
-    expect(reply.statusCode, 200);
-    final current = jsonDecode(reply.body) as Map<String, Object?>;
+    final current = await sessionOf(await callback(next));
     expect(current['memberId'], isNot(first['memberId']));
     expect(current['characterId'], first['characterId']);
     expect((await signIn())['memberId'], current['memberId']);
@@ -2756,8 +2856,7 @@ void main() {
     final signed = await signIn();
     await rows('UPDATE esi_identity SET blocked = true RETURNING id');
     final same = await begin();
-    expect((await callback(same)).statusCode, 200);
-    expect((await complete(same)).statusCode, 403);
+    expect((await callback(same)).statusCode, 403);
     expect(await ownership(), [
       owner,
       0,
@@ -2932,7 +3031,6 @@ void main() {
         characterId = 410;
         owner = _newOwner;
         final proof = await begin();
-        expect((await callback(proof)).statusCode, 200);
 
         final held = Completer<int>();
         final release = Completer<void>();
@@ -2949,7 +3047,7 @@ void main() {
           unboundedCharacterLock = true;
           extendDriverWait = true;
           if (first) afterAccountLock = hold;
-          return complete(proof);
+          return callback(proof);
         }
 
         Future<MemberAccountStatus> select({required bool first}) =>
@@ -3039,28 +3137,18 @@ void main() {
         await signIn();
         final former = owner;
         final delayed = await begin();
-        if (!delayCallback) expect((await callback(delayed)).statusCode, 200);
         final other = await begin();
-        characterId = 411;
-        expect((await callback(other)).statusCode, 200);
-        characterId = 410;
         final next = await begin();
         owner = _newOwner;
         expect((await callback(next)).statusCode, 200);
-        final committed = await complete(next);
-        expect(committed.statusCode, 200);
         final priorAccount = (await ownership())[2];
-        if (delayCallback) {
-          // Even a matching proof cannot claim authority from an old attempt.
-          expect((await callback(delayed)).statusCode, 200);
-        } else {
-          owner = former;
-        }
-        expect((await complete(delayed)).statusCode, 403);
+        // Even a matching proof cannot claim authority from an old attempt.
+        if (!delayCallback) owner = former;
+        expect((await callback(delayed)).statusCode, 403);
         expect(await ownership(), [_newOwner, 1, priorAccount, false]);
-        final unaffected = await complete(other);
-        expect(unaffected.statusCode, 200);
-        expect(jsonDecode(unaffected.body), containsPair('characterId', '411'));
+        characterId = 411;
+        final unaffected = await sessionOf(await callback(other));
+        expect(unaffected, containsPair('characterId', '411'));
       },
     );
   }
@@ -3070,13 +3158,9 @@ void main() {
     () async {
       final former = owner;
       final first = await signIn();
-      owner = _newOwner;
       final winner = await begin();
-      expect((await callback(winner)).statusCode, 200);
-
-      owner = former;
       final earlier = await begin();
-      expect((await callback(earlier)).statusCode, 200);
+      owner = _newOwner;
       final sampled = Completer<void>();
       final settle = Completer<void>();
       beforeTransferCommit = () async {
@@ -3084,7 +3168,7 @@ void main() {
         await settle.future;
       };
       extendDriverWait = true;
-      final pending = complete(winner);
+      final pending = callback(winner);
       late _Started later;
       try {
         await Future.any([
@@ -3100,15 +3184,13 @@ void main() {
           false,
         ]);
         later = await begin();
-        expect((await callback(later)).statusCode, 200);
       } finally {
         settle.complete();
         await pending;
       }
-      final transferred = await pending;
-      expect(transferred.statusCode, 200);
-      final second = jsonDecode(transferred.body) as Map<String, Object?>;
-      expect((await complete(earlier)).statusCode, 403);
+      final second = await sessionOf(await pending);
+      owner = former;
+      expect((await callback(earlier)).statusCode, 403);
       expect(await ownership(), [
         _newOwner,
         1,
@@ -3116,9 +3198,7 @@ void main() {
         false,
       ]);
 
-      final again = await complete(later);
-      expect(again.statusCode, 200);
-      final third = jsonDecode(again.body) as Map<String, Object?>;
+      final third = await sessionOf(await callback(later));
       expect({
         first['memberId'],
         second['memberId'],
@@ -3309,8 +3389,7 @@ void main() {
     ''');
     owner = _newOwner;
     final proof = await begin();
-    expect((await callback(proof)).statusCode, 200);
-    expect((await complete(proof)).statusCode, 503);
+    expect((await callback(proof)).statusCode, 503);
     expect(await authoritySnapshot(), before);
     expect((await post('skills', {}, bearer: old)).statusCode, 200);
   });
@@ -3706,7 +3785,7 @@ void main() {
         'scope' => await scopedAttempt(old),
         _ => await begin(bearer: actor, link: actor != null),
       };
-      if (mode == 'link' || mode == 'sign-in') {
+      if (mode == 'link') {
         expect((await callback(start!)).statusCode, 200);
       }
       final acquired = Completer<int>();
@@ -3736,6 +3815,8 @@ void main() {
         };
         pending = mode == 'refresh'
             ? post('skills', {}, bearer: old)
+            : mode == 'sign-in'
+            ? callback(start!)
             : complete(
                 start!,
                 bearer: mode == 'scope' ? old : actor,
@@ -3780,7 +3861,6 @@ void main() {
           final grant = scoped ? await scopedAttempt(old) : null;
           owner = _newOwner;
           final transferProof = await begin();
-          expect((await callback(transferProof)).statusCode, 200);
           final reached = Completer<void>();
           final release = Completer<void>();
           afterCharacterLock = (_) async {
@@ -3788,7 +3868,7 @@ void main() {
             reached.complete();
             await release.future;
           };
-          Future<http.Response> transfer() => complete(transferProof);
+          Future<http.Response> transfer() => callback(transferProof);
           Future<http.Response> write() => scoped
               ? complete(grant!, bearer: old)
               : post('opt-in', {'enabled': true}, bearer: old);

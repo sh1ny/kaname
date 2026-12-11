@@ -36,6 +36,7 @@ Future<void> run(List<String> args) {
   final pod = KanameServerpod(
     args,
     environment: environment,
+    configOverride: ServerSso.webSessionConfig(environment),
     authenticationHandler: (session, bearer) async =>
         ServerSso.of(session.serverpod)?.authenticate(session, bearer),
   );
@@ -120,6 +121,10 @@ Future<void> serve(Serverpod pod) async {
   final announcer = buildBundleAnnouncer(pod);
   pod.server.addMiddleware(MemberRosterIngress().middleware);
   pod.server.addMiddleware(AccessControlIngress().middleware);
+  // After both guards, so the session lookup never runs ahead of their limits.
+  if (ServerSso.of(pod) case final sso?) {
+    pod.server.addMiddleware(sso.route.staleSession);
+  }
   pod.server.addMiddleware(BundleRoute(announcer: announcer).middleware);
   pod.server.addMiddleware(
     ReportRoute(read: () => StaticDataAccess.forPod(pod).report.read())

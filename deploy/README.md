@@ -143,7 +143,11 @@ mise run stack:down
 The server reads `KANAME_ESI_SSO_CLIENT_ID`, `KANAME_ESI_SSO_CLIENT_SECRET`,
 `KANAME_ESI_SSO_REDIRECT_URI` and `KANAME_ESI_VAULT_KEY` from its environment.
 Use a separate canonical Base64 key encoding 32 random bytes. An absent or
-invalid registration or key disables sign-in and leaves public reads open.
+invalid registration or key disables sign-in. The public API reads stay open,
+but the web app needs a signed-in pilot for every page. Without a valid EVE
+application registration and the vault key, the web app cannot sign anyone in,
+so a browser shows an unreachable-server page even while the server is healthy.
+Check `/readyz` to tell the two apart.
 Keep the client secret and vault key out of app configuration and logs. The
 callback is `/auth/esi/callback` on the configured HTTPS origin. The
 loopback stack can opt into exactly `http://localhost/auth/esi/callback`
@@ -167,9 +171,27 @@ setup, and assignments never follow a character through transfer.
 ESI permissions come from `KANAME_ESI_SCOPE_POLICY`; a missing or invalid
 policy permits identity sign-in but does not grant a skills scope.
 
+### Hostname and session cookie
+
+On the web, sign-in sets the session as the `__Host-kaname-session` cookie.
+It is Secure, HttpOnly, SameSite=Strict and has no `Domain`, so only the
+exact host that set it receives it.
+
+Give Kaname a hostname of its own. Do not share the hostname with another
+service. Cookies ignore ports, so a service on another port of the same
+hostname receives Kaname's session cookie. Separate ports are not enough.
+
+`http://localhost` is for local development only. It works because the server
+accepts that one callback when `KANAME_ESI_SSO_ALLOW_LOCAL_HTTP=true`. A
+production install uses an HTTPS origin and leaves that setting unset.
+
 The browser callback and completion replies use `no-store` and `no-referrer`.
 Do not log callbacks, their query strings, or authentication request bodies
-and headers at any reverse proxy.
+and headers at any reverse proxy. That includes the `Cookie` header, the
+`x-kaname-session` header and the callback URI. The shipped Caddyfile deletes
+`request>uri`, `request>headers>Cookie` and `request>headers>X-Kaname-Session`
+from every log, including the error log that a failed proxy request reaches.
+The outer TLS proxy is yours to configure the same way.
 Skip access logs for access control, member roster and account RPCs. The
 shipped Caddy config covers `/api/accessControl`, `/api/memberRoster` and
 `/api/memberAccount`, including their method paths.
@@ -218,6 +240,26 @@ in the EVE application registration.
    **Refresh access**. Verify there is no member state, no access permission, no
    group-management action, no static-data controls and no ESI route
    totals. **My calls** is still available.
+
+### Before the M4 owner walk
+
+Signed out, every address shows the sign-in page. Signed in, an account that
+is neither a member nor a guest and holds no permission opens the no-access
+page, including from a deep link. So before the walk, make the walking
+character's account read as a member.
+
+1. Set `KANAME_ORG_TREE` to the character's corporation or alliance.
+2. Set `KANAME_MEMBER_STATE_RULES=tree=member`, as in
+   [Member states](#member-states). Recreate the server container.
+3. Sign in in the browser. The server reads the character's affiliation
+   after the first sign-in, so the first page can be the no-access page.
+   Wait a moment, then switch away from the tab and back, or reload it: the
+   web app checks the session again when its tab regains focus, and opens
+   once the account reads as a member. In a desktop or phone app, sign out
+   and sign in again.
+
+A character outside the tree, or one that no rule matches, has no state and
+sees the no-access page.
 
 ### Upgrading M2 sign-ins to member accounts
 
@@ -399,8 +441,10 @@ of 16 streams, unless you configure both trust lists:
 
 For HTTPS SSO behind an external TLS proxy, preserve the registered host and
 the HTTPS scheme in the forwarded headers. Forward `/auth/esi/*` unchanged.
-Keep callback queries and authentication headers out of both access logs and
-error logs. Never enable the local HTTP exception on the public origin.
+Keep callback queries, the `Cookie` header and the `x-kaname-session` header
+out of both access logs and error logs of that proxy. Serve Kaname on a
+hostname of its own (see [Hostname and session cookie](#hostname-and-session-cookie)).
+Never enable the local HTTP exception on the public origin.
 
 Check the route twice, in this order, and again after any change to the
 network or the addresses:

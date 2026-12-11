@@ -1,7 +1,7 @@
 # Continuous integration for Kaname: the local checks on three OSes, builds of
-# all six app targets, the server tests and the self-host stack check (Linux
-# only), OpenSpec validation, the licence check with its SBOM, and the DCO
-# sign-off check.
+# all six app targets, the server tests, the self-host stack check and the
+# browser check (Linux only), OpenSpec validation, the licence check with its
+# SBOM, and the DCO sign-off check.
 #
 # Rules this file keeps (change them only through a reviewed change):
 #
@@ -178,6 +178,24 @@ jobs:
         run: mise run stack:up
       - name: Run the stack tests
         run: mise run stack:test
+      # The browser check shares this job's web build and Docker, so it costs
+      # a few minutes where a job of its own would build the app again. It
+      # needs port 80 for its own Caddy, so the stack stops first.
+      - name: Stop the stack before the browser check
+        run: mise run stack:down
+      - name: Create the development and test secrets
+        run: mise run server:setup
+      - name: Start the development Redis and wait until it is healthy
+        working-directory: server/kaname_server
+        run: |
+          docker compose up --detach --wait || {
+            docker compose logs --no-color redis
+            exit 1
+          }
+      - name: Run the browser check
+        env:
+          KANAME_CHROME: google-chrome
+        run: mise run test:browser
       - name: Print the logs of every service
         if: failure()
         run: docker compose --file deploy/compose.yaml logs --no-color --timestamps

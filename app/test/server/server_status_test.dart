@@ -36,7 +36,7 @@ ProviderContainer containerFor(
   Duration timeout = const Duration(seconds: 10),
 }) => ProviderContainer.test(
   overrides: [
-    serverTargetProvider.overrideWithValue(target ?? _configured),
+    serverTargetProvider.overrideWithBuild((_, _) => target ?? _configured),
     serverHealthProvider.overrideWithValue(fake),
     serverCheckTimeoutProvider.overrideWithValue(timeout),
   ],

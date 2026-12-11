@@ -2298,6 +2298,318 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Game data'**
   String get paletteGroupGameData;
+
+  /// Heading of the sign-in page when the address is the root or no page owns it.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to Kaname'**
+  String get gateSignInGeneric;
+
+  /// The start of the sign-in page's heading when the address is a known page; the page's name follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to open'**
+  String get gateSignInToOpen;
+
+  /// The sign-in page's button.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with EVE Online'**
+  String get gateSignInButton;
+
+  /// Shown on the starting tab while it waits for the EVE tab to finish.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish on EVE Online in the other tab. Kaname will notice.'**
+  String get gateWaitingNote;
+
+  /// Link in the waiting note that opens EVE's sign-in page for the attempt.
+  ///
+  /// In en, this message translates to:
+  /// **'Open EVE Online'**
+  String get gateOpenEve;
+
+  /// Hides the waiting note; it does not cancel the attempt on the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get gateCancel;
+
+  /// Sign-in outcome words: the pilot cancelled on EVE's page.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in cancelled. Nothing changed.'**
+  String get gateWordsCancelled;
+
+  /// Sign-in outcome words: EVE approved but Kaname could not finish.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t finish signing you in. Nothing was saved.'**
+  String get gateWordsFailed;
+
+  /// Sign-in outcome words: CCP's sign-in did not answer.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE Online\'s sign-in isn\'t answering. Try again when it\'s back.'**
+  String get gateWordsEveDown;
+
+  /// Sign-in outcome words: the attempt expired or was overwritten.
+  ///
+  /// In en, this message translates to:
+  /// **'This sign-in ended before it finished. Nothing changed.'**
+  String get gateWordsEnded;
+
+  /// Sign-in outcome words: the server's answer could not be matched to a session.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm the sign-in. Try again.'**
+  String get gateWordsNotConfirmed;
+
+  /// Sign-in words: the server refused to start an attempt as busy.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname is busy right now. Try again in a moment.'**
+  String get gateWordsBusy;
+
+  /// Sign-in words: the server could not start an attempt.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can\'t be reached to sign in. Try again.'**
+  String get gateWordsUnavailable;
+
+  /// Label of the server's address on a desktop or phone app's sign-in page.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get gateServerLabel;
+
+  /// Opens the field that changes the server on a desktop or phone app's sign-in page.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get gateChange;
+
+  /// Label of the field that takes a new server address.
+  ///
+  /// In en, this message translates to:
+  /// **'Server address'**
+  String get gateChangeField;
+
+  /// Confirms the new server address.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this server'**
+  String get gateChangeConfirm;
+
+  /// Refusal: the new server address was empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a server address.'**
+  String get gateChangeEmpty;
+
+  /// Refusal: the new server address is not an absolute http or https URL.
+  ///
+  /// In en, this message translates to:
+  /// **'That address can\'t be used. Enter an http or https address.'**
+  String get gateChangeInvalid;
+
+  /// Refusal: this build does not let the server be changed.
+  ///
+  /// In en, this message translates to:
+  /// **'The server can\'t be changed here.'**
+  String get gateChangeUnavailable;
+
+  /// Refusal: the new address could not be stored.
+  ///
+  /// In en, this message translates to:
+  /// **'The address couldn\'t be saved on this device.'**
+  String get gateChangeNotSaved;
+
+  /// Shown on the sign-in page when the configured server address is not valid.
+  ///
+  /// In en, this message translates to:
+  /// **'The server address can\'t be used. Change it to sign in.'**
+  String get gateAddressInvalid;
+
+  /// Shown on the sign-in page when the configured address is http to a host other than localhost.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in needs a secure address (https). Change the server to sign in.'**
+  String get gateAddressInsecure;
+
+  /// Shown while the first check of the browser's session is out.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking your sign-in…'**
+  String get gateConfirming;
+
+  /// Heading of the page shown when the server cannot be reached before sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can\'t be reached'**
+  String get gateUnreachableTitle;
+
+  /// Body of the unreachable page.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try again.'**
+  String get gateUnreachableBody;
+
+  /// Checks the server again from the unreachable page.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get gateTryAgain;
+
+  /// Heading of the page shown to an account with no access.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re signed in, but have no access yet'**
+  String get gateNoAccessTitle;
+
+  /// Body of the no-access page.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask your Kaname admin to give you access.'**
+  String get gateNoAccessBody;
+
+  /// Heading of the page shown while a sign-out is not confirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-out not confirmed'**
+  String get gateSignOutUnconfirmedTitle;
+
+  /// Body of the page shown while a sign-out is not confirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm that you were signed out. Sign out again to be sure.'**
+  String get gateSignOutUnconfirmedBody;
+
+  /// Repeats the sign-out request.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out again'**
+  String get gateSignOutAgain;
+
+  /// Shown while the sign-out request is out.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing out…'**
+  String get gateSigningOut;
+
+  /// Heading of the page shown while an unlink recovery runs before sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Finishing an earlier change'**
+  String get gateRecoveringTitle;
+
+  /// Closes the notice over the frame.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get gateNoticeDismiss;
+
+  /// Notice over the frame after a sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {name}'**
+  String gateSignedInAs(String name);
+
+  /// Notice over the frame after a sign-in of a guest.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {name} as a guest'**
+  String gateSignedInAsGuest(String name);
+
+  /// Notice over the frame: the session the EVE tab issued was replaced by another sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Another sign-in in this browser replaced it.'**
+  String get gateReplaced;
+
+  /// Notice: an add-character attempt linked a character.
+  ///
+  /// In en, this message translates to:
+  /// **'Character added.'**
+  String get writeAdded;
+
+  /// Notice: a permission attempt granted the permission.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills permission granted.'**
+  String get writeGranted;
+
+  /// Notice: the character was not added.
+  ///
+  /// In en, this message translates to:
+  /// **'The character wasn\'t added.'**
+  String get writeNotAdded;
+
+  /// Notice: the permission was not granted.
+  ///
+  /// In en, this message translates to:
+  /// **'The permission wasn\'t granted.'**
+  String get writeNotGranted;
+
+  /// Notice: the character belongs to another Kaname account.
+  ///
+  /// In en, this message translates to:
+  /// **'That character is already on another Kaname account and wasn\'t added.'**
+  String get writeOnAnotherAccount;
+
+  /// Notice: ownership changed on add-character.
+  ///
+  /// In en, this message translates to:
+  /// **'That character changed EVE accounts, so it wasn\'t added.'**
+  String get writeOwnershipChangedAdd;
+
+  /// Notice: ownership changed on a permission.
+  ///
+  /// In en, this message translates to:
+  /// **'That character changed EVE accounts, so nothing was granted.'**
+  String get writeOwnershipChangedGrant;
+
+  /// Notice: the outcome of a permission or add-character attempt is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm the change. Your account has been reloaded.'**
+  String get writeUnconfirmed;
+
+  /// Notice: the pilot cancelled on EVE's page.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled. Nothing changed.'**
+  String get writeCancelled;
+
+  /// Notice: EVE approved but Kaname could not finish.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t finish. Nothing was saved.'**
+  String get writeFailed;
+
+  /// Notice: CCP did not answer.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE Online isn\'t answering. Try again when it\'s back.'**
+  String get writeEveDown;
+
+  /// Notice: the attempt expired or was overwritten.
+  ///
+  /// In en, this message translates to:
+  /// **'This attempt ended before it finished. Nothing changed.'**
+  String get writeEnded;
+
+  /// Notice: the server refused to start an attempt as busy.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname is busy right now. Try again in a moment.'**
+  String get writeBusy;
+
+  /// Notice: the server could not start an attempt.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can\'t be reached to start this. Try again.'**
+  String get writeUnavailable;
 }
 
 class _AppLocalizationsDelegate

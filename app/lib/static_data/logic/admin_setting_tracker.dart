@@ -1,5 +1,6 @@
 import 'package:kaname_client/kaname_client.dart';
 
+import '../../esi_sso/data/session_credential.dart' show SessionRefusal;
 import '../data/rpc_call.dart';
 
 /// Sends one attempt of an auto-update write.
@@ -133,15 +134,15 @@ final class AdminSettingTracker {
   }) {
     pending.inFlight = true;
     pending.saving = true;
+    pending.attempts++;
     _onChanged();
     if (_disposed) return;
     final call = send(pending.value, pending.revision.copyWith(), pending.id);
     var definitive = false;
     call.answer.then((result) {
       if (_disposed || definitive) return;
-      if (result is RpcAnswered<AdminAnswer>) {
+      if (_settle(pending, result, authorityEpoch, retry)) {
         definitive = true;
-        _answer(pending, result.value, authorityEpoch, retry);
       } else if (identical(_pending, pending)) {
         pending.saving = false;
         pending.uncertain = true;
@@ -151,13 +152,56 @@ final class AdminSettingTracker {
     call.settled.then((result) {
       if (_disposed) return;
       pending.inFlight = false;
-      if (!definitive && result is RpcAnswered<AdminAnswer>) {
+      if (!definitive && _settle(pending, result, authorityEpoch, retry)) {
         definitive = true;
-        _answer(pending, result.value, authorityEpoch, retry);
       } else if (identical(_pending, pending)) {
         _onChanged();
       }
     });
+  }
+
+  /// Applies a result that settles the attempt and returns whether it did.
+  ///
+  /// An HTTP 401 or 409 means the request never ran and asks for a session
+  /// check; it is neither an unknown outcome nor a denial. An HTTP 403 is a
+  /// refusal of this key (design D8).
+  bool _settle(
+    _SettingWrite pending,
+    RpcResult<AdminAnswer> result,
+    int authorityEpoch,
+    bool retry,
+  ) {
+    switch (result) {
+      case RpcAnswered(:final value):
+        _answer(pending, value, authorityEpoch, retry);
+      case RpcUnanswered(refusal: SessionRefusal.capability):
+        _answer(
+          pending,
+          AdminAnswer(outcome: AdminAnswerOutcome.notAuthorized),
+          authorityEpoch,
+          retry,
+        );
+      case RpcUnanswered(refusal: SessionRefusal.checkSession):
+        _notApplied(pending);
+      case RpcUnanswered():
+        return false;
+    }
+    return true;
+  }
+
+  /// The attempt did not run. A first attempt leaves nothing pending; a
+  /// retry leaves the earlier attempts' unknown outcome as it was.
+  void _notApplied(_SettingWrite pending) {
+    if (identical(_pending, pending)) {
+      pending.saving = false;
+      if (pending.attempts <= 1) {
+        _pending = null;
+      } else {
+        pending.uncertain = true;
+      }
+      _notice = null;
+    }
+    _onChanged();
   }
 
   void _answer(
@@ -227,6 +271,7 @@ final class _SettingWrite {
   final bool value;
   final SettingRevision revision;
   final String id;
+  int attempts = 0;
   bool inFlight = false;
   bool saving = false;
   bool uncertain = false;

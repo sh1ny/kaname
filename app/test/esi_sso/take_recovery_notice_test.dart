@@ -128,8 +128,8 @@ Future<void> _openSettings(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        serverTargetProvider.overrideWithValue(
-          ConfiguredServer(Uri.parse('https://kaname.test/api/')),
+        serverTargetProvider.overrideWithBuild(
+          (_, _) => ConfiguredServer(Uri.parse('https://kaname.test/api/')),
         ),
         desktopAccountProvider.overrideWith((_) async => desktop),
       ],

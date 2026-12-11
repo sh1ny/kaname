@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/data/call_log_client.dart';
 import 'package:kaname_app/esi_sso/data/desktop_platform.dart';
+import 'package:kaname_app/esi_sso/data/session_credential.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/call_log.dart';
 import 'package:kaname_app/esi_sso/ui/call_log_panel.dart';
@@ -454,7 +455,7 @@ void main() {
     });
   }
 
-  for (final status in [200, 401, 403]) {
+  for (final status in [200, 401]) {
     testWidgets('unlink distinguishes a typed denial from HTTP $status', (
       tester,
     ) async {
@@ -478,6 +479,28 @@ void main() {
       }, () => MockClient(server.call));
     });
   }
+
+  testWidgets(
+    'an unlink refused by HTTP 403 keeps the session without recovery',
+    (tester) async {
+      // A 403 is a capability refusal (design D8): the request did not run, so
+      // there is nothing to recover and the session stays.
+      final server = _Server()..unlinkDenialStatus = 403;
+      await http.runWithClient(() async {
+        await _open(tester);
+        await _signIn(tester);
+        await _tap(tester, _unlink);
+        expect(find.text(_recover), findsNothing);
+        expect(find.text('Sign in to server'), findsNothing);
+        expect(
+          find.text('Kaname did not change the linked characters.'),
+          findsOneWidget,
+        );
+        expect(server.revocations, isEmpty);
+        expect(server.unlinkCalls, 1);
+      }, () => MockClient(server.call));
+    },
+  );
 
   testWidgets('an unexpected unlink result needs exact-session recovery', (
     tester,
@@ -701,7 +724,7 @@ void main() {
         await http.runWithClient(() async {
           await _open(tester);
           await _signIn(tester);
-          server.mainAuthFailure = viewerStatus == 503 ? 401 : 403;
+          server.mainAuthFailure = 401;
           server.viewerFailure = viewerStatus;
           await _tap(tester, 'Make main');
           final oldBearer = 'Bearer ${'b' * 43}';
@@ -888,16 +911,18 @@ Future<ProviderContainer> _open(
 }) async {
   final scope = ProviderContainer(
     overrides: [
-      serverTargetProvider.overrideWith((ref) => ref.watch(_target)),
+      serverTargetProvider.overrideWithBuild((ref, _) => ref.watch(_target)),
       desktopAccountProvider.overrideWith((_) async => desktop),
       if (history != null)
         callLogAccessProvider.overrideWith((ref) {
           final session = ref.watch(connectedAccountSessionProvider);
           final target = ref.watch(serverTargetProvider);
-          final bearer = target is ConfiguredServer
-              ? session?.bearerFor(target.uri)
+          final credential = target is ConfiguredServer
+              ? session?.credentialFor(target.uri)
               : null;
-          return bearer == null ? null : _History(history, bearer);
+          return credential is BearerCredential
+              ? _History(history, credential.token)
+              : null;
         }),
     ],
   );

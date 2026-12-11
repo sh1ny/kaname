@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/esi_sso/data/session_credential.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/server/logic/server_status.dart';
@@ -35,11 +36,11 @@ class _FakeAdmin implements StaticDataAdminClient {
   }
 
   @override
-  RpcCall<AdminAnswer> updateNow(String key, String operationId) =>
+  RpcCall<AdminAnswer> updateNow(SessionCredential key, String operationId) =>
       _pending(updates);
   @override
   RpcCall<AdminAnswer> rollBack(
-    String key,
+    SessionCredential key,
     String operationId,
     int expectedRevision,
   ) {
@@ -49,7 +50,7 @@ class _FakeAdmin implements StaticDataAdminClient {
 
   @override
   RpcCall<AdminAnswer> setAutoUpdate(
-    String key,
+    SessionCredential key,
     bool value,
     SettingRevision expectedRevision,
     String writeId,
@@ -75,8 +76,8 @@ class _Harness {
   Future<void> mount(WidgetTester tester) async {
     container = ProviderContainer(
       overrides: [
-        serverTargetProvider.overrideWithValue(
-          ConfiguredServer(Uri.parse(address)),
+        serverTargetProvider.overrideWithBuild(
+          (_, _) => ConfiguredServer(Uri.parse(address)),
         ),
         staticDataStatusClientProvider.overrideWithValue(statusClient),
         staticDataAdminAuthorityProvider.overrideWith(

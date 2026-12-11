@@ -582,7 +582,9 @@ END
     device.store.setSetting('selected-character', '123');
     final container = ProviderContainer(
       overrides: [
-        serverTargetProvider.overrideWithValue(ConfiguredServer(server.origin)),
+        serverTargetProvider.overrideWithBuild(
+          (_, _) => ConfiguredServer(server.origin),
+        ),
         desktopAccountProvider.overrideWith((_) => device.account),
       ],
     );
@@ -1411,7 +1413,9 @@ Future<void> _withConnectedDesktop(
   device.store.setSetting('selected-character', '123');
   final container = ProviderContainer.test(
     overrides: [
-      serverTargetProvider.overrideWithValue(ConfiguredServer(server.origin)),
+      serverTargetProvider.overrideWithBuild(
+        (_, _) => ConfiguredServer(server.origin),
+      ),
       desktopAccountProvider.overrideWith((_) => device.account),
     ],
   );

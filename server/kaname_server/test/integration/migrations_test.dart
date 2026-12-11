@@ -629,6 +629,51 @@ FOR EACH STATEMENT EXECUTE FUNCTION fail_report_upgrade();
     });
   }, rollbackDatabase: RollbackDatabase.disabled);
 
+  withServerpod('Upgrading session references', (sessions, _) {
+    test('rows from before it keep a NULL ref and work by bearer', () async {
+      final session = sessions.build();
+      addTearDown(session.close);
+      final db = await _connectScratch(session);
+      final versions = _registeredMigrations();
+      final upgrade = versions.firstWhere((v) => v.endsWith('-session-ref'));
+      final previous = versions[versions.indexOf(upgrade) - 1];
+      await db.execute(
+        await _migrationSql(previous, 'definition.sql'),
+        queryMode: pg.QueryMode.simple,
+      );
+      await db.execute('''
+        INSERT INTO member_account (id) VALUES (10);
+        INSERT INTO esi_identity
+          (id, "characterId", owner, "characterName", blocked, "accountId")
+        VALUES (11, 42, 'fixture-owner', 'Pilot', false, 10);
+        UPDATE member_account SET "mainIdentityId" = 11 WHERE id = 10;
+        INSERT INTO esi_session (id, digest, "identityId", "accountId", "expiresAt")
+        VALUES (12, '${ssoDigest(_m2Main)}', 11, 10, '2100-01-01'),
+               (13, '${ssoDigest(_m2Alt)}', 11, 10, '2100-01-01');
+        ''', queryMode: pg.QueryMode.simple);
+      await db.execute(
+        await _migrationSql(upgrade, 'migration.sql'),
+        queryMode: pg.QueryMode.simple,
+      );
+      expect(await _postgresMigrationVersion(db), upgrade);
+      expect(
+        (await db.execute('SELECT ref FROM esi_session ORDER BY id'))
+            .map((row) => row.single)
+            .toList(),
+        [null, null],
+      );
+      final index = await db.execute(
+        "SELECT indexdef FROM pg_indexes WHERE indexname = 'esi_session_ref_idx'",
+      );
+      expect(index.single.single, contains('UNIQUE'));
+      final pod = await _openMigratedPod(db);
+      final viewer = await pod.withSession(
+        (s) => SsoSessions().viewerForRefresh(s, _m2Main),
+      );
+      expect(viewer?.sessionId, 12);
+    });
+  }, rollbackDatabase: RollbackDatabase.disabled);
+
   withServerpod('Upgrading character ownership', (sessions, _) {
     late pg.Connection db;
     late String predecessor;

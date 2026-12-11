@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kaname_client/kaname_client.dart';
 
-import '../data/connected_account.dart';
 import '../data/member_account_client.dart';
 import 'account.dart';
 
@@ -101,24 +100,28 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
   ) async {
     final result = await client.page(after);
     if (!_current(epoch, revision, client)) return;
-    if (result.status == MemberRosterStatus.denied) {
-      // Serverpod can deny before the roster runs, including on a temporary
-      // bearer lookup failure. Only the viewer route confirms invalidity.
-      final viewer = ref.read(connectedAccountSessionProvider);
-      if (viewer != null) {
-        final check = await viewer.refresh();
-        if (!_current(epoch, revision, client)) return;
-        if (check is ViewerRefreshInvalid) {
-          ref.read(accountProvider.notifier).rejectConnected(viewer);
-          return;
+    switch (result) {
+      case RosterRefused():
+        // A capability refusal: shown, and the session is kept (design D8).
+        state = const MemberRosterFailed(MemberRosterStatus.denied);
+      case RosterSessionCheck() ||
+          RosterAnswered(
+            page: MemberRosterPage(status: MemberRosterStatus.denied),
+          ):
+        // A 401, a 409 or a typed denial: only the viewer check says which
+        // session this tab shows. A replacement or a sign-out rebuilds this
+        // notifier; anything else leaves the failure shown.
+        final viewer = ref.read(connectedAccountSessionProvider);
+        if (viewer != null) {
+          await ref.read(accountProvider.notifier).checkSession(viewer);
+          if (!_current(epoch, revision, client)) return;
         }
-      }
-      state = const MemberRosterFailed(MemberRosterStatus.unavailable);
-      return;
+        state = const MemberRosterFailed(MemberRosterStatus.unavailable);
+      case RosterAnswered(:final page):
+        state = page.status == MemberRosterStatus.ok
+            ? MemberRosterReady(page)
+            : MemberRosterFailed(page.status);
     }
-    state = result.status == MemberRosterStatus.ok
-        ? MemberRosterReady(result)
-        : MemberRosterFailed(result.status);
   }
 
   bool _current(int epoch, int revision, MemberAccountClient client) =>

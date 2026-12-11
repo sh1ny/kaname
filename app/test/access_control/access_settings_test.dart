@@ -13,7 +13,9 @@ import 'package:kaname_app/access_control/logic/connected_access.dart';
 import 'package:kaname_app/access_control/ui/access_management_page.dart';
 import 'package:kaname_app/app.dart';
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
+import 'package:kaname_app/esi_sso/data/session_credential.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/esi_sso/ui/esi_account_section.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/server/data/server_address.dart';
@@ -106,9 +108,10 @@ ProviderContainer _container(
     overrides: [
       ...extra,
       connectedAccountSessionProvider.overrideWith((ref) => ref.watch(_viewer)),
-      serverTargetProvider.overrideWith((ref) => ref.watch(_target)),
+      serverTargetProvider.overrideWithBuild((ref, _) => ref.watch(_target)),
       desktopAccountProvider.overrideWith((_) async => null),
       if (realRouter) ...[
+        gateProvider.overrideWith((ref) => const GateOpen()),
         serverStatusProvider.overrideWithBuild((_, _) => const Unreachable()),
         appVersionProvider.overrideWithValue('fixture'),
         themeChoiceProvider.overrideWithBuild((_, _) => ThemeChoice.light),
@@ -185,8 +188,8 @@ void main() {
             allowed,
           );
           expect(
-            container.read(staticDataAdminAuthorityProvider)?.bearer,
-            allowed ? _token : null,
+            container.read(staticDataAdminAuthorityProvider)?.credential,
+            allowed ? const BearerCredential(_token) : null,
           );
           expect(
             container.read(connectedAccountSessionProvider),
@@ -740,7 +743,9 @@ void main() {
           () async {
             final container = ProviderContainer.test(
               overrides: [
-                serverTargetProvider.overrideWith((ref) => ref.watch(_target)),
+                serverTargetProvider.overrideWithBuild(
+                  (ref, _) => ref.watch(_target),
+                ),
                 desktopAccountProvider.overrideWith((_) async => null),
               ],
             );

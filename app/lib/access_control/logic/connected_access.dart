@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kaname_client/kaname_client.dart';
 
+import '../../esi_sso/data/session_credential.dart';
 import '../../esi_sso/logic/account.dart';
+import '../../esi_sso/logic/session_platform.dart';
 import '../../server/data/secure_for_admin.dart';
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
@@ -24,11 +26,15 @@ final connectedAccessClientProvider = Provider<AccessClient?>((ref) {
   final viewer = ref.watch(connectedAccountSessionProvider);
   if (ref.watch(serverTargetProvider) case ConfiguredServer(:final uri)
       when viewer != null) {
-    if ((isSecureForAdmin(uri), viewer.bearerFor(uri)) case (
+    if ((isSecureForAdmin(uri), viewer.credentialFor(uri)) case (
       true,
-      final String bearer,
+      final SessionCredential credential,
     )) {
-      final client = AccessClient(uri, bearer);
+      final client = AccessClient(
+        uri,
+        credential,
+        factory: ref.watch(kanameClientFactoryProvider),
+      );
       ref.onDispose(client.close);
       return client;
     }
@@ -133,9 +139,14 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     if (!waitForWrite) _summaryGeneration = generation;
     state = const AccessLoading._();
     if (waitForWrite) return;
+    final viewer = ref.read(connectedAccountSessionProvider);
     AccessSummary? result;
+    var checkSession = false;
     try {
       result = await client.summary();
+    } on ServerpodClientHttpException catch (error) {
+      checkSession =
+          sessionRefusalOf(error.statusCode) == SessionRefusal.checkSession;
     } on Object {
       // An older server and a temporarily unavailable one both deny controls.
     }
@@ -143,6 +154,11 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
         _summaryGeneration != generation ||
         !identical(ref.read(connectedAccessClientProvider), client)) {
       return;
+    }
+    if (checkSession && viewer != null) {
+      // The grants are unknown until the viewer says which session this is;
+      // a replacement session rebuilds this notifier.
+      unawaited(ref.read(accountProvider.notifier).checkSession(viewer));
     }
     _summaryGeneration = null;
     if (_read != generation) {
@@ -181,9 +197,20 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
       return null;
     }
     _writing = client;
+    final viewer = ref.read(connectedAccountSessionProvider);
     AccessStatus status;
+    var checkSession = false;
     try {
       status = (await send()).status;
+    } on ServerpodClientHttpException catch (error) {
+      // 401, 403 and 409 all mean the write did not run: a 403 is a refusal
+      // that leaves the session alone, the others ask for a session check
+      // (design D8).
+      final refusal = sessionRefusalOf(error.statusCode);
+      checkSession = refusal == SessionRefusal.checkSession;
+      status = refusal == null
+          ? AccessStatus.notConfirmed
+          : AccessStatus.denied;
     } on Object {
       status = AccessStatus.notConfirmed;
     }
@@ -199,6 +226,9 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     if (status == AccessStatus.denied) {
       ++_read;
       state = const AccessUnavailable._();
+      if (checkSession && viewer != null) {
+        unawaited(ref.read(accountProvider.notifier).checkSession(viewer));
+      }
       return null;
     }
     if (!recheck) return status;
