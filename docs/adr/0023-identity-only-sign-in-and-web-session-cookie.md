@@ -18,3 +18,5 @@
 ## Consequences
 
 A reload keeps a web pilot signed in, and no script on the origin can read the session. The 24-hour session length and the list of signed-in browsers are left to `account-and-characters`. A leaked `sessionRef` lets its holder end that one session and nothing else, so proxies must not log it, cookies or the callback URI. Another service on the same hostname would receive the cookie; the deploy guide makes a dedicated hostname a requirement.
+
+**2026-12-13 follow-up.** `connected-sessions` sets a fixed 30-day lifetime for new sessions and adds the list of signed-in browsers and apps. Ending other sessions requires a live credential on the same account. List entries do not expose `sessionRef`.

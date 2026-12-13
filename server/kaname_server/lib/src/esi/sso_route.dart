@@ -11,6 +11,7 @@ import 'closing_page.dart';
 import 'esi_call_log_store.dart';
 import 'member_accounts.dart';
 import 'server_sso_grants.dart';
+import 'session_client.dart';
 import 'sso_cookie_request.dart';
 import 'sso_handoff.dart';
 import 'sso_held_outcomes.dart';
@@ -253,7 +254,7 @@ final class SsoRoute {
       } on Object {
         return _failure(400);
       }
-      return switch (action) {
+      final response = switch (action) {
         'session/end' => await _endSession(request, raw),
         'begin' => await _begin(request, decoded),
         'complete' => await _complete(request, decoded),
@@ -267,8 +268,30 @@ final class SsoRoute {
         'join' => await _handoffRequest(request, action, decoded),
         _ => _failure(404),
       };
+      if (response.statusCode == 200) {
+        final authenticated = switch (action) {
+          'begin' =>
+            decoded is Map<String, Object?> &&
+                (decoded['link'] == true || decoded['scoped'] == true),
+          'complete' || 'session/end' || 'sign-out' => false,
+          _ => true,
+        };
+        if (authenticated) {
+          final bearer = _credential(request, named: action != 'viewer');
+          if (bearer != null) await _sample(bearer);
+        }
+      }
+      return response;
     } on Object {
       return _failure(503);
+    }
+  }
+
+  Future<void> _sample(String bearer) async {
+    try {
+      await _withSession((s) => _sessions.sampleActivity(s, ssoDigest(bearer)));
+    } on Exception {
+      // Acquiring a session for optional activity must not change the reply.
     }
   }
 
@@ -441,7 +464,11 @@ final class SsoRoute {
         try {
           if (web) {
             return attempt.kind == _AttemptKind.signIn
-                ? await _finishSignIn(attempt, code)
+                ? await _finishSignIn(
+                    attempt,
+                    code,
+                    SessionClient.browser(_onlyHeader(request, 'user-agent')),
+                  )
                 : await _finishWrite(attempt, code);
           }
           final exchange = await _oauth.exchange(_registration, code);
@@ -489,7 +516,11 @@ final class SsoRoute {
   /// The exchange slot is held until the write settles. The settled outcome is
   /// stored before the reply is built, so a tab told by the page always finds
   /// it. The session leaves only as the `Set-Cookie` of this reply.
-  Future<Response> _finishSignIn(_Attempt attempt, String code) async {
+  Future<Response> _finishSignIn(
+    _Attempt attempt,
+    String code,
+    SessionClient client,
+  ) async {
     // Set once the write is under way: from then on a throw leaves the
     // outcome unknown, because the commit may have landed before the failure.
     var writing = false;
@@ -527,8 +558,13 @@ final class SsoRoute {
           : attempt.expires;
       writing = true;
       final result = await _withSession(
-        (session) =>
-            _sessions.signIn(session, identity, deadline, attempt.order),
+        (session) => _sessions.signIn(
+          session,
+          identity,
+          deadline,
+          attempt.order,
+          client: client,
+        ),
       );
       // A refused sign-in (not admitted, or a stale browser proof) committed
       // nothing, so it is a plain failure.
@@ -919,9 +955,9 @@ final class SsoRoute {
                 attempt.order,
               );
             });
-            return linked is Linked
-                ? _json(200, {'status': 'linked'})
-                : _failure(403);
+            if (linked is! Linked) return _failure(403);
+            await _sample(bearer);
+            return _json(200, {'status': 'linked'});
           }
           final proofDeadline = identity.expiresAt.isBefore(attempt.expires)
               ? identity.expiresAt
@@ -938,9 +974,9 @@ final class SsoRoute {
                 attempt.order,
               ),
             );
-            return activated is Granted
-                ? _json(200, {'status': 'authorized'})
-                : _failure(403);
+            if (activated is! Granted) return _failure(403);
+            await _sample(bearer!);
+            return _json(200, {'status': 'authorized'});
           }
           final result = await _withSession(
             (session) => _sessions.signIn(
@@ -948,6 +984,7 @@ final class SsoRoute {
               identity,
               proofDeadline,
               attempt.order,
+              client: SessionClient.native(input['system']),
             ),
           );
           return result == null

@@ -9,6 +9,13 @@ fields:
   expiresAt: DateTime
   ### Non-secret reference derived from the digest. NULL on rows from before it.
   ref: String?
+  ### Public list handle, independent of both authentication and session end.
+  entryKey: UuidValue, default=random
+  ### Coarse browser family or app. Unknown for pre-upgrade rows.
+  client: String?
+  system: String?
+  ### UTC start of the last observed five-minute bucket.
+  lastUsedAt: DateTime?
 indexes:
   esi_session_identity_idx:
     fields: identityId, expiresAt, id
@@ -19,3 +26,8 @@ indexes:
   esi_session_ref_idx:
     fields: ref
     unique: true
+  esi_session_entry_idx:
+    fields: entryKey
+    unique: true
+  esi_session_page_idx:
+    fields: accountId, lastUsedAt, entryKey

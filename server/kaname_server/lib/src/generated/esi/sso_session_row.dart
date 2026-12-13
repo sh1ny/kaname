@@ -24,7 +24,11 @@ abstract class SsoSessionRow
     required this.accountId,
     required this.expiresAt,
     this.ref,
-  });
+    _is.UuidValue? entryKey,
+    this.client,
+    this.system,
+    this.lastUsedAt,
+  }) : entryKey = entryKey ?? const _is.Uuid().v4obj();
 
   factory SsoSessionRow({
     int? id,
@@ -33,6 +37,10 @@ abstract class SsoSessionRow
     required int accountId,
     required DateTime expiresAt,
     String? ref,
+    _is.UuidValue? entryKey,
+    String? client,
+    String? system,
+    DateTime? lastUsedAt,
   }) = _SsoSessionRowImpl;
 
   factory SsoSessionRow.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -45,6 +53,14 @@ abstract class SsoSessionRow
         jsonSerialization['expiresAt'],
       ),
       ref: jsonSerialization['ref'] as String?,
+      entryKey: jsonSerialization['entryKey'] == null
+          ? null
+          : _is.UuidValueJsonExtension.fromJson(jsonSerialization['entryKey']),
+      client: jsonSerialization['client'] as String?,
+      system: jsonSerialization['system'] as String?,
+      lastUsedAt: jsonSerialization['lastUsedAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(jsonSerialization['lastUsedAt']),
     );
   }
 
@@ -66,6 +82,17 @@ abstract class SsoSessionRow
   /// Non-secret reference derived from the digest. NULL on rows from before it.
   String? ref;
 
+  /// Public list handle, independent of both authentication and session end.
+  _is.UuidValue entryKey;
+
+  /// Coarse browser family or app. Unknown for pre-upgrade rows.
+  String? client;
+
+  String? system;
+
+  /// UTC start of the last observed five-minute bucket.
+  DateTime? lastUsedAt;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -79,6 +106,10 @@ abstract class SsoSessionRow
     int? accountId,
     DateTime? expiresAt,
     String? ref,
+    _is.UuidValue? entryKey,
+    String? client,
+    String? system,
+    DateTime? lastUsedAt = const _is.$UndefinedDateTime(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -90,6 +121,10 @@ abstract class SsoSessionRow
       'accountId': accountId,
       'expiresAt': expiresAt.toJson(),
       if (ref != null) 'ref': ref,
+      'entryKey': entryKey.toJson(),
+      if (client != null) 'client': client,
+      if (system != null) 'system': system,
+      if (lastUsedAt != null) 'lastUsedAt': lastUsedAt?.toJson(),
     };
   }
 
@@ -136,6 +171,10 @@ class _SsoSessionRowImpl extends SsoSessionRow {
     required int accountId,
     required DateTime expiresAt,
     String? ref,
+    _is.UuidValue? entryKey,
+    String? client,
+    String? system,
+    DateTime? lastUsedAt,
   }) : super._(
          id: id,
          digest: digest,
@@ -143,6 +182,10 @@ class _SsoSessionRowImpl extends SsoSessionRow {
          accountId: accountId,
          expiresAt: expiresAt,
          ref: ref,
+         entryKey: entryKey,
+         client: client,
+         system: system,
+         lastUsedAt: lastUsedAt,
        );
 
   /// Returns a shallow copy of this [SsoSessionRow]
@@ -156,6 +199,10 @@ class _SsoSessionRowImpl extends SsoSessionRow {
     int? accountId,
     DateTime? expiresAt,
     Object? ref = _Undefined,
+    _is.UuidValue? entryKey,
+    Object? client = _Undefined,
+    Object? system = _Undefined,
+    DateTime? lastUsedAt = const _is.$UndefinedDateTime(),
   }) {
     return SsoSessionRow(
       id: id is int? ? id : this.id,
@@ -164,6 +211,12 @@ class _SsoSessionRowImpl extends SsoSessionRow {
       accountId: accountId ?? this.accountId,
       expiresAt: expiresAt ?? this.expiresAt,
       ref: ref is String? ? ref : this.ref,
+      entryKey: entryKey ?? this.entryKey,
+      client: client is String? ? client : this.client,
+      system: system is String? ? system : this.system,
+      lastUsedAt: lastUsedAt is _is.UndefinedSentinel
+          ? this.lastUsedAt
+          : lastUsedAt,
     );
   }
 }
@@ -185,6 +238,18 @@ class SsoSessionRowUpdateTable extends _is.UpdateTable<SsoSessionRowTable> {
 
   _is.ColumnValue<String, String> ref(String? value) =>
       _is.ColumnValue(table.ref, value);
+
+  _is.ColumnValue<_is.UuidValue, _is.UuidValue> entryKey(_is.UuidValue value) =>
+      _is.ColumnValue(table.entryKey, value);
+
+  _is.ColumnValue<String, String> client(String? value) =>
+      _is.ColumnValue(table.client, value);
+
+  _is.ColumnValue<String, String> system(String? value) =>
+      _is.ColumnValue(table.system, value);
+
+  _is.ColumnValue<DateTime, DateTime> lastUsedAt(DateTime? value) =>
+      _is.ColumnValue(table.lastUsedAt, value);
 }
 
 class SsoSessionRowTable extends _is.Table<int?> {
@@ -195,6 +260,10 @@ class SsoSessionRowTable extends _is.Table<int?> {
     accountId = _is.ColumnInt('accountId', this);
     expiresAt = _is.ColumnDateTime('expiresAt', this);
     ref = _is.ColumnString('ref', this);
+    entryKey = _is.ColumnUuid('entryKey', this, hasDefault: true);
+    client = _is.ColumnString('client', this);
+    system = _is.ColumnString('system', this);
+    lastUsedAt = _is.ColumnDateTime('lastUsedAt', this);
   }
 
   late final SsoSessionRowUpdateTable updateTable;
@@ -210,6 +279,17 @@ class SsoSessionRowTable extends _is.Table<int?> {
   /// Non-secret reference derived from the digest. NULL on rows from before it.
   late final _is.ColumnString ref;
 
+  /// Public list handle, independent of both authentication and session end.
+  late final _is.ColumnUuid entryKey;
+
+  /// Coarse browser family or app. Unknown for pre-upgrade rows.
+  late final _is.ColumnString client;
+
+  late final _is.ColumnString system;
+
+  /// UTC start of the last observed five-minute bucket.
+  late final _is.ColumnDateTime lastUsedAt;
+
   @override
   List<_is.Column> get columns => [
     id,
@@ -218,6 +298,10 @@ class SsoSessionRowTable extends _is.Table<int?> {
     accountId,
     expiresAt,
     ref,
+    entryKey,
+    client,
+    system,
+    lastUsedAt,
   ];
 }
 

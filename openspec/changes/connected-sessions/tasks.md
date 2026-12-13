@@ -6,18 +6,18 @@
 
 | Requirement | Scenario | Test file | Test name | State |
 |---|---|---|---|---|
-| esi-sso → Connected sessions have a fixed lifetime | An active browser and app both reach expiry | `S/esi/connected_sso_test.dart` | An active browser and app both reach expiry | red |
-| esi-sso → Connected sessions have a fixed lifetime | Upgrade with an existing credential | `S/migrations_test.dart` | Upgrade with an existing credential | red |
-| esi-sso → Connected sessions have a fixed lifetime | Another sign-in reaches the limit | `S/esi/connected_sso_test.dart` | Another sign-in reaches the limit | red |
-| esi-sso → Connected sessions have a fixed lifetime | An active browser survives native restarts | `S/esi/connected_sso_test.dart` | An active browser survives native restarts | red |
-| esi-sso → Connected sessions have a fixed lifetime | Unknown activity and equal times | `S/esi/connected_sso_test.dart` | Unknown activity and equal times | red |
+| esi-sso → Connected sessions have a fixed lifetime | An active browser and app both reach expiry | `S/esi/connected_sso_test.dart` | An active browser and app both reach expiry | green |
+| esi-sso → Connected sessions have a fixed lifetime | Upgrade with an existing credential | `S/migrations_test.dart` | Upgrade with an existing credential | green |
+| esi-sso → Connected sessions have a fixed lifetime | Another sign-in reaches the limit | `S/esi/connected_sso_test.dart` | Another sign-in reaches the limit | green |
+| esi-sso → Connected sessions have a fixed lifetime | An active browser survives native restarts | `S/esi/connected_sso_test.dart` | An active browser survives native restarts | green |
+| esi-sso → Connected sessions have a fixed lifetime | Unknown activity and equal times | `S/esi/connected_sso_test.dart` | Unknown activity and equal times | green |
 | esi-sso → Connected sessions have a fixed lifetime | Restart a connected native app | `A/esi_sso/native_sign_in_page_test.dart` | Restart a connected native app | red |
-| esi-sso → Session descriptions protect device privacy | Activity cannot be recorded | `S/esi/connected_sso_test.dart` | Activity cannot be recorded | red |
-| esi-sso → Session descriptions protect device privacy | Browser and connected app use the same character | `S/esi/connected_sso_test.dart` | Browser and connected app use the same character | red |
-| esi-sso → Session descriptions protect device privacy | Old or unrecognised client | `S/esi/connected_sso_test.dart` | Old or unrecognised client | red |
-| esi-sso → Session descriptions protect device privacy | A session is denied | `S/esi/connected_sso_test.dart` | A session is denied | red |
-| web-session → The cookie shares the session's fixed expiry | The callback finishes after session creation | `S/esi/sso_web_callback_test.dart` | The callback finishes after session creation | red |
-| web-session → The cookie shares the session's fixed expiry | Use near expiry | `S/esi/sso_web_callback_test.dart` | Use near expiry | red |
+| esi-sso → Session descriptions protect device privacy | Activity cannot be recorded | `S/esi/connected_sso_test.dart` | Activity cannot be recorded | green |
+| esi-sso → Session descriptions protect device privacy | Browser and connected app use the same character | `S/esi/connected_sso_test.dart` | Browser and connected app use the same character | green |
+| esi-sso → Session descriptions protect device privacy | Old or unrecognised client | `S/esi/connected_sso_test.dart` | Old or unrecognised client | green |
+| esi-sso → Session descriptions protect device privacy | A session is denied | `S/esi/connected_sso_test.dart` | A session is denied | green |
+| web-session → The cookie shares the session's fixed expiry | The callback finishes after session creation | `S/esi/sso_web_callback_test.dart` | The callback finishes after session creation | green |
+| web-session → The cookie shares the session's fixed expiry | Use near expiry | `S/esi/sso_web_callback_test.dart` | Use near expiry | green |
 | web-session → A connected app explains a lost session without guessing the cause | An open page loses its viewer | `A/esi_sso/session_gate_test.dart` | An open page loses its viewer | red |
 | web-session → A connected app explains a lost session without guessing the cause | No previous viewer | `A/esi_sso/session_gate_test.dart` | No previous viewer | red |
 | web-session → A connected app explains a lost session without guessing the cause | The same character signs in elsewhere in the browser | `A/esi_sso/sessions_section_test.dart` | The same character signs in elsewhere in the browser | red |
@@ -80,12 +80,12 @@
 
 ## 1. Session storage, lifetime and activity
 
-- [ ] 1.1 Verify A1 before choosing label tokens. Compare browser, embedded and native request fixtures, including an ambiguous header, with the classification rules in D1. Confirm that labels are display hints and an unknown family still permits sign-in. Verify A2 by checking the server and database UTC sources, the injected clock in the callback harness and the operator clock requirement. Exercise a delayed callback and a clock offset without comparing test time with the host's calendar.
-- [ ] 1.2 Write failing migration, issuance, activity and cookie cases for rows 1–5 and 7–12. Verify the old migration, 24-hour limit or missing fields cause the failures. Use one injected clock across every issue, filter, sample, admission, prune and callback path. Include a lost expiry reply, restart, clock reversal and failed commit.
-- [ ] 1.3 Add the server-only session fields, unique key and paging index. Generate models and a migration with the pinned CLI. Apply it to a populated scratch database, including a null reference, distinct signers and a short remaining lifetime. Verify unique independent keys, unchanged credentials and deadlines, then mark row 2 green.
-- [ ] 1.4 Implement the fixed lifetime, bounded family classification and best-effort activity sampler in D1. Isolate sampling after admission locks, cover RPC and SSO use, skip unchanged buckets and prove a failed sample cannot change the call result. Verify rows 1, 7–12, the cookie and secret-sentinel cases, and mark passing rows green. Keep C2 and C9 in the two `esi-sso` requirements and replace the obsolete gap comment on `SsoSessions.signIn`.
-- [ ] 1.5 Take the account lock before reading or evicting an existing account's sessions. Apply D6 with unknown activity first and oldest as tie-breaker. Record C6 on `SsoSessions.lockAccountMains`. Verify rows 3–5 against the actual surviving credentials, update all affected expiry-boundary fixtures and mark the rows green.
-- [ ] 1.6 Append the owner-approved 2026-12-13 follow-up to ADR 0023 pointing to `connected-sessions`. Preserve the original decision and consequences. Update the operator guidance on fixed expiry, synchronized clocks and private session data. Verify the note and guidance by reading them, not from a test.
+- [x] 1.1 Verify A1 before choosing label tokens. Compare browser, embedded and native request fixtures, including an ambiguous header, with the classification rules in D1. Confirm that labels are display hints and an unknown family still permits sign-in. Verify A2 by checking the server and database UTC sources, the injected clock in the callback harness and the operator clock requirement. Exercise a delayed callback and a clock offset without comparing test time with the host's calendar.
+- [x] 1.2 Write failing migration, issuance, activity and cookie cases for rows 1–5 and 7–12. Verify the old migration, 24-hour limit or missing fields cause the failures. Use one injected clock across every issue, filter, sample, admission, prune and callback path. Include a lost expiry reply, restart, clock reversal and failed commit.
+- [x] 1.3 Add the server-only session fields, unique key and paging index. Generate models and a migration with the pinned CLI. Apply it to a populated scratch database, including a null reference, distinct signers and a short remaining lifetime. Verify unique independent keys, unchanged credentials and deadlines, then mark row 2 green.
+- [x] 1.4 Implement the fixed lifetime, bounded family classification and best-effort activity sampler in D1. Isolate sampling after admission locks, cover RPC and SSO use, skip unchanged buckets and prove a failed sample cannot change the call result. Verify rows 1, 7–12, the cookie and secret-sentinel cases, and mark passing rows green. Keep C2 and C9 in the two `esi-sso` requirements and replace the obsolete gap comment on `SsoSessions.signIn`.
+- [x] 1.5 Take the account lock before reading or evicting an existing account's sessions. Apply D6 with unknown activity first and oldest as tie-breaker. Record C6 on `SsoSessions.lockAccountMains`. Verify rows 3–5 against the actual surviving credentials, update all affected expiry-boundary fixtures and mark the rows green.
+- [x] 1.6 Append the owner-approved 2026-12-13 follow-up to ADR 0023 pointing to `connected-sessions`. Preserve the original decision and consequences. Update the operator guidance on fixed expiry, synchronized clocks and private session data. Verify the note and guidance by reading them, not from a test.
 
 ## 2. Account-scoped listing and exact revocation
 

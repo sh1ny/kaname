@@ -13,6 +13,7 @@ import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
 import '../support/in_process_pod.dart';
+import '../support/test_access.dart';
 
 const _serverId = 'fake-server';
 const _serverSecret = 'fake-confidential-sentinel';
@@ -561,6 +562,39 @@ void main() {
     );
   });
 
+  test('The callback finishes after session creation', () async {
+    final start = await begin();
+    var calls = 0;
+    beforeSession = () async {
+      if (++calls == 2) clock = clock.add(const Duration(milliseconds: 1500));
+    };
+    final cookie = _setCookie(await callback(start));
+    expect(
+      cookie,
+      contains('Max-Age=${const Duration(days: 30).inSeconds - 2}'),
+    );
+  });
+
+  test('Use near expiry', () async {
+    bindTestAccess(pod.pod);
+    final bearer = _sessionValue(await callback(await begin()))!;
+    final end = clock.add(const Duration(days: 30));
+    Future<http.Response> viewer() => browser.post(
+      Uri.parse('${pod.baseUrl}auth/esi/viewer'),
+      headers: {
+        ...headers(cookie: '$_sessionCookie=$bearer'),
+        'x-serverpod-auth-mode': 'cookie',
+      },
+      body: '{}',
+    );
+    clock = end.subtract(const Duration(microseconds: 1));
+    final response = await viewer();
+    expect(response.statusCode, 200);
+    expect(_setCookie(response), isNull);
+    clock = end;
+    expect((await viewer()).statusCode, 401);
+  });
+
   test("the cookie's attributes", () async {
     final start = await begin();
     final page = await callback(start);
@@ -685,7 +719,7 @@ void main() {
     beforeSession = () async {
       // The first session writes the identity and session; the next one is
       // the standing read, during which the session's lifetime passes.
-      if (++calls == 2) clock = clock.add(const Duration(days: 2));
+      if (++calls == 2) clock = clock.add(const Duration(days: 30));
     };
     final page = await callback(start);
     expect(calls, 2);

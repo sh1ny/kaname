@@ -198,8 +198,17 @@ shipped Caddy config covers `/api/accessControl`, `/api/memberRoster` and
 The browser must keep Kaname's short-lived attempt cookie. Other cookies on
 the same host do not affect the sign-in check.
 
-Kaname uses Postgres UTC for session deadlines. Once Postgres commits the
-removal of an expired session, a backward clock step cannot restore it.
+Keep the application server and Postgres clocks synchronized to UTC. New
+sessions last 30 days from sign-in, even with daily use. The browser cookie
+gets only the time left. Upgrades keep existing deadlines. Postgres enforces
+the deadline. Once it removes an expired session, moving the clock back
+cannot restore it.
+
+Each character can have eight active sessions. A ninth sign-in ends the one
+used least recently. Unknown activity comes first, then the oldest session
+on a tie. Kaname records the client and system families and approximate use
+in five-minute intervals. It does not store a device name, address or raw
+user agent for the list. Native apps still require sign-in after a restart.
 
 ### M3 live check
 

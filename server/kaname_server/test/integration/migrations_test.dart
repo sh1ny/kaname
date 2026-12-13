@@ -629,6 +629,57 @@ FOR EACH STATEMENT EXECUTE FUNCTION fail_report_upgrade();
     });
   }, rollbackDatabase: RollbackDatabase.disabled);
 
+  withServerpod('Connected sessions', (sessions, _) {
+    test('Upgrade with an existing credential', () async {
+      final session = sessions.build();
+      addTearDown(session.close);
+      final db = await _connectScratch(session);
+      final previous = _registeredMigrations().firstWhere(
+        (v) => v.endsWith('-session-ref'),
+      );
+      await db.execute(
+        await _migrationSql(previous, 'definition.sql'),
+        queryMode: pg.QueryMode.simple,
+      );
+      final ref = ssoSessionRef(ssoDigest(_m2Alt));
+      await db.execute('''
+        INSERT INTO member_account (id) VALUES (10);
+        INSERT INTO esi_identity
+          (id, "characterId", owner, "characterName", blocked, "accountId")
+        VALUES (11, 42, 'fixture-owner', 'Pilot', false, 10),
+               (12, 43, 'fixture-owner', 'Alt', false, 10);
+        UPDATE member_account SET "mainIdentityId" = 11 WHERE id = 10;
+        INSERT INTO esi_session (id, digest, "identityId", "accountId", "expiresAt", ref)
+        VALUES (13, '${ssoDigest(_m2Main)}', 11, 10, '2100-01-01', NULL),
+               (14, '${ssoDigest(_m2Alt)}', 12, 10, '2100-01-02', '$ref');
+        ''', queryMode: pg.QueryMode.simple);
+      final pod = await _openMigratedPod(db);
+      final rows = await db.execute('''
+        SELECT "entryKey"::text, ref, client, system, "lastUsedAt"
+        FROM esi_session ORDER BY id
+      ''');
+      expect(rows.map((r) => r.first).toSet(), hasLength(2));
+      expect(rows.map((r) => r.skip(1).toList()), [
+        [null, null, null, null],
+        [ref, null, null, null],
+      ]);
+      var now = DateTime.utc(2099, 12, 31, 23);
+      final authority = SsoSessions(now: () => now);
+      await pod.withSession((s) async {
+        expect(
+          (await authority.viewerForRefresh(s, _m2Main))?.identity.characterId,
+          42,
+        );
+        now = now.add(const Duration(hours: 1));
+        expect(await authority.viewerForRefresh(s, _m2Main), isNull);
+        expect(
+          (await authority.viewerForRefresh(s, _m2Alt))?.identity.characterId,
+          43,
+        );
+      });
+    });
+  }, rollbackDatabase: RollbackDatabase.disabled);
+
   withServerpod('Upgrading session references', (sessions, _) {
     test('rows from before it keep a NULL ref and work by bearer', () async {
       final session = sessions.build();
