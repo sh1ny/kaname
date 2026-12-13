@@ -721,6 +721,45 @@ void main() {
       _focus(t, _text(_heading));
     });
   }
+  for (final lost in [false, true]) {
+    testWidgets('Confirm again before the returning list arrives: lost $lost', (
+      t,
+    ) async {
+      await start(t);
+      await submit(t);
+      await leave(t);
+      pending.complete(refused());
+      await t.pumpAndSettle();
+
+      final stale = Completer<http.Response>();
+      server.routes[_list] = (_) => stale.future;
+      await restore(t);
+      expect(_text(_denial), findsOneWidget);
+      expect(server.to(_list), hasLength(2));
+      pending = Completer<http.Response>();
+      await submit(t);
+      pending.complete(lost ? failed() : refused());
+      await t.pumpAndSettle();
+      if (lost) {
+        expect(_text(_unknown), findsOneWidget);
+        _focus(t, _check);
+      } else {
+        expect(_in(_noList), findsOneWidget);
+        await _press(t, _cancel);
+        expect(_text(_denial), findsOneWidget);
+      }
+      stale.complete(json(signIns(rows)));
+      await t.pumpAndSettle();
+      expect(_text(_old), findsNothing);
+      expect(_text(_failed), findsOneWidget);
+      alone();
+      await _press(t, lost ? _check : _text('Try again'));
+      expect(_text(_unknown), findsNothing);
+      expect(_text(_failed), findsNothing);
+      expect(server.to(_list), hasLength(3));
+      expect(server.to(_all), hasLength(2));
+    });
+  }
   testWidgets('A returning refusal hides but does not erase a lost reply', (
     t,
   ) async {

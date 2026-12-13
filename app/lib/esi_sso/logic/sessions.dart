@@ -140,7 +140,9 @@ final class SessionsNotifier extends Notifier<SessionsState> {
     _rowBarrier = Completer<bool>();
     if (current is SessionsReady) {
       state = current._update(reading: false);
-    } else if (current is SessionsUnavailable) {
+    } else if (current is SessionsUnavailable || current is SessionsLoading) {
+      // A returning refusal can offer confirmation before the first page
+      // arrives. Its discarded read can no longer end the loading state.
       state = const SessionsUnavailable();
     }
     await ref.read(bulkSignOutProvider.notifier)._send(actor);
