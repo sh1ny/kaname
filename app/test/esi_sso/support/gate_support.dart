@@ -116,6 +116,7 @@ final class FakeAttempts {
   /// Creates the routes on [server].
   FakeAttempts(this.server, this.opener) {
     server.routes['/auth/esi/begin'] = _begin;
+    server.routes['/auth/esi/character-allow'] = _begin;
     server.routes['/auth/esi/complete'] = _complete;
   }
 

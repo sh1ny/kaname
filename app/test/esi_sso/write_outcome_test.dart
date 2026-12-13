@@ -38,8 +38,13 @@ final class _Tab {
 
   int get viewerRequests => rig.server.to('/auth/esi/viewer').length;
 
-  Future<void> press(WebAttemptKind kind) =>
-      flow.pressWrite(kind, rig.opener.open());
+  Future<void> press(WebAttemptKind kind) => flow.pressWrite(
+    kind,
+    rig.opener.open(),
+    target: kind == WebAttemptKind.permission
+        ? (characterId: '456', revision: '2')
+        : null,
+  );
 
   /// Focus without settling, for a busy account whose spinner never rests.
   Future<void> focusBusy(WidgetTester tester) async {

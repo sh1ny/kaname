@@ -1,55 +1,34 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:kaname_app/esi_sso/data/account_types.dart';
-import 'package:kaname_app/esi_sso/data/connected_account.dart';
+import 'package:kaname_app/esi_sso/data/character_access.dart';
+
+import 'support/character_server.dart';
 
 const _target = AccountPilot(characterId: '456', name: 'Alt');
 
-Future<ConnectedSession> _login(
-  Future<http.Response> Function(http.Request) send,
-) async {
-  const pilot = {
-    'characterId': '123',
-    'characterName': 'Signer',
-    'memberId': 'fixture',
-    'admin': false,
-    'holder': 'serverHeld',
-  };
-  final client = MockClient((request) async {
-    switch (request.url.pathSegments.last) {
-      case 'begin':
-        return http.Response(
-          jsonEncode({
-            'attemptId': 'a' * 43,
-            'authorizationUrl': 'https://login.eveonline.com/authorize',
-          }),
-          200,
-        );
-      case 'complete':
-        return http.Response(jsonEncode({...pilot, 'session': 'b' * 43}), 200);
-      case 'viewer':
-        return http.Response(jsonEncode(pilot), 200);
-      default:
-        return send(request);
-    }
-  });
-  addTearDown(client.close);
-  final api = ConnectedAccount(
-    Uri.parse('https://fixture.test'),
-    client,
-    native: true,
-  );
-  final (_, attempt) = await api.start();
-  return (await api.complete(attempt!)).$2!;
-}
-
 void main() {
+  test(
+    'no foreign, contradictory or malformed authorization is presented',
+    () async {
+      for (final response in [
+        '{"characterId":"456"}',
+        '{"characterId":"123"}',
+        '[]',
+        'not-json',
+      ]) {
+        final session = await characterLogin(
+          (_) async => http.Response(response, 200),
+        );
+        final result = await session.details('456');
+        expect(result.info, isNull);
+        expect(result.failure, AccessResult.unavailable);
+      }
+    },
+  );
   test('An older server understands only signer operations', () async {
     final requests = <String>[];
-    final session = await _login((request) async {
+    final session = await characterLogin((request) async {
       requests.add(request.url.pathSegments.last);
       return http.Response('{"status":"signInFailed"}', 404);
     });
@@ -60,10 +39,22 @@ void main() {
       isA<DeviceTakeIncomplete>(),
     );
     expect(await move.take('a' * 43), isA<DeviceTakeIncomplete>());
-    expect(requests, ['character-move', 'character-move']);
+    const target = (characterId: '456', revision: '1');
+    expect((await session.details('456')).failure, AccessResult.unsupported);
+    expect((await session.readCharacter(target)).$1, AccountNotice.unavailable);
+    expect(await session.removePermission(target), AccessResult.unsupported);
+    expect((await session.allowCharacter(target)).$2, isNull);
+    expect(requests, [
+      'character-move',
+      'character-move',
+      'character-access',
+      'character-skills',
+      'character-remove',
+      'character-allow',
+    ]);
   });
   test('an unrelated success cannot release a parked character', () async {
-    final session = await _login(
+    final session = await characterLogin(
       (_) async => http.Response('{"status":"confirmed"}', 200),
     );
     final move = session.moveFor(_target, '1');

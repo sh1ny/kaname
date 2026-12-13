@@ -105,6 +105,8 @@ One sign-in lets you manage Skills access for each linked character in Settings.
 
 ### Changed
 
+- A temporary Skills failure keeps the last successful result and its time for the same character and permission. Changing accounts or losing that permission clears the result.
+
 - Approve Skills on a connected desktop with one trip to EVE. Remove the permission there without giving control back to the server.
 
 - Move Skills reading to the original computer or back to the server for a linked character. Returning control requires a fresh EVE approval before the server reads again.

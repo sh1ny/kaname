@@ -8,6 +8,7 @@ import 'package:kaname_esi/kaname_esi.dart' show EsiRefusalReason;
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
 import '../data/account_types.dart';
+import '../data/character_access.dart';
 import '../data/connected_account.dart';
 import '../data/desktop_platform.dart';
 import '../data/member_account_client.dart';
@@ -907,7 +908,11 @@ final class AccountNotifier extends Notifier<AccountState> {
 
   /// Starts a web attempt of [kind] for this tab, acting for the shown
   /// session when it is a permission or a link.
-  Future<WebBegin> beginWeb(WebAttemptKind kind, String returnTo) async {
+  Future<WebBegin> beginWeb(
+    WebAttemptKind kind,
+    String returnTo, {
+    PermissionTarget? target,
+  }) async {
     final api = _api;
     if (api == null || !api.secure) {
       return const WebBeginRefused(AccountNotice.unavailable);
@@ -915,6 +920,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     return api.beginWeb(
       kind: kind,
       returnTo: returnTo,
+      target: target,
       session: kind == WebAttemptKind.signIn ? null : state.connected,
     );
   }

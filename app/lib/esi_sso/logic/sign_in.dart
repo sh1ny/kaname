@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_target.dart';
 import '../data/account_types.dart';
+import '../data/character_access.dart';
 import '../data/connected_account.dart';
 import '../data/session_credential.dart';
 import '../data/web_session_platform.dart';
@@ -148,6 +149,7 @@ final class TrackedAttempt {
     this.shown = true,
     this.recordedRef,
     this.recordedEpoch = 0,
+    this.onPermission,
     this.settled,
   });
 
@@ -166,6 +168,7 @@ final class TrackedAttempt {
         shown: shown ?? this.shown,
         recordedRef: recordedRef,
         recordedEpoch: recordedEpoch,
+        onPermission: onPermission,
         settled: settled ?? this.settled,
       );
 
@@ -175,6 +178,9 @@ final class TrackedAttempt {
   /// The session reference the tab showed when it pressed, for a permission
   /// or a link.
   final String? recordedRef;
+
+  /// Reconciles the initiating target even after the sheet has closed.
+  final Future<void> Function(WebAttempt, WebOutcomeKind?, bool)? onPermission;
 
   /// The membership epoch when it pressed.
   final int recordedEpoch;
@@ -573,6 +579,8 @@ final class SignInNotifier extends Notifier<SignInState> {
         _set(tracked, words: SignInWords.ended);
       case WebOutcomeKind.granted ||
           WebOutcomeKind.notGranted ||
+          WebOutcomeKind.wrongCharacter ||
+          WebOutcomeKind.missingSkills ||
           WebOutcomeKind.linked ||
           WebOutcomeKind.notLinked ||
           WebOutcomeKind.onAnotherAccount ||
@@ -602,6 +610,11 @@ final class SignInNotifier extends Notifier<SignInState> {
     TrackedAttempt tracked,
     WebOutcomeKind? kind,
   ) async {
+    if (tracked.onPermission case final settle?) {
+      _drop(tracked);
+      await settle(tracked.attempt, kind, tracked.shown);
+      return;
+    }
     final link = tracked.attempt.kind == WebAttemptKind.link;
     final (WriteWords words, bool advance, bool reload) = switch (kind) {
       WebOutcomeKind.linked when link => (WriteWords.added, true, true),
@@ -800,7 +813,13 @@ final class SignInNotifier extends Notifier<SignInState> {
   }
 
   /// Presses a permission or add-character button.
-  Future<void> pressWrite(WebAttemptKind kind, OpenedWindow? window) async {
+  Future<void> pressWrite(
+    WebAttemptKind kind,
+    OpenedWindow? window, {
+    PermissionTarget? target,
+    Future<void> Function(WebAttempt, WebOutcomeKind?, bool)? onPermission,
+    void Function(AccountNotice)? onRefusal,
+  }) async {
     final shown = ref.read(accountProvider).connected;
     if (state.starting || state.attempt != null || shown == null) {
       window?.close();
@@ -809,14 +828,25 @@ final class SignInNotifier extends Notifier<SignInState> {
     final recordedRef = _referenceOf(shown);
     final recordedEpoch = ref.read(membershipEpochProvider);
     state = SignInState(phase: state.phase, starting: true);
-    final begin = await _account.beginWeb(kind, '/');
-    if (!ref.mounted) return;
+    final begin = await _account.beginWeb(kind, '/', target: target);
+    if (!ref.mounted) {
+      window?.close();
+      return;
+    }
+    if (target != null &&
+        (recordedRef != _shownRef || recordedEpoch != _epoch)) {
+      window?.close();
+      state = SignInState(phase: state.phase);
+      onRefusal?.call(AccountNotice.cancelled);
+      return;
+    }
     switch (begin) {
       case WebBeginStarted(:final attempt):
         window?.navigate(attempt.url);
         final tracked = TrackedAttempt(
           attempt,
           recordedRef: recordedRef,
+          onPermission: onPermission,
           recordedEpoch: recordedEpoch,
         );
         state = SignInState(phase: state.phase, attempt: tracked);
@@ -825,6 +855,11 @@ final class SignInNotifier extends Notifier<SignInState> {
       case WebBeginRefused(:final reason):
         window?.close();
         state = SignInState(phase: state.phase);
+        if (onRefusal != null) {
+          onRefusal(reason);
+          if (reason == AccountNotice.signedOut) unawaited(check());
+          return;
+        }
         // A refusal for a live session is shown and never touches it.
         _announce(
           _PendingReload(
