@@ -670,6 +670,88 @@ class _MemberAccountEndpoint {
       }
     });
   }
+
+  _ida.Future<_im2jjw68.MemberAccountMutation> chooseMain(
+    _ist.TestSessionBuilder sessionBuilder,
+    String characterId,
+    String revision,
+    String expectedMain,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'memberAccount',
+            method: 'chooseMain',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'memberAccount',
+          methodName: 'chooseMain',
+          parameters: _ist.testObjectToJson({
+            'characterId': characterId,
+            'revision': revision,
+            'expectedMain': expectedMain,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_im2jjw68.MemberAccountMutation>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_im2jjw68.MemberAccountMutation> removeCharacter(
+    _ist.TestSessionBuilder sessionBuilder,
+    String characterId,
+    String revision,
+    String assignmentGeneration,
+    String phase,
+    bool removePermissions,
+    String expectedMain,
+    String rank,
+    String remainingRank,
+    String? remainingName,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'memberAccount',
+            method: 'removeCharacter',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'memberAccount',
+          methodName: 'removeCharacter',
+          parameters: _ist.testObjectToJson({
+            'characterId': characterId,
+            'revision': revision,
+            'assignmentGeneration': assignmentGeneration,
+            'phase': phase,
+            'removePermissions': removePermissions,
+            'expectedMain': expectedMain,
+            'rank': rank,
+            'remainingRank': remainingRank,
+            'remainingName': remainingName,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_im2jjw68.MemberAccountMutation>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
 }
 
 class _MemberRosterEndpoint {

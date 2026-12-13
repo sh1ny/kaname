@@ -88,11 +88,11 @@ Use `member`, `guest`, or `none` and positive decimal IDs. An empty or unset
 setting assigns no state. An invalid value, duplicate selector, or value over
 16 KiB prevents startup and names the setting.
 
-Connected ESI Settings shows the account's strongest state across its linked,
-unblocked characters. It also shows each character's stored corporation and
-alliance IDs and observation time. A failed ESI lookup keeps the last valid
-observation. Refresh the roster to read the latest saved result. These rules
-do not control sign-in or ESI authorization.
+**Account and characters** shows the strongest state among the account's
+linked, unblocked characters. It names the characters that give the pilot
+that status and lists active group memberships. A failed ESI lookup keeps
+the last valid affiliation. These rules do not control sign-in or ESI
+authorization.
 
 ### Permissions from member state
 
@@ -171,7 +171,7 @@ setup, and assignments never follow a character through transfer.
 ESI permissions come from `KANAME_ESI_SCOPE_POLICY`; a missing or invalid
 policy permits identity sign-in but does not grant a skills scope.
 
-In **Settings → EVE account**, open **Details** beside a linked character.
+In **Account and characters**, open the linked character's details.
 Use **Allow** to request Skills for that character, or **Allow again** to
 renew it. **Remove** stops new reads even if the server requires Skills.
 It clears the permission in Kaname, not at EVE Online. To change where a
@@ -192,6 +192,29 @@ character signed in. Kaname records the call under the character and account
 that made it, not whoever owns the character when EVE replies. Call history
 keeps metadata for seven days, not the Skills response. Removing permission
 stops new reads. It does not erase those records.
+
+### Upgrading account actions
+
+Upgrade the database and all servers that can change an account before
+serving the new app. Do not mix server versions. Older apps still work,
+but they lack Undo and may display account IDs. A new app on an older
+server can add a character without Undo.
+
+Only the session that added a character can undo it. Undo keeps the
+character's permissions. It cannot restore a retired account. The app
+offers Undo for eight active seconds. The server refuses it after five
+minutes, a main change or a change to that link.
+
+Before rolling back, stop all account writers and invalidate pending
+Undo requests in Postgres:
+
+```sql
+UPDATE esi_identity SET "linkDigest" = NULL, "linkExpiresAt" = NULL
+WHERE "linkDigest" IS NOT NULL;
+```
+
+Keep the extra columns and the current account data. Start the previous
+server version before reopening the site. Do not restore an older roster.
 
 ### Hostname and session cookie
 

@@ -327,6 +327,98 @@ class Endpoints extends _is.EndpointDispatch {
                     params['removePermissions'],
                   ),
         ),
+        'chooseMain': _is.MethodConnector(
+          name: 'chooseMain',
+          params: {
+            'characterId': _is.ParameterDescription(
+              name: 'characterId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'revision': _is.ParameterDescription(
+              name: 'revision',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'expectedMain': _is.ParameterDescription(
+              name: 'expectedMain',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['memberAccount'] as _io3a41qd.MemberAccountEndpoint)
+                  .chooseMain(
+                    session,
+                    params['characterId'],
+                    params['revision'],
+                    params['expectedMain'],
+                  ),
+        ),
+        'removeCharacter': _is.MethodConnector(
+          name: 'removeCharacter',
+          params: {
+            'characterId': _is.ParameterDescription(
+              name: 'characterId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'revision': _is.ParameterDescription(
+              name: 'revision',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'assignmentGeneration': _is.ParameterDescription(
+              name: 'assignmentGeneration',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'phase': _is.ParameterDescription(
+              name: 'phase',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'removePermissions': _is.ParameterDescription(
+              name: 'removePermissions',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+            'expectedMain': _is.ParameterDescription(
+              name: 'expectedMain',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'rank': _is.ParameterDescription(
+              name: 'rank',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'remainingRank': _is.ParameterDescription(
+              name: 'remainingRank',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'remainingName': _is.ParameterDescription(
+              name: 'remainingName',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['memberAccount'] as _io3a41qd.MemberAccountEndpoint)
+                  .removeCharacter(
+                    session,
+                    params['characterId'],
+                    params['revision'],
+                    params['assignmentGeneration'],
+                    params['phase'],
+                    params['removePermissions'],
+                    params['expectedMain'],
+                    params['rank'],
+                    params['remainingRank'],
+                    params['remainingName'],
+                  ),
+        ),
       },
     );
     connectors['memberRoster'] = _is.EndpointConnector(

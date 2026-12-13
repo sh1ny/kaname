@@ -211,6 +211,48 @@ class EndpointMemberAccount extends _isc.EndpointRef {
       'removePermissions': removePermissions,
     },
   );
+
+  /// Use the target and current main seen by this version of the account page.
+  _ida.Future<_i20i8hj3.MemberAccountMutation> chooseMain(
+    String characterId,
+    String revision,
+    String expectedMain,
+  ) => caller.callServerEndpoint<_i20i8hj3.MemberAccountMutation>(
+    'memberAccount',
+    'chooseMain',
+    {
+      'characterId': characterId,
+      'revision': revision,
+      'expectedMain': expectedMain,
+    },
+  );
+
+  /// Check the exact consequence shown when the removal dialog opened.
+  _ida.Future<_i20i8hj3.MemberAccountMutation> removeCharacter(
+    String characterId,
+    String revision,
+    String assignmentGeneration,
+    String phase,
+    bool removePermissions,
+    String expectedMain,
+    String rank,
+    String remainingRank,
+    String? remainingName,
+  ) => caller.callServerEndpoint<_i20i8hj3.MemberAccountMutation>(
+    'memberAccount',
+    'removeCharacter',
+    {
+      'characterId': characterId,
+      'revision': revision,
+      'assignmentGeneration': assignmentGeneration,
+      'phase': phase,
+      'removePermissions': removePermissions,
+      'expectedMain': expectedMain,
+      'rank': rank,
+      'remainingRank': remainingRank,
+      'remainingName': remainingName,
+    },
+  );
 }
 
 /// Bounded roster RPC. A separate endpoint lets HTTP ingress match both the

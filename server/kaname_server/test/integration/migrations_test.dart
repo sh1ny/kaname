@@ -725,6 +725,44 @@ FOR EACH STATEMENT EXECUTE FUNCTION fail_report_upgrade();
     });
   }, rollbackDatabase: RollbackDatabase.disabled);
 
+  withServerpod('Account Undo', (sessions, _) {
+    test('an existing link gets no Undo on upgrade', () async {
+      final session = sessions.build();
+      addTearDown(session.close);
+      final db = await _connectScratch(session);
+      final versions = _registeredMigrations();
+      final step = versions.firstWhere((v) => v.endsWith('-account-undo'));
+      await db.execute(
+        await _migrationSql(
+          versions[versions.indexOf(step) - 1],
+          'definition.sql',
+        ),
+        queryMode: pg.QueryMode.simple,
+      );
+      await db.execute('''
+        INSERT INTO member_account (id) VALUES (10);
+        INSERT INTO esi_identity
+          (id, "characterId", owner, "characterName", blocked, "accountId")
+          VALUES (11, 42, 'first', 'Main', false, 10),
+                 (12, 43, 'second', 'Alt', false, 10);
+        UPDATE member_account SET "mainIdentityId" = 11 WHERE id = 10;
+      ''', queryMode: pg.QueryMode.simple);
+      await db.execute(
+        await _migrationSql(step, 'migration.sql'),
+        queryMode: pg.QueryMode.simple,
+      );
+      final rows = await db.execute('''
+        SELECT i.id, m."mainIdentityId", m."mainGeneration", i."linkDigest", i."linkExpiresAt"
+          FROM esi_identity i JOIN member_account m ON m.id=i."accountId"
+         ORDER BY i.id
+      ''');
+      expect(rows, [
+        [11, 11, 0, null, null],
+        [12, 11, 0, null, null],
+      ]);
+    });
+  }, rollbackDatabase: RollbackDatabase.disabled);
+
   withServerpod('Character authority', (sessions, _) {
     test('Existing assignments on upgrade', () async {
       final session = sessions.build();

@@ -103,6 +103,7 @@ abstract final class ClosingPage {
   static String render({
     required String notice,
     SsoOutcomeKind? outcome,
+    bool alreadyLinked = false,
     String? name,
     String? returnTo,
     String? sessionRef,
@@ -136,6 +137,8 @@ abstract final class ClosingPage {
         "EVE didn't give Kaname the Skills permission. Nothing was saved.",
       SsoOutcomeKind.notGranted =>
         "The permission wasn't granted${_for(name)}. Sign in and try again.",
+      SsoOutcomeKind.linked when alreadyLinked =>
+        '${_escape.convert(name ?? '')} is already on this account. Nothing changed.',
       SsoOutcomeKind.linked =>
         'The character was added: ${_escape.convert(name ?? '')}.',
       SsoOutcomeKind.notLinked =>

@@ -14,6 +14,8 @@ esiCallLog:
 memberAccount:
   - makeMain:
   - unlinkCharacter:
+  - chooseMain:
+  - removeCharacter:
 memberRoster:
   - page:
   - ordered:

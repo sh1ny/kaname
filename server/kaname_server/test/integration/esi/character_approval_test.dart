@@ -6,6 +6,7 @@ import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:test/test.dart';
 
 import '../support/character_fixture.dart';
+import '../support/ordered_account.dart';
 import '../support/test_access.dart';
 
 void main() {
@@ -13,6 +14,31 @@ void main() {
   setUp(() async {
     f = CharacterFixture();
     await f.start(policy: ScopePolicy.personalSkills);
+  });
+
+  test('EVE rejects a previously successful grant', () async {
+    await f.seed();
+    expect((await f.readSkills()).statusCode, 200);
+    await f.sql("UPDATE esi_token_vault SET status='dead'");
+    final page = await f.ordered();
+    expect(page['renewals'], 1);
+    expect(page.cards.last.field('reading')['needsRenewal'], true);
+    expect(page.cards.last.field('reading')['canRead'], false);
+  });
+
+  test('The main is not the affected character', () async {
+    await f.seed();
+    await f.sql("UPDATE esi_token_vault SET status='dead'");
+    final a = await f.begin();
+    f.approvedCharacter = 409;
+    await f.callback(a);
+    expect(await f.outcome(a), 'wrongCharacter');
+    expect((await f.ordered(bearer: f.alt))['renewals'], 1);
+    f.approvedCharacter = 410;
+    final renewal = await f.begin();
+    await f.callback(renewal);
+    expect(await f.outcome(renewal), 'granted');
+    expect((await f.ordered(bearer: f.alt))['renewals'], 0);
   });
 
   test('a cancelled or stale Allow cannot leave consent or broaden a later request', () async {
