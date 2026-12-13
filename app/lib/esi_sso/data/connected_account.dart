@@ -242,6 +242,10 @@ final class ConnectedSession implements HolderRemote {
   @override
   String get origin => _api.origin;
 
+  /// Binds every step to the selected roster entry and this exact credential.
+  HolderRemote moveFor(AccountPilot target, String revision) =>
+      _CharacterMove(this, target, revision);
+
   /// The credential for a client at [base], or null for another origin.
   SessionCredential? credentialFor(Uri base) =>
       base.origin == origin ? credential : null;
@@ -399,6 +403,13 @@ final class ConnectedSession implements HolderRemote {
     final reply = await _api._request('take-intent', {
       'action': 'prepare',
     }, credential: credential);
+    return _preparation(reply, legacy: true);
+  }
+
+  static DeviceTakePreparation _preparation(
+    _Reply reply, {
+    required bool legacy,
+  }) {
     if ((reply.code, reply.body) case (
       200,
       {'sourceEpoch': final String epoch} && Map(length: 1),
@@ -412,7 +423,7 @@ final class ConnectedSession implements HolderRemote {
       404,
       {'status': 'signInFailed'} && Map(length: 1),
     )) {
-      return const DeviceTakeLegacy();
+      if (legacy) return const DeviceTakeLegacy();
     }
     return DeviceTakeUnprepared(
       reply.code == 200 ? AccountNotice.unavailable : _notice(reply),
@@ -431,6 +442,10 @@ final class ConnectedSession implements HolderRemote {
       'sourceEpoch': expected,
       'proof': proof,
     }, credential: credential);
+    return _intent(reply, expected);
+  }
+
+  static DeviceTakeResult _intent(_Reply reply, String expected) {
     return switch ((reply.code, reply.body)) {
       (
         200,
@@ -505,6 +520,92 @@ final class ConnectedSession implements HolderRemote {
           'ownerFingerprint': ownerFingerprint,
         }, credential: credential),
       );
+}
+
+/// No fallback to a signer-only route, even for an old journal or server.
+final class _CharacterMove implements HolderRemote {
+  const _CharacterMove(this._session, this.pilot, this._revision);
+  final ConnectedSession _session;
+  final String _revision;
+  @override
+  final AccountPilot pilot;
+  @override
+  String get origin => _session.origin;
+
+  Future<_Reply> _send(
+    String action, {
+    String? proof,
+    String? epoch,
+    String? generation,
+    String? owner,
+  }) async {
+    if (_session.credential is! BearerCredential) {
+      return (code: 403, body: null);
+    }
+    return _session._api._request('character-move', {
+      'action': action,
+      'characterId': pilot.characterId,
+      if (action == 'start' || action == 'prepare' || action == 'confirm')
+        'revision': _revision,
+      'proof': ?proof,
+      'sourceEpoch': ?epoch,
+      'generation': ?generation,
+      'ownerFingerprint': ?owner,
+    }, credential: _session.credential);
+  }
+
+  @override
+  Future<DeviceTakeResult> take(String proof) async =>
+      const DeviceTakeIncomplete(AccountNotice.unavailable);
+  @override
+  Future<DeviceTakePreparation> prepareTake() async =>
+      ConnectedSession._preparation(await _send('prepare'), legacy: false);
+  @override
+  Future<DeviceTakeResult> takeIntent(
+    String proof,
+    int sourceEpoch, {
+    required bool reconcile,
+  }) async => ConnectedSession._intent(
+    await _send(
+      reconcile ? 'reconcile' : 'start',
+      proof: proof,
+      epoch: '$sourceEpoch',
+    ),
+    '$sourceEpoch',
+  );
+  @override
+  Future<AccountNotice> confirmTake(
+    String proof,
+    String generation,
+    String ownerFingerprint,
+  ) async => _ack(
+    await _send(
+      'confirm',
+      proof: proof,
+      generation: generation,
+      owner: ownerFingerprint,
+    ),
+    'confirmed',
+  );
+  @override
+  Future<AccountNotice> release(String proof, String generation) async => _ack(
+    await _send('release', proof: proof, generation: generation),
+    'released',
+  );
+  @override
+  Future<AccountNotice> join(String proof, String ownerFingerprint) async =>
+      _ack(
+        await _send('join', proof: proof, owner: ownerFingerprint),
+        'released',
+      );
+  static AccountNotice _ack(_Reply reply, String expected) =>
+      switch ((reply.code, reply.body)) {
+        (200, {'status': final String actual} && Map(length: 1))
+            when expected == actual =>
+          AccountNotice.none,
+        (200, _) => AccountNotice.unavailable,
+        _ => _notice(reply),
+      };
 }
 
 typedef _Reply = ({int code, Object? body});

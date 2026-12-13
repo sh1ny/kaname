@@ -214,7 +214,7 @@ abstract interface class HolderRemote {
   /// Canonical origin of the authenticated server.
   String get origin;
 
-  /// Current trusted connected viewer, never a typed-in target character.
+  /// Target from a linked roster entry, or the actor for legacy recovery.
   AccountPilot get pilot;
 
   /// Requests or resumes parking on the server.
@@ -292,4 +292,73 @@ abstract interface class DesktopAccount {
 
   /// Drains work and closes scheduler, OAuth client and credential store.
   Future<void> close();
+}
+
+/// Facts known only to the computer that saved a handover proof.
+enum LocalPhase {
+  /// No current journal for this character.
+  absent,
+
+  /// An independent local character, with no server assignment.
+  standalone,
+
+  /// The proof was issued by a different server.
+  otherOrigin,
+
+  /// A saved proof exists but Take has no confirmed result yet.
+  taking,
+
+  /// This computer controls the character but needs fresh approval.
+  reserved,
+
+  /// This computer has an active matching grant.
+  active,
+
+  /// A local owner mismatch forbids activation but not removal or Return.
+  blocked,
+
+  /// Return was requested but parking is not proven.
+  stopping,
+
+  /// Local parking is proven but release has no confirmed result.
+  stopped,
+
+  /// The credential store or its proof could not be verified.
+  inaccessible,
+}
+
+/// The decision observed by a local confirmation, without a proof or owner.
+typedef LocalReading = ({
+  LocalPhase phase,
+  int? assignment,
+  int revision,
+  int? generation,
+  bool canRemove,
+  bool needsApproval,
+});
+
+/// Refusal detail stays in the initiating app until checked against membership.
+typedef LocalApproval = ({
+  AccountNotice notice,
+  String? wrongCharacter,
+  bool missingSkills,
+});
+
+/// Desktop-only operations on linked characters, independent of solo selection.
+abstract interface class CharacterDesktop implements DesktopAccount {
+  /// Checks the original computer's evidence before offering actions.
+  Future<LocalReading> localReading(String origin, String character);
+
+  /// Makes a single scoped request and rechecks the reservation before saving.
+  Future<LocalApproval> allowLocal(SavedTakeSource source);
+
+  /// Removes the observed local grant without returning control.
+  Future<AccountNotice> removeLocal(
+    String origin,
+    String character,
+    LocalReading expected,
+  );
+
+  /// Reads only this character's current local authorization.
+  Future<SkillsRead> localSkills(String origin, String character);
 }

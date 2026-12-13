@@ -19,6 +19,15 @@ final class NativeSignedGrant extends NativePkceResult {
   final CcpGrant grant;
 }
 
+/// A verified character returned without the exact requested scopes. The
+/// credential is discarded before exposing the mismatch to the caller.
+final class NativeScopeMismatch extends NativePkceResult {
+  const NativeScopeMismatch._(this.character);
+
+  /// Used to give a wrong-character result precedence over missing Skills.
+  final int character;
+}
+
 /// Fixed desktop OAuth failure codes.
 enum NativePkceFailure implements NativePkceResult {
   /// The user or CCP cancelled the attempt.
@@ -147,6 +156,16 @@ final class NativePkce {
                         !done.isCompleted) {
                       await _page(request, true);
                       _finish(done, NativeSignedGrant._(identity, exchange));
+                      return;
+                    }
+                    if (identity is CcpVerifiedIdentity &&
+                        !done.isCompleted &&
+                        scopes.isNotEmpty) {
+                      await _page(request, false);
+                      _finish(
+                        done,
+                        NativeScopeMismatch._(identity.characterId),
+                      );
                       return;
                     }
                   }

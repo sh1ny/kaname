@@ -105,6 +105,8 @@ One sign-in lets you manage Skills access for each linked character in Settings.
 
 ### Changed
 
+- Approve Skills on a connected desktop with one trip to EVE. Remove the permission there without giving control back to the server.
+
 - Move Skills reading to the original computer or back to the server for a linked character. Returning control requires a fresh EVE approval before the server reads again.
 
 - Read a linked character's skills without switching sign-ins. Call history shows the character whose permission you used.

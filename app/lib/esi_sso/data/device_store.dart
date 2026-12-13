@@ -253,6 +253,12 @@ INSERT INTO setting VALUES (?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.
     [name, value],
   );
 
+  /// All journals share the registration, including nonselected characters.
+  bool canConfigure(String registration) => _db.select(
+    "SELECT 1 FROM character WHERE registration<>? AND phase NOT IN ('identified','returned') LIMIT 1",
+    [registration],
+  ).isEmpty;
+
   /// Reads durable state before any local dispatch or transition.
   DeviceCharacter? character(int id) {
     final row = _db.select('SELECT * FROM character WHERE character=?', [

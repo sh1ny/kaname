@@ -409,6 +409,14 @@ Once the handover finishes, the server has no Skills permission or consent
 left for that character. Returning control does not restore access. Approve
 Skills again on EVE before the server can read.
 
+Removing Skills on the original computer stops local reads but keeps the
+assignment. The computer can give control back when the character is
+eligible. If the computer stopped but the server didn't confirm the return,
+retry on that computer. It keeps its proof and cannot switch EVE application
+registrations while the return is unresolved. A newer handover can prevent
+the original computer from confirming that return. Keep the original
+keyring and database. There is no remote reset.
+
 Before restoring a server backup, stop dispatch on linked devices and resolve
 their holder assignments. A restored database cannot prove that another
 holder stopped. Restore the matching vault key separately. Leave ESI off

@@ -36,11 +36,17 @@ void main() {
   late List<http.Request> posts;
   late String owner;
   late DateTime grantTime;
+  var approved = 123;
+  var omitSkills = false;
+  Future<void> Function()? beforeRefresh;
   late http.Client upstream;
 
   setUpAll(() => key = JsonWebKey.generate('RS256', keyBitLength: 2048));
   setUp(() {
     authorizedScopes = {};
+    approved = 123;
+    omitSkills = false;
+    beforeRefresh = null;
     posts = [];
     owner = 'VEVTVCBPTkxZ';
     grantTime = _now;
@@ -77,15 +83,20 @@ void main() {
           );
         case '/token':
           posts.add(request);
+          if (request.bodyFields['grant_type'] == 'refresh_token') {
+            await beforeRefresh?.call();
+          }
           final builder = JsonWebSignatureBuilder()
             ..stringContent = jsonEncode({
               'iss': 'login.eveonline.com',
               'aud': [_clientId, 'EVE Online'],
-              'sub': 'CHARACTER:EVE:123',
+              'sub': 'CHARACTER:EVE:$approved',
               'owner': owner,
               'name': 'Native Pilot',
               'exp': grantTime.millisecondsSinceEpoch ~/ 1000 + 900,
-              'scp': authorizedScopes.length == 1
+              'scp': omitSkills
+                  ? <String>[]
+                  : authorizedScopes.length == 1
                   ? authorizedScopes.single
                   : authorizedScopes.toList(),
             })
@@ -128,7 +139,10 @@ void main() {
       address,
       headers: {'host': 'localhost:${callback.port}'},
     );
-    expect(response.statusCode, cancel ? 400 : 200);
+    expect(
+      response.statusCode,
+      cancel || omitSkills || grantTime.isBefore(_now) ? 400 : 200,
+    );
     expect(response.headers['cache-control'], 'no-store');
     return true;
   }
@@ -986,6 +1000,362 @@ END
     },
   );
 
+  group('linked original computer', () {
+    const target = AccountPilot(characterId: '456', name: 'Alt');
+    late _TakeDevice device;
+    late _TakeServer server;
+    late ConnectedSession actor;
+    late HolderRemote remote;
+    late String fingerprint;
+    late DateTime clock;
+    var current = true;
+    var losesStart = false;
+    var denies = false;
+    var losesReturn = false;
+    final requests = <Map<String, Object?>>[];
+    NativeAccount native(DeviceStore store) =>
+        nativeForConfirmation(store, now: () => clock);
+    Future<LocalReading> local() =>
+        device.account.localReading(remote.origin, '456');
+    Future<LocalApproval> grant() =>
+        device.account.allowLocal((remote: remote, isCurrent: () => current));
+    Future<AccountNotice> remove() async =>
+        device.account.removeLocal(remote.origin, '456', await local());
+    Future<void> start() async {
+      expect(await device.account.take(remote), AccountNotice.none);
+      expect((await local()).phase, LocalPhase.reserved);
+      expect(device.store.character(456)!.owner, isEmpty);
+      remote = actor.moveFor(target, '9');
+    }
+
+    Future<void> fresh() async {
+      await start();
+      expect((await grant()).notice, AccountNotice.none);
+      expect((await local()).phase, LocalPhase.active);
+    }
+
+    setUp(() async {
+      clock = _now;
+      current = true;
+      losesStart = denies = losesReturn = false;
+      approved = 456;
+      device = await _TakeDevice.open(createAccount: native);
+      server = _TakeServer();
+      actor = await server.signIn();
+      fingerprint = sha256.convert(utf8.encode('456:$owner')).toString();
+      remote = actor.moveFor(target, '7');
+      requests.clear();
+      server.move = (body) async {
+        requests.add(body);
+        switch (body['action']) {
+          case 'prepare':
+            return http.Response('{"sourceEpoch":"11"}', 200);
+          case 'start':
+          case 'reconcile':
+            if (losesStart) throw http.RequestAbortedException();
+            return http.Response(
+              jsonEncode({
+                'sourceEpoch': '11',
+                'generation': '5',
+                'ownerFingerprint': fingerprint,
+              }),
+              200,
+            );
+          case 'confirm':
+            return denies ? _refusedTake() : _confirmedTake();
+          case 'release':
+            if (losesReturn) throw http.RequestAbortedException();
+            return denies
+                ? _refusedTake()
+                : http.Response('{"status":"released"}', 200);
+          default:
+            fail('unexpected move');
+        }
+      };
+    });
+    test('Take an alt to this computer', () async {
+      await fresh();
+      expect(actor.pilot.characterId, '123');
+      expect(posts, hasLength(1));
+      expect(authorizedScopes, {_skills});
+      expect(requests.map((b) => b['action']), ['prepare', 'start', 'confirm']);
+      expect(requests.map((b) => b['characterId']), everyElement('456'));
+      expect(requests.map((b) => b['revision']), ['7', '7', '9']);
+      expect(requests.last, {
+        'characterId': '456',
+        'action': 'confirm',
+        'revision': '9',
+        'ownerFingerprint': fingerprint,
+        'proof': requests[1]['proof'],
+        'generation': '5',
+      });
+      expect(device.store.character(123), isNull);
+      await device.reopen();
+      expect(device.store.character(456)!.owner, owner);
+      expect((await local()).phase, LocalPhase.active);
+    });
+    test('Fresh native activation confirms the saved Take', () async {
+      await start();
+      await device.reopen(createAccount: native);
+      device.store.save(_character(123));
+      device.store.setSetting(DeviceStore.selectedCharacterSetting, '123');
+      expect((await grant()).notice, AccountNotice.none);
+      expect((await device.store.read(456))?.status, VaultStatus.active);
+      expect(await device.store.read(123), isNull);
+      expect(requests.last['proof'], requests[1]['proof']);
+    });
+    for (final fault in ['character', 'owner', 'scopes', 'expired']) {
+      test('The wrong approval returns to the computer: $fault', () async {
+        await start();
+        switch (fault) {
+          case 'character':
+            approved = 123;
+          case 'owner':
+            owner = 'TkVXIE9XTkVS';
+          case 'scopes':
+            omitSkills = true;
+          case 'expired':
+            grantTime = clock.subtract(const Duration(hours: 1));
+        }
+        final result = await grant();
+        if (fault == 'character') expect(result.wrongCharacter, '123');
+        if (fault == 'scopes') expect(result.missingSkills, true);
+        expect(result.notice, isNot(AccountNotice.none));
+        expect(requests, hasLength(2));
+        expect(await device.store.read(456), isNull);
+        expect(device.store.character(456)!.optInRevision, 0);
+        expect(
+          await device.store.proof(device.store.character(456)!),
+          requests.last['proof'],
+        );
+      });
+    }
+    test('Reservation confirmation loses authority', () async {
+      await start();
+      denies = true;
+      expect((await grant()).notice, AccountNotice.blocked);
+      expect(await device.store.read(456), isNull);
+      server.move = (b) async {
+        current = false;
+        return _confirmedTake();
+      };
+      expect((await grant()).notice, AccountNotice.cancelled);
+      expect((await local()).phase, LocalPhase.reserved);
+    });
+    test('Move back under a different signer', () async {
+      await fresh();
+      await device.reopen();
+      final returning = (await server.signIn()).moveFor(target, '10');
+      expect(await device.account.returnTo(returning), AccountNotice.none);
+      expect(requests.last, {
+        'action': 'release',
+        'proof': requests[1]['proof'],
+        'generation': '5',
+        'characterId': '456',
+      });
+      expect((await device.store.read(456))!.sealedCredential, isNull);
+      expect((await local()).phase, LocalPhase.absent);
+      expect(posts, hasLength(1));
+    });
+    test('Wrong computer or server', () async {
+      await fresh();
+      expect(
+        (await device.account.localReading('https://other.test', '456')).phase,
+        LocalPhase.otherOrigin,
+      );
+      final wrong = actor.moveFor(actor.pilot, '9');
+      expect(await device.account.returnTo(wrong), AccountNotice.blocked);
+      device.secrets.values.removeWhere(
+        (name, _) => name.contains('esi-proof/456/'),
+      );
+      expect(await device.account.returnTo(remote), AccountNotice.blocked);
+      expect(requests, hasLength(3));
+      expect((await local()).phase, LocalPhase.inaccessible);
+    });
+    test('Lost move response and restart', () async {
+      losesStart = true;
+      expect(await device.account.take(remote), AccountNotice.unavailable);
+      expect((await local()).phase, LocalPhase.taking);
+      device.store.save(_character(123));
+      device.store.setSetting(DeviceStore.selectedCharacterSetting, '123');
+      await device.reopen();
+      losesStart = false;
+      expect(
+        await device.account.take(actor.moveFor(target, '8')),
+        AccountNotice.none,
+      );
+      expect(requests.last, {
+        'action': 'reconcile',
+        'characterId': '456',
+        'sourceEpoch': '11',
+        'proof': requests[1]['proof'],
+      });
+      expect(device.store.character(123), _character(123));
+    });
+    test(
+      'Registration change while another character is controlled here',
+      () async {
+        await start();
+        device.store.save(_character(123));
+        device.store.setSetting(DeviceStore.selectedCharacterSetting, '123');
+        expect(device.account.configure('other'), AccountNotice.blocked);
+        expect(device.account.clientId, _clientId);
+        expect(await device.account.returnTo(remote), AccountNotice.none);
+        expect(device.account.configure('other'), AccountNotice.none);
+      },
+    );
+    test('Local removal', () async {
+      await fresh();
+      final before = await local();
+      expect(await remove(), AccountNotice.none);
+      expect((await local()).phase, LocalPhase.reserved);
+      expect(
+        (await device.account.localSkills(remote.origin, '456')).$1,
+        AccountNotice.blocked,
+      );
+      expect((await grant()).notice, AccountNotice.none);
+      expect(
+        await device.account.removeLocal(remote.origin, '456', before),
+        AccountNotice.blocked,
+      );
+      expect((await local()).phase, LocalPhase.active);
+    });
+    test('A desktop removes a local permission', () async {
+      await fresh();
+      final confirmation = Completer<void>();
+      final release = Completer<void>();
+      server.move = (b) async {
+        confirmation.complete();
+        await release.future;
+        return _confirmedTake();
+      };
+      final later = grant();
+      try {
+        await Future.any([
+          confirmation.future,
+          later.then((_) => fail('missed confirm')),
+        ]);
+        expect(await remove(), AccountNotice.none);
+      } finally {
+        release.complete();
+      }
+      expect((await later).notice, isNot(AccountNotice.none));
+      await device.reopen();
+      final row = device.store.character(456)!;
+      final record = (await device.store.read(456))!;
+      expect(record.sealedCredential, isNull);
+      expect(record.leaseUntil, isNull);
+      expect(record.status, VaultStatus.parked);
+      expect(row.optInRevision.isEven, true);
+      expect(row.grantRevision, isNull);
+      expect(row.assignment, 5);
+      expect(await device.store.proof(row), requests[1]['proof']);
+    });
+    test('a late native refresh cannot recreate a removed grant', () async {
+      await fresh();
+      clock = grantTime = _now.add(const Duration(minutes: 16));
+      final sent = Completer<void>();
+      final resume = Completer<void>();
+      beforeRefresh = () async {
+        sent.complete();
+        await resume.future;
+      };
+      final read = device.account.localSkills(remote.origin, '456');
+      try {
+        await Future.any([
+          sent.future,
+          read.then((_) => fail('refresh did not start')),
+        ]);
+        expect(await remove(), AccountNotice.none);
+      } finally {
+        resume.complete();
+      }
+      expect((await read).$2, isNull);
+      expect((await device.store.read(456))!.status, VaultStatus.parked);
+      expect((await local()).canRemove, false);
+    });
+    test('Blocked target controlled by a computer', () async {
+      await fresh();
+      denies = true;
+      expect(await remove(), AccountNotice.none);
+      expect(requests.map((b) => b['action']), isNot(contains('release')));
+      expect((await local()).canRemove, false);
+      expect(device.store.character(456)!.assignment, 5);
+    });
+    test('Local grant blocked but connected target eligible', () async {
+      await fresh();
+      owner = 'TkVXIE9XTkVS';
+      expect((await grant()).notice, AccountNotice.blocked);
+      expect((await local()).phase, LocalPhase.blocked);
+      expect(await device.account.returnTo(remote), AccountNotice.none);
+      expect((await device.store.read(456))!.status, VaultStatus.parked);
+    });
+    test('Eligibility returns after local removal', () async {
+      await fresh();
+      expect(await remove(), AccountNotice.none);
+      await device.reopen();
+      expect(await device.account.returnTo(remote), AccountNotice.none);
+      expect(requests.last['proof'], requests[1]['proof']);
+      expect(posts, hasLength(1));
+    });
+    test(
+      'Remove a saved permission that is blocked only on the computer',
+      () async {
+        await fresh();
+        owner = 'TkVXIE9XTkVS';
+        expect((await grant()).notice, AccountNotice.blocked);
+        expect((await local()).canRemove, true);
+        expect(await remove(), AccountNotice.none);
+        await device.reopen();
+        expect((await local()).phase, LocalPhase.blocked);
+        expect((await local()).canRemove, false);
+        expect((await grant()).notice, AccountNotice.blocked);
+        expect(await device.account.returnTo(remote), AccountNotice.none);
+      },
+    );
+    test('The local park fails or cannot be verified', () async {
+      await fresh();
+      device.alterJournal(
+        (db) => db.execute(
+          "CREATE TRIGGER refuse_park BEFORE UPDATE ON vault BEGIN SELECT RAISE(ABORT,'park failed'); END",
+        ),
+      );
+      expect(await device.account.returnTo(remote), AccountNotice.pending);
+      await device.reopen();
+      expect((await local()).phase, LocalPhase.stopping);
+      expect(requests, hasLength(3));
+      device.alterJournal((db) => db.execute('DROP TRIGGER refuse_park'));
+      expect(await device.account.returnTo(remote), AccountNotice.none);
+      expect(requests.last['action'], 'release');
+    });
+    test('The computer proves parking but loses the server reply', () async {
+      await fresh();
+      losesReturn = true;
+      expect(await device.account.returnTo(remote), AccountNotice.unavailable);
+      await device.reopen();
+      expect((await local()).phase, LocalPhase.stopped);
+      losesReturn = false;
+      denies = true;
+      expect(await device.account.returnTo(remote), AccountNotice.blocked);
+      expect(requests.last, requests[3]);
+      expect((await local()).phase, LocalPhase.stopped);
+      expect(device.account.configure('other'), AccountNotice.blocked);
+    });
+    test('activation and local decision are one durable write', () async {
+      await start();
+      device.alterJournal(
+        (db) => db.execute(
+          "CREATE TRIGGER refuse_grant BEFORE INSERT ON vault BEGIN SELECT RAISE(ABORT,'grant failed'); END",
+        ),
+      );
+      expect((await grant()).notice, AccountNotice.unavailable);
+      await device.reopen();
+      expect((await local()).phase, LocalPhase.reserved);
+      expect((await local()).canRemove, false);
+      expect(device.store.character(456)!.owner, isEmpty);
+    });
+  });
+
   test('fresh native grant checks the saved Take after CCP proof', () async {
     var clock = _now;
     final esi = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -1517,6 +1887,7 @@ final class _TakeServer {
   final releaseRequests = <Map<String, Object?>>[];
   Future<void> Function()? beforeRelease;
   FutureOr<http.Response> Function()? confirmReply;
+  Future<http.Response> Function(Map<String, Object?> body)? move;
   final confirmRequests = <Map<String, Object?>>[];
 
   void _observeProof(Object? proof) {
@@ -1568,6 +1939,8 @@ final class _TakeServer {
         takes++;
         legacyTakes++;
         return reply();
+      case 'character-move':
+        return move!(jsonDecode(request.body) as Map<String, Object?>);
       case 'take-intent':
         if (epoch == null) return _unsupportedTake();
         final body = jsonDecode(request.body) as Map<String, Object?>;

@@ -16,7 +16,7 @@ import 'native_pkce.dart';
 
 /// Desktop runtime for the explicitly selected character. It never falls back
 /// from connected requests to native dispatch (ADR 0005 and ADR 0017).
-final class NativeAccount implements DesktopAccount {
+final class NativeAccount implements CharacterDesktop {
   /// Owns [store] and [httpClient]; tests can supply a loopback ESI origin.
   NativeAccount({
     required DeviceStore store,
@@ -124,13 +124,7 @@ final class NativeAccount implements DesktopAccount {
       if (!_registration.hasMatch(clientId) || _running != null || _closing) {
         return AccountNotice.unavailable;
       }
-      final row = _selected;
-      if (row != null &&
-          row.registration != clientId &&
-          row.phase != DevicePhase.identified &&
-          row.phase != DevicePhase.returned) {
-        return AccountNotice.blocked;
-      }
+      if (!_store.canConfigure(clientId)) return AccountNotice.blocked;
       _store.setSetting('ccp-native-client-id', clientId);
       return AccountNotice.none;
     } on Object {
@@ -200,107 +194,316 @@ final class NativeAccount implements DesktopAccount {
   });
 
   @override
-  Future<AccountNotice> authorizeSkills({
-    SavedTakeSource? source,
-  }) => _act(() async {
+  Future<AccountNotice> authorizeSkills({SavedTakeSource? source}) async =>
+      (await _approve(source, selected: true)).notice;
+
+  @override
+  Future<LocalApproval> allowLocal(SavedTakeSource source) =>
+      _approve(source, selected: false);
+
+  static LocalApproval _outcome(
+    AccountNotice notice, {
+    String? wrong,
+    bool missing = false,
+  }) => (notice: notice, wrongCharacter: wrong, missingSkills: missing);
+
+  Future<LocalApproval> _approve(
+    SavedTakeSource? source, {
+    required bool selected,
+  }) => _one(_outcome(AccountNotice.pending), () async {
     _authorizationCancelled = false;
-    final row = _selected;
+    final row = selected
+        ? _selected
+        : _store.character(int.parse(source!.remote.pilot.characterId));
     if (row == null ||
-        row.owner.isEmpty ||
         row.registration != clientId ||
         !const {
           DevicePhase.identified,
           DevicePhase.deviceReserved,
           DevicePhase.solo,
         }.contains(row.phase)) {
-      return AccountNotice.blocked;
+      return _outcome(AccountNotice.blocked);
     }
-    ({SavedTakeSource source, String proof, int generation})? reservation;
-    if (row.serverOrigin case final origin?) {
-      final generation = row.assignment;
-      if (source == null ||
-          generation == null ||
-          source.remote.origin != origin ||
-          source.remote.pilot.characterId != row.characterId.toString() ||
-          !source.isCurrent()) {
-        return AccountNotice.blocked;
-      }
-      final proof = await _store.proof(row);
-      if (proof == null) return AccountNotice.blocked;
-      if (_authorizationCancelled || !source.isCurrent()) {
-        return AccountNotice.cancelled;
-      }
-      reservation = (source: source, proof: proof, generation: generation);
+    final linked = row.serverOrigin != null;
+    if (!linked && (!selected || row.owner.isEmpty) ||
+        linked &&
+            (source == null ||
+                !_holdsReservationFor(row, source.remote.origin) ||
+                source.remote.pilot.characterId != '${row.characterId}')) {
+      return _outcome(AccountNotice.blocked);
     }
-    final opted = _change(
-      row,
-      optInRevision: row.optInRevision.isEven
-          ? row.optInRevision + 1
-          : row.optInRevision,
-    );
-    _store.save(opted);
-    final scopes = _scopes(opted);
+    bool unchanged() =>
+        !_authorizationCancelled &&
+        !_closing &&
+        (source?.isCurrent() ?? true) &&
+        (!selected || _selected == row) &&
+        _store.character(row.characterId) == row &&
+        row.registration == clientId;
+    if (!unchanged()) return _outcome(AccountNotice.cancelled);
+    final proof = linked ? await _store.proof(row) : null;
+    if (linked && proof == null) return _outcome(AccountNotice.blocked);
+    final current = await _store.read(row.characterId);
+    if (!unchanged()) return _outcome(AccountNotice.cancelled);
+    final scopes = ScopePolicy.personalSkills.reservationScopes;
+    if (scopes.isEmpty) return _outcome(AccountNotice.blocked);
     final result = await _pkce.run(
       clientId: row.registration,
       scopes: scopes,
       launch: _launch,
     );
-    if (result is! NativeSignedGrant) return _failed(result);
-    final identity = result.identity;
-    if (identity.characterId != row.characterId) return AccountNotice.blocked;
-    if (identity.owner != row.owner) {
-      _store.save(_change(opted, phase: DevicePhase.blocked));
-      return AccountNotice.blocked;
+    if (!unchanged()) return _outcome(AccountNotice.cancelled);
+    if (result case NativeScopeMismatch(:final character)) {
+      return _outcome(
+        AccountNotice.blocked,
+        wrong: character == row.characterId ? null : '$character',
+        missing: character == row.characterId,
+      );
     }
-    final current = await _store.read(row.characterId);
-    if (reservation case (
-      source: final origin,
-      :final proof,
-      :final generation,
-    )) {
-      if (_authorizationCancelled || !origin.isCurrent()) {
-        return AccountNotice.cancelled;
-      }
+    if (result is! NativeSignedGrant) return _outcome(_failed(result));
+    final identity = result.identity;
+    if (identity.characterId != row.characterId) {
+      return _outcome(AccountNotice.blocked, wrong: '${identity.characterId}');
+    }
+    if (row.owner.isNotEmpty && identity.owner != row.owner) {
+      _store.save(_change(row, phase: DevicePhase.blocked));
+      return _outcome(AccountNotice.blocked);
+    }
+    if (linked) {
       final fingerprint = _owner(identity.characterId, identity.owner);
-      if (fingerprint != row.ownerFingerprint) return AccountNotice.blocked;
-      final notice = await origin.remote.confirmTake(
-        proof,
-        '$generation',
+      if (fingerprint != row.ownerFingerprint ||
+          await _store.proof(row) != proof) {
+        return _outcome(AccountNotice.blocked);
+      }
+      if (!unchanged()) return _outcome(AccountNotice.cancelled);
+      final notice = await source!.remote.confirmTake(
+        proof!,
+        '${row.assignment}',
         fingerprint,
       );
-      // Confirmation is the final await before submitting the vault write.
-      if (_authorizationCancelled || !origin.isCurrent()) {
-        return AccountNotice.cancelled;
-      }
-      if (notice != AccountNotice.none) return notice;
-      if (!identity.expiresAt.isAfter(_now())) return AccountNotice.reauthorize;
+      if (!unchanged()) return _outcome(AccountNotice.cancelled);
+      if (notice != AccountNotice.none) return _outcome(notice);
     }
-    final active = await _vault.activate(
+    if (!identity.expiresAt.isAfter(_now())) {
+      return _outcome(AccountNotice.reauthorize);
+    }
+    final activate = _vault.prepareActivation(
       character: row.characterId,
       holder: _holder,
       expectedGeneration: current?.authorization.generation ?? 0,
       refreshToken: result.grant.refreshToken,
       bearer: VaultBearer(result.grant.accessToken, identity.expiresAt),
     );
-    if (active is! VaultSuccess<VaultAuthorization>) {
-      return AccountNotice.unavailable;
-    }
-    _select(
-      _change(
-        opted,
-        phase: DevicePhase.solo,
-        name: identity.name,
-        vaultGeneration: active.value.generation,
-        grantRevision: opted.optInRevision,
-      ),
+    if (activate == null) return _outcome(AccountNotice.unavailable);
+    final saved = await _store.withCharacter<AccountNotice>(
+      row.characterId,
+      wait: false,
+      update: (actual) async {
+        final change = await activate(actual);
+        if (change.value is! VaultSuccess<VaultAuthorization> ||
+            change.next == null) {
+          return (value: AccountNotice.unavailable, next: null);
+        }
+        if (!unchanged() || !identity.expiresAt.isAfter(_now())) {
+          return (value: AccountNotice.cancelled, next: null);
+        }
+        final revision = row.optInRevision.isOdd
+            ? row.optInRevision
+            : row.optInRevision + 1;
+        _select(
+          _change(
+            row,
+            owner: identity.owner,
+            name: identity.name,
+            phase: DevicePhase.solo,
+            vaultGeneration: change.next!.authorization.generation,
+            optInRevision: revision,
+            grantRevision: revision,
+          ),
+        );
+        return (value: AccountNotice.none, next: change.next);
+      },
     );
-    return AccountNotice.none;
-  });
+    return _outcome(saved ?? AccountNotice.busy);
+  }, onError: _outcome(AccountNotice.unavailable));
+
+  static LocalReading _status(
+    LocalPhase phase, {
+    DeviceCharacter? row,
+    VaultRecord? entry,
+    bool removable = false,
+  }) => (
+    phase: phase,
+    assignment: row?.assignment,
+    revision: row?.optInRevision ?? 0,
+    generation: entry?.authorization.generation,
+    canRemove: removable,
+    needsApproval: entry?.status == VaultStatus.dead,
+  );
+
+  static bool _parked(DeviceCharacter row, VaultRecord? entry) => entry == null
+      ? row.vaultGeneration == null
+      : entry.status == VaultStatus.parked &&
+            entry.sealedCredential == null &&
+            entry.leaseUntil == null;
+
+  @override
+  Future<LocalReading> localReading(String origin, String character) async {
+    try {
+      final id = int.parse(character);
+      final row = _store.character(id);
+      if (row == null ||
+          row.phase == DevicePhase.returned ||
+          row.phase == DevicePhase.identified) {
+        return _status(LocalPhase.absent);
+      }
+      if (row.serverOrigin == null) return _status(LocalPhase.standalone);
+      if (row.serverOrigin != origin) return _status(LocalPhase.otherOrigin);
+      if (row.registration != clientId || await _store.proof(row) == null) {
+        return _status(LocalPhase.inaccessible);
+      }
+      final entry = await _store.read(id);
+      if (_store.character(id) != row) return _status(LocalPhase.inaccessible);
+      if (row.phase == DevicePhase.taking) return _status(LocalPhase.taking);
+      if (row.phase == DevicePhase.joining ||
+          row.phase == DevicePhase.returning) {
+        return _status(
+          _parked(row, entry) ? LocalPhase.stopped : LocalPhase.stopping,
+          row: row,
+          entry: entry,
+        );
+      }
+      if (!_holdsReservationFor(row, origin)) {
+        return _status(LocalPhase.inaccessible);
+      }
+      return _reading(row, entry);
+    } on Object {
+      return _status(LocalPhase.inaccessible);
+    }
+  }
+
+  static LocalReading _reading(DeviceCharacter row, VaultRecord? entry) {
+    final active =
+        entry != null &&
+        entry.status == VaultStatus.active &&
+        entry.authorization.generation == row.vaultGeneration &&
+        row.phase == DevicePhase.solo &&
+        row.optInRevision.isOdd &&
+        row.grantRevision == row.optInRevision;
+    return _status(
+      row.phase == DevicePhase.blocked
+          ? LocalPhase.blocked
+          : active
+          ? LocalPhase.active
+          : LocalPhase.reserved,
+      row: row,
+      entry: entry,
+      removable:
+          row.optInRevision.isOdd ||
+          entry != null && entry.status != VaultStatus.parked,
+    );
+  }
+
+  Future<AccountNotice>? _stopping;
+
+  @override
+  Future<AccountNotice> removeLocal(
+    String origin,
+    String character,
+    LocalReading expected,
+  ) async {
+    if (_closing || _stopping != null) return AccountNotice.busy;
+    final stopping = _retire(origin, character, expected);
+    _stopping = stopping;
+    try {
+      return await stopping;
+    } on Object {
+      return AccountNotice.unavailable;
+    } finally {
+      _stopping = null;
+    }
+  }
+
+  // Retirement may race a refresh or an outstanding PKCE request. Increment
+  // both fences in one transaction; neither old writer may restore consent.
+  Future<AccountNotice> _retire(
+    String origin,
+    String character,
+    LocalReading expected,
+  ) async {
+    final id = int.parse(character);
+    final row = _store.character(id);
+    if (row == null ||
+        !_holdsReservationFor(row, origin) ||
+        !expected.canRemove ||
+        row.registration != clientId ||
+        await _store.proof(row) == null) {
+      return AccountNotice.blocked;
+    }
+    return await _store.withCharacter<AccountNotice>(
+          id,
+          wait: false,
+          update: (entry) async {
+            if (_store.character(id) != row ||
+                _reading(row, entry) != expected) {
+              return (value: AccountNotice.blocked, next: null);
+            }
+            final auth = entry?.authorization;
+            if (auth != null &&
+                (auth.holder != _holder ||
+                    auth.generation == 0x7fffffffffffffff)) {
+              return (value: AccountNotice.unavailable, next: null);
+            }
+            _store.save((
+              characterId: id,
+              owner: row.owner,
+              name: row.name,
+              registration: row.registration,
+              optInRevision: row.optInRevision.isOdd
+                  ? row.optInRevision + 1
+                  : row.optInRevision,
+              grantRevision: null,
+              phase: row.phase == DevicePhase.blocked
+                  ? DevicePhase.blocked
+                  : DevicePhase.deviceReserved,
+              serverOrigin: row.serverOrigin,
+              assignment: row.assignment,
+              proofDigest: row.proofDigest,
+              vaultGeneration: null,
+              ownerFingerprint: row.ownerFingerprint,
+            ));
+            return (
+              value: AccountNotice.none,
+              next: auth == null
+                  ? null
+                  : VaultRecord(
+                      authorization: (
+                        character: id,
+                        holder: _holder,
+                        generation: auth.generation + 1,
+                      ),
+                      status: VaultStatus.parked,
+                      sealedCredential: null,
+                      fence: 0,
+                      leaseUntil: null,
+                    ),
+            );
+          },
+        ) ??
+        AccountNotice.busy;
+  }
 
   @override
   Future<AccountNotice> disableSkills() => _act(() async {
     final row = _selected;
     if (row == null || row.optInRevision.isEven) return AccountNotice.none;
+    if (row.serverOrigin case final origin?) {
+      final character = '${row.characterId}';
+      return removeLocal(
+        origin,
+        character,
+        await localReading(origin, character),
+      );
+    }
     _store.save(_change(row, optInRevision: row.optInRevision + 1));
     return AccountNotice.none;
   });
@@ -438,6 +641,7 @@ final class NativeAccount implements DesktopAccount {
         return AccountNotice.pending;
       }
     }
+    if (!_parked(row, await _store.read(id))) return AccountNotice.pending;
     if (row.phase == DevicePhase.joining) {
       if (row.owner.isEmpty) return AccountNotice.blocked;
       final joined = await remote.join(proof, _owner(id, row.owner));
@@ -456,9 +660,21 @@ final class NativeAccount implements DesktopAccount {
   });
 
   @override
-  Future<SkillsRead> skills() =>
+  Future<SkillsRead> skills() => _skills(null, null);
+
+  @override
+  Future<SkillsRead> localSkills(String origin, String character) =>
+      _skills(origin, character);
+
+  Future<SkillsRead> _skills(String? origin, String? character) =>
       _one<SkillsRead>((AccountNotice.unavailable, null, null), () async {
-        final row = _selected;
+        final row = character == null
+            ? _selected
+            : _store.character(int.parse(character));
+        if (origin != null &&
+            (row == null || !_holdsReservationFor(row, origin))) {
+          return (AccountNotice.blocked, null, null);
+        }
         if (row == null) return (AccountNotice.blocked, null, null);
         final auth = await _live(row);
         if (auth == null) return (AccountNotice.blocked, null, null);
@@ -548,6 +764,9 @@ final class NativeAccount implements DesktopAccount {
           case CcpJwtFailure.invalid:
             return const VaultRefreshUnverifiedGrant();
           case CcpVerifiedIdentity():
+            if (_store.character(auth.character) != row) {
+              return const VaultRefreshUnverifiedGrant();
+            }
             if (checked.characterId == auth.character &&
                 checked.owner != row.owner) {
               _store.save(_change(row, phase: DevicePhase.blocked));
@@ -597,7 +816,7 @@ final class NativeAccount implements DesktopAccount {
     Future<T> Function() action, {
     T? onError,
   }) async {
-    if (_running != null || _closing) return unready;
+    if (_running != null || _closing || _stopping != null) return unready;
     final current = Future<T>.sync(action);
     _running = current;
     try {
@@ -624,6 +843,7 @@ final class NativeAccount implements DesktopAccount {
     _http.close();
     try {
       await _running;
+      await _stopping;
     } on Object {
       // The command owner observes the fixed outcome.
     } finally {
