@@ -272,7 +272,11 @@ abstract interface class DesktopAccount {
   /// A blocked credential may still have a reservation it can return.
   bool ownsReservationFor(String origin, String characterId);
 
-  /// The current native identity and visible journal state.
+  /// Whether this computer can offer Return for this server's signer.
+  /// Includes interrupted moves, which still need proof before release.
+  bool canReturnTo(String origin, String characterId);
+
+  /// The pilot selected for local controls, not the connected signer.
   AccountPilot? get pilot;
 
   /// Sets the owner-provided native application ID when safe to do so.

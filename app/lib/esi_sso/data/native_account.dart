@@ -100,11 +100,29 @@ final class NativeAccount implements CharacterDesktop {
   }
 
   @override
-  bool ownsReservationFor(String origin, String characterId) {
+  bool ownsReservationFor(String origin, String characterId) =>
+      _returnable(origin, characterId, includePending: false);
+
+  @override
+  bool canReturnTo(String origin, String characterId) =>
+      _returnable(origin, characterId, includePending: true);
+
+  bool _returnable(
+    String origin,
+    String characterId, {
+    required bool includePending,
+  }) {
     try {
       final id = int.tryParse(characterId, radix: 10);
       final row = id == null ? null : _store.character(id);
-      return row != null && _holdsReservationFor(row, origin);
+      if (row == null) return false;
+      return _holdsReservationFor(row, origin) ||
+          includePending &&
+              row.serverOrigin == origin &&
+              row.proofDigest != null &&
+              (row.phase == DevicePhase.taking ||
+                  row.phase == DevicePhase.returning ||
+                  row.phase == DevicePhase.joining);
     } on Object {
       return false;
     }
@@ -557,16 +575,19 @@ final class NativeAccount implements CharacterDesktop {
   });
 
   @override
-  Future<AccountNotice> take(HolderRemote remote) => _act(() => _take(remote));
+  Future<AccountNotice> take(HolderRemote remote) =>
+      _act(() => _take(remote, select: remote is! CheckedJoinRemote));
 
-  Future<AccountNotice> _take(HolderRemote remote) async {
+  Future<AccountNotice> _take(
+    HolderRemote remote, {
+    required bool select,
+  }) async {
     final id = int.tryParse(remote.pilot.characterId, radix: 10);
     final registration = clientId;
     if (id == null || id <= 0 || registration == null) {
       return AccountNotice.unavailable;
     }
     var row = _store.character(id);
-    final select = remote is! CheckedJoinRemote;
     var fresh = false;
     if (row?.phase == DevicePhase.deviceReserved ||
         row?.phase == DevicePhase.solo) {
@@ -657,10 +678,10 @@ final class NativeAccount implements CharacterDesktop {
     if (row == null) {
       return AccountNotice.blocked;
     }
-    // Only the original signer-only flow changes Settings' solo selection.
-    final saveMove = remote is CheckedJoinRemote ? _store.save : _select;
+    // Recovery may use the signing session even for a move started from
+    // Details. Returning a reservation never selects a solo pilot.
     if (row.phase == DevicePhase.taking) {
-      final pending = await _take(remote);
+      final pending = await _take(remote, select: false);
       if (pending != AccountNotice.none) return pending;
       row = _store.character(id)!;
     }
@@ -683,10 +704,10 @@ final class NativeAccount implements CharacterDesktop {
         serverOrigin: remote.origin,
         proofDigest: digest,
       );
-      saveMove(row);
+      _store.save(row);
     } else if (_holdsReservationFor(row, remote.origin)) {
       row = _change(row, phase: DevicePhase.returning);
-      saveMove(row);
+      _store.save(row);
     }
     if (row.serverOrigin != remote.origin ||
         (row.phase != DevicePhase.returning &&
@@ -709,7 +730,7 @@ final class NativeAccount implements CharacterDesktop {
       if (row.owner.isEmpty) return AccountNotice.blocked;
       final joined = await remote.join(proof, _owner(id, row.owner));
       if (joined == AccountNotice.none) {
-        saveMove(_change(row, phase: DevicePhase.returned));
+        _store.save(_change(row, phase: DevicePhase.returned));
       }
       return joined;
     }
@@ -717,7 +738,7 @@ final class NativeAccount implements CharacterDesktop {
     if (generation == null) return AccountNotice.blocked;
     final released = await remote.release(proof, generation.toString());
     if (released == AccountNotice.none) {
-      saveMove(_change(row, phase: DevicePhase.returned));
+      _store.save(_change(row, phase: DevicePhase.returned));
     }
     return released;
   });

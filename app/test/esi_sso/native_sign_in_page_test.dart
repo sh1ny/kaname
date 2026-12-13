@@ -1,9 +1,14 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
+import 'package:kaname_app/esi_sso/data/device_store.dart';
+import 'package:kaname_app/esi_sso/data/native_account.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/esi_sso/logic/session_platform.dart';
@@ -31,59 +36,24 @@ final _inputs = ServerAddress(
   base: Uri.parse('https://kaname.test/'),
 );
 
-/// A desktop whose own pilot is [characterId] and holds a reservation.
-final class _ReservedDesktop implements DesktopAccount {
-  _ReservedDesktop(this.characterId);
-
-  final String characterId;
-  var returns = 0;
+final class _Keyring implements DeviceSecrets {
+  final _values = <String, String>{};
 
   @override
-  String? get clientId => 'fixture-native';
+  Future<String?> read(String name) async => _values[name];
 
   @override
-  AccountPilot? get pilot => AccountPilot(
-    characterId: characterId,
-    name: 'Aster Vey',
-    holder: 'deviceReserved',
-  );
+  Future<bool> contains(String name) async => _values.containsKey(name);
 
   @override
-  bool permitsServerGrant(String characterId) => true;
-
-  @override
-  bool ownsReservationFor(String origin, String characterId) => true;
-
-  @override
-  Future<AccountNotice> returnTo(HolderRemote remote) async {
-    returns++;
-    return AccountNotice.none;
+  Future<void> write(String name, String secret) async {
+    _values[name] = secret;
   }
 
   @override
-  Future<AccountNotice> take(HolderRemote remote) => fail('unexpected take');
-
-  @override
-  AccountNotice configure(String clientId) => fail('unexpected configure');
-
-  @override
-  Future<AccountNotice> identify() => fail('unexpected identify');
-
-  @override
-  Future<AccountNotice> authorizeSkills({SavedTakeSource? source}) =>
-      fail('unexpected authorize');
-
-  @override
-  Future<AccountNotice> disableSkills() => fail('unexpected disable');
-
-  @override
-  Future<SkillsRead> skills() => fail('unexpected skills read');
-
-  @override
-  void cancel() {}
-
-  @override
-  Future<void> close() async {}
+  Future<void> delete(String name) async {
+    _values.remove(name);
+  }
 }
 
 Future<ShellHarness> _pump(
@@ -351,31 +321,153 @@ void main() {
     }
   });
 
-  testWidgets('a desktop with a reservation has no access', (tester) async {
-    final session = await testSession(standing: 'noAccess');
-    final desktop = _ReservedDesktop(session.pilot.characterId);
-    final health = FakeServerHealth();
-    final harness = await _pump(
-      tester,
-      target: ConfiguredServer(_server),
-      health: health,
-      desktop: desktop,
-      session: session,
+  for (final pending in [false, true]) {
+    testWidgets(
+      'a desktop with a reservation has no access after restart: pending=$pending',
+      (tester) async {
+        final directory = (await tester.runAsync(
+          () => Directory.systemTemp.createTemp('kaname-return-'),
+        ))!;
+        addTearDown(() => directory.delete(recursive: true));
+        final secrets = _Keyring();
+        late DeviceStore store;
+        Future<NativeAccount> open() async {
+          store = (await tester.runAsync(
+            () => DeviceStore.open(directory, secrets),
+          ))!;
+          return NativeAccount(
+            store: store,
+            httpClient: MockClient((_) async => fail('unexpected EVE call')),
+            launch: (_) => fail('unexpected approval'),
+            testPort: 0,
+            now: () => DateTime.utc(2026, 12, 12),
+          );
+        }
+
+        var desktop = await open();
+        addTearDown(() => desktop.close());
+        const clientId = 'fixture-native';
+        expect(desktop.configure(clientId), AccountNotice.none);
+        if (pending) {
+          store.save((
+            characterId: 456,
+            owner: 'owner',
+            name: 'Solo',
+            registration: clientId,
+            optInRevision: 1,
+            grantRevision: null,
+            phase: DevicePhase.solo,
+            serverOrigin: null,
+            assignment: null,
+            proofDigest: null,
+            vaultGeneration: null,
+            ownerFingerprint: null,
+          ));
+          store.setSetting(DeviceStore.selectedCharacterSetting, '456');
+        }
+        const signIn = {
+          'memberId': '9007199254740993',
+          'characterId': '123',
+          'characterName': 'Signer',
+        };
+        late String proof;
+        final releases = <Map<String, Object?>>[];
+        var lostAccess = false;
+        http.Response reserved() => json({
+          'sourceEpoch': '11',
+          'generation': '5',
+          'ownerFingerprint': 'a' * 64,
+        });
+        final client = MockClient((request) async {
+          final viewer = {...signIn, if (lostAccess) 'standing': 'noAccess'};
+          switch (request.url.pathSegments.last) {
+            case 'begin':
+              return json({
+                'attemptId': 'a' * 43,
+                'authorizationUrl': 'https://login.eveonline.com/oauth',
+              });
+            case 'complete':
+              return json({...viewer, 'session': 'b' * 43});
+            case 'viewer':
+              return json(viewer);
+            case 'character-move':
+              final body = jsonDecode(request.body) as Map<String, Object?>;
+              expect(body['characterId'], '123');
+              if (body['action'] == 'prepare') {
+                return json({'sourceEpoch': '11'});
+              }
+              expect(body['action'], 'start');
+              proof = body['proof']! as String;
+              if (pending) throw http.RequestAbortedException();
+              return reserved();
+            case 'take-intent':
+              expect(jsonDecode(request.body), {
+                'action': 'reconcile',
+                'sourceEpoch': '11',
+                'proof': proof,
+              });
+              return reserved();
+            case 'release':
+              releases.add(jsonDecode(request.body) as Map<String, Object?>);
+              return json({'status': 'released'});
+            case 'sign-out':
+              return json({'status': 'signedOut'});
+            default:
+              fail('unexpected request');
+          }
+        });
+        addTearDown(client.close);
+        final api = ConnectedAccount(_server, client, native: true);
+        final (_, attempt) = await api.start();
+        final (_, session) = await api.complete(attempt!);
+        final target = session!.moveFor(session.pilot, '7');
+        expect(
+          await desktop.take(target),
+          pending ? AccountNotice.unavailable : AccountNotice.none,
+        );
+        await tester.runAsync(desktop.close);
+        desktop = await open();
+        final selected = pending ? '456' : null;
+        expect(desktop.pilot?.characterId, selected);
+        expect(desktop.canReturnTo('https://other.test', '123'), isFalse);
+        expect(desktop.canReturnTo(session.origin, '456'), isFalse);
+        lostAccess = true;
+        final health = FakeServerHealth();
+        final harness = await http.runWithClient(
+          () => _pump(
+            tester,
+            target: ConfiguredServer(_server),
+            health: health,
+            desktop: desktop,
+          ),
+          () => client,
+        );
+        await tester.pump();
+        await http.runWithClient(() async {
+          final login = harness.container.read(accountProvider.notifier);
+          await login.start();
+          await login.complete();
+        }, () => client);
+        _answerHealth(health);
+        await tester.pumpAndSettle();
+        expect(harness.container.read(gateProvider), isA<GateNoAccess>());
+        expect(find.byKey(SignInKeys.noAccess), findsOne);
+        expect(find.byKey(SignInKeys.noAccessSignOut), findsOne);
+        expect(find.byKey(SignInKeys.noAccessReturn), findsOne);
+        expect(find.byType(AppFrame), findsNothing);
+        await tester.tap(find.byKey(SignInKeys.noAccessReturn));
+        await tester.pumpAndSettle();
+        expect(releases.single, {'proof': proof, 'generation': '5'});
+        expect(store.character(123)!.phase, DevicePhase.returned);
+        expect(desktop.pilot?.characterId, selected);
+        expect(find.byKey(SignInKeys.noAccessReturn), findsNothing);
+        await tester.tap(find.byKey(SignInKeys.noAccessSignOut));
+        await tester.pumpAndSettle();
+        expect(harness.container.read(accountProvider).connected, isNull);
+        expect(desktop.pilot?.characterId, selected);
+      },
     );
-    await tester.pump();
-    _answerHealth(health);
-    await tester.pumpAndSettle();
-
-    expect(harness.container.read(gateProvider), isA<GateNoAccess>());
-    expect(find.byKey(SignInKeys.noAccess), findsOne);
-    expect(find.byKey(SignInKeys.noAccessSignOut), findsOne);
-    expect(find.byKey(SignInKeys.noAccessReturn), findsOne);
-    expect(find.byType(AppFrame), findsNothing);
-
-    await tester.tap(find.byKey(SignInKeys.noAccessReturn));
-    await tester.pumpAndSettle();
-    expect(desktop.returns, 1);
-  });
+  }
 
   testWidgets('a native sign-in finishes with the typed code on the page', (
     tester,

@@ -1306,8 +1306,10 @@ final class AccountNotifier extends Notifier<AccountState> {
       _handoff((account, session) => account.take(session));
 
   /// Parks the desktop and requests a return to the current connected server.
-  Future<void> returnDesktop() =>
-      _handoff((account, session) => account.returnTo(session));
+  Future<void> returnDesktop() => _handoff((account, session) async {
+    if (!desktopMayReturn(account, session)) return AccountNotice.blocked;
+    return account.returnTo(session);
+  });
 
   AccountState get _nativeState {
     final current = state;
@@ -1406,20 +1408,8 @@ final class AccountNotifier extends Notifier<AccountState> {
       identical(_target, ref.read(serverTargetProvider));
 }
 
-/// Whether a desktop app may return [connection]'s character to the server:
-/// the desktop's own pilot is that character and it holds the character or a
-/// reservation for this server (the account section's Return, design D6).
-bool desktopMayReturn(DesktopAccount? desktop, ConnectedSession? connection) {
-  final local = desktop?.pilot;
-  if (desktop == null || local == null || connection == null) return false;
-  if (connection.pilot.characterId != local.characterId) return false;
-  return const {
-        'taking',
-        'deviceReserved',
-        'solo',
-        'returning',
-        'joining',
-      }.contains(local.holder) ||
-      local.holder == 'blocked' &&
-          desktop.ownsReservationFor(connection.origin, local.characterId);
-}
+/// The no-access page recovers only the signer's move on this server.
+bool desktopMayReturn(DesktopAccount? desktop, ConnectedSession? connection) =>
+    desktop != null &&
+    connection != null &&
+    desktop.canReturnTo(connection.origin, connection.pilot.characterId);

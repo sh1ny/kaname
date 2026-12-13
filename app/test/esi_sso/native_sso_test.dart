@@ -1129,7 +1129,10 @@ END
       final pending = await local();
       expect(pending.phase, LocalPhase.stopped);
       expect(pending.assignment, isNull);
+      expect(device.account.canReturnTo(actor.origin, '456'), isTrue);
       expect(await device.account.returnTo(remote), AccountNotice.none);
+      expect(device.account.canReturnTo(actor.origin, '456'), isFalse);
+      expect(device.account.pilot, isNull);
       expect(requests.map((b) => b['action']), [
         'checkJoin',
         'checkJoin',
@@ -1475,6 +1478,7 @@ END
       expect(await device.account.returnTo(remote), AccountNotice.unavailable);
       await device.reopen();
       expect((await local()).phase, LocalPhase.stopped);
+      expect(device.account.canReturnTo(actor.origin, '456'), isTrue);
       losesReturn = false;
       denies = true;
       expect(await device.account.returnTo(remote), AccountNotice.blocked);

@@ -1283,6 +1283,9 @@ final class _Solo implements DesktopAccount {
   bool ownsReservationFor(String origin, String characterId) => false;
 
   @override
+  bool canReturnTo(String origin, String characterId) => false;
+
+  @override
   AccountNotice configure(String clientId) => fail('unexpected configure');
 
   @override
