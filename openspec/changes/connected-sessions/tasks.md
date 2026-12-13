@@ -27,15 +27,15 @@
 | web-session → A settled write checks the browser even when the tab shows no session | The old outcome was lost | `A/esi_sso/write_outcome_test.dart` | The old outcome was lost | red |
 | web-session → A settled write checks the browser even when the tab shows no session | No cookie remains | `A/esi_sso/write_outcome_test.dart` | No cookie remains | red |
 | web-session → A settled write checks the browser even when the tab shows no session | Recovery is not a signed-out tab | `A/esi_sso/write_outcome_test.dart` | Recovery is not a signed-out tab | red |
-| web-session → Remote session controls use the shown cookie session | End a second browser | `S/esi/session_management_test.dart` | End a second browser | red |
+| web-session → Remote session controls use the shown cookie session | End a second browser | `S/esi/session_management_test.dart` | End a second browser | green |
 | web-session → Remote session controls use the shown cookie session | Sign out everywhere else from a browser | `S/esi/session_management_test.dart` | Sign out everywhere else from a browser | red |
-| web-session → Remote session controls use the shown cookie session | The cookie switched while Settings stayed open | `S/esi/session_management_test.dart` | The cookie switched while Settings stayed open | red |
-| web-session → Remote session controls use the shown cookie session | A site or a reference tries to act alone | `S/esi/session_management_test.dart` | A site or a reference tries to act alone | red |
+| web-session → Remote session controls use the shown cookie session | The cookie switched while Settings stayed open | `S/esi/session_management_test.dart` | The cookie switched while Settings stayed open | green |
+| web-session → Remote session controls use the shown cookie session | A site or a reference tries to act alone | `S/esi/session_management_test.dart` | A site or a reference tries to act alone | green |
 | member-accounts → Connected Settings lists this account's live sessions | An alt inspects the account | `A/esi_sso/sessions_section_test.dart` | An alt inspects the account | red |
 | member-accounts → Connected Settings lists this account's live sessions | The current session predates the longer lifetime | `A/esi_sso/sessions_section_test.dart` | The current session predates the longer lifetime | red |
 | member-accounts → Connected Settings lists this account's live sessions | The list omits the deadline | `A/esi_sso/sessions_section_test.dart` | The list omits the deadline | red |
-| member-accounts → Connected Settings lists this account's live sessions | More sessions than one page | `S/esi/session_management_test.dart` | More sessions than one page | red |
-| member-accounts → Connected Settings lists this account's live sessions | Membership or session changes | `S/esi/session_management_test.dart` | Membership or session changes | red |
+| member-accounts → Connected Settings lists this account's live sessions | More sessions than one page | `S/esi/session_management_test.dart` | More sessions than one page | green |
+| member-accounts → Connected Settings lists this account's live sessions | Membership or session changes | `S/esi/session_management_test.dart` | Membership or session changes | green |
 | member-accounts → Connected Settings lists this account's live sessions | A late page arrives after a viewer change | `A/esi_sso/sessions_notifier_test.dart` | A late page arrives after a viewer change | red |
 | member-accounts → Connected Settings lists this account's live sessions | No connected session | `A/esi_sso/sessions_section_test.dart` | No connected session | red |
 | member-accounts → The list stays usable while it loads | Only this session | `A/esi_sso/sessions_section_test.dart` | Only this session | red |
@@ -48,8 +48,8 @@
 | member-accounts → List traffic leaves room for sign-out | All capacity is exhausted | `S/esi/session_management_test.dart` | All capacity is exhausted | red |
 | member-accounts → A pilot can sign out one session at a time | End a browser from an app | `A/esi_sso/sessions_section_test.dart`, `S/esi/session_management_test.dart` | End a browser from an app | red |
 | member-accounts → A pilot can sign out one session at a time | Sign out this session | `A/esi_sso/sessions_section_test.dart` | Sign out this session | red |
-| member-accounts → A pilot can sign out one session at a time | The target vanishes or belongs elsewhere | `S/esi/session_management_test.dart` | The target vanishes or belongs elsewhere | red |
-| member-accounts → A pilot can sign out one session at a time | The acting session ends before admission | `S/esi/session_management_test.dart` | The acting session ends before admission | red |
+| member-accounts → A pilot can sign out one session at a time | The target vanishes or belongs elsewhere | `S/esi/session_management_test.dart` | The target vanishes or belongs elsewhere | green |
+| member-accounts → A pilot can sign out one session at a time | The acting session ends before admission | `S/esi/session_management_test.dart` | The acting session ends before admission | green |
 | member-accounts → A pilot can sign out one session at a time | An uncertain result | `A/esi_sso/sessions_section_test.dart` | An uncertain result | red |
 | member-accounts → A pilot can sign out one session at a time | The server declined before acting | `A/esi_sso/sessions_section_test.dart` | The server declined before acting | red |
 | member-accounts → A pilot can sign out one session at a time | Confirmed removal | `A/esi_sso/sessions_section_test.dart` | Confirmed removal | red |
@@ -89,9 +89,9 @@
 
 ## 2. Account-scoped listing and exact revocation
 
-- [ ] 2.1 Write failing HTTP and Postgres tests for rows 22, 24–25, 29–30, 41 and 43–44. Cover cookie and bearer mode, malformed and repeated input, mixed credentials, cursor ties, a disappearing cursor row, a blocked or transferred signer and a foreign account. Verify the missing operations fail for the expected reason.
-- [ ] 2.2 Implement D2 and D3 listing. Bind reads to the live actor, project the current row and actual deadline only once, then page other sessions by most recent use. Test oldest-server rows, unknowns, maximum escaped names, stale viewers and repeated page requests. Verify rows 29–30 and the list cases for 24–25. Mark completed rows green.
-- [ ] 2.3 Implement remote revocation by independent entry key, rechecking actor and target under ordered locks. Test reciprocal requests, loss of the actor while waiting, unlink, transfer and a ninth sign-in competing for the oldest session in both orders. Use event barriers, not elapsed times. Verify rows 22, 24–25 and 43–44, include C1 in the `web-session` remote controls requirement and mark the rows green. Verify row 41 on the server, leaving it open for 5.5. Test that entry keys cannot use the reference-only end route and that remote responses cannot clear a cookie.
+- [x] 2.1 Write failing HTTP and Postgres tests for rows 22, 24–25, 29–30, 41 and 43–44. Cover cookie and bearer mode, malformed and repeated input, mixed credentials, cursor ties, a disappearing cursor row, a blocked or transferred signer and a foreign account. Verify the missing operations fail for the expected reason.
+- [x] 2.2 Implement D2 and D3 listing. Bind reads to the live actor, project the current row and actual deadline only once, then page other sessions by most recent use. Test oldest-server rows, unknowns, maximum escaped names, stale viewers and repeated page requests. Verify rows 29–30 and the list cases for 24–25. Mark completed rows green.
+- [x] 2.3 Implement remote revocation by independent entry key, rechecking actor and target under ordered locks. Test reciprocal requests, loss of the actor while waiting, unlink, transfer and a ninth sign-in competing for the oldest session in both orders. Use event barriers, not elapsed times. Verify rows 22, 24–25 and 43–44, include C1 in the `web-session` remote controls requirement and mark the rows green. Verify row 41 on the server, leaving it open for 5.5. Test that entry keys cannot use the reference-only end route and that remote responses cannot clear a cookie.
 
 ## 3. Sign out everywhere else and protect sign-out capacity
 

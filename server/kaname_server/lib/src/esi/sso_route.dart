@@ -184,6 +184,13 @@ final class SsoRoute {
   static final _endBody = RegExp(
     r'^\s*\{\s*"sessionRef"\s*:\s*"([0-9a-f]{32})"\s*\}\s*$',
   );
+  static final _emptyBody = RegExp(r'^\s*\{\s*\}\s*$');
+  static final _pageBody = RegExp(r'^\s*\{\s*"after"\s*:\s*"([^"]+)"\s*\}\s*$');
+  static final _revokeBody = RegExp(
+    r'^\s*\{\s*"entry"\s*:\s*"('
+    '${SessionCursor.keyPattern}'
+    r')"\s*\}\s*$',
+  );
   static final _completion = RegExp(r'^[A-Za-z0-9_-]{22}$');
   static const _cookie = '__Host-kaname-sso';
   static const _callbackKeys = {
@@ -256,6 +263,8 @@ final class SsoRoute {
       }
       final response = switch (action) {
         'session/end' => await _endSession(request, raw),
+        'sessions' ||
+        'revoke-session' => await _manageSessions(request, action, raw),
         'begin' => await _begin(request, decoded),
         'complete' => await _complete(request, decoded),
         'viewer' => await _viewer(request),
@@ -1055,6 +1064,41 @@ final class SsoRoute {
     if (bearer == null) return _failure(401);
     await _withSession((s) => _sessions.signOut(s, bearer));
     return _json(200, {'status': 'signedOut'});
+  }
+
+  Future<Response> _manageSessions(
+    Request request,
+    String action,
+    String raw,
+  ) async {
+    if (request.headers['authorization'] != null &&
+        (SsoCookieRequest.carriesCookie(request) ||
+            request.headers[SsoCookieRequest.markerHeader] != null ||
+            request.headers[SsoCookieRequest.sessionHeader] != null)) {
+      return _failure(400);
+    }
+    final bearer = _credential(request);
+    if (bearer == null) return _failure(401);
+    final actor = SessionKey.of(bearer);
+    if (action == 'sessions') {
+      SessionCursor? cursor;
+      if (!_emptyBody.hasMatch(raw)) {
+        final value = _pageBody.firstMatch(raw)?.group(1);
+        if (value == null) return _failure(400);
+        cursor = SessionCursor.parse(value);
+        if (cursor == null) return _failure(400);
+      }
+      final page = await _withSession(
+        (s) => _sessions.sessionPage(s, actor, cursor),
+      );
+      return page == null ? _failure(401) : _json(200, page);
+    }
+    final entry = _revokeBody.firstMatch(raw)?.group(1);
+    if (entry == null) return _failure(400);
+    final result = await _withSession(
+      (s) => _sessions.revokeSession(s, actor, entry),
+    );
+    return result == null ? _failure(401) : _json(200, {'status': result});
   }
 
   /// Ends exactly the session a tab names by its reference (design D9).

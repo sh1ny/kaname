@@ -12,6 +12,8 @@ import 'esi_call_log_store.dart';
 import 'server_esi_vault.dart';
 import 'session_client.dart';
 
+part 'session_management.dart';
+
 /// Live account and exact signing character. ESI authority follows the signer.
 typedef SsoViewer = ({
   int accountId,

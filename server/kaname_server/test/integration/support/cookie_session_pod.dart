@@ -16,6 +16,8 @@ import 'package:kaname_server/src/network/trusted_proxies.dart';
 import 'package:serverpod/serverpod.dart';
 
 import 'in_process_pod.dart';
+import 'observe_postgres_lock.dart';
+import 'observed_database_session.dart';
 import 'test_access.dart';
 
 /// The install origin of the cookie fixtures.
@@ -77,7 +79,7 @@ final class CookiePod {
       now: () => clock.now,
       loadKeys: () async => [_publicKey],
     );
-    late final InProcessPod started;
+    late final CookiePod result;
     final route = SsoRoute(
       registration: CcpConfidential(
         'fixture-app',
@@ -91,10 +93,10 @@ final class CookiePod {
       sessions: sessions,
       now: () => clock.now,
       withSession: <T>(Future<T> Function(Session) action) =>
-          started.pod.withSession<T>(action, enableLogging: false),
+          result._run(action),
     );
     final handled = <({bool stream, bool authenticated})>[];
-    started = await InProcessPod.start(
+    final started = await InProcessPod.start(
       configOverride: ServerSso.webSessionConfig({
         'KANAME_ESI_SSO_REDIRECT_URI': '$cookieOrigin/auth/esi/callback',
       }),
@@ -117,8 +119,25 @@ final class CookiePod {
     );
     sessions.bind(started.pod);
     bindTestAccess(started.pod);
-    final result = CookiePod._(started, sessions, route, clock, handled);
+    result = CookiePod._(started, sessions, route, clock, handled);
     return result;
+  }
+
+  /// Admission and transaction barriers for tests that force lock order.
+  Future<void> Function()? beforeAcquire;
+  ObservedDatabaseSession Function(Session)? observe;
+
+  Future<T> _run<T>(Future<T> Function(Session) action) async {
+    await beforeAcquire?.call();
+    return pod.pod.withSession((s) async {
+      final probe = observe?.call(s);
+      if (probe == null) return action(s);
+      try {
+        return await withPostgresWaitBarrier(() => action(probe));
+      } finally {
+        await probe.close();
+      }
+    }, enableLogging: false);
   }
 
   /// Stops the server and drops its database.
@@ -127,14 +146,13 @@ final class CookiePod {
   /// Signs a character in through the real sign-in write.
   Future<CookiePilot> signIn(int character, {String owner = 'owner'}) async {
     final identity = await _claims(character, owner);
-    final reply = await pod.pod.withSession(
+    final reply = await _run(
       (s) => sessions.signIn(
         s,
         identity,
         identity.expiresAt,
         sessions.registerBrowserAttempt(),
       ),
-      enableLogging: false,
     );
     final bearer = reply!['session']! as String;
     return (
