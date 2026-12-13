@@ -220,3 +220,19 @@ Unlink in Settings SHALL require confirmation for the selected character and off
 - **WHEN** the app confirms that a server supports only the earlier unlink operation
 - **THEN** it explains that all permissions remain, offers no deletion choice and sends only that earlier operation on explicit confirmation
 - **AND** no failed or uncertain permission-aware unlink ever falls back to this operation
+
+### Requirement: Unlink leaves independent reading alone
+
+Removing a character SHALL NOT erase a separate local grant. The confirmation and outcome MUST distinguish what the server can delete from what stays on a computer.
+
+#### Scenario: Removing a character leaves independent access intact
+
+- **WHEN** a character has independent permission on this computer or a journal for another server
+- **THEN** the confirmation explains that local access can continue and the deletion choice affects only saved server access
+- **AND** the server-only deletion and removal while parking use the short success notice without claiming that all permissions were removed
+
+#### Scenario: A stopped join has no assignment or permission choice
+
+- **WHEN** the original computer stopped to join a server but never received a confirmed reply
+- **THEN** the confirmation warns that the server may have taken over without describing a Return
+- **AND** unlink offers no permission choice and retains the journal

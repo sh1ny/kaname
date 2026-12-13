@@ -592,3 +592,55 @@ Only the original computer SHALL attempt to park its credential. It SHALL prove 
 
 - **WHEN** the server blocks the target and another device opens its details while the original computer controls the assignment
 - **THEN** the app explains the server block without claiming to know the current EVE owner or the remote permission's state, and offers no remote action
+
+### Requirement: A standalone device joins the server safely
+
+A connected desktop SHALL preserve standalone reading unless the pilot confirms a join to a server that has never assigned that character. The computer MUST check eligibility before stopping. The server MUST check again when it accepts the parked proof. The first check reserves nothing.
+
+#### Scenario: A standalone computer joins before approving on the server
+
+- **WHEN** an unassigned character has a solo permission on this computer and both sides permit a join
+- **THEN** details say that Settings manages Skills on this computer and offer Let your Kaname server read it instead of Allow
+- **AND** confirmation explains that this computer can read again only after another move, cancellation changes nothing and the server needs fresh EVE approval after the handover
+
+#### Scenario: No join when the destination or local owner is blocked
+
+- **WHEN** Skills is disabled, the policy is unavailable or the server or this computer has blocked the character
+- **THEN** the app offers no join and explains the specific restriction without claiming the server policy stops solo reads
+- **AND** a local owner mismatch remains visible even without a server assignment
+
+#### Scenario: A solo preflight checks the current approval rules
+
+- **WHEN** the desktop saw a usable policy but the server no longer allows approval
+- **THEN** the server refuses the read-only eligibility check before the computer stops
+- **AND** a later join must still prove the owner and absence of an assignment
+
+#### Scenario: A failed check leaves solo reading alone
+
+- **WHEN** the original computer checks the owner, active session, authority revision and absence of an assignment before stopping
+- **THEN** refusal leaves solo access intact, explains that this server cannot take over and reloads the assignment
+- **AND** a busy or unreachable server leaves the same local access intact and offers a retry of the check
+
+#### Scenario: A stopped join and a failed approval never describe a Return
+
+- **WHEN** a computer stops for a join with no prior assignment and the server reply is lost
+- **THEN** the computer says it stopped, warns that the server might have taken over and that there is no reset yet, and retries with the original proof
+- **AND** after a confirmed join but unsuccessful approval the app says the server now controls reading without claiming the server previously held it
+
+#### Scenario: A local conflict preserves server access without another approval
+
+- **WHEN** a solo character has an assignment on the server or the local permission belongs to another server
+- **THEN** the app explains the conflict without offering a new grant or move, and leaves valid server reads and removal available
+- **AND** removing the server permission describes only server access before and after the operation and does not change the local grant
+
+#### Scenario: Solo control elsewhere points only to the selected pilot
+
+- **WHEN** the server assigned reading to another computer and this one has separate solo access
+- **THEN** the details distinguish the remote assignment from the independent local setup
+- **AND** the instruction to disable solo reading appears only when the Settings control applies to this character
+
+#### Scenario: Another origin with no server access has no reader line
+
+- **WHEN** the computer has a journal for a different server and no grant or assignment here
+- **THEN** details omit the reader and tell the pilot to sign in to the other server first
+- **AND** the app neither names that server nor promises an available action there

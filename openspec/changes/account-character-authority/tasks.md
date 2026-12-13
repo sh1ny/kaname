@@ -177,6 +177,16 @@ Number the data rows from 1, in order. Paths start at `S` = `server/kaname_serve
 | web-session → Each sign-in outcome has its own words | EVE returns too little access | `S/integration/esi/character_approval_test.dart`; `A/esi_sso/character_details_test.dart` | EVE returns too little access | green |
 | web-session → Each sign-in outcome has its own words | A wrong approval ends in the EVE tab | `S/integration/esi/character_approval_test.dart` | A wrong approval ends in the EVE tab | green |
 | web-session → Each sign-in outcome has its own words | A different character approved on EVE | `A/esi_sso/character_access_notifier_test.dart`; `S/integration/esi/character_approval_test.dart` | A different character approved on EVE | green |
+| esi-sso → A standalone device joins the server safely | A standalone computer joins before approving on the server | `A/esi_sso/character_details_test.dart` | `A standalone computer joins before approving on the server` | green |
+| esi-sso → A standalone device joins the server safely | No join when the destination or local owner is blocked | `A/esi_sso/character_details_test.dart` | `No join when the destination or local owner is blocked` | green |
+| esi-sso → A standalone device joins the server safely | A solo preflight checks the current approval rules | `S/integration/esi/character_authority_test.dart` | `A solo preflight checks the current approval rules` | green |
+| esi-sso → A standalone device joins the server safely | A failed check leaves solo reading alone | `A/esi_sso/character_details_test.dart` | `A failed check leaves solo reading alone` | green |
+| esi-sso → A standalone device joins the server safely | A stopped join and a failed approval never describe a Return | `A/esi_sso/character_details_test.dart` | `A stopped join and a failed approval never describe a Return` | green |
+| esi-sso → A standalone device joins the server safely | A local conflict preserves server access without another approval | `A/esi_sso/character_details_test.dart` | `A local conflict preserves server access without another approval` | green |
+| esi-sso → A standalone device joins the server safely | Solo control elsewhere points only to the selected pilot | `A/esi_sso/character_details_test.dart` | `Solo control elsewhere points only to the selected pilot` | green |
+| esi-sso → A standalone device joins the server safely | Another origin with no server access has no reader line | `A/esi_sso/character_details_test.dart` | `Another origin with no server access has no reader line` | green |
+| member-accounts → Unlink leaves independent reading alone | Removing a character leaves independent access intact | `A/esi_sso/character_unlink_test.dart` | `Removing a character leaves independent access intact` | green |
+| member-accounts → Unlink leaves independent reading alone | A stopped join has no assignment or permission choice | `A/esi_sso/character_unlink_test.dart` | `A stopped join has no assignment or permission choice` | green |
 
 ## 1. Character authority and upgrade
 
