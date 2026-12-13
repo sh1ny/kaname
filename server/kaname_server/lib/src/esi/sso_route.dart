@@ -72,11 +72,19 @@ final class _Attempt {
   String? completionDigest;
   CcpVerifiedIdentity? identity;
   CcpGrant? scopedGrant;
+  ({SsoOutcomeKind kind, int? approved, DateTime expires})? refusal;
 }
 
 /// Scoped attempt bound to the current session, owner and scope policy.
 typedef SsoRequestedGrant = ({
   int sessionId,
+  int accountId,
+  int signer,
+  int identityId,
+  int revision,
+  int ownershipGeneration,
+  int? vaultGeneration,
+  bool explicit,
   int? assignmentGeneration,
   String? assignmentPhase,
   int characterId,
@@ -310,7 +318,17 @@ final class SsoRoute {
     }
     final bearer = _credential(request);
     if (bearer == null) return _failure(401);
-    final detail = operation is CharacterDetails;
+    final native = request.headers['authorization'] != null;
+    if (operation is AllowSkills &&
+            (decoded as Map<String, Object?>)['native'] != native ||
+        operation is ApprovalMismatch && native ||
+        operation is LocalMismatch && !native) {
+      return _failure(400);
+    }
+    final detail =
+        operation is CharacterDetails ||
+        operation is ApprovalMismatch ||
+        operation is LocalMismatch;
     if (_targetWork >= 16 || (detail && _detailReads >= 12)) {
       return _failure(429);
     }
@@ -328,9 +346,23 @@ final class SsoRoute {
         case CapabilityAllowed():
           break;
       }
-      final response = await _withSession(
-        (s) => _manageAccess(s, key, operation),
-      );
+      final response = switch (operation) {
+        AllowSkills() => await _begin(request, decoded, allow: operation),
+        ApprovalMismatch(:final attempt, :final proof) => await _heldMismatch(
+          key,
+          operation.character,
+          attempt,
+          proof,
+        ),
+        LocalMismatch(:final approved) => await _approvalResult(
+          key,
+          operation.character,
+          approved,
+        ),
+        CharacterDetails() || RemoveSkills() => await _withSession(
+          (s) => _manageAccess(s, key, operation),
+        ),
+      };
       if (response.statusCode == 200) await _sample(bearer);
       return response;
     } finally {
@@ -384,6 +416,8 @@ final class SsoRoute {
           if (target == null || target.awaitingSignIn) return _failure(403);
           final permission = await CharacterPermission.read(s, tx, target);
           switch (operation) {
+            case AllowSkills() || ApprovalMismatch() || LocalMismatch():
+              throw StateError('Not a permission detail or removal.');
             case CharacterDetails():
               budget.remaining();
               return _json(200, grants.details(permission));
@@ -422,7 +456,11 @@ final class SsoRoute {
     }
   }
 
-  Future<Response> _begin(Request request, Object? input) async {
+  Future<Response> _begin(
+    Request request,
+    Object? input, {
+    AllowSkills? allow,
+  }) async {
     if (input
         case {'proofDigest': final String digest, 'native': final bool native}
         when _digest.hasMatch(digest)) {
@@ -453,7 +491,7 @@ final class SsoRoute {
         return _failure(429);
       }
       final fields = input as Map<String, Object?>;
-      final scoped = fields['scoped'] == true;
+      final scoped = allow != null || fields['scoped'] == true;
       final linking = fields['link'] == true;
       if (scoped && linking) return _failure(400);
       final browser = native ? null : _browserValue(request) ?? newOAuthProof();
@@ -463,6 +501,9 @@ final class SsoRoute {
           ? _AttemptKind.permission
           : _AttemptKind.signIn;
       final returnTo = SsoReturnAddress.normalise(fields['returnTo']);
+      if (allow != null && !native && returnTo != fields['returnTo']) {
+        return _failure(400);
+      }
       final notice = newOAuthProof();
       final source = _credential(request);
       final sourceDigest = (scoped || linking) && source != null
@@ -494,23 +535,59 @@ final class SsoRoute {
           if (scoped && authority == null) return _failure(503);
           // A lookup error propagates to the dispatcher's 503; a session that
           // is gone answers 401, and 403 stays for a live one.
-          final (found, grant, link) = await _withSession((session) async {
-            final viewer = await _sessions.viewerForRefresh(session, bearer);
-            if (viewer == null) return (false, null, null);
-            if (scoped) {
-              return (true, await authority!.request(session, viewer), null);
-            }
-            return (
-              true,
-              null,
-              (
-                account: viewer.accountId,
-                session: viewer.sessionId,
-                character: viewer.identity.characterId,
+          SsoRequestedGrant? grant;
+          MemberActor? link;
+          final failure = await _withSession(
+            (session) => session.db.transaction(
+              (tx) async {
+                final viewer = await _sessions.viewerForRefresh(
+                  session,
+                  bearer,
+                  transaction: tx,
+                );
+                if (viewer == null) return _failure(401);
+                if (scoped) {
+                  final target = allow == null
+                      ? viewer.identity
+                      : await SsoIdentityRow.db.findFirstRow(
+                          session,
+                          where: (t) =>
+                              t.characterId.equals(allow.character) &
+                              t.accountId.equals(viewer.accountId),
+                          transaction: tx,
+                        );
+                  if (target == null ||
+                      target.blocked ||
+                      target.awaitingSignIn ||
+                      !_sessions.browserProofIsCurrent(target, attempt.order)) {
+                    return _failure(403);
+                  }
+                  if (allow != null &&
+                      allow.revision != target.authorityRevision) {
+                    return _staleTarget();
+                  }
+                  grant = await authority!.request(
+                    session,
+                    tx,
+                    viewer,
+                    target,
+                    explicit: allow != null,
+                  );
+                } else {
+                  link = (
+                    account: viewer.accountId,
+                    session: viewer.sessionId,
+                    character: viewer.identity.characterId,
+                  );
+                }
+                return null;
+              },
+              settings: const TransactionSettings(
+                isolationLevel: IsolationLevel.repeatableRead,
               ),
-            );
-          });
-          if (!found) return _failure(401);
+            ),
+          );
+          if (failure != null) return failure;
           if (grant == null && link == null) return _failure(403);
           if (!_isLive(attempt)) return _failure(400);
           active = _Attempt(
@@ -554,6 +631,89 @@ final class SsoRoute {
       }
     }
     return _failure(400);
+  }
+
+  Future<Response> _heldMismatch(
+    SessionKey key,
+    int target,
+    String id,
+    String proof,
+  ) async {
+    if (!_proof.hasMatch(id) || !_proof.hasMatch(proof)) return _failure(400);
+    final record = held
+        .read(id, (digest) => ssoDigestMatches(ssoDigest(proof), digest))
+        ?.mismatch;
+    if (record == null || record.target != target) return _failure(403);
+    return _approvalResult(
+      key,
+      target,
+      record.approved,
+      sessionId: record.session,
+      revision: record.revision,
+    );
+  }
+
+  /// No approved name comes from the EVE token. Both characters must be
+  /// visible to the original session at the same instant.
+  Future<Response> _approvalResult(
+    SessionKey key,
+    int target,
+    int? approved, {
+    int? sessionId,
+    int? revision,
+  }) => _withSession(
+    (s) => s.db.transaction(
+      (tx) async {
+        final budget = CharacterBudget(_now);
+        await budget.limit(s, tx);
+        final viewer = await _sessions.viewerForKey(s, key, transaction: tx);
+        if (viewer == null) return _failure(401);
+        if (sessionId != null && viewer.sessionId != sessionId) {
+          return _failure(403);
+        }
+        final selected = await SsoIdentityRow.db.findFirstRow(
+          s,
+          where: (t) =>
+              t.accountId.equals(viewer.accountId) &
+              t.characterId.equals(target),
+          transaction: tx,
+        );
+        if (selected == null ||
+            selected.blocked ||
+            selected.awaitingSignIn ||
+            revision != null && selected.authorityRevision != revision) {
+          return _failure(403);
+        }
+        if (approved == null) return _json(200, {'status': 'missingSkills'});
+        final other = await SsoIdentityRow.db.findFirstRow(
+          s,
+          where: (t) =>
+              t.accountId.equals(viewer.accountId) &
+              t.characterId.equals(approved),
+          transaction: tx,
+        );
+        budget.remaining();
+        return _json(200, {
+          'status': 'wrongCharacter',
+          'characterName': ?other?.characterName,
+        });
+      },
+      settings: const TransactionSettings(
+        isolationLevel: IsolationLevel.repeatableRead,
+      ),
+    ),
+  );
+
+  static SsoOutcomeKind? _refusal(
+    SsoRequestedGrant expected,
+    CcpVerifiedIdentity identity,
+  ) {
+    if (expected.characterId != identity.characterId) {
+      return SsoOutcomeKind.wrongCharacter;
+    }
+    return matchesGrantedScopes(expected.scopes, identity.scopes)
+        ? null
+        : SsoOutcomeKind.missingSkills;
   }
 
   Future<Response> _callback(Request request) async {
@@ -608,6 +768,28 @@ final class SsoRoute {
             clientId: _registration.clientId,
           );
           final scoped = attempt.scoped;
+          if (scoped != null &&
+              scoped.explicit &&
+              _isLive(attempt) &&
+              identity is CcpVerifiedIdentity) {
+            final refusal = _refusal(scoped, identity);
+            if (refusal != null) {
+              final wrong = refusal == SsoOutcomeKind.wrongCharacter;
+              attempt.refusal = (
+                kind: refusal,
+                approved: wrong ? identity.characterId : null,
+                expires: identity.expiresAt,
+              );
+              final confirmation = newOAuthProof().substring(0, 22);
+              attempt.completionDigest = ssoDigest(confirmation);
+              final message = wrong
+                  ? 'You approved as another character. Enter this code in Kaname, then try again there.'
+                  : "EVE didn't give Kaname the Skills permission. Enter this code in Kaname, then try again there.";
+              return _html(
+                '<p>$message</p><p>Do not share it with anyone or enter it anywhere else.</p><code>$confirmation</code>',
+              );
+            }
+          }
           if (!_isLive(attempt) ||
               identity is! CcpVerifiedIdentity ||
               !matchesGrantedScopes(
@@ -811,6 +993,30 @@ final class SsoRoute {
       final scoped = attempt.scoped;
       final link = attempt.link;
       final source = attempt.sourceSessionDigest;
+      if (scoped != null &&
+          scoped.explicit &&
+          source != null &&
+          _isLive(attempt) &&
+          identity is CcpVerifiedIdentity) {
+        final refusal = _refusal(scoped, identity);
+        if (refusal != null) {
+          _remove(attempt);
+          return _settle(
+            attempt,
+            SsoHeldOutcome(
+              refusal,
+              mismatch: refusal == SsoOutcomeKind.wrongCharacter
+                  ? (
+                      session: scoped.sessionId,
+                      target: scoped.characterId,
+                      revision: scoped.revision,
+                      approved: identity.characterId,
+                    )
+                  : null,
+            ),
+          );
+        }
+      }
       if (!_isLive(attempt) ||
           identity is! CcpVerifiedIdentity ||
           source == null ||
@@ -949,7 +1155,10 @@ final class SsoRoute {
     SsoOutcomeKind.failed ||
     SsoOutcomeKind.eveDown ||
     SsoOutcomeKind.ended => !(link && scoped),
-    SsoOutcomeKind.granted || SsoOutcomeKind.notGranted => !link,
+    SsoOutcomeKind.wrongCharacter ||
+    SsoOutcomeKind.missingSkills ||
+    SsoOutcomeKind.granted ||
+    SsoOutcomeKind.notGranted => !link,
     SsoOutcomeKind.linked ||
     SsoOutcomeKind.notLinked ||
     SsoOutcomeKind.onAnotherAccount => !scoped,
@@ -1043,23 +1252,60 @@ final class SsoRoute {
       if (linking != (link != null) || linking && input['scoped'] == true) {
         return _failure(400);
       }
-      if (attempt.identity case final identity?) {
-        if (attempt.completionDigest case final expected?) {
-          if (input case {'code': final String code}) {
-            if (!_completion.hasMatch(code) ||
-                !ssoDigestMatches(ssoDigest(code), expected)) {
-              return _failure(400);
-            }
-          } else {
-            return _json(202, {'status': 'pending'});
+      if (attempt.completionDigest case final expected?) {
+        if (input case {'code': final String code}) {
+          if (!_completion.hasMatch(code) ||
+              !ssoDigestMatches(ssoDigest(code), expected)) {
+            return _failure(400);
           }
+        } else {
+          return _json(202, {'status': 'pending'});
         }
+      }
+      if (attempt.refusal case final refusal?) {
+        final scoped = attempt.scoped!;
+        final bearer = _bearer(request);
+        if (bearer == null ||
+            SsoCookieRequest.carriesCookie(request) ||
+            request.headers[SsoCookieRequest.markerHeader] != null ||
+            !_now().isBefore(refusal.expires) ||
+            !ssoDigestMatches(
+              ssoDigest(bearer),
+              attempt.sourceSessionDigest!,
+            )) {
+          return _failure(403);
+        }
+        _remove(attempt);
+        final key = SessionKey.of(bearer);
+        if (await _standing(key) case CapabilityAllowed(value: final standing)
+            when standing != AccountStanding.noAccess) {
+          final result = await _approvalResult(
+            key,
+            scoped.characterId,
+            refusal.approved,
+            sessionId: scoped.sessionId,
+            revision: scoped.revision,
+          );
+          return _now().isBefore(refusal.expires) &&
+                  _now().isBefore(attempt.expires)
+              ? result
+              : _failure(403);
+        }
+        return _failure(403);
+      }
+      if (attempt.identity case final identity?) {
         if (!_now().isBefore(identity.expiresAt)) {
           _remove(attempt);
           return _failure(403);
         }
         final scoped = attempt.scoped;
         final bearer = _credential(request);
+        if (scoped?.explicit == true &&
+            (_bearer(request) == null ||
+                SsoCookieRequest.carriesCookie(request) ||
+                request.headers[SsoCookieRequest.markerHeader] != null)) {
+          return _failure(403);
+        }
         if ((scoped != null || link != null) && bearer == null) {
           return _failure(403);
         }

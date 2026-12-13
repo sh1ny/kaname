@@ -25,7 +25,7 @@ typedef SsoViewer = ({
 });
 
 /// The live actor and the character whose authority an operation uses.
-typedef CharacterAccess = ({SsoViewer actor, SsoIdentityRow target});
+typedef CharacterAccess = ({SsoViewer actor, SsoIdentityRow target, int main});
 
 /// Aborts a proof-authorized transaction that outlived the proof while writing.
 final class SsoProofExpired implements Exception {
@@ -550,9 +550,10 @@ final class SsoSessions {
       character,
       bounded: bounded,
     );
+    await _afterCharacterLock?.call(character);
     final account = viewer.accountId;
-    if ((await lockAccountMains(session, tx, account)).actor == null ||
-        !await lockSession(session, tx, viewer.sessionId)) {
+    final main = (await lockAccountMains(session, tx, account)).actor;
+    if (main == null || !await lockSession(session, tx, viewer.sessionId)) {
       return null;
     }
     final target = await SsoIdentityRow.db.findFirstRow(
@@ -573,7 +574,7 @@ final class SsoSessions {
         target.awaitingSignIn) {
       return null;
     }
-    return (actor: actor, target: target);
+    return (actor: actor, target: target, main: main);
   }
 
   /// Invalidates pending approvals in the transaction changing the reader.

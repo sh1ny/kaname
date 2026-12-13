@@ -118,6 +118,19 @@ final class ScopePolicy {
     {ScopeClass.characterSkills: _Rule.optional},
   );
 
+  /// Scopes for this explicit approval only, not for admitting a read.
+  /// Consent is committed only alongside a matching verified EVE grant.
+  Set<String> scopesForApproval(int characterId, String owner) => scopesFor(
+    characterId,
+    owner,
+    optIn: ScopeOptIn(
+      characterId: characterId,
+      owner: owner,
+      policyFingerprint: fingerprint,
+      scopeClass: ScopeClass.characterSkills,
+    ),
+  );
+
   /// Resolves the exact requested scopes for a previously verified identity.
   Set<String> scopesFor(int characterId, String owner, {ScopeOptIn? optIn}) {
     if (characterId <= 0 ||

@@ -105,6 +105,8 @@ One sign-in lets you manage Skills access for each linked character in Settings.
 
 ### Changed
 
+- Approve Skills as the selected character on EVE. If you choose a different character, retry the permission request without signing in to Kaname again.
+
 - Removing Skills access stops new server reads and clears the server's copy of the permission and consent. It does not revoke access at EVE or delete existing call history.
 
 - Update the app when the server is upgraded. Unlink now checks the selected character's permissions before asking what to remove. An older app calling the retired unlink operation may sign you out without removing the character. Sign in again with the updated app to check your account.

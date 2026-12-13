@@ -171,6 +171,14 @@ setup, and assignments never follow a character through transfer.
 ESI permissions come from `KANAME_ESI_SCOPE_POLICY`; a missing or invalid
 policy permits identity sign-in but does not grant a skills scope.
 
+One sign-in lets a pilot request Skills access for a linked character.
+EVE must approve the request as that character. If the pilot approves as
+someone else or EVE omits Skills, retry the permission request, not sign-in.
+A native app still asks for the code on a refusal page. The code reports
+what went wrong. It cannot grant access. Only the app that started the
+request can show the other character's name, and only if that character
+is still on the same account.
+
 ### Hostname and session cookie
 
 On the web, sign-in sets the session as the `__Host-kaname-session` cookie.

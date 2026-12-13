@@ -192,4 +192,138 @@ void main() {
       expect(await SsoOptInRow.db.count(s), 1);
     });
   });
+
+  test(
+    'Fresh scoped authorization commits the grant and holder together',
+    () async {
+      await f.start(policy: ScopePolicy.personalSkills);
+      final attempt = await f.begin();
+      f.beforeGrantCommit = () async => throw StateError('rollback');
+      expect((await f.callback(attempt)).statusCode, 503);
+      expect((await f.details())['revision'], '0');
+      await f.use((s) async {
+        expect(await SsoOptInRow.db.count(s), 0);
+        expect(await SsoHolderRow.db.count(s), 0);
+        expect(await EsiTokenVaultRow.db.count(s), 0);
+      });
+    },
+  );
+
+  test('Optional permission with no previous consent', () async {
+    await f.start(policy: ScopePolicy.personalSkills);
+    final a = await f.begin();
+    expect((await f.details())['permission'], 'none');
+    expect((await f.callback(a)).statusCode, 200);
+    expect((await f.details())['canRead'], true);
+    expect((await f.details())['revision'], '1');
+    expect((await f.remove(revision: '1')).statusCode, 200);
+    expect((await f.details())['canRead'], false);
+    expect((await f.callback(await f.begin(revision: '2'))).statusCode, 200);
+    expect((await f.details())['canRead'], true);
+  });
+
+  test("The main approves an alt's permission", () async {
+    await f.start(policy: ScopePolicy.personalSkills);
+    final a = await f.begin(native: true);
+    final page = await f.callback(a);
+    expect(
+      page.body,
+      contains(
+        'Enter this code only in the Kaname app that started sign-in. Do not share it.',
+      ),
+    );
+    final code = RegExp('<code>([^<]+)</code>').firstMatch(page.body)![1]!;
+    expect((await f.complete(a, code: code)).statusCode, 200);
+    expect((await f.details())['canRead'], true);
+    expect((await f.details(id: 409))['permission'], 'none');
+    expect(await f.use((s) => SsoSessionRow.db.count(s)), 2);
+  });
+
+  test('EVE approves the wrong character', () async {
+    await f.start(policy: ScopePolicy.personalSkills);
+    f.approvedCharacter = 409;
+    final a = await f.begin();
+    await f.callback(a);
+    expect(await f.outcome(a), 'wrongCharacter');
+    expect((await f.details())['revision'], '0');
+    expect((await f.details(id: 409))['revision'], '0');
+  });
+
+  for (final (label, sql) in [
+    (
+      'Target eligibility changes while EVE is open',
+      'UPDATE esi_identity SET blocked=TRUE WHERE "characterId"=410',
+    ),
+    (
+      'A changed character list does not revive an attempt',
+      'UPDATE esi_identity SET "authorityRevision"=2 WHERE "characterId"=410',
+    ),
+    ('The signer is revoked while EVE is open', 'DELETE FROM esi_session'),
+    (
+      'Unlinked target',
+      'UPDATE esi_identity SET "accountId"=NULL WHERE "characterId"=410',
+    ),
+    (
+      'Newer owner',
+      'UPDATE esi_identity SET "ownershipGeneration"=2 WHERE "characterId"=410',
+    ),
+  ]) {
+    test(label, () async {
+      await f.start(policy: ScopePolicy.personalSkills);
+      final a = await f.begin();
+      await f.sql(sql);
+      expect((await f.callback(a)).statusCode, 403);
+      expect(await f.use((s) => SsoOptInRow.db.count(s)), 0);
+      expect(await f.use((s) => EsiTokenVaultRow.db.count(s)), 0);
+    });
+  }
+
+  test("The target's own fresh proof reveals a transfer", () async {
+    await f.start(policy: ScopePolicy.personalSkills);
+    await f.seed();
+    f.approvedOwner = 'other-owner';
+    final a = await f.begin();
+    await f.callback(a);
+    expect(await f.outcome(a), 'ownershipChanged');
+    expect((await f.details(id: 409))['characterId'], '409');
+    final target = await f.use(
+      (s) => SsoIdentityRow.db.findFirstRow(
+        s,
+        where: (t) => t.characterId.equals(410),
+      ),
+    );
+    expect(target!.accountId, isNull);
+    expect(target.awaitingSignIn, true);
+    expect(target.ownershipGeneration, 1);
+    expect(await f.use((s) => SsoOptInRow.db.count(s)), 0);
+    expect(
+      (await f.use((s) => EsiTokenVaultRow.db.findFirstRow(s)))!.status,
+      'parked',
+    );
+  });
+
+  for (final consent in [true, false]) {
+    test('A late exchange races removal: consent alone $consent', () async {
+      await f.start(policy: ScopePolicy.personalSkills);
+      await f.seed(consentOnly: consent);
+      final a = await f.begin();
+      f.beforeExchange = () async {
+        expect((await f.remove()).statusCode, 200);
+      };
+      expect((await f.callback(a)).statusCode, 403);
+      expect((await f.details())['permission'], 'none');
+      expect((await f.details())['revision'], '1');
+    });
+  }
+
+  test('Two approvals or a replay arrive out of order', () async {
+    await f.start(policy: ScopePolicy.personalSkills);
+    final older = await f.begin();
+    final newer = await f.begin();
+    expect((await f.callback(newer)).statusCode, 200);
+    expect((await f.callback(older)).statusCode, 403);
+    expect((await f.callback(newer)).statusCode, 400);
+    expect((await f.details())['revision'], '1');
+    expect((await f.details())['canRead'], true);
+  });
 }

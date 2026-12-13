@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:jose/jose.dart';
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:kaname_server/src/esi/server_esi_vault.dart';
@@ -15,6 +16,14 @@ import 'package:test/test.dart';
 
 import 'in_process_pod.dart';
 import 'test_access.dart';
+
+/// Proof and attempt cookie stay in the initiating app.
+typedef Approval = ({
+  String attempt,
+  String proof,
+  String state,
+  String? cookie,
+});
 
 /// Live HTTP, Postgres and encrypted server grants without contacting CCP.
 final class CharacterFixture {
@@ -31,6 +40,131 @@ final class CharacterFixture {
   DateTime now = DateTime.utc(2026, 12, 12);
   Future<void> Function()? beforeSession;
   int exchanges = 0;
+
+  static final _signing = JsonWebKey.generate('RS256', keyBitLength: 2048);
+  int approvedCharacter = 410;
+  String approvedOwner = 'alt-owner';
+  bool skills = true;
+  Future<void> Function()? beforeExchange;
+  Future<void> Function()? beforeGrantCommit;
+
+  Future<http.Response> _eve(http.Request request) async {
+    const host = 'https://login.eveonline.com';
+    if (request.url.path.startsWith('/.well-known/')) {
+      return http.Response(
+        jsonEncode({
+          'authorization_endpoint': '$host/authorize',
+          'token_endpoint': '$host/token',
+          'jwks_uri': '$host/jwks',
+        }),
+        200,
+      );
+    }
+    if (request.url.path == '/jwks') {
+      final jwk = _signing.toJson();
+      return http.Response(
+        jsonEncode({
+          'keys': [
+            {
+              'kty': 'RSA',
+              'kid': 'fixture',
+              'use': 'sig',
+              'alg': 'RS256',
+              for (final k in ['n', 'e'])
+                k: (jwk[k] as String).replaceAll('=', ''),
+            },
+          ],
+        }),
+        200,
+      );
+    }
+    exchanges++;
+    await beforeExchange?.call();
+    final signer = JsonWebSignatureBuilder()
+      ..stringContent = jsonEncode({
+        'iss': 'login.eveonline.com',
+        'aud': ['server', 'EVE Online'],
+        'sub': 'CHARACTER:EVE:$approvedCharacter',
+        'name': 'Name in JWT',
+        'owner': approvedOwner,
+        'exp':
+            now.add(const Duration(minutes: 10)).millisecondsSinceEpoch ~/ 1000,
+        if (skills) 'scp': [scope],
+      })
+      ..addRecipient(
+        JsonWebKey.fromJson({..._signing.toJson(), 'kid': 'fixture'}),
+        algorithm: 'RS256',
+      );
+    return http.Response(
+      jsonEncode({
+        'token_type': 'Bearer',
+        'refresh_token': 'refresh-secret',
+        'access_token': signer.build().toCompactSerialization(),
+      }),
+      200,
+    );
+  }
+
+  Map<String, String> cookie(String session) => headers()
+    ..remove('authorization')
+    ..addAll({
+      'cookie': '__Host-kaname-session=$session',
+      'x-serverpod-auth-mode': 'cookie',
+      'x-kaname-session': ssoSessionRef(ssoDigest(session)),
+    });
+
+  Future<Approval> begin({
+    bool native = false,
+    String revision = '0',
+    int id = 410,
+  }) async {
+    final proof = newOAuthProof();
+    final response = await post('character-allow', {
+      'characterId': '$id',
+      'revision': revision,
+      'permission': 'skills',
+      'proofDigest': ssoDigest(proof),
+      'native': native,
+      if (!native) 'returnTo': '/settings',
+    }, custom: native ? headers() : cookie(main));
+    expect(response.statusCode, 200, reason: response.body);
+    final body = jsonDecode(response.body) as Map<String, Object?>;
+    final url = Uri.parse(body['authorizationUrl']! as String);
+    expect(url.queryParameters['scope'], scope);
+    return (
+      attempt: body['attemptId']! as String,
+      proof: proof,
+      state: url.queryParameters['state']!,
+      cookie: response.headers['set-cookie']?.split(';').first,
+    );
+  }
+
+  Future<http.Response> callback(Approval a) => client.get(
+    uri('callback?code=fixture&state=${a.state}'),
+    headers: headers()
+      ..remove('authorization')
+      ..addAll({'cookie': ?a.cookie}),
+  );
+
+  Future<http.Response> complete(Approval a, {String? code, String? bearer}) =>
+      post(
+        'complete',
+        {
+          'attemptId': a.attempt,
+          'proof': a.proof,
+          'scoped': true,
+          'code': ?code,
+        },
+        bearer: bearer,
+        custom: a.cookie == null ? null : (headers()..remove('authorization')),
+      );
+
+  Future<String> outcome(Approval a) async {
+    final reply = await complete(a);
+    expect(reply.statusCode, 200, reason: reply.body);
+    return (jsonDecode(reply.body) as Map<String, Object?>)['outcome']!
+        as String;
+  }
 
   Future<T> use<T>(Future<T> Function(Session) action) =>
       pod.pod.withSession(action, enableLogging: false);
@@ -74,10 +208,7 @@ final class CharacterFixture {
         ),
       );
     });
-    final upstream = MockClient((_) async {
-      exchanges++;
-      throw StateError('Unexpected EVE exchange');
-    });
+    final upstream = MockClient(_eve);
     addTearDown(upstream.close);
     final oauth = CcpOAuth(upstream, now: () => now);
     final registration = CcpConfidential(
@@ -92,6 +223,7 @@ final class CharacterFixture {
     vault = createServerEsiVault(
       pod.pod,
       now: () => now,
+      beforeGrantCommit: () async => await beforeGrantCommit?.call(),
       readKey: () => base64Encode(List.filled(32, 18)),
       refresh: (_, _) async => const VaultRefreshUnverifiedGrant(),
     );

@@ -31,6 +31,18 @@ void main() {
     expect((await f.remove(id: 411)).statusCode, 403);
     expect((await f.remove(id: 412)).statusCode, 403);
     expect((await f.remove(bearer: newOAuthProof())).statusCode, 401);
+    await f.sql('UPDATE esi_identity SET blocked=TRUE WHERE "characterId"=410');
+    for (final id in ['410', '411', '412']) {
+      final allow = await f.post('character-allow', {
+        'characterId': id,
+        'revision': '0',
+        'permission': 'skills',
+        'native': true,
+        'proofDigest': ssoDigest(newOAuthProof()),
+      });
+      expect(allow.statusCode, 403);
+      expect(allow.body, absent.body);
+    }
     expect(f.exchanges, 0);
     expect(await f.use((s) => SsoOptInRow.db.count(s)), 1);
   });

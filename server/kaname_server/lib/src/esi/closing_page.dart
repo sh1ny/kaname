@@ -131,6 +131,9 @@ abstract final class ClosingPage {
         'This sign-in ended before it finished. Nothing changed.',
       SsoOutcomeKind.granted =>
         'The permission was granted for ${_escape.convert(name ?? '')}.',
+      SsoOutcomeKind.wrongCharacter => 'You approved as another character, so go back to Kaname and try again there.',
+      SsoOutcomeKind.missingSkills =>
+        "EVE didn't give Kaname the Skills permission. Nothing was saved.",
       SsoOutcomeKind.notGranted =>
         "The permission wasn't granted${_for(name)}. Sign in and try again.",
       SsoOutcomeKind.linked =>
@@ -154,6 +157,8 @@ abstract final class ClosingPage {
       SsoOutcomeKind.noAccess ||
       SsoOutcomeKind.granted ||
       SsoOutcomeKind.linked ||
+      SsoOutcomeKind.wrongCharacter ||
+      SsoOutcomeKind.missingSkills ||
       SsoOutcomeKind.notGranted ||
       SsoOutcomeKind.notLinked ||
       SsoOutcomeKind.onAnotherAccount ||

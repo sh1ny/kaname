@@ -30,6 +30,28 @@ sealed class CharacterAction {
     final revision = number(body['revision']);
     return switch (action) {
       'character-access' when body.length == 1 => CharacterDetails(id),
+      'character-allow'
+          when revision != null &&
+              body['permission'] == 'skills' &&
+              body['proofDigest'] is String &&
+              (body['native'] == true && body.length == 5 ||
+                  body['native'] == false &&
+                      body.length == 6 &&
+                      body['returnTo'] is String) =>
+        AllowSkills(id, revision),
+      'character-mismatch'
+          when body.length == 3 &&
+              body['attemptId'] is String &&
+              body['proof'] is String =>
+        ApprovalMismatch(
+          id,
+          body['attemptId']! as String,
+          body['proof']! as String,
+        ),
+      'character-mismatch'
+          when body.length == 2 &&
+              (number(body['approvedCharacter']) ?? 0) > 0 =>
+        LocalMismatch(id, number(body['approvedCharacter'])!),
       'character-remove'
           when body.length == 3 &&
               revision != null &&
@@ -53,4 +75,34 @@ final class RemoveSkills extends CharacterAction {
 
   /// The revision returned by the detail read.
   final int revision;
+}
+
+/// Explicit one-attempt Skills consent.
+final class AllowSkills extends CharacterAction {
+  /// Binds the request to the pilot's selection.
+  const AllowSkills(super.character, this.revision);
+
+  /// Revision observed before opening EVE.
+  final int revision;
+}
+
+/// Lookup for a settled web refusal under the original cookie and proof.
+final class ApprovalMismatch extends CharacterAction {
+  /// Identifies the initiating attempt, never the identity EVE returned.
+  const ApprovalMismatch(super.character, this.attempt, this.proof);
+
+  /// Attempt selector.
+  final String attempt;
+
+  /// App-held proof.
+  final String proof;
+}
+
+/// Lookup for a local loopback approval; limited to the caller's own roster.
+final class LocalMismatch extends CharacterAction {
+  /// Supplies only a selector, not EVE claims.
+  const LocalMismatch(super.character, this.approved);
+
+  /// The character verified on the original computer.
+  final int approved;
 }

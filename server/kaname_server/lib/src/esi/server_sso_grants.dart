@@ -49,15 +49,9 @@ final class ServerSsoGrants {
     final row = permission.assignment;
     final policy = _policy;
     final required = policy?.scopesFor(target.characterId, target.owner);
-    final optional = policy?.scopesFor(
+    final optional = policy?.scopesForApproval(
       target.characterId,
       target.owner,
-      optIn: ScopeOptIn(
-        characterId: target.characterId,
-        owner: target.owner,
-        policyFingerprint: policy.fingerprint,
-        scopeClass: ScopeClass.characterSkills,
-      ),
     );
     final enabled = optional != null && optional.isNotEmpty;
     final mode = policy == null
@@ -103,45 +97,43 @@ final class ServerSsoGrants {
     };
   }
 
-  /// Resolves permitted scopes for the legacy signer-only flow.
-  Future<SsoRequestedGrant?> request(Session session, SsoViewer viewer) async {
-    if (_policy == null) return null;
-    return _request(
-      session,
-      viewer,
-      await assignment(session, viewer.identity.characterId),
-    );
-  }
-
-  Future<SsoRequestedGrant?> _request(
+  /// Snapshots one target. A legacy grant request has no fresh consent and
+  /// therefore still requires the signer's existing opt-in for optional rules.
+  Future<SsoRequestedGrant?> request(
     Session session,
+    Transaction tx,
     SsoViewer viewer,
-    SsoHolderRow? row, {
-    Transaction? transaction,
+    SsoIdentityRow target, {
+    required bool explicit,
   }) async {
     final policy = _policy;
-    if (policy == null) return null;
-    final identity = viewer.identity;
-    if (row != null &&
-        row.phase != 'serverHeld' &&
-        row.phase != 'serverReserved') {
+    if (policy == null ||
+        target.blocked ||
+        target.awaitingSignIn ||
+        target.accountId != viewer.accountId) {
       return null;
     }
-    final permitted = await _permitted(
-      session,
-      identity,
-      policy,
-      transaction: transaction,
-    );
-    if (permitted == null) return null;
+    final permission = await CharacterPermission.read(session, tx, target);
+    if (!permission.serverControlled) return null;
+    final scopes = explicit
+        ? policy.scopesForApproval(target.characterId, target.owner)
+        : (await _permitted(session, target, policy, transaction: tx))?.scopes;
+    if (scopes == null || scopes.isEmpty) return null;
     return (
       sessionId: viewer.sessionId,
-      assignmentGeneration: row?.generation,
-      assignmentPhase: row?.phase,
-      characterId: identity.characterId,
-      owner: identity.owner,
-      fingerprint: permitted.fingerprint,
-      scopes: permitted.scopes,
+      accountId: viewer.accountId,
+      signer: viewer.identity.characterId,
+      assignmentGeneration: permission.assignment?.generation,
+      assignmentPhase: permission.assignment?.phase,
+      vaultGeneration: permission.vaultGeneration,
+      characterId: target.characterId,
+      identityId: target.id!,
+      owner: target.owner,
+      ownershipGeneration: target.ownershipGeneration,
+      revision: target.authorityRevision,
+      fingerprint: policy.fingerprint,
+      scopes: scopes,
+      explicit: explicit,
     );
   }
 
@@ -215,47 +207,55 @@ final class ServerSsoGrants {
             return true;
           }
           if (policy == null) return false;
-          final characterSkills = ScopeClass.characterSkills.name;
-          final signer = identity.id!;
-          final existing = await SsoOptInRow.db.findFirstRow(
-            session,
-            where: (t) =>
-                t.identityId.equals(signer) &
-                t.scopeClass.equals(characterSkills),
-            transaction: tx,
-          );
-          if (existing?.owner == identity.owner &&
-              existing?.policyFingerprint == policy.fingerprint) {
-            return true;
-          }
-          if (existing == null) {
-            await SsoOptInRow.db.insertRow(
-              session,
-              SsoOptInRow(
-                identityId: signer,
-                owner: identity.owner,
-                scopeClass: characterSkills,
-                policyFingerprint: policy.fingerprint,
-              ),
-              transaction: tx,
-            );
-          } else {
-            await SsoOptInRow.db.updateRow(
-              session,
-              existing.copyWith(
-                owner: identity.owner,
-                policyFingerprint: policy.fingerprint,
-              ),
-              transaction: tx,
-            );
-          }
+          if (!await _saveConsent(session, tx, identity, policy)) return true;
           await SsoSessions.advanceAuthority(session, tx, identity.characterId);
           return true;
         });
       }) ??
       false;
 
-  /// Activates the grant only for its issuing session, owner and policy.
+  static Future<bool> _saveConsent(
+    Session session,
+    Transaction tx,
+    SsoIdentityRow target,
+    ScopePolicy policy,
+  ) async {
+    final scope = ScopeClass.characterSkills.name;
+    final existing = await SsoOptInRow.db.findFirstRow(
+      session,
+      where: (t) =>
+          t.identityId.equals(target.id!) & t.scopeClass.equals(scope),
+      transaction: tx,
+    );
+    if (existing?.owner == target.owner &&
+        existing?.policyFingerprint == policy.fingerprint) {
+      return false;
+    }
+    if (existing == null) {
+      await SsoOptInRow.db.insertRow(
+        session,
+        SsoOptInRow(
+          identityId: target.id!,
+          owner: target.owner,
+          scopeClass: scope,
+          policyFingerprint: policy.fingerprint,
+        ),
+        transaction: tx,
+      );
+    } else {
+      await SsoOptInRow.db.updateRow(
+        session,
+        existing.copyWith(
+          owner: target.owner,
+          policyFingerprint: policy.fingerprint,
+        ),
+        transaction: tx,
+      );
+    }
+    return true;
+  }
+
+  /// Activates only the exact target observed when this session began Allow.
   Future<SsoGrantResult> activate(
     Session session,
     SessionKey source,
@@ -265,62 +265,61 @@ final class ServerSsoGrants {
     DateTime proofDeadline,
     int browserAttempt,
   ) async {
-    if (identity.characterId != expected.characterId) {
+    final policy = _policy;
+    if (identity.characterId != expected.characterId ||
+        policy == null ||
+        expected.fingerprint != policy.fingerprint ||
+        !matchesGrantedScopes(expected.scopes, identity.scopes)) {
       return const GrantRefused();
     }
     bool admit() => _sessions.proofIsFresh(proofDeadline);
-
     try {
-      return await _gate.run<SsoGrantResult>(
-            expected.characterId,
-            () => session.db.transaction<SsoGrantResult>((tx) async {
+      return await _gate.run<SsoGrantResult>(expected.characterId, () async {
+            final actor = await _sessions.viewerForKey(session, source);
+            if (actor == null ||
+                actor.sessionId != expected.sessionId ||
+                actor.accountId != expected.accountId ||
+                actor.identity.characterId != expected.signer) {
+              return const GrantRefused();
+            }
+            return session.db.transaction<SsoGrantResult>((tx) async {
               if (!admit()) return const GrantRefused();
-              await _sessions.lockIdentityWrite(
+              final access = await _sessions.lockAccess(
                 session,
                 tx,
+                actor,
                 expected.characterId,
               );
-              final current = await _sessions.viewerForKey(
+              if (access == null || !admit()) return const GrantRefused();
+              final target = access.target;
+              if (target.blocked ||
+                  target.id != expected.identityId ||
+                  target.owner != expected.owner ||
+                  target.authorityRevision != expected.revision ||
+                  target.ownershipGeneration != expected.ownershipGeneration ||
+                  !_sessions.browserProofIsCurrent(target, browserAttempt)) {
+                return const GrantRefused();
+              }
+              final permission = await CharacterPermission.read(
                 session,
-                source,
-                transaction: tx,
-                browserAttempt: browserAttempt,
+                tx,
+                target,
               );
-              if (current == null ||
-                  current.sessionId != expected.sessionId ||
-                  current.identity.characterId != expected.characterId ||
-                  current.identity.owner != expected.owner ||
+              final observed = permission.assignment;
+              if (!permission.serverControlled ||
+                  expected.assignmentGeneration != observed?.generation ||
+                  expected.assignmentPhase != observed?.phase ||
+                  expected.vaultGeneration != permission.vaultGeneration ||
                   !admit()) {
                 return const GrantRefused();
               }
-              if (identity.owner != expected.owner) {
-                final mains = await SsoSessions.lockAccountMains(
-                  session,
-                  tx,
-                  current.accountId,
-                );
-                if (mains.actor == null ||
-                    !await SsoSessions.lockSession(
-                      session,
-                      tx,
-                      current.sessionId,
-                    ) ||
-                    await _sessions.viewerById(
-                          session,
-                          current.sessionId,
-                          current.accountId,
-                          transaction: tx,
-                        ) ==
-                        null ||
-                    !admit()) {
-                  return const GrantRefused();
-                }
+              if (identity.owner != target.owner) {
                 final moved = (await SsoSessions.transferLocked(
                   session,
                   tx,
-                  current.identity,
+                  target,
                   identity,
-                  mains.actor,
+                  access.main,
                   admit: admit,
                 ))!;
                 await _sessions.recordTransferFence(
@@ -331,25 +330,19 @@ final class ServerSsoGrants {
                 );
                 return const GrantOwnershipChanged();
               }
-              final observed = await assignment(
+              if (expected.explicit &&
+                  policy.scopesFor(target.characterId, target.owner).isEmpty) {
+                await _saveConsent(session, tx, target, policy);
+              }
+              final permitted = await _permitted(
                 session,
-                identity.characterId,
-                transaction: tx,
-              );
-              final permitted = await _request(
-                session,
-                current,
-                observed,
+                target,
+                policy,
                 transaction: tx,
               );
               if (permitted == null ||
-                  expected.fingerprint != permitted.fingerprint ||
-                  expected.assignmentGeneration !=
-                      permitted.assignmentGeneration ||
-                  expected.assignmentPhase != permitted.assignmentPhase ||
-                  !matchesGrantedScopes(permitted.scopes, identity.scopes) ||
-                  !matchesGrantedScopes(permitted.scopes, expected.scopes)) {
-                return const GrantRefused();
+                  !matchesGrantedScopes(permitted.scopes, identity.scopes)) {
+                throw const SsoProofExpired();
               }
               final activated = await _vault.activateScoped(
                 session,
@@ -368,11 +361,24 @@ final class ServerSsoGrants {
                   observed,
                 ),
               );
-              return activated ? const Granted() : const GrantRefused();
-            }),
-          ) ??
+              if (!activated || !admit()) throw const SsoProofExpired();
+              if (await _sessions.viewerForKey(
+                    session,
+                    source,
+                    transaction: tx,
+                  ) ==
+                  null) {
+                throw const CharacterSessionEnded();
+              }
+              if (!admit()) throw const SsoProofExpired();
+              return const Granted();
+            });
+          }) ??
           const GrantRefused();
     } on SsoProofExpired {
+      return const GrantRefused();
+    } on CharacterSessionEnded {
+      await _sessions.viewerForKey(session, source);
       return const GrantRefused();
     }
   }
