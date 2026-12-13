@@ -12,6 +12,8 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:kaname_core/kaname_core.dart' as _idp9h2tz;
+import 'package:kaname_server/src/generated/esi/organisation_label.dart'
+    as _ir1el2qd;
 import 'package:serverpod/protocol.dart' as _isp;
 import 'package:serverpod/serverpod.dart' as _is;
 
@@ -46,6 +48,12 @@ import 'esi/member_character.dart' as _ixvgfduz;
 import 'esi/member_roster_page.dart' as _if1eutsr;
 import 'esi/member_roster_status.dart' as _il40m74f;
 import 'esi/member_state.dart' as _igipkeh7;
+import 'esi/ordered_character.dart' as _i7ioucgl;
+import 'esi/ordered_roster_page.dart' as _ijjgmgbu;
+import 'esi/ordered_roster_status.dart' as _ivdk79l1;
+import 'esi/organisation_label.dart' as _iqes4upk;
+import 'esi/roster_access.dart' as _ik0l3spy;
+import 'esi/roster_reading.dart' as _i1aan681;
 import 'esi/sso_holder_row.dart' as _idzz7lja;
 import 'esi/sso_identity_row.dart' as _i5h09tn7;
 import 'esi/sso_opt_in_row.dart' as _iach3bls;
@@ -139,6 +147,12 @@ export 'esi/member_character.dart';
 export 'esi/member_roster_page.dart';
 export 'esi/member_roster_status.dart';
 export 'esi/member_state.dart';
+export 'esi/ordered_character.dart';
+export 'esi/ordered_roster_page.dart';
+export 'esi/ordered_roster_status.dart';
+export 'esi/organisation_label.dart';
+export 'esi/roster_access.dart';
+export 'esi/roster_reading.dart';
 export 'esi/sso_holder_row.dart';
 export 'esi/sso_identity_row.dart';
 export 'esi/sso_opt_in_row.dart';
@@ -246,6 +260,12 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_if1eutsr.MemberRosterPage>,
           _is.getType<_il40m74f.MemberRosterStatus>,
           _is.getType<_igipkeh7.MemberState>,
+          _is.getType<_i7ioucgl.OrderedCharacter>,
+          _is.getType<_ijjgmgbu.OrderedRosterPage>,
+          _is.getType<_ivdk79l1.OrderedRosterStatus>,
+          _is.getType<_iqes4upk.OrganisationLabel>,
+          _is.getType<_ik0l3spy.RosterAccess>,
+          _is.getType<_i1aan681.RosterReading>,
           _is.getType<_idzz7lja.SsoHolderRow>,
           _is.getType<_i5h09tn7.SsoIdentityRow>,
           _is.getType<_iach3bls.SsoOptInRow>,
@@ -341,6 +361,12 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_if1eutsr.MemberRosterPage?>,
           _is.getType<_il40m74f.MemberRosterStatus?>,
           _is.getType<_igipkeh7.MemberState?>,
+          _is.getType<_i7ioucgl.OrderedCharacter?>,
+          _is.getType<_ijjgmgbu.OrderedRosterPage?>,
+          _is.getType<_ivdk79l1.OrderedRosterStatus?>,
+          _is.getType<_iqes4upk.OrganisationLabel?>,
+          _is.getType<_ik0l3spy.RosterAccess?>,
+          _is.getType<_i1aan681.RosterReading?>,
           _is.getType<_idzz7lja.SsoHolderRow?>,
           _is.getType<_i5h09tn7.SsoIdentityRow?>,
           _is.getType<_iach3bls.SsoOptInRow?>,
@@ -411,6 +437,9 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<_iuknwcy9.EsiCallLogReceipt>>,
           _is.getType<List<_iy73o4xt.EsiRouteCount>>,
           _is.getType<List<_ixvgfduz.MemberCharacter>>,
+          _is.getType<List<_i7ioucgl.OrderedCharacter>>,
+          _is.getType<List<_iqes4upk.OrganisationLabel>>,
+          _is.getType<List<_iqes4upk.OrganisationLabel>?>,
           _is.getType<_idp9h2tz.SdeJson?>,
           _is.getType<_idp9h2tz.SdeJson>,
           _is.getType<List<_iacxd2dw.StaticDataReportFile>>,
@@ -418,6 +447,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<Map<String, int>>,
           _is.getType<Map<String, int>?>,
           _is.getType<List<String>>,
+          _is.getType<List<_ir1el2qd.OrganisationLabel>>,
           _is.getType<_idp9h2tz.SdeJson?>,
         ],
         modules: const [_isp.Protocol.new],
@@ -454,6 +484,12 @@ class Protocol extends _is.DatabaseSerializationManager
           'MemberRosterPage',
           'MemberRosterStatus',
           'MemberState',
+          'OrderedCharacter',
+          'OrderedRosterPage',
+          'OrderedRosterStatus',
+          'OrganisationLabel',
+          'RosterAccess',
+          'RosterReading',
           'SsoHolderRow',
           'SsoIdentityRow',
           'SsoOptInRow',
@@ -3556,6 +3592,24 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _igipkeh7.MemberState) {
       return _igipkeh7.MemberState.fromJson(data) as T;
     }
+    if (t == _i7ioucgl.OrderedCharacter) {
+      return _i7ioucgl.OrderedCharacter.fromJson(data) as T;
+    }
+    if (t == _ijjgmgbu.OrderedRosterPage) {
+      return _ijjgmgbu.OrderedRosterPage.fromJson(data) as T;
+    }
+    if (t == _ivdk79l1.OrderedRosterStatus) {
+      return _ivdk79l1.OrderedRosterStatus.fromJson(data) as T;
+    }
+    if (t == _iqes4upk.OrganisationLabel) {
+      return _iqes4upk.OrganisationLabel.fromJson(data) as T;
+    }
+    if (t == _ik0l3spy.RosterAccess) {
+      return _ik0l3spy.RosterAccess.fromJson(data) as T;
+    }
+    if (t == _i1aan681.RosterReading) {
+      return _i1aan681.RosterReading.fromJson(data) as T;
+    }
     if (t == _idzz7lja.SsoHolderRow) {
       return _idzz7lja.SsoHolderRow.fromJson(data) as T;
     }
@@ -3891,6 +3945,31 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _is.getType<_igipkeh7.MemberState?>()) {
       return (data != null ? _igipkeh7.MemberState.fromJson(data) : null) as T;
     }
+    if (t == _is.getType<_i7ioucgl.OrderedCharacter?>()) {
+      return (data != null ? _i7ioucgl.OrderedCharacter.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ijjgmgbu.OrderedRosterPage?>()) {
+      return (data != null ? _ijjgmgbu.OrderedRosterPage.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ivdk79l1.OrderedRosterStatus?>()) {
+      return (data != null
+              ? _ivdk79l1.OrderedRosterStatus.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_iqes4upk.OrganisationLabel?>()) {
+      return (data != null ? _iqes4upk.OrganisationLabel.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ik0l3spy.RosterAccess?>()) {
+      return (data != null ? _ik0l3spy.RosterAccess.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i1aan681.RosterReading?>()) {
+      return (data != null ? _i1aan681.RosterReading.fromJson(data) : null)
+          as T;
+    }
     if (t == _is.getType<_idzz7lja.SsoHolderRow?>()) {
       return (data != null ? _idzz7lja.SsoHolderRow.fromJson(data) : null) as T;
     }
@@ -4200,6 +4279,26 @@ class Protocol extends _is.DatabaseSerializationManager
               .toList()
           as T;
     }
+    if (t == List<_i7ioucgl.OrderedCharacter>) {
+      return (data as List)
+              .map((e) => deserialize<_i7ioucgl.OrderedCharacter>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_iqes4upk.OrganisationLabel>) {
+      return (data as List)
+              .map((e) => deserialize<_iqes4upk.OrganisationLabel>(e))
+              .toList()
+          as T;
+    }
+    if (t == _is.getType<List<_iqes4upk.OrganisationLabel>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_iqes4upk.OrganisationLabel>(e))
+                    .toList()
+              : null)
+          as T;
+    }
     if (t == _is.getType<_idp9h2tz.SdeJson?>()) {
       return (data != null ? _idp9h2tz.SdeJson.fromJson(data) : null) as T;
     }
@@ -4236,6 +4335,12 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == List<String>) {
       return (data as List).map((e) => deserialize<String>(e)).toList() as T;
+    }
+    if (t == List<_ir1el2qd.OrganisationLabel>) {
+      return (data as List)
+              .map((e) => deserialize<_ir1el2qd.OrganisationLabel>(e))
+              .toList()
+          as T;
     }
     if (t == _is.getType<_idp9h2tz.SdeJson?>()) {
       return (data != null ? _idp9h2tz.SdeJson.fromJson(data) : null) as T;
@@ -4287,6 +4392,12 @@ class Protocol extends _is.DatabaseSerializationManager
       _if1eutsr.MemberRosterPage => 'MemberRosterPage',
       _il40m74f.MemberRosterStatus => 'MemberRosterStatus',
       _igipkeh7.MemberState => 'MemberState',
+      _i7ioucgl.OrderedCharacter => 'OrderedCharacter',
+      _ijjgmgbu.OrderedRosterPage => 'OrderedRosterPage',
+      _ivdk79l1.OrderedRosterStatus => 'OrderedRosterStatus',
+      _iqes4upk.OrganisationLabel => 'OrganisationLabel',
+      _ik0l3spy.RosterAccess => 'RosterAccess',
+      _i1aan681.RosterReading => 'RosterReading',
       _idzz7lja.SsoHolderRow => 'SsoHolderRow',
       _i5h09tn7.SsoIdentityRow => 'SsoIdentityRow',
       _iach3bls.SsoOptInRow => 'SsoOptInRow',
@@ -4429,6 +4540,18 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'MemberRosterStatus';
       case _igipkeh7.MemberState():
         return 'MemberState';
+      case _i7ioucgl.OrderedCharacter():
+        return 'OrderedCharacter';
+      case _ijjgmgbu.OrderedRosterPage():
+        return 'OrderedRosterPage';
+      case _ivdk79l1.OrderedRosterStatus():
+        return 'OrderedRosterStatus';
+      case _iqes4upk.OrganisationLabel():
+        return 'OrganisationLabel';
+      case _ik0l3spy.RosterAccess():
+        return 'RosterAccess';
+      case _i1aan681.RosterReading():
+        return 'RosterReading';
       case _idzz7lja.SsoHolderRow():
         return 'SsoHolderRow';
       case _i5h09tn7.SsoIdentityRow():
@@ -4666,6 +4789,24 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'MemberState') {
       return deserialize<_igipkeh7.MemberState>(data['data']);
+    }
+    if (dataClassName == 'OrderedCharacter') {
+      return deserialize<_i7ioucgl.OrderedCharacter>(data['data']);
+    }
+    if (dataClassName == 'OrderedRosterPage') {
+      return deserialize<_ijjgmgbu.OrderedRosterPage>(data['data']);
+    }
+    if (dataClassName == 'OrderedRosterStatus') {
+      return deserialize<_ivdk79l1.OrderedRosterStatus>(data['data']);
+    }
+    if (dataClassName == 'OrganisationLabel') {
+      return deserialize<_iqes4upk.OrganisationLabel>(data['data']);
+    }
+    if (dataClassName == 'RosterAccess') {
+      return deserialize<_ik0l3spy.RosterAccess>(data['data']);
+    }
+    if (dataClassName == 'RosterReading') {
+      return deserialize<_i1aan681.RosterReading>(data['data']);
     }
     if (dataClassName == 'SsoHolderRow') {
       return deserialize<_idzz7lja.SsoHolderRow>(data['data']);

@@ -346,6 +346,32 @@ class Endpoints extends _is.EndpointDispatch {
               (endpoints['memberRoster'] as _ile8f1kt.MemberRosterEndpoint)
                   .page(session, params['after']),
         ),
+        'ordered': _is.MethodConnector(
+          name: 'ordered',
+          params: {
+            'after': _is.ParameterDescription(
+              name: 'after',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['memberRoster'] as _ile8f1kt.MemberRosterEndpoint)
+                  .ordered(session, params['after']),
+        ),
+        'labels': _is.MethodConnector(
+          name: 'labels',
+          params: {
+            'reference': _is.ParameterDescription(
+              name: 'reference',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['memberRoster'] as _ile8f1kt.MemberRosterEndpoint)
+                  .labels(session, params['reference']),
+        ),
       },
     );
     connectors['health'] = _is.EndpointConnector(

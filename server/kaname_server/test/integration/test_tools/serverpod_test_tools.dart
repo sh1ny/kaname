@@ -38,6 +38,10 @@ import 'package:kaname_server/src/generated/esi/member_account_mutation.dart'
     as _im2jjw68;
 import 'package:kaname_server/src/generated/esi/member_roster_page.dart'
     as _i5wyfhm0;
+import 'package:kaname_server/src/generated/esi/ordered_roster_page.dart'
+    as _iie3w1hs;
+import 'package:kaname_server/src/generated/esi/organisation_label.dart'
+    as _ir1el2qd;
 import 'package:kaname_server/src/generated/future_calls.dart' as _ibdqg5o2;
 import 'package:kaname_server/src/generated/health/health_report.dart'
     as _iaouzw49;
@@ -697,6 +701,64 @@ class _MemberRosterEndpoint {
           _localUniqueSession,
           _localCallContext.arguments,
         ) as _ida.Future<_i5wyfhm0.MemberRosterPage>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iie3w1hs.OrderedRosterPage> ordered(
+    _ist.TestSessionBuilder sessionBuilder,
+    String? after,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'memberRoster',
+            method: 'ordered',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'memberRoster',
+          methodName: 'ordered',
+          parameters: _ist.testObjectToJson({'after': after}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_iie3w1hs.OrderedRosterPage>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<List<_ir1el2qd.OrganisationLabel>> labels(
+    _ist.TestSessionBuilder sessionBuilder,
+    String reference,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'memberRoster',
+            method: 'labels',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'memberRoster',
+          methodName: 'labels',
+          parameters: _ist.testObjectToJson({'reference': reference}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<List<_ir1el2qd.OrganisationLabel>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

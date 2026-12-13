@@ -16,6 +16,8 @@ memberAccount:
   - unlinkCharacter:
 memberRoster:
   - page:
+  - ordered:
+  - labels:
 health:
   - check:
 staticDataAdmin:

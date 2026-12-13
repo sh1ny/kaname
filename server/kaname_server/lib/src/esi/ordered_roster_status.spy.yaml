@@ -1,0 +1,8 @@
+enum: OrderedRosterStatus
+serialized: byName
+values:
+  - ok
+  - denied
+  - busy
+  - unavailable
+  - restart

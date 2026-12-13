@@ -11,6 +11,8 @@
 // ignore_for_file: dead_code, unnecessary_type_check
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:kaname_client/src/protocol/esi/organisation_label.dart'
+    as _izxpklwy;
 import 'package:kaname_core/kaname_core.dart' as _idp9h2tz;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
@@ -33,6 +35,12 @@ import 'esi/member_character.dart' as _ixvgfduz;
 import 'esi/member_roster_page.dart' as _if1eutsr;
 import 'esi/member_roster_status.dart' as _il40m74f;
 import 'esi/member_state.dart' as _igipkeh7;
+import 'esi/ordered_character.dart' as _i7ioucgl;
+import 'esi/ordered_roster_page.dart' as _ijjgmgbu;
+import 'esi/ordered_roster_status.dart' as _ivdk79l1;
+import 'esi/organisation_label.dart' as _iqes4upk;
+import 'esi/roster_access.dart' as _ik0l3spy;
+import 'esi/roster_reading.dart' as _i1aan681;
 import 'health/dependency_status.dart' as _iztepymd;
 import 'health/health_report.dart' as _if75m2mz;
 import 'static_data/admin_answer.dart' as _iyccfpu2;
@@ -84,6 +92,12 @@ export 'esi/member_character.dart';
 export 'esi/member_roster_page.dart';
 export 'esi/member_roster_status.dart';
 export 'esi/member_state.dart';
+export 'esi/ordered_character.dart';
+export 'esi/ordered_roster_page.dart';
+export 'esi/ordered_roster_status.dart';
+export 'esi/organisation_label.dart';
+export 'esi/roster_access.dart';
+export 'esi/roster_reading.dart';
 export 'health/dependency_status.dart';
 export 'health/health_report.dart';
 export 'static_data/admin_answer.dart';
@@ -150,6 +164,12 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_if1eutsr.MemberRosterPage>,
           _isc.getType<_il40m74f.MemberRosterStatus>,
           _isc.getType<_igipkeh7.MemberState>,
+          _isc.getType<_i7ioucgl.OrderedCharacter>,
+          _isc.getType<_ijjgmgbu.OrderedRosterPage>,
+          _isc.getType<_ivdk79l1.OrderedRosterStatus>,
+          _isc.getType<_iqes4upk.OrganisationLabel>,
+          _isc.getType<_ik0l3spy.RosterAccess>,
+          _isc.getType<_i1aan681.RosterReading>,
           _isc.getType<_iztepymd.DependencyStatus>,
           _isc.getType<_if75m2mz.HealthReport>,
           _isc.getType<_iyccfpu2.AdminAnswer>,
@@ -203,6 +223,12 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_if1eutsr.MemberRosterPage?>,
           _isc.getType<_il40m74f.MemberRosterStatus?>,
           _isc.getType<_igipkeh7.MemberState?>,
+          _isc.getType<_i7ioucgl.OrderedCharacter?>,
+          _isc.getType<_ijjgmgbu.OrderedRosterPage?>,
+          _isc.getType<_ivdk79l1.OrderedRosterStatus?>,
+          _isc.getType<_iqes4upk.OrganisationLabel?>,
+          _isc.getType<_ik0l3spy.RosterAccess?>,
+          _isc.getType<_i1aan681.RosterReading?>,
           _isc.getType<_iztepymd.DependencyStatus?>,
           _isc.getType<_if75m2mz.HealthReport?>,
           _isc.getType<_iyccfpu2.AdminAnswer?>,
@@ -243,11 +269,15 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<_iuknwcy9.EsiCallLogReceipt>>,
           _isc.getType<List<_iy73o4xt.EsiRouteCount>>,
           _isc.getType<List<_ixvgfduz.MemberCharacter>>,
+          _isc.getType<List<_i7ioucgl.OrderedCharacter>>,
+          _isc.getType<List<_iqes4upk.OrganisationLabel>>,
+          _isc.getType<List<_iqes4upk.OrganisationLabel>?>,
           _isc.getType<List<_iacxd2dw.StaticDataReportFile>>,
           _isc.getType<List<_iacxd2dw.StaticDataReportFile>?>,
           _isc.getType<Map<String, int>>,
           _isc.getType<Map<String, int>?>,
           _isc.getType<List<String>>,
+          _isc.getType<List<_izxpklwy.OrganisationLabel>>,
           _isc.getType<_idp9h2tz.SdeJson>,
           _isc.getType<_idp9h2tz.SdeJson?>,
         ],
@@ -273,6 +303,12 @@ class Protocol extends _isc.SerializationManager
           'MemberRosterPage',
           'MemberRosterStatus',
           'MemberState',
+          'OrderedCharacter',
+          'OrderedRosterPage',
+          'OrderedRosterStatus',
+          'OrganisationLabel',
+          'RosterAccess',
+          'RosterReading',
           'DependencyStatus',
           'HealthReport',
           'AdminAnswer',
@@ -387,6 +423,24 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _igipkeh7.MemberState) {
       return _igipkeh7.MemberState.fromJson(data) as T;
+    }
+    if (t == _i7ioucgl.OrderedCharacter) {
+      return _i7ioucgl.OrderedCharacter.fromJson(data) as T;
+    }
+    if (t == _ijjgmgbu.OrderedRosterPage) {
+      return _ijjgmgbu.OrderedRosterPage.fromJson(data) as T;
+    }
+    if (t == _ivdk79l1.OrderedRosterStatus) {
+      return _ivdk79l1.OrderedRosterStatus.fromJson(data) as T;
+    }
+    if (t == _iqes4upk.OrganisationLabel) {
+      return _iqes4upk.OrganisationLabel.fromJson(data) as T;
+    }
+    if (t == _ik0l3spy.RosterAccess) {
+      return _ik0l3spy.RosterAccess.fromJson(data) as T;
+    }
+    if (t == _i1aan681.RosterReading) {
+      return _i1aan681.RosterReading.fromJson(data) as T;
     }
     if (t == _iztepymd.DependencyStatus) {
       return _iztepymd.DependencyStatus.fromJson(data) as T;
@@ -570,6 +624,31 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _isc.getType<_igipkeh7.MemberState?>()) {
       return (data != null ? _igipkeh7.MemberState.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i7ioucgl.OrderedCharacter?>()) {
+      return (data != null ? _i7ioucgl.OrderedCharacter.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ijjgmgbu.OrderedRosterPage?>()) {
+      return (data != null ? _ijjgmgbu.OrderedRosterPage.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ivdk79l1.OrderedRosterStatus?>()) {
+      return (data != null
+              ? _ivdk79l1.OrderedRosterStatus.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_iqes4upk.OrganisationLabel?>()) {
+      return (data != null ? _iqes4upk.OrganisationLabel.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ik0l3spy.RosterAccess?>()) {
+      return (data != null ? _ik0l3spy.RosterAccess.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i1aan681.RosterReading?>()) {
+      return (data != null ? _i1aan681.RosterReading.fromJson(data) : null)
+          as T;
     }
     if (t == _isc.getType<_iztepymd.DependencyStatus?>()) {
       return (data != null ? _iztepymd.DependencyStatus.fromJson(data) : null)
@@ -772,6 +851,26 @@ class Protocol extends _isc.SerializationManager
               .toList()
           as T;
     }
+    if (t == List<_i7ioucgl.OrderedCharacter>) {
+      return (data as List)
+              .map((e) => deserialize<_i7ioucgl.OrderedCharacter>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_iqes4upk.OrganisationLabel>) {
+      return (data as List)
+              .map((e) => deserialize<_iqes4upk.OrganisationLabel>(e))
+              .toList()
+          as T;
+    }
+    if (t == _isc.getType<List<_iqes4upk.OrganisationLabel>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_iqes4upk.OrganisationLabel>(e))
+                    .toList()
+              : null)
+          as T;
+    }
     if (t == List<_iacxd2dw.StaticDataReportFile>) {
       return (data as List)
               .map((e) => deserialize<_iacxd2dw.StaticDataReportFile>(e))
@@ -802,6 +901,12 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == List<String>) {
       return (data as List).map((e) => deserialize<String>(e)).toList() as T;
+    }
+    if (t == List<_izxpklwy.OrganisationLabel>) {
+      return (data as List)
+              .map((e) => deserialize<_izxpklwy.OrganisationLabel>(e))
+              .toList()
+          as T;
     }
     if (t == _idp9h2tz.SdeJson) {
       return _idp9h2tz.SdeJson.fromJson(data) as T;
@@ -834,6 +939,12 @@ class Protocol extends _isc.SerializationManager
       _if1eutsr.MemberRosterPage => 'MemberRosterPage',
       _il40m74f.MemberRosterStatus => 'MemberRosterStatus',
       _igipkeh7.MemberState => 'MemberState',
+      _i7ioucgl.OrderedCharacter => 'OrderedCharacter',
+      _ijjgmgbu.OrderedRosterPage => 'OrderedRosterPage',
+      _ivdk79l1.OrderedRosterStatus => 'OrderedRosterStatus',
+      _iqes4upk.OrganisationLabel => 'OrganisationLabel',
+      _ik0l3spy.RosterAccess => 'RosterAccess',
+      _i1aan681.RosterReading => 'RosterReading',
       _iztepymd.DependencyStatus => 'DependencyStatus',
       _if75m2mz.HealthReport => 'HealthReport',
       _iyccfpu2.AdminAnswer => 'AdminAnswer',
@@ -922,6 +1033,18 @@ class Protocol extends _isc.SerializationManager
         return 'MemberRosterStatus';
       case _igipkeh7.MemberState():
         return 'MemberState';
+      case _i7ioucgl.OrderedCharacter():
+        return 'OrderedCharacter';
+      case _ijjgmgbu.OrderedRosterPage():
+        return 'OrderedRosterPage';
+      case _ivdk79l1.OrderedRosterStatus():
+        return 'OrderedRosterStatus';
+      case _iqes4upk.OrganisationLabel():
+        return 'OrganisationLabel';
+      case _ik0l3spy.RosterAccess():
+        return 'RosterAccess';
+      case _i1aan681.RosterReading():
+        return 'RosterReading';
       case _iztepymd.DependencyStatus():
         return 'DependencyStatus';
       case _if75m2mz.HealthReport():
@@ -1059,6 +1182,24 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'MemberState') {
       return deserialize<_igipkeh7.MemberState>(data['data']);
+    }
+    if (dataClassName == 'OrderedCharacter') {
+      return deserialize<_i7ioucgl.OrderedCharacter>(data['data']);
+    }
+    if (dataClassName == 'OrderedRosterPage') {
+      return deserialize<_ijjgmgbu.OrderedRosterPage>(data['data']);
+    }
+    if (dataClassName == 'OrderedRosterStatus') {
+      return deserialize<_ivdk79l1.OrderedRosterStatus>(data['data']);
+    }
+    if (dataClassName == 'OrganisationLabel') {
+      return deserialize<_iqes4upk.OrganisationLabel>(data['data']);
+    }
+    if (dataClassName == 'RosterAccess') {
+      return deserialize<_ik0l3spy.RosterAccess>(data['data']);
+    }
+    if (dataClassName == 'RosterReading') {
+      return deserialize<_i1aan681.RosterReading>(data['data']);
     }
     if (dataClassName == 'DependencyStatus') {
       return deserialize<_iztepymd.DependencyStatus>(data['data']);

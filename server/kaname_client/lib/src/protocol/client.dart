@@ -33,6 +33,10 @@ import 'package:kaname_client/src/protocol/esi/member_account_mutation.dart'
     as _i20i8hj3;
 import 'package:kaname_client/src/protocol/esi/member_roster_page.dart'
     as _iboz0353;
+import 'package:kaname_client/src/protocol/esi/ordered_roster_page.dart'
+    as _ikrhpj1o;
+import 'package:kaname_client/src/protocol/esi/organisation_label.dart'
+    as _izxpklwy;
 import 'package:kaname_client/src/protocol/health/health_report.dart'
     as _ipujyub9;
 import 'package:kaname_client/src/protocol/static_data/admin_answer.dart'
@@ -224,6 +228,22 @@ class EndpointMemberRoster extends _isc.EndpointRef {
         'memberRoster',
         'page',
         {'after': after},
+      );
+
+  /// Ordered account cards. The legacy endpoint competes for the same slot.
+  _ida.Future<_ikrhpj1o.OrderedRosterPage> ordered(String? after) =>
+      caller.callServerEndpoint<_ikrhpj1o.OrderedRosterPage>(
+        'memberRoster',
+        'ordered',
+        {'after': after},
+      );
+
+  /// Collects already scheduled public facts. Accepts no EVE subject IDs.
+  _ida.Future<List<_izxpklwy.OrganisationLabel>> labels(String reference) =>
+      caller.callServerEndpoint<List<_izxpklwy.OrganisationLabel>>(
+        'memberRoster',
+        'labels',
+        {'reference': reference},
       );
 }
 

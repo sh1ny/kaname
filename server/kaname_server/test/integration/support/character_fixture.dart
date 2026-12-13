@@ -9,6 +9,8 @@ import 'package:kaname_esi_scheduler/kaname_esi_scheduler.dart';
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:kaname_server/src/esi/esi_call_log_store.dart';
+import 'package:kaname_server/src/esi/member_roster_endpoint.dart';
+import 'package:kaname_server/src/esi/member_roster_store.dart';
 import 'package:kaname_server/src/esi/server_esi_vault.dart';
 import 'package:kaname_server/src/esi/server_sso_grants.dart';
 import 'package:kaname_server/src/esi/sso_handoff.dart';
@@ -206,12 +208,14 @@ final class CharacterFixture {
       authenticationHandler: (session, bearer) =>
           sessions.authenticate(session, bearer),
       middleware: [
+        MemberRosterIngress().middleware,
         (next) =>
             (request) => route.middleware(next)(request),
       ],
     );
     addTearDown(pod.stop);
     addTearDown(client.close);
+    MemberRosterStore.install(pod.pod, policy, null);
     sessions = SsoSessions(
       now: () {
         onSessionRead?.call();

@@ -5,7 +5,7 @@ import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:serverpod/serverpod.dart';
 
 import '../access_control/capability_gate.dart';
-import '../generated/protocol.dart' show SsoIdentityRow;
+import '../generated/protocol.dart' show MemberState, SsoIdentityRow;
 import '../network/client_identity.dart';
 import '../network/trusted_proxies.dart';
 import 'character_action.dart';
@@ -13,6 +13,7 @@ import 'character_permission.dart';
 import 'closing_page.dart';
 import 'esi_call_log_store.dart';
 import 'member_accounts.dart';
+import 'member_roster_store.dart';
 import 'server_sso_grants.dart';
 import 'session_client.dart';
 import 'sso_cookie_request.dart';
@@ -444,8 +445,21 @@ final class SsoRoute {
                 LocalMismatch():
               throw StateError('Not a permission detail or removal.');
             case CharacterDetails():
+              final effect = await MemberRosterStore.consequence(
+                s,
+                tx,
+                actor.accountId,
+                target.id!,
+              );
               budget.remaining();
-              return _json(200, grants.details(permission));
+              return _json(200, {
+                ...grants.details(permission),
+                'rank': effect.rank.name,
+                'remainingRank': effect.remaining.name,
+                if (effect.rank == MemberState.member &&
+                    effect.remaining == MemberState.guest)
+                  'remainingName': effect.name,
+              });
             case RemoveSkills(:final revision):
               if (revision != target.authorityRevision) return _staleTarget();
               if (!permission.canRemove) return _failure(403);
@@ -1441,6 +1455,7 @@ final class SsoRoute {
     }
     return _json(200, {
       'standing': shown.name,
+      'accountVersion': 1,
       'memberId': viewer.accountId.toString(),
       'characterId': viewer.identity.characterId.toString(),
       'characterName': viewer.identity.characterName,

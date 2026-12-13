@@ -1941,6 +1941,21 @@ void main() {
           429,
         );
         expect((await web(key)).statusCode, 429);
+        expect(
+          (await native(
+            key,
+            body: '{"method":"ordered","after":null}',
+          )).statusCode,
+          429,
+        );
+        expect(
+          (await native(
+            key,
+            endpoint: 'memberRoster/ordered',
+            body: '{}',
+          )).statusCode,
+          429,
+        );
         expect(lookups, 4);
         for (final (endpoint, body) in [
           ('memberRoster', '{'),

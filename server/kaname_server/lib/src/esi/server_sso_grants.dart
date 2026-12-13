@@ -24,6 +24,9 @@ final class ServerSsoGrants {
   final SsoSessions _sessions;
   final SsoCharacterGate _gate;
   final ScopePolicy? _policy;
+
+  /// The same immutable policy used to project ordered account cards.
+  ScopePolicy? get policy => _policy;
   final ServerEsiVault _vault;
   final CcpOAuth _oauth;
   final CcpJwtVerifier _verifier;

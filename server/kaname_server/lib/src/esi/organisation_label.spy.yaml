@@ -1,0 +1,6 @@
+class: OrganisationLabel
+fields:
+  alliance: bool
+  subject: String
+  name: String
+  ticker: String

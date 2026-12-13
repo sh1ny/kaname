@@ -5,6 +5,8 @@ import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:serverpod/serverpod.dart';
 
 import '../network/trusted_proxies.dart';
+import 'member_roster_store.dart';
+import 'organisation_labels.dart';
 import 'server_esi_runtime.dart';
 import 'server_esi_vault.dart';
 import 'server_sso_grants.dart';
@@ -139,6 +141,16 @@ final class ServerSso {
             (pod.getPassword('serviceSecret')?.isNotEmpty ?? false)
         ? esiRuntime()
         : null;
+    MemberRosterStore.install(
+      pod,
+      grants.policy,
+      esi == null
+          ? null
+          : OrganisationLabels.forClient(
+              esi.client(EsiPriority.interactive),
+              now: now,
+            ),
+    );
     final route = SsoRoute(
       registration: registration,
       allowLocalHttp: localhost,
