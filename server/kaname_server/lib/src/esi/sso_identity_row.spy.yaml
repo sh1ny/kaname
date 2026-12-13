@@ -11,6 +11,8 @@ fields:
   wasDetached: bool, default=false
   ### Advances only on a verified change of CCP owner.
   ownershipGeneration: int, default=0
+  ### Fences stale approvals across changes of membership, permission or reader.
+  authorityRevision: int, default=0
   ### Only ordinary connected sign-in can attach this identity after transfer.
   awaitingSignIn: bool, default=false
   ### Runtime and high-water mark of browser attempts at the last transfer.

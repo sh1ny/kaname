@@ -334,29 +334,43 @@ final class SsoHandoff {
       return SsoHandoffStatus.blocked;
     }
     final character = viewer.identity.characterId;
-    return await _gate.run(character, () async {
-          if (await _live(session, viewer) == null) {
-            return SsoHandoffStatus.blocked;
-          }
-          final row = await ServerSsoGrants.assignment(session, character);
-          final digest = ssoDigest(proof);
-          if (row == null ||
-              row.generation != generation ||
-              !_matches(row, digest)) {
-            return SsoHandoffStatus.blocked;
-          }
-          if (_releaseRecorded(row)) return SsoHandoffStatus.released;
-          if (row.phase != 'deviceReserved') return SsoHandoffStatus.blocked;
-          return await _cas(
-                session,
-                row,
-                phase: 'serverReserved',
-                generation: generation,
-                digest: digest,
-              )
-              ? SsoHandoffStatus.released
-              : SsoHandoffStatus.pending;
-        }) ??
+    return await _gate.run(
+          character,
+          () => session.db.transaction((tx) async {
+            final access = await _sessions.lockAccess(
+              session,
+              tx,
+              viewer,
+              character,
+            );
+            if (access == null || access.target.blocked) {
+              return SsoHandoffStatus.blocked;
+            }
+            final row = await ServerSsoGrants.assignment(
+              session,
+              character,
+              transaction: tx,
+            );
+            final digest = ssoDigest(proof);
+            if (row == null ||
+                row.generation != generation ||
+                !_matches(row, digest)) {
+              return SsoHandoffStatus.blocked;
+            }
+            if (_releaseRecorded(row)) return SsoHandoffStatus.released;
+            if (row.phase != 'deviceReserved') return SsoHandoffStatus.blocked;
+            return await _cas(
+                  session,
+                  row,
+                  phase: 'serverReserved',
+                  generation: generation,
+                  digest: digest,
+                  transaction: tx,
+                )
+                ? SsoHandoffStatus.released
+                : SsoHandoffStatus.pending;
+          }),
+        ) ??
         SsoHandoffStatus.pending;
   }
 
@@ -375,30 +389,50 @@ final class SsoHandoff {
       return SsoHandoffStatus.blocked;
     }
     final character = viewer.identity.characterId;
-    return await _gate.run(character, () async {
-          if (await _live(session, viewer) == null) {
-            return SsoHandoffStatus.blocked;
-          }
-          final digest = ssoDigest(proof);
-          final row = await ServerSsoGrants.assignment(session, character);
-          if (row != null) {
-            return row.generation == 1 &&
-                    _matches(row, digest) &&
-                    _releaseRecorded(row)
-                ? SsoHandoffStatus.released
-                : SsoHandoffStatus.blocked;
-          }
-          await SsoHolderRow.db.insertRow(
-            session,
-            SsoHolderRow(
-              characterId: character,
-              phase: 'serverReserved',
-              generation: 1,
-              proofDigest: digest,
-            ),
-          );
-          return SsoHandoffStatus.released;
-        }) ??
+    return await _gate.run(
+          character,
+          () => session.db.transaction((tx) async {
+            final access = await _sessions.lockAccess(
+              session,
+              tx,
+              viewer,
+              character,
+            );
+            if (access == null ||
+                access.target.blocked ||
+                !ssoDigestMatches(
+                  ownerFingerprint,
+                  _ownerFingerprint(access.target),
+                )) {
+              return SsoHandoffStatus.blocked;
+            }
+            final digest = ssoDigest(proof);
+            final row = await ServerSsoGrants.assignment(
+              session,
+              character,
+              transaction: tx,
+            );
+            if (row != null) {
+              return row.generation == 1 &&
+                      _matches(row, digest) &&
+                      _releaseRecorded(row)
+                  ? SsoHandoffStatus.released
+                  : SsoHandoffStatus.blocked;
+            }
+            await SsoHolderRow.db.insertRow(
+              session,
+              SsoHolderRow(
+                characterId: character,
+                phase: 'serverReserved',
+                generation: 1,
+                proofDigest: digest,
+              ),
+              transaction: tx,
+            );
+            await SsoSessions.advanceAuthority(session, tx, character);
+            return SsoHandoffStatus.released;
+          }),
+        ) ??
         SsoHandoffStatus.pending;
   }
 
@@ -507,7 +541,7 @@ RETURNING id
     required String phase,
     required int generation,
     required String digest,
-    Transaction? transaction,
+    required Transaction transaction,
     int? takeOwnership,
   }) async {
     final rows = await session.db.unsafeQuery(
@@ -531,6 +565,8 @@ RETURNING id
       ]),
       transaction: transaction,
     );
-    return rows.isNotEmpty;
+    if (rows.isEmpty) return false;
+    await SsoSessions.advanceAuthority(session, transaction, row.characterId);
+    return true;
   }
 }

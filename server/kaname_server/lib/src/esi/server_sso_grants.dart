@@ -152,7 +152,16 @@ final class ServerSsoGrants implements SsoGrantAuthority {
                 existing,
                 transaction: tx,
               );
+              await SsoSessions.advanceAuthority(
+                session,
+                tx,
+                identity.characterId,
+              );
             }
+            return true;
+          }
+          if (existing?.owner == identity.owner &&
+              existing?.policyFingerprint == policy.fingerprint) {
             return true;
           }
           if (existing == null) {
@@ -176,6 +185,7 @@ final class ServerSsoGrants implements SsoGrantAuthority {
               transaction: tx,
             );
           }
+          await SsoSessions.advanceAuthority(session, tx, identity.characterId);
           return true;
         });
       }) ??
@@ -312,6 +322,7 @@ final class ServerSsoGrants implements SsoGrantAuthority {
     SsoHolderRow? observed,
   ) async {
     final scopeList = identity.scopes.toList()..sort();
+    await SsoSessions.advanceAuthority(session, tx, identity.characterId);
     if (observed == null) {
       await SsoHolderRow.db.insertRow(
         session,

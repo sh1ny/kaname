@@ -69,7 +69,12 @@ final class MemberAccounts {
     try {
       final result = await session.db.transaction<MemberLinkResult>((tx) async {
         if (!fresh()) return const LinkRefused();
-        await _lockCharacters(session, tx, actor.character, claims.characterId);
+        await SsoSessions.lockCharacters(
+          session,
+          tx,
+          actor.character,
+          claims.characterId,
+        );
         final target = await _character(session, tx, claims.characterId);
         if (!fresh() ||
             target != null &&
@@ -143,6 +148,7 @@ final class MemberAccounts {
               owner: claims.owner,
               blocked: false,
               accountId: actor.account,
+              authorityRevision: 1,
             ),
             transaction: tx,
           );
@@ -153,8 +159,9 @@ final class MemberAccounts {
             target.copyWith(
               accountId: actor.account,
               characterName: claims.name,
+              authorityRevision: SsoSessions.nextRevision(target),
             ),
-            columns: (t) => [t.accountId, t.characterName],
+            columns: (t) => [t.accountId, t.characterName, t.authorityRevision],
             transaction: tx,
           );
         }
@@ -206,7 +213,7 @@ final class MemberAccounts {
     int character, {
     required bool detach,
   }) => session.db.transaction((tx) async {
-    await _lockCharacters(session, tx, actor.character, character);
+    await SsoSessions.lockCharacters(session, tx, actor.character, character);
     final main = (await SsoSessions.lockAccountMains(
       session,
       tx,
@@ -236,8 +243,12 @@ final class MemberAccounts {
     if (id == main) return MemberAccountStatus.mainRequired;
     await SsoIdentityRow.db.updateRow(
       session,
-      target.copyWith(accountId: null, wasDetached: true),
-      columns: (t) => [t.accountId, t.wasDetached],
+      target.copyWith(
+        accountId: null,
+        wasDetached: true,
+        authorityRevision: SsoSessions.nextRevision(target),
+      ),
+      columns: (t) => [t.accountId, t.wasDetached, t.authorityRevision],
       transaction: tx,
     );
     await SsoSessionRow.db.deleteWhere(
@@ -267,24 +278,6 @@ final class MemberAccounts {
       transaction: tx,
     );
     return live?.identity.characterId == actor.character;
-  }
-
-  static Future<void> _lockCharacters(
-    Session session,
-    Transaction tx,
-    int a,
-    int b,
-  ) async {
-    await session.db.unsafeExecute(
-      "SET LOCAL lock_timeout = '1s'",
-      transaction: tx,
-    );
-    await session.db.unsafeExecute(
-      "SET LOCAL statement_timeout = '10s'",
-      transaction: tx,
-    );
-    await SsoSessions.lockCharacter(session, tx, a <= b ? a : b);
-    if (a != b) await SsoSessions.lockCharacter(session, tx, a > b ? a : b);
   }
 
   static Future<SsoIdentityRow?> _character(

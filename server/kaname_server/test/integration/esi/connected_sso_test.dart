@@ -81,6 +81,7 @@ void main() {
   Future<void> Function(Session, Transaction)? afterAccountLock;
   Future<void> Function()? beforeViewerReply;
   late bool persistReceipts;
+  late int expectedReader;
   late JsonWebKey signing;
   Future<void> Function()? beforeSession;
   Future<void> Function()? beforeReservation;
@@ -124,6 +125,7 @@ void main() {
     beforeReservation = null;
     beforeTakeReply = null;
     persistReceipts = false;
+    expectedReader = 410;
     final upstream = MockClient((request) async {
       if (request.url.path.startsWith('/.well-known/')) {
         return http.Response(
@@ -323,7 +325,7 @@ void main() {
         }
       },
       send: (request, token, _) async {
-        expect(request.target.path, '/characters/410/skills');
+        expect(request.target.path, '/characters/$expectedReader/skills');
         expect(issued, contains(token));
         final beforeWire = beforeSkillsWire;
         if (beforeWire != null) await beforeWire();
@@ -1543,6 +1545,73 @@ void main() {
       200,
     );
     expect((await signIn())['memberId'], main['memberId']);
+  });
+
+  Future<int> revisionOfAlt() => pod.pod.withSession((s) async {
+    final rows = await s.db.unsafeQuery(
+      'SELECT "authorityRevision" FROM esi_identity WHERE "characterId" = 411',
+    );
+    return rows.single.single as int;
+  }, enableLogging: false);
+
+  test('An eligible direct move keeps Skills', () async {
+    final main = await signIn();
+    final bearer = main['session'] as String;
+    characterId = 411;
+    final old = await signIn();
+    final previous = old['session'] as String;
+    persistReceipts = true;
+    expectedReader = 411;
+    final initial = await revisionOfAlt();
+    await authorize(previous);
+    expect(await revisionOfAlt(), greaterThan(initial));
+    expect((await post('skills', {}, bearer: previous)).statusCode, 200);
+    Future<List<String>> saved() => pod.pod.withSession((s) async {
+      final rows = await s.db.unsafeQuery('''
+        SELECT to_jsonb(o)::text FROM esi_scope_opt_in o
+        UNION ALL SELECT to_jsonb(h)::text FROM esi_holder_assignment h
+        UNION ALL SELECT to_jsonb(v)::text FROM esi_token_vault v
+        UNION ALL SELECT to_jsonb(r)::text FROM esi_call_log_entry r
+        WHERE "characterId" = 411
+        ORDER BY 1
+      ''');
+      return rows.map((r) => r.single as String).toList();
+    }, enableLogging: false);
+    final before = await saved();
+    expect(before, hasLength(4));
+    final prior = await revisionOfAlt();
+    expect((await linkAlt(bearer, 411)).statusCode, 200);
+    final moved = await revisionOfAlt();
+    expect(moved, greaterThan(prior));
+    expect(await saved(), before);
+    expect((await post('viewer', {}, bearer: previous)).statusCode, 401);
+    expect((await linkAlt(bearer, 411)).statusCode, 200);
+    expect(await revisionOfAlt(), moved);
+    expect(
+      (await accountRpc(bearer, 'unlink', {'characterId': '411'})).statusCode,
+      200,
+    );
+    final detached = await revisionOfAlt();
+    expect(detached, greaterThan(moved));
+    expect((await linkAlt(bearer, 411)).statusCode, 200);
+    expect(await revisionOfAlt(), greaterThan(detached));
+    expect(await saved(), before);
+  });
+
+  test('revision exhaustion rolls back a detach', () async {
+    final main = await signIn();
+    final bearer = main['session'] as String;
+    expect((await linkAlt(bearer, 411)).statusCode, 200);
+    final alt = (await signIn())['session'] as String;
+    await pod.pod.withSession(
+      (s) => s.db.unsafeExecute(
+        'UPDATE esi_identity SET "authorityRevision" = 9223372036854775807 WHERE "characterId" = 411',
+      ),
+      enableLogging: false,
+    );
+    await accountRpc(bearer, 'unlink', {'characterId': '411'});
+    expect(await revisionOfAlt(), 9223372036854775807);
+    expect((await post('viewer', {}, bearer: alt)).statusCode, 200);
   });
 
   test('absorbs an eligible singleton and revokes its sessions', () async {
