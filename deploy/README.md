@@ -171,6 +171,14 @@ setup, and assignments never follow a character through transfer.
 ESI permissions come from `KANAME_ESI_SCOPE_POLICY`; a missing or invalid
 policy permits identity sign-in but does not grant a skills scope.
 
+In **Settings → EVE account**, open **Details** beside a linked character.
+Use **Allow** to request Skills for that character, or **Allow again** to
+renew it. **Remove** stops new reads even if the server requires Skills.
+It clears the permission in Kaname, not at EVE Online. To change where a
+character is read, start the move on the connected desktop that will read
+it. Only that computer can give control back. If a move stops midway,
+open Details on that computer to continue it.
+
 One sign-in lets a pilot request Skills access for a linked character.
 EVE must approve the request as that character. If the pilot approves as
 someone else or EVE omits Skills, retry the permission request, not sign-in.

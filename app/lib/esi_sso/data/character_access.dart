@@ -29,6 +29,7 @@ enum AccessResult {
   stale,
   removed,
   granted,
+  invalidCode,
   wrongCharacter,
   missingSkills,
   refused,

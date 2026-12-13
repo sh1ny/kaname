@@ -76,7 +76,12 @@ void main() {
         expect(response.body, isNot(contains('refresh-secret')));
         final code = RegExp('<code>([^<]+)</code>')
             .firstMatch(response.body)![1]!;
-        expect((await f.complete(a, code: 'A' * 22)).statusCode, 400);
+        final invalid = await f.complete(
+          a,
+          code: code.startsWith('A') ? 'B' * 22 : 'A' * 22,
+        );
+        expect(invalid.statusCode, 400);
+        expect(jsonDecode(invalid.body), {'status': 'invalidCode'});
         final reply = await f.complete(a, code: code);
         expect(jsonDecode(reply.body), {
           'status': reason,

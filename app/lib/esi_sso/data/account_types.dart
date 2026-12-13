@@ -349,6 +349,9 @@ abstract interface class CharacterDesktop implements DesktopAccount {
   /// Checks the original computer's evidence before offering actions.
   Future<LocalReading> localReading(String origin, String character);
 
+  /// Reopens only the currently pending local approval, never a new attempt.
+  Future<bool> reopenLocal();
+
   /// Makes a single scoped request and rechecks the reservation before saving.
   Future<LocalApproval> allowLocal(SavedTakeSource source);
 

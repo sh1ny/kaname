@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/logic/character_access.dart';
 import 'package:kaname_app/esi_sso/ui/esi_account_section.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/server/data/server_address.dart';
@@ -16,7 +18,7 @@ void main() {
     tester,
   ) async {
     var status = 503;
-    final clock = DateTime(2026, 11, 25, 15, 28);
+    var clock = DateTime(2026, 11, 25, 15, 28);
     var refusal = <String, Object?>{};
     var reads = 0;
     final client = MockClient((request) async {
@@ -28,7 +30,10 @@ void main() {
         'holder': 'serverHeld',
       };
       if (request.url.pathSegments case [..., 'memberRoster', 'page']) {
-        return http.Response('{"status":"ok","characters":[]}', 200);
+        return http.Response(
+          '{"status":"ok","characters":[{"characterId":"410","name":"Pilot","blocked":false}]}',
+          200,
+        );
       }
       switch (request.url.pathSegments.last) {
         case 'begin':
@@ -46,7 +51,25 @@ void main() {
           );
         case 'viewer':
           return http.Response(jsonEncode(pilot), 200);
-        case 'skills':
+        case 'character-access':
+          return http.Response(
+            jsonEncode({
+              'characterId': '410',
+              'characterName': 'Pilot',
+              'revision': '0',
+              'generation': '1',
+              'phase': 'serverHeld',
+              'policy': 'optional',
+              'permission': 'saved',
+              'blocked': false,
+              'canRemove': true,
+              'canRead': true,
+              'canMove': true,
+              'canAllow': true,
+            }),
+            200,
+          );
+        case 'character-skills':
           reads++;
           return http.Response(jsonEncode(refusal), status);
         default:
@@ -58,6 +81,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            desktopAccountProvider.overrideWith((_) async => null),
+            characterClockProvider.overrideWithValue(() => clock),
             serverTargetProvider.overrideWithBuild(
               (_, _) => ConfiguredServer(Uri.parse('https://kaname.test/api/')),
             ),
@@ -81,6 +106,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Finish sign-in'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Details'));
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
       const reasons = {
         'budget': 'EVE’s rate limit does not allow this request yet.',
         'stopped': 'EVE calls are paused because a request limit was reached.',
@@ -101,7 +129,7 @@ void main() {
             'One request is already checking this EVE rate limit.',
       };
       Future<void> read() async {
-        final button = find.text('Read skills on server');
+        final button = find.text('Read skills');
         await tester.ensureVisible(button);
         await tester.tap(button);
         await tester.pumpAndSettle();
@@ -122,6 +150,8 @@ void main() {
       };
       await read();
       expect(find.textContaining('3:28:30'), findsOneWidget);
+      clock = clock.add(const Duration(seconds: 30));
+      await tester.pump(const Duration(seconds: 30));
       refusal['retryAt'] = 0;
       await read();
       expect(find.text('You can try again now.'), findsOneWidget);

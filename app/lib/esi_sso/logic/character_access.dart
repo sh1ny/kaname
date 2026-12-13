@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kaname_esi/kaname_esi.dart' show EsiRefusalReason;
 
 import '../data/account_types.dart';
 import '../data/character_access.dart';
@@ -285,6 +286,9 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
     final confirmed = await account.reloadViewer();
     if (!_same(op)) return;
     final present = _current(op);
+    // A proxy rejection or an expired grant says nothing about membership.
+    // Invalidate receipts on a transfer, an uncertain write, or loss of the
+    // selected target, not on every refused request.
     if (membership) {
       if (ref.read(callLogProvider.exists)) {
         ref.read(callLogProvider.notifier).restartOnNextEpoch();
@@ -330,6 +334,19 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
         name: hidden ? null : name,
         returned: returned,
       );
+      if (!membership &&
+          _current(next) &&
+          state.details == null &&
+          (result == AccessResult.refused ||
+              result == AccessResult.denied ||
+              result == AccessResult.reauthorize)) {
+        _advancing = true;
+        try {
+          ref.read(membershipEpochProvider.notifier).advance();
+        } finally {
+          _advancing = false;
+        }
+      }
     }
   }
 
@@ -349,6 +366,10 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
         ? await _desktop!.localSkills(op.actor.origin, op.id)
         : await op.actor.readCharacter(info.target);
     if (!_current(op)) return;
+    if (refusal?.reason == EsiRefusalReason.invalidContext && !local) {
+      await ref.read(accountProvider.notifier).checkSession(op.actor);
+      if (!_current(op)) return;
+    }
     if (notice == AccountNotice.blocked ||
         notice == AccountNotice.signedOut ||
         notice == AccountNotice.reauthorize) {
@@ -357,7 +378,6 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
         notice == AccountNotice.reauthorize
             ? AccessResult.reauthorize
             : AccessResult.denied,
-        membership: !local,
       );
       return;
     }
@@ -495,18 +515,37 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
     final op = _begin(id, AccessWork.authorizing);
     if (op == null) return;
     final result = await op.actor.completeCharacter(attempt, code);
+    if (result.result == AccessResult.invalidCode) {
+      _report(
+        op,
+        AccessResult.invalidCode,
+        attempt: attempt,
+        work: AccessWork.waiting,
+      );
+      return;
+    }
     await _settle(
       op,
       result.result,
       name: result.name,
       membership:
-          result.result == AccessResult.refused ||
+          result.result == AccessResult.transferred ||
           result.result == AccessResult.unknown,
     );
   }
 
   /// Stops waiting in this view. A web callback can still settle later.
   void dismissApproval() {
+    if (state.work == AccessWork.authorizing && state.localControl) {
+      _desktop?.cancel();
+      _sequence++;
+      state = CharacterView(
+        character: state.character,
+        details: state.details,
+        local: state.local,
+      );
+      return;
+    }
     if (state.work != AccessWork.waiting) return;
     if (state.attempt == null) ref.read(signInProvider.notifier).cancel();
     state = CharacterView(
@@ -517,6 +556,12 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
       result: state.returned ? AccessResult.cancelled : AccessResult.none,
     );
   }
+
+  /// Reuses the in-flight PKCE attempt on this computer only.
+  Future<bool> reopenLocal() async =>
+      state.work == AccessWork.authorizing &&
+      state.localControl &&
+      await _desktop!.reopenLocal();
 
   /// Takes or reconciles one source. Fresh approval is a separate step.
   Future<void> take() async {

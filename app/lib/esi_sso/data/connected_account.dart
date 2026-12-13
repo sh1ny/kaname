@@ -410,10 +410,12 @@ final class ConnectedSession implements HolderRemote {
       }
     }
     return (
-      result: switch (reply.code) {
-        401 || 409 => AccessResult.signedOut,
-        403 => AccessResult.refused,
-        400 => AccessResult.expired,
+      result: switch ((reply.code, reply.body)) {
+        (401 || 409, _) => AccessResult.signedOut,
+        (403, _) => AccessResult.refused,
+        (400, {'status': 'invalidCode'} && Map(length: 1)) =>
+          AccessResult.invalidCode,
+        (400, _) => AccessResult.expired,
         _ => AccessResult.unknown,
       },
       name: null,

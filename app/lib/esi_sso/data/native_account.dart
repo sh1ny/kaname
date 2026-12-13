@@ -48,6 +48,17 @@ final class NativeAccount implements CharacterDesktop {
   final DeviceStore _store;
   final http.Client _http;
   final Future<bool> Function(Uri) _launch;
+  Uri? _approvalUrl;
+
+  @override
+  Future<bool> reopenLocal() async {
+    final url = _approvalUrl;
+    return url != null &&
+        !_authorizationCancelled &&
+        !_closing &&
+        await _launch(url);
+  }
+
   final DateTime Function() _now;
   late final CcpOAuth _oauth;
   late final CcpJwtVerifier _verifier;
@@ -246,11 +257,19 @@ final class NativeAccount implements CharacterDesktop {
     if (!unchanged()) return _outcome(AccountNotice.cancelled);
     final scopes = ScopePolicy.personalSkills.reservationScopes;
     if (scopes.isEmpty) return _outcome(AccountNotice.blocked);
-    final result = await _pkce.run(
-      clientId: row.registration,
-      scopes: scopes,
-      launch: _launch,
-    );
+    final NativePkceResult result;
+    try {
+      result = await _pkce.run(
+        clientId: row.registration,
+        scopes: scopes,
+        launch: (url) {
+          if (!selected) _approvalUrl = url;
+          return _launch(url);
+        },
+      );
+    } finally {
+      _approvalUrl = null;
+    }
     if (!unchanged()) return _outcome(AccountNotice.cancelled);
     if (result case NativeScopeMismatch(:final character)) {
       return _outcome(

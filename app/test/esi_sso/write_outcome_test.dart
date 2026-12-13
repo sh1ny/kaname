@@ -1006,10 +1006,12 @@ void main() {
 
     expect(tab.state.attempt, isNull);
     expect(find.byKey(SignInKeys.waiting), findsNothing);
-    for (final key in [SignInKeys.addCharacter, SignInKeys.grantPermission]) {
-      final button = tester.widget<FilledButton>(find.byKey(key));
-      expect(button.onPressed, isNotNull);
-    }
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(SignInKeys.addCharacter))
+          .onPressed,
+      isNotNull,
+    );
 
     // A's outcome is still asked about on the next check, and says nothing
     // under B.
@@ -1085,17 +1087,65 @@ void main() {
     expect(tab.state.attempt, isNotNull);
     expect(find.byKey(SignInKeys.waiting), findsOne);
     // The button is off while an attempt waits.
-    expect(find.byKey(SignInKeys.grantPermission), findsOne);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(SignInKeys.addCharacter))
+          .onPressed,
+      isNull,
+    );
   });
 
   testWidgets('the permission button starts a scoped attempt', (tester) async {
-    final tab = await _open(tester);
-
-    await tester.ensureVisible(find.byKey(SignInKeys.grantPermission));
-    await tester.tap(find.byKey(SignInKeys.grantPermission));
-    await tester.pumpAndSettle();
-
-    expect(tab.rig.attempts.begins.single['scoped'], true);
+    final tab = await _open(
+      tester,
+      prepare: (server) {
+        server.routes['/api/memberRoster/page'] = (_) => json(
+          MemberRosterPage(
+            status: MemberRosterStatus.ok,
+            accountId: '9007199254740993',
+            characters: [
+              MemberCharacter(characterId: '456', name: 'Alt', blocked: false),
+            ],
+          ).toJson(),
+        );
+        server.routes['/auth/esi/character-access'] = (_) => json({
+          'characterId': '456',
+          'characterName': 'Alt',
+          'blocked': false,
+          'phase': 'unassigned',
+          'generation': '0',
+          'revision': '2',
+          'policy': 'optional',
+          'permission': 'none',
+          'canAllow': true,
+          'canRead': false,
+          'canMove': false,
+          'canRemove': false,
+        });
+      },
+    );
+    for (final label in ['Details', 'Allow', 'Allow on EVE Online']) {
+      final button = find.text(label);
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+    expect(tab.rig.attempts.begins.single, containsPair('characterId', '456'));
+    expect(
+      tab.rig.attempts.begins.single,
+      containsPair('permission', 'skills'),
+    );
     expect(tab.rig.opener.windows, hasLength(1));
+    expect(tab.rig.opener.log, ['open', 'begin', 'navigate']);
+    expect(find.textContaining('Approve as Alt'), findsOneWidget);
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    tab.rig.attempts.answerWith(settled('granted'));
+    await tab.focus(tester);
+    expect(find.textContaining('Kaname may now read'), findsNothing);
+    expect(
+      tab.rig.server.to('/auth/esi/character-access').length,
+      greaterThan(1),
+    );
   });
 }

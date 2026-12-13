@@ -662,6 +662,569 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get characterMay => 'Kaname may read';
+
+  @override
+  String get characterSkills => 'Skills';
+
+  @override
+  String characterLoading(String name) {
+    return '$name, loading details';
+  }
+
+  @override
+  String characterLoadFailed(String name) {
+    return 'Kaname couldn\'t load $name\'s details.';
+  }
+
+  @override
+  String get characterUnsupported =>
+      'This Kaname server can\'t show each character\'s permissions yet. It needs an update from whoever runs it.';
+
+  @override
+  String get characterRules =>
+      'This Kaname server\'s permission rules aren\'t available. Nothing can be allowed or read until whoever runs it fixes that.';
+
+  @override
+  String get characterDisabled =>
+      'This Kaname server has Skills switched off. It can\'t be allowed or read here.';
+
+  @override
+  String get characterStillRemove => 'You can still remove a saved permission.';
+
+  @override
+  String characterBlocked(String name) {
+    return '$name is blocked on this Kaname server. EVE Online reported a different owner for it at some point.';
+  }
+
+  @override
+  String get characterCannot =>
+      'While it is blocked, Kaname can\'t ask for its permissions, read it or move its reading.';
+
+  @override
+  String get characterNever => 'Not allowed. Read skills needs it.';
+
+  @override
+  String get characterRequired =>
+      'Not allowed. Your Kaname server requires it.';
+
+  @override
+  String get characterAllowed => 'Read skills uses it.';
+
+  @override
+  String get characterPast => 'Allowed before. It can\'t be used now.';
+
+  @override
+  String get characterRenew =>
+      'Needs your approval again. Read skills can\'t use it until then.';
+
+  @override
+  String get characterConsent =>
+      'Saved, but your Kaname server has no current EVE Online approval for reading. Read skills can\'t use it.';
+
+  @override
+  String get characterLocalBlocked =>
+      'Blocked on this computer. It can\'t be used or allowed again here.';
+
+  @override
+  String get characterLocalSaved => 'Saved on this computer.';
+
+  @override
+  String characterBlockedHere(String name) {
+    return 'Not allowed. It can\'t be allowed while $name is blocked.';
+  }
+
+  @override
+  String get characterElsewhere => 'Managed on that computer.';
+
+  @override
+  String get characterWhileMoving => 'Still saved on your Kaname server.';
+
+  @override
+  String get characterNotSaved =>
+      'Not saved on your Kaname server. It can\'t be allowed until the move is settled.';
+
+  @override
+  String get characterAllow => 'Allow';
+
+  @override
+  String get characterAgain => 'Allow again';
+
+  @override
+  String get characterRemove => 'Remove';
+
+  @override
+  String get characterReadBy => 'Read by';
+
+  @override
+  String get characterControl => 'Controlled by';
+
+  @override
+  String get characterServer => 'Your Kaname server';
+
+  @override
+  String get characterComputer => 'This computer';
+
+  @override
+  String get characterComputerOnly => 'This computer only';
+
+  @override
+  String get characterOther => 'Another computer';
+
+  @override
+  String get characterNobody => 'Nobody yet';
+
+  @override
+  String get characterUnfinished => 'Nobody right now';
+
+  @override
+  String get characterUnconfirmed => 'Not confirmed';
+
+  @override
+  String get characterStart => 'Reading can start when you allow Skills.';
+
+  @override
+  String characterServerReads(String name) {
+    return 'It reads $name when you press Read skills, on any device where you\'re signed in.';
+  }
+
+  @override
+  String get characterApp =>
+      'To read it on your own computer instead, open the Kaname app there.';
+
+  @override
+  String get characterMove => 'Move reading to this computer';
+
+  @override
+  String get characterGive => 'Let your Kaname server read it';
+
+  @override
+  String characterLocal(String name) {
+    return 'Only the app on this computer can read $name, and only it can give the reading back.';
+  }
+
+  @override
+  String characterRemote(String name) {
+    return 'Only that computer can change what Kaname may read for $name, or give the reading back. Open the Kaname app there.';
+  }
+
+  @override
+  String get characterLost =>
+      'If you no longer have that computer, this can\'t be changed yet.';
+
+  @override
+  String get characterBlockedRemote =>
+      'Nothing can be changed from here. Only that computer can stop its own reading and delete its permission.';
+
+  @override
+  String get characterBlockedControl =>
+      'You can stop reading and delete the permission here. This computer stays in control.';
+
+  @override
+  String characterBlockedGive(String name) {
+    return 'You can give the reading back once $name is no longer blocked.';
+  }
+
+  @override
+  String characterBlockedOnly(String name) {
+    return 'It can\'t read $name now. You can give the reading back at once. Your Kaname server then needs your approval on EVE Online.';
+  }
+
+  @override
+  String get characterParking =>
+      'A move to another computer was started and isn\'t finished. It may have been interrupted. Only that computer can continue it.';
+
+  @override
+  String get characterLostMove =>
+      'If you no longer have that computer, the move can\'t be finished or cancelled yet.';
+
+  @override
+  String characterNeeds(String name) {
+    return 'It needs your approval on EVE Online before it can read $name.';
+  }
+
+  @override
+  String get characterUnfinishedHere =>
+      'The move to this computer isn\'t finished.';
+
+  @override
+  String get characterContinueMove => 'Continue the move';
+
+  @override
+  String characterReserved(String name) {
+    return 'Nothing is read now, because Skills isn\'t allowed. Your Kaname server can\'t read $name until you give the reading back.';
+  }
+
+  @override
+  String get characterRegistration =>
+      'To read it on this computer, the app first needs a Native SSO client ID.';
+
+  @override
+  String get characterEnterId => 'Enter the client ID';
+
+  @override
+  String characterTakeUnknown(String name) {
+    return 'Kaname couldn\'t confirm the move to this computer. Your Kaname server may still read $name, or it may have stopped.';
+  }
+
+  @override
+  String characterStopUnknown(String name) {
+    return 'Kaname couldn\'t confirm that this computer stopped reading $name. It may still read it, or it may have stopped.';
+  }
+
+  @override
+  String characterReturnUnknown(String name) {
+    return 'This computer has stopped reading $name. Your Kaname server may already have taken over.';
+  }
+
+  @override
+  String get characterCheck => 'Check again';
+
+  @override
+  String get characterEmpty => 'No skills loaded right now.';
+
+  @override
+  String get characterRead => 'Read skills';
+
+  @override
+  String get characterReread => 'Read again';
+
+  @override
+  String get characterReading => 'Reading skills…';
+
+  @override
+  String characterStats(String count, String sp) {
+    return '$count skills, $sp skill points';
+  }
+
+  @override
+  String characterUpdated(String time) {
+    return 'Updated $time';
+  }
+
+  @override
+  String characterLast(String time) {
+    return 'Last good read $time';
+  }
+
+  @override
+  String get characterNow => 'just now';
+
+  @override
+  String characterMinutes(String minutes) {
+    return '$minutes min ago';
+  }
+
+  @override
+  String get characterReadFailed => 'Skills can\'t be read right now.';
+
+  @override
+  String characterTryIn(String minutes) {
+    return 'Try again in $minutes minutes.';
+  }
+
+  @override
+  String get characterTryOne => 'Try again in 1 minute.';
+
+  @override
+  String characterApproval(String name) {
+    return 'Allow Kaname to read $name\'s skills';
+  }
+
+  @override
+  String get characterExplain =>
+      'EVE Online will ask you to approve reading skills. You can remove it here at any time.';
+
+  @override
+  String get characterSwitch =>
+      'If EVE Online signs you in as another character, choose Switch character first.';
+
+  @override
+  String get characterLater => 'Not now';
+
+  @override
+  String get characterEve => 'Allow on EVE Online';
+
+  @override
+  String characterWeb(String name) {
+    return 'Finish on EVE Online in the other tab. Kaname will notice. Approve as $name.';
+  }
+
+  @override
+  String get characterWaiting =>
+      'Finish the change that is waiting on EVE Online first.';
+
+  @override
+  String characterApproved(String name) {
+    return 'Kaname may now read $name\'s skills';
+  }
+
+  @override
+  String characterCode(String name) {
+    return 'Approve in your browser, then enter the code it shows. Approve as $name.';
+  }
+
+  @override
+  String get characterContinue => 'Continue';
+
+  @override
+  String get characterCodeError =>
+      'That code doesn\'t match. Copy it again from the browser page.';
+
+  @override
+  String characterWrong(String name, String other) {
+    return 'That wasn\'t $name. You approved as $other on EVE Online.';
+  }
+
+  @override
+  String get characterUnnamed => 'another character';
+
+  @override
+  String characterHint(String name) {
+    return 'On EVE\'s page, choose Switch character, then pick $name.';
+  }
+
+  @override
+  String characterRetryAs(String name) {
+    return 'Try again as $name';
+  }
+
+  @override
+  String get characterMissing => 'EVE Online left out Skills.';
+
+  @override
+  String get characterIncomplete =>
+      'Kaname saves an approval only when nothing is missing, so nothing changed.';
+
+  @override
+  String get characterCancelled => 'Cancelled.';
+
+  @override
+  String get characterUnchanged => 'Nothing changed.';
+
+  @override
+  String get characterUnavailable =>
+      'EVE Online isn\'t answering. Try again when it\'s back.';
+
+  @override
+  String get characterExpired => 'This attempt ended before it finished.';
+
+  @override
+  String get characterUnknown => 'Kaname couldn\'t confirm the change.';
+
+  @override
+  String characterReloaded(String name) {
+    return '$name\'s details have been reloaded. Check what Kaname may read for $name before you try again.';
+  }
+
+  @override
+  String characterNotLoaded(String name) {
+    return '$name\'s details couldn\'t be reloaded either, so Kaname can\'t say whether the approval was saved.';
+  }
+
+  @override
+  String characterTransferred(String name) {
+    return '$name changed EVE accounts, so nothing was granted.';
+  }
+
+  @override
+  String get characterNewOwner =>
+      'It is no longer on this Kaname account and can\'t be added again yet. Its owner must first sign in to Kaname with it.';
+
+  @override
+  String characterRefused(String name) {
+    return '$name can\'t be given a permission from this account right now. Nothing was granted.';
+  }
+
+  @override
+  String characterRemoveTitle(String name) {
+    return 'Remove Skills from $name?';
+  }
+
+  @override
+  String characterRemoveInfo(String name) {
+    return 'Kaname stops reading $name\'s skills and deletes its access to them. To read them again, you approve it again on EVE Online.';
+  }
+
+  @override
+  String characterRemoveRequired(String name) {
+    return 'Your Kaname server requires this permission. You can still remove it. Read skills then stops working for $name.';
+  }
+
+  @override
+  String characterStays(String name) {
+    return '$name stays on your account.';
+  }
+
+  @override
+  String get characterRemoveAction => 'Remove Skills';
+
+  @override
+  String get characterRemoveParking =>
+      'This deletes only the access saved on your Kaname server. The move isn\'t cancelled. The other computer can still finish it.';
+
+  @override
+  String get characterRemoveConsent =>
+      'Your Kaname server deletes the saved permission. It has no current EVE Online approval for reading.';
+
+  @override
+  String characterRemoveBlocked(String name) {
+    return 'This computer stops reading $name\'s skills and deletes its permission. It can\'t be allowed again while $name is blocked. This computer stays in control.';
+  }
+
+  @override
+  String characterRemoveLocal(String name) {
+    return 'This computer deletes its saved permission for $name\'s skills. Skills stays blocked here and can\'t be allowed again on this computer. This computer stays in control. You can still give the reading back.';
+  }
+
+  @override
+  String characterRemoved(String name) {
+    return 'Kaname no longer reads $name\'s skills';
+  }
+
+  @override
+  String get characterRemovedLocal =>
+      'Skills permission removed from this computer';
+
+  @override
+  String get characterRemovedServer =>
+      'Skills permission removed from your Kaname server';
+
+  @override
+  String get characterRemoveFailed => 'Kaname couldn\'t remove this.';
+
+  @override
+  String characterRemoveUnknown(String name) {
+    return 'Kaname couldn\'t confirm the removal. It may still read $name\'s skills.';
+  }
+
+  @override
+  String get characterParkingUnknown =>
+      'Kaname couldn\'t confirm the removal. The permission may still be saved on your Kaname server.';
+
+  @override
+  String characterTakeQuestion(String name) {
+    return 'Move reading of $name to this computer?';
+  }
+
+  @override
+  String characterTakeTitle(String name) {
+    return 'Move reading of $name to this computer';
+  }
+
+  @override
+  String characterTakeInfo(String name) {
+    return 'Your Kaname server stops reading $name first. You then approve on EVE Online as $name, and this computer can then read it.';
+  }
+
+  @override
+  String characterTakeCaution(String name) {
+    return 'From then on, only the app on this computer can read $name. Moving it back needs this computer. Don\'t wipe it or give it away before you do.';
+  }
+
+  @override
+  String get characterTake => 'Move reading';
+
+  @override
+  String get characterTakeStart => 'Your Kaname server stops reading';
+
+  @override
+  String characterApproveAs(String name) {
+    return 'You approve on EVE Online as $name';
+  }
+
+  @override
+  String get characterTakeFinish => 'This computer can read it';
+
+  @override
+  String get characterMoving => 'Moving…';
+
+  @override
+  String get characterFinish => 'Finish later';
+
+  @override
+  String characterFinishMove(String name) {
+    return 'Approve on EVE Online and Kaname goes on by itself. Nobody reads $name until you do.';
+  }
+
+  @override
+  String characterMovePending(String name) {
+    return 'Nobody reads $name until the move is finished.';
+  }
+
+  @override
+  String characterLocalWait(String name) {
+    return 'Finish on EVE Online in your browser. Kaname will notice. Approve as $name.';
+  }
+
+  @override
+  String characterTakeFailed(String name) {
+    return 'The move didn\'t go through. This computer didn\'t take over reading of $name.';
+  }
+
+  @override
+  String get characterTakeCheck =>
+      'Try again from this computer. If it stays like this, Kaname has no way to reset it yet.';
+
+  @override
+  String characterTakeRefused(String name) {
+    return '$name can\'t be moved to this computer right now.';
+  }
+
+  @override
+  String characterTaken(String name) {
+    return 'This computer can now read $name';
+  }
+
+  @override
+  String characterGiveQuestion(String name) {
+    return 'Let your Kaname server read $name?';
+  }
+
+  @override
+  String characterGiveTitle(String name) {
+    return 'Let your Kaname server read $name';
+  }
+
+  @override
+  String characterGiveInfo(String name) {
+    return 'This computer stops reading $name first. Your Kaname server then needs an approval on EVE Online as $name. Until it has one, nobody reads it.';
+  }
+
+  @override
+  String get characterGiveAction => 'Stop reading here';
+
+  @override
+  String get characterGave => 'This computer stopped reading';
+
+  @override
+  String get characterGiveFinish => 'Your Kaname server can read it';
+
+  @override
+  String get characterGiveUnconfirmed =>
+      'Kaname couldn\'t confirm that the reading was given back.';
+
+  @override
+  String get characterTryHere => 'Try again from here.';
+
+  @override
+  String characterReturned(String name) {
+    return 'Your Kaname server can now read $name';
+  }
+
+  @override
+  String get characterPartial =>
+      'No approval was saved. This computer has already given control back to your Kaname server.';
+
+  @override
+  String get accessDetails => 'Details';
+
+  @override
+  String accessDetailsFor(String name) {
+    return 'Details for $name';
+  }
+
+  @override
   String get esiAccountTitle => 'EVE account';
 
   @override
@@ -693,22 +1256,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get esiCancel => 'Cancel';
 
   @override
-  String get esiAuthorizeServer => 'Authorize server skills access';
-
-  @override
-  String get esiAllowOptional => 'Allow optional skills access';
-
-  @override
-  String get esiRemoveOptional => 'Remove optional skills access';
-
-  @override
-  String get esiReadServerSkills => 'Read skills on server';
-
-  @override
   String get esiReadNativeSkills => 'Read skills in solo mode';
-
-  @override
-  String get esiTakeHolder => 'Take holder to this device';
 
   @override
   String get esiReturnHolder => 'Park device and return holder';
@@ -743,15 +1291,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get esiServerHolder =>
-      'The server is assigned to read skills. Access requires authorization.';
-
-  @override
   String get esiDeviceHolder => 'This device holds solo skills access.';
-
-  @override
-  String get esiOriginalHolder =>
-      'The original device must park before the server can take over.';
 
   @override
   String get esiHolderPending =>

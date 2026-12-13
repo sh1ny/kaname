@@ -1280,6 +1280,10 @@ final class SsoRoute {
         if (input case {'code': final String code}) {
           if (!_completion.hasMatch(code) ||
               !ssoDigestMatches(ssoDigest(code), expected)) {
+            // Only a live, proof-matched attempt can accept a corrected code.
+            if (attempt.scoped?.explicit == true) {
+              return _json(400, {'status': 'invalidCode'});
+            }
             return _failure(400);
           }
         } else {
