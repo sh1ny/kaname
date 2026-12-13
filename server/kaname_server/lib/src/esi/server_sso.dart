@@ -148,7 +148,12 @@ final class ServerSso {
       sessions: sessions,
       now: now,
       grants: grants,
-      handoff: SsoHandoff(sessions: sessions, vault: vault, now: now),
+      handoff: SsoHandoff(
+        sessions: sessions,
+        vault: vault,
+        now: now,
+        grants: grants,
+      ),
       skills: ServerSsoSkills(
         sessions: sessions,
         grants: grants,

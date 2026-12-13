@@ -217,6 +217,15 @@ final class ServerSsoGrants {
             return true;
           }
           if (policy == null) return false;
+          final assigned = await assignment(
+            session,
+            identity.characterId,
+            transaction: tx,
+          );
+          if (assigned?.phase == 'deviceReserved' ||
+              assigned?.phase == 'toDevice') {
+            return false;
+          }
           if (!await _saveConsent(session, tx, identity, policy)) return true;
           await SsoSessions.advanceAuthority(session, tx, identity.characterId);
           return true;

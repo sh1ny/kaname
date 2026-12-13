@@ -11,6 +11,7 @@ import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/esi/server_esi_vault.dart';
 import 'package:kaname_server/src/esi/server_sso_grants.dart';
+import 'package:kaname_server/src/esi/sso_handoff.dart';
 import 'package:kaname_server/src/esi/sso_route.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/esi/sso_skills.dart';
@@ -49,6 +50,7 @@ final class CharacterFixture {
   final receipts = <EsiCallLogEntry>[];
   Future<void> Function()? beforeWireReply;
   Future<void> Function()? beforeAppend;
+  Future<void> Function()? beforeReservation;
   late final history = EsiCallLogStore(now: () => now);
 
   Future<http.Response> readSkills({
@@ -287,6 +289,13 @@ final class CharacterFixture {
       },
     );
     route = SsoRoute(
+      handoff: SsoHandoff(
+        sessions: sessions,
+        vault: vault.vault,
+        now: () => now,
+        grants: grants,
+        beforeReservation: () async => await beforeReservation?.call(),
+      ),
       skills: ServerSsoSkills(
         sessions: sessions,
         grants: grants,

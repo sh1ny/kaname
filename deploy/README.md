@@ -403,6 +403,12 @@ transfer, only a device that saved the completed reservation can park and
 return it. A lost reply, an empty replacement keyring or a lost device
 does not release the assignment. Verified reclaim is planned for M7.
 
+The original computer can finish an interrupted move for a linked character
+even when the pilot signed in through a different character on that account.
+Once the handover finishes, the server has no Skills permission or consent
+left for that character. Returning control does not restore access. Approve
+Skills again on EVE before the server can read.
+
 Before restoring a server backup, stop dispatch on linked devices and resolve
 their holder assignments. A restored database cannot prove that another
 holder stopped. Restore the matching vault key separately. Leave ESI off

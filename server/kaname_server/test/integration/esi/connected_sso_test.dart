@@ -3547,6 +3547,41 @@ void main() {
     });
   }
 
+  Future<void> oldConsentRefused(String current) async {
+    final before = await holderRow();
+    Future<int> revision() => pod.pod.withSession(
+      (s) async => (await SsoIdentityRow.db.findFirstRow(
+        s,
+        where: (t) => t.characterId.equals(410),
+      ))!.authorityRevision,
+      enableLogging: false,
+    );
+    final initial = await revision();
+    expect(
+      (await post('opt-in', {'enabled': true}, bearer: current)).statusCode,
+      403,
+    );
+    expect(
+      (await post('character-allow', {
+        'proofDigest': ssoDigest(newOAuthProof()),
+        'native': true,
+        'characterId': '410',
+        'permission': 'skills',
+        'revision': '$initial',
+      }, bearer: current)).statusCode,
+      403,
+    );
+    expect(
+      await pod.pod.withSession(
+        (s) => SsoOptInRow.db.count(s),
+        enableLogging: false,
+      ),
+      0,
+    );
+    expect((await holderRow()).toJson(), before.toJson());
+    expect(await revision(), initial);
+  }
+
   test(
     'new owner signs in without taking the existing device holder',
     () async {
@@ -3562,10 +3597,7 @@ void main() {
       final current = (await signIn())['session'] as String;
       expect((await holderRow()).toJson(), before);
       expect((await post('skills', {}, bearer: current)).statusCode, 403);
-      expect(
-        (await post('opt-in', {'enabled': true}, bearer: current)).statusCode,
-        200,
-      );
+      await oldConsentRefused(current);
       expect(
         (await post('begin', {
           'proofDigest': ssoDigest(newOAuthProof()),
@@ -3654,12 +3686,7 @@ void main() {
           expect(legacy.statusCode, 202);
           expect(jsonDecode(legacy.body), {'status': 'pending'});
           expect((await holderRow()).toJson(), before.toJson());
-          expect(
-            (await post('opt-in', {
-              'enabled': true,
-            }, bearer: current)).statusCode,
-            200,
-          );
+          await oldConsentRefused(current);
           expect(
             (await post('begin', {
               'proofDigest': ssoDigest(newOAuthProof()),

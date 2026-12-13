@@ -322,7 +322,7 @@ final class SsoRoute {
     if (operation is AllowSkills &&
             (decoded as Map<String, Object?>)['native'] != native ||
         operation is ApprovalMismatch && native ||
-        operation is LocalMismatch && !native) {
+        (operation is LocalMismatch || operation is CharacterMove) && !native) {
       return _failure(400);
     }
 
@@ -350,11 +350,18 @@ final class SsoRoute {
         case CapabilityUnavailable():
           return _failure(503);
         case CapabilityAllowed(value: AccountStanding.noAccess):
-          return _failure(403);
+          if (operation is! ReleaseMove) return _failure(403);
+          final actor = await _withSession(
+            (s) => _sessions.viewerForKey(s, key),
+          );
+          if (actor?.identity.characterId != operation.character) {
+            return _failure(403);
+          }
         case CapabilityAllowed():
           break;
       }
       final response = switch (operation) {
+        CharacterMove() => await _move(key, operation),
         AllowSkills() => await _begin(request, decoded, allow: operation),
         ApprovalMismatch(:final attempt, :final proof) => await _heldMismatch(
           key,
@@ -429,7 +436,8 @@ final class SsoRoute {
           if (target == null || target.awaitingSignIn) return _failure(403);
           final permission = await CharacterPermission.read(s, tx, target);
           switch (operation) {
-            case ReadSkills() ||
+            case CharacterMove() ||
+                ReadSkills() ||
                 AllowSkills() ||
                 ApprovalMismatch() ||
                 LocalMismatch():
@@ -1585,6 +1593,91 @@ final class SsoRoute {
     } finally {
       if (selection == null) _skillReads--;
     }
+  }
+
+  Future<Response> _move(SessionKey key, CharacterMove move) async {
+    final handoff = _handoff;
+    if (handoff == null) return _failure(503);
+    return _withSession((s) async {
+      final viewer = await _sessions.viewerForKey(s, key);
+      if (viewer == null) return _failure(401);
+      final target = await SsoIdentityRow.db.findFirstRow(
+        s,
+        where: (t) =>
+            t.characterId.equals(move.character) &
+            t.accountId.equals(viewer.accountId),
+      );
+      if (target == null || target.blocked || target.awaitingSignIn) {
+        return _failure(403);
+      }
+      final revision = switch (move) {
+        PrepareMove(:final revision) ||
+        ConfirmMove(:final revision) => revision,
+        TakeMove(:final revision) => revision,
+        ReleaseMove() || JoinMove() => null,
+      };
+      if (revision != null && target.authorityRevision != revision) {
+        return _staleTarget();
+      }
+      final SsoHandoffResult result;
+      switch (move) {
+        case PrepareMove():
+          final epoch = await handoff.prepareTake(s, viewer, selected: target);
+          return epoch == null
+              ? _failure(403)
+              : _json(200, {'sourceEpoch': '$epoch'});
+        case ConfirmMove(:final proof, :final generation, :final owner):
+          final ok = await handoff.confirmSelected(
+            s,
+            viewer,
+            target,
+            proof,
+            generation,
+            owner,
+          );
+          return ok ? _json(200, {'status': 'confirmed'}) : _failure(403);
+        case TakeMove(:final proof, :final epoch):
+          result = await handoff.takeIntent(
+            s,
+            viewer,
+            proof,
+            epoch,
+            reconcile: revision == null,
+            selected: target,
+          );
+        case ReleaseMove(:final proof, :final generation):
+          result = await handoff.release(
+            s,
+            viewer,
+            proof,
+            generation,
+            selected: target,
+          );
+        case JoinMove(:final proof, :final owner):
+          result = await handoff.joinStandalone(
+            s,
+            viewer,
+            proof,
+            owner,
+            selected: target,
+          );
+      }
+      return switch (result) {
+        SsoDeviceReservation(:final generation, :final ownerFingerprint) =>
+          _json(200, {
+            'generation': '$generation',
+            'sourceEpoch': '${(move as TakeMove).epoch}',
+            'ownerFingerprint': ownerFingerprint,
+          }),
+        SsoHandoffStatus.notAccepted => _json(200, {
+          'status': 'notAccepted',
+          'sourceEpoch': '${(move as TakeMove).epoch}',
+        }),
+        SsoHandoffStatus.pending => _json(202, {'status': 'pending'}),
+        SsoHandoffStatus.blocked => _failure(403),
+        SsoHandoffStatus.released => _json(200, {'status': 'released'}),
+      };
+    });
   }
 
   Future<Response> _takeIntent(Request request, Object? input) async {

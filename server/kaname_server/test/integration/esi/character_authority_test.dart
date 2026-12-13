@@ -42,6 +42,13 @@ void main() {
       });
       expect(allow.statusCode, 403);
       expect(allow.body, absent.body);
+      final move = await f.post('character-move', {
+        'characterId': id,
+        'action': 'prepare',
+        'revision': '0',
+      });
+      expect(move.statusCode, 403);
+      expect(move.body, absent.body);
       final read = await f.readSkills(id: int.parse(id));
       expect(read.statusCode, 403);
       expect(read.body, absent.body);

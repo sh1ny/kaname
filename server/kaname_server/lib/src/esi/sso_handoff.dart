@@ -2,6 +2,7 @@ import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import 'character_permission.dart';
 import 'server_sso_grants.dart';
 import 'sso_sessions.dart';
 
@@ -48,10 +49,12 @@ final class SsoHandoff {
     required this._sessions,
     required this._vault,
     required this._now,
+    this._grants,
     this._beforeReservation,
   });
 
   final SsoSessions _sessions;
+  final ServerSsoGrants? _grants;
   SsoCharacterGate get _gate => _sessions.gate;
   final EsiTokenVault _vault;
   final DateTime Function() _now;
@@ -75,24 +78,42 @@ final class SsoHandoff {
   ) => _take(session, viewer, proof);
 
   /// Snapshots the epoch at which this viewer can start a fenced take.
-  Future<int?> prepareTake(Session session, SsoViewer viewer) =>
-      session.db.transaction(
-        (tx) async {
-          final identity = await _live(session, viewer, transaction: tx);
-          if (identity == null) return null;
-          final row = await ServerSsoGrants.assignment(
-            session,
-            identity.characterId,
-            transaction: tx,
-          );
-          if (row == null || row.phase != 'serverHeld') return null;
-          final epoch = _takeEpoch(row, identity.ownershipGeneration);
-          return epoch != null && epoch < _maxGeneration ? epoch : null;
-        },
-        settings: const TransactionSettings(
-          isolationLevel: IsolationLevel.repeatableRead,
-        ),
+  Future<int?> prepareTake(
+    Session session,
+    SsoViewer viewer, {
+    SsoIdentityRow? selected,
+  }) => session.db.transaction(
+    (tx) async {
+      final budget = CharacterBudget(_now);
+      await budget.limit(session, tx);
+      final identity = await _live(
+        session,
+        viewer,
+        selected: selected,
+        transaction: tx,
       );
+      if (identity == null) return null;
+      if (selected != null) {
+        final permission = await CharacterPermission.read(
+          session,
+          tx,
+          identity,
+        );
+        if (_grants?.capabilities(permission).read != true) return null;
+      }
+      final row = await ServerSsoGrants.assignment(
+        session,
+        identity.characterId,
+        transaction: tx,
+      );
+      if (row == null || row.phase != 'serverHeld') return null;
+      final epoch = _takeEpoch(row, identity.ownershipGeneration);
+      return epoch != null && epoch < _maxGeneration ? epoch : null;
+    },
+    settings: const TransactionSettings(
+      isolationLevel: IsolationLevel.repeatableRead,
+    ),
+  );
 
   /// Confirms fresh activation from the exact current, completed Take.
   ///
@@ -139,6 +160,45 @@ final class SsoHandoff {
     ),
   );
 
+  /// Confirms against the same target revision captured before local EVE approval.
+  Future<bool> confirmSelected(
+    Session session,
+    SsoViewer viewer,
+    SsoIdentityRow selected,
+    String proof,
+    int generation,
+    String ownerFingerprint,
+  ) => session.db.transaction(
+    (tx) async {
+      final budget = CharacterBudget(_now);
+      await budget.limit(session, tx);
+      final target = await _live(
+        session,
+        viewer,
+        selected: selected,
+        transaction: tx,
+      );
+      if (target == null ||
+          !ssoDigestMatches(ownerFingerprint, _ownerFingerprint(target))) {
+        return false;
+      }
+      final row = await ServerSsoGrants.assignment(
+        session,
+        target.characterId,
+        transaction: tx,
+      );
+      budget.remaining();
+      return row != null &&
+          row.phase == 'deviceReserved' &&
+          row.generation == generation &&
+          row.takeOwnershipGeneration == target.ownershipGeneration &&
+          _matches(row, ssoDigest(proof));
+    },
+    settings: const TransactionSettings(
+      isolationLevel: IsolationLevel.repeatableRead,
+    ),
+  );
+
   /// Starts or reconciles a take within the epoch captured before first send.
   ///
   /// Acceptance advances the holder generation and records the digest.
@@ -158,6 +218,7 @@ final class SsoHandoff {
     String proof,
     int sourceEpoch, {
     required bool reconcile,
+    SsoIdentityRow? selected,
   }) {
     if (sourceEpoch <= 0 || sourceEpoch >= _maxGeneration) {
       return Future.value(SsoHandoffStatus.blocked);
@@ -166,6 +227,7 @@ final class SsoHandoff {
       session,
       viewer,
       proof,
+      selected: selected,
       intent: (epoch: sourceEpoch, reconcile: reconcile),
     );
   }
@@ -175,8 +237,9 @@ final class SsoHandoff {
     SsoViewer viewer,
     String proof, {
     ({int epoch, bool reconcile})? intent,
+    SsoIdentityRow? selected,
   }) async {
-    final character = viewer.identity.characterId;
+    final character = (selected ?? viewer.identity).characterId;
     if (!_proof.hasMatch(proof)) {
       return SsoHandoffStatus.blocked;
     }
@@ -184,7 +247,7 @@ final class SsoHandoff {
     _gate.pause(character);
     try {
       if (_gate.isMutating(character)) return SsoHandoffStatus.pending;
-      final identity = await _live(session, viewer);
+      final identity = await _live(session, viewer, selected: selected);
       if (identity == null) return SsoHandoffStatus.blocked;
       final ownership = identity.ownershipGeneration;
       // Without an epoch, a post-transfer request cannot prove that it is
@@ -211,20 +274,29 @@ final class SsoHandoff {
         } else if (epoch != intent.epoch || row.phase != 'serverHeld') {
           return SsoHandoffStatus.pending;
         } else if (intent.reconcile) {
-          return await _closeTake(session, viewer, row);
+          return await _closeTake(session, viewer, row, selected);
         }
       }
       ({VaultAuthorization authorization, VaultStatus status})? current;
       switch (row.phase) {
         case 'deviceReserved':
-          return _matches(row, digest)
-              ? _reservation(row, identity)
-              : SsoHandoffStatus.blocked;
+          if (!_matches(row, digest)) return SsoHandoffStatus.blocked;
+          if (!await confirmSelected(
+            session,
+            viewer,
+            identity,
+            proof,
+            row.generation,
+            _ownerFingerprint(identity),
+          )) {
+            return SsoHandoffStatus.pending;
+          }
+          return _reservation(row, identity);
         case 'serverHeld':
           if (row.generation >= _maxGeneration || row.vaultGeneration == null) {
             return intent == null
                 ? SsoHandoffStatus.blocked
-                : await _closeTake(session, viewer, row);
+                : await _closeTake(session, viewer, row, selected);
           }
           current = await _inspectHolder(character);
           if (current == null) return SsoHandoffStatus.pending;
@@ -234,11 +306,23 @@ final class SsoHandoff {
               current.authorization.generation != row.vaultGeneration) {
             return intent == null
                 ? SsoHandoffStatus.blocked
-                : await _closeTake(session, viewer, row);
+                : await _closeTake(session, viewer, row, selected);
           }
           final started = await session.db.transaction((tx) async {
-            await _sessions.lockIdentityWrite(session, tx, character);
-            if (await _live(session, viewer, transaction: tx) == null) {
+            final access = await _locked(session, tx, viewer, selected);
+            if (access == null ||
+                access.authorityRevision != identity.authorityRevision) {
+              return false;
+            }
+            final permission = await CharacterPermission.read(
+              session,
+              tx,
+              access,
+            );
+            if (permission.saved != SavedPermission.saved ||
+                permission.assignment?.vaultGeneration != row.vaultGeneration ||
+                selected != null &&
+                    _grants?.capabilities(permission).read != true) {
               return false;
             }
             return _cas(
@@ -268,43 +352,75 @@ final class SsoHandoff {
       if (_gate.isBusy(character)) return SsoHandoffStatus.pending;
       current ??= await _inspectHolder(character);
       if (current == null) return SsoHandoffStatus.pending;
-      final observedGeneration = row.vaultGeneration!;
+      final observedGeneration = row.vaultGeneration;
       if (current.authorization.holder != ServerSsoGrants.holder ||
-          current.authorization.generation !=
-              observedGeneration +
-                  (current.status == VaultStatus.parked ? 1 : 0)) {
+          (observedGeneration == null
+              ? current.status != VaultStatus.parked
+              : current.authorization.generation !=
+                    observedGeneration +
+                        (current.status == VaultStatus.parked ? 1 : 0))) {
         return SsoHandoffStatus.pending;
       }
       if (current.status != VaultStatus.parked) {
         final park = await _vault.park(current.authorization);
         if (park is! VaultSuccess<VaultAuthorization> ||
-            park.value.generation != observedGeneration + 1) {
+            park.value.generation != current.authorization.generation + 1) {
           return SsoHandoffStatus.pending;
         }
       }
       if (_beforeReservation case final probe?) await probe();
       final completed = await session.db.transaction((tx) async {
-        await _sessions.lockIdentityWrite(session, tx, character);
-        final currentOwner = await session.db.unsafeQuery(
-          '''
-          SELECT 1 FROM esi_identity WHERE id = @identity::bigint
-            AND "ownershipGeneration" = @ownership::bigint
-          ''',
-          parameters: QueryParameters.named({
-            'identity': identity.id,
-            'ownership': ownership,
-          }),
+        final target = await _locked(session, tx, viewer, selected);
+        if (target == null ||
+            target.authorityRevision !=
+                identity.authorityRevision +
+                    (assigned.phase == 'serverHeld' ? 1 : 0)) {
+          return false;
+        }
+        final held = await ServerSsoGrants.assignment(
+          session,
+          character,
           transaction: tx,
         );
-        if (currentOwner.isEmpty) return false;
-        return _cas(
+        if (held == null ||
+            held.phase != 'toDevice' ||
+            held.generation != row.generation ||
+            held.takeOwnershipGeneration != ownership ||
+            !_matches(held, digest)) {
+          return false;
+        }
+        final parked = await session.db.unsafeQuery(
+          '''
+          SELECT generation FROM esi_token_vault WHERE "characterId"=@character::bigint
+            AND status='parked' AND "sealedCredential" IS NULL AND "leaseUntil" IS NULL
+            AND "holderKind"='server' AND "holderId"='server' FOR UPDATE
+          ''',
+          parameters: QueryParameters.named({'character': character}),
+          transaction: tx,
+        );
+        if (parked.isEmpty ||
+            held.vaultGeneration != null &&
+                parked.single.single != held.vaultGeneration! + 1) {
+          return false;
+        }
+        if (!await _cas(
           session,
-          row,
+          held,
           transaction: tx,
           phase: 'deviceReserved',
-          generation: row.generation,
+          generation: held.generation,
           digest: digest,
+        )) {
+          return false;
+        }
+        await SsoOptInRow.db.deleteWhere(
+          session,
+          where: (t) =>
+              t.identityId.equals(target.id!) &
+              t.scopeClass.equals('characterSkills'),
+          transaction: tx,
         );
+        return true;
       });
       if (!completed) {
         return SsoHandoffStatus.pending;
@@ -328,22 +444,18 @@ final class SsoHandoff {
     Session session,
     SsoViewer viewer,
     String proof,
-    int generation,
-  ) async {
+    int generation, {
+    SsoIdentityRow? selected,
+  }) async {
     if (!_proof.hasMatch(proof)) {
       return SsoHandoffStatus.blocked;
     }
-    final character = viewer.identity.characterId;
+    final character = (selected ?? viewer.identity).characterId;
     return await _gate.run(
           character,
           () => session.db.transaction((tx) async {
-            final access = await _sessions.lockAccess(
-              session,
-              tx,
-              viewer,
-              character,
-            );
-            if (access == null || access.target.blocked) {
+            final access = await _locked(session, tx, viewer, selected);
+            if (access == null) {
               return SsoHandoffStatus.blocked;
             }
             final row = await ServerSsoGrants.assignment(
@@ -379,30 +491,25 @@ final class SsoHandoff {
     Session session,
     SsoViewer viewer,
     String proof,
-    String ownerFingerprint,
-  ) async {
+    String ownerFingerprint, {
+    SsoIdentityRow? selected,
+  }) async {
     if (!_proof.hasMatch(proof) ||
         !ssoDigestMatches(
           ownerFingerprint,
-          _ownerFingerprint(viewer.identity),
+          _ownerFingerprint(selected ?? viewer.identity),
         )) {
       return SsoHandoffStatus.blocked;
     }
-    final character = viewer.identity.characterId;
+    final character = (selected ?? viewer.identity).characterId;
     return await _gate.run(
           character,
           () => session.db.transaction((tx) async {
-            final access = await _sessions.lockAccess(
-              session,
-              tx,
-              viewer,
-              character,
-            );
+            final access = await _locked(session, tx, viewer, selected);
             if (access == null ||
-                access.target.blocked ||
                 !ssoDigestMatches(
                   ownerFingerprint,
-                  _ownerFingerprint(access.target),
+                  _ownerFingerprint(access),
                 )) {
               return SsoHandoffStatus.blocked;
             }
@@ -436,10 +543,39 @@ final class SsoHandoff {
         SsoHandoffStatus.pending;
   }
 
+  Future<SsoIdentityRow?> _locked(
+    Session session,
+    Transaction tx,
+    SsoViewer viewer,
+    SsoIdentityRow? selection,
+  ) async {
+    final selected = selection ?? viewer.identity;
+    // Legacy actor-only requests use the established session write limits.
+    final budget = selection == null ? null : CharacterBudget(_now);
+    await budget?.limit(session, tx);
+    final access = await _sessions.lockAccess(
+      session,
+      tx,
+      viewer,
+      selected.characterId,
+      bounded: budget != null,
+    );
+    await budget?.limit(session, tx);
+    final target = access?.target;
+    if (target == null ||
+        target.blocked ||
+        target.id != selected.id ||
+        target.ownershipGeneration != selected.ownershipGeneration) {
+      return null;
+    }
+    return target;
+  }
+
   Future<SsoIdentityRow?> _live(
     Session session,
     SsoViewer before, {
     Transaction? transaction,
+    SsoIdentityRow? selected,
   }) async {
     final current = await _sessions.viewerById(
       session,
@@ -447,11 +583,27 @@ final class SsoHandoff {
       before.accountId,
       transaction: transaction,
     );
-    return current?.identity.id == before.identity.id &&
-            current?.identity.ownershipGeneration ==
-                before.identity.ownershipGeneration
-        ? current?.identity
-        : null;
+    if (current == null ||
+        current.identity.id != before.identity.id ||
+        current.identity.ownershipGeneration !=
+            before.identity.ownershipGeneration) {
+      return null;
+    }
+    if (selected == null) return current.identity;
+    final target = await SsoIdentityRow.db.findById(
+      session,
+      selected.id!,
+      transaction: transaction,
+    );
+    if (target == null ||
+        target.accountId != current.accountId ||
+        target.blocked ||
+        target.awaitingSignIn ||
+        target.authorityRevision != selected.authorityRevision ||
+        target.ownershipGeneration != selected.ownershipGeneration) {
+      return null;
+    }
+    return target;
   }
 
   // The matching device can retry after a lost response. Activating the
@@ -483,11 +635,15 @@ final class SsoHandoff {
     Session session,
     SsoViewer viewer,
     SsoHolderRow row,
+    SsoIdentityRow? selected,
   ) async {
     final closed = await session.db.transaction((transaction) async {
-      await _sessions.lockIdentityWrite(session, transaction, row.characterId);
-      final identity = await _live(session, viewer, transaction: transaction);
-      if (identity == null) return false;
+      final identity = await _locked(session, transaction, viewer, selected);
+      if (identity == null ||
+          selected != null &&
+              selected.authorityRevision != identity.authorityRevision) {
+        return false;
+      }
       final locked = await session.db.unsafeQuery(
         'SELECT id FROM esi_holder_assignment WHERE id = @id FOR UPDATE',
         parameters: QueryParameters.named({'id': row.id}),

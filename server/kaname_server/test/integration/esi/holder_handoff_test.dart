@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:http/http.dart' as http;
+import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:kaname_server/src/esi/server_esi_vault.dart';
 import 'package:kaname_server/src/esi/server_sso_grants.dart';
@@ -10,6 +12,7 @@ import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
+import '../support/character_fixture.dart';
 import '../support/in_process_pod.dart';
 import '../support/observe_postgres_lock.dart';
 import '../support/observed_database_session.dart';
@@ -21,6 +24,11 @@ const _other = 416;
 const _owner = 'VEVTVCBPTkxZ';
 
 void main() {
+  group('linked character', _linked);
+  group('holder', _holder);
+}
+
+void _holder() {
   late InProcessPod pod;
   late Session session;
   late SsoViewer pilot;
@@ -597,4 +605,260 @@ void main() {
     expect(await reconcile(_two, 2), SsoHandoffStatus.notAccepted);
     expect(await closure(), reserved);
   });
+}
+
+void _linked() {
+  late CharacterFixture f;
+  setUp(() async {
+    f = CharacterFixture();
+    await f.start(policy: ScopePolicy.personalSkills);
+    await f.seed();
+  });
+  final fingerprint = ssoDigest('410:alt-owner');
+  Future<http.Response> move(
+    String action, {
+    String? revision,
+    String proof = _one,
+    String? bearer,
+    String generation = '8',
+    String? owner,
+    int id = 410,
+  }) => f.post('character-move', {
+    'action': action,
+    'characterId': '$id',
+    'revision': ?revision,
+    if (action != 'prepare') 'proof': proof,
+    if (action == 'start' || action == 'reconcile') 'sourceEpoch': '10',
+    if (action == 'confirm' || action == 'release') 'generation': generation,
+    if (action == 'confirm' || action == 'join')
+      'ownerFingerprint': owner ?? fingerprint,
+  }, bearer: bearer);
+  Future<void> start() async {
+    final prep = await move('prepare', revision: '0');
+    expect(jsonDecode(prep.body), {'sourceEpoch': '10'});
+    final result = await move('start', revision: '0');
+    expect(jsonDecode(result.body), {
+      'sourceEpoch': '10',
+      'generation': '8',
+      'ownerFingerprint': fingerprint,
+    });
+  }
+
+  Future<int> consent() => f.use((s) => SsoOptInRow.db.count(s));
+  Future<SsoHolderRow> assigned() =>
+      f.use((s) async => (await SsoHolderRow.db.findFirstRow(s))!);
+
+  test('Take an alt to this computer', () async {
+    await start();
+    expect((await f.details())['phase'], 'deviceReserved');
+    expect((await f.details(id: 409))['phase'], 'unassigned');
+    expect((await move('confirm', revision: '2')).statusCode, 200);
+    expect(
+      (await move(
+        'confirm',
+        revision: '2',
+        owner: ssoDigest('409:alt-owner'),
+      )).statusCode,
+      403,
+    );
+    expect((await f.readSkills(revision: '2')).statusCode, 403);
+    expect(f.wires, isEmpty);
+  });
+
+  test('Remove while a move is still parking', () async {
+    f.beforeWireReply = () async {
+      final moving = await move('start', revision: '0');
+      expect(moving.statusCode, 202);
+      final old = await assigned();
+      expect(old.phase, 'toDevice');
+      expect((await f.details())['canRemove'], true);
+      expect((await f.remove(revision: '1')).statusCode, 200);
+      final row = await assigned();
+      expect(row.proofDigest, old.proofDigest);
+      expect(row.generation, old.generation);
+      expect(row.vaultGeneration, isNull);
+      expect(await consent(), 0);
+    };
+    expect((await f.readSkills()).statusCode, 200);
+    expect((await move('reconcile')).statusCode, 200);
+    expect((await assigned()).phase, 'deviceReserved');
+    expect((await move('confirm', revision: '3')).statusCode, 200);
+  });
+
+  test('The move finishes before removal', () async {
+    await start();
+    final before = await assigned();
+    expect(jsonDecode((await f.remove()).body), {'status': 'staleTarget'});
+    expect((await assigned()).toJson(), before.toJson());
+    expect((await f.details())['canRemove'], false);
+  });
+
+  test('Reservation confirmation loses authority', () async {
+    await start();
+    await f.sql(
+      'UPDATE esi_identity SET "authorityRevision"=4 WHERE "characterId"=410',
+    );
+    expect((await move('confirm', revision: '2')).statusCode, 403);
+    await f.sql('DELETE FROM esi_session');
+    expect((await move('confirm', revision: '4')).statusCode, 401);
+    expect((await assigned()).proofDigest, ssoDigest(_one));
+  });
+
+  test('Move back under a different signer', () async {
+    await start();
+    expect((await move('release', bearer: f.alt)).statusCode, 200);
+    expect((await move('release')).statusCode, 200);
+    expect((await f.details())['phase'], 'serverReserved');
+    expect((await f.details())['canRead'], false);
+    expect((await f.details())['revision'], '3');
+  });
+
+  test('Wrong computer or server', () async {
+    await start();
+    expect((await move('release', proof: _two)).statusCode, 403);
+    expect((await move('release', id: 409)).statusCode, 403);
+    expect((await move('release', generation: '9')).statusCode, 403);
+    final web = await f.post('character-move', {
+      'characterId': '410',
+      'action': 'release',
+      'generation': '8',
+      'proof': _one,
+    }, custom: f.cookie(f.main));
+    expect(web.statusCode, 400);
+    expect((await assigned()).phase, 'deviceReserved');
+  });
+
+  test('Lost move response and restart', () async {
+    await start();
+    final retry = await move('reconcile', bearer: f.alt);
+    expect(jsonDecode(retry.body), {
+      'sourceEpoch': '10',
+      'generation': '8',
+      'ownerFingerprint': fingerprint,
+    });
+    expect(
+      (await move('reconcile', proof: _two)).body,
+      contains('notAccepted'),
+    );
+    expect((await assigned()).proofDigest, ssoDigest(_one));
+  });
+
+  test(
+    'An older client records consent while a computer controls the character',
+    () async {
+      await start();
+      final before = await assigned();
+      expect(
+        (await f.post('opt-in', {'enabled': true}, bearer: f.alt)).statusCode,
+        403,
+      );
+      expect(
+        (await f.post('character-allow', {
+          'characterId': '410',
+          'revision': '2',
+          'permission': 'skills',
+          'native': true,
+          'proofDigest': ssoDigest(_one),
+        })).statusCode,
+        403,
+      );
+      expect(await consent(), 0);
+      expect((await assigned()).toJson(), before.toJson());
+      expect((await f.details())['revision'], '2');
+    },
+  );
+
+  test('Confirmed handover ends server consent', () async {
+    f.beforeReservation = () async {
+      expect(await consent(), 1);
+    };
+    await start();
+    expect(await consent(), 0);
+    final device = await assigned();
+    expect(device.generation, 8);
+    expect(device.proofDigest, ssoDigest(_one));
+    expect(device.takeClosures, 3);
+    expect((await f.details())['permission'], 'none');
+    expect((await move('reconcile')).statusCode, 200);
+    expect((await f.details())['revision'], '2');
+  });
+
+  test('A handover fails to commit', () async {
+    await f.sql(
+      'ALTER TABLE esi_identity ADD CONSTRAINT fixture_revision CHECK ("authorityRevision" < 2)',
+    );
+    expect((await move('start', revision: '0')).statusCode, 503);
+    expect((await assigned()).phase, 'toDevice');
+    expect(await consent(), 1);
+    expect((await f.readSkills(revision: '1')).statusCode, 403);
+    await f.sql('ALTER TABLE esi_identity DROP CONSTRAINT fixture_revision');
+    expect((await move('reconcile')).statusCode, 200);
+    expect(await consent(), 0);
+  });
+
+  test('Return wins before an old confirmation arrives', () async {
+    await start();
+    expect((await move('release')).statusCode, 200);
+    final approval = await f.begin(revision: '3');
+    expect((await f.callback(approval)).statusCode, 200);
+    expect((await move('confirm', revision: '2')).statusCode, 403);
+    expect((await move('reconcile')).statusCode, 202);
+    expect((await f.details())['canRead'], true);
+    expect(await consent(), 1);
+  });
+
+  test(
+    'The original device completes ordinary Return after transfer',
+    () async {
+      await start();
+      await f.sql(
+        "UPDATE esi_identity SET owner='second', \"ownershipGeneration\"=1, \"authorityRevision\"=4 WHERE \"characterId\"=410",
+      );
+      expect(
+        (await move(
+          'confirm',
+          revision: '4',
+          owner: ssoDigest('410:second'),
+        )).statusCode,
+        403,
+      );
+      expect((await move('release')).statusCode, 200);
+      expect((await f.details())['canRead'], false);
+    },
+  );
+
+  test('Local grant blocked but connected target eligible', () async {
+    await start();
+    await f.sql('UPDATE esi_identity SET blocked=TRUE WHERE "characterId"=410');
+    expect((await move('release')).statusCode, 403);
+    await f.sql(
+      'UPDATE esi_identity SET blocked=FALSE WHERE "characterId"=410',
+    );
+    expect((await move('release')).statusCode, 200);
+    expect(await consent(), 0);
+  });
+
+  test('a removed grant cannot start a prepared move', () async {
+    expect((await move('prepare', revision: '0')).statusCode, 200);
+    expect((await f.remove()).statusCode, 200);
+    expect(jsonDecode((await move('start', revision: '0')).body), {
+      'status': 'staleTarget',
+    });
+    expect((await assigned()).phase, 'serverHeld');
+    expect((await move('prepare', revision: '1')).statusCode, 403);
+  });
+
+  test(
+    'losing a cleared source row cannot prove that the server parked',
+    () async {
+      f.beforeWireReply = () async {
+        expect((await move('start', revision: '0')).statusCode, 202);
+        expect((await f.remove(revision: '1')).statusCode, 200);
+        await f.sql('DELETE FROM esi_token_vault');
+      };
+      expect((await f.readSkills()).statusCode, 200);
+      expect((await move('reconcile')).statusCode, 202);
+      expect((await assigned()).phase, 'toDevice');
+    },
+  );
 }

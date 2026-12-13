@@ -30,6 +30,7 @@ sealed class CharacterAction {
     final revision = number(body['revision']);
     return switch (action) {
       'character-access' when body.length == 1 => CharacterDetails(id),
+      'character-move' => CharacterMove.decode(id, body, revision),
       'character-skills' when body.length == 2 && revision != null =>
         ReadSkills(id, revision),
       'character-allow'
@@ -116,4 +117,127 @@ final class ReadSkills extends CharacterAction {
 
   /// Authority observed by the requesting app.
   final int revision;
+}
+
+/// Operations on the original computer. Only a fresh start can take control;
+/// reconciliation names a previously recorded source epoch.
+sealed class CharacterMove extends CharacterAction {
+  const CharacterMove(super.character);
+  static final _proof = RegExp(r'^[A-Za-z0-9_-]{43}$');
+  static final _fingerprint = RegExp(r'^[a-f0-9]{64}$');
+
+  /// Distinguishes recovery proof from approval and rejects mixed shapes.
+  static CharacterMove? decode(
+    int id,
+    Map<String, Object?> body,
+    int? revision,
+  ) {
+    final action = body['action'];
+    if (action == 'prepare' && revision != null && body.length == 3) {
+      return PrepareMove(id, revision);
+    }
+    final proof = body['proof'];
+    if (proof is! String || !_proof.hasMatch(proof)) return null;
+    final generation = CharacterAction.number(body['generation']);
+    final epoch = CharacterAction.number(body['sourceEpoch']);
+    final owner = body['ownerFingerprint'];
+    return switch (action) {
+      'start'
+          when epoch != null &&
+              epoch > 0 &&
+              revision != null &&
+              body.length == 5 =>
+        TakeMove(id, proof, epoch, revision),
+      'reconcile' when epoch != null && epoch > 0 && body.length == 4 =>
+        TakeMove(id, proof, epoch, null),
+      'confirm'
+          when generation != null &&
+              generation > 0 &&
+              revision != null &&
+              owner is String &&
+              _fingerprint.hasMatch(owner) &&
+              body.length == 6 =>
+        ConfirmMove(id, proof, generation, owner, revision),
+      'release' when generation != null && generation > 0 && body.length == 4 =>
+        ReleaseMove(id, proof, generation),
+      'join'
+          when owner is String &&
+              _fingerprint.hasMatch(owner) &&
+              body.length == 4 =>
+        JoinMove(id, proof, owner),
+      _ => null,
+    };
+  }
+}
+
+/// Snapshot the source before saving a durable proof.
+final class PrepareMove extends CharacterMove {
+  /// Requires the observed server authority.
+  const PrepareMove(super.character, this.revision);
+
+  /// Character authority at confirmation.
+  final int revision;
+}
+
+/// Start or reconcile exactly one journaled Take.
+final class TakeMove extends CharacterMove {
+  /// A null revision permits reconciliation only.
+  const TakeMove(super.character, this.proof, this.epoch, this.revision);
+
+  /// Original computer proof.
+  final String proof;
+
+  /// Observed source epoch.
+  final int epoch;
+
+  /// The revision before starting; absent on reconciliation.
+  final int? revision;
+}
+
+/// Final check before local activation or use.
+final class ConfirmMove extends CharacterMove {
+  /// Captures the reservation and the pre-approval revision.
+  const ConfirmMove(
+    super.character,
+    this.proof,
+    this.generation,
+    this.owner,
+    this.revision,
+  );
+
+  /// Original computer proof.
+  final String proof;
+
+  /// Reserved assignment generation.
+  final int generation;
+
+  /// Fingerprint of the signed character and owner.
+  final String owner;
+
+  /// Revision from immediately before approval.
+  final int revision;
+}
+
+/// Return a completed reservation, even after ownership has changed.
+final class ReleaseMove extends CharacterMove {
+  /// Requires the proof held by the original computer.
+  const ReleaseMove(super.character, this.proof, this.generation);
+
+  /// Original proof after local parking.
+  final String proof;
+
+  /// Assignment generation, independent of permission changes.
+  final int generation;
+}
+
+/// Record the parking of a previously standalone character.
+final class JoinMove extends CharacterMove {
+  /// Identifies the parked source and verified owner.
+  const JoinMove(super.character, this.proof, this.owner);
+
+  /// Original computer proof.
+  final String proof;
+
+  /// Character and owner fingerprint.
+  final String owner;
 }
