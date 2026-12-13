@@ -6,7 +6,7 @@ Reviewers: follow the project’s **Dart and Flutter code** and **Windows CI tes
 
 ## Scenario coverage
 
-I matched all 171 rows of the [test map](../tasks.md#test-map) to passing cases in the expanded test output. The 39 rows with several files bring the total to 211 file checks. For parameterized cases I matched the common name in each file. Running the files serially preserves the case names in Flutter and Dart output.
+I matched all 181 rows of the [test map](../tasks.md#test-map) to passing cases in the expanded test output. The 39 rows with several files bring the total to 221 file checks. For parameterized cases I matched the common name in each file. Running the files serially preserves the case names in Flutter and Dart output.
 
 | Contract | Rows | What the tests check |
 |---|---|---|
@@ -14,6 +14,7 @@ I matched all 171 rows of the [test map](../tasks.md#test-map) to passing cases 
 | Account membership | 98–134 | Standing, transfer and the choice to remove permission on unlink |
 | Call log | 135–145 | The admitted character, ownership generation and aggregate privacy |
 | Browser session | 146–171 | Starting tab, exact credential, single-use completion and uncertain outcomes |
+| Solo reading and unlink | 172–181 | Preflight, conflicts, interrupted joins and the limits of server removal |
 
 ## Session changes during requests
 
@@ -36,9 +37,15 @@ The numbers below refer to the test map. Discarding a stale reply protects the n
 - The browser signs in, follows the cookie through a generated RPC, links another character and approves that character in a separate tab. Granting access does not read Skills. A deliberate read shows 1,200 skill points. Removal clears them. The other browser cases cover a closed tab and a replaced cookie.
 - A connected native client used the same local server and EVE stand-in. It completed typed sign-in, approved the linked character with a second code, read Skills, removed access and got a refusal on the next read. Native store tests cover the original computer and restart. This is not a live EVE test.
 
+## Standalone and pending requests
+
+A solo character now checks the owner, current session, revision and absence of an assignment before stopping on the computer. The check reserves nothing. The server checks again when it records the handover. The original computer keeps its proof if the reply goes missing.
+
+The native tests change sessions during the first check and reopen the saved journal after a lost reply. The widget cases retry both directions from the open sheet. They also close the code prompt during startup and during successful or invalid code submission. A late reply cannot leave a hidden prompt blocking the controls.
+
 ## Mutation checks
 
-I changed 69 decisions, one at a time, in an isolated copy. Each named test failed with the change and passed with the original code. I did not count compilation failures, empty filters or hang guards. File stems below omit `_test.dart`.
+I changed 86 decisions, one at a time, in an isolated copy. Each named test failed with the change and passed with the original code. I did not count compilation failures, empty filters or hang guards. File stems below omit `_test.dart`.
 
 | Changed decision | File | Failing case |
 |---|---|---|
@@ -111,3 +118,20 @@ I changed 69 decisions, one at a time, in an isolated copy. Each named test fail
 | Report missing policy as active | `character_authority` | Rules missing on a server with no saved permission |
 | Permit a blocked target at EVE completion | `character_grants` | Target eligibility changes while EVE is open |
 | Deny fresh signer repair of an interrupted assignment | `connected_sso` | A definitive rejection closes the epoch before a later start |
+| Skip the owner check before parking | `native_sso` | linked original computer Solo join checks owner and server before parking and recovers a lost reply |
+| Ignore a change of session during preflight | `native_sso` | linked original computer A session change while checking a solo join keeps the original character |
+| Retry against the pre-move snapshot | `character_details` | Try again inside the sheet resumes the same move: LocalPhase.taking |
+| Leave a dismissed native prompt active | `character_details` | Escape during native approval leaves no hidden code prompt: begin |
+| Disable the standalone join path | `character_details` | A standalone computer joins before approving on the server |
+| Disable the owner match for preflight | `holder_handoff` | linked character Solo eligibility checks owner and revision but cannot reserve an assignment |
+| Treat the old owner as eligible | `native_sso` | linked original computer A blocked solo owner cannot join a server |
+| Ignore a policy change before stopping | `character_authority` | A solo preflight checks the current approval rules |
+| Offer a join when Skills is off | `character_details` | No join when the destination or local owner is blocked: permission rules aren't available |
+| Lose an offline preflight by requesting details again | `character_details` | A failed check leaves solo reading alone: refused=false |
+| Treat a stopped join as a Return | `character_details` | A stopped join and a failed approval never describe a Return |
+| Show the instruction for a different pilot | `character_details` | Solo control elsewhere points only to the selected pilot: 1 |
+| Skip the join-only warning | `character_details` | A standalone computer joins before approving on the server |
+| Claim removal also stopped local reads | `character_details` | A local conflict preserves server access without another approval: LocalPhase.standalone |
+| Overstate server-only erasure | `character_unlink` | Removing a character leaves independent access intact: LocalPhase.standalone |
+| Describe an unresolved join as returning control | `character_unlink` | A stopped join has no assignment or permission choice |
+| Invent a reader on a new server | `character_details` | Another origin with no server access has no reader line |

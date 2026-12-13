@@ -250,8 +250,11 @@ final class ConnectedSession implements HolderRemote {
   String get origin => _api.origin;
 
   /// Binds every step to the selected roster entry and this exact credential.
-  HolderRemote moveFor(AccountPilot target, String revision) =>
-      _CharacterMove(this, target, revision);
+  HolderRemote moveFor(
+    AccountPilot target,
+    String revision, {
+    bool Function()? isCurrent,
+  }) => _CharacterMove(this, target, revision, isCurrent);
 
   /// The credential for a client at [base], or null for another origin.
   SessionCredential? credentialFor(Uri base) =>
@@ -659,8 +662,19 @@ final class ConnectedSession implements HolderRemote {
 }
 
 /// No fallback to a signer-only route, even for an old journal or server.
-final class _CharacterMove implements HolderRemote {
-  const _CharacterMove(this._session, this.pilot, this._revision);
+final class _CharacterMove implements CheckedJoinRemote {
+  const _CharacterMove(
+    this._session,
+    this.pilot,
+    this._revision,
+    this._current,
+  );
+  final bool Function()? _current;
+  @override
+  bool get isCurrent => _current?.call() ?? true;
+  @override
+  Future<AccountNotice> checkJoin(String ownerFingerprint) async =>
+      _ack(await _send('checkJoin', owner: ownerFingerprint), 'eligible');
   final ConnectedSession _session;
   final String _revision;
   @override
@@ -681,7 +695,10 @@ final class _CharacterMove implements HolderRemote {
     return _session._api._request('character-move', {
       'action': action,
       'characterId': pilot.characterId,
-      if (action == 'start' || action == 'prepare' || action == 'confirm')
+      if (action == 'start' ||
+          action == 'prepare' ||
+          action == 'confirm' ||
+          action == 'checkJoin')
         'revision': _revision,
       'proof': ?proof,
       'sourceEpoch': ?epoch,

@@ -37,7 +37,7 @@ Future<void> showPermissionSheet(
   final state = container.read(characterAccessProvider);
   if (state.character != snapshot.character) return;
   if (state.work == AccessWork.waiting ||
-      state.work == AccessWork.authorizing && state.localControl) {
+      state.work == AccessWork.authorizing) {
     owner.dismissApproval();
   }
 }
@@ -121,14 +121,16 @@ final class _SheetState extends ConsumerState<_Sheet> {
     _focus(stage == _Stage.error ? _error : _heading);
   }
 
+  CharacterAccessState? _pendingMove;
   bool _unchanged() {
     final info = _state.details;
-    final checked = widget.snapshot.details!;
+    final snapshot = _pendingMove ?? widget.snapshot;
+    final checked = snapshot.details!;
     if (info != null &&
         info.target == checked.target &&
         info.phase == checked.phase &&
         info.generation == checked.generation &&
-        widget.snapshot.local == _state.local) {
+        snapshot.local == _state.local) {
       return true;
     }
     _close();
@@ -153,6 +155,15 @@ final class _SheetState extends ConsumerState<_Sheet> {
     } else if (_state.result == AccessResult.returned) {
       _close();
     } else {
+      // Resume only the journal observed after the failed operation. A new
+      // grant or unrelated assignment still requires a new confirmation.
+      final phase = _state.local?.phase;
+      if (_state.details != null &&
+          (_take
+              ? phase == LocalPhase.taking
+              : phase == LocalPhase.stopped || phase == LocalPhase.stopping)) {
+        _pendingMove = _state;
+      }
       _show(_Stage.error);
     }
   }
@@ -346,6 +357,8 @@ final class _SheetState extends ConsumerState<_Sheet> {
 
     final initial = widget.snapshot;
     final info = initial.details!;
+    final joining = _return && initial.local?.joining == true;
+    final independent = initial.local?.independent == true;
     if (_move && !ask && _stage != _Stage.error) {
       final steps = [
         _take ? l.characterTakeStart : l.characterGave,
@@ -397,6 +410,8 @@ final class _SheetState extends ConsumerState<_Sheet> {
               line(
                 info.permission == ServerPermission.consent
                     ? l.characterRemoveConsent
+                    : independent
+                    ? l.characterRemoveIndependent
                     : l.characterRemoveInfo(_name),
               );
               line(l.characterStays(_name));
@@ -410,6 +425,7 @@ final class _SheetState extends ConsumerState<_Sheet> {
             button(l.characterTake, _transfer, primary: true);
           case PermissionAction.giveBack:
             line(l.characterGiveInfo(_name));
+            if (joining) line(l.characterSoloAfter(_name));
             button(l.esiCancel, _close, cancel: true);
             button(l.characterGiveAction, _transfer, primary: true);
         }
@@ -472,7 +488,7 @@ final class _SheetState extends ConsumerState<_Sheet> {
         if (_remove) {
           line(
             unknown
-                ? (info.phase == ReadingPhase.toDevice
+                ? (info.phase == ReadingPhase.toDevice || independent
                       ? l.characterParkingUnknown
                       : l.characterRemoveUnknown(_name))
                 : l.characterRemoveFailed,
@@ -486,6 +502,22 @@ final class _SheetState extends ConsumerState<_Sheet> {
             unknown || state.details == null ? _check : _retry,
             primary: true,
           );
+        } else if (joining &&
+            !state.returned &&
+            (result == AccessResult.refused ||
+                result == AccessResult.busy ||
+                result == AccessResult.unavailable)) {
+          line(
+            result == AccessResult.refused
+                ? l.characterJoinRefusal(_name)
+                : l.characterJoinOffline,
+            alert: true,
+          );
+          line(l.characterJoinUnchanged);
+          button(l.unlinkClose, _close);
+          if (result != AccessResult.refused) {
+            button(l.gateTryAgain, _retry, primary: true);
+          }
         } else if (unknown) {
           line(l.characterUnknown, alert: true);
           line(
@@ -501,6 +533,8 @@ final class _SheetState extends ConsumerState<_Sheet> {
           line(switch (result) {
             AccessResult.stopFailed =>
               '${l.characterStopUnknown(_name)} ${l.characterTryHere}',
+            AccessResult.releaseUnknown when joining =>
+              '${l.characterJoinUnknown} ${l.characterReturnUnknown(_name)} ${l.characterJoinRetry}',
             AccessResult.releaseUnknown =>
               '${l.characterGiveUnconfirmed} ${l.characterReturnUnknown(_name)} ${l.characterTryHere}',
             AccessResult.notAccepted => l.characterTakeFailed(_name),
@@ -525,7 +559,7 @@ final class _SheetState extends ConsumerState<_Sheet> {
             _ => l.characterUnavailable,
           }, alert: true);
           if (state.returned) {
-            line(l.characterPartial);
+            line(joining ? l.characterJoinPartial(_name) : l.characterPartial);
           } else if (result == AccessResult.transferred) {
             if (!_local) line(l.characterNewOwner);
           } else if (_take) {

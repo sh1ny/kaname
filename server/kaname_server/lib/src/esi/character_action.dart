@@ -136,11 +136,18 @@ sealed class CharacterMove extends CharacterAction {
     if (action == 'prepare' && revision != null && body.length == 3) {
       return PrepareMove(id, revision);
     }
+    final owner = body['ownerFingerprint'];
+    if (action == 'checkJoin' &&
+        revision != null &&
+        body.length == 4 &&
+        owner is String &&
+        _fingerprint.hasMatch(owner)) {
+      return CheckJoinMove(id, revision, owner);
+    }
     final proof = body['proof'];
     if (proof is! String || !_proof.hasMatch(proof)) return null;
     final generation = CharacterAction.number(body['generation']);
     final epoch = CharacterAction.number(body['sourceEpoch']);
-    final owner = body['ownerFingerprint'];
     return switch (action) {
       'start'
           when epoch != null &&
@@ -228,6 +235,18 @@ final class ReleaseMove extends CharacterMove {
 
   /// Assignment generation, independent of permission changes.
   final int generation;
+}
+
+/// Check a solo source before writing a journal or retiring local access.
+final class CheckJoinMove extends CharacterMove {
+  /// Names the owner and authority seen at confirmation.
+  const CheckJoinMove(super.character, this.revision, this.owner);
+
+  /// Authority shown to this pilot.
+  final int revision;
+
+  /// Fingerprint of the local character and owner.
+  final String owner;
 }
 
 /// Record the parking of a previously standalone character.

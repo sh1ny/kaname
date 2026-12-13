@@ -92,6 +92,18 @@ void main() {
     expect(await f.use((s) => SsoOptInRow.db.count(s)), 1);
   });
 
+  test('A solo preflight checks the current approval rules', () async {
+    await f.start();
+    final result = await f.post('character-move', {
+      ...target,
+      'action': 'checkJoin',
+      'revision': '0',
+      'ownerFingerprint': ssoDigest('410:alt-owner'),
+    });
+    expect(result.statusCode, 403);
+    expect((await f.details())['phase'], 'unassigned');
+  });
+
   test('Rules missing on a server with no saved permission', () async {
     await f.start();
     final detail = await f.details();

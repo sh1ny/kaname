@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../data/account_types.dart';
 import '../data/character_access.dart';
+import '../data/desktop_platform.dart';
 import '../logic/account.dart';
 import 'character_monogram.dart';
 
@@ -220,6 +221,9 @@ final class _DialogState extends ConsumerState<_Dialog> {
         info?.phase == ReadingPhase.deviceReserved;
     final parking = info?.phase == ReadingPhase.toDevice;
     final blocked = review.character.blocked;
+    final local = review.local;
+    final solo = local?.standalone == true;
+    final independent = local?.independent == true;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -230,6 +234,8 @@ final class _DialogState extends ConsumerState<_Dialog> {
         if (review.unresolved)
           Text(switch (review.local!.phase) {
             LocalPhase.taking => l.unlinkTaking,
+            LocalPhase.stopped when local!.joining =>
+              '${l.characterJoinUnknown} ${l.unlinkJoin(name)}',
             LocalPhase.stopped => l.unlinkStopped(name),
             _ => l.unlinkStopping(name),
           })
@@ -237,6 +243,10 @@ final class _DialogState extends ConsumerState<_Dialog> {
           Text(l.unlinkRemote(name))
         else if (parking)
           Text(l.unlinkParking(name)),
+        if (independent)
+          Text(
+            '${solo ? l.characterSoloReads(name) : l.characterOtherServer(name)} ${l.unlinkIndependent}',
+          ),
         Text(widget.self ? l.unlinkOtherSignOut(name) : l.unlinkSignOut(name)),
         if (!blocked) Text(l.unlinkNew(name)),
         if (info == null)
@@ -247,6 +257,14 @@ final class _DialogState extends ConsumerState<_Dialog> {
           Text(l.unlinkRemoteHelp)
         else if (review.here)
           Text(l.unlinkHere(name)),
+        if (solo &&
+            hasDesktopHolder &&
+            ref
+                    .watch(desktopAccountProvider)
+                    .value
+                    ?.canDisableSoloFor(review.character.characterId) ==
+                true)
+          Text(l.characterSoloStop),
         if (review.canRemove)
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
@@ -263,6 +281,7 @@ final class _DialogState extends ConsumerState<_Dialog> {
                 _ when parking => l.unlinkParkingDelete,
                 _ when info?.permission == ServerPermission.consent =>
                   l.unlinkConsent,
+                _ when independent => l.unlinkParkingDelete,
                 _ when blocked => l.unlinkBlockedDelete,
                 _ => l.unlinkDelete(name),
               }),

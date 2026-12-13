@@ -486,6 +486,28 @@ final class SsoHandoff {
         SsoHandoffStatus.pending;
   }
 
+  /// Checks eligibility before the desktop stops reading. This never reserves
+  /// the target: [joinStandalone] repeats both checks after the stop.
+  Future<bool> canJoin(
+    Session session,
+    SsoViewer viewer,
+    SsoIdentityRow selected,
+    String ownerFingerprint,
+  ) => session.db.transaction((tx) async {
+    final target = await _locked(session, tx, viewer, selected);
+    if (target == null ||
+        target.authorityRevision != selected.authorityRevision ||
+        !ssoDigestMatches(ownerFingerprint, _ownerFingerprint(target))) {
+      return false;
+    }
+    return await ServerSsoGrants.assignment(
+          session,
+          target.characterId,
+          transaction: tx,
+        ) ==
+        null;
+  });
+
   /// Records a parked standalone source only when the server never assigned it.
   Future<SsoHandoffStatus> joinStandalone(
     Session session,

@@ -33,12 +33,15 @@ final class _Computer implements CharacterDesktop {
   final _Scene scene;
   LocalPhase phase = LocalPhase.absent;
   LocalPhase? stopFailure;
+  bool takePending = false;
   String? wrong;
   bool saved = false;
   @override
   String? clientId = 'installed';
   @override
-  AccountPilot? get pilot => null;
+  AccountPilot? pilot;
+  int? assignment = 2;
+  bool refuse = false;
   @override
   bool permitsServerGrant(String characterId) => phase == LocalPhase.absent;
   @override
@@ -46,7 +49,7 @@ final class _Computer implements CharacterDesktop {
   @override
   Future<LocalReading> localReading(String origin, String character) async => (
     phase: phase,
-    assignment: 2,
+    assignment: assignment,
     revision: 0,
     generation: saved ? 4 : null,
     canRemove: saved,
@@ -66,6 +69,11 @@ final class _Computer implements CharacterDesktop {
   @override
   Future<AccountNotice> take(HolderRemote remote) async {
     scene.events.add('take');
+    if (takePending) {
+      phase = LocalPhase.taking;
+      scene.phase = 'toDevice';
+      return AccountNotice.takeUnconfirmed;
+    }
     scene.phase = 'deviceReserved';
     scene.permission = 'none';
     phase = LocalPhase.reserved;
@@ -96,7 +104,7 @@ final class _Computer implements CharacterDesktop {
     scene.events.add('give back');
     if (stopFailure case final next?) {
       phase = next;
-      return AccountNotice.unavailable;
+      return refuse ? AccountNotice.blocked : AccountNotice.unavailable;
     }
     scene.phase = 'serverReserved';
     phase = LocalPhase.absent;
@@ -122,7 +130,7 @@ final class _Scene {
   bool failRead = false;
   final events = <String>[];
   http.Response? approval;
-  Completer<void>? details;
+  Completer<void>? details, beginHold, codeHold;
   final requests = <Map<String, Object?>>[];
   Future<http.Response> call(http.Request request) async {
     const signed = {
@@ -151,6 +159,7 @@ final class _Scene {
     switch (action) {
       case 'begin':
       case 'character-allow':
+        await beginHold?.future;
         return json({
           'attemptId': 'a' * 43,
           'authorizationUrl': 'https://login.eveonline.com/authorize',
@@ -158,6 +167,7 @@ final class _Scene {
       case 'complete':
         if (jsonDecode(request.body) case {'scoped': true}) {
           events.add('approve');
+          await codeHold?.future;
           if (failReload) error = 503;
           if (approval != null) return approval!;
           phase = 'serverHeld';
@@ -192,7 +202,7 @@ final class _Scene {
           'characterName': 'Alt',
           'blocked': blocked,
           'phase': phase,
-          'generation': '2',
+          'generation': phase == 'unassigned' ? '0' : '2',
           'revision': '8',
           'permission': permission,
           'policy': policy,
@@ -311,6 +321,16 @@ _Scene _assigned(LocalPhase phase) {
     ..permission = 'none';
   s.computer.phase = phase;
   s.computer.saved = phase == LocalPhase.active || phase == LocalPhase.blocked;
+  return s;
+}
+
+_Scene _solo() {
+  final s = _Scene()
+    ..phase = 'unassigned'
+    ..permission = 'none';
+  s.computer
+    ..phase = LocalPhase.standalone
+    ..assignment = null;
   return s;
 }
 
@@ -691,6 +711,287 @@ void main() {
       expect(find.text(_take), findsNothing);
     });
   }, skip: !hasDesktopHolder);
+  for (final (policy, block, local, words) in [
+    (
+      'unavailable',
+      false,
+      LocalPhase.standalone,
+      "permission rules aren't available",
+    ),
+    ('disabled', false, LocalPhase.standalone, 'has Skills switched off'),
+    ('optional', true, LocalPhase.standalone, 'blocked on this Kaname server'),
+    (
+      'optional',
+      false,
+      LocalPhase.standaloneBlocked,
+      'Blocked on this computer',
+    ),
+  ]) {
+    testWidgets(
+      'No join when the destination or local owner is blocked: $words',
+      (t) async {
+        final s = _solo()
+          ..policy = policy
+          ..blocked = block;
+        s.computer.phase = local;
+        await s.open(t, (c) async {
+          expect(find.textContaining(words), findsOneWidget);
+          expect(find.text(_give), findsNothing);
+          expect(find.text('Allow'), findsNothing);
+          if (policy != 'optional') {
+            expect(
+              find.textContaining("can't take over reading of Alt"),
+              findsOneWidget,
+            );
+            expect(
+              find.textContaining('Nothing can be allowed or read'),
+              findsNothing,
+            );
+          }
+        });
+      },
+    );
+  }
+  for (final refused in [true, false]) {
+    testWidgets('A failed check leaves solo reading alone: refused=$refused', (
+      t,
+    ) async {
+      final s = _solo();
+      s.computer
+        ..stopFailure = LocalPhase.standalone
+        ..refuse = refused;
+      await s.open(t, (c) async {
+        await _press(t, _give);
+        if (!refused) {
+          s.error = 503;
+        }
+        await _press(t, 'Stop reading here');
+        expect(
+          find.textContaining("Reading on this computer wasn't stopped"),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining(
+            refused ? "can't take over reading of Alt" : "couldn't check this",
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Try again'), refused ? findsNothing : findsOneWidget);
+        expect(s.computer.phase, LocalPhase.standalone);
+        if (refused) {
+          await _press(t, 'Close');
+          expect(find.text(_give), findsOneWidget);
+        } else {
+          s.error = null;
+          s.computer.stopFailure = null;
+          await _press(t, 'Try again');
+          expect(find.text(_allow), findsOneWidget);
+        }
+      });
+    });
+  }
+  testWidgets('A stopped join and a failed approval never describe a Return', (
+    t,
+  ) async {
+    final s = _solo()..approval = json({'status': 'missingSkills'});
+    s.computer.stopFailure = LocalPhase.stopped;
+    await s.open(t, (c) async {
+      await _press(t, _give);
+      s.error = 503;
+      await _press(t, 'Stop reading here');
+      expect(find.textContaining('no way to reset it yet'), findsOneWidget);
+      expect(find.textContaining('given back'), findsNothing);
+      await _press(t, 'Close');
+      s.error = null;
+      s.computer.stopFailure = null;
+      await _press(t, 'Try again');
+      await _press(t, _allow);
+      await _codePress(t);
+      expect(
+        find.textContaining('your Kaname server now controls it'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('given control back'), findsNothing);
+    });
+  });
+  for (final selected in ['1', '2']) {
+    testWidgets(
+      'Solo control elsewhere points only to the selected pilot: $selected',
+      (t) async {
+        final s = _assigned(LocalPhase.standalone);
+        s.computer
+          ..assignment = null
+          ..pilot = AccountPilot(
+            characterId: selected,
+            name: 'Pilot',
+            holder: 'solo',
+          );
+        await s.open(t, (c) async {
+          expect(
+            find.textContaining('Only that computer can give'),
+            findsOneWidget,
+          );
+          expect(
+            find.textContaining('because another computer already controls'),
+            findsOneWidget,
+          );
+          expect(
+            find.textContaining('press Disable solo skills in Settings'),
+            selected == '2' ? findsOneWidget : findsNothing,
+          );
+          expect(find.text(_give), findsNothing);
+        });
+      },
+    );
+  }
+  testWidgets('Another origin with no server access has no reader line', (
+    t,
+  ) async {
+    final s = _solo();
+    s.computer.phase = LocalPhase.otherOrigin;
+    await s.open(t, (c) async {
+      expect(find.text('Read by'), findsNothing);
+      expect(
+        find.textContaining('sign in to the other server with this app first'),
+        findsOneWidget,
+      );
+      expect(find.text(_give), findsNothing);
+      expect(find.text('Allow'), findsNothing);
+    });
+  });
+  testWidgets('A standalone computer joins before approving on the server', (
+    t,
+  ) async {
+    final s = _solo();
+    await s.open(t, (c) async {
+      expect(find.text('Allow'), findsNothing);
+      expect(
+        find.textContaining('Managed on this computer, in Settings.'),
+        findsOneWidget,
+      );
+      await _press(t, _give);
+      expect(
+        find.textContaining('only if you move the reading back here'),
+        findsOneWidget,
+      );
+      await _press(t, 'Cancel');
+      expect(s.events, isNot(contains('give back')));
+      await _press(t, _give);
+      await _press(t, 'Stop reading here');
+      expect(s.events, isNot(contains('character-allow')));
+      await _press(t, _allow);
+      await _codePress(t);
+      expect(
+        s.events,
+        containsAllInOrder(['give back', 'character-allow', 'approve']),
+      );
+      expect(find.text('Read skills'), findsOneWidget);
+    });
+  });
+  for (final phase in [LocalPhase.standalone, LocalPhase.otherOrigin]) {
+    testWidgets(
+      'A local conflict preserves server access without another approval: $phase',
+      (t) async {
+        final s = _Scene();
+        s.computer.phase = phase;
+        await s.open(t, (c) async {
+          expect(find.text(_give), findsNothing);
+          expect(find.text(_take), findsNothing);
+          await _press(t, 'Read skills');
+          expect(s.reads, 1);
+          expect(
+            find.textContaining(
+              phase == LocalPhase.standalone
+                  ? 'because that server already controls'
+                  : 'set up with another Kaname server',
+            ),
+            findsOneWidget,
+          );
+          await _press(t, 'Remove');
+          expect(
+            find.textContaining('This computer keeps any permission'),
+            findsOneWidget,
+          );
+          await _press(t, 'Remove Skills');
+          expect(
+            find.textContaining(
+              'Skills permission removed from your Kaname server',
+            ),
+            findsOneWidget,
+          );
+          expect(find.text('Allow'), findsNothing);
+          expect(find.text(_give), findsNothing);
+          expect(s.events, isNot(contains('give back')));
+          expect(s.computer.phase, phase);
+        });
+      },
+    );
+  }
+  for (final phase in [
+    LocalPhase.taking,
+    LocalPhase.stopping,
+    LocalPhase.stopped,
+  ]) {
+    testWidgets('Try again inside the sheet resumes the same move: $phase', (
+      t,
+    ) async {
+      final take = phase == LocalPhase.taking;
+      final s = take ? _Scene() : _assigned(LocalPhase.active);
+      if (take) {
+        s.computer.takePending = true;
+      } else {
+        s.computer.stopFailure = phase;
+      }
+      await s.open(t, (c) async {
+        await _press(t, take ? _take : _give);
+        await _press(t, take ? 'Move reading' : 'Stop reading here');
+        s.computer.takePending = false;
+        s.computer.stopFailure = null;
+        await _press(t, 'Try again');
+        expect(
+          s.events.where((e) => e == (take ? 'take' : 'give back')),
+          hasLength(2),
+        );
+        expect(find.text(_allow), findsOneWidget);
+      });
+    });
+  }
+  for (final step in ['begin', 'invalid', 'success']) {
+    testWidgets(
+      'Escape during native approval leaves no hidden code prompt: $step',
+      (t) async {
+        final s = _Scene()..permission = 'none';
+        final hold = Completer<void>();
+        await s.open(t, (c) async {
+          if (step == 'begin') {
+            s.beginHold = hold;
+          } else {
+            s.codeHold = hold;
+          }
+          if (step == 'invalid') {
+            s.approval = json({'status': 'invalidCode'}, 400);
+          }
+          await _press(t, 'Allow');
+          await _press(t, _allow);
+          if (step != 'begin') await _codePress(t);
+          expect(c.read(characterAccessProvider).work, AccessWork.authorizing);
+          await t.sendKeyEvent(LogicalKeyboardKey.escape);
+          await t.pumpAndSettle();
+          hold.complete();
+          await t.pumpAndSettle();
+          expect(find.widgetWithText(TextField, _code), findsNothing);
+          expect(c.read(characterAccessProvider).work, AccessWork.idle);
+          if (step == 'success') {
+            expect(find.text('Read skills'), findsOneWidget);
+          } else {
+            await _press(t, 'Allow');
+            await _press(t, _allow);
+            expect(find.widgetWithText(TextField, _code), findsOneWidget);
+          }
+        });
+      },
+    );
+  }
   testWidgets('Move uses a separate local approval with no typed code', (
     t,
   ) async {

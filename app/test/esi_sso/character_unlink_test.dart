@@ -23,13 +23,19 @@ const _title = 'Remove Alt from your account?';
 
 final class _Computer implements CharacterDesktop {
   LocalPhase phase = LocalPhase.absent;
+  int? assignment = 2;
+  @override
+  String get clientId => 'configured';
+  @override
+  AccountPilot get pilot =>
+      const AccountPilot(characterId: '2', name: 'Alt', holder: 'solo');
   bool canErase = true;
   bool erased = false;
   final events = <String>[];
   @override
   Future<LocalReading> localReading(String origin, String character) async => (
     phase: phase,
-    assignment: 2,
+    assignment: assignment,
     revision: erased ? 2 : 1,
     generation: erased ? null : 7,
     canRemove: phase == LocalPhase.active && !erased,
@@ -317,6 +323,7 @@ void main() {
     await s.open(t, (c) async {
       expect(find.textContaining('only the access saved'), findsOneWidget);
       await _press(t, _remove);
+      expect(find.text('Alt removed from your account.'), findsOneWidget);
       expect(s.writes.single['removePermissions'], true);
     });
   });
@@ -329,6 +336,58 @@ void main() {
       );
       await _press(t, _remove);
       expect(s.writes.single['removePermissions'], true);
+    });
+  });
+  for (final phase in [LocalPhase.standalone, LocalPhase.otherOrigin]) {
+    testWidgets(
+      'Removing a character leaves independent access intact: $phase',
+      (t) async {
+        final s = _Scene();
+        s.computer
+          ..phase = phase
+          ..assignment = null;
+        await s.open(t, (c) async {
+          expect(
+            find.textContaining('It keeps any permission saved here'),
+            findsOneWidget,
+          );
+          expect(
+            find.textContaining('Disable solo skills'),
+            phase == LocalPhase.standalone ? findsOneWidget : findsNothing,
+          );
+          expect(
+            find.textContaining(
+              'deletes only the access saved on your Kaname server',
+            ),
+            findsOneWidget,
+          );
+          await _press(t, _remove);
+          expect(s.writes.single['removePermissions'], true);
+          expect(s.computer.events, ['unlinkCharacter']);
+          expect(s.computer.phase, phase);
+          expect(find.text('Alt removed from your account.'), findsOneWidget);
+        });
+      },
+    );
+  }
+  testWidgets('A stopped join has no assignment or permission choice', (
+    t,
+  ) async {
+    final s = _Scene();
+    s.computer
+      ..phase = LocalPhase.stopped
+      ..assignment = null;
+    await s.open(t, (c) async {
+      expect(
+        find.textContaining(
+          "couldn't confirm that your Kaname server took over",
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Giving the reading back'), findsNothing);
+      expect(find.text(_choice), findsNothing);
+      await _press(t, _remove);
+      expect(s.writes.single['removePermissions'], false);
     });
   });
   for (final phase in [LocalPhase.stopped, LocalPhase.stopping]) {

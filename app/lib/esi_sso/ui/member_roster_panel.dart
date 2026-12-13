@@ -65,7 +65,7 @@ final class MemberRosterPanel extends ConsumerWidget {
           Semantics(
             liveRegion: true,
             child: Text(
-              effect.local || effect.server
+              effect.local || effect.server && !effect.independent
                   ? l10n.unlinkDoneWithAccess(effect.name)
                   : l10n.unlinkDone(effect.name),
             ),

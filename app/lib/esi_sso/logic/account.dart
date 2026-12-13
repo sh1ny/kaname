@@ -17,7 +17,12 @@ import '../data/web_session_platform.dart';
 import 'session_platform.dart';
 
 /// A confirmed request's effects. On a lost reply only the local half is known.
-typedef RemovalEffect = ({String name, bool local, bool server});
+typedef RemovalEffect = ({
+  String name,
+  bool local,
+  bool server,
+  bool independent,
+});
 
 /// The confirmation never treats a lost reply as a refusal.
 enum UnlinkOutcome { closed, removed, refused, localFailure, locallyRemoved }
@@ -609,6 +614,9 @@ final class AccountNotifier extends Notifier<AccountState> {
       name: review.character.name,
       local: removePermissions && review.here,
       server: removePermissions && !review.here,
+      independent:
+          review.local?.independent == true ||
+          review.details?.phase == ReadingPhase.toDevice,
     );
     MemberAccountStatus? result;
     Future<void> send() async {

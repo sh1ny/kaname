@@ -627,10 +627,10 @@ void _linked() {
     'action': action,
     'characterId': '$id',
     'revision': ?revision,
-    if (action != 'prepare') 'proof': proof,
+    if (action != 'prepare' && action != 'checkJoin') 'proof': proof,
     if (action == 'start' || action == 'reconcile') 'sourceEpoch': '10',
     if (action == 'confirm' || action == 'release') 'generation': generation,
-    if (action == 'confirm' || action == 'join')
+    if (action == 'confirm' || action == 'join' || action == 'checkJoin')
       'ownerFingerprint': owner ?? fingerprint,
   }, bearer: bearer);
   Future<void> start() async {
@@ -648,6 +648,37 @@ void _linked() {
   Future<SsoHolderRow> assigned() =>
       f.use((s) async => (await SsoHolderRow.db.findFirstRow(s))!);
 
+  test('Solo eligibility checks owner and revision but cannot reserve an assignment', () async {
+    final owner = await f.use(
+      (s) async => (await SsoIdentityRow.db.findFirstRow(
+        s,
+        where: (t) => t.characterId.equals(409),
+      ))!.owner,
+    );
+    final hash = ssoDigest('409:$owner');
+    Future<http.Response> check({String? owner, String revision = '0'}) => move(
+      'checkJoin',
+      revision: revision,
+      id: 409,
+      owner: owner ?? hash,
+      bearer: f.alt,
+    );
+    expect((await move('checkJoin', revision: '0')).statusCode, 403);
+    expect((await check(owner: fingerprint)).statusCode, 403);
+    expect((await check(revision: '1')).statusCode, 403);
+    expect(jsonDecode((await check()).body), {'status': 'eligible'});
+    expect((await f.details(id: 409))['phase'], 'unassigned');
+    expect(
+      (await move('join', id: 409, owner: hash, proof: _two)).statusCode,
+      200,
+    );
+    expect((await check(revision: '1')).statusCode, 403);
+    expect((await move('join', id: 409, owner: hash)).statusCode, 403);
+    expect(
+      (await move('join', id: 409, owner: hash, proof: _two)).statusCode,
+      200,
+    );
+  });
   test('Take an alt to this computer', () async {
     await start();
     expect((await f.details())['phase'], 'deviceReserved');

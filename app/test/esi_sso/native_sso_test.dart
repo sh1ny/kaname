@@ -1073,6 +1073,73 @@ END
         }
       };
     });
+    test('A session change while checking a solo join keeps the original character', () async {
+      final solo = _character(456, phase: DevicePhase.solo);
+      device.store.save(solo);
+      server.move = (body) async {
+        expect(body['action'], 'checkJoin');
+        current = false;
+        return http.Response('{"status":"eligible"}', 200);
+      };
+      expect(
+        await device.account.returnTo(
+          actor.moveFor(target, '7', isCurrent: () => current),
+        ),
+        AccountNotice.cancelled,
+      );
+      expect(device.store.character(456), solo);
+    });
+    test('A blocked solo owner cannot join a server', () async {
+      final solo = _character(456, phase: DevicePhase.blocked);
+      device.store.save(solo);
+      expect((await local()).phase, LocalPhase.standaloneBlocked);
+      expect(await device.account.returnTo(remote), AccountNotice.blocked);
+      expect(requests, isEmpty);
+      expect(device.store.character(456), solo);
+    });
+    test('Solo join checks owner and server before parking and recovers a lost reply', () async {
+      final solo = _character(456, phase: DevicePhase.solo);
+      device.store.save(solo);
+      var accept = false;
+      server.move = (body) async {
+        requests.add(body);
+        expect(body['characterId'], '456');
+        expect(
+          body['ownerFingerprint'],
+          sha256.convert(utf8.encode('456:fixture-owner')).toString(),
+        );
+        if (body['action'] == 'checkJoin') {
+          expect(device.store.character(456), solo);
+          expect(body['revision'], '7');
+          expect(body.containsKey('proof'), isFalse);
+          return accept
+              ? http.Response('{"status":"eligible"}', 200)
+              : _refusedTake();
+        }
+        expect(body['action'], 'join');
+        expect(device.store.character(456)!.phase, DevicePhase.joining);
+        if (requests.length == 3) throw http.RequestAbortedException();
+        return http.Response('{"status":"released"}', 200);
+      };
+      expect(await device.account.returnTo(remote), isNot(AccountNotice.none));
+      expect(device.store.character(456), solo);
+      accept = true;
+      expect(await device.account.returnTo(remote), isNot(AccountNotice.none));
+      await device.reopen();
+      final pending = await local();
+      expect(pending.phase, LocalPhase.stopped);
+      expect(pending.assignment, isNull);
+      expect(await device.account.returnTo(remote), AccountNotice.none);
+      expect(requests.map((b) => b['action']), [
+        'checkJoin',
+        'checkJoin',
+        'join',
+        'join',
+      ]);
+      expect(requests.last['proof'], isA<String>());
+      expect(requests.last['proof'], requests[2]['proof']);
+      expect((await local()).phase, LocalPhase.absent);
+    });
     test('Take an alt to this computer', () async {
       await fresh();
       expect(actor.pilot.characterId, '123');

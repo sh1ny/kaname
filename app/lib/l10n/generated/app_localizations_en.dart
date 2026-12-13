@@ -702,6 +702,101 @@ class AppLocalizationsEn extends AppLocalizations {
       'While it is blocked, Kaname can\'t ask for its permissions, read it or move its reading.';
 
   @override
+  String get characterSoloManaged => 'Managed on this computer, in Settings.';
+
+  @override
+  String characterSoloInfo(String name) {
+    return 'This computer is set up to read $name on its own, without your Kaname server.';
+  }
+
+  @override
+  String characterSoloAfter(String name) {
+    return 'After that, this computer can read $name only if you move the reading back here.';
+  }
+
+  @override
+  String characterJoinRefusal(String name) {
+    return 'Your Kaname server can\'t take over reading of $name from this computer.';
+  }
+
+  @override
+  String get characterJoinOffline =>
+      'Kaname couldn\'t check this with your Kaname server.';
+
+  @override
+  String get characterJoinUnchanged =>
+      'Nothing changed. Reading on this computer wasn\'t stopped.';
+
+  @override
+  String get characterSoloDisabled =>
+      'This Kaname server has Skills switched off.';
+
+  @override
+  String get characterSoloRules =>
+      'This Kaname server\'s permission rules aren\'t available.';
+
+  @override
+  String get characterJoinUnknown =>
+      'Kaname couldn\'t confirm that your Kaname server took over.';
+
+  @override
+  String get characterJoinRetry =>
+      'Try again from here. If it stays like this, Kaname has no way to reset it yet.';
+
+  @override
+  String characterJoinPartial(String name) {
+    return 'No approval was saved. This computer has stopped reading $name, and your Kaname server now controls it.';
+  }
+
+  @override
+  String get characterOnComputer => 'On this computer';
+
+  @override
+  String characterSoloReads(String name) {
+    return 'This computer is set up to read $name on its own.';
+  }
+
+  @override
+  String characterConflictServer(String name) {
+    return 'It can\'t join your Kaname server, because that server already controls reading of $name.';
+  }
+
+  @override
+  String characterConflictOther(String name) {
+    return 'It can\'t join your Kaname server, because another computer already controls reading of $name there.';
+  }
+
+  @override
+  String get characterConflictReturn =>
+      'Only that computer can give the reading back to your Kaname server. Open the Kaname app there.';
+
+  @override
+  String get characterSoloStop =>
+      'To stop reading here, press Disable solo skills in Settings.';
+
+  @override
+  String characterOtherServer(String name) {
+    return 'On this computer, $name is set up with another Kaname server.';
+  }
+
+  @override
+  String get characterOtherHelp =>
+      'That can\'t be changed from here. To change that, sign in to the other server with this app first.';
+
+  @override
+  String get characterRemoveIndependent =>
+      'This deletes only the access saved on your Kaname server. This computer keeps any permission saved here and may go on reading.';
+
+  @override
+  String get unlinkIndependent =>
+      'It keeps any permission saved here and may go on reading.';
+
+  @override
+  String unlinkJoin(String name) {
+    return 'This computer has stopped reading $name. A permission may stay saved on your Kaname server. Nobody on this account could use or remove it.';
+  }
+
+  @override
   String get characterNever => 'Not allowed. Read skills needs it.';
 
   @override

@@ -43,6 +43,11 @@ final class ServerSsoGrants {
     transaction: transaction,
   );
 
+  /// Check the live rules before a standalone computer stops reading.
+  bool permitsJoin(SsoIdentityRow target) =>
+      _policy?.scopesForApproval(target.characterId, target.owner).isNotEmpty ??
+      false;
+
   /// Evaluates only the selected character's current policy and consent.
   ({String policy, bool allow, bool read}) capabilities(
     CharacterPermission permission,

@@ -1357,6 +1357,138 @@ abstract class AppLocalizations {
   /// **'While it is blocked, Kaname can\'t ask for its permissions, read it or move its reading.'**
   String get characterCannot;
 
+  /// No description provided for @characterSoloManaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Managed on this computer, in Settings.'**
+  String get characterSoloManaged;
+
+  /// No description provided for @characterSoloInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer is set up to read {name} on its own, without your Kaname server.'**
+  String characterSoloInfo(String name);
+
+  /// No description provided for @characterSoloAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'After that, this computer can read {name} only if you move the reading back here.'**
+  String characterSoloAfter(String name);
+
+  /// No description provided for @characterJoinRefusal.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Kaname server can\'t take over reading of {name} from this computer.'**
+  String characterJoinRefusal(String name);
+
+  /// No description provided for @characterJoinOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t check this with your Kaname server.'**
+  String get characterJoinOffline;
+
+  /// No description provided for @characterJoinUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing changed. Reading on this computer wasn\'t stopped.'**
+  String get characterJoinUnchanged;
+
+  /// No description provided for @characterSoloDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This Kaname server has Skills switched off.'**
+  String get characterSoloDisabled;
+
+  /// No description provided for @characterSoloRules.
+  ///
+  /// In en, this message translates to:
+  /// **'This Kaname server\'s permission rules aren\'t available.'**
+  String get characterSoloRules;
+
+  /// No description provided for @characterJoinUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm that your Kaname server took over.'**
+  String get characterJoinUnknown;
+
+  /// No description provided for @characterJoinRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again from here. If it stays like this, Kaname has no way to reset it yet.'**
+  String get characterJoinRetry;
+
+  /// No description provided for @characterJoinPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'No approval was saved. This computer has stopped reading {name}, and your Kaname server now controls it.'**
+  String characterJoinPartial(String name);
+
+  /// No description provided for @characterOnComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'On this computer'**
+  String get characterOnComputer;
+
+  /// No description provided for @characterSoloReads.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer is set up to read {name} on its own.'**
+  String characterSoloReads(String name);
+
+  /// No description provided for @characterConflictServer.
+  ///
+  /// In en, this message translates to:
+  /// **'It can\'t join your Kaname server, because that server already controls reading of {name}.'**
+  String characterConflictServer(String name);
+
+  /// No description provided for @characterConflictOther.
+  ///
+  /// In en, this message translates to:
+  /// **'It can\'t join your Kaname server, because another computer already controls reading of {name} there.'**
+  String characterConflictOther(String name);
+
+  /// No description provided for @characterConflictReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Only that computer can give the reading back to your Kaname server. Open the Kaname app there.'**
+  String get characterConflictReturn;
+
+  /// No description provided for @characterSoloStop.
+  ///
+  /// In en, this message translates to:
+  /// **'To stop reading here, press Disable solo skills in Settings.'**
+  String get characterSoloStop;
+
+  /// No description provided for @characterOtherServer.
+  ///
+  /// In en, this message translates to:
+  /// **'On this computer, {name} is set up with another Kaname server.'**
+  String characterOtherServer(String name);
+
+  /// No description provided for @characterOtherHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'That can\'t be changed from here. To change that, sign in to the other server with this app first.'**
+  String get characterOtherHelp;
+
+  /// No description provided for @characterRemoveIndependent.
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes only the access saved on your Kaname server. This computer keeps any permission saved here and may go on reading.'**
+  String get characterRemoveIndependent;
+
+  /// No description provided for @unlinkIndependent.
+  ///
+  /// In en, this message translates to:
+  /// **'It keeps any permission saved here and may go on reading.'**
+  String get unlinkIndependent;
+
+  /// No description provided for @unlinkJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer has stopped reading {name}. A permission may stay saved on your Kaname server. Nobody on this account could use or remove it.'**
+  String unlinkJoin(String name);
+
   /// No description provided for @characterNever.
   ///
   /// In en, this message translates to:

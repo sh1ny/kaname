@@ -96,6 +96,12 @@ sealed class CharacterAccessState {
         LocalPhase.blocked,
       }.contains(local?.phase);
 
+  /// Only a previously unassigned server may accept a standalone grant.
+  bool get canJoin =>
+      local?.phase == LocalPhase.standalone &&
+      details?.phase == ReadingPhase.unassigned &&
+      details?.canAllow == true;
+
   /// Local and server authority are never interchangeable.
   bool get canRead =>
       details != null &&
@@ -257,13 +263,14 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
     _Operation op,
     AccessResult result, {
     ConnectedAttempt? attempt,
+    LocalReading? local,
     AccessWork work = AccessWork.idle,
   }) {
     if (!_current(op)) return;
     state = CharacterView(
       character: op.id,
       details: state.details,
-      local: state.local,
+      local: local ?? state.local,
       result: result,
       attempt: attempt,
       work: work,
@@ -536,18 +543,16 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
 
   /// Stops waiting in this view. A web callback can still settle later.
   void dismissApproval() {
-    if (state.work == AccessWork.authorizing && state.localControl) {
-      _desktop?.cancel();
+    if (state.work == AccessWork.authorizing) {
+      if (state.localControl) _desktop?.cancel();
+      // A late code error cannot reopen a dismissed prompt. A submitted
+      // write still reaches _settle and rechecks the original credential.
       _sequence++;
-      state = CharacterView(
-        character: state.character,
-        details: state.details,
-        local: state.local,
-      );
+    } else if (state.work == AccessWork.waiting) {
+      if (state.attempt == null) ref.read(signInProvider.notifier).cancel();
+    } else {
       return;
     }
-    if (state.work != AccessWork.waiting) return;
-    if (state.attempt == null) ref.read(signInProvider.notifier).cancel();
     state = CharacterView(
       character: state.character,
       details: state.details,
@@ -571,7 +576,8 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
         desktop == null ||
         info.blocked ||
         state.work != AccessWork.idle ||
-        (!info.canRead && state.local?.phase != LocalPhase.taking)) {
+        (state.local?.phase != LocalPhase.taking &&
+            (!info.canRead || state.local?.phase != LocalPhase.absent))) {
       return;
     }
     final op = _begin(info.pilot.characterId, AccessWork.moving);
@@ -625,19 +631,50 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
     if (info == null ||
         desktop == null ||
         info.blocked ||
+        !(state.localControl ||
+            state.canJoin ||
+            state.local?.phase == LocalPhase.stopping ||
+            state.local?.phase == LocalPhase.stopped) ||
         state.work != AccessWork.idle) {
       return;
     }
     final op = _begin(info.pilot.characterId, AccessWork.returning);
     if (op == null) return;
     final notice = await desktop.returnTo(
-      op.actor.moveFor(info.pilot, info.revision),
+      op.actor.moveFor(
+        info.pilot,
+        info.revision,
+        isCurrent: () => _current(op),
+      ),
     );
     if (notice == AccountNotice.none) {
       await _settle(op, AccessResult.returned, returned: true);
       return;
     }
     final local = await desktop.localReading(op.actor.origin, op.id);
+    if (local.phase == LocalPhase.standalone) {
+      // The eligibility read cannot change authority. An offline retry needs
+      // the original snapshot, not another request to the same server.
+      if (notice == AccountNotice.blocked ||
+          notice == AccountNotice.signedOut) {
+        await _settle(op, _notice(notice));
+      } else {
+        _report(op, _notice(notice));
+      }
+      return;
+    }
+    if (local.joining && notice != AccountNotice.signedOut) {
+      // A lost join reply cannot be settled by a fresh roster read. Keep
+      // the original journal available even if the server is still down.
+      _report(
+        op,
+        local.phase == LocalPhase.stopped
+            ? AccessResult.releaseUnknown
+            : AccessResult.stopFailed,
+        local: local,
+      );
+      return;
+    }
     await _settle(
       op,
       local.phase == LocalPhase.stopped

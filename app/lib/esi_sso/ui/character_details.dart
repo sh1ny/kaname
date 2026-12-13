@@ -113,7 +113,8 @@ final class _DetailsState extends ConsumerState<_Details> {
     _message = switch (after.result) {
       AccessResult.localRemoved => l.characterRemovedLocal,
       AccessResult.removed =>
-        before.details?.phase == ReadingPhase.toDevice
+        before.details?.phase == ReadingPhase.toDevice ||
+                before.local?.independent == true
             ? l.characterRemovedServer
             : l.characterRemoved(name),
       AccessResult.granted => switch (action) {
@@ -309,7 +310,12 @@ final class _DetailsState extends ConsumerState<_Details> {
         phase == LocalPhase.stopped ||
         phase == LocalPhase.stopping;
     final blocked = info.blocked;
-    final localBlock = here && phase == LocalPhase.blocked;
+    final solo = local?.standalone == true;
+    final soloOnly = solo && info.phase == ReadingPhase.unassigned;
+    final otherOrigin = phase == LocalPhase.otherOrigin;
+    final localBlock =
+        here && phase == LocalPhase.blocked ||
+        soloOnly && phase == LocalPhase.standaloneBlocked;
     final elsewhere =
         info.phase == ReadingPhase.deviceReserved && !here && !uncertain;
     final parking = info.phase == ReadingPhase.toDevice && !uncertain;
@@ -329,10 +335,13 @@ final class _DetailsState extends ConsumerState<_Details> {
         !localBlock &&
         !uncertain &&
         !view.canRead &&
-        (here || info.canAllow);
+        (here ||
+            info.canAllow &&
+                (desktop?.permitsServerGrant(info.pilot.characterId) ?? true));
     final status = switch (true) {
       _ when elsewhere => l.characterElsewhere,
       _ when localBlock => l.characterLocalBlocked,
+      _ when soloOnly => l.characterSoloManaged,
       _ when blocked && here && remove => l.characterLocalSaved,
       _ when blocked && !remove => l.characterBlockedHere(name),
       _ when parking => remove ? l.characterWhileMoving : l.characterNotSaved,
@@ -348,6 +357,7 @@ final class _DetailsState extends ConsumerState<_Details> {
     final reader = switch (true) {
       _ when uncertain => l.characterUnconfirmed,
       _ when elsewhere => l.characterOther,
+      _ when soloOnly => l.characterComputer,
       _ when here && view.canRead => l.characterComputerOnly,
       _ when here && view.result == AccessResult.moved => l.characterUnfinished,
       _ when here => l.characterComputer,
@@ -377,7 +387,11 @@ final class _DetailsState extends ConsumerState<_Details> {
     return [
       if (blocked)
         Text(
-          '${l.characterBlocked(name)}${here || elsewhere ? '' : ' ${l.characterCannot}'}',
+          '${l.characterBlocked(name)}${here || elsewhere || local?.independent == true ? '' : ' ${l.characterCannot}'}',
+        )
+      else if (policyMissing && soloOnly)
+        Text(
+          '${info.policy == SkillsPolicy.disabled ? l.characterSoloDisabled : l.characterSoloRules} ${l.characterJoinRefusal(name)}',
         )
       else if (policyMissing && !here && !elsewhere && !uncertain)
         Text(
@@ -418,7 +432,12 @@ final class _DetailsState extends ConsumerState<_Details> {
                     focusNode: _skills,
                     child: Text(l.characterSkills, style: EmberType.uiHeading),
                   ),
-                  if (!policyMissing || remove || here || elsewhere || blocked)
+                  if (!policyMissing ||
+                      remove ||
+                      here ||
+                      elsewhere ||
+                      blocked ||
+                      soloOnly)
                     Text(
                       status,
                       style: EmberType.body.copyWith(
@@ -451,12 +470,16 @@ final class _DetailsState extends ConsumerState<_Details> {
             ],
           ),
       ],
-      if (!blocked || here || elsewhere || parking || uncertain) ...[
+      if ((!blocked || here || elsewhere || parking || uncertain || soloOnly) &&
+          !(otherOrigin && info.phase == ReadingPhase.unassigned)) ...[
         Divider(height: 1, color: c.hairline),
         Semantics(
           header: true,
           child: Text(
-            view.canRead || info.phase == ReadingPhase.unassigned && !uncertain
+            view.canRead ||
+                    info.phase == ReadingPhase.unassigned &&
+                        !uncertain &&
+                        !soloOnly
                 ? l.characterReadBy
                 : l.characterControl,
             style: EmberType.uiHeading,
@@ -464,9 +487,10 @@ final class _DetailsState extends ConsumerState<_Details> {
         ),
         Row(
           children: [
-            if (!uncertain && (here || elsewhere || server || parking)) ...[
+            if (!uncertain &&
+                (here || elsewhere || server || parking || soloOnly)) ...[
               Icon(
-                here || elsewhere
+                here || elsewhere || soloOnly
                     ? Icons.desktop_windows_outlined
                     : Icons.dns_outlined,
                 size: 16,
@@ -501,7 +525,13 @@ final class _DetailsState extends ConsumerState<_Details> {
                     ),
             ),
         ] else if (elsewhere) ...[
-          Text(blocked ? l.characterBlockedRemote : l.characterRemote(name)),
+          Text(
+            blocked
+                ? l.characterBlockedRemote
+                : local?.independent == true
+                ? l.characterConflictReturn
+                : l.characterRemote(name),
+          ),
           Text(l.characterLost),
         ] else if (here) ...[
           if (blocked) ...[
@@ -554,10 +584,36 @@ final class _DetailsState extends ConsumerState<_Details> {
                 l.characterMove,
                 working ? null : () => _launch(PermissionAction.take),
               ),
-          ] else if (info.canAllow)
+          ] else if (allow)
             Text(l.characterNeeds(name)),
-        ] else if (info.canAllow)
+        ] else if (soloOnly) ...[
+          Text(l.characterSoloInfo(name)),
+          if (view.canJoin)
+            _button(
+              l.characterGive,
+              working ? null : () => _launch(PermissionAction.giveBack),
+              focus: _give,
+            ),
+        ] else if (allow)
           Text(l.characterStart),
+      ],
+      if (otherOrigin || solo && !soloOnly) ...[
+        Divider(height: 1, color: c.hairline),
+        Semantics(
+          header: true,
+          child: Text(l.characterOnComputer, style: EmberType.uiHeading),
+        ),
+        if (otherOrigin) ...[
+          Text(l.characterOtherServer(name)),
+          Text(l.characterOtherHelp),
+        ] else ...[
+          Text(
+            '${l.characterSoloReads(name)} ${elsewhere ? l.characterConflictOther(name) : l.characterConflictServer(name)}',
+          ),
+          if (hasDesktopHolder &&
+              desktop?.canDisableSoloFor(info.pilot.characterId) == true)
+            Text(l.characterSoloStop),
+        ],
       ],
       if (view.canRead && !uncertain) ...[
         Divider(height: 1, color: c.hairline),

@@ -375,7 +375,13 @@ final class NativeAccount implements CharacterDesktop {
           row.phase == DevicePhase.identified) {
         return _status(LocalPhase.absent);
       }
-      if (row.serverOrigin == null) return _status(LocalPhase.standalone);
+      if (row.serverOrigin == null) {
+        return _status(switch (row.phase) {
+          DevicePhase.blocked => LocalPhase.standaloneBlocked,
+          DevicePhase.solo when row.owner.isNotEmpty => LocalPhase.standalone,
+          _ => LocalPhase.inaccessible,
+        }, row: row);
+      }
       if (row.serverOrigin != origin) return _status(LocalPhase.otherOrigin);
       if (row.registration != clientId || await _store.proof(row) == null) {
         return _status(LocalPhase.inaccessible);
@@ -655,7 +661,18 @@ final class NativeAccount implements CharacterDesktop {
       row = _store.character(id)!;
     }
     if (row.serverOrigin == null && row.phase == DevicePhase.solo) {
+      if (row.owner.isEmpty) return AccountNotice.blocked;
+      if (remote is CheckedJoinRemote) {
+        final checked = await remote.checkJoin(_owner(id, row.owner));
+        if (checked != AccountNotice.none) return checked;
+        if (!remote.isCurrent || _store.character(id) != row) {
+          return AccountNotice.cancelled;
+        }
+      }
       final digest = await _store.newProof(id);
+      if (remote is CheckedJoinRemote && !remote.isCurrent) {
+        return AccountNotice.cancelled;
+      }
       row = _change(
         row,
         phase: DevicePhase.joining,

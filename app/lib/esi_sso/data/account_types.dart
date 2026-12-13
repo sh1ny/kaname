@@ -250,6 +250,16 @@ abstract interface class HolderRemote {
   Future<AccountNotice> join(String proof, String ownerFingerprint);
 }
 
+/// A selected target can check eligibility before parking its solo source.
+/// Legacy actor-only recovery predates this protocol.
+abstract interface class CheckedJoinRemote implements HolderRemote {
+  /// Confirm the owner and never-assigned state without claiming the target.
+  Future<AccountNotice> checkJoin(String ownerFingerprint);
+
+  /// Whether this credential and character still own the confirmation.
+  bool get isCurrent;
+}
+
 /// Credential-only surface available on the supported desktop platforms.
 abstract interface class DesktopAccount {
   /// Stored public ID, not a client secret.
@@ -302,6 +312,9 @@ enum LocalPhase {
   /// An independent local character, with no server assignment.
   standalone,
 
+  /// A solo owner mismatch. The computer must not offer a join.
+  standaloneBlocked,
+
   /// The proof was issued by a different server.
   otherOrigin,
 
@@ -336,6 +349,33 @@ typedef LocalReading = ({
   bool canRemove,
   bool needsApproval,
 });
+
+/// How an independent permission and a pending join differ from a Return.
+extension LocalReadingOrigin on LocalReading {
+  /// Settings, not connected controls, owns this permission.
+  bool get standalone =>
+      phase == LocalPhase.standalone || phase == LocalPhase.standaloneBlocked;
+
+  /// Server-side changes cannot affect this computer's separate permission.
+  bool get independent => standalone || phase == LocalPhase.otherOrigin;
+
+  /// A joining computer has never held an assignment from this server.
+  bool get joining =>
+      phase == LocalPhase.standalone ||
+      assignment == null &&
+          (phase == LocalPhase.stopping || phase == LocalPhase.stopped);
+}
+
+/// The Settings action operates on the selected pilot only.
+extension SoloSelection on DesktopAccount {
+  /// Whether Settings offers Disable solo skills for [character].
+  bool canDisableSoloFor(String character) =>
+      clientId != null &&
+      switch (pilot) {
+        AccountPilot(characterId: final id, holder: 'solo') => id == character,
+        _ => false,
+      };
+}
 
 /// Refusal detail stays in the initiating app until checked against membership.
 typedef LocalApproval = ({

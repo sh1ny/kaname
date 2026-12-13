@@ -1616,6 +1616,7 @@ final class SsoRoute {
         return _failure(403);
       }
       final revision = switch (move) {
+        CheckJoinMove(:final revision) ||
         PrepareMove(:final revision) ||
         ConfirmMove(:final revision) => revision,
         TakeMove(:final revision) => revision,
@@ -1626,6 +1627,11 @@ final class SsoRoute {
       }
       final SsoHandoffResult result;
       switch (move) {
+        case CheckJoinMove(:final owner):
+          return _grants?.permitsJoin(target) == true &&
+                  await handoff.canJoin(s, viewer, target, owner)
+              ? _json(200, {'status': 'eligible'})
+              : _failure(403);
         case PrepareMove():
           final epoch = await handoff.prepareTake(s, viewer, selected: target);
           return epoch == null
