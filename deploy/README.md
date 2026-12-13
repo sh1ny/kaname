@@ -171,6 +171,28 @@ setup, and assignments never follow a character through transfer.
 ESI permissions come from `KANAME_ESI_SCOPE_POLICY`; a missing or invalid
 policy permits identity sign-in but does not grant a skills scope.
 
+In **Settings → EVE account**, open **Details** beside a linked character.
+Use **Allow** to request Skills for that character, or **Allow again** to
+renew it. **Remove** stops new reads even if the server requires Skills.
+It clears the permission in Kaname, not at EVE Online. To change where a
+character is read, start the move on the connected desktop that will read
+it. Only that computer can give control back. If a move stops midway,
+open Details on that computer to continue it.
+
+One sign-in lets a pilot request Skills access for a linked character.
+EVE must approve the request as that character. If the pilot approves as
+someone else or EVE omits Skills, retry the permission request, not sign-in.
+A native app still asks for the code on a refusal page. The code reports
+what went wrong. It cannot grant access. Only the app that started the
+request can show the other character's name, and only if that character
+is still on the same account.
+
+**Read skills** uses the selected character's permission, even if another
+character signed in. Kaname records the call under the character and account
+that made it, not whoever owns the character when EVE replies. Call history
+keeps metadata for seven days, not the Skills response. Removing permission
+stops new reads. It does not erase those records.
+
 ### Hostname and session cookie
 
 On the web, sign-in sets the session as the `__Host-kaname-session` cookie.
@@ -296,10 +318,23 @@ with no signing identity.
 
 In connected ESI Settings, sign in and choose **Link character**. Complete
 CCP sign-in with the alt and finish the link in Kaname. You can select a
-different main or unlink any non-main. Unlink ends that character's Kaname
-sessions but leaves its ESI grants, opt-ins and holder assignment in place.
-Switching the main does not grant another character's ESI scopes or
-administrator access. The server checks the character that signed in.
+different main or unlink any other character. Switching main does not grant
+administrator access. Unlink signs out every session that used the removed
+character. The confirmation starts with **Also remove its EVE permissions**
+selected when Kaname can remove them. Clear it to leave server access with
+the character. The next account that links the character can manage it.
+
+Only the computer that controls reading can erase its local permission.
+It does so before sending the unlink. If the server refuses, that local
+permission stays deleted. Unlink never gives control back to the server.
+Give reading back first if you need to change computers. An unfinished move
+can leave a permission on the server or the computer. Settle the move before
+unlinking if you want to check or remove that permission.
+
+Update the app before using Unlink on an upgraded server. The server rejects
+the old request without removing the character. An old app may sign you out
+because it cannot confirm the result. A new app on an older server explains
+that removal keeps all permissions and asks you to confirm that separately.
 
 When a verified CCP proof shows a different owner, Kaname ends that
 character's old sessions and removes its server ESI grant and opt-ins. The
@@ -346,12 +381,12 @@ check before activation.
    ```
 
 3. Run `mise run stack:up` and open `http://localhost/`, not `127.0.0.1`.
-   In **Settings → EVE account**, choose **Sign in to server**. Approve in
-   the browser and choose **Finish sign-in** back in Kaname. Choose
-   **Authorize server skills access**, approve the skills scope and finish
-   authorization. **Read skills on server** shows a skill count and total
-   skill points. In **Settings → ESI call log → My calls**, check for a
-   successful `GetCharactersCharacterIdSkills` entry.
+   Sign in through EVE. Back in Kaname, open **Settings → EVE account**
+   and choose **Details** beside the character. Choose **Allow**, then
+   **Allow on EVE Online**. Approve as that character and return to Kaname.
+   **Read skills** shows a skill count and total skill points. Close Details
+   and check **Settings → ESI call log → My calls** for a successful
+   `GetCharactersCharacterIdSkills` entry.
 4. In a Linux desktop session with an unlocked keyring, start the native app:
 
    ```sh
@@ -363,13 +398,13 @@ check before activation.
    native app's public ID in **Native SSO client ID** and save it. Sign in
    to the connected server as the same character. Return to Kaname and enter
    the confirmation code shown in the browser, then finish sign-in.
-5. Choose **Take holder to this device**. If asked, sign in on this device as
-   the same character. Choose **Allow and authorize solo skills** and approve
-   in the browser. **Read skills in solo mode** should show the skill count
-   and total skill points for the same character. Confirm **Read skills on
-   server** cannot dispatch while this device holds access. To restore
-   connected access, choose **Park device and return holder**, then authorize
-   server skills again.
+5. Open **Details** for the same character. Choose **Move reading to this
+   computer**, confirm the move and approve on EVE. This approval needs no
+   typed code. Choose **Read skills** and check the count and total skill
+   points. Reopen Details in the web app. It should show **Another computer**
+   and no read button. Back on the desktop, choose **Let your Kaname server
+   read it**, then **Stop reading here**. Approve server access on EVE and
+   enter the code in Kaname.
 
 After Redis starts or loses its scheduler state, the first eligible skills
 read can go through immediately. If another request is already checking the
@@ -388,6 +423,20 @@ resume an interrupted Take while ownership is unchanged. After a character
 transfer, only a device that saved the completed reservation can park and
 return it. A lost reply, an empty replacement keyring or a lost device
 does not release the assignment. Verified reclaim is planned for M7.
+
+The original computer can finish an interrupted move for a linked character
+even when the pilot signed in through a different character on that account.
+Once the handover finishes, the server has no Skills permission or consent
+left for that character. Returning control does not restore access. Approve
+Skills again on EVE before the server can read.
+
+Removing Skills on the original computer stops local reads but keeps the
+assignment. The computer can give control back when the character is
+eligible. If the computer stopped but the server didn't confirm the return,
+retry on that computer. It keeps its proof and cannot switch EVE application
+registrations while the return is unresolved. A newer handover can prevent
+the original computer from confirming that return. Keep the original
+keyring and database. There is no remote reset.
 
 Before restoring a server backup, stop dispatch on linked devices and resolve
 their holder assignments. A restored database cannot prove that another

@@ -595,10 +595,10 @@ void main() {
     await start(t);
     await _press(t, _open);
     final unlink = Completer<http.Response>();
-    server.routes['/api/memberAccount/unlink'] = (_) => unlink.future;
-    final request = app.container
-        .read(accountProvider.notifier)
-        .unlink('2112000002');
+    server.routes['/api/memberAccount/unlinkCharacter'] = (_) => unlink.future;
+    final account = app.container.read(accountProvider.notifier);
+    final review = await removalReview(server, account, '2112000002');
+    final request = account.unlink(review, removePermissions: true);
     // The membership spinner never settles until the held RPC returns.
     await t.pump();
     await t.pump();
@@ -623,10 +623,10 @@ void main() {
     await start(t);
     await submit(t);
     final unlink = Completer<http.Response>();
-    server.routes['/api/memberAccount/unlink'] = (_) => unlink.future;
-    final request = app.container
-        .read(accountProvider.notifier)
-        .unlink('2112000002');
+    server.routes['/api/memberAccount/unlinkCharacter'] = (_) => unlink.future;
+    final account = app.container.read(accountProvider.notifier);
+    final review = await removalReview(server, account, '2112000002');
+    final request = account.unlink(review, removePermissions: true);
     // The membership spinner never settles until the held RPC returns.
     await t.pump();
     await t.pump();

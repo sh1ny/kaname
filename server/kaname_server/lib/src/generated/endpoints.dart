@@ -287,18 +287,45 @@ class Endpoints extends _is.EndpointDispatch {
               (endpoints['memberAccount'] as _io3a41qd.MemberAccountEndpoint)
                   .makeMain(session, params['characterId']),
         ),
-        'unlink': _is.MethodConnector(
-          name: 'unlink',
+        'unlinkCharacter': _is.MethodConnector(
+          name: 'unlinkCharacter',
           params: {
             'characterId': _is.ParameterDescription(
               name: 'characterId',
               type: _is.getType<String>(),
               nullable: false,
             ),
+            'revision': _is.ParameterDescription(
+              name: 'revision',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'assignmentGeneration': _is.ParameterDescription(
+              name: 'assignmentGeneration',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'phase': _is.ParameterDescription(
+              name: 'phase',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'removePermissions': _is.ParameterDescription(
+              name: 'removePermissions',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
           },
           call: (_is.Session session, Map<String, dynamic> params) async =>
               (endpoints['memberAccount'] as _io3a41qd.MemberAccountEndpoint)
-                  .unlink(session, params['characterId']),
+                  .unlinkCharacter(
+                    session,
+                    params['characterId'],
+                    params['revision'],
+                    params['assignmentGeneration'],
+                    params['phase'],
+                    params['removePermissions'],
+                  ),
         ),
       },
     );

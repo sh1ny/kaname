@@ -45,6 +45,13 @@ void main() {
     expect(ScopePolicy.parse(null), isNull);
     expect(_policy('').scopesFor(41, 'test-owner'), isEmpty);
     expect(optional.scopesFor(41, 'test-owner'), isEmpty);
+    expect(optional.scopesForApproval(41, 'test-owner'), {_skills});
+    expect(optional.scopesFor(41, 'test-owner'), isEmpty);
+    expect(_policy('').scopesForApproval(41, 'test-owner'), isEmpty);
+    expect(
+      _policy('"characterSkills":"never"').scopesForApproval(41, 'test-owner'),
+      isEmpty,
+    );
     expect(optional.scopesFor(42, 'test-owner', optIn: choice), isEmpty);
     expect(optional.scopesFor(41, 'different-owner', optIn: choice), isEmpty);
     expect(

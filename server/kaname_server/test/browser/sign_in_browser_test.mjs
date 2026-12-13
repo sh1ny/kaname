@@ -205,7 +205,7 @@ const caddy = {
  * Starts Chrome with a fresh profile. [hold] decides, for the tabs it opens
  * from here on, whether the closing page's two-second timer waits for the test.
  */
-async function launchBrowser() {
+async function launchBrowser(size = '1000,800') {
   const profile = mkdtempSync(join(tmpdir(), 'kaname-browser-check-'));
   profiles.add(profile);
   const child = spawnTracked(
@@ -214,7 +214,7 @@ async function launchBrowser() {
       '--headless', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
       '--no-first-run', '--no-default-browser-check', '--disable-gpu',
       '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
-      '--window-size=1000,800', 'about:blank',
+      `--window-size=${size}`, 'about:blank',
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );
@@ -429,9 +429,12 @@ function makeTab(browser, tab) {
           if (placeholder) placeholder.click();
           // The most specific node: ancestors repeat their children's text.
           const area = (node) => { const r = node.getBoundingClientRect(); return r.width * r.height; };
-          return [...document.querySelectorAll('flt-semantics')]
-            .filter((node) => (node.getAttribute('aria-label') || node.textContent || '').includes(${label}) && area(node) > 0)
-            .sort((a, b) => area(a) - area(b))[0];
+          // A button label may also start a shorter explanatory paragraph.
+          const text = (node) => node.getAttribute('aria-label') || node.textContent || '';
+          const matches = [...document.querySelectorAll('flt-semantics')]
+            .filter((node) => text(node).includes(${label}) && area(node) > 0)
+            .sort((a, b) => area(a) - area(b));
+          return matches.find((node) => text(node) === ${label}) ?? matches[0];
         };
         const check = () => {
           const node = find();
@@ -465,7 +468,17 @@ function makeTab(browser, tab) {
         (node.getAttribute('aria-label') || node.textContent || '').includes(${JSON.stringify(text)}))`),
     /** A real press on the control named [text]: the window the press opens is allowed. */
     async press(text) {
-      const { x, y } = await self.label(text);
+      // The drawer can already expose its labels while sliding in. Wait for
+      // an on-screen target that stays put across a frame before pressing it.
+      let previous = await self.label(text);
+      let x, y;
+      for (;;) {
+        const [width, height] = await self.eval(`new Promise((done) =>
+          requestAnimationFrame(() => done([innerWidth, innerHeight])))`);
+        ({ x, y } = await self.label(text));
+        if (x > 0 && x < width && y > 0 && y < height && x === previous.x && y === previous.y) break;
+        previous = { x, y };
+      }
       if (process.env.KANAME_BROWSER_TRACE) {
         console.error('press at', x, y, await self.eval(`JSON.stringify([...document.querySelectorAll('flt-semantics')].map((n) => [n.getAttribute('role'), n.getAttribute('aria-label'), n.textContent, JSON.stringify(n.getBoundingClientRect())]).concat([[document.elementFromPoint(${x}, ${y})?.tagName]]))`));
       }
@@ -530,8 +543,9 @@ const outcomeOf = (tab) =>
 const scenarios = [];
 const scenario = (name, body) => scenarios.push({ name, body });
 
-scenario('sign-in on the press, cookie, starting tab, generated RPC, add-character', async () => {
-  const browser = await launchBrowser();
+scenario('sign-in on the press, cookie, starting tab, generated RPC, add-character and Skills', async () => {
+  // Keep the roster on screen without changing layout under the next press.
+  const browser = await launchBrowser('1280,1650');
   browser.hold = true; // the answer is observed before the timer fires
   try {
     const from = harness.log.length;
@@ -610,6 +624,36 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
     // test's own hang guard fails it.
     await starter.label('Pilot 411');
     assert.ok((await linkTab.location()).startsWith(`${origin}/auth/esi/callback`), 'add-character finishes on the callback');
+
+    await starter.press(words('accessDetailsFor', 'Pilot 411'));
+    await starter.label(arb.characterNever);
+    await starter.press(arb.characterAllow);
+    await starter.label(words('characterApproval', 'Pilot 411'));
+    const allowFrom = { browser: browser.log.length, harness: harness.log.length };
+    await starter.press(arb.characterEve);
+    const approval = await browser.nextTab(allowFrom.browser, starter);
+    const { item: challenge } = await harness.log.wait(
+      'the scoped attempt reaches the stand-in',
+      (e) => e.type === 'authorize', allowFrom.harness,
+    );
+    assert.equal(challenge.skills, true);
+    const approvalMark = approval.mark();
+    await finishAtStandIn(challenge.state, 411, allowFrom.harness);
+    await approval.mainFrame(`${origin}/auth/esi/callback`, approvalMark);
+    await approval.loaded();
+    assert.equal(await outcomeOf(approval), 'granted');
+    assert.equal((await approval.answered()).type, 'kaname-sign-in-seen');
+    await starter.front();
+    await starter.label(arb.characterAllowed);
+    assert.equal(await starter.has('1,200 skill points'), false);
+    await starter.press(arb.characterRead);
+    await starter.label('1,200 skill points');
+    await starter.press(arb.characterRemove);
+    await starter.label(words('characterRemoveTitle', 'Pilot 411'));
+    await starter.press(arb.characterRemoveAction);
+    await starter.label(arb.characterNever);
+    assert.equal(await starter.has('1,200 skill points'), false);
+    assert.equal(await starter.has(arb.characterReread), false);
   } finally {
     await browser.close();
   }

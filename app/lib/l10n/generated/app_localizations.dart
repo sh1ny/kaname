@@ -1297,6 +1297,984 @@ abstract class AppLocalizations {
   /// **'{kind} keys ({count})'**
   String sdReportKeys(String kind, int count);
 
+  /// No description provided for @characterMay.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname may read'**
+  String get characterMay;
+
+  /// No description provided for @characterSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get characterSkills;
+
+  /// No description provided for @characterLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, loading details'**
+  String characterLoading(String name);
+
+  /// No description provided for @characterLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load {name}\'s details.'**
+  String characterLoadFailed(String name);
+
+  /// No description provided for @characterUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This Kaname server can\'t show each character\'s permissions yet. It needs an update from whoever runs it.'**
+  String get characterUnsupported;
+
+  /// No description provided for @characterRules.
+  ///
+  /// In en, this message translates to:
+  /// **'This Kaname server\'s permission rules aren\'t available. Nothing can be allowed or read until whoever runs it fixes that.'**
+  String get characterRules;
+
+  /// No description provided for @characterDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This Kaname server has Skills switched off. It can\'t be allowed or read here.'**
+  String get characterDisabled;
+
+  /// No description provided for @characterStillRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'You can still remove a saved permission.'**
+  String get characterStillRemove;
+
+  /// No description provided for @characterBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is blocked on this Kaname server. EVE Online reported a different owner for it at some point.'**
+  String characterBlocked(String name);
+
+  /// No description provided for @characterCannot.
+  ///
+  /// In en, this message translates to:
+  /// **'While it is blocked, Kaname can\'t ask for its permissions, read it or move its reading.'**
+  String get characterCannot;
+
+  /// No description provided for @characterSoloManaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Managed on this computer, in Settings.'**
+  String get characterSoloManaged;
+
+  /// No description provided for @characterSoloInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer is set up to read {name} on its own, without your Kaname server.'**
+  String characterSoloInfo(String name);
+
+  /// No description provided for @characterSoloAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'After that, this computer can read {name} only if you move the reading back here.'**
+  String characterSoloAfter(String name);
+
+  /// No description provided for @characterJoinRefusal.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Kaname server can\'t take over reading of {name} from this computer.'**
+  String characterJoinRefusal(String name);
+
+  /// No description provided for @characterJoinOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t check this with your Kaname server.'**
+  String get characterJoinOffline;
+
+  /// No description provided for @characterJoinUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing changed. Reading on this computer wasn\'t stopped.'**
+  String get characterJoinUnchanged;
+
+  /// No description provided for @characterSoloDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This Kaname server has Skills switched off.'**
+  String get characterSoloDisabled;
+
+  /// No description provided for @characterSoloRules.
+  ///
+  /// In en, this message translates to:
+  /// **'This Kaname server\'s permission rules aren\'t available.'**
+  String get characterSoloRules;
+
+  /// No description provided for @characterJoinUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm that your Kaname server took over.'**
+  String get characterJoinUnknown;
+
+  /// No description provided for @characterJoinRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again from here. If it stays like this, Kaname has no way to reset it yet.'**
+  String get characterJoinRetry;
+
+  /// No description provided for @characterJoinPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'No approval was saved. This computer has stopped reading {name}, and your Kaname server now controls it.'**
+  String characterJoinPartial(String name);
+
+  /// No description provided for @characterOnComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'On this computer'**
+  String get characterOnComputer;
+
+  /// No description provided for @characterSoloReads.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer is set up to read {name} on its own.'**
+  String characterSoloReads(String name);
+
+  /// No description provided for @characterConflictServer.
+  ///
+  /// In en, this message translates to:
+  /// **'It can\'t join your Kaname server, because that server already controls reading of {name}.'**
+  String characterConflictServer(String name);
+
+  /// No description provided for @characterConflictOther.
+  ///
+  /// In en, this message translates to:
+  /// **'It can\'t join your Kaname server, because another computer already controls reading of {name} there.'**
+  String characterConflictOther(String name);
+
+  /// No description provided for @characterConflictReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Only that computer can give the reading back to your Kaname server. Open the Kaname app there.'**
+  String get characterConflictReturn;
+
+  /// No description provided for @characterSoloStop.
+  ///
+  /// In en, this message translates to:
+  /// **'To stop reading here, press Disable solo skills in Settings.'**
+  String get characterSoloStop;
+
+  /// No description provided for @characterOtherServer.
+  ///
+  /// In en, this message translates to:
+  /// **'On this computer, {name} is set up with another Kaname server.'**
+  String characterOtherServer(String name);
+
+  /// No description provided for @characterOtherHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'That can\'t be changed from here. To change that, sign in to the other server with this app first.'**
+  String get characterOtherHelp;
+
+  /// No description provided for @characterRemoveIndependent.
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes only the access saved on your Kaname server. This computer keeps any permission saved here and may go on reading.'**
+  String get characterRemoveIndependent;
+
+  /// No description provided for @unlinkIndependent.
+  ///
+  /// In en, this message translates to:
+  /// **'It keeps any permission saved here and may go on reading.'**
+  String get unlinkIndependent;
+
+  /// No description provided for @unlinkJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer has stopped reading {name}. A permission may stay saved on your Kaname server. Nobody on this account could use or remove it.'**
+  String unlinkJoin(String name);
+
+  /// No description provided for @characterNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Not allowed. Read skills needs it.'**
+  String get characterNever;
+
+  /// No description provided for @characterRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Not allowed. Your Kaname server requires it.'**
+  String get characterRequired;
+
+  /// No description provided for @characterAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Read skills uses it.'**
+  String get characterAllowed;
+
+  /// No description provided for @characterPast.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed before. It can\'t be used now.'**
+  String get characterPast;
+
+  /// No description provided for @characterRenew.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs your approval again. Read skills can\'t use it until then.'**
+  String get characterRenew;
+
+  /// No description provided for @characterConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved, but your Kaname server has no current EVE Online approval for reading. Read skills can\'t use it.'**
+  String get characterConsent;
+
+  /// No description provided for @characterLocalBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked on this computer. It can\'t be used or allowed again here.'**
+  String get characterLocalBlocked;
+
+  /// No description provided for @characterLocalSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this computer.'**
+  String get characterLocalSaved;
+
+  /// No description provided for @characterBlockedHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Not allowed. It can\'t be allowed while {name} is blocked.'**
+  String characterBlockedHere(String name);
+
+  /// No description provided for @characterElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Managed on that computer.'**
+  String get characterElsewhere;
+
+  /// No description provided for @characterWhileMoving.
+  ///
+  /// In en, this message translates to:
+  /// **'Still saved on your Kaname server.'**
+  String get characterWhileMoving;
+
+  /// No description provided for @characterNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved on your Kaname server. It can\'t be allowed until the move is settled.'**
+  String get characterNotSaved;
+
+  /// No description provided for @characterAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get characterAllow;
+
+  /// No description provided for @characterAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow again'**
+  String get characterAgain;
+
+  /// No description provided for @characterRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get characterRemove;
+
+  /// No description provided for @characterReadBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Read by'**
+  String get characterReadBy;
+
+  /// No description provided for @characterControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Controlled by'**
+  String get characterControl;
+
+  /// No description provided for @characterServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Kaname server'**
+  String get characterServer;
+
+  /// No description provided for @characterComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer'**
+  String get characterComputer;
+
+  /// No description provided for @characterComputerOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer only'**
+  String get characterComputerOnly;
+
+  /// No description provided for @characterOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Another computer'**
+  String get characterOther;
+
+  /// No description provided for @characterNobody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody yet'**
+  String get characterNobody;
+
+  /// No description provided for @characterUnfinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody right now'**
+  String get characterUnfinished;
+
+  /// No description provided for @characterUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not confirmed'**
+  String get characterUnconfirmed;
+
+  /// No description provided for @characterStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading can start when you allow Skills.'**
+  String get characterStart;
+
+  /// No description provided for @characterServerReads.
+  ///
+  /// In en, this message translates to:
+  /// **'It reads {name} when you press Read skills, on any device where you\'re signed in.'**
+  String characterServerReads(String name);
+
+  /// No description provided for @characterApp.
+  ///
+  /// In en, this message translates to:
+  /// **'To read it on your own computer instead, open the Kaname app there.'**
+  String get characterApp;
+
+  /// No description provided for @characterMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move reading to this computer'**
+  String get characterMove;
+
+  /// No description provided for @characterGive.
+  ///
+  /// In en, this message translates to:
+  /// **'Let your Kaname server read it'**
+  String get characterGive;
+
+  /// No description provided for @characterLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the app on this computer can read {name}, and only it can give the reading back.'**
+  String characterLocal(String name);
+
+  /// No description provided for @characterRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Only that computer can change what Kaname may read for {name}, or give the reading back. Open the Kaname app there.'**
+  String characterRemote(String name);
+
+  /// No description provided for @characterLost.
+  ///
+  /// In en, this message translates to:
+  /// **'If you no longer have that computer, this can\'t be changed yet.'**
+  String get characterLost;
+
+  /// No description provided for @characterBlockedRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing can be changed from here. Only that computer can stop its own reading and delete its permission.'**
+  String get characterBlockedRemote;
+
+  /// No description provided for @characterBlockedControl.
+  ///
+  /// In en, this message translates to:
+  /// **'You can stop reading and delete the permission here. This computer stays in control.'**
+  String get characterBlockedControl;
+
+  /// No description provided for @characterBlockedGive.
+  ///
+  /// In en, this message translates to:
+  /// **'You can give the reading back once {name} is no longer blocked.'**
+  String characterBlockedGive(String name);
+
+  /// No description provided for @characterBlockedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'It can\'t read {name} now. You can give the reading back at once. Your Kaname server then needs your approval on EVE Online.'**
+  String characterBlockedOnly(String name);
+
+  /// No description provided for @characterParking.
+  ///
+  /// In en, this message translates to:
+  /// **'A move to another computer was started and isn\'t finished. It may have been interrupted. Only that computer can continue it.'**
+  String get characterParking;
+
+  /// No description provided for @characterLostMove.
+  ///
+  /// In en, this message translates to:
+  /// **'If you no longer have that computer, the move can\'t be finished or cancelled yet.'**
+  String get characterLostMove;
+
+  /// No description provided for @characterNeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'It needs your approval on EVE Online before it can read {name}.'**
+  String characterNeeds(String name);
+
+  /// No description provided for @characterUnfinishedHere.
+  ///
+  /// In en, this message translates to:
+  /// **'The move to this computer isn\'t finished.'**
+  String get characterUnfinishedHere;
+
+  /// No description provided for @characterContinueMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue the move'**
+  String get characterContinueMove;
+
+  /// No description provided for @characterReserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is read now, because Skills isn\'t allowed. Your Kaname server can\'t read {name} until you give the reading back.'**
+  String characterReserved(String name);
+
+  /// No description provided for @characterRegistration.
+  ///
+  /// In en, this message translates to:
+  /// **'To read it on this computer, the app first needs a Native SSO client ID.'**
+  String get characterRegistration;
+
+  /// No description provided for @characterEnterId.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the client ID'**
+  String get characterEnterId;
+
+  /// No description provided for @characterTakeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm the move to this computer. Your Kaname server may still read {name}, or it may have stopped.'**
+  String characterTakeUnknown(String name);
+
+  /// No description provided for @characterStopUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm that this computer stopped reading {name}. It may still read it, or it may have stopped.'**
+  String characterStopUnknown(String name);
+
+  /// No description provided for @characterReturnUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer has stopped reading {name}. Your Kaname server may already have taken over.'**
+  String characterReturnUnknown(String name);
+
+  /// No description provided for @characterCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get characterCheck;
+
+  /// No description provided for @characterEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No skills loaded right now.'**
+  String get characterEmpty;
+
+  /// No description provided for @characterRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read skills'**
+  String get characterRead;
+
+  /// No description provided for @characterReread.
+  ///
+  /// In en, this message translates to:
+  /// **'Read again'**
+  String get characterReread;
+
+  /// No description provided for @characterReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading skills…'**
+  String get characterReading;
+
+  /// No description provided for @characterStats.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} skills, {sp} skill points'**
+  String characterStats(String count, String sp);
+
+  /// No description provided for @characterUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {time}'**
+  String characterUpdated(String time);
+
+  /// No description provided for @characterLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last good read {time}'**
+  String characterLast(String time);
+
+  /// No description provided for @characterNow.
+  ///
+  /// In en, this message translates to:
+  /// **'just now'**
+  String get characterNow;
+
+  /// No description provided for @characterMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min ago'**
+  String characterMinutes(String minutes);
+
+  /// No description provided for @characterReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills can\'t be read right now.'**
+  String get characterReadFailed;
+
+  /// No description provided for @characterTryIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again in {minutes} minutes.'**
+  String characterTryIn(String minutes);
+
+  /// No description provided for @characterTryOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again in 1 minute.'**
+  String get characterTryOne;
+
+  /// No description provided for @characterApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Kaname to read {name}\'s skills'**
+  String characterApproval(String name);
+
+  /// No description provided for @characterExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE Online will ask you to approve reading skills. You can remove it here at any time.'**
+  String get characterExplain;
+
+  /// No description provided for @characterSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'If EVE Online signs you in as another character, choose Switch character first.'**
+  String get characterSwitch;
+
+  /// No description provided for @characterLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get characterLater;
+
+  /// No description provided for @characterEve.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow on EVE Online'**
+  String get characterEve;
+
+  /// No description provided for @characterWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish on EVE Online in the other tab. Kaname will notice. Approve as {name}.'**
+  String characterWeb(String name);
+
+  /// No description provided for @characterWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish the change that is waiting on EVE Online first.'**
+  String get characterWaiting;
+
+  /// No description provided for @characterApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname may now read {name}\'s skills'**
+  String characterApproved(String name);
+
+  /// No description provided for @characterCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve in your browser, then enter the code it shows. Approve as {name}.'**
+  String characterCode(String name);
+
+  /// No description provided for @characterContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get characterContinue;
+
+  /// No description provided for @characterCodeError.
+  ///
+  /// In en, this message translates to:
+  /// **'That code doesn\'t match. Copy it again from the browser page.'**
+  String get characterCodeError;
+
+  /// No description provided for @characterWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'That wasn\'t {name}. You approved as {other} on EVE Online.'**
+  String characterWrong(String name, String other);
+
+  /// No description provided for @characterUnnamed.
+  ///
+  /// In en, this message translates to:
+  /// **'another character'**
+  String get characterUnnamed;
+
+  /// No description provided for @characterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'On EVE\'s page, choose Switch character, then pick {name}.'**
+  String characterHint(String name);
+
+  /// No description provided for @characterRetryAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again as {name}'**
+  String characterRetryAs(String name);
+
+  /// No description provided for @characterMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE Online left out Skills.'**
+  String get characterMissing;
+
+  /// No description provided for @characterIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname saves an approval only when nothing is missing, so nothing changed.'**
+  String get characterIncomplete;
+
+  /// No description provided for @characterCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled.'**
+  String get characterCancelled;
+
+  /// No description provided for @characterUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing changed.'**
+  String get characterUnchanged;
+
+  /// No description provided for @characterUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE Online isn\'t answering. Try again when it\'s back.'**
+  String get characterUnavailable;
+
+  /// No description provided for @characterExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This attempt ended before it finished.'**
+  String get characterExpired;
+
+  /// No description provided for @characterUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm the change.'**
+  String get characterUnknown;
+
+  /// No description provided for @characterReloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s details have been reloaded. Check what Kaname may read for {name} before you try again.'**
+  String characterReloaded(String name);
+
+  /// No description provided for @characterNotLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s details couldn\'t be reloaded either, so Kaname can\'t say whether the approval was saved.'**
+  String characterNotLoaded(String name);
+
+  /// No description provided for @characterTransferred.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} changed EVE accounts, so nothing was granted.'**
+  String characterTransferred(String name);
+
+  /// No description provided for @characterNewOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'It is no longer on this Kaname account and can\'t be added again yet. Its owner must first sign in to Kaname with it.'**
+  String get characterNewOwner;
+
+  /// No description provided for @characterRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can\'t be given a permission from this account right now. Nothing was granted.'**
+  String characterRefused(String name);
+
+  /// No description provided for @characterRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Skills from {name}?'**
+  String characterRemoveTitle(String name);
+
+  /// No description provided for @characterRemoveInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname stops reading {name}\'s skills and deletes its access to them. To read them again, you approve it again on EVE Online.'**
+  String characterRemoveInfo(String name);
+
+  /// No description provided for @characterRemoveRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Kaname server requires this permission. You can still remove it. Read skills then stops working for {name}.'**
+  String characterRemoveRequired(String name);
+
+  /// No description provided for @characterStays.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} stays on your account.'**
+  String characterStays(String name);
+
+  /// No description provided for @characterRemoveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Skills'**
+  String get characterRemoveAction;
+
+  /// No description provided for @characterRemoveParking.
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes only the access saved on your Kaname server. The move isn\'t cancelled. The other computer can still finish it.'**
+  String get characterRemoveParking;
+
+  /// No description provided for @characterRemoveConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Kaname server deletes the saved permission. It has no current EVE Online approval for reading.'**
+  String get characterRemoveConsent;
+
+  /// No description provided for @characterRemoveBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer stops reading {name}\'s skills and deletes its permission. It can\'t be allowed again while {name} is blocked. This computer stays in control.'**
+  String characterRemoveBlocked(String name);
+
+  /// No description provided for @characterRemoveLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer deletes its saved permission for {name}\'s skills. Skills stays blocked here and can\'t be allowed again on this computer. This computer stays in control. You can still give the reading back.'**
+  String characterRemoveLocal(String name);
+
+  /// No description provided for @characterRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname no longer reads {name}\'s skills'**
+  String characterRemoved(String name);
+
+  /// No description provided for @characterRemovedLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills permission removed from this computer'**
+  String get characterRemovedLocal;
+
+  /// No description provided for @characterRemovedServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills permission removed from your Kaname server'**
+  String get characterRemovedServer;
+
+  /// No description provided for @characterRemoveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t remove this.'**
+  String get characterRemoveFailed;
+
+  /// No description provided for @characterRemoveUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm the removal. It may still read {name}\'s skills.'**
+  String characterRemoveUnknown(String name);
+
+  /// No description provided for @characterParkingUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm the removal. The permission may still be saved on your Kaname server.'**
+  String get characterParkingUnknown;
+
+  /// No description provided for @characterTakeQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Move reading of {name} to this computer?'**
+  String characterTakeQuestion(String name);
+
+  /// No description provided for @characterTakeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move reading of {name} to this computer'**
+  String characterTakeTitle(String name);
+
+  /// No description provided for @characterTakeInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Kaname server stops reading {name} first. You then approve on EVE Online as {name}, and this computer can then read it.'**
+  String characterTakeInfo(String name);
+
+  /// No description provided for @characterTakeCaution.
+  ///
+  /// In en, this message translates to:
+  /// **'From then on, only the app on this computer can read {name}. Moving it back needs this computer. Don\'t wipe it or give it away before you do.'**
+  String characterTakeCaution(String name);
+
+  /// No description provided for @characterTake.
+  ///
+  /// In en, this message translates to:
+  /// **'Move reading'**
+  String get characterTake;
+
+  /// No description provided for @characterTakeStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Kaname server stops reading'**
+  String get characterTakeStart;
+
+  /// No description provided for @characterApproveAs.
+  ///
+  /// In en, this message translates to:
+  /// **'You approve on EVE Online as {name}'**
+  String characterApproveAs(String name);
+
+  /// No description provided for @characterTakeFinish.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer can read it'**
+  String get characterTakeFinish;
+
+  /// No description provided for @characterMoving.
+  ///
+  /// In en, this message translates to:
+  /// **'Moving…'**
+  String get characterMoving;
+
+  /// No description provided for @characterFinish.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish later'**
+  String get characterFinish;
+
+  /// No description provided for @characterFinishMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve on EVE Online and Kaname goes on by itself. Nobody reads {name} until you do.'**
+  String characterFinishMove(String name);
+
+  /// No description provided for @characterMovePending.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody reads {name} until the move is finished.'**
+  String characterMovePending(String name);
+
+  /// No description provided for @characterLocalWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish on EVE Online in your browser. Kaname will notice. Approve as {name}.'**
+  String characterLocalWait(String name);
+
+  /// No description provided for @characterTakeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The move didn\'t go through. This computer didn\'t take over reading of {name}.'**
+  String characterTakeFailed(String name);
+
+  /// No description provided for @characterTakeCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again from this computer. If it stays like this, Kaname has no way to reset it yet.'**
+  String get characterTakeCheck;
+
+  /// No description provided for @characterTakeRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can\'t be moved to this computer right now.'**
+  String characterTakeRefused(String name);
+
+  /// No description provided for @characterTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer can now read {name}'**
+  String characterTaken(String name);
+
+  /// No description provided for @characterGiveQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Let your Kaname server read {name}?'**
+  String characterGiveQuestion(String name);
+
+  /// No description provided for @characterGiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Let your Kaname server read {name}'**
+  String characterGiveTitle(String name);
+
+  /// No description provided for @characterGiveInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer stops reading {name} first. Your Kaname server then needs an approval on EVE Online as {name}. Until it has one, nobody reads it.'**
+  String characterGiveInfo(String name);
+
+  /// No description provided for @characterGiveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop reading here'**
+  String get characterGiveAction;
+
+  /// No description provided for @characterGave.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer stopped reading'**
+  String get characterGave;
+
+  /// No description provided for @characterGiveFinish.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Kaname server can read it'**
+  String get characterGiveFinish;
+
+  /// No description provided for @characterGiveUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm that the reading was given back.'**
+  String get characterGiveUnconfirmed;
+
+  /// No description provided for @characterTryHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again from here.'**
+  String get characterTryHere;
+
+  /// No description provided for @characterReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Kaname server can now read {name}'**
+  String characterReturned(String name);
+
+  /// No description provided for @characterPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'No approval was saved. This computer has already given control back to your Kaname server.'**
+  String get characterPartial;
+
+  /// No description provided for @accessDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get accessDetails;
+
+  /// No description provided for @accessDetailsFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Details for {name}'**
+  String accessDetailsFor(String name);
+
   /// No description provided for @esiAccountTitle.
   ///
   /// In en, this message translates to:
@@ -1357,41 +2335,11 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get esiCancel;
 
-  /// No description provided for @esiAuthorizeServer.
-  ///
-  /// In en, this message translates to:
-  /// **'Authorize server skills access'**
-  String get esiAuthorizeServer;
-
-  /// No description provided for @esiAllowOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'Allow optional skills access'**
-  String get esiAllowOptional;
-
-  /// No description provided for @esiRemoveOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove optional skills access'**
-  String get esiRemoveOptional;
-
-  /// No description provided for @esiReadServerSkills.
-  ///
-  /// In en, this message translates to:
-  /// **'Read skills on server'**
-  String get esiReadServerSkills;
-
   /// No description provided for @esiReadNativeSkills.
   ///
   /// In en, this message translates to:
   /// **'Read skills in solo mode'**
   String get esiReadNativeSkills;
-
-  /// No description provided for @esiTakeHolder.
-  ///
-  /// In en, this message translates to:
-  /// **'Take holder to this device'**
-  String get esiTakeHolder;
 
   /// No description provided for @esiReturnHolder.
   ///
@@ -1447,23 +2395,11 @@ abstract class AppLocalizations {
   /// **'Device: {name}'**
   String esiNativePilot(String name);
 
-  /// No description provided for @esiServerHolder.
-  ///
-  /// In en, this message translates to:
-  /// **'The server is assigned to read skills. Access requires authorization.'**
-  String get esiServerHolder;
-
   /// No description provided for @esiDeviceHolder.
   ///
   /// In en, this message translates to:
   /// **'This device holds solo skills access.'**
   String get esiDeviceHolder;
-
-  /// No description provided for @esiOriginalHolder.
-  ///
-  /// In en, this message translates to:
-  /// **'The original device must park before the server can take over.'**
-  String get esiOriginalHolder;
 
   /// No description provided for @esiHolderPending.
   ///
@@ -1620,6 +2556,240 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} skills, {totalSp} skill points'**
   String esiSkillsResult(int count, int totalSp);
+
+  /// No description provided for @unlinkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name} from your account?'**
+  String unlinkTitle(String name);
+
+  /// No description provided for @unlinkChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking its EVE permissions…'**
+  String get unlinkChecking;
+
+  /// No description provided for @unlinkCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t check {name}\'s EVE permissions. Nothing changed.'**
+  String unlinkCheckFailed(String name);
+
+  /// No description provided for @unlinkClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get unlinkClose;
+
+  /// No description provided for @unlinkSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices signed in as {name} are signed out.'**
+  String unlinkSignOut(String name);
+
+  /// No description provided for @unlinkOtherSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Other devices signed in as {name} are signed out too.'**
+  String unlinkOtherSignOut(String name);
+
+  /// No description provided for @unlinkNew.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can no longer sign in to this account. Signing in as {name} starts a new one.'**
+  String unlinkNew(String name);
+
+  /// No description provided for @unlinkChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Also remove its EVE permissions'**
+  String get unlinkChoice;
+
+  /// No description provided for @unlinkDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills. Your Kaname server deletes its saved permission. Reading {name} again needs a new approval on EVE Online.'**
+  String unlinkDelete(String name);
+
+  /// No description provided for @unlinkKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills stays saved on your Kaname server. Nobody on this account can use or remove it. An account that {name} joins later can.'**
+  String unlinkKeep(String name);
+
+  /// No description provided for @unlinkKeepHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills stays saved on this computer. It may go on reading {name}.'**
+  String unlinkKeepHere(String name);
+
+  /// No description provided for @unlinkConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills. Your Kaname server deletes the saved permission. It has no current EVE Online approval for reading.'**
+  String get unlinkConsent;
+
+  /// No description provided for @unlinkBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is blocked on this Kaname server. You can remove it, but while it is blocked it can\'t sign in to Kaname or be added to an account again.'**
+  String unlinkBlocked(String name);
+
+  /// No description provided for @unlinkBlockedDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills. Your Kaname server deletes its saved permission.'**
+  String get unlinkBlockedDelete;
+
+  /// No description provided for @unlinkHere.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer stays in control of reading {name}. To give the reading back, cancel and do that first.'**
+  String unlinkHere(String name);
+
+  /// No description provided for @unlinkHereDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills. This computer deletes its saved permission and stops reading {name}.'**
+  String unlinkHereDelete(String name);
+
+  /// No description provided for @unlinkRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Another computer controls reading of {name}. It keeps any permission saved there and may go on reading. Kaname can\'t delete that from here.'**
+  String unlinkRemote(String name);
+
+  /// No description provided for @unlinkRemoteHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'To delete it, cancel and remove Skills in the Kaname app on that computer first. If you no longer have that computer, this can\'t be changed yet.'**
+  String get unlinkRemoteHelp;
+
+  /// No description provided for @unlinkParking.
+  ///
+  /// In en, this message translates to:
+  /// **'A move of {name} to another computer isn\'t finished. Removing it from your account doesn\'t cancel the move.'**
+  String unlinkParking(String name);
+
+  /// No description provided for @unlinkParkingDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills. This deletes only the access saved on your Kaname server.'**
+  String get unlinkParkingDelete;
+
+  /// No description provided for @unlinkTaking.
+  ///
+  /// In en, this message translates to:
+  /// **'The move to this computer isn\'t confirmed. A permission may stay saved on your Kaname server. Nobody on this account could use or remove it.'**
+  String get unlinkTaking;
+
+  /// No description provided for @unlinkStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Giving the reading back isn\'t confirmed. This computer has stopped reading {name}. A permission may stay saved on your Kaname server. Nobody on this account could use or remove it.'**
+  String unlinkStopped(String name);
+
+  /// No description provided for @unlinkStopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm that this computer stopped reading {name}. A permission may stay saved on this computer, and it may go on reading.'**
+  String unlinkStopping(String name);
+
+  /// No description provided for @unlinkSettle.
+  ///
+  /// In en, this message translates to:
+  /// **'To settle the move first, cancel and press Try again in the character\'s details. You can\'t do that once {name} is removed.'**
+  String unlinkSettle(String name);
+
+  /// No description provided for @unlinkOld.
+  ///
+  /// In en, this message translates to:
+  /// **'This Kaname server can\'t remove EVE permissions here yet. It keeps any that {name} has.'**
+  String unlinkOld(String name);
+
+  /// No description provided for @unlinkSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'You are signed in as {name}. Removing it signs you out here. Sign in again as {main} or another character on the account.'**
+  String unlinkSelf(String name, String main);
+
+  /// No description provided for @unlinkSelfAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove and sign out'**
+  String get unlinkSelfAction;
+
+  /// No description provided for @unlinkAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String unlinkAction(String name);
+
+  /// No description provided for @unlinkBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing…'**
+  String get unlinkBusy;
+
+  /// No description provided for @unlinkAnnounce.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing {name}'**
+  String unlinkAnnounce(String name);
+
+  /// No description provided for @unlinkDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} removed from your account.'**
+  String unlinkDone(String name);
+
+  /// No description provided for @unlinkDoneWithAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} removed from your account. Its EVE permissions were removed too.'**
+  String unlinkDoneWithAccess(String name);
+
+  /// No description provided for @unlinkFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t remove {name}. Nothing changed.'**
+  String unlinkFailed(String name);
+
+  /// No description provided for @unlinkStopFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm that this computer deleted its permission. This app didn\'t send the removal. Try again, or clear the choice to send it anyway.'**
+  String get unlinkStopFailed;
+
+  /// No description provided for @unlinkPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t remove {name} from your account. This computer has already deleted its permission.'**
+  String unlinkPartial(String name);
+
+  /// No description provided for @unlinkLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm that {name} was removed. Sign in again to see your account as it is now.'**
+  String unlinkLost(String name);
+
+  /// No description provided for @unlinkConditional.
+  ///
+  /// In en, this message translates to:
+  /// **'If this request went through, it removed {name} from your account.'**
+  String unlinkConditional(String name);
+
+  /// No description provided for @unlinkConditionalServer.
+  ///
+  /// In en, this message translates to:
+  /// **'If this request went through, it removed {name} from your account and deleted its EVE permissions from your Kaname server.'**
+  String unlinkConditionalServer(String name);
+
+  /// No description provided for @unlinkLocalDone.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer has already deleted its permission.'**
+  String get unlinkLocalDone;
 
   /// No description provided for @esiRosterTitle.
   ///
@@ -2298,6 +3468,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Game data'**
   String get paletteGroupGameData;
+
+  /// Shown at sign-in only after this computer erased its permission and the server refused to remove the character. Do not name the character.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t remove the character from your account. This computer has already deleted its EVE permission for it.'**
+  String get gateLocalDeletionDenied;
 
   /// Announced before the sign-in heading if the app loses a session it was showing.
   ///

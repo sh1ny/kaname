@@ -628,22 +628,32 @@ class _MemberAccountEndpoint {
     });
   }
 
-  _ida.Future<_im2jjw68.MemberAccountMutation> unlink(
+  _ida.Future<_im2jjw68.MemberAccountMutation> unlinkCharacter(
     _ist.TestSessionBuilder sessionBuilder,
     String characterId,
+    String revision,
+    String assignmentGeneration,
+    String phase,
+    bool removePermissions,
   ) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'memberAccount',
-            method: 'unlink',
+            method: 'unlinkCharacter',
           );
       try {
         var _localCallContext = await _endpointDispatch.getMethodCallContext(
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'memberAccount',
-          methodName: 'unlink',
-          parameters: _ist.testObjectToJson({'characterId': characterId}),
+          methodName: 'unlinkCharacter',
+          parameters: _ist.testObjectToJson({
+            'characterId': characterId,
+            'revision': revision,
+            'assignmentGeneration': assignmentGeneration,
+            'phase': phase,
+            'removePermissions': removePermissions,
+          }),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(

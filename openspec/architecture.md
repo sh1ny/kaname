@@ -61,6 +61,7 @@ flowchart LR
 | State | Sole writer | Lifetime | Invalidation / rebuild | Authoritative copy |
 |---|---|---|---|---|
 | Member accounts, signing identities and sessions | Server main isolate | Stable account ID; bearer lifetime follows the signing identity and membership | Transfer detaches the character and revokes its signing sessions without moving the old account or clearing a device holder (ADR 0020) | Postgres |
+| Character permissions | Server or original reading computer | The session authenticates the account. The selected character supplies the grant and receipt. | Reject stale approvals using the character's authority revision. Removing a grant does not release a computer's assignment (ADR 0024). | Postgres and the original computer's vault |
 | Member state | No stored result | One server read | Derive again from deployment rules, current account links and stored public affiliation (ADR 0021) | Deployment policy and Postgres |
 | Manual groups and administrator assignments | Main-isolate access control; ordinary verified sign-in can make the first admin claim | Install lifetime; archive clears ordinary group assignments | Recheck current group membership and the exact session on each admission (ADR 0022) | Postgres |
 | Capability grants from member state | Operator sets startup rules; no stored effective grants | One server read | Evaluate with current member state and active group grants (ADR 0022) | Deployment policy and Postgres |
@@ -130,3 +131,4 @@ Accepted, not superseded. Proposed ADRs are drafts and are not listed.
 | [0021](../docs/adr/0021-member-state-authority.md) | Derive member state on read; roster data is scoped to the exact viewer session | — |
 | [0022](../docs/adr/0022-account-capabilities.md) | Module capabilities use live account and exact-session checks; manual groups and state policy grant access | [0018](../docs/adr/0018-scoped-static-data-administration.md) |
 | [0023](../docs/adr/0023-identity-only-sign-in-and-web-session-cookie.md) | Sign-in and linking ask for identity only; the web session lives only in an HttpOnly same-origin cookie, native apps keep the bearer; web callback writes act as the stored session | [0006](../docs/adr/0006-privacy-in-the-data-access-layer.md) in part (login scopes) |
+| [0024](../docs/adr/0024-account-character-authority.md) | One session manages linked characters. Each EVE grant and read belongs to the selected character. | [0020](../docs/adr/0020-character-ownership-and-account-data.md) in part (signer-only authority and ordinary unlink) |

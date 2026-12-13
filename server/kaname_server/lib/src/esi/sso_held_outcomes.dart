@@ -24,6 +24,12 @@ enum SsoOutcomeKind {
   /// A permission request was granted.
   granted,
 
+  /// Verified EVE approval for a different character.
+  wrongCharacter,
+
+  /// EVE approved the intended character without Skills.
+  missingSkills,
+
   /// A permission request was not granted.
   notGranted,
 
@@ -51,7 +57,15 @@ final class SsoHeldOutcome {
   /// Creates an outcome of [kind] for [characterName].
   ///
   /// A sign-in also carries the issued session's [sessionRef].
-  const SsoHeldOutcome(this.kind, {this.characterName, this.sessionRef});
+  const SsoHeldOutcome(
+    this.kind, {
+    this.characterName,
+    this.sessionRef,
+    this.mismatch,
+  });
+
+  /// Server-only selectors for the named-session lookup, never in [toJson].
+  final ({int session, int target, int revision, int approved})? mismatch;
 
   /// How the attempt settled.
   final SsoOutcomeKind kind;

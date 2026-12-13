@@ -2,11 +2,21 @@ import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import 'character_permission.dart';
 import 'esi_call_log_store.dart';
 import 'sso_sessions.dart';
 
 /// Exact live account and signing session that started a link attempt.
 typedef MemberActor = ({int account, int session, int character});
+
+/// Membership and control observed before confirming removal. A zero
+/// generation with the unassigned phase represents no assignment row.
+typedef UnlinkChoice = ({
+  int revision,
+  int generation,
+  String phase,
+  bool remove,
+});
 
 /// How a link write ended.
 sealed class MemberLinkResult {
@@ -69,7 +79,12 @@ final class MemberAccounts {
     try {
       final result = await session.db.transaction<MemberLinkResult>((tx) async {
         if (!fresh()) return const LinkRefused();
-        await _lockCharacters(session, tx, actor.character, claims.characterId);
+        await SsoSessions.lockCharacters(
+          session,
+          tx,
+          actor.character,
+          claims.characterId,
+        );
         final target = await _character(session, tx, claims.characterId);
         if (!fresh() ||
             target != null &&
@@ -143,6 +158,7 @@ final class MemberAccounts {
               owner: claims.owner,
               blocked: false,
               accountId: actor.account,
+              authorityRevision: 1,
             ),
             transaction: tx,
           );
@@ -153,8 +169,9 @@ final class MemberAccounts {
             target.copyWith(
               accountId: actor.account,
               characterName: claims.name,
+              authorityRevision: SsoSessions.nextRevision(target),
             ),
-            columns: (t) => [t.accountId, t.characterName],
+            columns: (t) => [t.accountId, t.characterName, t.authorityRevision],
             transaction: tx,
           );
         }
@@ -191,22 +208,23 @@ final class MemberAccounts {
     Session session,
     MemberActor actor,
     int character,
-  ) => _change(session, actor, character, detach: false);
+  ) => _change(session, actor, character, null);
 
   /// Detaches a non-main character and deletes its sessions atomically.
   Future<MemberAccountStatus> unlink(
     Session session,
     MemberActor actor,
     int character,
-  ) => _change(session, actor, character, detach: true);
+    UnlinkChoice choice,
+  ) => _change(session, actor, character, choice);
 
   Future<MemberAccountStatus> _change(
     Session session,
     MemberActor actor,
-    int character, {
-    required bool detach,
-  }) => session.db.transaction((tx) async {
-    await _lockCharacters(session, tx, actor.character, character);
+    int character,
+    UnlinkChoice? choice,
+  ) => session.db.transaction((tx) async {
+    await SsoSessions.lockCharacters(session, tx, actor.character, character);
     final main = (await SsoSessions.lockAccountMains(
       session,
       tx,
@@ -218,11 +236,11 @@ final class MemberAccounts {
     final target = await _character(session, tx, character);
     if (target == null ||
         target.accountId != actor.account ||
-        (!detach && target.blocked)) {
+        (choice == null && target.blocked)) {
       return MemberAccountStatus.refused;
     }
     final id = target.id!;
-    if (!detach) {
+    if (choice == null) {
       if (id != main) {
         await MemberAccountRow.db.updateRow(
           session,
@@ -234,10 +252,35 @@ final class MemberAccounts {
       return MemberAccountStatus.mainChanged;
     }
     if (id == main) return MemberAccountStatus.mainRequired;
+    if (target.authorityRevision != choice.revision) {
+      return MemberAccountStatus.refused;
+    }
+    final permission = await CharacterPermission.read(session, tx, target);
+    final assignment = permission.assignment;
+    if ((assignment?.phase ?? 'unassigned') != choice.phase ||
+        (assignment?.generation ?? 0) != choice.generation ||
+        choice.remove && !permission.canRemove) {
+      return MemberAccountStatus.refused;
+    }
+    // Recheck after the vault lock wait, before either half of the write.
+    if (await _sessions.viewerById(
+          session,
+          actor.session,
+          actor.account,
+          transaction: tx,
+        ) ==
+        null) {
+      return MemberAccountStatus.denied;
+    }
+    if (choice.remove) await permission.erase(session, tx);
     await SsoIdentityRow.db.updateRow(
       session,
-      target.copyWith(accountId: null, wasDetached: true),
-      columns: (t) => [t.accountId, t.wasDetached],
+      target.copyWith(
+        accountId: null,
+        wasDetached: true,
+        authorityRevision: SsoSessions.nextRevision(target),
+      ),
+      columns: (t) => [t.accountId, t.wasDetached, t.authorityRevision],
       transaction: tx,
     );
     await SsoSessionRow.db.deleteWhere(
@@ -267,24 +310,6 @@ final class MemberAccounts {
       transaction: tx,
     );
     return live?.identity.characterId == actor.character;
-  }
-
-  static Future<void> _lockCharacters(
-    Session session,
-    Transaction tx,
-    int a,
-    int b,
-  ) async {
-    await session.db.unsafeExecute(
-      "SET LOCAL lock_timeout = '1s'",
-      transaction: tx,
-    );
-    await session.db.unsafeExecute(
-      "SET LOCAL statement_timeout = '10s'",
-      transaction: tx,
-    );
-    await SsoSessions.lockCharacter(session, tx, a <= b ? a : b);
-    if (a != b) await SsoSessions.lockCharacter(session, tx, a > b ? a : b);
   }
 
   static Future<SsoIdentityRow?> _character(

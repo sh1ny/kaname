@@ -214,7 +214,7 @@ abstract interface class HolderRemote {
   /// Canonical origin of the authenticated server.
   String get origin;
 
-  /// Current trusted connected viewer, never a typed-in target character.
+  /// Target from a linked roster entry, or the actor for legacy recovery.
   AccountPilot get pilot;
 
   /// Requests or resumes parking on the server.
@@ -250,6 +250,16 @@ abstract interface class HolderRemote {
   Future<AccountNotice> join(String proof, String ownerFingerprint);
 }
 
+/// A selected target can check eligibility before parking its solo source.
+/// Legacy actor-only recovery predates this protocol.
+abstract interface class CheckedJoinRemote implements HolderRemote {
+  /// Confirm the owner and never-assigned state without claiming the target.
+  Future<AccountNotice> checkJoin(String ownerFingerprint);
+
+  /// Whether this credential and character still own the confirmation.
+  bool get isCurrent;
+}
+
 /// Credential-only surface available on the supported desktop platforms.
 abstract interface class DesktopAccount {
   /// Stored public ID, not a client secret.
@@ -262,7 +272,11 @@ abstract interface class DesktopAccount {
   /// A blocked credential may still have a reservation it can return.
   bool ownsReservationFor(String origin, String characterId);
 
-  /// The current native identity and visible journal state.
+  /// Whether this computer can offer Return for this server's signer.
+  /// Includes interrupted moves, which still need proof before release.
+  bool canReturnTo(String origin, String characterId);
+
+  /// The pilot selected for local controls, not the connected signer.
   AccountPilot? get pilot;
 
   /// Sets the owner-provided native application ID when safe to do so.
@@ -292,4 +306,116 @@ abstract interface class DesktopAccount {
 
   /// Drains work and closes scheduler, OAuth client and credential store.
   Future<void> close();
+}
+
+/// Facts known only to the computer that saved a handover proof.
+enum LocalPhase {
+  /// No current journal for this character.
+  absent,
+
+  /// An independent local character, with no server assignment.
+  standalone,
+
+  /// A solo owner mismatch. The computer must not offer a join.
+  standaloneBlocked,
+
+  /// The proof was issued by a different server.
+  otherOrigin,
+
+  /// A saved proof exists but Take has no confirmed result yet.
+  taking,
+
+  /// This computer controls the character but needs fresh approval.
+  reserved,
+
+  /// This computer has an active matching grant.
+  active,
+
+  /// A local owner mismatch forbids activation but not removal or Return.
+  blocked,
+
+  /// Return was requested but parking is not proven.
+  stopping,
+
+  /// Local parking is proven but release has no confirmed result.
+  stopped,
+
+  /// The credential store or its proof could not be verified.
+  inaccessible,
+}
+
+/// The decision observed by a local confirmation, without a proof or owner.
+typedef LocalReading = ({
+  LocalPhase phase,
+  int? assignment,
+  int revision,
+  int? generation,
+  bool canRemove,
+  bool needsApproval,
+});
+
+/// How an independent permission and a pending join differ from a Return.
+extension LocalReadingOrigin on LocalReading {
+  /// Settings, not connected controls, owns this permission.
+  bool get standalone =>
+      phase == LocalPhase.standalone || phase == LocalPhase.standaloneBlocked;
+
+  /// Server-side changes cannot affect this computer's separate permission.
+  bool get independent => standalone || phase == LocalPhase.otherOrigin;
+
+  /// A joining computer has never held an assignment from this server.
+  bool get joining =>
+      phase == LocalPhase.standalone ||
+      assignment == null &&
+          (phase == LocalPhase.stopping || phase == LocalPhase.stopped);
+}
+
+/// The Settings action operates on the selected pilot only.
+extension SoloSelection on DesktopAccount {
+  /// Whether Settings offers Disable solo skills for [character].
+  bool canDisableSoloFor(String character) =>
+      clientId != null &&
+      switch (pilot) {
+        AccountPilot(characterId: final id, holder: 'solo') => id == character,
+        _ => false,
+      };
+}
+
+/// Refusal detail stays in the initiating app until checked against membership.
+typedef LocalApproval = ({
+  AccountNotice notice,
+  String? wrongCharacter,
+  bool missingSkills,
+});
+
+/// Desktop-only operations on linked characters, independent of solo selection.
+abstract interface class CharacterDesktop implements DesktopAccount {
+  /// Checks the original computer's evidence before offering actions.
+  Future<LocalReading> localReading(String origin, String character);
+
+  /// Reopens only the currently pending local approval, never a new attempt.
+  Future<bool> reopenLocal();
+
+  /// Makes a single scoped request and rechecks the reservation before saving.
+  Future<LocalApproval> allowLocal(SavedTakeSource source);
+
+  /// Removes the observed local grant without returning control.
+  Future<AccountNotice> removeLocal(
+    String origin,
+    String character,
+    LocalReading expected,
+  );
+
+  /// Rechecks the original journal and excludes local changes until [send]
+  /// settles. If [erase] is set, the credential must be gone before [send].
+  Future<bool> withUnlink(
+    String origin,
+    String character,
+    LocalReading expected, {
+    required bool erase,
+    required Future<void> Function() send,
+  });
+
+  /// Reads only this character's current local authorization.
+  Future<SkillsRead> localSkills(String origin, String character);
 }

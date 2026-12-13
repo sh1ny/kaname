@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
-import 'package:kaname_esi/kaname_esi.dart' show EsiRefusalReason;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -17,9 +15,11 @@ import '../data/desktop_platform.dart';
 import '../logic/account.dart';
 import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
+import 'character_unlink_dialog.dart';
 import 'gate_page.dart';
 import 'member_roster_panel.dart';
 import 'sign_in_keys.dart';
+import 'skills_refusal_view.dart';
 
 /// Connected and solo account actions, with separate dispatch buttons.
 final class EsiAccountSection extends ConsumerStatefulWidget {
@@ -35,11 +35,13 @@ final class EsiAccountSection extends ConsumerStatefulWidget {
 
 final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
   final _clientId = TextEditingController();
+  final _registration = FocusNode();
   final _code = TextEditingController();
 
   @override
   void dispose() {
     _clientId.dispose();
+    _registration.dispose();
     _code.dispose();
     super.dispose();
   }
@@ -64,18 +66,10 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
     final idle = state is AccountIdle;
     final action = state is AccountUnlinkRecovery ? state.desktopAction : state;
     final canUseDesktop = action is AccountIdle;
-    final mayReturn = desktopMayReturn(desktop, connection);
     final web = ref.watch(webSessionPlatformProvider) != null;
     final flow = ref.watch(signInProvider);
     final tracked = flow.attempt;
     final writing = flow.starting || tracked != null;
-    final serverHolder = switch (connected?.holder) {
-      'serverHeld' => l10n.esiServerHolder,
-      'deviceReserved' => l10n.esiOriginalHolder,
-      'toDevice' => l10n.esiHolderPending,
-      'serverReserved' => l10n.esiHolderReserved,
-      _ => null,
-    };
     final nativeHolder = switch (local?.holder) {
       'solo' => l10n.esiDeviceHolder,
       'taking' || 'returning' || 'joining' => l10n.esiHolderPending,
@@ -97,10 +91,7 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
       id: SettingsSectionId.account,
       title: l10n.esiAccountTitle,
       children: [
-        if (connected != null) ...[
-          Text(l10n.esiServerPilot(connected.name)),
-          if (serverHolder != null) Text(serverHolder),
-        ],
+        if (connected != null) ...[Text(l10n.esiServerPilot(connected.name))],
         if (accountId case final id?) ...[
           Text(l10n.accessAccountId),
           SelectableText(id),
@@ -167,25 +158,15 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
                   : account.linkCharacter,
               child: Text(l10n.esiRosterLink),
             ),
-            FilledButton.tonal(
-              key: SignInKeys.grantPermission,
-              onPressed: web
-                  ? (writing
-                        ? null
-                        : () => _pressWrite(WebAttemptKind.permission))
-                  : () => account.start(scoped: true),
-              child: Text(l10n.esiAuthorizeServer),
-            ),
-            OutlinedButton(
-              onPressed: () => account.readSkills(solo: false),
-              child: Text(l10n.esiReadServerSkills),
-            ),
             TextButton(
               onPressed: account.signOut,
               child: Text(l10n.esiSignOut),
             ),
           ]),
-          if (web && tracked != null && tracked.shown)
+          if (web &&
+              tracked != null &&
+              tracked.shown &&
+              tracked.onPermission == null)
             WaitingNote(
               onOpen: () => ref
                   .read(windowOpenerProvider)
@@ -193,31 +174,6 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
                   ?.navigate(tracked.attempt.url),
               onCancel: ref.read(signInProvider.notifier).cancel,
             ),
-          _buttons([
-            TextButton(
-              onPressed: () => account.optIn(true),
-              child: Text(l10n.esiAllowOptional),
-            ),
-            TextButton(
-              onPressed: () => account.optIn(false),
-              child: Text(l10n.esiRemoveOptional),
-            ),
-            if (nativeReady &&
-                const {
-                  'serverHeld',
-                  'toDevice',
-                  'deviceReserved',
-                }.contains(connected.holder))
-              OutlinedButton(
-                onPressed: account.takeDesktop,
-                child: Text(l10n.esiTakeHolder),
-              ),
-            if (mayReturn)
-              OutlinedButton(
-                onPressed: account.returnDesktop,
-                child: Text(l10n.esiReturnHolder),
-              ),
-          ]),
         ],
         if (state case AccountUnlinkRecovery(:final revoking)) ...[
           Semantics(liveRegion: true, child: Text(l10n.esiRosterRecovery)),
@@ -231,7 +187,10 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
             ),
           ),
         ],
-        if (connected != null) MemberRosterPanel(canEdit: idle),
+        if (state case AccountIdle(unconfirmedRemoval: final effect?))
+          UnconfirmedRemoval(effect),
+        if (connected != null)
+          MemberRosterPanel(canEdit: idle, registration: _registration),
         if (action case AccountWorking(:final native)) ...[
           const LinearProgressIndicator(),
           if (native)
@@ -249,6 +208,7 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
           ],
           TextField(
             controller: _clientId,
+            focusNode: _registration,
             enabled: canUseDesktop,
             enableSuggestions: false,
             autocorrect: false,
@@ -314,60 +274,13 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
             }),
           ),
         if (action case AccountIdle(refusal: final refusal?))
-          Semantics(
-            liveRegion: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(switch (refusal.reason) {
-                  EsiRefusalReason.budget => l10n.esiRefusedBudget,
-                  EsiRefusalReason.stopped => l10n.esiRefusedStopped,
-                  EsiRefusalReason.queueFull => l10n.esiRefusedQueueFull,
-                  EsiRefusalReason.waitExpired => l10n.esiRefusedWaitExpired,
-                  EsiRefusalReason.negativeCached =>
-                    l10n.esiRefusedNegativeCached,
-                  EsiRefusalReason.notDue => l10n.esiRefusedNotDue,
-                  EsiRefusalReason.outage => l10n.esiRefusedOutage,
-                  EsiRefusalReason.stateUnavailable =>
-                    l10n.esiRefusedStateUnavailable,
-                  EsiRefusalReason.corpBusy => l10n.esiRefusedCorpBusy,
-                  EsiRefusalReason.scopeCapacity =>
-                    l10n.esiRefusedScopeCapacity,
-                  EsiRefusalReason.routeConflict =>
-                    l10n.esiRefusedRouteConflict,
-                  EsiRefusalReason.invalidContext =>
-                    l10n.esiRefusedInvalidContext,
-                  EsiRefusalReason.stateRecovering =>
-                    l10n.esiRefusedStateRecovering,
-                }),
-                if (refusal.retryAt case final retry?)
-                  Text(_retryText(context, l10n, retry)),
-              ],
-            ),
-          ),
+          SkillsRefusalView(refusal, now: widget.now()),
         if (action case AccountIdle(skills: (:final count, :final totalSp)))
           Semantics(
             liveRegion: true,
             child: Text(l10n.esiSkillsResult(count, totalSp)),
           ),
       ],
-    );
-  }
-
-  String _retryText(
-    BuildContext context,
-    AppLocalizations l10n,
-    DateTime retry,
-  ) {
-    if (!retry.isAfter(widget.now())) return l10n.esiRetryNow;
-    final local = retry.toLocal();
-    final format = MaterialLocalizations.of(context);
-    return l10n.esiRetryAfter(
-      format.formatShortDate(local),
-      (MediaQuery.alwaysUse24HourFormatOf(context)
-              ? DateFormat.Hms(l10n.localeName)
-              : DateFormat.jms(l10n.localeName))
-          .format(local),
     );
   }
 

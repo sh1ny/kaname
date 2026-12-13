@@ -16,6 +16,7 @@ import 'package:kaname_server/src/network/trusted_proxies.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
+import '../support/character_fixture.dart';
 import '../support/in_process_pod.dart';
 import '../support/test_access.dart';
 
@@ -72,6 +73,37 @@ void _expectRefusalPage(String html, int character) {
 }
 
 void main() {
+  group('existing attempts', _legacy);
+  for (final label in [
+    "An alt's permission finishes in a second tab",
+    'The tab stops waiting before approval',
+    "A completion may have changed another linked character's membership",
+  ]) {
+    test(label, () async {
+      final f = CharacterFixture();
+      await f.start(policy: ScopePolicy.personalSkills);
+      final a = await f.begin();
+      final transfer = label.startsWith('A completion');
+      if (transfer) f.approvedOwner = 'new-owner';
+      final page = await f.callback(a);
+      expect(page.headers['set-cookie'], isNull);
+      if (!label.startsWith('The tab')) {
+        expect(await f.outcome(a), transfer ? 'ownershipChanged' : 'granted');
+      }
+      expect((await f.details(id: 409))['permission'], 'none');
+      if (transfer) {
+        expect(
+          (await f.post('character-access', {'characterId': '410'})).statusCode,
+          403,
+        );
+      } else {
+        expect((await f.details())['canRead'], true);
+      }
+    });
+  }
+}
+
+void _legacy() {
   late InProcessPod pod;
   late DateTime clock;
   late http.Client browser;
@@ -351,11 +383,13 @@ void main() {
   test('the starting session ends after the write is admitted', () async {
     final session = await permit();
     final granting = await begin(session: session, scoped: true);
+    Future<void>? revocation;
     afterVaultLock = () async {
       afterVaultLock = null;
-      await revoke(session);
+      revocation = revoke(session);
     };
     final granted = await callback(granting, _scoped);
+    await revocation;
     expect(_pageData(granted.body)['outcome'], 'granted');
     expect(await outcomeOf(granting), 'granted');
     expect(await holders(), 1);

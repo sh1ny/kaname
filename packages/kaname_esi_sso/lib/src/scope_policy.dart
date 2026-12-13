@@ -118,6 +118,28 @@ final class ScopePolicy {
     {ScopeClass.characterSkills: _Rule.optional},
   );
 
+  /// Requests the local Skills class before a reservation's owner is known.
+  /// This cannot authorize a read. Activation requires a signed matching owner.
+  Set<String> get reservationScopes =>
+      _modules.contains(_Module.personalSkills) &&
+          (_rules[ScopeClass.characterSkills] == _Rule.optional ||
+              _rules[ScopeClass.characterSkills] == _Rule.required)
+      ? _skills
+      : const {};
+
+  /// Scopes for this explicit approval only, not for admitting a read.
+  /// Consent is committed only alongside a matching verified EVE grant.
+  Set<String> scopesForApproval(int characterId, String owner) => scopesFor(
+    characterId,
+    owner,
+    optIn: ScopeOptIn(
+      characterId: characterId,
+      owner: owner,
+      policyFingerprint: fingerprint,
+      scopeClass: ScopeClass.characterSkills,
+    ),
+  );
+
   /// Resolves the exact requested scopes for a previously verified identity.
   Set<String> scopesFor(int characterId, String owner, {ScopeOptIn? optIn}) {
     if (characterId <= 0 ||

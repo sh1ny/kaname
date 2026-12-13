@@ -16,13 +16,16 @@ part 'session_management.dart';
 
 typedef _ReadActivity = void Function(DateTime? lastUsedAt, DateTime bucket);
 
-/// Live account and exact signing character. ESI authority follows the signer.
+/// Live account and exact signing character, distinct from the EVE target.
 typedef SsoViewer = ({
   int accountId,
   bool? accountExcluded,
   SsoIdentityRow identity,
   int sessionId,
 });
+
+/// The live actor and the character whose authority an operation uses.
+typedef CharacterAccess = ({SsoViewer actor, SsoIdentityRow target, int main});
 
 /// Aborts a proof-authorized transaction that outlived the proof while writing.
 final class SsoProofExpired implements Exception {
@@ -282,9 +285,18 @@ final class SsoSessions {
   }
 
   /// Captures account, signer and exclusion for an ESI dispatch in one read.
-  Future<SsoViewer?> viewerForDispatch(Session session, String bearer) {
+  Future<SsoViewer?> viewerForDispatch(
+    Session session,
+    String bearer,
+    Transaction tx,
+  ) {
     if (!_bearerShape.hasMatch(bearer)) return Future.value();
-    return _live(session, digest: ssoDigest(bearer), includeExclusion: true);
+    return _live(
+      session,
+      digest: ssoDigest(bearer),
+      includeExclusion: true,
+      transaction: tx,
+    );
   }
 
   /// Resolves the bearer for the viewer route without hiding lookup errors.
@@ -405,7 +417,7 @@ final class SsoSessions {
       '''
       SELECT s.id, s."accountId", i.id, i."characterId", i.owner,
              i."characterName", i."wasDetached", $_expired,
-             i."ownershipGeneration"
+             i."ownershipGeneration", i."authorityRevision"
              ${onActivity == null ? '' : ''', s."lastUsedAt", date_bin('5 minutes', $_databaseUtc, TIMESTAMP 'epoch')'''}
              ${includeExclusion ? ', EXISTS (SELECT 1 FROM esi_call_log_exclusion e WHERE e.id = s."accountId")' : ''}
       $_liveSignerSource AND ${digest != null ? 's.digest = @digest' : _exactSession}
@@ -431,7 +443,7 @@ final class SsoSessions {
       await _deleteExpired(session, exactId, transaction);
       return null;
     }
-    onActivity?.call(row[9] as DateTime?, row[10] as DateTime);
+    onActivity?.call(row[10] as DateTime?, row[11] as DateTime);
     final account = row[1] as int;
     final character = row[3] as int;
     return (
@@ -445,6 +457,7 @@ final class SsoSessions {
         accountId: account,
         wasDetached: row[6] as bool,
         ownershipGeneration: row[8] as int,
+        authorityRevision: row[9] as int,
       ),
       accountExcluded: includeExclusion ? row.last as bool : null,
       sessionId: exactId,
@@ -514,6 +527,86 @@ final class SsoSessions {
     await _boundIdentityWrite(session, transaction);
     await lockCharacter(session, transaction, character);
     await _afterCharacterLock?.call(character);
+  }
+
+  /// Locks both identities in character order before an account or session.
+  static Future<void> lockCharacters(
+    Session session,
+    Transaction tx,
+    int a,
+    int b, {
+    bool bounded = false,
+  }) async {
+    if (!bounded) await _boundIdentityWrite(session, tx);
+    await lockCharacter(session, tx, a <= b ? a : b);
+    if (a != b) await lockCharacter(session, tx, a > b ? a : b);
+  }
+
+  /// Rechecks the exact session and linked target after all lock waits.
+  ///
+  /// The caller decides whether a blocked target may be inspected or erased.
+  Future<CharacterAccess?> lockAccess(
+    Session session,
+    Transaction tx,
+    SsoViewer viewer,
+    int character, {
+    bool bounded = false,
+  }) async {
+    await lockCharacters(
+      session,
+      tx,
+      viewer.identity.characterId,
+      character,
+      bounded: bounded,
+    );
+    await _afterCharacterLock?.call(character);
+    final account = viewer.accountId;
+    final main = (await lockAccountMains(session, tx, account)).actor;
+    if (main == null || !await lockSession(session, tx, viewer.sessionId)) {
+      return null;
+    }
+    final target = await SsoIdentityRow.db.findFirstRow(
+      session,
+      where: (t) =>
+          t.characterId.equals(character) & t.accountId.equals(account),
+      transaction: tx,
+    );
+    final actor = await viewerById(
+      session,
+      viewer.sessionId,
+      account,
+      transaction: tx,
+    );
+    if (actor == null ||
+        actor.identity.id != viewer.identity.id ||
+        target == null ||
+        target.awaitingSignIn) {
+      return null;
+    }
+    return (actor: actor, target: target, main: main);
+  }
+
+  /// Invalidates pending approvals in the transaction changing the reader.
+  /// PostgreSQL aborts that transaction on bigint overflow.
+  static Future<void> advanceAuthority(
+    Session session,
+    Transaction tx,
+    int character,
+  ) async {
+    await session.db.unsafeExecute(
+      '''UPDATE esi_identity SET "authorityRevision" = "authorityRevision" + 1
+         WHERE "characterId" = @character::bigint''',
+      parameters: QueryParameters.named({'character': character}),
+      transaction: tx,
+    );
+  }
+
+  /// Advances an identity being updated under the character lock.
+  static int nextRevision(SsoIdentityRow row) {
+    if (row.authorityRevision == _maxGeneration) {
+      throw StateError('Character authority revision exhausted.');
+    }
+    return row.authorityRevision + 1;
   }
 
   /// Checks the deadline of a verified identity or a consumed browser attempt.
@@ -639,8 +732,12 @@ final class SsoSessions {
       member = account.id!;
       await SsoIdentityRow.db.updateRow(
         session,
-        identity.copyWith(accountId: member, awaitingSignIn: false),
-        columns: (t) => [t.accountId, t.awaitingSignIn],
+        identity.copyWith(
+          accountId: member,
+          awaitingSignIn: false,
+          authorityRevision: nextRevision(identity),
+        ),
+        columns: (t) => [t.accountId, t.awaitingSignIn, t.authorityRevision],
         transaction: transaction,
       );
       if (identity.wasDetached &&
@@ -850,6 +947,7 @@ final class SsoSessions {
         wasDetached: true,
         awaitingSignIn: true,
         ownershipGeneration: identity.ownershipGeneration + 1,
+        authorityRevision: nextRevision(identity),
       ),
       columns: (t) => [
         t.owner,
@@ -859,6 +957,7 @@ final class SsoSessions {
         t.wasDetached,
         t.awaitingSignIn,
         t.ownershipGeneration,
+        t.authorityRevision,
       ],
       transaction: tx,
     );

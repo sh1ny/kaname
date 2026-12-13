@@ -14,8 +14,8 @@ import 'package:kaname_app/server/logic/server_status.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-const _take = 'Take holder to this device';
-const _return = 'Park device and return holder';
+const _take = 'Try again';
+const _return = 'Let your Kaname server read it';
 
 void main() {
   testWidgets(
@@ -24,23 +24,15 @@ void main() {
       final desktop = _RecoveringDesktop(AccountNotice.takeNotAccepted);
       await http.runWithClient(() async {
         await _openSettings(tester, desktop);
-        final before = _buttonLabels(tester);
-
         await tester.tap(find.text(_take));
         await tester.pumpAndSettle();
-
         expect(desktop.takes, 1);
-        expect(
-          find.text(
-            'The take did not go through. You can start a new take if the character is free.',
-          ),
-          findsOneWidget,
-        );
-        expect(_liveRegionHolds('did not go through'), isTrue);
-        expect(find.text(_take), findsOneWidget);
-        // The rolled-back row is gone, so only existing controls remain.
+        expect(find.textContaining("move didn't go through"), findsOneWidget);
+        expect(_liveRegionHolds("didn't go through"), isTrue);
+        await tester.tap(find.text('Close').last);
+        await tester.pumpAndSettle();
+        expect(find.text('Move reading to this computer'), findsOneWidget);
         expect(find.text(_return), findsNothing);
-        expect(before.containsAll(_buttonLabels(tester)), isTrue);
       }, _viewerClient);
     },
     skip: !hasDesktopHolder,
@@ -52,26 +44,18 @@ void main() {
     final desktop = _RecoveringDesktop(AccountNotice.takeUnconfirmed);
     await http.runWithClient(() async {
       await _openSettings(tester, desktop);
-      final before = _buttonLabels(tester);
-
       await tester.tap(find.text(_take));
       await tester.pumpAndSettle();
-
       expect(desktop.takes, 1);
+      expect(_liveRegionHolds('no way to reset'), isTrue);
+      await tester.tap(find.text('Close').last);
+      await tester.pumpAndSettle();
       expect(
-        find.text(
-          'The take is still unconfirmed. Another retry may not settle it.',
-        ),
+        find.textContaining("couldn't confirm the move to this computer"),
         findsOneWidget,
       );
-      expect(_liveRegionHolds('still unconfirmed'), isTrue);
-      expect(
-        find.text('Handoff is pending. Resume on the original device.'),
-        findsOneWidget,
-      );
-      // The pending local take keeps its controls and gains no new one.
-      expect(find.text(_return), findsOneWidget);
-      expect(_buttonLabels(tester), before);
+      expect(find.text(_take), findsOneWidget);
+      expect(find.text(_return), findsNothing);
     }, _viewerClient);
   }, skip: !hasDesktopHolder);
 
@@ -97,9 +81,31 @@ http.Client _viewerClient({String holder = 'serverHeld'}) {
   };
   final client = MockClient((request) async {
     if (request.url.pathSegments case [..., 'memberRoster', 'page']) {
-      return http.Response('{"status":"ok","characters":[]}', 200);
+      return http.Response(
+        '{"status":"ok","characters":[{"characterId":"410","name":"Pilot","blocked":false}]}',
+        200,
+      );
     }
     switch (request.url.pathSegments.last) {
+      case 'character-access':
+        final saved = holder == 'serverHeld';
+        return http.Response(
+          jsonEncode({
+            'characterId': '410',
+            'characterName': 'Pilot',
+            'revision': '0',
+            'generation': '1',
+            'phase': holder,
+            'policy': 'optional',
+            'permission': saved ? 'saved' : 'none',
+            'blocked': false,
+            'canRemove': saved,
+            'canRead': saved,
+            'canMove': saved,
+            'canAllow': saved,
+          }),
+          200,
+        );
       case 'begin':
         return http.Response(
           jsonEncode({
@@ -151,15 +157,10 @@ Future<void> _openSettings(
   await tester.pumpAndSettle();
   await tester.tap(find.text('Finish sign-in'));
   await tester.pumpAndSettle();
-  expect(find.text(_take), findsOneWidget);
+  await tester.ensureVisible(find.text('Details'));
+  await tester.tap(find.text('Details'));
+  await tester.pumpAndSettle();
 }
-
-Set<String> _buttonLabels(WidgetTester tester) => {
-  for (final button in tester.widgetList<ButtonStyleButton>(
-    find.byWidgetPredicate((widget) => widget is ButtonStyleButton),
-  ))
-    if (button.child case Text(:final data?)) data,
-};
 
 bool _liveRegionHolds(String text) => find
     .ancestor(
@@ -172,7 +173,23 @@ bool _liveRegionHolds(String text) => find
     .isNotEmpty;
 
 /// A desktop account whose take returns one fixed recovery notice.
-final class _RecoveringDesktop implements DesktopAccount {
+final class _RecoveringDesktop implements CharacterDesktop {
+  @override
+  Future<LocalReading> localReading(String origin, String character) async => (
+    phase: reserved
+        ? LocalPhase.blocked
+        : pilot == null
+        ? LocalPhase.absent
+        : LocalPhase.taking,
+    assignment: 1,
+    revision: 0,
+    generation: null,
+    canRemove: false,
+    needsApproval: false,
+  );
+  @override
+  Object? noSuchMethod(Invocation invocation) =>
+      throw StateError('unexpected ${invocation.memberName}');
   _RecoveringDesktop(this._notice, {this.reserved = false});
 
   final AccountNotice _notice;

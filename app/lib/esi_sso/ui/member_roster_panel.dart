@@ -7,11 +7,20 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../logic/account.dart';
 import '../logic/member_roster.dart';
+import 'character_details.dart';
+import 'character_unlink_dialog.dart';
 
 /// Roster controls for the connected ESI Settings section.
 final class MemberRosterPanel extends ConsumerWidget {
   /// [canEdit] is false while another account action owns the UI.
-  const MemberRosterPanel({required this.canEdit, super.key});
+  const MemberRosterPanel({
+    required this.canEdit,
+    this.registration,
+    super.key,
+  });
+
+  /// Existing Settings field for a computer with no native registration.
+  final FocusNode? registration;
 
   /// Enables the membership actions, not the read-only roles.
   final bool canEdit;
@@ -34,14 +43,33 @@ final class MemberRosterPanel extends ConsumerWidget {
     final loading = state is MemberRosterLoading;
     final roster = ref.read(memberRosterProvider.notifier);
     final member = ref.read(accountProvider.notifier);
+    final effect = ref.watch(
+      accountProvider.select(
+        (state) => state is AccountIdle ? state.removed : null,
+      ),
+    );
     return Column(
       spacing: EmberSpace.sm,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
           header: true,
-          child: Text(l10n.esiRosterTitle, style: EmberType.uiHeading),
+          child: Focus(
+            key: ValueKey(effect),
+            skipTraversal: true,
+            autofocus: effect != null,
+            child: Text(l10n.esiRosterTitle, style: EmberType.uiHeading),
+          ),
         ),
+        if (effect != null)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              effect.local || effect.server && !effect.independent
+                  ? l10n.unlinkDoneWithAccess(effect.name)
+                  : l10n.unlinkDone(effect.name),
+            ),
+          ),
         if (accountState != null)
           Text(
             l10n.esiRosterAccountState(switch (accountState) {
@@ -78,13 +106,19 @@ final class MemberRosterPanel extends ConsumerWidget {
           for (final character in page.characters)
             _CharacterRow(
               character: character,
+              registration: registration,
               isMain: character.characterId == page.main?.characterId,
               observationFormat: observationFormat,
               onMain: canEdit && !character.blocked
                   ? () => member.makeMain(character.characterId)
                   : null,
-              onUnlink: canEdit
-                  ? () => member.unlink(character.characterId)
+              onUnlink: canEdit && page.main != null && page.signing != null
+                  ? () => confirmUnlink(
+                      context,
+                      character,
+                      main: page.main!,
+                      self: character.characterId == page.signing!.characterId,
+                    )
                   : null,
             ),
         Wrap(
@@ -118,6 +152,7 @@ final class _CharacterRow extends StatelessWidget {
     required this.observationFormat,
     required this.onMain,
     required this.onUnlink,
+    required this.registration,
   });
 
   final MemberCharacter character;
@@ -125,6 +160,7 @@ final class _CharacterRow extends StatelessWidget {
   final DateFormat? observationFormat;
   final VoidCallback? onMain;
   final VoidCallback? onUnlink;
+  final FocusNode? registration;
 
   @override
   Widget build(BuildContext context) {
@@ -139,11 +175,29 @@ final class _CharacterRow extends StatelessWidget {
         ),
         if (observationFormat case final format?)
           _AffiliationDetails(character.affiliation, format),
-        if (!isMain)
-          Wrap(
-            spacing: EmberSpace.sm,
-            runSpacing: EmberSpace.sm,
-            children: [
+        Wrap(
+          spacing: EmberSpace.sm,
+          runSpacing: EmberSpace.sm,
+          children: [
+            Semantics(
+              button: true,
+              label: l10n.accessDetailsFor(character.name),
+              excludeSemantics: true,
+              onTap: () => showCharacterDetails(
+                context,
+                character,
+                registration: registration,
+              ),
+              child: TextButton(
+                onPressed: () => showCharacterDetails(
+                  context,
+                  character,
+                  registration: registration,
+                ),
+                child: Text(l10n.accessDetails),
+              ),
+            ),
+            if (!isMain) ...[
               TextButton(
                 onPressed: onMain,
                 child: Text(l10n.esiRosterMakeMain),
@@ -153,7 +207,8 @@ final class _CharacterRow extends StatelessWidget {
                 child: Text(l10n.esiRosterUnlink),
               ),
             ],
-          ),
+          ],
+        ),
       ],
     );
   }

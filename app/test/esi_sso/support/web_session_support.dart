@@ -15,6 +15,31 @@ import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/server/logic/server_target.dart';
 import 'package:kaname_client/kaname_client.dart';
 
+/// Checks the target before the browser races a membership write.
+Future<UnlinkReview> removalReview(
+  FakeBrowserServer server,
+  AccountNotifier account,
+  String id,
+) async {
+  server.routes['/auth/esi/character-access'] = (request) => json({
+    'characterId': id,
+    'characterName': 'Alt',
+    'blocked': false,
+    'phase': 'serverHeld',
+    'generation': '1',
+    'revision': '2',
+    'permission': 'saved',
+    'policy': 'optional',
+    'canAllow': true,
+    'canMove': true,
+    'canRead': true,
+    'canRemove': true,
+  });
+  return (await account.checkUnlink(
+    MemberCharacter(characterId: id, name: 'Alt', blocked: false),
+  ))!;
+}
+
 /// The server's origin in web tests, which is also the page's origin.
 final webServerBase = Uri.parse('https://kaname.test/api/');
 

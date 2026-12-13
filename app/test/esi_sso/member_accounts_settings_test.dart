@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -493,7 +494,7 @@ void main() {
         expect(find.text(_recover), findsNothing);
         expect(find.text('Sign in to server'), findsNothing);
         expect(
-          find.text('Kaname did not change the linked characters.'),
+          find.text("Kaname couldn't remove Another Alt. Nothing changed."),
           findsOneWidget,
         );
         expect(server.revocations, isEmpty);
@@ -605,12 +606,12 @@ void main() {
     ),
     (
       'skills refresh',
-      'skills',
+      'character-skills',
       () => _json({'status': 'esiReauthorize'}, 403),
     ),
     (
       'skills holder check',
-      'skills',
+      'character-skills',
       () => _json({'status': 'holderOrScopeRequired'}, 403),
     ),
     (
@@ -620,12 +621,12 @@ void main() {
     ),
     (
       'skills proxy denial',
-      'skills',
+      'character-skills',
       () => http.Response('<p>Not authorized</p>', 403),
     ),
     (
       'skills invalid context',
-      'skills',
+      'character-skills',
       () => _json({'status': 'refused', 'reason': 'invalidContext'}, 503),
     ),
   ]) {
@@ -642,20 +643,26 @@ void main() {
           history.pages.single.complete(_historyPage('1', 'Original receipt'));
           await tester.pumpAndSettle();
           expect(find.text('Original receipt'), findsOneWidget);
+          server.saved = route != 'complete';
+          final details = find.text('Details').last;
+          await tester.ensureVisible(details);
+          await tester.tap(details);
+          await tester.pumpAndSettle();
           if (route == 'complete') {
-            await _tap(tester, 'Authorize server skills access');
+            await _tap(tester, 'Allow');
+            await _tap(tester, 'Allow on EVE Online');
+            await tester.enterText(
+              find.widgetWithText(TextField, 'Code shown in your browser'),
+              'a' * 22,
+            );
           }
           server
             ..viewerBearers.clear()
             ..viewerFailure = status == 200 ? null : status
             ..refusedRoute = route
             ..refusedResponse = response;
-          await _tap(
-            tester,
-            route == 'complete'
-                ? 'Finish authorization'
-                : 'Read skills on server',
-          );
+          await _tap(tester, route == 'complete' ? 'Continue' : 'Read skills');
+          await _closeDetails(tester);
           expect(server.viewerBearers, ['Bearer ${'b' * 43}']);
           if (status == 401) {
             expect(find.text('Sign in to server'), findsOneWidget);
@@ -670,7 +677,7 @@ void main() {
     }
   }
 
-  for (final route in ['complete', 'skills']) {
+  for (final route in ['complete', 'character-skills']) {
     testWidgets(
       '$route refusal keeps private history for the same live session',
       (tester) async {
@@ -684,33 +691,33 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('Original receipt'), findsOneWidget);
           server.viewerBearers.clear();
-          expect(
-            find.textContaining('The server is assigned to read skills'),
-            findsOneWidget,
-          );
+          expect(find.text('Server: Alt Pilot'), findsOneWidget);
+          server.saved = route != 'complete';
+          final details = find.text('Details').last;
+          await tester.ensureVisible(details);
+          await tester.tap(details);
+          await tester.pumpAndSettle();
           if (route == 'complete') {
-            await _tap(tester, 'Authorize server skills access');
+            await _tap(tester, 'Allow');
+            await _tap(tester, 'Allow on EVE Online');
+            await tester.enterText(
+              find.widgetWithText(TextField, 'Code shown in your browser'),
+              'a' * 22,
+            );
           }
           server
             ..viewerHolder = 'deviceReserved'
             ..refusedRoute = route
             ..refusedResponse = () => _json({'status': 'notAuthorized'}, 403);
-          await _tap(
-            tester,
-            route == 'complete'
-                ? 'Finish authorization'
-                : 'Read skills on server',
-          );
+          await _tap(tester, route == 'complete' ? 'Continue' : 'Read skills');
+          await _closeDetails(tester);
           expect(server.viewerBearers, ['Bearer ${'b' * 43}']);
           expect(find.text('Original receipt'), findsOneWidget);
           expect(
             find.textContaining('The original device must park'),
             findsNothing,
           );
-          expect(
-            find.textContaining('The server is assigned to read skills'),
-            findsOneWidget,
-          );
+          expect(find.text('Server: Alt Pilot'), findsOneWidget);
         }, () => MockClient(server.call));
       },
     );
@@ -915,10 +922,11 @@ Future<ProviderContainer> _open(
       desktopAccountProvider.overrideWith((_) async => desktop),
       if (history != null)
         callLogAccessProvider.overrideWith((ref) {
-          final session = ref.watch(connectedAccountSessionProvider);
+          final bound = ref.watch(connectedAccountBindingProvider);
           final target = ref.watch(serverTargetProvider);
-          final credential = target is ConfiguredServer
-              ? session?.credentialFor(target.uri)
+          final credential =
+              target is ConfiguredServer && target.uri.origin == bound?.origin
+              ? bound?.credential
               : null;
           return credential is BearerCredential
               ? _History(history, credential.token)
@@ -963,6 +971,19 @@ Future<void> _tap(
   expect(finder, findsOneWidget);
   await tester.ensureVisible(finder);
   await tester.tap(finder);
+  if (label == _unlink) {
+    // The old call-history page may still be loading behind the confirmation.
+    // Finish this route's transition without waiting for that page.
+    await tester.pump();
+    final dialog = ModalRoute.of(tester.element(find.byType(AlertDialog)))!;
+    await tester.pump(dialog.transitionDuration);
+    final remove = find.widgetWithText(FilledButton, 'Remove Another Alt');
+    final action = remove.evaluate().isNotEmpty
+        ? remove
+        : find.widgetWithText(FilledButton, 'Remove and sign out');
+    await tester.ensureVisible(action);
+    await tester.tap(action);
+  }
   if (settle) {
     await tester.pumpAndSettle();
   } else {
@@ -1044,6 +1065,17 @@ EsiCallLogPage _historyPage(
   );
 }
 
+Future<void> _closeDetails(WidgetTester tester) async {
+  if (find.byType(Dialog).evaluate().isNotEmpty) {
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+  }
+  if (find.text('Kaname may read').evaluate().isNotEmpty) {
+    await tester.tap(find.byTooltip('Close').last);
+    await tester.pumpAndSettle();
+  }
+}
+
 final class _Server {
   _Server({this.ambiguous = false, this.loseRevoke = false, this.self = false});
 
@@ -1064,6 +1096,7 @@ final class _Server {
   int signIns = 0;
   int nextPageCalls = 0;
   int unlinkCalls = 0;
+  bool saved = false;
   int? unlinkDenialStatus;
   bool rosterDenied = false;
   MemberAccountStatus? unlinkStatus;
@@ -1104,7 +1137,24 @@ final class _Server {
             (removed ? afterUnlink : firstPage) ??
             _page(removed: removed, self: self);
         return _json(page.toJson());
-      case ['api', 'memberAccount', 'unlink']:
+      case ['auth', 'esi', 'character-access']:
+        final id =
+            (jsonDecode(request.body) as Map<String, Object?>)['characterId'];
+        return _json({
+          'characterId': id,
+          'characterName': self ? 'Alt Pilot' : 'Another Alt',
+          'blocked': false,
+          'phase': saved ? 'serverHeld' : 'unassigned',
+          'generation': saved ? '2' : '0',
+          'revision': '0',
+          'permission': saved ? 'saved' : 'none',
+          'policy': 'optional',
+          'canAllow': true,
+          'canMove': saved,
+          'canRead': saved,
+          'canRemove': saved,
+        });
+      case ['api', 'memberAccount', 'unlinkCharacter']:
         final args = jsonDecode(request.body) as Map<String, Object?>;
         expect(args['characterId'], unlinkCharacter ?? (self ? '411' : '412'));
         unlinkCalls++;
@@ -1143,6 +1193,7 @@ final class _Server {
       return refuse();
     }
     switch (request.url.pathSegments.last) {
+      case 'character-allow':
       case 'begin':
         if ((jsonDecode(request.body) as Map<String, Object?>)['link'] ==
             true) {
@@ -1230,6 +1281,9 @@ final class _Solo implements DesktopAccount {
 
   @override
   bool ownsReservationFor(String origin, String characterId) => false;
+
+  @override
+  bool canReturnTo(String origin, String characterId) => false;
 
   @override
   AccountNotice configure(String clientId) => fail('unexpected configure');

@@ -3,6 +3,7 @@
 - Status: accepted (2026-11-28)
 - Date: 2026-11-28
 - Supersedes: [ADR 0019](0019-member-account-and-signing-identity.md).
+- Superseded in part by [ADR 0024](0024-account-character-authority.md) on 2026-12-13: one sign-in can manage linked characters' EVE permissions, and ordinary unlink can remove them.
 - Qualifies: [ADR 0017, Recovery](0017-esi-holder-handoff.md#recovery), when CCP ownership changes.
 - Chosen by: owner (`character-transfer`, item 117).
 

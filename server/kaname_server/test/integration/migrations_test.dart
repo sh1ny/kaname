@@ -725,6 +725,64 @@ FOR EACH STATEMENT EXECUTE FUNCTION fail_report_upgrade();
     });
   }, rollbackDatabase: RollbackDatabase.disabled);
 
+  withServerpod('Character authority', (sessions, _) {
+    test('Existing assignments on upgrade', () async {
+      final session = sessions.build();
+      addTearDown(session.close);
+      final db = await _connectScratch(session);
+      final versions = _registeredMigrations();
+      final step = versions.firstWhere(
+        (v) => v.endsWith('-character-authority'),
+      );
+      await db.execute(
+        await _migrationSql(
+          versions[versions.indexOf(step) - 1],
+          'definition.sql',
+        ),
+        queryMode: pg.QueryMode.simple,
+      );
+      await db.execute('''
+        INSERT INTO esi_identity (id, "characterId", owner, "characterName", blocked)
+          SELECT n, 400+n, 'owner', 'Pilot', false FROM generate_series(1,5) n;
+        INSERT INTO esi_scope_opt_in ("identityId", owner, "scopeClass", "policyFingerprint")
+          SELECT id, owner, 'characterSkills', 'policy' FROM esi_identity;
+        INSERT INTO esi_holder_assignment ("characterId", phase, generation, "proofDigest", "vaultGeneration")
+          VALUES (401, 'serverHeld', 7, NULL, 5), (402, 'toDevice', 8, 'pending', 6),
+                 (403, 'deviceReserved', 9, 'confirmed', 7), (404, 'serverReserved', 10, 'returned', 8);
+        INSERT INTO esi_token_vault ("characterId", "holderKind", "holderId", generation, status, "sealedCredential", fence)
+          VALUES (401, 'server', 'fixture', 5, 'dead', 'sealed', 3),
+                 (402, 'server', 'fixture', 6, 'active', 'sealed', 4),
+                 (403, 'server', 'fixture', 8, 'parked', NULL, 0);
+        INSERT INTO esi_call_log_entry ("recordedAt", operation, outcome, "latencyMicros", "memberId", "characterId")
+          VALUES ('2026-12-01', 'GetCharactersCharacterIdSkills', 'success', 1, 15, 403);
+      ''', queryMode: pg.QueryMode.simple);
+
+      Future<List<Object?>> preserved() async => (await db.execute('''
+        SELECT to_jsonb(h) FROM esi_holder_assignment h
+        UNION ALL SELECT to_jsonb(v) FROM esi_token_vault v
+        UNION ALL SELECT to_jsonb(r) FROM esi_call_log_entry r ORDER BY 1
+      ''')).map((r) => r.single).toList();
+      final before = await preserved();
+      final sql = await _migrationSql(step, 'migration.sql');
+      for (var pass = 0; pass < 2; pass++) {
+        await db.execute(sql, queryMode: pg.QueryMode.simple);
+        expect(await preserved(), before);
+        final rows = await db.execute('''
+          SELECT i."characterId", i."authorityRevision", o."identityId"
+          FROM esi_identity i LEFT JOIN esi_scope_opt_in o ON o."identityId" = i.id
+          ORDER BY i.id
+        ''');
+        expect(rows.map((row) => row.toList()), [
+          [401, 0, 1],
+          [402, 0, 2],
+          [403, 1, null],
+          [404, 0, 4],
+          [405, 0, 5],
+        ]);
+      }
+    });
+  }, rollbackDatabase: RollbackDatabase.disabled);
+
   withServerpod('Upgrading character ownership', (sessions, _) {
     late pg.Connection db;
     late String predecessor;

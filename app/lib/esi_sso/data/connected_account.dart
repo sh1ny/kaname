@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:kaname_esi/kaname_esi.dart' show EsiRefusalReason;
 
 import 'account_types.dart';
+import 'character_access.dart';
 import 'session_credential.dart';
 
 part 'sessions_client.dart';
@@ -119,6 +120,12 @@ enum WebOutcomeKind {
 
   /// The skills permission was not granted.
   notGranted,
+
+  /// EVE approved a different character. An authenticated lookup may name it.
+  wrongCharacter,
+
+  /// The selected character did not grant the requested Skills class.
+  missingSkills,
 
   /// A character was added.
   linked,
@@ -242,6 +249,13 @@ final class ConnectedSession implements HolderRemote {
   @override
   String get origin => _api.origin;
 
+  /// Binds every step to the selected roster entry and this exact credential.
+  HolderRemote moveFor(
+    AccountPilot target,
+    String revision, {
+    bool Function()? isCurrent,
+  }) => _CharacterMove(this, target, revision, isCurrent);
+
   /// The credential for a client at [base], or null for another origin.
   SessionCredential? credentialFor(Uri base) =>
       base.origin == origin ? credential : null;
@@ -310,6 +324,135 @@ final class ConnectedSession implements HolderRemote {
     return api.revokeCredential(credential);
   }
 
+  Future<_Reply> _targetCall(String operation, Map<String, Object?> body) =>
+      _api._request(
+        operation,
+        body,
+        credential: credential,
+        sessionControl: true,
+        keepAuthStatus: true,
+      );
+
+  static AccessResult _failure(_Reply reply) =>
+      switch ((reply.code, reply.body)) {
+        (401 || 409, _) => AccessResult.signedOut,
+        (404, {'status': 'signInFailed'} && Map(length: 1)) =>
+          AccessResult.unsupported,
+        (403, {'status': 'staleTarget'}) => AccessResult.stale,
+        (403, _) => AccessResult.denied,
+        (429, _) => AccessResult.busy,
+        _ => AccessResult.unavailable,
+      };
+
+  /// Reads only the requested target. A 404 never retries as the actor.
+  Future<({CharacterInfo? info, AccessResult failure})> details(
+    String id,
+  ) async {
+    final reply = await _targetCall('character-access', {'characterId': id});
+    final info = reply.code == 200 ? CharacterInfo.parse(reply.body, id) : null;
+    return (
+      info: info,
+      failure: info == null ? _failure(reply) : AccessResult.none,
+    );
+  }
+
+  /// Sends one confirmed removal. Any lost acknowledgement is uncertain.
+  Future<AccessResult> removePermission(PermissionTarget target) async {
+    final reply = await _targetCall('character-remove', {
+      'characterId': target.characterId,
+      'revision': target.revision,
+      'permission': 'skills',
+    });
+    if ((reply.code, reply.body) case (
+      200,
+      {'status': 'removed'} && Map(length: 1),
+    )) {
+      return AccessResult.removed;
+    }
+    final failure = _failure(reply);
+    return failure == AccessResult.unavailable ? AccessResult.unknown : failure;
+  }
+
+  /// Uses the selected grant and revision for exactly one read.
+  Future<SkillsRead> readCharacter(PermissionTarget target) async =>
+      _skillsResult(
+        await _targetCall('character-skills', {
+          'characterId': target.characterId,
+          'revision': target.revision,
+        }),
+      );
+
+  /// Starts a native server approval. The completion code stays with the pilot.
+  Future<(AccountNotice, ConnectedAttempt?)> allowCharacter(
+    PermissionTarget target,
+  ) => _api.start(session: this, target: target);
+
+  /// Consumes the single-use result, including a refusal-only code.
+  Future<ApprovalResult> completeCharacter(
+    ConnectedAttempt attempt,
+    String code,
+  ) async {
+    final reply = await _targetCall('complete', {
+      'attemptId': attempt._id,
+      'proof': attempt._proof,
+      'scoped': true,
+      'code': code,
+    });
+    if (reply.code == 200) {
+      if (reply.body case {'status': 'authorized'} && Map(length: 1)) {
+        return (result: AccessResult.granted, name: null);
+      }
+      if (reply.body case {'status': 'ownershipChanged'} && Map(length: 1)) {
+        return (result: AccessResult.transferred, name: null);
+      }
+      if (reply.body case {'status': 'missingSkills'} && Map(length: 1)) {
+        return (result: AccessResult.missingSkills, name: null);
+      }
+      if (reply.body case {'status': 'wrongCharacter'}) {
+        return (
+          result: AccessResult.wrongCharacter,
+          name: _approvedName(reply),
+        );
+      }
+    }
+    return (
+      result: switch ((reply.code, reply.body)) {
+        (401 || 409, _) => AccessResult.signedOut,
+        (403, _) => AccessResult.refused,
+        (400, {'status': 'invalidCode'} && Map(length: 1)) =>
+          AccessResult.invalidCode,
+        (400, _) => AccessResult.expired,
+        _ => AccessResult.unknown,
+      },
+      name: null,
+    );
+  }
+
+  /// Looks up a verified mistake with this credential, never the proof alone.
+  Future<String?> approvedName(
+    String character, {
+    WebAttempt? web,
+    String? local,
+  }) async => _approvedName(
+    await _targetCall('character-mismatch', {
+      'characterId': character,
+      if (web != null) ...{'attemptId': web._id, 'proof': web._proof},
+      'approvedCharacter': ?local,
+    }),
+  );
+
+  static String? _approvedName(_Reply reply) =>
+      switch ((reply.code, reply.body)) {
+        (
+          200,
+          {'status': 'wrongCharacter', 'characterName': final String name} &&
+              Map(length: 2),
+        )
+            when name.isNotEmpty && name.length <= 200 =>
+          name,
+        _ => null,
+      };
+
   /// Records consent if the configured skills class is optional.
   Future<AccountNotice> optIn(bool enabled) async => _notice(
     await _api._request('opt-in', {'enabled': enabled}, credential: credential),
@@ -323,16 +466,19 @@ final class ConnectedSession implements HolderRemote {
       credential: credential,
       keepAuthStatus: true,
     );
+    return _skillsResult(result);
+  }
+
+  static SkillsRead _skillsResult(_Reply result) {
     if ((result.code, result.body) case (403, {'status': 'esiReauthorize'})) {
       return (AccountNotice.reauthorize, null, null);
     }
     if ((result.code, result.body) case (429, {'status': 'busy'})) {
       return (AccountNotice.busy, null, null);
     }
-    if ((result.code, result.body) case (
-      200,
-      {'skillCount': final int count, 'totalSp': final int sp},
-    )) {
+    if ((result.code, result.body)
+        case (200, {'skillCount': final int count, 'totalSp': final int sp})
+        when count >= 0 && sp >= 0) {
       return (AccountNotice.none, (count: count, totalSp: sp), null);
     }
     if ((result.code, result.body) case (
@@ -399,6 +545,13 @@ final class ConnectedSession implements HolderRemote {
     final reply = await _api._request('take-intent', {
       'action': 'prepare',
     }, credential: credential);
+    return _preparation(reply, legacy: true);
+  }
+
+  static DeviceTakePreparation _preparation(
+    _Reply reply, {
+    required bool legacy,
+  }) {
     if ((reply.code, reply.body) case (
       200,
       {'sourceEpoch': final String epoch} && Map(length: 1),
@@ -412,7 +565,7 @@ final class ConnectedSession implements HolderRemote {
       404,
       {'status': 'signInFailed'} && Map(length: 1),
     )) {
-      return const DeviceTakeLegacy();
+      if (legacy) return const DeviceTakeLegacy();
     }
     return DeviceTakeUnprepared(
       reply.code == 200 ? AccountNotice.unavailable : _notice(reply),
@@ -431,6 +584,10 @@ final class ConnectedSession implements HolderRemote {
       'sourceEpoch': expected,
       'proof': proof,
     }, credential: credential);
+    return _intent(reply, expected);
+  }
+
+  static DeviceTakeResult _intent(_Reply reply, String expected) {
     return switch ((reply.code, reply.body)) {
       (
         200,
@@ -507,6 +664,106 @@ final class ConnectedSession implements HolderRemote {
       );
 }
 
+/// No fallback to a signer-only route, even for an old journal or server.
+final class _CharacterMove implements CheckedJoinRemote {
+  const _CharacterMove(
+    this._session,
+    this.pilot,
+    this._revision,
+    this._current,
+  );
+  final bool Function()? _current;
+  @override
+  bool get isCurrent => _current?.call() ?? true;
+  @override
+  Future<AccountNotice> checkJoin(String ownerFingerprint) async =>
+      _ack(await _send('checkJoin', owner: ownerFingerprint), 'eligible');
+  final ConnectedSession _session;
+  final String _revision;
+  @override
+  final AccountPilot pilot;
+  @override
+  String get origin => _session.origin;
+
+  Future<_Reply> _send(
+    String action, {
+    String? proof,
+    String? epoch,
+    String? generation,
+    String? owner,
+  }) async {
+    if (_session.credential is! BearerCredential) {
+      return (code: 403, body: null);
+    }
+    return _session._api._request('character-move', {
+      'action': action,
+      'characterId': pilot.characterId,
+      if (action == 'start' ||
+          action == 'prepare' ||
+          action == 'confirm' ||
+          action == 'checkJoin')
+        'revision': _revision,
+      'proof': ?proof,
+      'sourceEpoch': ?epoch,
+      'generation': ?generation,
+      'ownerFingerprint': ?owner,
+    }, credential: _session.credential);
+  }
+
+  @override
+  Future<DeviceTakeResult> take(String proof) async =>
+      const DeviceTakeIncomplete(AccountNotice.unavailable);
+  @override
+  Future<DeviceTakePreparation> prepareTake() async =>
+      ConnectedSession._preparation(await _send('prepare'), legacy: false);
+  @override
+  Future<DeviceTakeResult> takeIntent(
+    String proof,
+    int sourceEpoch, {
+    required bool reconcile,
+  }) async => ConnectedSession._intent(
+    await _send(
+      reconcile ? 'reconcile' : 'start',
+      proof: proof,
+      epoch: '$sourceEpoch',
+    ),
+    '$sourceEpoch',
+  );
+  @override
+  Future<AccountNotice> confirmTake(
+    String proof,
+    String generation,
+    String ownerFingerprint,
+  ) async => _ack(
+    await _send(
+      'confirm',
+      proof: proof,
+      generation: generation,
+      owner: ownerFingerprint,
+    ),
+    'confirmed',
+  );
+  @override
+  Future<AccountNotice> release(String proof, String generation) async => _ack(
+    await _send('release', proof: proof, generation: generation),
+    'released',
+  );
+  @override
+  Future<AccountNotice> join(String proof, String ownerFingerprint) async =>
+      _ack(
+        await _send('join', proof: proof, owner: ownerFingerprint),
+        'released',
+      );
+  static AccountNotice _ack(_Reply reply, String expected) =>
+      switch ((reply.code, reply.body)) {
+        (200, {'status': final String actual} && Map(length: 1))
+            when expected == actual =>
+          AccountNotice.none,
+        (200, _) => AccountNotice.unavailable,
+        _ => _notice(reply),
+      };
+}
+
 typedef _Reply = ({int code, Object? body});
 
 /// The most UTF-8 bytes the JSON encoding of a return address may take; the
@@ -547,16 +804,24 @@ final class ConnectedAccount {
   Future<(AccountNotice, ConnectedAttempt?)> start({
     ConnectedSession? session,
     bool link = false,
+    PermissionTarget? target,
   }) async {
     final credential = session?.credentialFor(_base);
     if (link && credential == null) return (AccountNotice.unavailable, null);
     final proof = base64Url
         .encode(List.generate(32, (_) => _random.nextInt(256)))
         .replaceAll('=', '');
-    final reply = await _request('begin', {
+    final reply = await _request(target == null ? 'begin' : 'character-allow', {
       'native': _native,
       'proofDigest': sha256.convert(utf8.encode(proof)).toString(),
-      if (link) 'link': true else if (session != null) 'scoped': true,
+      if (link)
+        'link': true
+      else if (target != null) ...{
+        'characterId': target.characterId,
+        'revision': target.revision,
+        'permission': 'skills',
+      } else if (session != null)
+        'scoped': true,
     }, credential: credential);
     if ((reply.code, reply.body) case (
       200,
@@ -596,6 +861,7 @@ final class ConnectedAccount {
     required WebAttemptKind kind,
     required String returnTo,
     ConnectedSession? session,
+    PermissionTarget? target,
   }) async {
     final credential = session?.credentialFor(_base);
     if (kind != WebAttemptKind.signIn && credential == null) {
@@ -604,12 +870,17 @@ final class ConnectedAccount {
     final proof = base64Url
         .encode(List.generate(32, (_) => _random.nextInt(256)))
         .replaceAll('=', '');
-    final reply = await _request('begin', {
+    final reply = await _request(target == null ? 'begin' : 'character-allow', {
       'native': false,
       'proofDigest': sha256.convert(utf8.encode(proof)).toString(),
       'returnTo': _boundedReturn(returnTo),
       if (kind == WebAttemptKind.link) 'link': true,
-      if (kind == WebAttemptKind.permission) 'scoped': true,
+      if (target != null) ...{
+        'characterId': target.characterId,
+        'revision': target.revision,
+        'permission': 'skills',
+      } else if (kind == WebAttemptKind.permission)
+        'scoped': true,
     }, credential: kind == WebAttemptKind.signIn ? null : credential);
     if ((reply.code, reply.body) case (
       200,

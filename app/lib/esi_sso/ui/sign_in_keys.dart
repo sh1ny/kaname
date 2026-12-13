@@ -94,7 +94,4 @@ abstract final class SignInKeys {
 
   /// Settings' add-character button.
   static const Key addCharacter = Key('signIn.addCharacter');
-
-  /// Settings' skills-permission button.
-  static const Key grantPermission = Key('signIn.grantPermission');
 }

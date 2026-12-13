@@ -13,7 +13,7 @@ esiCallLog:
   - routeCounts:
 memberAccount:
   - makeMain:
-  - unlink:
+  - unlinkCharacter:
 memberRoster:
   - page:
 health:
