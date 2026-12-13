@@ -285,6 +285,19 @@ async function launchBrowser(size = '1000,800') {
       browser.tabs.set(tab.targetId, tab);
       tab.ready = (async () => {
         await send('Page.enable', {}, sessionId);
+        await send('Network.enable', {}, sessionId);
+        if (browser.noWasmGC) {
+          // Simulate a browser that can't validate the loader's first Wasm probe.
+          await send('Page.addScriptToEvaluateOnNewDocument', {
+            source: `{
+              const validate = WebAssembly.validate;
+              WebAssembly.validate = () => {
+                WebAssembly.validate = validate;
+                return false;
+              };
+            }`,
+          }, sessionId);
+        }
         await send('Fetch.enable', { patterns: [{ urlPattern: 'https://login.eveonline.com/*' }] }, sessionId);
         await send('Page.addScriptToEvaluateOnNewDocument', { source: shim(browser.hold) }, sessionId);
         if (waitingForDebugger) await send('Runtime.runIfWaitingForDebugger', {}, sessionId);
@@ -542,6 +555,25 @@ const outcomeOf = (tab) =>
 
 const scenarios = [];
 const scenario = (name, body) => scenarios.push({ name, body });
+
+scenario('Browser that gets the fallback', async () => {
+  const browser = await launchBrowser();
+  browser.noWasmGC = true;
+  try {
+    const tab = await browser.open(`${origin}/`);
+    await tab.label(arb.gateSignInButton);
+    const requests = browser.log.items
+      .filter((e) => e.method === 'Network.requestWillBeSent' && e.sessionId === tab.sessionId)
+      .map((e) => new URL(e.params.request.url))
+      .filter((url) => url.protocol === 'http:' || url.protocol === 'https:');
+    assert(requests.every((url) => url.origin === origin), 'app files load from the install');
+    assert(requests.some((url) => url.pathname === '/main.dart.js'));
+    assert(requests.some((url) => url.pathname.endsWith('/canvaskit.wasm')));
+    assert(!requests.some((url) => url.pathname === '/main.dart.wasm'));
+  } finally {
+    await browser.close();
+  }
+});
 
 scenario('sign-in on the press, cookie, starting tab, generated RPC, add-character and Skills', async () => {
   // Keep the roster on screen without changing layout under the next press.

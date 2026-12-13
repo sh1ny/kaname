@@ -45,7 +45,7 @@ flowchart LR
 
 | Component | Responsibility | Owns (state) | Talks to via (contract) |
 |---|---|---|---|
-| App (Flutter) | All UI on six platforms; offline cache of own data and org records only (ADR 0006); presentation state (ADR 0010) | Local store, the static-data bundle in use | Server via Serverpod RPC and streams; nothing else when connected (ADR 0005) |
+| App (Flutter) | All UI on six platforms; offline cache of own data and org records only (ADR 0006); presentation state (ADR 0010) | Local store, the static-data bundle in use | Kaname server, plus credential-free character portraits and corporation and alliance logos from `images.evetech.net` only (ADR 0005). The host sees the pilot's IP address and requested IDs and may see the install address. |
 | Solo engine | Personal modules without a server (desktop solo, mobile solo-lite) | Device tokens, local copies of the member's data | ESI and SSO directly, through the same scheduler and job code with an in-process adapter (ADR 0007, ADR 0009) |
 | Server main isolate | Endpoints, capabilities, privacy scope, future-call adapter for jobs, sync change log | Postgres data, token vault | Postgres, Redis, CCP services through the scheduler, workers via messages (ADR 0009) |
 | Realtime worker | Location, fleet and killmail loops, within the loop bounds (ADR 0007) | In-memory loop state only | ESI via the scheduler; reports changes to the main isolate as typed replies, and the main isolate publishes them on the RealtimeBus (only the main isolate publishes, ADR 0014); events reach subscribers through the delivery scope |

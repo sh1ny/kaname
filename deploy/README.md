@@ -559,6 +559,12 @@ build it replaced so it is not immediately reactivated.
 
 ## Web app
 
+Connected apps load character portraits and corporation and alliance logos
+directly from `images.evetech.net`. EVE's image host sees the pilot's IP
+address and the requested character, corporation or alliance ID. It may also
+see your Kaname site's address. Kaname sends no credentials with these
+requests. If the host is blocked, the app uses initials or tickers instead.
+
 The web app is one `--wasm` build that holds two builds of the same code, and
 Flutter's loader picks one per browser:
 
