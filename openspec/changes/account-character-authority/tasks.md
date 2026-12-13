@@ -231,9 +231,9 @@ Number the data rows from 1, in order. Paths start at `S` = `server/kaname_serve
 
 ## 10. Integration and review evidence
 
-- [ ] 10.1 Exercise the changed app and server together with fixture responses, the real browser cookie boundary, two tabs, a connected desktop and isolated services. Compare desktop and phone layouts with the approved screens, including focus and accessibility. Keep private comparisons outside the repository. Verify no-server desktop, identity-only sign-in and existing session recovery still work.
-- [ ] 10.2 [evidence] Check all 171 rows against named passing cases. Map every place a session can change during a request to an exercised ordering. Mutate each changed decision individually, identify a test that fails for each, restore the decision and verify the affected tests pass. Record the results without personal data → evidence/authority-checks.md
-- [ ] 10.3 Cross-check ADRs, architecture, public guidance and specs against the implementation. Verify strict OpenSpec validation, generated drift, formatting, analysis, localization, the affected package, app, server, browser and stack checks. Run heavy jobs separately after the load check or verify equivalent CI on the same commit. Check the applicable local results before pre-ship review.
+- [x] 10.1 Exercise the changed app and server together with fixture responses, the real browser cookie boundary, two tabs, a connected desktop and isolated services. Compare desktop and phone layouts with the approved screens, including focus and accessibility. Keep private comparisons outside the repository. Verify no-server desktop, identity-only sign-in and existing session recovery still work.
+- [x] 10.2 [evidence] Check all 171 rows against named passing cases. Map every place a session can change during a request to an exercised ordering. Mutate each changed decision individually, identify a test that fails for each, restore the decision and verify the affected tests pass. Record the results without personal data → evidence/authority-checks.md
+- [x] 10.3 Cross-check ADRs, architecture, public guidance and specs against the implementation. Verify strict OpenSpec validation, generated drift, formatting, analysis, localization, the affected package, app, server, browser and stack checks. Run heavy jobs separately after the load check or verify equivalent CI on the same commit. Check the applicable local results before pre-ship review.
 
 ## Workflow follow-up
 

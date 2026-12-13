@@ -29,16 +29,23 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:jose/jose.dart';
+import 'package:kaname_esi/kaname_esi.dart';
+import 'package:kaname_esi_scheduler/kaname_esi_scheduler.dart';
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
+import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:kaname_server/src/access_control/access_control_ingress.dart';
 import 'package:kaname_server/src/esi/member_roster_endpoint.dart';
+import 'package:kaname_server/src/esi/server_esi_vault.dart';
 import 'package:kaname_server/src/esi/server_sso.dart';
+import 'package:kaname_server/src/esi/server_sso_grants.dart';
 import 'package:kaname_server/src/esi/sso_route.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
+import 'package:kaname_server/src/esi/sso_skills.dart';
 import 'package:kaname_server/src/network/trusted_proxies.dart';
 import 'package:serverpod/serverpod.dart';
 
@@ -49,6 +56,7 @@ const _origin = 'http://localhost';
 const _callback = '$_origin/auth/esi/callback';
 const _ccp = 'https://login.eveonline.com';
 const _clientId = 'browser-fixture-app';
+const _skillsScope = 'esi-skills.read_skills.v1';
 const _sessionCookie = '__Host-kaname-session';
 
 /// The character the bootstrap setting makes an admin, so a first sign-in
@@ -107,6 +115,8 @@ Future<void> main() async {
         'sub': 'CHARACTER:EVE:$character',
         'name': 'Pilot $character',
         'owner': 'browser-owner',
+        if (request.bodyFields['code']!.startsWith('skills-'))
+          'scp': [_skillsScope],
         'exp':
             DateTime.now()
                 .add(const Duration(minutes: 20))
@@ -127,20 +137,66 @@ Future<void> main() async {
   final sessions = SsoSessions(bootstrapCharacters: {_admin});
   final oauth = CcpOAuth(upstream, now: DateTime.now);
   late final InProcessPod started;
-  final route = SsoRoute(
-    registration: CcpConfidential(
-      _clientId,
-      Uri.parse(_callback),
-      'browser-fixture-secret',
-    ),
+  final registration = CcpConfidential(
+    _clientId,
+    Uri.parse(_callback),
+    'browser-fixture-secret',
+  );
+  final verifier = CcpJwtVerifier(
+    now: DateTime.now,
+    loadKeys: oauth.loadSigningKeys,
+  );
+  late final vault = createServerEsiVault(
+    started.pod,
+    now: DateTime.now,
+    readKey: () => base64Encode(List.filled(32, 18)),
+    refresh: (_, _) async => const VaultRefreshUnverifiedGrant(),
+  );
+  late final grants = ServerSsoGrants(
+    sessions: sessions,
+    gate: sessions.gate,
+    policy: ScopePolicy.personalSkills,
+    vault: vault,
+    oauth: oauth,
+    verifier: verifier,
+    registration: registration,
+  );
+  final scheduler = EsiScheduler(
+    state: MemorySchedulerState(),
+    key: List.filled(32, 11),
+    now: DateTime.now,
+    send: (request, token, _) async {
+      if (!request.target.path.contains('/characters/411/skills')) {
+        throw StateError('unexpected Skills target');
+      }
+      return WireResponse(
+        EsiResponse(
+          status: 200,
+          body: Uint8List.fromList(
+            utf8.encode('{"skills":[],"total_sp":1200}'),
+          ),
+        ),
+      );
+    },
+  );
+  // The vault needs the running pod. The listeners start before the driver
+  // receives the ready event, but no browser request arrives until then.
+  late final route = SsoRoute(
+    registration: registration,
+    verifier: verifier,
     allowLocalHttp: true,
     trustedProxies: TrustedProxies.parse('127.0.0.1,::1'),
     oauth: oauth,
-    verifier: CcpJwtVerifier(
-      now: DateTime.now,
-      loadKeys: oauth.loadSigningKeys,
-    ),
     sessions: sessions,
+    grants: grants,
+    skills: ServerSsoSkills(
+      sessions: sessions,
+      grants: grants,
+      vault: vault.vault,
+      clientId: _clientId,
+      client: (principal) =>
+          scheduler.client(EsiPriority.interactive, principal: principal),
+    ),
     now: DateTime.now,
     withSession: <T>(Future<T> Function(Session) action) =>
         started.pod.withSession<T>(action, enableLogging: false),
@@ -181,10 +237,12 @@ Future<void> main() async {
         ),
     middleware: [
       logging,
-      route.middleware,
+      (next) =>
+          (r) => route.middleware(next)(r),
       MemberRosterIngress().middleware,
       AccessControlIngress().middleware,
-      route.staleSession,
+      (next) =>
+          (r) => route.staleSession(next)(r),
     ],
     authenticationHandler: (session, key) async =>
         route.acceptsRpcSession(session, bearer: key)
@@ -210,7 +268,8 @@ Future<void> main() async {
         return;
       }
       final release = held[state] = Completer<int>();
-      emit({'type': 'authorize', 'state': state});
+      final skills = query['scope']?.split(' ').contains(_skillsScope) ?? false;
+      emit({'type': 'authorize', 'state': state, 'skills': skills});
       final character = await release.future;
       held.remove(state);
       response
@@ -219,7 +278,10 @@ Future<void> main() async {
           HttpHeaders.locationHeader,
           Uri.parse(_callback)
               .replace(
-                queryParameters: {'code': 'code-$character', 'state': state},
+                queryParameters: {
+                  'code': skills ? 'skills-$character' : 'code-$character',
+                  'state': state,
+                },
               )
               .toString(),
         );

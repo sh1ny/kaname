@@ -381,12 +381,12 @@ check before activation.
    ```
 
 3. Run `mise run stack:up` and open `http://localhost/`, not `127.0.0.1`.
-   In **Settings → EVE account**, choose **Sign in to server**. Approve in
-   the browser and choose **Finish sign-in** back in Kaname. Choose
-   **Authorize server skills access**, approve the skills scope and finish
-   authorization. **Read skills on server** shows a skill count and total
-   skill points. In **Settings → ESI call log → My calls**, check for a
-   successful `GetCharactersCharacterIdSkills` entry.
+   Sign in through EVE. Back in Kaname, open **Settings → EVE account**
+   and choose **Details** beside the character. Choose **Allow**, then
+   **Allow on EVE Online**. Approve as that character and return to Kaname.
+   **Read skills** shows a skill count and total skill points. Close Details
+   and check **Settings → ESI call log → My calls** for a successful
+   `GetCharactersCharacterIdSkills` entry.
 4. In a Linux desktop session with an unlocked keyring, start the native app:
 
    ```sh
@@ -398,13 +398,13 @@ check before activation.
    native app's public ID in **Native SSO client ID** and save it. Sign in
    to the connected server as the same character. Return to Kaname and enter
    the confirmation code shown in the browser, then finish sign-in.
-5. Choose **Take holder to this device**. If asked, sign in on this device as
-   the same character. Choose **Allow and authorize solo skills** and approve
-   in the browser. **Read skills in solo mode** should show the skill count
-   and total skill points for the same character. Confirm **Read skills on
-   server** cannot dispatch while this device holds access. To restore
-   connected access, choose **Park device and return holder**, then authorize
-   server skills again.
+5. Open **Details** for the same character. Choose **Move reading to this
+   computer**, confirm the move and approve on EVE. This approval needs no
+   typed code. Choose **Read skills** and check the count and total skill
+   points. Reopen Details in the web app. It should show **Another computer**
+   and no read button. Back on the desktop, choose **Let your Kaname server
+   read it**, then **Stop reading here**. Approve server access on EVE and
+   enter the code in Kaname.
 
 After Redis starts or loses its scheduler state, the first eligible skills
 read can go through immediately. If another request is already checking the

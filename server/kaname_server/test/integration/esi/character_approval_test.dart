@@ -1,10 +1,12 @@
 import 'dart:convert';
 
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
+import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:test/test.dart';
 
 import '../support/character_fixture.dart';
+import '../support/test_access.dart';
 
 void main() {
   late CharacterFixture f;
@@ -44,11 +46,11 @@ void main() {
     expect((await f.details(id: 409))['permission'], 'none');
   });
 
-  Future<void> unchanged() async {
+  Future<void> unchanged({int sessions = 2}) async {
     expect(await f.use((s) => SsoOptInRow.db.count(s)), 0);
     expect(await f.use((s) => EsiTokenVaultRow.db.count(s)), 0);
     expect(await f.use((s) => SsoHolderRow.db.count(s)), 0);
-    expect(await f.use((s) => SsoSessionRow.db.count(s)), 2);
+    expect(await f.use((s) => SsoSessionRow.db.count(s)), sessions);
   }
 
   for (final wrong in [true, false]) {
@@ -124,8 +126,18 @@ void main() {
   for (final (label, character) in [
     ('The connected app approved the wrong alt', 409),
     ('The approved character is outside this account', 411),
+    ('The approved character has never signed in here', 412),
   ]) {
     test(label, () async {
+      if (character == 411) {
+        await f.use(
+          (s) => addTestSigner(
+            s,
+            character: character,
+            digest: ssoDigest(newOAuthProof()),
+          ),
+        );
+      }
       f.approvedCharacter = character;
       final a = await f.begin();
       await f.callback(a);
@@ -168,7 +180,7 @@ void main() {
         )).statusCode,
         403,
       );
-      await unchanged();
+      await unchanged(sessions: character == 411 ? 3 : 2);
     });
   }
 

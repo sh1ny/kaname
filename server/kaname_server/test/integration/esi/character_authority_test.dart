@@ -229,6 +229,10 @@ void main() {
   test('no-access standing does not expose a linked target', () async {
     await f.start(admin: false);
     await f.seed();
+    expect(
+      (await f.post('character-access', {'characterId': '409'})).statusCode,
+      403,
+    );
     expect((await f.post('character-access', target)).statusCode, 403);
     expect((await f.remove()).statusCode, 403);
     expect(await f.use((s) => SsoOptInRow.db.count(s)), 1);
@@ -242,8 +246,12 @@ void main() {
       final reads = Completer<void>();
       final full = Completer<void>();
       var calls = 0;
+      var expectingRefusal = false;
       f.beforeSession = () async {
         calls++;
+        // If a capped request enters the service, let it complete rather than
+        // waiting for a release that depends on its own refusal.
+        if (expectingRefusal) return;
         if (calls == 12) reads.complete();
         if (calls == 16) full.complete();
         await release.future;
@@ -268,9 +276,12 @@ void main() {
         await reads.future;
         disconnect.complete();
         await aborted;
+        expectingRefusal = true;
         expect((await f.post('character-access', target)).statusCode, 429);
+        expectingRefusal = false;
         pending.addAll([for (var i = 0; i < 4; i++) f.remove()]);
         await full.future;
+        expectingRefusal = true;
         expect((await f.remove()).statusCode, 429);
         expect(calls, 16);
       } finally {

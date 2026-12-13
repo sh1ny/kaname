@@ -9,6 +9,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../data/account_types.dart';
 import '../data/character_access.dart';
 import '../logic/account.dart';
+import 'character_monogram.dart';
 
 /// The same checked confirmation serves every entry point for removing an alt.
 Future<void> confirmUnlink(
@@ -164,7 +165,13 @@ final class _DialogState extends ConsumerState<_Dialog> {
       canPop: !sending,
       child: AlertDialog(
         scrollable: true,
-        title: Text(l.unlinkTitle(name)),
+        title: Row(
+          children: [
+            CharacterMonogram(name, size: 36),
+            const SizedBox(width: EmberSpace.md),
+            Expanded(child: Text(l.unlinkTitle(name))),
+          ],
+        ),
         content: switch (_stage) {
           _Stage.checking => Semantics(
             liveRegion: _announce,

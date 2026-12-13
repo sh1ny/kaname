@@ -103,6 +103,27 @@ void main() {
     });
     expect(rig.server.to('/auth/esi/skills'), isEmpty);
   });
+  test('Pending removal immediately hides the previous read', () async {
+    await access.readSkills();
+    expect(getState().last?.stats.totalSp, 600);
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    final remove = rig.server.routes['/auth/esi/character-remove']!;
+    rig.server.routes['/auth/esi/character-remove'] = (request) async {
+      entered.complete();
+      await release.future;
+      return remove(request);
+    };
+    final result = access.remove();
+    await entered.future;
+    try {
+      expect(getState().last, isNull);
+    } finally {
+      release.complete();
+      await result;
+    }
+    expect(getState().details?.canRead, false);
+  });
   test('Removal overtakes an admitted read', () async {
     final entered = Completer<void>();
     final held = Completer<http.Response>();

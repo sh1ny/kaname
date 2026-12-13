@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../esi_sso/data/connected_account.dart';
 import '../../esi_sso/logic/account.dart';
+import '../../esi_sso/ui/character_monogram.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../settings/logic/section_requests.dart';
 import '../../settings/settings_sections.dart';
@@ -131,21 +132,13 @@ class _CharacterChipState extends ConsumerState<CharacterChip>
       builder: (context, controller, _) => _ChipFace(
         key: ShellKeys.chip,
         focusNode: _focus,
-        initials: name.isEmpty ? null : _initials(name),
+        showInitials: name.isNotEmpty,
         name: name.isEmpty ? l10n.chipSignedIn : name,
         selected: controller.isOpen,
         onPressed: () => _toggle(session),
       ),
     );
   }
-}
-
-/// The first letter of the first and the last word of [name], upper case.
-String _initials(String name) {
-  final words = name.split(RegExp(r'\s+'));
-  final first = words.first.characters.first;
-  final last = words.length > 1 ? words.last.characters.first : '';
-  return (first + last).toUpperCase();
 }
 
 /// The chip itself: a 28px pill with an optional monogram and a name cut
@@ -155,14 +148,14 @@ class _ChipFace extends StatefulWidget {
     required this.focusNode,
     required this.name,
     required this.onPressed,
-    this.initials,
+    this.showInitials = false,
     this.selected = false,
     super.key,
   });
 
   final FocusNode focusNode;
   final String name;
-  final String? initials;
+  final bool showInitials;
   final bool selected;
   final VoidCallback onPressed;
 
@@ -180,7 +173,7 @@ class _ChipFaceState extends State<_ChipFace> {
     final narrow = MediaQuery.sizeOf(context).width <= 760;
     final active = widget.selected || _hovered;
     final foreground = widget.selected ? colors.accentText : colors.ink;
-    final initials = widget.initials;
+    final showInitials = widget.showInitials;
     final face = DecoratedBox(
       decoration: ShapeDecoration(
         color: widget.selected
@@ -201,14 +194,14 @@ class _ChipFaceState extends State<_ChipFace> {
         height: EmberSize.control,
         child: Padding(
           padding: EdgeInsetsDirectional.only(
-            start: initials == null ? EmberSpace.md : 3,
+            start: !showInitials ? EmberSpace.md : 3,
             end: EmberSpace.md,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (initials != null) ...[
-                _Monogram(initials: initials),
+              if (showInitials) ...[
+                CharacterMonogram(widget.name, size: 22),
                 const SizedBox(width: EmberSpace.xs + 2),
               ],
               ConstrainedBox(
@@ -249,38 +242,6 @@ class _ChipFaceState extends State<_ChipFace> {
           behavior: HitTestBehavior.opaque,
           onTap: widget.onPressed,
           child: ExcludeSemantics(child: Center(child: face)),
-        ),
-      ),
-    );
-  }
-}
-
-/// The small monogram: serif initials in Ember Text on a Lifted Card tile.
-class _Monogram extends StatelessWidget {
-  const _Monogram({required this.initials});
-
-  final String initials;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = EmberColors.of(context);
-    return Container(
-      width: 22,
-      height: 22,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: colors.raised,
-        shape: BoxShape.circle,
-        border: Border.all(color: colors.hairline),
-      ),
-      child: Text(
-        initials,
-        maxLines: 1,
-        style: EmberType.proseSmall.copyWith(
-          fontSize: 10.5,
-          height: 1,
-          fontWeight: FontWeight.w600,
-          color: colors.accentText,
         ),
       ),
     );

@@ -84,6 +84,7 @@ typedef SsoRequestedGrant = ({
   int revision,
   int ownershipGeneration,
   int? vaultGeneration,
+  int? linkedGeneration,
   bool explicit,
   int? assignmentGeneration,
   String? assignmentPhase,

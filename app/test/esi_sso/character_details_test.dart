@@ -33,6 +33,7 @@ final class _Computer implements CharacterDesktop {
   final _Scene scene;
   LocalPhase phase = LocalPhase.absent;
   LocalPhase? stopFailure;
+  String? wrong;
   bool saved = false;
   @override
   String? clientId = 'installed';
@@ -74,6 +75,13 @@ final class _Computer implements CharacterDesktop {
   @override
   Future<LocalApproval> allowLocal(SavedTakeSource source) async {
     scene.events.add('local allow');
+    if (wrong != null) {
+      return (
+        notice: AccountNotice.blocked,
+        wrongCharacter: wrong,
+        missingSkills: false,
+      );
+    }
     saved = true;
     phase = LocalPhase.active;
     return (
@@ -193,6 +201,9 @@ final class _Scene {
           'canRead': read,
           'canRemove': permission != 'none',
         });
+      case 'character-mismatch':
+        expect(requests.last['approvedCharacter'], '1');
+        return json({'status': 'wrongCharacter', 'characterName': 'Signer'});
       case 'character-remove':
         if (loseRemoval) throw http.ClientException('unknown');
         permission = 'none';
@@ -695,6 +706,24 @@ void main() {
       expect(find.text(_give), findsOneWidget);
     });
   });
+  testWidgets(
+    'A local approval names a verified linked signer and retries without another Take',
+    (t) async {
+      final s = _Scene();
+      s.computer.wrong = '1';
+      await s.open(t, (c) async {
+        await _press(t, _take);
+        await _press(t, 'Move reading');
+        await _press(t, _allow);
+        expect(find.textContaining('You approved as Signer'), findsOneWidget);
+        expect(s.computer.saved, isFalse);
+        s.computer.wrong = null;
+        await _press(t, 'Try again as Alt');
+        expect(s.events.where((e) => e == 'take'), hasLength(1));
+        expect(find.text('This computer only'), findsOneWidget);
+      });
+    },
+  );
   testWidgets('An approval fails after the computer gives control back', (
     t,
   ) async {

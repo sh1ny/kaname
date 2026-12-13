@@ -60,8 +60,9 @@ final class CharacterPermission {
   static Future<CharacterPermission> read(
     Session session,
     Transaction tx,
-    SsoIdentityRow target,
-  ) async {
+    SsoIdentityRow target, {
+    bool legacyApproval = false,
+  }) async {
     final row = await SsoHolderRow.db.findFirstRow(
       session,
       where: (t) => t.characterId.equals(target.characterId),
@@ -98,6 +99,16 @@ final class CharacterPermission {
               entry[3] == 'server' &&
               (status == 'dead' || entry[4] == true) =>
         status == 'active' ? SavedPermission.saved : SavedPermission.renew,
+      // An interrupted legacy write can leave a server credential with no
+      // generation on its assignment. Only fresh signer reauthorization may
+      // replace it. The snapshot grants no read or removal rights.
+      'active' || 'dead'
+          when legacyApproval &&
+              row?.phase == 'serverHeld' &&
+              row?.vaultGeneration == null &&
+              entry![2] == 'server' &&
+              entry[3] == 'server' =>
+        SavedPermission.renew,
       _ => throw StateError('Inconsistent character permission.'),
     };
     return CharacterPermission._(target, row, consent, permission, generation);

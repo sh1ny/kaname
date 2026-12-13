@@ -1159,6 +1159,8 @@ END
     });
     test('Wrong computer or server', () async {
       await fresh();
+      // A repeated Take on the original server keeps the same reservation.
+      expect(await device.account.take(remote), AccountNotice.none);
       expect(
         (await device.account.localReading('https://other.test', '456')).phase,
         LocalPhase.otherOrigin,

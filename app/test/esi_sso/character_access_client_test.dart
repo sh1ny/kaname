@@ -8,24 +8,29 @@ import 'support/character_server.dart';
 const _target = AccountPilot(characterId: '456', name: 'Alt');
 
 void main() {
-  test(
-    'no foreign, contradictory or malformed authorization is presented',
-    () async {
-      for (final response in [
-        '{"characterId":"456"}',
-        '{"characterId":"123"}',
-        '[]',
-        'not-json',
-      ]) {
-        final session = await characterLogin(
-          (_) async => http.Response(response, 200),
-        );
-        final result = await session.details('456');
-        expect(result.info, isNull);
-        expect(result.failure, AccessResult.unavailable);
-      }
-    },
-  );
+  test('no foreign, contradictory or malformed authorization is presented', () async {
+    for (final response in [
+      '{"characterId":"456"}',
+      '{"characterId":"123"}',
+      '{"characterId":"123","characterName":"Main","revision":"3",'
+          '"generation":"2","phase":"serverHeld","permission":"saved",'
+          '"policy":"optional","blocked":false,"canRead":true,"canMove":true,'
+          '"canAllow":true,"canRemove":true}',
+      '{"characterId":"456","characterName":"Alt","revision":"3",'
+          '"generation":"2","phase":"deviceReserved","permission":"saved",'
+          '"policy":"optional","blocked":false,"canRead":false,"canMove":false,'
+          '"canAllow":false,"canRemove":true}',
+      '[]',
+      'not-json',
+    ]) {
+      final session = await characterLogin(
+        (_) async => http.Response(response, 200),
+      );
+      final result = await session.details('456');
+      expect(result.info, isNull);
+      expect(result.failure, AccessResult.unavailable);
+    }
+  });
   test('The pilot confirms removal on a server that predates permission choices: only its exact response qualifies', () async {
     for (final (status, body) in [
       (404, '{}'),

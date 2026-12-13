@@ -12,6 +12,7 @@ import '../data/character_access.dart';
 import '../logic/character_access.dart';
 import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
+import 'character_monogram.dart';
 
 /// The action the pilot chose, never inferred from the session's signer.
 enum PermissionAction { allow, remove, take, giveBack }
@@ -554,6 +555,7 @@ final class _SheetState extends ConsumerState<_Sheet> {
           if (!busy) const SingleActivator(LogicalKeyboardKey.escape): _close,
         },
         child: Dialog(
+          backgroundColor: c.panel,
           alignment: narrow ? Alignment.bottomCenter : Alignment.center,
           insetPadding: narrow
               ? EdgeInsets.zero
@@ -577,7 +579,13 @@ final class _SheetState extends ConsumerState<_Sheet> {
                   autofocus: !ask || !_move && !_remove,
                   child: Semantics(
                     header: true,
-                    child: Text(title, style: EmberType.title),
+                    child: Row(
+                      children: [
+                        CharacterMonogram(_name, size: 36),
+                        const SizedBox(width: EmberSpace.md),
+                        Expanded(child: Text(title, style: EmberType.title)),
+                      ],
+                    ),
                   ),
                 ),
                 ...body,

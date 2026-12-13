@@ -123,7 +123,12 @@ final class ServerSsoGrants {
         target.accountId != viewer.accountId) {
       return null;
     }
-    final permission = await CharacterPermission.read(session, tx, target);
+    final permission = await CharacterPermission.read(
+      session,
+      tx,
+      target,
+      legacyApproval: !explicit,
+    );
     if (!permission.serverControlled) return null;
     final scopes = explicit
         ? policy.scopesForApproval(target.characterId, target.owner)
@@ -134,6 +139,7 @@ final class ServerSsoGrants {
       accountId: viewer.accountId,
       signer: viewer.identity.characterId,
       assignmentGeneration: permission.assignment?.generation,
+      linkedGeneration: permission.assignment?.vaultGeneration,
       assignmentPhase: permission.assignment?.phase,
       vaultGeneration: permission.vaultGeneration,
       characterId: target.characterId,
@@ -323,11 +329,13 @@ final class ServerSsoGrants {
                 session,
                 tx,
                 target,
+                legacyApproval: !expected.explicit,
               );
               final observed = permission.assignment;
               if (!permission.serverControlled ||
                   expected.assignmentGeneration != observed?.generation ||
                   expected.assignmentPhase != observed?.phase ||
+                  expected.linkedGeneration != observed?.vaultGeneration ||
                   expected.vaultGeneration != permission.vaultGeneration ||
                   !admit()) {
                 return const GrantRefused();

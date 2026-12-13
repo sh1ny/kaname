@@ -13,6 +13,7 @@ import '../data/desktop_platform.dart';
 import '../logic/account.dart';
 import '../logic/character_access.dart';
 import '../logic/session_platform.dart';
+import 'character_monogram.dart';
 import 'permission_sheet.dart';
 import 'skills_refusal_view.dart';
 
@@ -162,7 +163,7 @@ final class _DetailsState extends ConsumerState<_Details> {
         width: width < 600 ? width : 440,
         height: double.infinity,
         child: Material(
-          color: c.raised,
+          color: c.panel,
           elevation: 8,
           child: SafeArea(
             child: OverlayPortal(
@@ -218,6 +219,8 @@ final class _DetailsState extends ConsumerState<_Details> {
                   children: [
                     Row(
                       children: [
+                        CharacterMonogram(name, size: 56),
+                        const SizedBox(width: EmberSpace.md),
                         Expanded(
                           child: Focus(
                             autofocus: true,
@@ -235,7 +238,6 @@ final class _DetailsState extends ConsumerState<_Details> {
                         ),
                       ],
                     ),
-                    Divider(height: 1, color: c.hairline),
                     Semantics(
                       header: true,
                       child: Text(l.characterMay, style: EmberType.uiHeading),
@@ -352,6 +354,26 @@ final class _DetailsState extends ConsumerState<_Details> {
       _ when server || parking => l.characterServer,
       _ => l.characterNobody,
     };
+    final actions = <Widget>[
+      if (allow)
+        OutlinedButton(
+          onPressed: working ? null : () => _launch(PermissionAction.allow),
+          child: Text(renew ? l.characterAgain : l.characterAllow),
+        ),
+      if (remove)
+        TextButton(
+          focusNode: _remove,
+          onPressed: working && view.work != AccessWork.reading
+              ? null
+              : () => _launch(PermissionAction.remove),
+          child: Text(l.characterRemove),
+        ),
+    ];
+    final inline =
+        actions.length == 1 &&
+        MediaQuery.textScalerOf(context).scale(14) <= 17 &&
+        MediaQuery.sizeOf(context).width >= 360;
+    final warning = renew || blocked || localBlock;
     return [
       if (blocked)
         Text(
@@ -363,14 +385,34 @@ final class _DetailsState extends ConsumerState<_Details> {
         ),
       if (!uncertain) ...[
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.school_outlined, color: c.inkSecondary, size: 24),
-            const SizedBox(width: EmberSpace.sm),
+            Container(
+              width: 28,
+              height: 22,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                border: Border.all(color: c.hairlineStrong),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Icon(
+                warning
+                    ? Icons.warning_amber_outlined
+                    : view.canRead
+                    ? Icons.check
+                    : Icons.add,
+                color: warning
+                    ? c.warnInk
+                    : view.canRead
+                    ? c.ok
+                    : c.inkSecondary,
+                size: 14,
+              ),
+            ),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: EmberSpace.sm,
+                spacing: 2,
                 children: [
                   Focus(
                     focusNode: _skills,
@@ -379,55 +421,67 @@ final class _DetailsState extends ConsumerState<_Details> {
                   if (!policyMissing || remove || here || elsewhere || blocked)
                     Text(
                       status,
-                      style: EmberType.body.copyWith(color: c.inkSecondary),
-                    ),
-                  if (allow || remove)
-                    Wrap(
-                      spacing: EmberSpace.sm,
-                      runSpacing: EmberSpace.sm,
-                      children: [
-                        if (allow)
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 44),
-                            child: FilledButton(
-                              onPressed: working
-                                  ? null
-                                  : () => _launch(PermissionAction.allow),
-                              child: Text(
-                                renew ? l.characterAgain : l.characterAllow,
-                              ),
-                            ),
-                          ),
-                        if (remove)
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 44),
-                            child: TextButton(
-                              focusNode: _remove,
-                              onPressed:
-                                  working && view.work != AccessWork.reading
-                                  ? null
-                                  : () => _launch(PermissionAction.remove),
-                              child: Text(l.characterRemove),
-                            ),
-                          ),
-                      ],
+                      style: EmberType.body.copyWith(
+                        fontSize: 12,
+                        color: warning ? c.warnInk : c.inkSecondary,
+                      ),
                     ),
                 ],
               ),
             ),
+            if (inline) ...[
+              const SizedBox(width: 10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: actions.single,
+              ),
+            ],
           ],
         ),
+        if (!inline && actions.isNotEmpty)
+          Wrap(
+            spacing: EmberSpace.sm,
+            runSpacing: EmberSpace.sm,
+            children: [
+              for (final button in actions)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: button,
+                ),
+            ],
+          ),
       ],
       if (!blocked || here || elsewhere || parking || uncertain) ...[
         Divider(height: 1, color: c.hairline),
         Semantics(
           header: true,
           child: Text(
-            view.canRead ? l.characterReadBy : l.characterControl,
+            view.canRead || info.phase == ReadingPhase.unassigned && !uncertain
+                ? l.characterReadBy
+                : l.characterControl,
             style: EmberType.uiHeading,
           ),
         ),
-        Text(reader, style: EmberType.body),
+        Row(
+          children: [
+            if (!uncertain && (here || elsewhere || server || parking)) ...[
+              Icon(
+                here || elsewhere
+                    ? Icons.desktop_windows_outlined
+                    : Icons.dns_outlined,
+                size: 16,
+                color: c.inkSecondary,
+              ),
+              const SizedBox(width: EmberSpace.sm),
+            ],
+            Expanded(
+              child: Text(
+                reader,
+                style: EmberType.body.copyWith(fontWeight: FontWeight.w500),
+              ),
+            ),
+          ],
+        ),
         if (uncertain) ...[
           Text(switch (phase) {
             LocalPhase.taking => l.characterTakeUnknown(name),

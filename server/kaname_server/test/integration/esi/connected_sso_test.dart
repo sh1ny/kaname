@@ -738,27 +738,23 @@ void main() {
     expect((await post('skills', {}, bearer: session)).statusCode, 403);
   });
 
-  test(
-    'A definitive rejection closes the epoch before a later start',
-    () async {
-      final session = (await signIn())['session'] as String;
-      await authorize(session);
-      final epoch = await prepare(session);
-      final proof = newOAuthProof();
-      await pod.pod.withSession((db) async {
-        final row = (await ServerSsoGrants.assignment(db, 410))!;
-        await SsoHolderRow.db.updateRow(
-          db,
-          row.copyWith(vaultGeneration: null),
-        );
-      }, enableLogging: false);
+  test('A definitive rejection closes the epoch before a later start', () async {
+    final session = (await signIn())['session'] as String;
+    await authorize(session);
+    final epoch = await prepare(session);
+    final proof = newOAuthProof();
+    await pod.pod.withSession((db) async {
+      final row = (await ServerSsoGrants.assignment(db, 410))!;
+      await SsoHolderRow.db.updateRow(db, row.copyWith(vaultGeneration: null));
+    }, enableLogging: false);
 
-      expectClosed(await intent('start', session, epoch, proof), epoch);
-      await authorize(session);
-      expectClosed(await intent('start', session, epoch, proof), epoch);
-      expect((await post('skills', {}, bearer: session)).statusCode, 200);
-    },
-  );
+    expectClosed(await intent('start', session, epoch, proof), epoch);
+    // The broken assignment allows no read until fresh signer proof repairs it.
+    expect((await post('skills', {}, bearer: session)).statusCode, isNot(200));
+    await authorize(session);
+    expectClosed(await intent('start', session, epoch, proof), epoch);
+    expect((await post('skills', {}, bearer: session)).statusCode, 200);
+  });
 
   test('Return and reauthorization keep the closure cooldown', () async {
     final session = (await signIn())['session'] as String;
