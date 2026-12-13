@@ -2,11 +2,21 @@ import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import 'character_permission.dart';
 import 'esi_call_log_store.dart';
 import 'sso_sessions.dart';
 
 /// Exact live account and signing session that started a link attempt.
 typedef MemberActor = ({int account, int session, int character});
+
+/// Membership and control observed before confirming removal. A zero
+/// generation with the unassigned phase represents no assignment row.
+typedef UnlinkChoice = ({
+  int revision,
+  int generation,
+  String phase,
+  bool remove,
+});
 
 /// How a link write ended.
 sealed class MemberLinkResult {
@@ -198,21 +208,22 @@ final class MemberAccounts {
     Session session,
     MemberActor actor,
     int character,
-  ) => _change(session, actor, character, detach: false);
+  ) => _change(session, actor, character, null);
 
   /// Detaches a non-main character and deletes its sessions atomically.
   Future<MemberAccountStatus> unlink(
     Session session,
     MemberActor actor,
     int character,
-  ) => _change(session, actor, character, detach: true);
+    UnlinkChoice choice,
+  ) => _change(session, actor, character, choice);
 
   Future<MemberAccountStatus> _change(
     Session session,
     MemberActor actor,
-    int character, {
-    required bool detach,
-  }) => session.db.transaction((tx) async {
+    int character,
+    UnlinkChoice? choice,
+  ) => session.db.transaction((tx) async {
     await SsoSessions.lockCharacters(session, tx, actor.character, character);
     final main = (await SsoSessions.lockAccountMains(
       session,
@@ -225,11 +236,11 @@ final class MemberAccounts {
     final target = await _character(session, tx, character);
     if (target == null ||
         target.accountId != actor.account ||
-        (!detach && target.blocked)) {
+        (choice == null && target.blocked)) {
       return MemberAccountStatus.refused;
     }
     final id = target.id!;
-    if (!detach) {
+    if (choice == null) {
       if (id != main) {
         await MemberAccountRow.db.updateRow(
           session,
@@ -241,6 +252,27 @@ final class MemberAccounts {
       return MemberAccountStatus.mainChanged;
     }
     if (id == main) return MemberAccountStatus.mainRequired;
+    if (target.authorityRevision != choice.revision) {
+      return MemberAccountStatus.refused;
+    }
+    final permission = await CharacterPermission.read(session, tx, target);
+    final assignment = permission.assignment;
+    if ((assignment?.phase ?? 'unassigned') != choice.phase ||
+        (assignment?.generation ?? 0) != choice.generation ||
+        choice.remove && !permission.canRemove) {
+      return MemberAccountStatus.refused;
+    }
+    // Recheck after the vault lock wait, before either half of the write.
+    if (await _sessions.viewerById(
+          session,
+          actor.session,
+          actor.account,
+          transaction: tx,
+        ) ==
+        null) {
+      return MemberAccountStatus.denied;
+    }
+    if (choice.remove) await permission.erase(session, tx);
     await SsoIdentityRow.db.updateRow(
       session,
       target.copyWith(

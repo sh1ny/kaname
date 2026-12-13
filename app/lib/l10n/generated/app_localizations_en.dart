@@ -855,6 +855,184 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String unlinkTitle(String name) {
+    return 'Remove $name from your account?';
+  }
+
+  @override
+  String get unlinkChecking => 'Checking its EVE permissions…';
+
+  @override
+  String unlinkCheckFailed(String name) {
+    return 'Kaname couldn\'t check $name\'s EVE permissions. Nothing changed.';
+  }
+
+  @override
+  String get unlinkClose => 'Close';
+
+  @override
+  String unlinkSignOut(String name) {
+    return 'Devices signed in as $name are signed out.';
+  }
+
+  @override
+  String unlinkOtherSignOut(String name) {
+    return 'Other devices signed in as $name are signed out too.';
+  }
+
+  @override
+  String unlinkNew(String name) {
+    return '$name can no longer sign in to this account. Signing in as $name starts a new one.';
+  }
+
+  @override
+  String get unlinkChoice => 'Also remove its EVE permissions';
+
+  @override
+  String unlinkDelete(String name) {
+    return 'Skills. Your Kaname server deletes its saved permission. Reading $name again needs a new approval on EVE Online.';
+  }
+
+  @override
+  String unlinkKeep(String name) {
+    return 'Skills stays saved on your Kaname server. Nobody on this account can use or remove it. An account that $name joins later can.';
+  }
+
+  @override
+  String unlinkKeepHere(String name) {
+    return 'Skills stays saved on this computer. It may go on reading $name.';
+  }
+
+  @override
+  String get unlinkConsent =>
+      'Skills. Your Kaname server deletes the saved permission. It has no current EVE Online approval for reading.';
+
+  @override
+  String unlinkBlocked(String name) {
+    return '$name is blocked on this Kaname server. You can remove it, but while it is blocked it can\'t sign in to Kaname or be added to an account again.';
+  }
+
+  @override
+  String get unlinkBlockedDelete =>
+      'Skills. Your Kaname server deletes its saved permission.';
+
+  @override
+  String unlinkHere(String name) {
+    return 'This computer stays in control of reading $name. To give the reading back, cancel and do that first.';
+  }
+
+  @override
+  String unlinkHereDelete(String name) {
+    return 'Skills. This computer deletes its saved permission and stops reading $name.';
+  }
+
+  @override
+  String unlinkRemote(String name) {
+    return 'Another computer controls reading of $name. It keeps any permission saved there and may go on reading. Kaname can\'t delete that from here.';
+  }
+
+  @override
+  String get unlinkRemoteHelp =>
+      'To delete it, cancel and remove Skills in the Kaname app on that computer first. If you no longer have that computer, this can\'t be changed yet.';
+
+  @override
+  String unlinkParking(String name) {
+    return 'A move of $name to another computer isn\'t finished. Removing it from your account doesn\'t cancel the move.';
+  }
+
+  @override
+  String get unlinkParkingDelete =>
+      'Skills. This deletes only the access saved on your Kaname server.';
+
+  @override
+  String get unlinkTaking =>
+      'The move to this computer isn\'t confirmed. A permission may stay saved on your Kaname server. Nobody on this account could use or remove it.';
+
+  @override
+  String unlinkStopped(String name) {
+    return 'Giving the reading back isn\'t confirmed. This computer has stopped reading $name. A permission may stay saved on your Kaname server. Nobody on this account could use or remove it.';
+  }
+
+  @override
+  String unlinkStopping(String name) {
+    return 'Kaname couldn\'t confirm that this computer stopped reading $name. A permission may stay saved on this computer, and it may go on reading.';
+  }
+
+  @override
+  String unlinkSettle(String name) {
+    return 'To settle the move first, cancel and press Try again in the character\'s details. You can\'t do that once $name is removed.';
+  }
+
+  @override
+  String unlinkOld(String name) {
+    return 'This Kaname server can\'t remove EVE permissions here yet. It keeps any that $name has.';
+  }
+
+  @override
+  String unlinkSelf(String name, String main) {
+    return 'You are signed in as $name. Removing it signs you out here. Sign in again as $main or another character on the account.';
+  }
+
+  @override
+  String get unlinkSelfAction => 'Remove and sign out';
+
+  @override
+  String unlinkAction(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String get unlinkBusy => 'Removing…';
+
+  @override
+  String unlinkAnnounce(String name) {
+    return 'Removing $name';
+  }
+
+  @override
+  String unlinkDone(String name) {
+    return '$name removed from your account.';
+  }
+
+  @override
+  String unlinkDoneWithAccess(String name) {
+    return '$name removed from your account. Its EVE permissions were removed too.';
+  }
+
+  @override
+  String unlinkFailed(String name) {
+    return 'Kaname couldn\'t remove $name. Nothing changed.';
+  }
+
+  @override
+  String get unlinkStopFailed =>
+      'Kaname couldn\'t confirm that this computer deleted its permission. This app didn\'t send the removal. Try again, or clear the choice to send it anyway.';
+
+  @override
+  String unlinkPartial(String name) {
+    return 'Kaname couldn\'t remove $name from your account. This computer has already deleted its permission.';
+  }
+
+  @override
+  String unlinkLost(String name) {
+    return 'Kaname couldn\'t confirm that $name was removed. Sign in again to see your account as it is now.';
+  }
+
+  @override
+  String unlinkConditional(String name) {
+    return 'If this request went through, it removed $name from your account.';
+  }
+
+  @override
+  String unlinkConditionalServer(String name) {
+    return 'If this request went through, it removed $name from your account and deleted its EVE permissions from your Kaname server.';
+  }
+
+  @override
+  String get unlinkLocalDone =>
+      'This computer has already deleted its permission.';
+
+  @override
   String get esiRosterTitle => 'Linked characters';
 
   @override

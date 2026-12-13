@@ -31,6 +31,7 @@ import '../support/in_process_pod.dart';
 import '../support/observe_postgres_lock.dart';
 import '../support/observed_database_session.dart';
 import '../support/test_access.dart';
+import '../support/unlink_snapshot.dart';
 
 const _serverId = 'fake-server';
 const _serverSecret = 'fake-confidential-sentinel';
@@ -1343,6 +1344,20 @@ void main() {
     body: jsonEncode(arguments),
   );
 
+  Future<http.Response> unlinkRpc(String bearer, int character) async {
+    final keep = await pod.pod.withSession(
+      (s) => keepAccess(s, character),
+      enableLogging: false,
+    );
+    return accountRpc(bearer, 'unlinkCharacter', {
+      'characterId': '$character',
+      'revision': '${keep.revision}',
+      'assignmentGeneration': '${keep.generation}',
+      'phase': keep.phase,
+      'removePermissions': false,
+    });
+  }
+
   test(
     'signed-in browser proof adds an alt without a bearer or grant',
     () async {
@@ -1596,10 +1611,7 @@ void main() {
     expect((await post('viewer', {}, bearer: previous)).statusCode, 401);
     expect((await linkAlt(bearer, 411)).statusCode, 200);
     expect(await revisionOfAlt(), moved);
-    expect(
-      (await accountRpc(bearer, 'unlink', {'characterId': '411'})).statusCode,
-      200,
-    );
+    expect((await unlinkRpc(bearer, 411)).statusCode, 200);
     final detached = await revisionOfAlt();
     expect(detached, greaterThan(moved));
     expect((await linkAlt(bearer, 411)).statusCode, 200);
@@ -1642,7 +1654,7 @@ void main() {
       ),
       enableLogging: false,
     );
-    await accountRpc(bearer, 'unlink', {'characterId': '411'});
+    await unlinkRpc(bearer, 411);
     expect(await revisionOfAlt(), 9223372036854775807);
     expect((await post('viewer', {}, bearer: alt)).statusCode, 200);
   });
@@ -1754,7 +1766,7 @@ void main() {
     final alt = await signIn();
     final oldAlt = alt['session'] as String;
     expect(alt['memberId'], main['memberId']);
-    final response = await accountRpc(bearer, 'unlink', {'characterId': '411'});
+    final response = await unlinkRpc(bearer, 411);
     expect(
       (jsonDecode(response.body) as Map<String, Object?>)['status'],
       'unlinked',
@@ -1796,7 +1808,7 @@ void main() {
       final main = await signIn();
       expect((await linkAlt(main['session'] as String, 411)).statusCode, 200);
       final key = (await signIn())['session'] as String;
-      final response = await accountRpc(key, 'unlink', {'characterId': '411'});
+      final response = await unlinkRpc(key, 411);
       expect(
         (jsonDecode(response.body) as Map<String, Object?>)['status'],
         'selfUnlinked',
@@ -1832,7 +1844,7 @@ void main() {
 
   test('unlink refuses the main without changing membership', () async {
     final key = (await signIn())['session'] as String;
-    final reply = await accountRpc(key, 'unlink', {'characterId': '410'});
+    final reply = await unlinkRpc(key, 410);
     expect(
       (jsonDecode(reply.body) as Map<String, Object?>)['status'],
       'mainRequired',
@@ -2049,10 +2061,7 @@ void main() {
     }, enableLogging: false);
     final before = await state();
     expect(before, hasLength(3));
-    expect(
-      (await accountRpc(bearer, 'unlink', {'characterId': '411'})).statusCode,
-      200,
-    );
+    expect((await unlinkRpc(bearer, 411)).statusCode, 200);
     expect(await state(), before);
     expect((await post('skills', {}, bearer: alt)).statusCode, 401);
   });
@@ -2063,12 +2072,7 @@ void main() {
     final founded = <int>[];
     for (var alt = 411; alt <= 415; alt++) {
       expect((await linkAlt(bearer, alt)).statusCode, 200);
-      expect(
-        (await accountRpc(bearer, 'unlink', {
-          'characterId': '$alt',
-        })).statusCode,
-        200,
-      );
+      expect((await unlinkRpc(bearer, alt)).statusCode, 200);
       founded.add(int.parse((await signIn())['memberId'] as String));
     }
     final rows = await pod.pod.withSession(
@@ -2109,10 +2113,7 @@ void main() {
     final main = await signIn();
     final key = main['session'] as String;
     expect((await linkAlt(key, 411)).statusCode, 200);
-    expect(
-      (await accountRpc(key, 'unlink', {'characterId': '411'})).statusCode,
-      200,
-    );
+    expect((await unlinkRpc(key, 411)).statusCode, 200);
     final detached = await signIn();
     expect((await linkAlt(key, 411)).statusCode, 200);
     final result = await pod.pod.withSession(
@@ -2137,7 +2138,7 @@ void main() {
       final main = await signIn();
       final source = main['session'] as String;
       expect((await linkAlt(source, 411)).statusCode, 200);
-      final unlink = await accountRpc(source, 'unlink', {'characterId': '411'});
+      final unlink = await unlinkRpc(source, 411);
       expect(jsonDecode(unlink.body), containsPair('status', 'unlinked'));
       final detached = await signIn();
 
@@ -2288,7 +2289,7 @@ void main() {
       final main = await signIn();
       final bearer = main['session'] as String;
       expect((await linkAlt(bearer, 411)).statusCode, 200);
-      final unlink = await accountRpc(bearer, 'unlink', {'characterId': '411'});
+      final unlink = await unlinkRpc(bearer, 411);
       expect(jsonDecode(unlink.body), containsPair('status', 'unlinked'));
 
       Future<List<Object?>> persisted() => pod.pod.withSession((s) async {
@@ -2347,7 +2348,7 @@ void main() {
       waiting.complete();
       await revoked.future;
     };
-    final pending = accountRpc(acting, 'unlink', {'characterId': '411'});
+    final pending = unlinkRpc(acting, 411);
     try {
       await Future.any([
         waiting.future,
@@ -2382,11 +2383,16 @@ void main() {
           await settle.future;
         },
       );
-      return accounts.unlink(s, (
-        account: viewer.accountId,
-        session: viewer.sessionId,
-        character: viewer.identity.characterId,
-      ), 411);
+      return accounts.unlink(
+        s,
+        (
+          account: viewer.accountId,
+          session: viewer.sessionId,
+          character: viewer.identity.characterId,
+        ),
+        411,
+        await keepAccess(s, 411),
+      );
     }, enableLogging: false);
     late final Future<http.Response> revocation;
     var replied = false;
@@ -2500,7 +2506,7 @@ void main() {
       expect(await ownCharacters(bearer), ['410']);
       await history(main['memberId'] as String, 411);
       expect(await ownCharacters(bearer), unorderedEquals(['410', '411']));
-      final reply = await accountRpc(bearer, 'unlink', {'characterId': '411'});
+      final reply = await unlinkRpc(bearer, 411);
       expect(
         (jsonDecode(reply.body) as Map<String, Object?>)['status'],
         'unlinked',
@@ -2519,7 +2525,7 @@ void main() {
       persistReceipts = true;
       await authorize(bearer);
       expect((await linkAlt(bearer, 411)).statusCode, 200);
-      await accountRpc(bearer, 'unlink', {'characterId': '411'});
+      await unlinkRpc(bearer, 411);
       final wire = Completer<void>();
       final settle = Completer<void>();
       beforeSkillsWire = () async {
@@ -2611,7 +2617,7 @@ void main() {
           entered.future,
           pending.then((_) => fail('wire skipped')),
         ]);
-        final unlink = await accountRpc(main, 'unlink', {'characterId': '410'});
+        final unlink = await unlinkRpc(main, 410);
         expect(
           (jsonDecode(unlink.body) as Map<String, Object?>)['status'],
           'unlinked',
@@ -2648,7 +2654,7 @@ void main() {
           entered.future,
           pending.then((_) => fail('refresh skipped')),
         ]);
-        final unlink = await accountRpc(main, 'unlink', {'characterId': '410'});
+        final unlink = await unlinkRpc(main, 410);
         expect(
           (jsonDecode(unlink.body) as Map<String, Object?>)['status'],
           'unlinked',
@@ -4688,11 +4694,16 @@ void main() {
             clock = first.add(const Duration(days: 30));
           },
         );
-        return mutations.unlink(s, (
-          account: viewer.accountId,
-          session: viewer.sessionId,
-          character: 410,
-        ), 411);
+        return mutations.unlink(
+          s,
+          (
+            account: viewer.accountId,
+            session: viewer.sessionId,
+            character: 410,
+          ),
+          411,
+          await keepAccess(s, 411),
+        );
       }, enableLogging: false);
       expect(result, MemberAccountStatus.denied);
       expect(await sessionExists(acting), isFalse);

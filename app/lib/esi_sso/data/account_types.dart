@@ -359,6 +359,16 @@ abstract interface class CharacterDesktop implements DesktopAccount {
     LocalReading expected,
   );
 
+  /// Rechecks the original journal and excludes local changes until [send]
+  /// settles. If [erase] is set, the credential must be gone before [send].
+  Future<bool> withUnlink(
+    String origin,
+    String character,
+    LocalReading expected, {
+    required bool erase,
+    required Future<void> Function() send,
+  });
+
   /// Reads only this character's current local authorization.
   Future<SkillsRead> localSkills(String origin, String character);
 }

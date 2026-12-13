@@ -310,10 +310,23 @@ with no signing identity.
 
 In connected ESI Settings, sign in and choose **Link character**. Complete
 CCP sign-in with the alt and finish the link in Kaname. You can select a
-different main or unlink any non-main. Unlink ends that character's Kaname
-sessions but leaves its ESI grants, opt-ins and holder assignment in place.
-Switching the main does not grant another character's ESI scopes or
-administrator access. The server checks the character that signed in.
+different main or unlink any other character. Switching main does not grant
+administrator access. Unlink signs out every session that used the removed
+character. The confirmation starts with **Also remove its EVE permissions**
+selected when Kaname can remove them. Clear it to leave server access with
+the character. The next account that links the character can manage it.
+
+Only the computer that controls reading can erase its local permission.
+It does so before sending the unlink. If the server refuses, that local
+permission stays deleted. Unlink never gives control back to the server.
+Give reading back first if you need to change computers. An unfinished move
+can leave a permission on the server or the computer. Settle the move before
+unlinking if you want to check or remove that permission.
+
+Update the app before using Unlink on an upgraded server. The server rejects
+the old request without removing the character. An old app may sign you out
+because it cannot confirm the result. A new app on an older server explains
+that removal keeps all permissions and asks you to confirm that separately.
 
 When a verified CCP proof shows a different owner, Kaname ends that
 character's old sessions and removes its server ESI grant and opt-ins. The

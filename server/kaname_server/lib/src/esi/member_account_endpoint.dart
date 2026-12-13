@@ -20,17 +20,41 @@ final class MemberAccountEndpoint extends Endpoint {
 
   /// Changes the main without changing either session or authority.
   Future<MemberAccountMutation> makeMain(Session session, String characterId) =>
-      _change(session, characterId, detach: false);
+      _change(session, characterId, null);
 
-  /// Revokes the detached character's sessions; leaves its ESI grant alone.
-  Future<MemberAccountMutation> unlink(Session session, String characterId) =>
-      _change(session, characterId, detach: true);
+  /// Detaches only the membership and assignment the pilot confirmed. All
+  /// fields are required so an old app cannot silently choose to keep access.
+  Future<MemberAccountMutation> unlinkCharacter(
+    Session session,
+    String characterId,
+    String revision,
+    String assignmentGeneration,
+    String phase,
+    bool removePermissions,
+  ) async {
+    final version = revision == '0' ? 0 : memberWireId(revision);
+    final generation = assignmentGeneration == '0'
+        ? 0
+        : memberWireId(assignmentGeneration);
+    if (version == null ||
+        generation == null ||
+        phase.length > 20 ||
+        (generation == 0) != (phase == 'unassigned')) {
+      return MemberAccountMutation(status: MemberAccountStatus.refused);
+    }
+    return _change(session, characterId, (
+      revision: version,
+      generation: generation,
+      phase: phase,
+      remove: removePermissions,
+    ));
+  }
 
   Future<MemberAccountMutation> _change(
     Session session,
-    String characterId, {
-    required bool detach,
-  }) async {
+    String characterId,
+    UnlinkChoice? choice,
+  ) async {
     final auth = session.authenticated;
     final sessions = SsoSessions.forPod(session.serverpod);
     final account = auth == null ? null : memberWireId(auth.userIdentifier);
@@ -53,8 +77,8 @@ final class MemberAccountEndpoint extends Endpoint {
         character: viewer.identity.characterId,
       );
       final accounts = MemberAccounts(sessions, _callLog);
-      final result = detach
-          ? await accounts.unlink(session, actor, character)
+      final result = choice != null
+          ? await accounts.unlink(session, actor, character, choice)
           : await accounts.makeMain(session, actor, character);
       return MemberAccountMutation(status: result);
     } on Exception {

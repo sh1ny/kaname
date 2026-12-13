@@ -1204,6 +1204,45 @@ END
         expect(device.account.configure('other'), AccountNotice.none);
       },
     );
+    test(
+      'a local unlink keeps proof and excludes new grants through dispatch',
+      () async {
+        await fresh();
+        final snapshot = await local();
+        final row = device.store.character(456)!;
+        expect(
+          await device.account.withUnlink(
+            remote.origin,
+            '456',
+            snapshot,
+            erase: true,
+            send: () async {
+              expect((await local()).phase, LocalPhase.reserved);
+              expect((await grant()).notice, AccountNotice.pending);
+              expect(
+                await device.account.returnTo(remote),
+                AccountNotice.pending,
+              );
+            },
+          ),
+          true,
+        );
+        final after = device.store.character(456)!;
+        expect(after.proofDigest, row.proofDigest);
+        expect(after.assignment, row.assignment);
+        expect(
+          await device.account.withUnlink(
+            remote.origin,
+            '456',
+            snapshot,
+            erase: true,
+            send: () async => fail('A stale confirmation was sent'),
+          ),
+          false,
+        );
+        expect((await grant()).notice, AccountNotice.none);
+      },
+    );
     test('Local removal', () async {
       await fresh();
       final before = await local();

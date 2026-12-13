@@ -188,13 +188,25 @@ class EndpointMemberAccount extends _isc.EndpointRef {
         {'characterId': characterId},
       );
 
-  /// Revokes the detached character's sessions; leaves its ESI grant alone.
-  _ida.Future<_i20i8hj3.MemberAccountMutation> unlink(String characterId) =>
-      caller.callServerEndpoint<_i20i8hj3.MemberAccountMutation>(
-        'memberAccount',
-        'unlink',
-        {'characterId': characterId},
-      );
+  /// Detaches only the membership and assignment the pilot confirmed. All
+  /// fields are required so an old app cannot silently choose to keep access.
+  _ida.Future<_i20i8hj3.MemberAccountMutation> unlinkCharacter(
+    String characterId,
+    String revision,
+    String assignmentGeneration,
+    String phase,
+    bool removePermissions,
+  ) => caller.callServerEndpoint<_i20i8hj3.MemberAccountMutation>(
+    'memberAccount',
+    'unlinkCharacter',
+    {
+      'characterId': characterId,
+      'revision': revision,
+      'assignmentGeneration': assignmentGeneration,
+      'phase': phase,
+      'removePermissions': removePermissions,
+    },
+  );
 }
 
 /// Bounded roster RPC. A separate endpoint lets HTTP ingress match both the

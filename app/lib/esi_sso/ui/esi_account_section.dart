@@ -17,6 +17,7 @@ import '../data/desktop_platform.dart';
 import '../logic/account.dart';
 import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
+import 'character_unlink_dialog.dart';
 import 'gate_page.dart';
 import 'member_roster_panel.dart';
 import 'sign_in_keys.dart';
@@ -231,6 +232,8 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
             ),
           ),
         ],
+        if (state case AccountIdle(unconfirmedRemoval: final effect?))
+          UnconfirmedRemoval(effect),
         if (connected != null) MemberRosterPanel(canEdit: idle),
         if (action case AccountWorking(:final native)) ...[
           const LinearProgressIndicator(),

@@ -1621,6 +1621,240 @@ abstract class AppLocalizations {
   /// **'{count} skills, {totalSp} skill points'**
   String esiSkillsResult(int count, int totalSp);
 
+  /// No description provided for @unlinkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name} from your account?'**
+  String unlinkTitle(String name);
+
+  /// No description provided for @unlinkChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking its EVE permissions…'**
+  String get unlinkChecking;
+
+  /// No description provided for @unlinkCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t check {name}\'s EVE permissions. Nothing changed.'**
+  String unlinkCheckFailed(String name);
+
+  /// No description provided for @unlinkClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get unlinkClose;
+
+  /// No description provided for @unlinkSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices signed in as {name} are signed out.'**
+  String unlinkSignOut(String name);
+
+  /// No description provided for @unlinkOtherSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Other devices signed in as {name} are signed out too.'**
+  String unlinkOtherSignOut(String name);
+
+  /// No description provided for @unlinkNew.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can no longer sign in to this account. Signing in as {name} starts a new one.'**
+  String unlinkNew(String name);
+
+  /// No description provided for @unlinkChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Also remove its EVE permissions'**
+  String get unlinkChoice;
+
+  /// No description provided for @unlinkDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills. Your Kaname server deletes its saved permission. Reading {name} again needs a new approval on EVE Online.'**
+  String unlinkDelete(String name);
+
+  /// No description provided for @unlinkKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills stays saved on your Kaname server. Nobody on this account can use or remove it. An account that {name} joins later can.'**
+  String unlinkKeep(String name);
+
+  /// No description provided for @unlinkKeepHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills stays saved on this computer. It may go on reading {name}.'**
+  String unlinkKeepHere(String name);
+
+  /// No description provided for @unlinkConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills. Your Kaname server deletes the saved permission. It has no current EVE Online approval for reading.'**
+  String get unlinkConsent;
+
+  /// No description provided for @unlinkBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is blocked on this Kaname server. You can remove it, but while it is blocked it can\'t sign in to Kaname or be added to an account again.'**
+  String unlinkBlocked(String name);
+
+  /// No description provided for @unlinkBlockedDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills. Your Kaname server deletes its saved permission.'**
+  String get unlinkBlockedDelete;
+
+  /// No description provided for @unlinkHere.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer stays in control of reading {name}. To give the reading back, cancel and do that first.'**
+  String unlinkHere(String name);
+
+  /// No description provided for @unlinkHereDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills. This computer deletes its saved permission and stops reading {name}.'**
+  String unlinkHereDelete(String name);
+
+  /// No description provided for @unlinkRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Another computer controls reading of {name}. It keeps any permission saved there and may go on reading. Kaname can\'t delete that from here.'**
+  String unlinkRemote(String name);
+
+  /// No description provided for @unlinkRemoteHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'To delete it, cancel and remove Skills in the Kaname app on that computer first. If you no longer have that computer, this can\'t be changed yet.'**
+  String get unlinkRemoteHelp;
+
+  /// No description provided for @unlinkParking.
+  ///
+  /// In en, this message translates to:
+  /// **'A move of {name} to another computer isn\'t finished. Removing it from your account doesn\'t cancel the move.'**
+  String unlinkParking(String name);
+
+  /// No description provided for @unlinkParkingDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills. This deletes only the access saved on your Kaname server.'**
+  String get unlinkParkingDelete;
+
+  /// No description provided for @unlinkTaking.
+  ///
+  /// In en, this message translates to:
+  /// **'The move to this computer isn\'t confirmed. A permission may stay saved on your Kaname server. Nobody on this account could use or remove it.'**
+  String get unlinkTaking;
+
+  /// No description provided for @unlinkStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Giving the reading back isn\'t confirmed. This computer has stopped reading {name}. A permission may stay saved on your Kaname server. Nobody on this account could use or remove it.'**
+  String unlinkStopped(String name);
+
+  /// No description provided for @unlinkStopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm that this computer stopped reading {name}. A permission may stay saved on this computer, and it may go on reading.'**
+  String unlinkStopping(String name);
+
+  /// No description provided for @unlinkSettle.
+  ///
+  /// In en, this message translates to:
+  /// **'To settle the move first, cancel and press Try again in the character\'s details. You can\'t do that once {name} is removed.'**
+  String unlinkSettle(String name);
+
+  /// No description provided for @unlinkOld.
+  ///
+  /// In en, this message translates to:
+  /// **'This Kaname server can\'t remove EVE permissions here yet. It keeps any that {name} has.'**
+  String unlinkOld(String name);
+
+  /// No description provided for @unlinkSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'You are signed in as {name}. Removing it signs you out here. Sign in again as {main} or another character on the account.'**
+  String unlinkSelf(String name, String main);
+
+  /// No description provided for @unlinkSelfAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove and sign out'**
+  String get unlinkSelfAction;
+
+  /// No description provided for @unlinkAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String unlinkAction(String name);
+
+  /// No description provided for @unlinkBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing…'**
+  String get unlinkBusy;
+
+  /// No description provided for @unlinkAnnounce.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing {name}'**
+  String unlinkAnnounce(String name);
+
+  /// No description provided for @unlinkDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} removed from your account.'**
+  String unlinkDone(String name);
+
+  /// No description provided for @unlinkDoneWithAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} removed from your account. Its EVE permissions were removed too.'**
+  String unlinkDoneWithAccess(String name);
+
+  /// No description provided for @unlinkFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t remove {name}. Nothing changed.'**
+  String unlinkFailed(String name);
+
+  /// No description provided for @unlinkStopFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm that this computer deleted its permission. This app didn\'t send the removal. Try again, or clear the choice to send it anyway.'**
+  String get unlinkStopFailed;
+
+  /// No description provided for @unlinkPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t remove {name} from your account. This computer has already deleted its permission.'**
+  String unlinkPartial(String name);
+
+  /// No description provided for @unlinkLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm that {name} was removed. Sign in again to see your account as it is now.'**
+  String unlinkLost(String name);
+
+  /// No description provided for @unlinkConditional.
+  ///
+  /// In en, this message translates to:
+  /// **'If this request went through, it removed {name} from your account.'**
+  String unlinkConditional(String name);
+
+  /// No description provided for @unlinkConditionalServer.
+  ///
+  /// In en, this message translates to:
+  /// **'If this request went through, it removed {name} from your account and deleted its EVE permissions from your Kaname server.'**
+  String unlinkConditionalServer(String name);
+
+  /// No description provided for @unlinkLocalDone.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer has already deleted its permission.'**
+  String get unlinkLocalDone;
+
   /// No description provided for @esiRosterTitle.
   ///
   /// In en, this message translates to:

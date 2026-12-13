@@ -26,6 +26,23 @@ void main() {
       }
     },
   );
+  test('The pilot confirms removal on a server that predates permission choices: only its exact response qualifies', () async {
+    for (final (status, body) in [
+      (404, '{}'),
+      (404, '<html>not found</html>'),
+      (503, '{"status":"signInFailed"}'),
+      (404, '{"status":"unavailable"}'),
+      (404, '{"status":"signInFailed","redirect":true}'),
+    ]) {
+      final session = await characterLogin(
+        (_) async => http.Response(body, status),
+      );
+      expect(
+        (await session.details('456')).failure,
+        isNot(AccessResult.unsupported),
+      );
+    }
+  });
   test('An older server understands only signer operations', () async {
     final requests = <String>[];
     final session = await characterLogin((request) async {

@@ -493,7 +493,7 @@ void main() {
         expect(find.text(_recover), findsNothing);
         expect(find.text('Sign in to server'), findsNothing);
         expect(
-          find.text('Kaname did not change the linked characters.'),
+          find.text("Kaname couldn't remove Another Alt. Nothing changed."),
           findsOneWidget,
         );
         expect(server.revocations, isEmpty);
@@ -963,6 +963,19 @@ Future<void> _tap(
   expect(finder, findsOneWidget);
   await tester.ensureVisible(finder);
   await tester.tap(finder);
+  if (label == _unlink) {
+    // The old call-history page may still be loading behind the confirmation.
+    // Finish this route's transition without waiting for that page.
+    await tester.pump();
+    final dialog = ModalRoute.of(tester.element(find.byType(AlertDialog)))!;
+    await tester.pump(dialog.transitionDuration);
+    final remove = find.widgetWithText(FilledButton, 'Remove Another Alt');
+    final action = remove.evaluate().isNotEmpty
+        ? remove
+        : find.widgetWithText(FilledButton, 'Remove and sign out');
+    await tester.ensureVisible(action);
+    await tester.tap(action);
+  }
   if (settle) {
     await tester.pumpAndSettle();
   } else {
@@ -1104,7 +1117,24 @@ final class _Server {
             (removed ? afterUnlink : firstPage) ??
             _page(removed: removed, self: self);
         return _json(page.toJson());
-      case ['api', 'memberAccount', 'unlink']:
+      case ['auth', 'esi', 'character-access']:
+        final id =
+            (jsonDecode(request.body) as Map<String, Object?>)['characterId'];
+        return _json({
+          'characterId': id,
+          'characterName': self ? 'Alt Pilot' : 'Another Alt',
+          'blocked': false,
+          'phase': 'unassigned',
+          'generation': '0',
+          'revision': '0',
+          'permission': 'none',
+          'policy': 'optional',
+          'canAllow': true,
+          'canMove': false,
+          'canRead': false,
+          'canRemove': false,
+        });
+      case ['api', 'memberAccount', 'unlinkCharacter']:
         final args = jsonDecode(request.body) as Map<String, Object?>;
         expect(args['characterId'], unlinkCharacter ?? (self ? '411' : '412'));
         unlinkCalls++;

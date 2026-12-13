@@ -18,6 +18,7 @@ import 'package:test/test.dart';
 
 import '../support/observed_database_session.dart';
 import '../support/scratch_database.dart';
+import '../support/unlink_snapshot.dart';
 
 const _rules = 'KANAME_MEMBER_STATE_RULES';
 const _tree = 'KANAME_ORG_TREE';
@@ -560,7 +561,7 @@ final class _Install {
     (s) async => MemberAccounts(
       sessions,
       EsiCallLogStore(),
-    ).unlink(s, await _actor(s, pilot), id),
+    ).unlink(s, await _actor(s, pilot), id, await keepAccess(s, id)),
   );
 
   Future<void> block(int id, bool blocked) => db((s) async {

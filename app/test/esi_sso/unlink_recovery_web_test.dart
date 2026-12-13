@@ -13,7 +13,7 @@ import 'support/web_session_support.dart';
 final _a = refOf('a');
 final _b = refOf('b');
 const _roster = '/api/memberRoster/page';
-const _unlink = '/api/memberAccount/unlink';
+const _unlink = '/api/memberAccount/unlinkCharacter';
 const _end = '/auth/esi/session/end';
 const _character = '2112000002';
 
@@ -45,11 +45,13 @@ final class _Scene {
       throw http.ClientException('lost reply');
     };
     await scene.tab.notifier.checkViewer();
+    scene.review = await removalReview(server, scene.tab.notifier, _character);
     return scene;
   }
 
   final FakeBrowserServer server;
   WebTab tab;
+  late final UnlinkReview review;
 
   /// The session each roster read named.
   final rosterReads = <String?>[];
@@ -71,7 +73,7 @@ final class _Scene {
     await settle();
     rosterReads.clear();
     server.endAnswers.insert(0, EndAnswer.retry);
-    await tab.notifier.unlink(_character);
+    await tab.notifier.unlink(review, removePermissions: true);
     await settle();
     expect(tab.account, isA<AccountUnlinkRecovery>());
     expect(server.ended, [_a]);
@@ -79,7 +81,7 @@ final class _Scene {
 }
 
 void main() {
-  test('another tab replaces the cookie during web recovery', () async {
+  test('A lost unlink response: another tab replaces the cookie during web recovery', () async {
     final scene = await _Scene.open();
     await scene.unlinkAmbiguously();
     scene.server.signIn(_b, name: 'Other Pilot', memberId: '77');
@@ -91,6 +93,7 @@ void main() {
     await scene.tab.notifier.recoverUnlink();
     await settle();
 
+    expect((scene.tab.account as AccountIdle).unconfirmedRemoval, isNull);
     // Only the old session ended; the new session and its cookie stay.
     expect(scene.server.ended, [_a, _a]);
     expect(scene.server.live.keys, [_b]);
@@ -159,7 +162,10 @@ void main() {
     scene.server.routes[_unlink] = (_) => json(
       MemberAccountMutation(status: MemberAccountStatus.selfUnlinked).toJson(),
     );
-    await scene.tab.notifier.unlink('2112000001');
+    await scene.tab.notifier.unlink(
+      await removalReview(scene.server, scene.tab.notifier, '2112000001'),
+      removePermissions: true,
+    );
     expect(scene.tab.session, isNull);
     final idle = scene.tab.account as AccountIdle;
     expect(idle.notice, AccountNotice.signedOut);
@@ -181,6 +187,7 @@ void main() {
     );
     expect(scene.rosterReads, isEmpty);
 
+    expect((scene.tab.account as AccountIdle).unconfirmedRemoval?.server, true);
     // A new sign-in is what brings the roster back.
     scene.server.signIn(refOf('c'), name: 'New Pilot', memberId: '88');
     await scene.tab.notifier.checkViewer();
@@ -196,7 +203,10 @@ void main() {
     scene.watchRoster();
     await settle();
     scene.rosterReads.clear();
-    final unlink = scene.tab.notifier.unlink(_character);
+    final unlink = scene.tab.notifier.unlink(
+      scene.review,
+      removePermissions: true,
+    );
     await settle();
     // The marker was written before the unlink went out.
     expect(scene.markerWhenSent, [_a]);
@@ -228,7 +238,10 @@ void main() {
     await settle();
     scene.rosterReads.clear();
     final shown = scene.tab.session!;
-    final unlink = scene.tab.notifier.unlink(_character);
+    final unlink = scene.tab.notifier.unlink(
+      scene.review,
+      removePermissions: true,
+    );
     await settle();
     expect(scene.tab.account, isA<AccountWorking>());
 
@@ -264,7 +277,10 @@ void main() {
     final viewerHeld = scene.server.holdViewer = Completer<void>();
     final reload = scene.tab.notifier.reloadViewer();
     await settle();
-    final unlink = scene.tab.notifier.unlink(_character);
+    final unlink = scene.tab.notifier.unlink(
+      scene.review,
+      removePermissions: true,
+    );
     await settle();
     expect(scene.tab.account, isA<AccountWorking>());
 
@@ -312,7 +328,7 @@ void main() {
     await settle();
 
     // No button, focus, online event or reload follows the lost reply.
-    await scene.tab.notifier.unlink(_character);
+    await scene.tab.notifier.unlink(scene.review, removePermissions: true);
     await settle();
 
     expect(scene.server.ended, [_a]);
@@ -327,7 +343,7 @@ void main() {
     scene.watchRoster();
     await settle();
 
-    await scene.tab.notifier.unlink(_character);
+    await scene.tab.notifier.unlink(scene.review, removePermissions: true);
     await settle();
 
     expect(scene.server.ended, [_a]);
@@ -419,7 +435,7 @@ void main() {
       final scene = await _Scene.open();
       scene.tab.platform.markers.failWrites = true;
 
-      await scene.tab.notifier.unlink(_character);
+      await scene.tab.notifier.unlink(scene.review, removePermissions: true);
       await settle();
 
       expect(scene.server.to(_unlink), isEmpty);
@@ -442,7 +458,7 @@ void main() {
         MemberAccountMutation(status: MemberAccountStatus.unlinked).toJson(),
       );
 
-      await scene.tab.notifier.unlink(_character);
+      await scene.tab.notifier.unlink(scene.review, removePermissions: true);
       await settle();
 
       expect(scene.tab.platform.markers.value, isNull);

@@ -333,7 +333,8 @@ final class ConnectedSession implements HolderRemote {
   static AccessResult _failure(_Reply reply) =>
       switch ((reply.code, reply.body)) {
         (401 || 409, _) => AccessResult.signedOut,
-        (404, _) => AccessResult.unsupported,
+        (404, {'status': 'signInFailed'} && Map(length: 1)) =>
+          AccessResult.unsupported,
         (403, {'status': 'staleTarget'}) => AccessResult.stale,
         (403, _) => AccessResult.denied,
         (429, _) => AccessResult.busy,

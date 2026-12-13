@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../logic/account.dart';
 import '../logic/member_roster.dart';
+import 'character_unlink_dialog.dart';
 
 /// Roster controls for the connected ESI Settings section.
 final class MemberRosterPanel extends ConsumerWidget {
@@ -34,14 +35,33 @@ final class MemberRosterPanel extends ConsumerWidget {
     final loading = state is MemberRosterLoading;
     final roster = ref.read(memberRosterProvider.notifier);
     final member = ref.read(accountProvider.notifier);
+    final effect = ref.watch(
+      accountProvider.select(
+        (state) => state is AccountIdle ? state.removed : null,
+      ),
+    );
     return Column(
       spacing: EmberSpace.sm,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
           header: true,
-          child: Text(l10n.esiRosterTitle, style: EmberType.uiHeading),
+          child: Focus(
+            key: ValueKey(effect),
+            skipTraversal: true,
+            autofocus: effect != null,
+            child: Text(l10n.esiRosterTitle, style: EmberType.uiHeading),
+          ),
         ),
+        if (effect != null)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              effect.local || effect.server
+                  ? l10n.unlinkDoneWithAccess(effect.name)
+                  : l10n.unlinkDone(effect.name),
+            ),
+          ),
         if (accountState != null)
           Text(
             l10n.esiRosterAccountState(switch (accountState) {
@@ -83,8 +103,13 @@ final class MemberRosterPanel extends ConsumerWidget {
               onMain: canEdit && !character.blocked
                   ? () => member.makeMain(character.characterId)
                   : null,
-              onUnlink: canEdit
-                  ? () => member.unlink(character.characterId)
+              onUnlink: canEdit && page.main != null && page.signing != null
+                  ? () => confirmUnlink(
+                      context,
+                      character,
+                      main: page.main!,
+                      self: character.characterId == page.signing!.characterId,
+                    )
                   : null,
             ),
         Wrap(

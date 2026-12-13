@@ -19,6 +19,7 @@ import '../support/in_process_pod.dart';
 import '../support/observe_postgres_lock.dart';
 import '../support/observed_database_session.dart';
 import '../support/test_access.dart';
+import '../support/unlink_snapshot.dart';
 
 const _origin = 'https://kaname.test';
 const _cookieName = '__Host-kaname-session';
@@ -322,8 +323,10 @@ void main() {
       expect(decode(reply), {'status': 'ended'});
       expect(reply.headers['set-cookie'], isNull);
       final arriving = await pod.pod.withSession(
-        (s) async =>
-            MemberAccounts(sessions, EsiCallLogStore()).unlink(s, actor, 411),
+        (s) async => MemberAccounts(
+          sessions,
+          EsiCallLogStore(),
+        ).unlink(s, actor, 411, await keepAccess(s, 411)),
         enableLogging: false,
       );
       expect(arriving, MemberAccountStatus.denied);
@@ -467,7 +470,7 @@ void main() {
     heldUnlink() {
       final locked = Completer<int>();
       final settle = Completer<void>();
-      final result = pod.pod.withSession((s) {
+      final result = pod.pod.withSession((s) async {
         final accounts = MemberAccounts(
           sessions,
           EsiCallLogStore(),
@@ -480,7 +483,7 @@ void main() {
             await settle.future;
           },
         );
-        return accounts.unlink(s, actor, 411);
+        return accounts.unlink(s, actor, 411, await keepAccess(s, 411));
       }, enableLogging: false);
       return (
         holder: locked.future,
@@ -544,10 +547,11 @@ void main() {
           pending.then((_) => fail('The end never reached its commit.')),
         ]);
         unlink = pod.pod.withSession(
-          (s) => MemberAccounts(sessions, EsiCallLogStore()).unlink(
+          (s) async => MemberAccounts(sessions, EsiCallLogStore()).unlink(
             ObservedDatabaseSession(s, unboundedFirstLock: true),
             actor,
             411,
+            await keepAccess(s, 411),
           ),
           enableLogging: false,
         );

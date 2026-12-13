@@ -343,12 +343,12 @@ void main() {
   }
   testWidgets('Controls during unlink recovery', (t) async {
     final reply = Completer<http.Response>();
-    server.routes['/api/memberAccount/unlink'] = (_) => reply.future;
+    server.routes['/api/memberAccount/unlinkCharacter'] = (_) => reply.future;
     server.endAnswers.add(EndAnswer.retry);
     final app = await rig.pump(t);
-    final unlink = app.container
-        .read(accountProvider.notifier)
-        .unlink('2112000002');
+    final account = app.container.read(accountProvider.notifier);
+    final review = await removalReview(server, account, '2112000002');
+    final unlink = account.unlink(review, removePermissions: true);
     await t.pump();
     expect(app.container.read(accountProvider), isA<AccountWorking>());
     expect(find.text(_title), findsNothing);

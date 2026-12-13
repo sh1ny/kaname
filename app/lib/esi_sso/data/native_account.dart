@@ -404,6 +404,29 @@ final class NativeAccount implements CharacterDesktop {
   }
 
   Future<AccountNotice>? _stopping;
+  bool _unlinking = false;
+
+  @override
+  Future<bool> withUnlink(
+    String origin,
+    String character,
+    LocalReading expected, {
+    required bool erase,
+    required Future<void> Function() send,
+  }) => _one(false, () async {
+    _unlinking = true;
+    try {
+      if (await localReading(origin, character) != expected) return false;
+      if (erase &&
+          await _retire(origin, character, expected) != AccountNotice.none) {
+        return false;
+      }
+      await send();
+      return true;
+    } finally {
+      _unlinking = false;
+    }
+  });
 
   @override
   Future<AccountNotice> removeLocal(
@@ -411,7 +434,7 @@ final class NativeAccount implements CharacterDesktop {
     String character,
     LocalReading expected,
   ) async {
-    if (_closing || _stopping != null) return AccountNotice.busy;
+    if (_closing || _stopping != null || _unlinking) return AccountNotice.busy;
     final stopping = _retire(origin, character, expected);
     _stopping = stopping;
     try {

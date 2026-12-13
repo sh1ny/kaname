@@ -14,6 +14,7 @@ import 'package:test/test.dart';
 import '../support/cookie_session_pod.dart';
 import '../support/observe_postgres_lock.dart';
 import '../support/observed_database_session.dart';
+import '../support/unlink_snapshot.dart';
 
 typedef _Json = Map<String, Object?>;
 
@@ -632,11 +633,16 @@ void main() {
           await MemberAccounts(
             pod.sessions,
             EsiCallLogStore(now: () => pod.now),
-          ).unlink(s, (
-            account: actor.accountId,
-            session: viewer.sessionId,
-            character: actor.character,
-          ), 411);
+          ).unlink(
+            s,
+            (
+              account: actor.accountId,
+              session: viewer.sessionId,
+              character: actor.character,
+            ),
+            411,
+            await keepAccess(s, 411),
+          );
       expect(status, MemberAccountStatus.unlinked);
     });
     final next = await pod.signIn(410);

@@ -16,6 +16,7 @@ import '../logic/account.dart';
 import '../logic/session_gate.dart';
 import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
+import 'character_unlink_dialog.dart';
 import 'sign_in_keys.dart';
 
 /// The widest the gate's column grows, in logical pixels.
@@ -476,6 +477,8 @@ class _SignInPageState extends ConsumerState<SignInPage> {
       key: SignInKeys.page,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (account case AccountIdle(unconfirmedRemoval: final effect?))
+          UnconfirmedRemoval(effect),
         if (ended) ...[
           Focus(
             autofocus: true,

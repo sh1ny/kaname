@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 import 'package:kaname_client/kaname_client.dart';
 
+import 'character_access.dart';
 import 'credential_client.dart';
 import 'session_credential.dart';
 
@@ -84,19 +85,44 @@ final class MemberAccountClient {
 
   /// Detaches a character. An outcome from a different mutation does not
   /// settle the unlink, even if the reply decodes.
-  Future<MemberAccountStatus> unlink(String character) async =>
-      switch (await _mutate(() => _client.memberAccount.unlink(character))) {
-        final MemberAccountStatus status &&
-            (MemberAccountStatus.unlinked ||
-                MemberAccountStatus.selfUnlinked ||
-                MemberAccountStatus.mainRequired ||
-                MemberAccountStatus.refused ||
-                MemberAccountStatus.denied) =>
-          status,
-        MemberAccountStatus.mainChanged ||
-        MemberAccountStatus.unavailable ||
-        null => MemberAccountStatus.unavailable,
-      };
+  Future<MemberAccountStatus> unlink(
+    String character, {
+    required CharacterInfo? checked,
+    required bool removePermissions,
+  }) async {
+    if (checked == null && removePermissions ||
+        checked != null && checked.pilot.characterId != character) {
+      return MemberAccountStatus.refused;
+    }
+    // Only the explicit keep-only confirmation on an older server has no
+    // snapshot. A failed new request is never retried on the old endpoint.
+    return switch (await _mutate(
+      () => checked == null
+          ? _client.callServerEndpoint<MemberAccountMutation>(
+              'memberAccount',
+              'unlink',
+              {'characterId': character},
+            )
+          : _client.memberAccount.unlinkCharacter(
+              character,
+              checked.revision,
+              checked.generation,
+              checked.phase.name,
+              removePermissions,
+            ),
+    )) {
+      final MemberAccountStatus status &&
+          (MemberAccountStatus.unlinked ||
+              MemberAccountStatus.selfUnlinked ||
+              MemberAccountStatus.mainRequired ||
+              MemberAccountStatus.refused ||
+              MemberAccountStatus.denied) =>
+        status,
+      MemberAccountStatus.mainChanged ||
+      MemberAccountStatus.unavailable ||
+      null => MemberAccountStatus.unavailable,
+    };
+  }
 
   Future<MemberAccountStatus?> _mutate(
     Future<MemberAccountMutation> Function() send,

@@ -202,6 +202,8 @@ final class CharacterFixture {
   Future<void> start({ScopePolicy? policy, bool admin = true}) async {
     late final SsoRoute route;
     pod = await InProcessPod.start(
+      authenticationHandler: (session, bearer) =>
+          sessions.authenticate(session, bearer),
       middleware: [
         (next) =>
             (request) => route.middleware(next)(request),
