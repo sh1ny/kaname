@@ -285,9 +285,18 @@ final class SsoSessions {
   }
 
   /// Captures account, signer and exclusion for an ESI dispatch in one read.
-  Future<SsoViewer?> viewerForDispatch(Session session, String bearer) {
+  Future<SsoViewer?> viewerForDispatch(
+    Session session,
+    String bearer,
+    Transaction tx,
+  ) {
     if (!_bearerShape.hasMatch(bearer)) return Future.value();
-    return _live(session, digest: ssoDigest(bearer), includeExclusion: true);
+    return _live(
+      session,
+      digest: ssoDigest(bearer),
+      includeExclusion: true,
+      transaction: tx,
+    );
   }
 
   /// Resolves the bearer for the viewer route without hiding lookup errors.

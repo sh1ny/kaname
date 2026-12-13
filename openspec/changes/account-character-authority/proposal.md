@@ -105,6 +105,8 @@ One sign-in lets you manage Skills access for each linked character in Settings.
 
 ### Changed
 
+- Read a linked character's skills without switching sign-ins. Call history shows the character whose permission you used.
+
 - Approve Skills as the selected character on EVE. If you choose a different character, retry the permission request without signing in to Kaname again.
 
 - Removing Skills access stops new server reads and clears the server's copy of the permission and consent. It does not revoke access at EVE or delete existing call history.

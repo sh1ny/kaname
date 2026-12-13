@@ -1,16 +1,124 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:kaname_esi/kaname_esi.dart';
 import 'package:kaname_esi_scheduler/kaname_esi_scheduler.dart';
+import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:kaname_server/src/esi/server_esi_vault.dart';
 import 'package:kaname_server/src/esi/sso_skills.dart';
 import 'package:test/test.dart';
 
+import '../support/character_fixture.dart';
 import '../support/in_process_pod.dart';
 
 void main() {
+  group('vault', _vault);
+  group('target', _target);
+}
+
+void _target() {
+  late CharacterFixture f;
+  setUp(() async {
+    f = CharacterFixture();
+    await f.start(policy: ScopePolicy.personalSkills);
+    await f.seed();
+  });
+
+  test("Read a linked alt's skills", () async {
+    final reply = await f.readSkills();
+    expect(jsonDecode(reply.body), {
+      'characterId': '410',
+      'skillCount': 0,
+      'totalSp': 1200,
+    });
+    expect(f.wires, [('/characters/410/skills', 'test-access-410')]);
+    expect(f.receipts.single.character, 410);
+    expect(f.receipts.single.member, f.account);
+    expect((await f.readSkills(id: 409)).statusCode, 403);
+    expect(f.wires, hasLength(1));
+  });
+
+  for (final change in [
+    'unlink',
+    'blocked',
+    'transfer',
+    'revision',
+    'revoke',
+    'grant',
+  ]) {
+    test('Authority changes before dispatch admission: $change', () async {
+      var calls = 0;
+      f.beforeSession = () async {
+        if (++calls != 2) return;
+        await f.sql(switch (change) {
+          'unlink' =>
+            'UPDATE esi_identity SET "accountId"=NULL WHERE "characterId"=410',
+          'blocked' =>
+            'UPDATE esi_identity SET blocked=TRUE WHERE "characterId"=410',
+          'transfer' => 'UPDATE esi_identity SET "accountId"=NULL,"ownershipGeneration"=1, "awaitingSignIn"=TRUE WHERE "characterId"=410',
+          'revision' => 'UPDATE esi_identity SET "authorityRevision"=1 WHERE "characterId"=410',
+          'revoke' => 'DELETE FROM esi_session',
+          _ => 'DELETE FROM esi_scope_opt_in',
+        });
+      };
+      final response = await f.readSkills();
+      expect(response.statusCode, change == 'revoke' ? 401 : 403);
+      if (change == 'revision') expect(response.body, contains('staleTarget'));
+      expect(f.wires, isEmpty);
+      expect(f.receipts, isEmpty);
+    });
+  }
+
+  test('Removal overtakes an admitted read', () async {
+    final admitted = Completer<void>();
+    final release = Completer<void>();
+    f.beforeWireReply = () async {
+      admitted.complete();
+      await release.future;
+    };
+    final read = f.readSkills();
+    try {
+      await Future.any([
+        admitted.future,
+        read.then((_) => fail('Did not reach EVE')),
+      ]);
+      expect((await f.readSkills(bearer: f.alt)).statusCode, 429);
+      expect((await f.remove()).statusCode, 200);
+      expect((await f.details())['permission'], 'none');
+    } finally {
+      release.complete();
+    }
+    expect((await read).statusCode, 200);
+    expect((await f.readSkills(revision: '1')).statusCode, 403);
+    expect(f.wires, hasLength(1));
+    expect(f.receipts.single.character, 410);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('sixteen Skills starts leave a removal slot', () async {
+    final started = Completer<void>();
+    final release = Completer<void>();
+    var calls = 0;
+    f.beforeSession = () async {
+      if (++calls == 16) started.complete();
+      if (calls <= 16) await release.future;
+    };
+    final reads = [for (var i = 0; i < 16; i++) f.readSkills(id: 410 + i)];
+    try {
+      await started.future;
+      expect((await f.readSkills()).statusCode, 429);
+      expect(calls, 16);
+      expect((await f.remove()).statusCode, 200);
+    } finally {
+      release.complete();
+      await Future.wait(reads);
+    }
+    expect(f.wires, isEmpty);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+}
+
+void _vault() {
   late InProcessPod pod;
   late EsiTokenVault vault;
   late _Wire wire;

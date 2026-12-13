@@ -325,14 +325,22 @@ final class SsoRoute {
         operation is LocalMismatch && !native) {
       return _failure(400);
     }
+
     final detail =
         operation is CharacterDetails ||
         operation is ApprovalMismatch ||
         operation is LocalMismatch;
-    if (_targetWork >= 16 || (detail && _detailReads >= 12)) {
+    final skills = operation is ReadSkills;
+    if (skills
+        ? _skillReads >= 16
+        : _targetWork >= 16 || (detail && _detailReads >= 12)) {
       return _failure(429);
     }
-    _targetWork++;
+    if (skills) {
+      _skillReads++;
+    } else {
+      _targetWork++;
+    }
     if (detail) _detailReads++;
     try {
       final key = SessionKey.of(bearer);
@@ -359,6 +367,7 @@ final class SsoRoute {
           operation.character,
           approved,
         ),
+        ReadSkills() => await _readSkills(request, selection: operation),
         CharacterDetails() || RemoveSkills() => await _withSession(
           (s) => _manageAccess(s, key, operation),
         ),
@@ -367,7 +376,11 @@ final class SsoRoute {
       return response;
     } finally {
       if (detail) _detailReads--;
-      _targetWork--;
+      if (skills) {
+        _skillReads--;
+      } else {
+        _targetWork--;
+      }
     }
   }
 
@@ -416,7 +429,10 @@ final class SsoRoute {
           if (target == null || target.awaitingSignIn) return _failure(403);
           final permission = await CharacterPermission.read(s, tx, target);
           switch (operation) {
-            case AllowSkills() || ApprovalMismatch() || LocalMismatch():
+            case ReadSkills() ||
+                AllowSkills() ||
+                ApprovalMismatch() ||
+                LocalMismatch():
               throw StateError('Not a permission detail or removal.');
             case CharacterDetails():
               budget.remaining();
@@ -1552,13 +1568,23 @@ final class SsoRoute {
     return _failure(400);
   }
 
-  Future<Response> _readSkills(Request request) async {
+  int _skillReads = 0;
+
+  Future<Response> _readSkills(Request request, {ReadSkills? selection}) async {
     final bearer = _credential(request);
     if (bearer == null) return _failure(401);
     final skills = _skills;
     if (skills == null) return _failure(503);
-    final reply = await _withSession((session) => skills.read(session, bearer));
-    return _json(reply.status, reply.body);
+    if (selection == null && _skillReads >= 16) return _failure(429);
+    if (selection == null) _skillReads++;
+    try {
+      final reply = await _withSession(
+        (session) => skills.read(session, bearer, selection: selection),
+      );
+      return _json(reply.status, reply.body);
+    } finally {
+      if (selection == null) _skillReads--;
+    }
   }
 
   Future<Response> _takeIntent(Request request, Object? input) async {

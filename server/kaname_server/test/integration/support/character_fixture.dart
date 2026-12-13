@@ -1,14 +1,19 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:jose/jose.dart';
+import 'package:kaname_esi/kaname_esi.dart';
+import 'package:kaname_esi_scheduler/kaname_esi_scheduler.dart';
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_esi_vault/kaname_esi_vault.dart';
+import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/esi/server_esi_vault.dart';
 import 'package:kaname_server/src/esi/server_sso_grants.dart';
 import 'package:kaname_server/src/esi/sso_route.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
+import 'package:kaname_server/src/esi/sso_skills.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/network/trusted_proxies.dart';
 import 'package:serverpod/serverpod.dart';
@@ -40,6 +45,29 @@ final class CharacterFixture {
   DateTime now = DateTime.utc(2026, 12, 12);
   Future<void> Function()? beforeSession;
   int exchanges = 0;
+  final wires = <(String, String?)>[];
+  final receipts = <EsiCallLogEntry>[];
+  Future<void> Function()? beforeWireReply;
+  Future<void> Function()? beforeAppend;
+  late final history = EsiCallLogStore(now: () => now);
+
+  Future<http.Response> readSkills({
+    String? bearer,
+    int id = 410,
+    String revision = '0',
+  }) => post('character-skills', {
+    'characterId': '$id',
+    'revision': revision,
+  }, bearer: bearer);
+
+  Future<List<int>> visible(String credential) => use((s) async {
+    final viewer = (await sessions.viewerForRefresh(s, credential))!;
+    final rows = await history.ownRows(s, (
+      session: viewer.sessionId,
+      account: viewer.accountId,
+    ));
+    return [for (final r in rows) r.character];
+  });
 
   static final _signing = JsonWebKey.generate('RS256', keyBitLength: 2048);
   int approvedCharacter = 410;
@@ -236,7 +264,37 @@ final class CharacterFixture {
       verifier: verifier,
       registration: registration,
     );
+    final scheduler = EsiScheduler(
+      state: MemorySchedulerState(),
+      key: List.filled(32, 11),
+      now: () => now,
+      callLog: (entry) async {
+        await beforeAppend?.call();
+        receipts.add(entry);
+        await use((s) => history.append(s, entry));
+      },
+      send: (request, token, _) async {
+        wires.add((request.target.path, token));
+        await beforeWireReply?.call();
+        return WireResponse(
+          EsiResponse(
+            status: 200,
+            body: Uint8List.fromList(
+              utf8.encode('{"skills":[],"total_sp":1200}'),
+            ),
+          ),
+        );
+      },
+    );
     route = SsoRoute(
+      skills: ServerSsoSkills(
+        sessions: sessions,
+        grants: grants,
+        vault: vault.vault,
+        clientId: 'server',
+        client: (principal) =>
+            scheduler.client(EsiPriority.interactive, principal: principal),
+      ),
       registration: registration,
       allowLocalHttp: false,
       trustedProxies: TrustedProxies.parse('127.0.0.1,::1'),

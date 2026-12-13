@@ -179,6 +179,12 @@ what went wrong. It cannot grant access. Only the app that started the
 request can show the other character's name, and only if that character
 is still on the same account.
 
+**Read skills** uses the selected character's permission, even if another
+character signed in. Kaname records the call under the character and account
+that made it, not whoever owns the character when EVE replies. Call history
+keeps metadata for seven days, not the Skills response. Removing permission
+stops new reads. It does not erase those records.
+
 ### Hostname and session cookie
 
 On the web, sign-in sets the session as the `__Host-kaname-session` cookie.

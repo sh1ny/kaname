@@ -30,6 +30,8 @@ sealed class CharacterAction {
     final revision = number(body['revision']);
     return switch (action) {
       'character-access' when body.length == 1 => CharacterDetails(id),
+      'character-skills' when body.length == 2 && revision != null =>
+        ReadSkills(id, revision),
       'character-allow'
           when revision != null &&
               body['permission'] == 'skills' &&
@@ -105,4 +107,13 @@ final class LocalMismatch extends CharacterAction {
 
   /// The character verified on the original computer.
   final int approved;
+}
+
+/// Reads under the selected character's current authority, not the signer's.
+final class ReadSkills extends CharacterAction {
+  /// Pins the displayed permission to the request.
+  const ReadSkills(super.character, this.revision);
+
+  /// Authority observed by the requesting app.
+  final int revision;
 }

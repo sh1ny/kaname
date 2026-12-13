@@ -3,8 +3,34 @@ import 'package:kaname_esi_scheduler/kaname_esi_scheduler.dart';
 import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:serverpod/serverpod.dart';
 
+import '../generated/protocol.dart' show SsoIdentityRow;
+import 'character_action.dart';
+import 'character_permission.dart';
 import 'server_sso_grants.dart';
 import 'sso_sessions.dart';
+
+sealed class _Admission {
+  const _Admission();
+}
+
+final class _Refused extends _Admission {
+  const _Refused(this.status, this.reason);
+  final int status;
+  final String reason;
+}
+
+final class _Admitted extends _Admission {
+  const _Admitted(
+    this.authorization,
+    this.member,
+    this.ownershipGeneration,
+    this.excluded,
+  );
+  final VaultAuthorization authorization;
+  final int member;
+  final int ownershipGeneration;
+  final bool excluded;
+}
 
 /// Server admission and projection for a viewer's scheduled skills read.
 final class ServerSsoSkills {
@@ -22,52 +48,91 @@ final class ServerSsoSkills {
   final EsiTokenVault _vault;
   final String _clientId;
   final EsiClient Function(EsiPrincipal)? _client;
-  int _running = 0;
 
-  /// Resolves the same live viewer and generation inside the whole-call gate.
-  Future<({int status, Map<String, Object?> body})> read(
+  Future<_Admission> _admit(
     Session session,
     String bearer,
-  ) async {
+    int character,
+    ReadSkills? selection,
+  ) => session.db.transaction(
+    (tx) async {
+      final current = await _sessions.viewerForDispatch(session, bearer, tx);
+      if (current == null) return const _Refused(401, 'signInRequired');
+      final target = selection == null
+          ? current.identity
+          : await SsoIdentityRow.db.findFirstRow(
+              session,
+              where: (t) =>
+                  t.characterId.equals(character) &
+                  t.accountId.equals(current.accountId),
+              transaction: tx,
+            );
+      if (target == null || target.blocked || target.awaitingSignIn) {
+        return const _Refused(403, 'notAuthorized');
+      }
+      if (selection != null && target.authorityRevision != selection.revision) {
+        return const _Refused(403, 'staleTarget');
+      }
+      final permission = await CharacterPermission.read(session, tx, target);
+      if (!_grants.capabilities(permission).read) {
+        return _Refused(
+          403,
+          permission.saved == SavedPermission.renew
+              ? 'esiReauthorize'
+              : 'holderOrScopeRequired',
+        );
+      }
+      return _Admitted(
+        (
+          character: character,
+          generation: permission.vaultGeneration!,
+          holder: ServerSsoGrants.holder,
+        ),
+        current.accountId,
+        target.ownershipGeneration,
+        current.accountExcluded!,
+      );
+    },
+    settings: const TransactionSettings(
+      isolationLevel: IsolationLevel.repeatableRead,
+    ),
+  );
+
+  /// Resolves actor, target, exclusion and authority in one snapshot under
+  /// the target gate. Never hold the database transaction during EVE I/O.
+  Future<({int status, Map<String, Object?> body})> read(
+    Session session,
+    String bearer, {
+    ReadSkills? selection,
+  }) async {
     final client = _client;
     if (client == null) return (status: 503, body: {'status': 'unavailable'});
-    if (_running >= 16) return (status: 429, body: {'status': 'busy'});
-    _running++;
-    try {
-      final viewer = await _sessions.viewerForRefresh(session, bearer);
-      if (viewer == null) {
-        return (status: 401, body: {'status': 'signInRequired'});
-      }
-      return await _sessions.gate.runDispatch(
-            viewer.identity.characterId,
-            () async {
-              final current = await _sessions.viewerForDispatch(
-                session,
-                bearer,
+    final viewer = await _sessions.viewerForRefresh(session, bearer);
+    if (viewer == null) {
+      return (status: 401, body: {'status': 'signInRequired'});
+    }
+    final character = selection?.character ?? viewer.identity.characterId;
+    return await _sessions.gate.runDispatch(character, () async {
+          final admission = await _admit(session, bearer, character, selection);
+          switch (admission) {
+            case _Refused(:final status, :final reason):
+              return (
+                status: status,
+                body: <String, Object?>{'status': reason},
               );
-              if (current == null) {
-                return (
-                  status: 401,
-                  body: <String, Object?>{'status': 'signInRequired'},
-                );
-              }
-              final authorization = await _grants.liveAuthorization(
-                session,
-                current.identity,
-              );
-              if (authorization == null) {
-                return (
-                  status: 403,
-                  body: <String, Object?>{'status': 'holderOrScopeRequired'},
-                );
-              }
+            case _Admitted(
+              :final authorization,
+              :final member,
+              :final ownershipGeneration,
+              :final excluded,
+            ):
               final (result, vaultFailure) = await readScheduledSkills(
                 vault: _vault,
                 authorization: authorization,
                 application: _clientId,
-                member: current.accountId,
-                ownershipGeneration: current.identity.ownershipGeneration,
-                accountExcluded: current.accountExcluded!,
+                member: member,
+                ownershipGeneration: ownershipGeneration,
+                accountExcluded: excluded,
                 client: client,
               );
               if (vaultFailure == VaultFailureReason.reLoginRequired) {
@@ -95,6 +160,7 @@ final class ServerSsoSkills {
                 EsiSuccess(:final body) => (
                   status: 200,
                   body: <String, Object?>{
+                    if (selection != null) 'characterId': '$character',
                     'skillCount': body.skills.length,
                     'totalSp': body.totalSp,
                   },
@@ -104,12 +170,9 @@ final class ServerSsoSkills {
                   body: <String, Object?>{'status': 'unavailable'},
                 ),
               };
-            },
-          ) ??
-          (status: 429, body: {'status': 'busy'});
-    } finally {
-      _running--;
-    }
+          }
+        }) ??
+        (status: 429, body: {'status': 'busy'});
   }
 }
 

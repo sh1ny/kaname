@@ -44,7 +44,9 @@ final class ServerSsoGrants {
   );
 
   /// Evaluates only the selected character's current policy and consent.
-  Map<String, Object?> details(CharacterPermission permission) {
+  ({String policy, bool allow, bool read}) capabilities(
+    CharacterPermission permission,
+  ) {
     final target = permission.identity;
     final row = permission.assignment;
     final policy = _policy;
@@ -81,6 +83,14 @@ final class ServerSsoGrants {
           optional,
           row.requestedScopes?.toSet() ?? const {},
         );
+    return (policy: mode, allow: allow, read: read);
+  }
+
+  /// Projects only the current character's non-secret permission state.
+  Map<String, Object?> details(CharacterPermission permission) {
+    final target = permission.identity;
+    final row = permission.assignment;
+    final (policy: mode, :allow, :read) = capabilities(permission);
     return {
       'characterId': '${target.characterId}',
       'characterName': target.characterName,

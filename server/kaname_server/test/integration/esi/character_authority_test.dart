@@ -42,6 +42,10 @@ void main() {
       });
       expect(allow.statusCode, 403);
       expect(allow.body, absent.body);
+      final read = await f.readSkills(id: int.parse(id));
+      expect(read.statusCode, 403);
+      expect(read.body, absent.body);
+      expect(f.wires, isEmpty);
     }
     expect(f.exchanges, 0);
     expect(await f.use((s) => SsoOptInRow.db.count(s)), 1);

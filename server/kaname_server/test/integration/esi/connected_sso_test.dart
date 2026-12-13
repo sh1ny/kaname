@@ -1555,6 +1555,7 @@ void main() {
   }, enableLogging: false);
 
   test('An eligible direct move keeps Skills', () async {
+    characterId = 409;
     final main = await signIn();
     final bearer = main['session'] as String;
     characterId = 411;
@@ -1580,6 +1581,14 @@ void main() {
     final before = await saved();
     expect(before, hasLength(4));
     final prior = await revisionOfAlt();
+    final pending = await begin(bearer: previous);
+    expect(
+      (await callback(
+        pending,
+        query: 'code=$_scopedCode&state=${pending.state}',
+      )).statusCode,
+      200,
+    );
     expect((await linkAlt(bearer, 411)).statusCode, 200);
     final moved = await revisionOfAlt();
     expect(moved, greaterThan(prior));
@@ -1596,6 +1605,30 @@ void main() {
     expect((await linkAlt(bearer, 411)).statusCode, 200);
     expect(await revisionOfAlt(), greaterThan(detached));
     expect(await saved(), before);
+    expect((await complete(pending, bearer: previous)).statusCode, 403);
+    final revision = '${await revisionOfAlt()}';
+    final read = await post('character-skills', {
+      'characterId': '411',
+      'revision': revision,
+    }, bearer: bearer);
+    expect(read.statusCode, 200, reason: read.body);
+    expect(receipts.last.member.toString(), main['memberId']);
+    expect(receipts.last.character, 411);
+    expect(
+      (await post('character-remove', {
+        'characterId': '411',
+        'revision': revision,
+        'permission': 'skills',
+      }, bearer: bearer)).statusCode,
+      200,
+    );
+    expect(
+      (await post('character-skills', {
+        'characterId': '411',
+        'revision': '${await revisionOfAlt()}',
+      }, bearer: bearer)).statusCode,
+      403,
+    );
   });
 
   test('revision exhaustion rolls back a detach', () async {
