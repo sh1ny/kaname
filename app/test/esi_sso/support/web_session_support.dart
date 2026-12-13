@@ -52,6 +52,9 @@ final class FakeBrowserServer {
   /// The reference the browser's cookie names, or null with no cookie.
   String? cookie;
 
+  /// Omission represents a server predating ordered account reads.
+  Object? accountVersion;
+
   /// The sessions the server holds, by reference.
   final live = <String, ({String name, String characterId, String memberId})>{};
 
@@ -121,6 +124,7 @@ final class FakeBrowserServer {
                 'admin': false,
                 'sessionRef': cookie,
                 'standing': standings[cookie] ?? 'member',
+                'accountVersion': ?accountVersion,
               });
         final hold = holdViewer;
         viewerArrived?.call();
@@ -432,11 +436,12 @@ final class WebTab {
     FakeBrowserServer server, {
     FakeMarkers? markers,
     bool check = true,
+    List<Override> overrides = const [],
   }) async {
     final platform = FakeWebPlatform(server, markers: markers);
     final timers = FakeTimers();
     final container = ProviderContainer(
-      overrides: webTabOverrides(platform, timers),
+      overrides: [...webTabOverrides(platform, timers), ...overrides],
     );
     addTearDown(container.dispose);
     container.listen(accountProvider, (_, _) {});

@@ -1003,6 +1003,12 @@ final class AccountNotifier extends Notifier<AccountState> {
       case ViewerRefreshReplaced(:final session):
         _epoch++;
         state = AccountIdle(connected: session);
+      case ViewerRefreshUpdated(:final session)
+          when state is AccountIdle &&
+              identical(state.connected, captured) &&
+              captured.pilot.orderedAccount != session.pilot.orderedAccount:
+        _epoch++;
+        state = AccountIdle(connected: session);
       case ViewerRefreshUpdated() || ViewerRefreshUnavailable():
         break;
     }
@@ -1041,6 +1047,7 @@ final class AccountNotifier extends Notifier<AccountState> {
         final shown = state.connected;
         if (shown == null ||
             shown.credential != session.credential ||
+            shown.pilot.orderedAccount != session.pilot.orderedAccount ||
             shown.pilot.standing != session.pilot.standing) {
           _epoch++;
           state = AccountIdle(connected: session);
