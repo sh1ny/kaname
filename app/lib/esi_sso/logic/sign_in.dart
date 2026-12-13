@@ -214,6 +214,33 @@ final class SignInState {
   final GateNotice? notice;
 }
 
+/// A replacement seen in the open list is distinct from a login callback.
+final listReplacementProvider = NotifierProvider<SignInReplacement, bool>(
+  SignInReplacement.new,
+);
+
+/// Keeps only the notice, not the previous sign-in or its rows.
+final class SignInReplacement extends Notifier<bool> {
+  /// Whether Settings was showing the session list before a credential change.
+  bool showingList = false;
+  String? _webOrigin;
+
+  @override
+  bool build() {
+    final binding = ref.watch(connectedAccountBindingProvider);
+    final before = _webOrigin;
+    _webOrigin = binding?.credential is BrowserCookieCredential
+        ? binding?.origin
+        : null;
+    final replaced = showingList && before != null && before == _webOrigin;
+    showingList = false;
+    return replaced;
+  }
+
+  /// Dismisses the explanation until the next visible replacement.
+  void dismiss() => state = false;
+}
+
 /// Owns the web sign-in flow: attempts, the tab's checks and what it says.
 final signInProvider = NotifierProvider<SignInNotifier, SignInState>(
   SignInNotifier.new,

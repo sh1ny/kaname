@@ -20,7 +20,7 @@
 | web-session → The cookie shares the session's fixed expiry | Use near expiry | `S/esi/sso_web_callback_test.dart` | Use near expiry | green |
 | web-session → A connected app explains a lost session without guessing the cause | An open page loses its viewer | `A/esi_sso/session_gate_test.dart` | An open page loses its viewer | green |
 | web-session → A connected app explains a lost session without guessing the cause | No previous viewer | `A/esi_sso/session_gate_test.dart` | No previous viewer | green |
-| web-session → A connected app explains a lost session without guessing the cause | The same character signs in elsewhere in the browser | `A/esi_sso/sessions_section_test.dart` | The same character signs in elsewhere in the browser | red |
+| web-session → A connected app explains a lost session without guessing the cause | The same character signs in elsewhere in the browser | `A/esi_sso/sessions_section_test.dart` | The same character signs in elsewhere in the browser | green |
 | web-session → A refusal checks the session that received it | Concurrent refusals for one session | `A/esi_sso/session_checks_test.dart` | Concurrent refusals for one session | green |
 | web-session → A refusal checks the session that received it | A focus check adopts another session during a refusal check | `A/esi_sso/session_checks_test.dart` | A focus check adopts another session during a refusal check | green |
 | web-session → A settled write checks the browser even when the tab shows no session | A link finishes after another tab signs in | `A/esi_sso/write_outcome_test.dart` | A link finishes after another tab signs in | green |
@@ -31,30 +31,30 @@
 | web-session → Remote session controls use the shown cookie session | Sign out everywhere else from a browser | `S/esi/session_management_test.dart` | Sign out everywhere else from a browser | green |
 | web-session → Remote session controls use the shown cookie session | The cookie switched while Settings stayed open | `S/esi/session_management_test.dart` | The cookie switched while Settings stayed open | green |
 | web-session → Remote session controls use the shown cookie session | A site or a reference tries to act alone | `S/esi/session_management_test.dart` | A site or a reference tries to act alone | green |
-| member-accounts → Connected Settings lists this account's live sessions | An alt inspects the account | `A/esi_sso/sessions_section_test.dart` | An alt inspects the account | red |
-| member-accounts → Connected Settings lists this account's live sessions | The current session predates the longer lifetime | `A/esi_sso/sessions_section_test.dart` | The current session predates the longer lifetime | red |
-| member-accounts → Connected Settings lists this account's live sessions | The list omits the deadline | `A/esi_sso/sessions_section_test.dart` | The list omits the deadline | red |
+| member-accounts → Connected Settings lists this account's live sessions | An alt inspects the account | `A/esi_sso/sessions_section_test.dart` | An alt inspects the account | green |
+| member-accounts → Connected Settings lists this account's live sessions | The current session predates the longer lifetime | `A/esi_sso/sessions_section_test.dart` | The current session predates the longer lifetime | green |
+| member-accounts → Connected Settings lists this account's live sessions | The list omits the deadline | `A/esi_sso/sessions_section_test.dart` | The list omits the deadline | green |
 | member-accounts → Connected Settings lists this account's live sessions | More sessions than one page | `S/esi/session_management_test.dart` | More sessions than one page | green |
 | member-accounts → Connected Settings lists this account's live sessions | Membership or session changes | `S/esi/session_management_test.dart` | Membership or session changes | green |
-| member-accounts → Connected Settings lists this account's live sessions | A late page arrives after a viewer change | `A/esi_sso/sessions_notifier_test.dart` | A late page arrives after a viewer change | red |
-| member-accounts → Connected Settings lists this account's live sessions | No connected session | `A/esi_sso/sessions_section_test.dart` | No connected session | red |
-| member-accounts → The list stays usable while it loads | Only this session | `A/esi_sso/sessions_section_test.dart` | Only this session | red |
-| member-accounts → The list stays usable while it loads | More results fail and then load | `A/esi_sso/sessions_section_test.dart` | More results fail and then load | red |
-| member-accounts → The list stays usable while it loads | Duplicate labels and missing information | `A/esi_sso/sessions_section_test.dart` | Duplicate labels and missing information | red |
-| member-accounts → The list stays usable while it loads | Loading fails on the first page | `A/esi_sso/sessions_section_test.dart` | Loading fails on the first page | red |
-| member-accounts → The list stays usable while it loads | An older server has no list | `A/esi_sso/sessions_section_test.dart` | An older server has no list | red |
+| member-accounts → Connected Settings lists this account's live sessions | A late page arrives after a viewer change | `A/esi_sso/sessions_notifier_test.dart` | A late page arrives after a viewer change | green |
+| member-accounts → Connected Settings lists this account's live sessions | No connected session | `A/esi_sso/sessions_section_test.dart` | No connected session | green |
+| member-accounts → The list stays usable while it loads | Only this session | `A/esi_sso/sessions_section_test.dart` | Only this session | green |
+| member-accounts → The list stays usable while it loads | More results fail and then load | `A/esi_sso/sessions_section_test.dart` | More results fail and then load | green |
+| member-accounts → The list stays usable while it loads | Duplicate labels and missing information | `A/esi_sso/sessions_section_test.dart` | Duplicate labels and missing information | green |
+| member-accounts → The list stays usable while it loads | Loading fails on the first page | `A/esi_sso/sessions_section_test.dart` | Loading fails on the first page | green |
+| member-accounts → The list stays usable while it loads | An older server has no list | `A/esi_sso/sessions_section_test.dart` | An older server has no list | green |
 | member-accounts → List traffic leaves room for sign-out | Another character requests the same list | `S/esi/session_management_test.dart` | Another character requests the same list | green |
 | member-accounts → List traffic leaves room for sign-out | List capacity is exhausted | `S/esi/session_management_test.dart` | List capacity is exhausted | green |
 | member-accounts → List traffic leaves room for sign-out | All capacity is exhausted | `S/esi/session_management_test.dart` | All capacity is exhausted | green |
-| member-accounts → A pilot can sign out one session at a time | End a browser from an app | `A/esi_sso/sessions_section_test.dart`, `S/esi/session_management_test.dart` | End a browser from an app | red |
-| member-accounts → A pilot can sign out one session at a time | Sign out this session | `A/esi_sso/sessions_section_test.dart` | Sign out this session | red |
+| member-accounts → A pilot can sign out one session at a time | End a browser from an app | `A/esi_sso/sessions_section_test.dart`, `S/esi/session_management_test.dart` | End a browser from an app | green |
+| member-accounts → A pilot can sign out one session at a time | Sign out this session | `A/esi_sso/sessions_section_test.dart` | Sign out this session | green |
 | member-accounts → A pilot can sign out one session at a time | The target vanishes or belongs elsewhere | `S/esi/session_management_test.dart` | The target vanishes or belongs elsewhere | green |
 | member-accounts → A pilot can sign out one session at a time | The acting session ends before admission | `S/esi/session_management_test.dart` | The acting session ends before admission | green |
-| member-accounts → A pilot can sign out one session at a time | An uncertain result | `A/esi_sso/sessions_section_test.dart` | An uncertain result | red |
-| member-accounts → A pilot can sign out one session at a time | The server declined before acting | `A/esi_sso/sessions_section_test.dart` | The server declined before acting | red |
-| member-accounts → A pilot can sign out one session at a time | Confirmed removal | `A/esi_sso/sessions_section_test.dart` | Confirmed removal | red |
-| member-accounts → A pilot can sign out one session at a time | A permission or character change is finishing | `A/esi_sso/sessions_section_test.dart` | A permission or character change is finishing | red |
-| member-accounts → A pilot can sign out one session at a time | Controls during unlink recovery | `A/esi_sso/sessions_section_test.dart` | Controls during unlink recovery | red |
+| member-accounts → A pilot can sign out one session at a time | An uncertain result | `A/esi_sso/sessions_section_test.dart` | An uncertain result | green |
+| member-accounts → A pilot can sign out one session at a time | The server declined before acting | `A/esi_sso/sessions_section_test.dart` | The server declined before acting | green |
+| member-accounts → A pilot can sign out one session at a time | Confirmed removal | `A/esi_sso/sessions_section_test.dart` | Confirmed removal | green |
+| member-accounts → A pilot can sign out one session at a time | A permission or character change is finishing | `A/esi_sso/sessions_section_test.dart` | A permission or character change is finishing | green |
+| member-accounts → A pilot can sign out one session at a time | Controls during unlink recovery | `A/esi_sso/sessions_section_test.dart` | Controls during unlink recovery | green |
 | member-accounts → A pilot can sign out everywhere else | Confirm with several characters and pages | `S/esi/session_management_test.dart` | Confirm with several characters and pages | green |
 | member-accounts → A pilot can sign out everywhere else | Nothing else to end | `A/esi_sso/sign_out_others_test.dart` | Nothing else to end | red |
 | member-accounts → A pilot can sign out everywhere else | Cancel | `A/esi_sso/sign_out_others_test.dart` | Cancel | red |
@@ -110,12 +110,12 @@
 
 ## 5. Connected Settings list and individual actions
 
-- [ ] 5.1 Write failing tests for the three operations in `A/esi_sso/sessions_client_test.dart`. Exercise a native system label, origin isolation, credential headers, size and cursor validation, wrong current marker, unknown fields, missing deadline, exact acknowledgments, 401 and 409 with unreadable bodies, older-server 404, busy and lost replies. Verify the absent client support causes the failures.
-- [ ] 5.2 Implement typed requests and replies on the existing connected transport. Send only a coarse native system family. Verify the client tests pass and no action follows redirects, replays a write or sends a credential to another origin.
-- [ ] 5.3 Write failing notifier and widget cases for rows 15, 26–28, 31–37, 41–42 and 45–49. Include offstage return, suspension, server change, stale action completion, duplicated descriptions, cross-midnight local dates in both directions, retry focus and accessibility announcements. Confirm each failure concerns the new behaviour.
-- [ ] 5.4 Implement the scoped notifier, separate membership generation, current-session row, Show more, failure states and the replacement notice owned by the sign-in notifier. Insert the localized section immediately after EVE account. Verify rows 15, 26–28 and 31–37, including a new credential for the same signer and a reload of the same credential. Mark those rows green.
-- [ ] 5.5 Wire current sign-out to the existing flow and implement immediate, independent remote actions. Preserve per-row focus and errors, remove by key only and distinguish absent, refused and unconfirmed results. Exercise out-of-order replies and Check again without a second write. Keep C5 in the `member-accounts` single-session requirement. Verify rows 41–42 and 45–49 and mark them green.
-- [ ] 5.6 Run the Settings and menu caller tests plus localization checks. Verify the section and focus order on wide and 390 px views, in both themes, with keyboard, large text and screen-reader labels. Update the pilot-facing Settings guidance where it already describes these controls. Verify it distinguishes this sign-in from other browsers and apps.
+- [x] 5.1 Write failing tests for the three operations in `A/esi_sso/sessions_client_test.dart`. Exercise a native system label, origin isolation, credential headers, size and cursor validation, wrong current marker, unknown fields, missing deadline, exact acknowledgments, 401 and 409 with unreadable bodies, older-server 404, busy and lost replies. Verify the absent client support causes the failures.
+- [x] 5.2 Implement typed requests and replies on the existing connected transport. Send only a coarse native system family. Verify the client tests pass and no action follows redirects, replays a write or sends a credential to another origin.
+- [x] 5.3 Write failing notifier and widget cases for rows 15, 26–28, 31–37, 41–42 and 45–49. Include offstage return, suspension, server change, stale action completion, duplicated descriptions, cross-midnight local dates in both directions, retry focus and accessibility announcements. Confirm each failure concerns the new behaviour.
+- [x] 5.4 Implement the scoped notifier, separate membership generation, current-session row, Show more, failure states and the replacement notice owned by the sign-in notifier. Insert the localized section immediately after EVE account. Verify rows 15, 26–28 and 31–37, including a new credential for the same signer and a reload of the same credential. Mark those rows green.
+- [x] 5.5 Wire current sign-out to the existing flow and implement immediate, independent remote actions. Preserve per-row focus and errors, remove by key only and distinguish absent, refused and unconfirmed results. Exercise out-of-order replies and Check again without a second write. Keep C5 in the `member-accounts` single-session requirement. Verify rows 41–42 and 45–49 and mark them green.
+- [x] 5.6 Run the Settings and menu caller tests plus localization checks. Verify the section and focus order on wide and 390 px views, in both themes, with keyboard, large text and screen-reader labels. Update the pilot-facing Settings guidance where it already describes these controls. Verify it distinguishes this sign-in from other browsers and apps.
 
 ## 6. Confirm and recover account-wide sign-out
 

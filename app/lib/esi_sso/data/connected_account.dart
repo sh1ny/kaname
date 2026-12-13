@@ -3,11 +3,15 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:http/http.dart' as http;
 import 'package:kaname_esi/kaname_esi.dart' show EsiRefusalReason;
 
 import 'account_types.dart';
 import 'session_credential.dart';
+
+part 'sessions_client.dart';
 
 final _random = Random.secure();
 
@@ -680,6 +684,15 @@ final class ConnectedAccount {
         'attemptId': attempt._id,
         'proof': attempt._proof,
         'code': ?code,
+        if (_native && !attempt.linking && !attempt.scoped)
+          'system': switch (defaultTargetPlatform) {
+            TargetPlatform.android => 'android',
+            TargetPlatform.iOS => 'ios',
+            TargetPlatform.macOS => 'macos',
+            TargetPlatform.windows => 'windows',
+            TargetPlatform.linux => 'linux',
+            TargetPlatform.fuchsia => 'unknown',
+          },
         if (attempt.linking) 'link': true,
       },
       credential: session?.credentialFor(_base),
@@ -784,6 +797,7 @@ final class ConnectedAccount {
     Map<String, Object?> body, {
     SessionCredential? credential,
     bool keepAuthStatus = false,
+    bool sessionControl = false,
     bool nameSession = true,
   }) async {
     if (!secure) return (code: 0, body: null);
@@ -812,8 +826,12 @@ final class ConnectedAccount {
       // exist, so a recovery with no cookie is still a cookie call.
       if (!_native) request.headers[authModeHeader] = authModeCookie;
       final response = await _http.send(request);
-      if (keepAuthStatus &&
-          (response.statusCode == 401 || response.statusCode == 403)) {
+      if ((sessionControl &&
+              (response.statusCode == 401 ||
+                  response.statusCode == 409 ||
+                  response.statusCode == 404)) ||
+          (keepAuthStatus &&
+              (response.statusCode == 401 || response.statusCode == 403))) {
         refusalCode = response.statusCode;
       }
       if (response.statusCode >= 300 && response.statusCode < 400) {

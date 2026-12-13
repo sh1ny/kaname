@@ -2311,6 +2311,252 @@ abstract class AppLocalizations {
   /// **'A sign-in ends after 30 days. It can end sooner if you sign it out on another device, or sign in with the same character in more than eight places.'**
   String get gateSessionExpiry;
 
+  /// No description provided for @sessionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Where you\'re signed in'**
+  String get sessionsTitle;
+
+  /// No description provided for @sessionsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing one out only means signing in again there. Every sign-in ends after 30 days.'**
+  String get sessionsHelp;
+
+  /// No description provided for @sessionsAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re not signed in anywhere else. Every sign-in ends after 30 days.'**
+  String get sessionsAlone;
+
+  /// No description provided for @sessionsLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading where you\'re signed in'**
+  String get sessionsLoading;
+
+  /// No description provided for @sessionsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load this list.'**
+  String get sessionsFailed;
+
+  /// No description provided for @sessionsTry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get sessionsTry;
+
+  /// No description provided for @sessionsCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get sessionsCheck;
+
+  /// No description provided for @sessionsUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This Kaname server can\'t list your sign-ins yet.'**
+  String get sessionsUnsupported;
+
+  /// No description provided for @sessionsUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'It needs an update from whoever runs it. You can still sign out here from the character menu.'**
+  String get sessionsUpdate;
+
+  /// No description provided for @sessionsMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get sessionsMore;
+
+  /// No description provided for @sessionsAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'More sign-ins loaded.'**
+  String get sessionsAdded;
+
+  /// No description provided for @sessionsMoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load more sign-ins.'**
+  String get sessionsMoreFailed;
+
+  /// No description provided for @sessionsDuplicates.
+  ///
+  /// In en, this message translates to:
+  /// **'Some of these read the same, because Kaname doesn\'t keep computer names. Go by when each was last used.'**
+  String get sessionsDuplicates;
+
+  /// No description provided for @sessionsBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'This browser'**
+  String get sessionsBrowser;
+
+  /// No description provided for @sessionsApp.
+  ///
+  /// In en, this message translates to:
+  /// **'This app'**
+  String get sessionsApp;
+
+  /// No description provided for @sessionsUsing.
+  ///
+  /// In en, this message translates to:
+  /// **'In use now'**
+  String get sessionsUsing;
+
+  /// No description provided for @sessionsUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser and system not known'**
+  String get sessionsUnknown;
+
+  /// No description provided for @sessionsUnknownClient.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser not known, on {system}'**
+  String sessionsUnknownClient(String system);
+
+  /// No description provided for @sessionsUnknownSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'{client}, system not known'**
+  String sessionsUnknownSystem(String client);
+
+  /// No description provided for @sessionsClient.
+  ///
+  /// In en, this message translates to:
+  /// **'{client, select, app{Kaname app} chrome{Chrome} edge{Edge} firefox{Firefox} safari{Safari} opera{Opera} other{Browser}}'**
+  String sessionsClient(String client);
+
+  /// No description provided for @sessionsSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'{platform, select, windows{Windows} macos{macOS} ios{iOS} android{Android} chromeos{ChromeOS} other{Linux}}'**
+  String sessionsSystem(String platform);
+
+  /// No description provided for @sessionsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'{client} on {system}'**
+  String sessionsDescription(String client, String system);
+
+  /// No description provided for @sessionsAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {character}'**
+  String sessionsAs(String character);
+
+  /// No description provided for @sessionsLastUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Last use not known'**
+  String get sessionsLastUnknown;
+
+  /// No description provided for @sessionsRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Used just now'**
+  String get sessionsRecent;
+
+  /// No description provided for @sessionsMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Used 1 minute ago} other{Used {count} minutes ago}}'**
+  String sessionsMinutes(int count);
+
+  /// No description provided for @sessionsHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Used 1 hour ago} other{Used {count} hours ago}}'**
+  String sessionsHours(int count);
+
+  /// No description provided for @sessionsYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Used yesterday'**
+  String get sessionsYesterday;
+
+  /// No description provided for @sessionsDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Used on {day}'**
+  String sessionsDate(String day);
+
+  /// No description provided for @sessionsEnds.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends on {day}'**
+  String sessionsEnds(String day);
+
+  /// No description provided for @sessionsWait.
+  ///
+  /// In en, this message translates to:
+  /// **'An account change is finishing.'**
+  String get sessionsWait;
+
+  /// No description provided for @sessionsHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out here'**
+  String get sessionsHere;
+
+  /// No description provided for @sessionsBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out here, unavailable. An account change is finishing.'**
+  String get sessionsBlocked;
+
+  /// No description provided for @sessionsEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out {device}, signed in as {character}'**
+  String sessionsEnd(String device, String character);
+
+  /// No description provided for @sessionsEnding.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing out…'**
+  String get sessionsEnding;
+
+  /// No description provided for @sessionsEndingDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing out {device}'**
+  String sessionsEndingDevice(String device);
+
+  /// No description provided for @sessionsEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'{device} signed out'**
+  String sessionsEnded(String device);
+
+  /// No description provided for @sessionsAlreadyEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'That sign-in had already ended'**
+  String get sessionsAlreadyEnded;
+
+  /// No description provided for @sessionsRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t sign this one out.'**
+  String get sessionsRefused;
+
+  /// No description provided for @sessionsUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm this sign-out. It may still be signed in.'**
+  String get sessionsUnconfirmed;
+
+  /// No description provided for @sessionsReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Another tab signed in again. This page now shows that sign-in.'**
+  String get sessionsReplaced;
+
   /// Heading of the sign-in page when the address is the root or no page owns it.
   ///
   /// In en, this message translates to:
