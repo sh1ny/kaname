@@ -142,6 +142,7 @@ Settings SHALL let the pilot sign out this session through normal sign-out or re
 
 - **WHEN** the result of removing a character is unknown
 - **THEN** session management neither bypasses recovery nor reveals any signing character until recovery allows a fresh read
+- **AND** this read suspension applies in Settings and follows the controls when they move to the account page
 
 ### Requirement: A pilot can sign out everywhere else
 

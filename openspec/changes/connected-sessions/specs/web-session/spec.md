@@ -73,7 +73,7 @@ When a tracked link or permission settles while the starting tab shows no sessio
 
 ### Requirement: Remote session controls use the shown cookie session
 
-A web session list or remote sign-out SHALL require the same origin, cookie-mode marker and matching shown session as other protected cookie calls. It SHALL NOT use the exception that lets a tab end its own session by reference alone. Remote actions SHALL NOT set or clear the session cookie.
+A web session list or remote sign-out SHALL require the same origin, cookie-mode marker and matching shown session as other protected cookie calls. It SHALL NOT use the exception that lets a tab end its own session by reference alone. A list entry key is neither a session reference nor a credential. It SHALL NOT authorize any action on its own. Remote actions SHALL NOT set or clear the session cookie.
 
 #### Scenario: End a second browser
 

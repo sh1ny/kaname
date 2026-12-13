@@ -37,7 +37,7 @@ A new connected session SHALL expire 30 days after issuance by database UTC unle
 
 ### Requirement: Session descriptions protect device privacy
 
-The server SHALL keep only coarse browser or app and operating system families as client labels. It SHALL associate approximate last use with the session, never with a physical device. It SHALL NOT retain raw user agents, addresses, computer names or device IDs for this purpose. Labels SHALL NOT affect authorization. Unknown information SHALL remain unknown. A failure to record activity SHALL NOT change the result of the call that caused it.
+The server SHALL keep only browser or app and OS families as labels, never raw user agents, addresses, computer names or device IDs. Labels SHALL NOT affect authorization. Unknown details SHALL remain unknown. Approximate use belongs to a session, not a device. After releasing admission locks, the server SHALL sample use in a separate transaction. Sampling failures SHALL NOT change authentication or call results.
 
 #### Scenario: Activity cannot be recorded
 
