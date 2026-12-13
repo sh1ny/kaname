@@ -128,6 +128,8 @@ void main() {
       }
       await tab.container.pump();
       if (reason == 'membership' || reason == 'credential') {
+        // The new view cannot inherit a pending action from the old rows.
+        expect(read().actions, isEmpty);
         await refreshed.future;
       }
       late.complete(json({'status': 'revoked'}));
@@ -306,6 +308,25 @@ void main() {
       await actions.refresh();
       expect(tab.viewerChecks, 3);
       expect(read(), isA<SessionsHidden>());
+    },
+  );
+  test(
+    'A refresh captured before revocation cannot restore the entry',
+    () async {
+      final sampled = Completer<void>();
+      final reply = Completer<http.Response>();
+      server.routes[_list] = (_) {
+        sampled.complete();
+        return reply.future;
+      };
+      server.routes[_end] = (_) => json({'status': 'revoked'});
+      final refresh = actions.refresh();
+      await sampled.future;
+      await actions.remove(sessionKey(1));
+      expect(read().rows.map((r) => r.key), [0, 2].map(sessionKey));
+      reply.complete(json(signIns(shown)));
+      await refresh;
+      expect(read().rows.map((r) => r.key), [0, 2].map(sessionKey));
     },
   );
   test('A pending continuation never resurrects a removed row', () async {

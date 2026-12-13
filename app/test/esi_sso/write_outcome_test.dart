@@ -448,48 +448,52 @@ void main() {
 
     optIn.complete();
     await saving;
-    await tab.focusBusy(tester);
-
+    // Going idle must start the reload without a second focus event.
+    await tester.pumpAndSettle();
     expect(tab.viewerRequests, greaterThan(viewers));
     expect(_words(tab), WriteWords.granted);
   });
 
-  testWidgets('An older idle reload cannot replace a newer failed reload', (
-    tester,
-  ) async {
-    final tab = await _open(tester);
-    final server = tab.rig.server;
-    final saving = Completer<void>();
-    server.routes['/auth/esi/opt-in'] = (_) async {
-      await saving.future;
-      return json(const <String, Object?>{});
-    };
-    await tab.press(WebAttemptKind.permission);
-    final busy = tab.harness.container
-        .read(accountProvider.notifier)
-        .optIn(true);
-    tab.rig.attempts.answerWith(settled('granted'));
-    await tab.flow.check();
-    final arrived = Completer<void>();
-    final first = server.holdViewer = Completer<void>();
-    server.viewerArrived = arrived.complete;
-    saving.complete();
-    await busy;
-    await arrived.future;
-    server
-      ..holdViewer = null
-      ..viewerArrived = null;
-    await tab.press(WebAttemptKind.link);
-    tab.rig.attempts.answerWith(settled('linked'));
-    server.viewerDown = true;
-    await tab.flow.check();
-    first.completeError(http.ClientException('lost viewer response'));
-    await tester.pumpAndSettle();
-    expect(_words(tab), isNull);
-    server.viewerDown = false;
-    await tab.focus(tester);
-    expect(_words(tab), WriteWords.added);
-  });
+  for (final failed in [true, false]) {
+    final outcome = failed ? 'failed' : 'confirmed';
+    testWidgets('An older idle reload cannot replace a newer $outcome reload', (
+      tester,
+    ) async {
+      final tab = await _open(tester);
+      final server = tab.rig.server;
+      final saving = Completer<void>();
+      server.routes['/auth/esi/opt-in'] = (_) async {
+        await saving.future;
+        return json(const <String, Object?>{});
+      };
+      await tab.press(failed ? WebAttemptKind.permission : WebAttemptKind.link);
+      final busy = tab.harness.container
+          .read(accountProvider.notifier)
+          .optIn(true);
+      tab.rig.attempts.answerWith(settled(failed ? 'granted' : 'linked'));
+      await tab.flow.check();
+      final arrived = Completer<void>();
+      final first = server.holdViewer = Completer<void>();
+      server.viewerArrived = arrived.complete;
+      saving.complete();
+      await busy;
+      await arrived.future;
+      server
+        ..holdViewer = null
+        ..viewerArrived = null;
+      // A grant keeps the epoch, so it cannot hide stale words from the link.
+      await tab.press(failed ? WebAttemptKind.link : WebAttemptKind.permission);
+      tab.rig.attempts.answerWith(settled(failed ? 'linked' : 'granted'));
+      server.viewerDown = failed;
+      await tab.flow.check();
+      first.completeError(http.ClientException('lost viewer response'));
+      await tester.pumpAndSettle();
+      expect(_words(tab), failed ? isNull : WriteWords.granted);
+      server.viewerDown = false;
+      await tab.focus(tester);
+      expect(_words(tab), failed ? WriteWords.added : WriteWords.granted);
+    });
+  }
 
   testWidgets('a reload that could not reach the viewer says nothing until '
       'one succeeds', (tester) async {

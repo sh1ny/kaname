@@ -173,7 +173,13 @@ void main() {
         isIn([400, 401, 409]),
       );
     }
-    for (final body in ['null', '[]', '{"account":1}', '{"entry":null}']) {
+    for (final body in [
+      'null',
+      '[]',
+      '{"account":1}',
+      '{"entry":null}',
+      '{"after":"unknown:${await key(other)}"}',
+    ]) {
       expect((await call('revoke-others', body: body)).status, 400);
     }
     expect(await pod.sessionExists(other), isTrue);
@@ -594,6 +600,8 @@ void main() {
     final alt = await addAlt();
     final remote = await key(alt);
     final other = await pod.signIn(410);
+    final expired = await key(other);
+    final foreign = await pod.signIn(412);
     await sql('UPDATE esi_session SET "expiresAt"=@now WHERE ref=@ref', {
       'now': pod.now,
       'ref': other.ref,
@@ -602,6 +610,8 @@ void main() {
     expect(rows(await page()), hasLength(1));
     expect((await call('sessions', asPilot: alt)).status, 401);
     expect(ok(await revoke(remote)), {'status': 'absent'});
+    expect(ok(await revoke(expired)), {'status': 'absent'});
+    expect(rows(await page(asPilot: foreign)), hasLength(1));
     await sql('UPDATE esi_identity SET blocked=false WHERE "characterId"=411');
     final buyer = await pod.signIn(411, owner: 'new-owner');
     expect(rows(await page()), hasLength(1));

@@ -352,6 +352,7 @@ void main() {
         expect(_text(_old), findsNothing);
         expect(_text(_unknown), findsOneWidget);
         expect(_text(_failed), findsOneWidget);
+        expect(_open, findsOneWidget);
         _focus(t, _check);
         await t.sendKeyEvent(LogicalKeyboardKey.tab);
         await t.pumpAndSettle();

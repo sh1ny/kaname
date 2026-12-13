@@ -128,9 +128,9 @@
 
 ## 7. Integration and review evidence
 
-- [ ] 7.1 Exercise the built web app and real cookie boundary with the existing browser harness and isolated test services. Check two browser sessions, a second tab replacing the viewer, single and bulk revocation, reload and the return destination. Confirm focus, notices and screenshots match the approved desktop and phone layouts in light and dark. Keep private comparison material outside the repository.
-- [ ] 7.2 [evidence] Map every session change during a request to a named test, including lock order, expiry, sign-out, replacement, membership, recovery, disposal and server changes. Mutate each changed decision individually, identify the test that fails for each, restore the production behaviour and verify the affected tests pass. Record the scenario and mutation results → evidence/session-checks.md
-- [ ] 7.3 Compare the implementation with the ADRs, approved design, public guidance and all 71 green test map rows. Run strict OpenSpec validation, generated-code drift, formatting, analysis, localization and the affected app, browser and server checks. Verify their results on the final revision. Run heavy jobs separately after the load check or use equivalent CI on the same commit.
+- [x] 7.1 Exercise the built web app and real cookie boundary with the existing browser harness and isolated test services. Check two browser sessions, a second tab replacing the viewer, single and bulk revocation, reload and the return destination. Confirm focus, notices and screenshots match the approved desktop and phone layouts in light and dark. Keep private comparison material outside the repository.
+- [x] 7.2 [evidence] Map every session change during a request to a named test, including lock order, expiry, sign-out, replacement, membership, recovery, disposal and server changes. Mutate each changed decision individually, identify the test that fails for each, restore the production behaviour and verify the affected tests pass. Record the scenario and mutation results → evidence/session-checks.md
+- [x] 7.3 Compare the implementation with the ADRs, approved design, public guidance and all 71 green test map rows. Run strict OpenSpec validation, generated-code drift, formatting, analysis, localization and the affected app, browser and server checks. Verify their results on the final revision. Run heavy jobs separately after the load check or use equivalent CI on the same commit.
 
 ## Workflow follow-up
 

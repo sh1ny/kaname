@@ -4231,6 +4231,8 @@ void main() {
     }, enableLogging: false);
     clock = clock.add(const Duration(minutes: 10));
     expect((await post('viewer', {}, bearer: token)).statusCode, 200);
+    expect((await accountRpc(token, 'page', {'after': null})).statusCode, 200);
+    expect((await post('sessions', {}, bearer: token)).statusCode, 200);
     expect(await metadata(token), initial);
   });
 

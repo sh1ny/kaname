@@ -117,6 +117,7 @@ void main() {
       signIns([other]),
       signIns([current, current]),
       signIns([current, other, other]),
+      signIns([current, other], more: true),
       signIns([...series, other]),
       for (final change in [
         {'entry': 'bad'},
