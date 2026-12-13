@@ -112,7 +112,7 @@ The attempt cookie SHALL bind a browser, not a single attempt: `begin` SHALL reu
 
 ### Requirement: The server finishes web attempts on its callback
 
-For a web attempt, the callback SHALL finish the attempt itself after verifying the attempt and CCP's identity, with no request from the app: a sign-in issues the session only as a cookie; a permission grant or an added character runs the same locked write as a native completion, for the session that started it. The page SHALL name the character, give the outcome and say the tab can be closed.
+For a web attempt, the callback SHALL finish the attempt itself after verifying the attempt and CCP's identity, with no request from the app: a sign-in issues the session only as a cookie; a permission grant or an added character runs the same locked write as a native completion, for the session that started it. The page SHALL give the outcome and say the tab can be closed. Name the character except when EVE approved a different character from the one requested.
 
 #### Scenario: The pilot approves on EVE's page
 
@@ -283,6 +283,23 @@ After a permission or add-character outcome, the starting tab SHALL reload, for 
 - **WHEN** the starting tab hears that its add-character outcome is unknown, its viewer check still reports the session that started the attempt, and no other change moved the epoch
 - **THEN** it says Kaname couldn't confirm the change, and reloads the account, roster, own history, holder and permissions
 
+#### Scenario: An alt's permission finishes in a second tab
+
+- **WHEN** a pilot asks for Skills for a linked alt, returns to another character's details and the first attempt settles
+- **THEN** the app checks the original session and refreshes the affected authority without attributing the outcome to the character now open or changing the signer
+- **AND** if the old session no longer matches, the app discards its private result and follows the current browser session
+
+#### Scenario: The tab stops waiting before approval
+
+- **WHEN** a pilot stops waiting for a web permission and the original EVE tab later completes a still-valid approval
+- **THEN** closing the prompt does not undo the approval, and a subsequent authenticated read shows the committed state, not the dismissed prompt
+- **AND** a later removal defeats the earlier approval even if the EVE tab finishes last
+
+#### Scenario: A completion may have changed another linked character's membership
+
+- **WHEN** an alt's approval or a Skills refresh proves a transfer, or the app cannot tell whether the write committed
+- **THEN** the app reconciles the actor and affected membership, history and permission views without signing out an unaffected signer, replaying the write or disclosing the former target to another session
+
 ### Requirement: The EVE tab goes to the return address when no tab answers
 
 After a web sign-in succeeds, the callback page SHALL wait for an answer carrying the same notice, which coordinates tabs and does not prove its sender. Without one in time it SHALL open the return address itself, handing the issued session's reference to that tab only. That page SHALL say "Signed in as" the character only for that session, otherwise that another sign-in replaced it. An answer with another notice SHALL NOT stop it. A permission or add-character page SHALL never navigate.
@@ -367,7 +384,7 @@ Signing out on the web SHALL end exactly the session the tab shows, by its refer
 
 ### Requirement: Each sign-in outcome has its own words
 
-The callback page and the starting tab SHALL show each web attempt outcome in fixed words: signed in, as a guest, no access, cancelled, failed after approval, EVE down, ended, not confirmed, already on another account, added, granted, not added, not granted. No page SHALL show a code, token or internal detail. "Nothing changed" SHALL appear only where the server committed nothing.
+The callback page and the starting tab SHALL show each web attempt outcome in fixed words: signed in, as a guest, no access, cancelled, failed after approval, EVE down, ended, not confirmed, already on another account, added, granted, not added, not granted, missing permission, wrong character. No page SHALL show a code, token or internal detail. "Nothing changed" SHALL appear only where the server committed nothing.
 
 #### Scenario: Cancelled on EVE's page
 
@@ -406,8 +423,33 @@ The callback page and the starting tab SHALL show each web attempt outcome in fi
 
 #### Scenario: A permission or link whose result is lost
 
-- **WHEN** the starting tab of a permission or add-character attempt hears that the server no longer knows it, its viewer check still reports the session that started the attempt, and no other change moved the epoch
+- **WHEN** the starting tab of an add-character attempt hears that the server no longer knows it, its viewer check still reports the session that started the attempt, and no other change moved the epoch
 - **THEN** it says "Kaname couldn't confirm the change. Your account has been reloaded." and reloads the account, roster and permission views without repeating the change
+
+#### Scenario: An uncertain permission outcome
+
+- **WHEN** a permission result is lost and the tab confirms its starting session
+- **THEN** it says the change could not be confirmed, and only claims the character's details were reloaded when that read succeeds
+- **AND** if the reload fails, Check again reads the details without replaying the permission request
+
+#### Scenario: EVE returns too little access
+
+- **WHEN** EVE approves the requested character without the requested permission
+- **THEN** the callback says "EVE didn't give Kaname the Skills permission. Nothing was saved." followed by "You can close this tab."
+- **AND** the starting tab names Skills as the missing permission, offers a new attempt and shows no scope identifier
+
+#### Scenario: A wrong approval ends in the EVE tab
+
+- **WHEN** EVE approves a different character during a web permission request, including approval after returning control to the server
+- **THEN** the callback says "You approved as another character, so go back to Kaname and try again there." followed by "You can close this tab."
+- **AND** it shows no character name or number, does not tell the pilot to sign in and does not change the active session
+
+#### Scenario: A different character approved on EVE
+
+- **WHEN** the starting tab learns that the pilot selected another character on EVE
+- **THEN** only an authenticated same-account check for that original session can provide the approved character's name to the initiating app
+- **AND** if the check does not confirm membership the app says “another character” without identifying it or its account
+- **AND** neither the callback page nor a read using only the attempt proof reveals the approved name or character number
 
 ### Requirement: An account without access sees why
 

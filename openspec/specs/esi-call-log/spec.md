@@ -150,7 +150,7 @@ Authenticated app reads SHALL use the privacy-scoped interface. The server SHALL
 
 ### Requirement: Receipt ownership and aggregate eligibility follow recorded activity
 
-Each receipt SHALL keep the account, signing character and exclusion status from one live admission snapshot. Link and unlink SHALL NOT reattribute receipts. For a fixed release window, the server SHALL exclude from private threshold qualification every account sharing a recorded character with another account in the window. Once a route qualifies, its totals SHALL count its attributed receipts.
+Each receipt SHALL keep the account, target character whose grant served the call, its ownership generation and the account’s exclusion status from one live admission snapshot. Link and unlink SHALL NOT reattribute receipts. For a fixed release window, the server SHALL exclude from private threshold qualification every account sharing a recorded character with another account in the window. Once a route qualifies, its totals SHALL count its attributed receipts.
 
 #### Scenario: Independent accounts qualify the route despite other overlapping accounts
 - **WHEN** five accounts with no shared recorded character and two accounts with a shared recorded character contribute attributed receipts to one private route in the release window
@@ -166,8 +166,19 @@ Each receipt SHALL keep the account, signing character and exclusion status from
 
 #### Scenario: A delayed receipt keeps its admission snapshot
 - **WHEN** an admitted request is held while membership changes, and another request is admitted afterward
-- **THEN** the held request's receipt keeps its original account, signing character and exclusion stamp
+- **THEN** the held request's receipt keeps its original account, target character and exclusion stamp
 - **AND** the later receipt uses its own live admission snapshot
+
+#### Scenario: An alt's grant serves another signer's request
+
+- **WHEN** a pilot signed in as the main reads a linked alt's skills and then unlinks the alt before the receipt arrives
+- **THEN** the receipt names the admitted account, the alt and its ownership generation and the account's exclusion at admission, never the main in place of the alt
+- **AND** neither the former account while the alt is detached nor a different account the alt joins can see that individual receipt
+
+#### Scenario: A linked target's receipt is visible
+
+- **WHEN** the alt stays linked and unblocked under the same ownership generation and a live session on the same account reads its history
+- **THEN** the history includes the alt's eligible receipt regardless of which linked character signed in
 
 ### Requirement: Known membership splits do not qualify as independent accounts
 
@@ -277,7 +288,7 @@ Kaname SHALL advance ownership generation on transfer and stamp every attributed
 
 #### Scenario: A call admitted before transfer records its receipt late
 - **WHEN** a call admitted for the previous owner settles and records its receipt after transfer
-- **THEN** the receipt keeps the old account, signing character, exclusion stamp and ownership generation from admission, and no new owner can read it
+- **THEN** the receipt keeps the old account, target character, exclusion stamp and ownership generation from admission, and no new owner can read it
 
 #### Scenario: Transfer retains the existing aggregate exclusion rule
 - **WHEN** a transferred character starts or joins an account before a release cutoff

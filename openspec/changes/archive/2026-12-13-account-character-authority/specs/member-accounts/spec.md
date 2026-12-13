@@ -44,7 +44,7 @@ Fresh link proof for a character already on the source account SHALL leave membe
 
 ### Requirement: Unlinking ends the removed character's account access
 
-A live session SHALL be able to unlink its account's non-main character. Where this client can remove saved EVE access, let the pilot choose whether to remove it. Bind the choice to the checked permission and control state. The server SHALL commit detachment, revocation of that character's sessions and any chosen server permission removal together. It SHALL preserve the reading assignment. A later sign-in through the detached character cannot regain the old account without a fresh link. Kaname SHALL refuse to unlink the main.
+A live session SHALL be able to unlink its account's non-main characters. Kaname SHALL refuse to unlink the main. Where the client can erase EVE access, it SHALL offer that choice for the checked permission and control state only. The server SHALL commit unlink, revocation of that character's sessions and any chosen server permission removal together. It SHALL preserve the reading assignment. A later sign-in as that character SHALL NOT regain the old account without a fresh link.
 
 #### Scenario: Unlinking an alt
 
