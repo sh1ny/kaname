@@ -216,6 +216,14 @@ app** marks the one you're using. Its end date uses your local time.
 **Sign out** on another row ends just that sign-in, without asking you to
 confirm. The next time you use that browser or app, sign in again.
 
+**Sign out everywhere else** keeps this sign-in and ends all others on
+your account, including any you haven't loaded. It asks for confirmation.
+A sign-in that finishes after the server accepts your request stays active.
+If Kaname can't confirm the result, **Check again** only reads the list.
+It doesn't send another sign-out request. Return to Settings to see the
+result if you left while waiting. Reloading the tab or closing the app
+clears the reminder.
+
 ### M3 live check
 
 Use the local stack and test accounts. Set `KANAME_ESI_SSO_CLIENT_ID`,

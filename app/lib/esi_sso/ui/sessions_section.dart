@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show SemanticsRole;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
@@ -14,6 +15,8 @@ import '../logic/account.dart';
 import '../logic/sessions.dart';
 import '../logic/sign_in.dart';
 
+part 'sign_out_others.dart';
+
 /// The connected account's live sessions. Only mount on visible Settings.
 final class SessionsSection extends ConsumerStatefulWidget {
   /// Uses the device's own clock and time zone, not EVE time.
@@ -26,6 +29,292 @@ final class SessionsSection extends ConsumerStatefulWidget {
 }
 
 final class _SessionsSectionState extends ConsumerState<SessionsSection> {
+  final _everywhere = FocusNode();
+  final _check = FocusNode();
+  ModalRoute<BulkOutcome>? _question;
+  bool _submitted = false;
+  bool _returnedWaiting = false;
+  bool _reported = false;
+  String? _newer;
+  bool _several = false;
+
+  void _closeQuestion() {
+    final route = _question;
+    if (route == null) return;
+    _question = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (route.isActive) route.navigator?.removeRoute(route);
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  Future<void> _ask() async {
+    if (_question != null) return;
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    final binding = ref.read(connectedAccountBindingProvider);
+    final epoch = ref.read(membershipEpochProvider);
+    final withRows = ref.read(sessionsProvider).rows.length > 1;
+    final previous = ref.read(bulkSignOutProvider);
+    final fromRefusal = previous.outcome == BulkOutcome.refused;
+    _submitted = false;
+    late final ModalRoute<BulkOutcome> route;
+    Widget buildQuestion(BuildContext context) => _BulkQuestion(
+      phone: phone,
+      withRows: withRows,
+      ask: () async {
+        if (!mounted ||
+            _question != route ||
+            binding != ref.read(connectedAccountBindingProvider) ||
+            (!_submitted && epoch != ref.read(membershipEpochProvider)) ||
+            ref.read(sessionsProvider) is SessionsHidden) {
+          return null;
+        }
+        setState(() {
+          _submitted = true;
+          _newer = null;
+        });
+        await ref.read(sessionsProvider.notifier).signOutOthers();
+        if (!mounted ||
+            _question != route ||
+            binding != ref.read(connectedAccountBindingProvider)) {
+          return null;
+        }
+        return ref.read(bulkSignOutProvider).outcome;
+      },
+    );
+    route = phone
+        ? ModalBottomSheetRoute<BulkOutcome>(
+            isScrollControlled: true,
+            useSafeArea: true,
+            enableDrag: false,
+            isDismissible: false,
+            builder: buildQuestion,
+            backgroundColor: EmberColors.of(context).panel,
+          )
+        : DialogRoute<BulkOutcome>(
+            context: context,
+            barrierDismissible: false,
+            builder: buildQuestion,
+          );
+    _question = route;
+    final result = await Navigator.of(context, rootNavigator: true).push(route);
+    if (!mounted ||
+        _question != route ||
+        binding != ref.read(connectedAccountBindingProvider)) {
+      return;
+    }
+    setState(() => _question = null);
+    final report = ref.read(bulkSignOutProvider);
+    final actions = ref.read(sessionsProvider.notifier);
+    if (_submitted) actions.leaveDialog();
+    if (report.outcome == BulkOutcome.pending) {
+      _focus(_heading);
+      return;
+    }
+    if (result == BulkOutcome.committed) {
+      _focus(_heading);
+      return;
+    }
+    if (result == BulkOutcome.unknown) {
+      _focus(_check);
+      return;
+    }
+    if (_submitted && report.outcome == BulkOutcome.refused) {
+      final bulk = ref.read(bulkSignOutProvider.notifier);
+      if (fromRefusal) {
+        bulk.acknowledge(report);
+      } else {
+        bulk.dismissRefusal();
+      }
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus(_everywhere.context != null ? _everywhere : _heading);
+    });
+  }
+
+  void _present(
+    BulkSignOutState report,
+    SessionsState page,
+    AppLocalizations l,
+  ) {
+    if (_reported || _question != null || page is SessionsHidden) return;
+    if (report.outcome == BulkOutcome.pending) {
+      _returnedWaiting = true;
+      return;
+    }
+    final refused = report.outcome == BulkOutcome.refused && !report.seen;
+    final success =
+        report.outcome == BulkOutcome.committed && page is! SessionsLoading;
+    if (!refused && !success) return;
+    _reported = true;
+    final waiting = _returnedWaiting;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _reported = false;
+      if (!mounted ||
+          !identical(report, ref.read(bulkSignOutProvider)) ||
+          ref.read(sessionsProvider) is SessionsHidden) {
+        return;
+      }
+      _returnedWaiting = false;
+      ref.read(bulkSignOutProvider.notifier).acknowledge(report);
+      if (refused) {
+        if (!waiting) _focus(_everywhere);
+        return;
+      }
+      if (page.rows.length > 1) {
+        setState(() {
+          _several = page.rows.length > 2;
+          _newer = _several
+              ? l.sessionsNewSeveral
+              : l.sessionsNewOne(_name(l, page.rows[1]));
+        });
+      } else {
+        _show(l.sessionsSuccess);
+      }
+    });
+  }
+
+  Widget _bulkButton(AppLocalizations l) => OutlinedButton(
+    focusNode: _everywhere,
+    onPressed: _ask,
+    child: Text(l.sessionsEverywhere),
+  );
+
+  List<Widget> _bulkContent(
+    SessionsState state,
+    AppLocalizations l,
+    EmberColors c,
+  ) {
+    final report = ref.watch(bulkSignOutProvider);
+    final actions = ref.read(sessionsProvider.notifier);
+    _present(report, state, l);
+    if (report.outcome == BulkOutcome.pending && !actions.original) {
+      return [
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Text(l.sessionsPending),
+        ),
+      ];
+    }
+    final refusal = report.outcome == BulkOutcome.refused && !actions.original;
+    final checking =
+        report.outcome == BulkOutcome.unknown || actions.returnNotice;
+    final unknown = checking && !refusal && state is! SessionsLoading;
+    final ready = state is SessionsReady;
+    final visible = ready && (state.rows.length > 1 || state.next != null);
+    final busy = report.outcome == BulkOutcome.pending;
+    return [
+      if (refusal) ...[
+        Semantics(
+          liveRegion: !report.seen,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l.sessionsAllRefused),
+              Text(l.sessionsRefusalDetail),
+            ],
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          children: [
+            _bulkButton(l),
+            TextButton(
+              onPressed: () {
+                ref.read(bulkSignOutProvider.notifier).dismissRefusal();
+                _focus(_heading);
+              },
+              child: Text(l.gateNoticeDismiss),
+            ),
+          ],
+        ),
+      ],
+      if (_newer case final message?) ...[
+        Semantics(
+          liveRegion: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l.sessionsNew),
+              Text(message),
+              Text(
+                _several
+                    ? l.sessionsUnexpectedSeveral
+                    : l.sessionsUnexpectedOne,
+              ),
+            ],
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () {
+              setState(() => _newer = null);
+              _focus(_heading);
+            },
+            child: Text(l.gateNoticeDismiss),
+          ),
+        ),
+      ],
+      if (unknown) ...[
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l.sessionsUnknownResult),
+              Text(ready ? l.sessionsMaybe : l.sessionsMaybeNoList),
+            ],
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          children: [
+            TextButton(
+              focusNode: _check,
+              onPressed: () => _page(),
+              child: Text(l.sessionsCheck),
+            ),
+            if (actions.checked) _bulkButton(l),
+          ],
+        ),
+      ],
+      ...switch (state) {
+        SessionsHidden() => const <Widget>[],
+        SessionsLoading() => [const _Loading()],
+        SessionsUnsupported() => [
+          Text(l.sessionsUnsupported),
+          Text(l.sessionsUpdate),
+        ],
+        SessionsUnavailable(:final reading) => [
+          if (unknown && !actions.checked)
+            Text(l.sessionsFailed)
+          else
+            _error(l.sessionsFailed),
+          if (!unknown)
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton(
+                  focusNode: _retry,
+                  onPressed: () {
+                    if (!reading) unawaited(_page());
+                  },
+                  child: Text(l.sessionsTry),
+                ),
+                if (!refusal && !busy) _bulkButton(l),
+              ],
+            ),
+        ],
+        SessionsReady() => _list(l, c, state),
+      },
+      if (visible && !refusal && !unknown && !busy)
+        Align(alignment: Alignment.centerRight, child: _bulkButton(l)),
+    ];
+  }
+
   final _heading = FocusNode(skipTraversal: true);
   final _area = FocusNode(canRequestFocus: false);
   final _retry = FocusNode();
@@ -46,6 +335,9 @@ final class _SessionsSectionState extends ConsumerState<SessionsSection> {
   @override
   void dispose() {
     _replacement.showingList = false;
+    _closeQuestion();
+    _everywhere.dispose();
+    _check.dispose();
     _timer?.cancel();
     _heading.dispose();
     _area.dispose();
@@ -60,6 +352,7 @@ final class _SessionsSectionState extends ConsumerState<SessionsSection> {
   void _focus(FocusNode focus) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted ||
+          _question != null ||
           focus.context == null ||
           ModalRoute.isCurrentOf(context) == false) {
         return;
@@ -114,7 +407,11 @@ final class _SessionsSectionState extends ConsumerState<SessionsSection> {
         _focus(_heading);
       }
     } else if (page is SessionsUnavailable) {
-      _focus(_retry);
+      _focus(
+        ref.read(bulkSignOutProvider).outcome == BulkOutcome.unknown
+            ? _check
+            : _retry,
+      );
     }
   }
 
@@ -182,7 +479,14 @@ final class _SessionsSectionState extends ConsumerState<SessionsSection> {
       }
       _announcement = null;
       _result = null;
+      _newer = null;
+      _returnedWaiting = false;
+      _closeQuestion();
       if (_area.hasFocus) _focus(_heading);
+    });
+    ref.listen(membershipEpochProvider, (_, _) {
+      _newer = null;
+      if (!_submitted) _closeQuestion();
     });
     final replacement = ref.watch(listReplacementProvider);
     final state = ref.watch(sessionsProvider);
@@ -193,7 +497,11 @@ final class _SessionsSectionState extends ConsumerState<SessionsSection> {
       node.dispose();
       return true;
     });
-    if (state is SessionsHidden) return const SizedBox.shrink();
+    if (state is SessionsHidden) {
+      _closeQuestion();
+      _newer = null;
+      return const SizedBox.shrink();
+    }
     final l = AppLocalizations.of(context);
     final c = EmberColors.of(context);
     return OverlayPortal(
@@ -262,29 +570,7 @@ final class _SessionsSectionState extends ConsumerState<SessionsSection> {
                   label: message,
                   child: const SizedBox.shrink(),
                 ),
-              ...switch (state) {
-                SessionsHidden() => const <Widget>[],
-                SessionsLoading() => [const _Loading()],
-                SessionsUnsupported() => [
-                  Text(l.sessionsUnsupported),
-                  Text(l.sessionsUpdate),
-                ],
-                SessionsUnavailable(:final reading) => [
-                  _error(l.sessionsFailed),
-                  Wrap(
-                    children: [
-                      TextButton(
-                        focusNode: _retry,
-                        onPressed: () {
-                          if (!reading) unawaited(_page());
-                        },
-                        child: Text(l.sessionsTry),
-                      ),
-                    ],
-                  ),
-                ],
-                SessionsReady() => _list(l, c, state),
-              },
+              ..._bulkContent(state, l, c),
             ],
           ),
         ),

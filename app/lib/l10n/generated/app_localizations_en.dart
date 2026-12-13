@@ -1429,6 +1429,69 @@ class AppLocalizationsEn extends AppLocalizations {
       'Another tab signed in again. This page now shows that sign-in.';
 
   @override
+  String get sessionsEverywhere => 'Sign out everywhere else';
+
+  @override
+  String get sessionsQuestion => 'Sign out everywhere else?';
+
+  @override
+  String get sessionsEveryAccount =>
+      'Every other browser and app on your account is signed out, whichever character it used.';
+
+  @override
+  String get sessionsStay => 'You stay signed in here.';
+
+  @override
+  String get sessionsLater =>
+      'Signing in again there undoes it. Anything that signs in after you press stays signed in.';
+
+  @override
+  String get sessionsPending => 'Signing out everywhere else…';
+
+  @override
+  String get sessionsSuccess => 'Signed out everywhere else';
+
+  @override
+  String get sessionsNew => 'Signed out everywhere else.';
+
+  @override
+  String sessionsNewOne(String device) {
+    return '$device signed in after you pressed, so it stays signed in.';
+  }
+
+  @override
+  String get sessionsNewSeveral =>
+      'Some sign-ins are newer than your press, so they stay signed in.';
+
+  @override
+  String get sessionsUnexpectedOne =>
+      'If that wasn\'t you, sign it out in the list.';
+
+  @override
+  String get sessionsUnexpectedSeveral =>
+      'If one wasn\'t you, sign it out in the list.';
+
+  @override
+  String get sessionsOthersRefused => 'Kaname couldn\'t sign the others out.';
+
+  @override
+  String get sessionsAllRefused =>
+      'Kaname couldn\'t sign you out everywhere else.';
+
+  @override
+  String get sessionsRefusalDetail =>
+      'The server refused it, so it changed nothing.';
+
+  @override
+  String get sessionsUnknownResult => 'Kaname couldn\'t confirm this sign-out.';
+
+  @override
+  String get sessionsMaybe => 'The others may still be signed in.';
+
+  @override
+  String get sessionsMaybeNoList => 'It may or may not have happened.';
+
+  @override
   String get gateSignInGeneric => 'Sign in to Kaname';
 
   @override

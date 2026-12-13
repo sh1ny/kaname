@@ -8,6 +8,8 @@ import '../data/connected_account.dart';
 import 'account.dart';
 import 'sign_in.dart';
 
+part 'bulk_sign_out.dart';
+
 /// The action available on one outstanding or failed row.
 enum RowAction { sending, retry, check }
 
@@ -101,12 +103,86 @@ final class SessionsNotifier extends Notifier<SessionsState> {
   int _readId = 0;
   ConnectedSession? _session;
   Set<String>? _removedWhileReading;
+  Completer<bool>? _rowBarrier;
+  int _rowRevision = 0;
+  bool _original = false;
+  bool _checked = false;
+  bool _returnNotice = false;
+
+  /// Whether a failed check allows a new, separately confirmed write.
+  bool get checked => _checked;
+
+  /// The returning read found others after a lost reply. Explain it once.
+  bool get returnNotice => _returnNotice;
+
+  /// Marks a visible confirmed operation, distinct from a later visit.
+  bool get original => _original;
+
+  void _releaseRows({required bool restore}) {
+    if (!restore) _rowRevision++;
+    _rowBarrier?.complete(restore);
+    _rowBarrier = null;
+  }
+
+  /// Sends immediately, even while a row or list request is outstanding.
+  Future<void> signOutOthers() async {
+    final current = state;
+    final actor = _session;
+    if (actor == null ||
+        current is SessionsHidden ||
+        ref.read(membershipReadSuspendedProvider) ||
+        ref.read(bulkSignOutProvider).outcome == BulkOutcome.pending) {
+      return;
+    }
+    _original = true;
+    _readId++;
+    _removedWhileReading = null;
+    _rowBarrier = Completer<bool>();
+    if (current is SessionsReady) {
+      state = current._update(reading: false);
+    } else if (current is SessionsUnavailable) {
+      state = const SessionsUnavailable();
+    }
+    await ref.read(bulkSignOutProvider.notifier)._send(actor);
+  }
+
+  /// Back dismisses only the question. The credential still owns its result.
+  void leaveDialog() {
+    _original = false;
+    if (ref.read(bulkSignOutProvider).outcome == BulkOutcome.pending) {
+      _readId++;
+      _releaseRows(restore: false);
+      state = const SessionsLoading();
+    }
+  }
+
+  void _settled(BulkOutcome outcome) {
+    _releaseRows(restore: outcome == BulkOutcome.refused);
+    if (!_original || outcome == BulkOutcome.committed) {
+      state = const SessionsLoading();
+      unawaited(_read(null, returning: !_original));
+    } else if (outcome == BulkOutcome.unknown) {
+      _checked = false;
+      _returnNotice = false;
+      if (state case final SessionsReady page) {
+        state = page._update(
+          actions: {
+            for (final entry in page.actions.entries)
+              if (entry.value != RowAction.sending) entry.key: entry.value,
+          },
+        );
+      }
+    }
+  }
 
   @override
   SessionsState build() {
     final generation = ++_generation;
+    _checked = false;
+    _returnNotice = false;
     ref.onDispose(() {
       _generation++;
+      _releaseRows(restore: false);
       _removedWhileReading = null;
     });
     final target = ref.watch(serverTargetProvider);
@@ -118,14 +194,28 @@ final class SessionsNotifier extends Notifier<SessionsState> {
         binding == null ||
         target is! ConfiguredServer ||
         target.uri.origin != binding.origin) {
+      _original = false;
       return const SessionsHidden();
     }
     _session = ref.read(connectedAccountSessionProvider)!;
-    unawaited(
-      Future<void>.microtask(() async {
-        if (_active(generation)) await _read(null);
-      }),
-    );
+    final bulk = ref.read(bulkSignOutProvider);
+    if (bulk.outcome != BulkOutcome.pending) _original = false;
+    ref.listen(bulkSignOutProvider, (prior, next) {
+      if (prior?.outcome == BulkOutcome.pending &&
+          next.outcome != BulkOutcome.idle) {
+        _settled(next.outcome);
+      }
+    });
+    if (bulk.outcome != BulkOutcome.pending || _original) {
+      final readId = _readId;
+      unawaited(
+        Future<void>.microtask(() async {
+          if (_active(generation) && readId == _readId) {
+            await _read(null, returning: true);
+          }
+        }),
+      );
+    }
     return const SessionsLoading();
   }
 
@@ -154,7 +244,8 @@ final class SessionsNotifier extends Notifier<SessionsState> {
     }
   }
 
-  Future<void> _read(String? after) async {
+  Future<void> _read(String? after, {bool returning = false}) async {
+    final report = ref.read(bulkSignOutProvider);
     final generation = _generation;
     final id = ++_readId;
     final session = _session!;
@@ -188,13 +279,28 @@ final class SessionsNotifier extends Notifier<SessionsState> {
                 initial.actions[item.key] != item.value)
               item.key: item.value,
         };
+        if (after == null && report.outcome != BulkOutcome.pending) {
+          _checked = false;
+          _returnNotice =
+              returning &&
+              report.outcome == BulkOutcome.unknown &&
+              entries.length > 1;
+          ref.read(bulkSignOutProvider.notifier)._checked();
+        }
         state = SessionsReady(entries, result.next, actions: actions);
         return;
       }
     }
+    if (after == null && (report.uncertain || _returnNotice)) {
+      _checked = true;
+      if (_returnNotice) {
+        _returnNotice = false;
+        ref.read(bulkSignOutProvider.notifier)._missedCheck();
+      }
+    }
     state = after != null && current is SessionsReady
         ? current._update(reading: false, moreFailed: true)
-        : result == SessionsFailure.unsupported
+        : result == SessionsFailure.unsupported && !_checked
         ? const SessionsUnsupported()
         : const SessionsUnavailable();
   }
@@ -209,6 +315,7 @@ final class SessionsNotifier extends Notifier<SessionsState> {
     }
     final generation = _generation;
     final session = _session!;
+    final rowRevision = _rowRevision;
     state = shown._update(actions: {...shown.actions, key: RowAction.sending});
     final result = await session.revokeEntry(key);
     if (!_active(generation)) return null;
@@ -216,6 +323,10 @@ final class SessionsNotifier extends Notifier<SessionsState> {
       await ref.read(accountProvider.notifier).checkSession(session);
       if (!_active(generation)) return null;
     }
+    while (_rowBarrier != null) {
+      if (!await _rowBarrier!.future || !_active(generation)) return null;
+    }
+    if (rowRevision != _rowRevision) return null;
     final current = state;
     if (current is! SessionsReady ||
         current.actions[key] != RowAction.sending) {

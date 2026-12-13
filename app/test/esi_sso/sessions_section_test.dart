@@ -349,7 +349,8 @@ void main() {
     final unlink = app.container
         .read(accountProvider.notifier)
         .unlink('2112000002');
-    await t.pumpAndSettle();
+    await t.pump();
+    expect(app.container.read(accountProvider), isA<AccountWorking>());
     expect(find.text(_title), findsNothing);
     reply.complete(http.Response('', 503));
     await unlink;

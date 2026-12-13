@@ -2557,6 +2557,114 @@ abstract class AppLocalizations {
   /// **'Another tab signed in again. This page now shows that sign-in.'**
   String get sessionsReplaced;
 
+  /// No description provided for @sessionsEverywhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out everywhere else'**
+  String get sessionsEverywhere;
+
+  /// No description provided for @sessionsQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out everywhere else?'**
+  String get sessionsQuestion;
+
+  /// No description provided for @sessionsEveryAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Every other browser and app on your account is signed out, whichever character it used.'**
+  String get sessionsEveryAccount;
+
+  /// No description provided for @sessionsStay.
+  ///
+  /// In en, this message translates to:
+  /// **'You stay signed in here.'**
+  String get sessionsStay;
+
+  /// No description provided for @sessionsLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in again there undoes it. Anything that signs in after you press stays signed in.'**
+  String get sessionsLater;
+
+  /// No description provided for @sessionsPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing out everywhere else…'**
+  String get sessionsPending;
+
+  /// No description provided for @sessionsSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out everywhere else'**
+  String get sessionsSuccess;
+
+  /// No description provided for @sessionsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out everywhere else.'**
+  String get sessionsNew;
+
+  /// No description provided for @sessionsNewOne.
+  ///
+  /// In en, this message translates to:
+  /// **'{device} signed in after you pressed, so it stays signed in.'**
+  String sessionsNewOne(String device);
+
+  /// No description provided for @sessionsNewSeveral.
+  ///
+  /// In en, this message translates to:
+  /// **'Some sign-ins are newer than your press, so they stay signed in.'**
+  String get sessionsNewSeveral;
+
+  /// No description provided for @sessionsUnexpectedOne.
+  ///
+  /// In en, this message translates to:
+  /// **'If that wasn\'t you, sign it out in the list.'**
+  String get sessionsUnexpectedOne;
+
+  /// No description provided for @sessionsUnexpectedSeveral.
+  ///
+  /// In en, this message translates to:
+  /// **'If one wasn\'t you, sign it out in the list.'**
+  String get sessionsUnexpectedSeveral;
+
+  /// No description provided for @sessionsOthersRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t sign the others out.'**
+  String get sessionsOthersRefused;
+
+  /// No description provided for @sessionsAllRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t sign you out everywhere else.'**
+  String get sessionsAllRefused;
+
+  /// No description provided for @sessionsRefusalDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The server refused it, so it changed nothing.'**
+  String get sessionsRefusalDetail;
+
+  /// No description provided for @sessionsUnknownResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm this sign-out.'**
+  String get sessionsUnknownResult;
+
+  /// No description provided for @sessionsMaybe.
+  ///
+  /// In en, this message translates to:
+  /// **'The others may still be signed in.'**
+  String get sessionsMaybe;
+
+  /// No description provided for @sessionsMaybeNoList.
+  ///
+  /// In en, this message translates to:
+  /// **'It may or may not have happened.'**
+  String get sessionsMaybeNoList;
+
   /// Heading of the sign-in page when the address is the root or no page owns it.
   ///
   /// In en, this message translates to:

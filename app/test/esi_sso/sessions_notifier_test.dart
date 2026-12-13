@@ -146,6 +146,125 @@ void main() {
       }
     });
   }
+
+  const bulk = '/auth/esi/revoke-others';
+  for (final resultFirst in [true, false]) {
+    test('An alt joins during sign-out: result first $resultFirst', () async {
+      final done = Completer<http.Response>();
+      final join = Completer<http.Response>();
+      final sent = Completer<void>();
+      server.routes[bulk] = (_) => done.future;
+      final request = actions.signOutOthers();
+      server.routes[_list] = (_) {
+        sent.complete();
+        return join.future;
+      };
+      tab.container.read(membershipEpochProvider.notifier).advance();
+      await sent.future;
+      server.routes[_list] = (_) => json(signIns([signInRow(0)]));
+      if (!resultFirst) {
+        join.complete(json(signIns(shown)));
+        await settle();
+      }
+      done.complete(json({'status': 'revokedOthers'}));
+      await request;
+      if (resultFirst) join.complete(json(signIns(shown)));
+      await settle();
+      expect(server.to(_list), hasLength(3));
+      expect(server.to(bulk), hasLength(1));
+      expect(read().rows.single.current, isTrue);
+      expect(
+        tab.container.read(bulkSignOutProvider).outcome,
+        BulkOutcome.committed,
+      );
+    });
+  }
+  test('A different credential takes over', () async {
+    final done = Completer<http.Response>();
+    final sent = Completer<void>();
+    server.routes[bulk] = (_) {
+      sent.complete();
+      return done.future;
+    };
+    final request = actions.signOutOthers();
+    await sent.future;
+    await actions.signOutOthers();
+    expect(server.to(bulk), hasLength(1));
+    server.signIn(refOf('b'));
+    await tab.notifier.checkViewer();
+    done.complete(json({'status': 'revokedOthers'}));
+    await request;
+    await settle();
+    expect(tab.container.read(bulkSignOutProvider).outcome, BulkOutcome.idle);
+    expect(read().rows, hasLength(3));
+    expect(server.to(_list), hasLength(2));
+  });
+  for (final single in ['revoked', 'absent', 'busy', 'lost']) {
+    for (final all in ['revokedOthers', 'busy', 'lost']) {
+      for (final rowFirst in [true, false]) {
+        test(
+          'A bulk refusal restores a row outcome: $single, $all, row first $rowFirst',
+          () async {
+            final row = Completer<http.Response>();
+            final done = Completer<http.Response>();
+            final started = Completer<void>();
+            final sent = Completer<void>();
+            server.routes[_end] = (_) {
+              started.complete();
+              return row.future;
+            };
+            server.routes[bulk] = (_) {
+              sent.complete();
+              return done.future;
+            };
+            server.routes[_list] = (_) => json(signIns([signInRow(0)]));
+            final key = sessionKey(1);
+            final one = actions.remove(key);
+            await started.future;
+            final multiple = actions.signOutOthers();
+            await sent.future;
+            http.Response reply(String status) => json(
+              {'status': status},
+              status == 'busy'
+                  ? 429
+                  : status == 'lost'
+                  ? 502
+                  : 200,
+            );
+            if (rowFirst) {
+              row.complete(reply(single));
+              await settle();
+              expect(read().rows, hasLength(3));
+              expect(read().actions[key], RowAction.sending);
+            }
+            done.complete(reply(all));
+            await multiple;
+            if (!rowFirst) row.complete(reply(single));
+            final feedback = await one;
+            await settle();
+            expect(server.to(bulk), hasLength(1));
+            expect(server.to(_end), hasLength(1));
+            if (all == 'busy') {
+              expect(feedback, isNotNull);
+              expect(
+                read().rows.map((r) => r.key).contains(key),
+                single == 'busy' || single == 'lost',
+              );
+              expect(read().actions[key], switch (single) {
+                'lost' => RowAction.check,
+                'busy' => RowAction.retry,
+                _ => null,
+              });
+            } else {
+              expect(feedback, isNull);
+              expect(read().actions, isEmpty);
+              expect(read().rows, hasLength(all == 'lost' ? 3 : 1));
+            }
+          },
+        );
+      }
+    }
+  }
   test('Concurrent actions settle by key, not position', () async {
     final first = Completer<http.Response>();
     final sent = Completer<void>();
