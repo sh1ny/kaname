@@ -451,12 +451,10 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     final enabled = usable && !working && !waiting && !flow.starting;
     final browser = account is AccountBrowser ? account : null;
     final words = flow.words;
-    return Column(
-      key: SignInKeys.page,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (name != null)
-          Semantics(
+    final ended = account is AccountIdle && account.sessionEnded;
+    final heading = name == null
+        ? _Heading(l10n.gateSignInGeneric, widgetKey: SignInKeys.headingGeneric)
+        : Semantics(
             header: true,
             child: Wrap(
               key: SignInKeys.headingPage,
@@ -473,12 +471,30 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                 ),
               ],
             ),
-          )
-        else
-          _Heading(
-            l10n.gateSignInGeneric,
-            widgetKey: SignInKeys.headingGeneric,
+          );
+    return Column(
+      key: SignInKeys.page,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (ended) ...[
+          Focus(
+            autofocus: true,
+            skipTraversal: true,
+            child: Semantics(
+              header: true,
+              liveRegion: true,
+              excludeSemantics: true,
+              label:
+                  '${l10n.gateSessionEnded} ${name == null ? l10n.gateSignInGeneric : '${l10n.gateSignInToOpen} $name'}',
+              child: heading,
+            ),
           ),
+          const SizedBox(height: EmberSpace.md),
+          ExcludeSemantics(child: _Body(l10n.gateSessionEnded)),
+          const SizedBox(height: EmberSpace.sm),
+          _Body(l10n.gateSessionExpiry),
+        ] else
+          heading,
         const SizedBox(height: EmberSpace.lg),
         Align(
           alignment: AlignmentDirectional.centerStart,

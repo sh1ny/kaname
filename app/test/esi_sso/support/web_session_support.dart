@@ -49,6 +49,9 @@ final class FakeBrowserServer {
   /// When set, a viewer request waits for it, as a slow server does.
   Completer<void>? holdViewer;
 
+  /// Signals that a response has captured the current browser session.
+  void Function()? viewerArrived;
+
   /// The bodies the end-by-reference route received.
   final ended = <String>[];
 
@@ -95,6 +98,7 @@ final class FakeBrowserServer {
                 'standing': standings[cookie] ?? 'member',
               });
         final hold = holdViewer;
+        viewerArrived?.call();
         if (hold != null) await hold.future;
         return reply;
       case '/auth/esi/session/end':

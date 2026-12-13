@@ -242,6 +242,7 @@ final class SignInNotifier extends Notifier<SignInState> {
   bool _again = false;
   Landing? _landing;
   _PendingReload? _pendingReload;
+  int _reloadGeneration = 0;
 
   /// Whether a sign-in attempt the server no longer knew was dropped and no
   /// viewer check has confirmed a session or its absence since. It outlives a
@@ -287,6 +288,7 @@ final class SignInNotifier extends Notifier<SignInState> {
       }
     });
     _pendingReload = null;
+    _reloadGeneration++;
     // A notice is dropped when the session or epoch it was made for goes,
     // whichever path changed it; a refresh that found the account busy runs
     // when the account is idle again.
@@ -405,6 +407,10 @@ final class SignInNotifier extends Notifier<SignInState> {
       // A sign-in waits for its outcome alone; a permission or link also
       // asks which session the tab should show.
       if (settled || tracked.attempt.kind == WebAttemptKind.signIn) return;
+    }
+    if (_pendingReload != null && _shownRef == null) {
+      await _runPendingReload();
+      return;
     }
     await _viewerCheck(_landing);
     // A reload that could not finish runs again on the next check.
@@ -626,6 +632,7 @@ final class SignInNotifier extends Notifier<SignInState> {
     }
     // A reload the account was too busy to run stays pending and is not
     // announced; it runs when the account is idle again (design D12).
+    _reloadGeneration++;
     _pendingReload = pending;
     await _runPendingReload();
   }
@@ -652,12 +659,17 @@ final class SignInNotifier extends Notifier<SignInState> {
     );
   }
 
+  /// Take the reload before a viewer update notifies idle listeners. Restore
+  /// it only if no newer reload has replaced it, even if that one finished.
   Future<void> _runPendingReload() async {
     final pending = _pendingReload;
     if (pending == null || !ref.mounted) return;
+    final generation = _reloadGeneration;
     _pendingReload = null;
-    final ran = await _account.reloadViewer();
-    if (!ref.mounted) return;
+    final ran = _shownRef == null
+        ? await _viewerCheck(_landing)
+        : await _account.reloadViewer();
+    if (!ref.mounted || generation != _reloadGeneration) return;
     if (!ran) {
       _pendingReload ??= pending;
       return;
@@ -669,9 +681,9 @@ final class SignInNotifier extends Notifier<SignInState> {
     _announce(pending);
   }
 
-  Future<void> _viewerCheck(Landing? landing) async {
+  Future<bool> _viewerCheck(Landing? landing) async {
     final check = await _account.checkViewer();
-    if (!ref.mounted) return;
+    if (!ref.mounted) return false;
     switch (check) {
       case ViewerCheckSession(:final session):
         _lostAttempt = false;
@@ -721,6 +733,7 @@ final class SignInNotifier extends Notifier<SignInState> {
           );
         }
     }
+    return check is ViewerCheckSession || check is ViewerCheckNone;
   }
 
   static String? _referenceOf(ConnectedSession? session) =>

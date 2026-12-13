@@ -11,22 +11,22 @@
 | esi-sso → Connected sessions have a fixed lifetime | Another sign-in reaches the limit | `S/esi/connected_sso_test.dart` | Another sign-in reaches the limit | green |
 | esi-sso → Connected sessions have a fixed lifetime | An active browser survives native restarts | `S/esi/connected_sso_test.dart` | An active browser survives native restarts | green |
 | esi-sso → Connected sessions have a fixed lifetime | Unknown activity and equal times | `S/esi/connected_sso_test.dart` | Unknown activity and equal times | green |
-| esi-sso → Connected sessions have a fixed lifetime | Restart a connected native app | `A/esi_sso/native_sign_in_page_test.dart` | Restart a connected native app | red |
+| esi-sso → Connected sessions have a fixed lifetime | Restart a connected native app | `A/esi_sso/native_sign_in_page_test.dart` | Restart a connected native app | green |
 | esi-sso → Session descriptions protect device privacy | Activity cannot be recorded | `S/esi/connected_sso_test.dart` | Activity cannot be recorded | green |
 | esi-sso → Session descriptions protect device privacy | Browser and connected app use the same character | `S/esi/connected_sso_test.dart` | Browser and connected app use the same character | green |
 | esi-sso → Session descriptions protect device privacy | Old or unrecognised client | `S/esi/connected_sso_test.dart` | Old or unrecognised client | green |
 | esi-sso → Session descriptions protect device privacy | A session is denied | `S/esi/connected_sso_test.dart` | A session is denied | green |
 | web-session → The cookie shares the session's fixed expiry | The callback finishes after session creation | `S/esi/sso_web_callback_test.dart` | The callback finishes after session creation | green |
 | web-session → The cookie shares the session's fixed expiry | Use near expiry | `S/esi/sso_web_callback_test.dart` | Use near expiry | green |
-| web-session → A connected app explains a lost session without guessing the cause | An open page loses its viewer | `A/esi_sso/session_gate_test.dart` | An open page loses its viewer | red |
-| web-session → A connected app explains a lost session without guessing the cause | No previous viewer | `A/esi_sso/session_gate_test.dart` | No previous viewer | red |
+| web-session → A connected app explains a lost session without guessing the cause | An open page loses its viewer | `A/esi_sso/session_gate_test.dart` | An open page loses its viewer | green |
+| web-session → A connected app explains a lost session without guessing the cause | No previous viewer | `A/esi_sso/session_gate_test.dart` | No previous viewer | green |
 | web-session → A connected app explains a lost session without guessing the cause | The same character signs in elsewhere in the browser | `A/esi_sso/sessions_section_test.dart` | The same character signs in elsewhere in the browser | red |
-| web-session → A refusal checks the session that received it | Concurrent refusals for one session | `A/esi_sso/session_checks_test.dart` | Concurrent refusals for one session | red |
-| web-session → A refusal checks the session that received it | A focus check adopts another session during a refusal check | `A/esi_sso/session_checks_test.dart` | A focus check adopts another session during a refusal check | red |
-| web-session → A settled write checks the browser even when the tab shows no session | A link finishes after another tab signs in | `A/esi_sso/write_outcome_test.dart` | A link finishes after another tab signs in | red |
-| web-session → A settled write checks the browser even when the tab shows no session | The old outcome was lost | `A/esi_sso/write_outcome_test.dart` | The old outcome was lost | red |
-| web-session → A settled write checks the browser even when the tab shows no session | No cookie remains | `A/esi_sso/write_outcome_test.dart` | No cookie remains | red |
-| web-session → A settled write checks the browser even when the tab shows no session | Recovery is not a signed-out tab | `A/esi_sso/write_outcome_test.dart` | Recovery is not a signed-out tab | red |
+| web-session → A refusal checks the session that received it | Concurrent refusals for one session | `A/esi_sso/session_checks_test.dart` | Concurrent refusals for one session | green |
+| web-session → A refusal checks the session that received it | A focus check adopts another session during a refusal check | `A/esi_sso/session_checks_test.dart` | A focus check adopts another session during a refusal check | green |
+| web-session → A settled write checks the browser even when the tab shows no session | A link finishes after another tab signs in | `A/esi_sso/write_outcome_test.dart` | A link finishes after another tab signs in | green |
+| web-session → A settled write checks the browser even when the tab shows no session | The old outcome was lost | `A/esi_sso/write_outcome_test.dart` | The old outcome was lost | green |
+| web-session → A settled write checks the browser even when the tab shows no session | No cookie remains | `A/esi_sso/write_outcome_test.dart` | No cookie remains | green |
+| web-session → A settled write checks the browser even when the tab shows no session | Recovery is not a signed-out tab | `A/esi_sso/write_outcome_test.dart` | Recovery is not a signed-out tab | green |
 | web-session → Remote session controls use the shown cookie session | End a second browser | `S/esi/session_management_test.dart` | End a second browser | green |
 | web-session → Remote session controls use the shown cookie session | Sign out everywhere else from a browser | `S/esi/session_management_test.dart` | Sign out everywhere else from a browser | green |
 | web-session → Remote session controls use the shown cookie session | The cookie switched while Settings stayed open | `S/esi/session_management_test.dart` | The cookie switched while Settings stayed open | green |
@@ -102,11 +102,11 @@
 
 ## 4. Correct viewer checks and sign-in feedback
 
-- [ ] 4.1 Establish row 16 as a same-session regression test and verify it passes. Write failing tests for both #74 races, rows 17–21. Hold A's refusal, adopt B, refuse B twice and finish the checks in both orders. Also change only the viewer object, then refuse a call holding the old instance. Test settled links and permissions after losing the viewer with a replacement, no cookie, a lost outcome, an unavailable check and pending recovery. Verify the missed checks or stale outcomes before changing the logic.
-- [ ] 4.2 Implement D4, keying both guards and the pending check by origin and credential. Document C3 on `AccountNotifier.checkSession`. Verify rows 16–17 and the static-data admin, roster and call-log callers. Mark the two rows green.
-- [ ] 4.3 Require a confirmed viewer or absence before consuming a signed-out tab's pending write reload. Document C10 on `SignInNotifier._runPendingReload`. Exercise idle notification during a reload and a newer pending reload after failure. Verify rows 18–21 and the existing unlink recovery tests, then mark those rows green.
-- [ ] 4.4 Establish regression coverage for native restart and a fresh visit (6 and 14). Add failing gate tests for row 13. Verify loss by focus, refusal and reload on the applicable platforms, plus sign-out, self-unlink and recovery. Check the three possible causes and return destination without assuming which cause applies.
-- [ ] 4.5 Have the account notifier own the involuntary-loss explanation on web and native. Localize the exact approved D5 text and announce it before the heading. Record C4 on `ConnectedSession`. Verify the named tests and localization checks, then mark rows 6 and 13–14 green.
+- [x] 4.1 Establish row 16 as a same-session regression test and verify it passes. Write failing tests for both #74 races, rows 17–21. Hold A's refusal, adopt B, refuse B twice and finish the checks in both orders. Also change only the viewer object, then refuse a call holding the old instance. Test settled links and permissions after losing the viewer with a replacement, no cookie, a lost outcome, an unavailable check and pending recovery. Verify the missed checks or stale outcomes before changing the logic.
+- [x] 4.2 Implement D4, keying both guards and the pending check by origin and credential. Document C3 on `AccountNotifier.checkSession`. Verify rows 16–17 and the static-data admin, roster and call-log callers. Mark the two rows green.
+- [x] 4.3 Require a confirmed viewer or absence before consuming a signed-out tab's pending write reload. Document C10 on `SignInNotifier._runPendingReload`. Exercise idle notification during a reload and a newer pending reload after failure. Verify rows 18–21 and the existing unlink recovery tests, then mark those rows green.
+- [x] 4.4 Establish regression coverage for native restart and a fresh visit (6 and 14). Add failing gate tests for row 13. Verify loss by focus, refusal and reload on the applicable platforms, plus sign-out, self-unlink and recovery. Check the three possible causes and return destination without assuming which cause applies.
+- [x] 4.5 Have the account notifier own the involuntary-loss explanation on web and native. Localize the exact approved D5 text and announce it before the heading. Record C4 on `ConnectedSession`. Verify the named tests and localization checks, then mark rows 6 and 13–14 green.
 
 ## 5. Connected Settings list and individual actions
 

@@ -129,6 +129,51 @@ bool _enabled(WidgetTester tester) =>
     null;
 
 void main() {
+  testWidgets('Restart a connected native app', (tester) async {
+    final initial = FakeServerHealth();
+    final first = await _pump(
+      tester,
+      target: ConfiguredServer(_server),
+      session: await testSession(),
+      health: initial,
+    );
+    await tester.pump();
+    _answerHealth(initial);
+    await tester.pumpAndSettle();
+    expect(first.container.read(gateProvider), isA<GateOpen>());
+    await tester.pumpWidget(const SizedBox.shrink());
+    final health = FakeServerHealth();
+    final second = await _pump(
+      tester,
+      target: ConfiguredServer(_server),
+      health: health,
+    );
+    await tester.pump();
+    _answerHealth(health);
+    await tester.pumpAndSettle();
+    expect(second.container.read(gateProvider), isA<GateSignIn>());
+    expect(find.text("You've been signed out."), findsNothing);
+    expect(second.container.read(accountProvider).connected, isNull);
+  });
+
+  testWidgets('The native app loses the shown credential', (tester) async {
+    final former = await testSession();
+    final health = FakeServerHealth();
+    final harness = await _pump(
+      tester,
+      target: ConfiguredServer(_server),
+      session: former,
+      health: health,
+    );
+    await tester.pump();
+    _answerHealth(health);
+    await tester.pumpAndSettle();
+    harness.container.read(accountProvider.notifier).rejectConnected(former);
+    await tester.pumpAndSettle();
+    expect(find.text("You've been signed out."), findsOneWidget);
+    expect(find.textContaining('more than eight places'), findsOneWidget);
+  });
+
   testWidgets('a connected desktop app', (tester) async {
     final health = FakeServerHealth();
     final harness = await _pump(

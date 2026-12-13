@@ -225,6 +225,7 @@ final class WebViewerUnknown extends WebViewer {
 
 /// A connected session held only in memory and used only at its original
 /// server: a bearer on native, the cookie's non-secret reference on the web.
+/// Native restart persistence is still pending `native-sign-in-return`.
 final class ConnectedSession implements HolderRemote {
   const ConnectedSession._(this._api, this.pilot, this.credential);
   final ConnectedAccount _api;

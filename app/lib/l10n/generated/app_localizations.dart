@@ -2299,6 +2299,18 @@ abstract class AppLocalizations {
   /// **'Game data'**
   String get paletteGroupGameData;
 
+  /// Announced before the sign-in heading if the app loses a session it was showing.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve been signed out.'**
+  String get gateSessionEnded;
+
+  /// Possible causes only. The server does not report why the session ended.
+  ///
+  /// In en, this message translates to:
+  /// **'A sign-in ends after 30 days. It can end sooner if you sign it out on another device, or sign in with the same character in more than eight places.'**
+  String get gateSessionExpiry;
+
   /// Heading of the sign-in page when the address is the root or no page owns it.
   ///
   /// In en, this message translates to:

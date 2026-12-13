@@ -1236,6 +1236,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paletteGroupGameData => 'Game data';
 
   @override
+  String get gateSessionEnded => 'You\'ve been signed out.';
+
+  @override
+  String get gateSessionExpiry =>
+      'A sign-in ends after 30 days. It can end sooner if you sign it out on another device, or sign in with the same character in more than eight places.';
+
+  @override
   String get gateSignInGeneric => 'Sign in to Kaname';
 
   @override

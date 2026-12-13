@@ -154,6 +154,18 @@ void main() {
     expect(scene.tab.shownRef, _b);
   });
 
+  test('Self-unlink does not claim involuntary loss', () async {
+    final scene = await _Scene.open();
+    scene.server.routes[_unlink] = (_) => json(
+      MemberAccountMutation(status: MemberAccountStatus.selfUnlinked).toJson(),
+    );
+    await scene.tab.notifier.unlink('2112000001');
+    expect(scene.tab.session, isNull);
+    final idle = scene.tab.account as AccountIdle;
+    expect(idle.notice, AccountNotice.signedOut);
+    expect(idle.sessionEnded, isFalse);
+  });
+
   test('no session survives web recovery', () async {
     final scene = await _Scene.open();
     await scene.unlinkAmbiguously();
@@ -162,6 +174,7 @@ void main() {
     await settle();
 
     expect(scene.tab.session, isNull);
+    expect((scene.tab.account as AccountIdle).sessionEnded, isFalse);
     expect(
       scene.tab.container.read(memberRosterProvider),
       isA<MemberRosterHidden>(),
