@@ -54,6 +54,7 @@ void main() {
   late http.Client browser;
   late int exchanges;
   late int refreshes;
+  late int activityTransactions;
   late List<String> issued;
   late List<EsiCallLogEntry> receipts;
   late EsiScheduler scheduler;
@@ -94,6 +95,7 @@ void main() {
     identityLifetime = const Duration(minutes: 20);
     exchanges = 0;
     refreshes = 0;
+    activityTransactions = 0;
     rateLimited = false;
     failViewerLookup = false;
     issued = [];
@@ -201,6 +203,7 @@ void main() {
       bootstrapCharacters: {409},
       callLog: callLog,
       afterCharacterLock: (id) async => await afterCharacterLock?.call(id),
+      onActivityTransaction: () => activityTransactions++,
       now: () {
         if (failViewerLookup) {
           throw const FormatException('synthetic lookup failure');
@@ -4215,6 +4218,39 @@ void main() {
     }
   });
 
+  test('RPCs skip the sampling transaction in an active bucket', () async {
+    final token = await nativeLogin();
+    final initial = clock;
+    final baseline = activityTransactions;
+    Future<void> read() async {
+      expect(
+        (await accountRpc(token, 'page', {'after': null})).statusCode,
+        200,
+      );
+    }
+
+    clock = initial.add(const Duration(minutes: 5, microseconds: -1));
+    await read();
+    expect(activityTransactions, baseline);
+    clock = initial.add(const Duration(minutes: 5));
+    await read();
+    expect(activityTransactions, baseline + 1);
+    expect((await metadata(token))[2], clock);
+    clock = initial.add(const Duration(minutes: 9));
+    await read();
+    expect(activityTransactions, baseline + 1);
+
+    await pod.pod.withSession((s) async {
+      await s.db.unsafeExecute(
+        'UPDATE esi_session SET "lastUsedAt" = NULL WHERE digest = @digest',
+        parameters: QueryParameters.named({'digest': ssoDigest(token)}),
+      );
+    }, enableLogging: false);
+    await read();
+    expect(activityTransactions, baseline + 2);
+    expect((await metadata(token))[2], initial.add(const Duration(minutes: 5)));
+  });
+
   test('Activity cannot be recorded', () async {
     final token = await nativeLogin();
     final initial = await metadata(token);
@@ -4231,7 +4267,9 @@ void main() {
     }, enableLogging: false);
     clock = clock.add(const Duration(minutes: 10));
     expect((await post('viewer', {}, bearer: token)).statusCode, 200);
+    final beforeRpc = activityTransactions;
     expect((await accountRpc(token, 'page', {'after': null})).statusCode, 200);
+    expect(activityTransactions, beforeRpc + 1);
     expect((await post('sessions', {}, bearer: token)).statusCode, 200);
     expect(await metadata(token), initial);
   });

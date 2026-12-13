@@ -14,6 +14,8 @@ import 'session_client.dart';
 
 part 'session_management.dart';
 
+typedef _ReadActivity = void Function(DateTime? lastUsedAt, DateTime bucket);
+
 /// Live account and exact signing character. ESI authority follows the signer.
 typedef SsoViewer = ({
   int accountId,
@@ -76,6 +78,7 @@ final class SsoSessions {
   /// Without a test clock, live reads check expiry against the database clock.
   /// [afterCharacterLock] and [callLog] let integration tests advance proof
   /// time at the character or release lock without waiting for a deadline.
+  /// [onActivityTransaction] observes the start of a sampling transaction.
   /// [afterFirstIdentity] queues public work after an identity commits.
   /// [reportFirstIdentity] reports an unconfirmed enqueue without using the
   /// auth session's disabled logging.
@@ -84,6 +87,7 @@ final class SsoSessions {
     Set<int> bootstrapCharacters = const {},
     EsiCallLogStore? callLog,
     this._afterCharacterLock,
+    this._onActivityTransaction,
     this._afterFirstIdentity,
     this._reportFirstIdentity,
   }) : _bootstrapCharacters = Set.unmodifiable(bootstrapCharacters),
@@ -94,6 +98,7 @@ final class SsoSessions {
   static final _defaultCallLog = EsiCallLogStore();
   final EsiCallLogStore _callLog;
   final Future<void> Function(int character)? _afterCharacterLock;
+  final void Function()? _onActivityTransaction;
   final Future<void> Function(int identityId)? _afterFirstIdentity;
   final void Function(String message)? _reportFirstIdentity;
   static const _firstIdentityBudget = Duration(seconds: 1);
@@ -164,9 +169,18 @@ final class SsoSessions {
         MethodCallSession(:final endpoint) => endpoint,
         _ => null,
       };
-      final current = await _liveWithin(session, digest, endpoint);
+      late bool sampleDue;
+      final current = await _liveWithin(
+        session,
+        digest,
+        endpoint,
+        onActivity: (lastUsedAt, bucket) {
+          sampleDue = lastUsedAt == null || lastUsedAt.isBefore(bucket);
+        },
+      );
       if (current == null) return null;
-      await sampleActivity(session, digest);
+      // Concurrent calls may both see the old bucket. The UPDATE rechecks it.
+      if (sampleDue) await sampleActivity(session, digest);
       return AuthenticationInfo(
         current.accountId.toString(),
         {},
@@ -187,6 +201,7 @@ final class SsoSessions {
   Future<void> sampleActivity(Session session, String digest) async {
     try {
       await session.db.transaction((tx) async {
+        _onActivityTransaction?.call();
         await session.db.unsafeExecute(
           "SET LOCAL statement_timeout = '100ms'",
           transaction: tx,
@@ -229,13 +244,19 @@ final class SsoSessions {
   Future<SsoViewer?> _liveWithin(
     Session session,
     String digest,
-    String? endpoint,
-  ) => switch (statementBudgetFor(endpoint)) {
+    String? endpoint, {
+    _ReadActivity? onActivity,
+  }) => switch (statementBudgetFor(endpoint)) {
     final budget? => session.db.transaction((tx) async {
       await session.db.unsafeExecute(budget, transaction: tx);
-      return _live(session, digest: digest, transaction: tx);
+      return _live(
+        session,
+        digest: digest,
+        transaction: tx,
+        onActivity: onActivity,
+      );
     }),
-    null => _live(session, digest: digest),
+    null => _live(session, digest: digest, onActivity: onActivity),
   };
 
   /// Whether the session cookie value [bearer] still names a live session.
@@ -378,12 +399,14 @@ final class SsoSessions {
     Transaction? transaction,
     bool includeExclusion = false,
     int? browserAttempt,
+    _ReadActivity? onActivity,
   }) async {
     final rows = await session.db.unsafeQuery(
       '''
       SELECT s.id, s."accountId", i.id, i."characterId", i.owner,
              i."characterName", i."wasDetached", $_expired,
              i."ownershipGeneration"
+             ${onActivity == null ? '' : ''', s."lastUsedAt", date_bin('5 minutes', $_databaseUtc, TIMESTAMP 'epoch')'''}
              ${includeExclusion ? ', EXISTS (SELECT 1 FROM esi_call_log_exclusion e WHERE e.id = s."accountId")' : ''}
       $_liveSignerSource AND ${digest != null ? 's.digest = @digest' : _exactSession}
         ${browserAttempt == null ? '' : '''
@@ -408,6 +431,7 @@ final class SsoSessions {
       await _deleteExpired(session, exactId, transaction);
       return null;
     }
+    onActivity?.call(row[9] as DateTime?, row[10] as DateTime);
     final account = row[1] as int;
     final character = row[3] as int;
     return (
@@ -422,7 +446,7 @@ final class SsoSessions {
         wasDetached: row[6] as bool,
         ownershipGeneration: row[8] as int,
       ),
-      accountExcluded: includeExclusion ? row[9] as bool : null,
+      accountExcluded: includeExclusion ? row.last as bool : null,
       sessionId: exactId,
     );
   }
