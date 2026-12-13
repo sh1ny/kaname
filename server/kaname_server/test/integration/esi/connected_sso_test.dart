@@ -4138,6 +4138,21 @@ void main() {
     enableLogging: false,
   );
 
+  test(
+    'An attempt already open at EVE survives signing out everywhere else',
+    () async {
+      final active = await nativeLogin();
+      final victim = await nativeLogin();
+      final pending = await begin();
+      final reply = await post('revoke-others', {}, bearer: active);
+      expect(reply.statusCode, 200);
+      expect(await sessionExists(victim), isFalse);
+      final later = sessionIn(await rawCallback(pending));
+      expect((await post('viewer', {}, bearer: later)).statusCode, 200);
+      expect((await post('viewer', {}, bearer: active)).statusCode, 200);
+    },
+  );
+
   test('An active browser and app both reach expiry', () async {
     final start = clock;
     final web = (await signIn())['session'] as String;

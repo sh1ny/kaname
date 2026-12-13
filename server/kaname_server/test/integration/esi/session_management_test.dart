@@ -155,6 +155,267 @@ void main() {
     return (a, b).wait;
   }
 
+  Future<CookieReply> bulk({CookiePilot? asPilot}) =>
+      call('revoke-others', asPilot: asPilot);
+  const done = {'status': 'revokedOthers'};
+
+  test('Sign out everywhere else from a browser', () async {
+    final other = await pod.signIn(410);
+    for (final headers in [
+      pod.browserHeaders(actor, named: other.ref),
+      pod.browserHeaders(null, named: actor.ref),
+      pod.browserHeaders(actor)..remove(cookieMarker),
+      pod.browserHeaders(actor)..['authorization'] = ['Bearer ${other.bearer}'],
+      native(actor)..['cookie'] = ['$cookieName=${other.bearer}'],
+    ]) {
+      expect(
+        (await call('revoke-others', headers: headers)).status,
+        isIn([400, 401, 409]),
+      );
+    }
+    for (final body in ['null', '[]', '{"account":1}', '{"entry":null}']) {
+      expect((await call('revoke-others', body: body)).status, 400);
+    }
+    expect(await pod.sessionExists(other), isTrue);
+    expect(ok(await bulk()), done);
+    expect(await pod.sessionExists(other), isFalse);
+    expect(await pod.sessionExists(actor), isTrue);
+  });
+
+  test('Confirm with several characters and pages', () async {
+    final alt = await addAlt();
+    final foreign = await pod.signIn(412);
+    final targets = [
+      actor,
+      for (var i = 0; i < 7; i++) await pod.signIn(410),
+      await pod.signIn(411),
+    ];
+    actor = alt;
+    await sql('UPDATE esi_session SET ref=NULL WHERE ref=@ref', {
+      'ref': targets.first.ref,
+    });
+    await sql(
+      '''INSERT INTO esi_scope_opt_in ("identityId",owner,"scopeClass","policyFingerprint")
+      SELECT id,owner,'skills','policy' FROM esi_identity WHERE "characterId"=410''',
+    );
+    await sql('''INSERT INTO esi_token_vault ("characterId","holderKind","holderId",generation,status,"sealedCredential",fence)
+      VALUES (410,'server','fixture',1,'active','sealed',1)''');
+    expect((await page())['next'], isNotNull);
+    expect(ok(await call('revoke-others', headers: native(actor))), done);
+    for (final target in targets) {
+      expect((await call('sessions', asPilot: target)).status, 401);
+    }
+    expect(await pod.sessionExists(foreign), isTrue);
+    expect(rows(await page()).single['entry'], await key(alt));
+    final authority = await db(
+      (s) => s.db.unsafeQuery('''
+      SELECT v."sealedCredential",o."policyFingerprint" FROM esi_token_vault v
+      JOIN esi_identity i ON v."characterId"=i."characterId"
+      JOIN esi_scope_opt_in o ON o."identityId"=i.id WHERE v."characterId"=410
+    '''),
+    );
+    expect(authority.single.toList(), ['sealed', 'policy']);
+  });
+
+  test('A single sign-out is still pending', () async {
+    for (final singleFirst in [true, false]) {
+      final row = await key(await pod.signIn(410));
+      final extra = await pod.signIn(410);
+      final (one, two) = singleFirst
+          ? await race(() => revoke(row), bulk)
+          : await race(bulk, () => revoke(row));
+      expect(ok(singleFirst ? one : two), {
+        'status': singleFirst ? 'revoked' : 'absent',
+      });
+      expect(ok(singleFirst ? two : one), done);
+      expect(await pod.sessionExists(extra), isFalse);
+      expect(rows(await page()), hasLength(1));
+    }
+  });
+
+  test('Another sign-in finishes before acceptance', () async {
+    final (newer, result) = await race(() => pod.signIn(410), bulk);
+    expect(ok(result), done);
+    expect(await pod.sessionExists(newer), isFalse);
+    expect(await pod.sessionExists(actor), isTrue);
+  });
+
+  test('Another sign-in finishes after acceptance', () async {
+    final other = await pod.signIn(410);
+    final (result, newer) = await race(bulk, () => pod.signIn(410));
+    expect(ok(result), done);
+    expect(await pod.sessionExists(other), isFalse);
+    expect(await pod.sessionExists(newer), isTrue);
+    expect(rows(await page()).last['entry'], await key(newer));
+  });
+
+  test('Another session ends first', () async {
+    final target = await pod.signIn(410);
+    await pod.end(target);
+    expect(ok(await bulk()), done);
+    expect(await pod.sessionExists(actor), isTrue);
+  });
+
+  test('A server error interrupts deletion', () async {
+    final second = await pod.signIn(410);
+    final third = await addAlt();
+    await sql(r'''
+      CREATE FUNCTION fail_bulk() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'rollback'; END
+      $$
+    ''');
+    await sql(
+      'CREATE TRIGGER refuse_delete AFTER DELETE ON esi_session FOR EACH STATEMENT EXECUTE FUNCTION fail_bulk()',
+    );
+    expect((await bulk()).status, 503);
+    for (final pilot in [actor, second, third]) {
+      expect(await pod.sessionExists(pilot), isTrue);
+    }
+    await sql('DROP TRIGGER refuse_delete ON esi_session');
+    expect(ok(await bulk()), done);
+  });
+
+  test(
+    'Competing bulk sign-outs preserve exactly the admitted actor',
+    () async {
+      final rival = await addAlt();
+      final (won, lost) = await race(bulk, () => bulk(asPilot: rival));
+      expect(ok(won), done);
+      expect(lost.status, 401);
+      expect(await pod.sessionExists(actor), isTrue);
+      expect(await pod.sessionExists(rival), isFalse);
+    },
+  );
+
+  test('Expiry at the account lock denies bulk sign-out permanently', () async {
+    final start = pod.now;
+    pod.now = start.add(const Duration(hours: 1));
+    final other = await addAlt();
+    pod.observe = (s) => ObservedDatabaseSession(
+      s,
+      afterAccountLock: (_) async {
+        pod.now = start.add(const Duration(days: 30));
+      },
+    );
+    expect((await bulk()).status, 401);
+    pod.observe = null;
+    pod.now = start;
+    expect(await pod.sessionExists(actor), isFalse);
+    expect(await pod.sessionExists(other), isTrue);
+  });
+
+  test(
+    'An unconfirmed commit cannot revoke a replacement on a check',
+    () async {
+      final other = await pod.signIn(410);
+      pod.afterCommit = () async =>
+          throw StateError('commit acknowledgment lost');
+      expect((await bulk()).status, 503);
+      pod.afterCommit = null;
+      expect(await pod.sessionExists(other), isFalse);
+      final replacement = await pod.signIn(410);
+      expect(rows(await page()).last['entry'], await key(replacement));
+      expect(await pod.sessionExists(replacement), isTrue);
+    },
+  );
+
+  test('Another character requests the same list', () async {
+    final alt = await addAlt();
+    final ready = Completer<void>();
+    final release = Completer<void>();
+    pod.observe = (s) => ObservedDatabaseSession(
+      s,
+      transactionNumber: 2,
+      beforeCommit: () async {
+        if (ready.isCompleted) return;
+        ready.complete();
+        await release.future;
+      },
+    );
+    final first = call('sessions');
+    try {
+      await Future.any([
+        ready.future,
+        first.then<void>((_) => fail('list never read')),
+      ]);
+      expect((await call('sessions', asPilot: alt)).status, 429);
+      expect(ok(await bulk()), done);
+    } finally {
+      release.complete();
+      await first;
+      pod.observe = null;
+    }
+    expect(rows(await page()), hasLength(1));
+    pod.observe = (s) => ObservedDatabaseSession(
+      s,
+      transactionNumber: 2,
+      beforeCommit: () async => throw StateError('failed page'),
+    );
+    expect((await call('sessions')).status, 503);
+    pod.observe = null;
+    expect(rows(await page()), hasLength(1));
+  });
+
+  for (final lists in [0, 12]) {
+    test(
+      lists == 0 ? 'All capacity is exhausted' : 'List capacity is exhausted',
+      () async {
+        final target = await key(await pod.signIn(410));
+        final release = Completer<void>();
+        final requests = <Future<CookieReply>>[];
+        var attempts = 0;
+        Future<void> hold(Future<CookieReply> Function() send) async {
+          final ready = Completer<void>();
+          pod.beforeAcquire = () async {
+            attempts++;
+            ready.complete();
+            await release.future;
+          };
+          final request = send();
+          requests.add(request);
+          await Future.any([
+            ready.future,
+            request.then<void>((_) => fail('request not admitted')),
+          ]);
+          pod.beforeAcquire = () async {
+            attempts++;
+            throw StateError('unexpected database access');
+          };
+        }
+
+        try {
+          for (var i = 0; i < lists; i++) {
+            await hold(() => call('sessions'));
+          }
+          if (lists != 0) {
+            expect((await call('sessions')).status, 429);
+            expect(attempts, lists);
+          }
+          await hold(() => revoke(target));
+          while (requests.length < 16) {
+            await hold(bulk);
+          }
+          for (final send in [
+            () => call('sessions'),
+            () => revoke(target),
+            () => bulk(),
+          ]) {
+            final busy = await send();
+            expect(busy.status, 429);
+            expect(jsonDecode(busy.body), {'status': 'busy'});
+          }
+          expect(attempts, 16);
+        } finally {
+          pod.beforeAcquire = null;
+          release.complete();
+          await Future.wait(requests);
+        }
+        expect(ok(await bulk()), done);
+        expect(rows(await page()), hasLength(1));
+      },
+    );
+  }
+
   test('End a second browser', () async {
     final target = await pod.signIn(410);
     final entry = await key(target);

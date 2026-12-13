@@ -178,6 +178,9 @@ final class SsoRoute {
   final _states = <String, _Attempt>{};
   final _perClient = <ClientKey, int>{};
   int _exchanges = 0;
+  int _managing = 0;
+  int _listing = 0;
+  final _readingAccounts = <int>{};
 
   static final _proof = RegExp(r'^[A-Za-z0-9_-]{43}$');
   static final _digest = RegExp(r'^[0-9a-f]{64}$');
@@ -261,10 +264,13 @@ final class SsoRoute {
       } on Object {
         return _failure(400);
       }
+      if (action == 'sessions' ||
+          action == 'revoke-session' ||
+          action == 'revoke-others') {
+        return await _manageSessions(request, action, raw);
+      }
       final response = switch (action) {
         'session/end' => await _endSession(request, raw),
-        'sessions' ||
-        'revoke-session' => await _manageSessions(request, action, raw),
         'begin' => await _begin(request, decoded),
         'complete' => await _complete(request, decoded),
         'viewer' => await _viewer(request),
@@ -1079,26 +1085,52 @@ final class SsoRoute {
     }
     final bearer = _credential(request);
     if (bearer == null) return _failure(401);
-    final actor = SessionKey.of(bearer);
-    if (action == 'sessions') {
-      SessionCursor? cursor;
-      if (!_emptyBody.hasMatch(raw)) {
-        final value = _pageBody.firstMatch(raw)?.group(1);
-        if (value == null) return _failure(400);
-        cursor = SessionCursor.parse(value);
-        if (cursor == null) return _failure(400);
-      }
-      final page = await _withSession(
-        (s) => _sessions.sessionPage(s, actor, cursor),
-      );
-      return page == null ? _failure(401) : _json(200, page);
+    final listing = action == 'sessions';
+    SessionCursor? cursor;
+    String? entry;
+    if (action == 'revoke-session') {
+      entry = _revokeBody.firstMatch(raw)?.group(1);
+      if (entry == null) return _failure(400);
+    } else if (!_emptyBody.hasMatch(raw)) {
+      final value = _pageBody.firstMatch(raw)?.group(1);
+      if (!listing || value == null) return _failure(400);
+      cursor = SessionCursor.parse(value);
+      if (cursor == null) return _failure(400);
     }
-    final entry = _revokeBody.firstMatch(raw)?.group(1);
-    if (entry == null) return _failure(400);
-    final result = await _withSession(
-      (s) => _sessions.revokeSession(s, actor, entry),
-    );
-    return result == null ? _failure(401) : _json(200, {'status': result});
+
+    // Reserve before acquiring a database session, including for admission.
+    // Four slots are unavailable to lists. Writes can use all sixteen.
+    if (_managing >= 16 || (listing && _listing >= 12)) return _failure(429);
+    _managing++;
+    if (listing) _listing++;
+    int? reservation;
+    try {
+      final actor = SessionKey.of(bearer);
+      return await _withSession((s) async {
+        final Map<String, Object?> result;
+        if (listing) {
+          final account = await _sessions.listAccount(s, actor);
+          if (account == null) return _failure(401);
+          if (!_readingAccounts.add(account)) return _failure(429);
+          reservation = account;
+          final page = await _sessions.sessionPage(s, actor, cursor, account);
+          if (page == null) return _failure(401);
+          result = page;
+        } else {
+          final status = action == 'revoke-others'
+              ? await _sessions.revokeOthers(s, actor)
+              : await _sessions.revokeSession(s, actor, entry!);
+          if (status == null) return _failure(401);
+          result = {'status': status};
+        }
+        await _sessions.sampleActivity(s, actor.digest);
+        return _json(200, result);
+      });
+    } finally {
+      if (reservation != null) _readingAccounts.remove(reservation);
+      if (listing) _listing--;
+      _managing--;
+    }
   }
 
   /// Ends exactly the session a tab names by its reference (design D9).

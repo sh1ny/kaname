@@ -28,7 +28,7 @@
 | web-session → A settled write checks the browser even when the tab shows no session | No cookie remains | `A/esi_sso/write_outcome_test.dart` | No cookie remains | red |
 | web-session → A settled write checks the browser even when the tab shows no session | Recovery is not a signed-out tab | `A/esi_sso/write_outcome_test.dart` | Recovery is not a signed-out tab | red |
 | web-session → Remote session controls use the shown cookie session | End a second browser | `S/esi/session_management_test.dart` | End a second browser | green |
-| web-session → Remote session controls use the shown cookie session | Sign out everywhere else from a browser | `S/esi/session_management_test.dart` | Sign out everywhere else from a browser | red |
+| web-session → Remote session controls use the shown cookie session | Sign out everywhere else from a browser | `S/esi/session_management_test.dart` | Sign out everywhere else from a browser | green |
 | web-session → Remote session controls use the shown cookie session | The cookie switched while Settings stayed open | `S/esi/session_management_test.dart` | The cookie switched while Settings stayed open | green |
 | web-session → Remote session controls use the shown cookie session | A site or a reference tries to act alone | `S/esi/session_management_test.dart` | A site or a reference tries to act alone | green |
 | member-accounts → Connected Settings lists this account's live sessions | An alt inspects the account | `A/esi_sso/sessions_section_test.dart` | An alt inspects the account | red |
@@ -43,9 +43,9 @@
 | member-accounts → The list stays usable while it loads | Duplicate labels and missing information | `A/esi_sso/sessions_section_test.dart` | Duplicate labels and missing information | red |
 | member-accounts → The list stays usable while it loads | Loading fails on the first page | `A/esi_sso/sessions_section_test.dart` | Loading fails on the first page | red |
 | member-accounts → The list stays usable while it loads | An older server has no list | `A/esi_sso/sessions_section_test.dart` | An older server has no list | red |
-| member-accounts → List traffic leaves room for sign-out | Another character requests the same list | `S/esi/session_management_test.dart` | Another character requests the same list | red |
-| member-accounts → List traffic leaves room for sign-out | List capacity is exhausted | `S/esi/session_management_test.dart` | List capacity is exhausted | red |
-| member-accounts → List traffic leaves room for sign-out | All capacity is exhausted | `S/esi/session_management_test.dart` | All capacity is exhausted | red |
+| member-accounts → List traffic leaves room for sign-out | Another character requests the same list | `S/esi/session_management_test.dart` | Another character requests the same list | green |
+| member-accounts → List traffic leaves room for sign-out | List capacity is exhausted | `S/esi/session_management_test.dart` | List capacity is exhausted | green |
+| member-accounts → List traffic leaves room for sign-out | All capacity is exhausted | `S/esi/session_management_test.dart` | All capacity is exhausted | green |
 | member-accounts → A pilot can sign out one session at a time | End a browser from an app | `A/esi_sso/sessions_section_test.dart`, `S/esi/session_management_test.dart` | End a browser from an app | red |
 | member-accounts → A pilot can sign out one session at a time | Sign out this session | `A/esi_sso/sessions_section_test.dart` | Sign out this session | red |
 | member-accounts → A pilot can sign out one session at a time | The target vanishes or belongs elsewhere | `S/esi/session_management_test.dart` | The target vanishes or belongs elsewhere | green |
@@ -55,18 +55,18 @@
 | member-accounts → A pilot can sign out one session at a time | Confirmed removal | `A/esi_sso/sessions_section_test.dart` | Confirmed removal | red |
 | member-accounts → A pilot can sign out one session at a time | A permission or character change is finishing | `A/esi_sso/sessions_section_test.dart` | A permission or character change is finishing | red |
 | member-accounts → A pilot can sign out one session at a time | Controls during unlink recovery | `A/esi_sso/sessions_section_test.dart` | Controls during unlink recovery | red |
-| member-accounts → A pilot can sign out everywhere else | Confirm with several characters and pages | `S/esi/session_management_test.dart` | Confirm with several characters and pages | red |
+| member-accounts → A pilot can sign out everywhere else | Confirm with several characters and pages | `S/esi/session_management_test.dart` | Confirm with several characters and pages | green |
 | member-accounts → A pilot can sign out everywhere else | Nothing else to end | `A/esi_sso/sign_out_others_test.dart` | Nothing else to end | red |
 | member-accounts → A pilot can sign out everywhere else | Cancel | `A/esi_sso/sign_out_others_test.dart` | Cancel | red |
 | member-accounts → A pilot can sign out everywhere else | A single sign-out is still pending | `A/esi_sso/sign_out_others_test.dart`, `S/esi/session_management_test.dart` | A single sign-out is still pending | red |
 | member-accounts → A pilot can sign out everywhere else | The viewer changes | `A/esi_sso/sign_out_others_test.dart` | The viewer changes | red |
-| member-accounts → A pilot can sign out everywhere else | Another sign-in finishes before acceptance | `S/esi/session_management_test.dart` | Another sign-in finishes before acceptance | red |
+| member-accounts → A pilot can sign out everywhere else | Another sign-in finishes before acceptance | `S/esi/session_management_test.dart` | Another sign-in finishes before acceptance | green |
 | member-accounts → A pilot can sign out everywhere else | Another sign-in finishes after acceptance | `S/esi/session_management_test.dart`, `A/esi_sso/sign_out_others_test.dart` | Another sign-in finishes after acceptance | red |
-| member-accounts → A pilot can sign out everywhere else | Another session ends first | `S/esi/session_management_test.dart` | Another session ends first | red |
+| member-accounts → A pilot can sign out everywhere else | Another session ends first | `S/esi/session_management_test.dart` | Another session ends first | green |
 | member-accounts → Signing out everywhere else has one outcome | An alt joins during sign-out | `A/esi_sso/sessions_notifier_test.dart` | An alt joins during sign-out | red |
 | member-accounts → Signing out everywhere else has one outcome | A different credential takes over | `A/esi_sso/sessions_notifier_test.dart` | A different credential takes over | red |
 | member-accounts → Signing out everywhere else has one outcome | Only the refresh fails | `A/esi_sso/sign_out_others_test.dart` | Only the refresh fails | red |
-| member-accounts → Signing out everywhere else has one outcome | A server error interrupts deletion | `S/esi/session_management_test.dart` | A server error interrupts deletion | red |
+| member-accounts → Signing out everywhere else has one outcome | A server error interrupts deletion | `S/esi/session_management_test.dart` | A server error interrupts deletion | green |
 | member-accounts → Signing out everywhere else has one outcome | Definite refusal before any change | `A/esi_sso/sign_out_others_test.dart` | Definite refusal before any change | red |
 | member-accounts → Signing out everywhere else has one outcome | The result is unknown | `A/esi_sso/sign_out_others_test.dart` | The result is unknown | red |
 | member-accounts → A pilot can sign out everywhere else | The list cannot load | `A/esi_sso/sign_out_others_test.dart` | The list cannot load | red |
@@ -95,10 +95,10 @@
 
 ## 3. Sign out everywhere else and protect sign-out capacity
 
-- [ ] 3.1 Write failing route and transaction tests for rows 23, 50, 53, 55–57 and 61. Cover all signing characters, targets beyond the first page, null references, a foreign account, the exact actor, no remaining targets, mixed credentials, competing bulk actions, a revoked or expired actor at the lock and a forced rollback. Use barriers for both lock orders of single and bulk requests. Verify absence of the operation makes the new cases fail.
-- [ ] 3.2 Implement the single account-wide delete under D7. Verify both orders against sign-in with an identical clock instant and a pending EVE approval that finishes later. Drop a committed reply and verify the next read cannot revoke a replacement. Assert no changes to EVE authority. Keep C7 and C8 in the `member-accounts` outcome and cutoff requirements. Run rows 23, 50, 53, 55–57 and 61 and mark them green except rows 53 and 56, which also need 6.2 and 6.4.
-- [ ] 3.3 Add failing event-driven admission tests for rows 38–40. Hold a read while an alt requests the same account. Hold all 12 list slots before database acquisition, admit single and bulk revocations, fill 16 slots and prove overflow starts no database work. Verify failures before adding the guards.
-- [ ] 3.4 Implement D8 with one list per account and four of 16 slots protected from list traffic. Release reservations on every exit. Verify later calls proceed after errors, disconnects and successful completion. Keep C11 in `List traffic leaves room for sign-out`, run rows 38–40 and mark them green.
+- [x] 3.1 Write failing route and transaction tests for rows 23, 50, 53, 55–57 and 61. Cover all signing characters, targets beyond the first page, null references, a foreign account, the exact actor, no remaining targets, mixed credentials, competing bulk actions, a revoked or expired actor at the lock and a forced rollback. Use barriers for both lock orders of single and bulk requests. Verify absence of the operation makes the new cases fail.
+- [x] 3.2 Implement the single account-wide delete under D7. Verify both orders against sign-in with an identical clock instant and a pending EVE approval that finishes later. Drop a committed reply and verify the next read cannot revoke a replacement. Assert no changes to EVE authority. Keep C7 and C8 in the `member-accounts` outcome and cutoff requirements. Run rows 23, 50, 53, 55–57 and 61 and mark them green except rows 53 and 56, which also need 6.2 and 6.4.
+- [x] 3.3 Add failing event-driven admission tests for rows 38–40. Hold a read while an alt requests the same account. Hold all 12 list slots before database acquisition, admit single and bulk revocations, fill 16 slots and prove overflow starts no database work. Verify failures before adding the guards.
+- [x] 3.4 Implement D8 with one list per account and four of 16 slots protected from list traffic. Release reservations on every exit. Verify later calls proceed after errors, disconnects and successful completion. Keep C11 in `List traffic leaves room for sign-out`, run rows 38–40 and mark them green.
 
 ## 4. Correct viewer checks and sign-in feedback
 

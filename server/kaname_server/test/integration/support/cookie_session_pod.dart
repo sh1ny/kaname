@@ -125,11 +125,12 @@ final class CookiePod {
 
   /// Admission and transaction barriers for tests that force lock order.
   Future<void> Function()? beforeAcquire;
+  Future<void> Function()? afterCommit;
   ObservedDatabaseSession Function(Session)? observe;
 
   Future<T> _run<T>(Future<T> Function(Session) action) async {
     await beforeAcquire?.call();
-    return pod.pod.withSession((s) async {
+    final result = await pod.pod.withSession<T>((s) async {
       final probe = observe?.call(s);
       if (probe == null) return action(s);
       try {
@@ -138,6 +139,8 @@ final class CookiePod {
         await probe.close();
       }
     }, enableLogging: false);
+    await afterCommit?.call();
+    return result;
   }
 
   /// Stops the server and drops its database.

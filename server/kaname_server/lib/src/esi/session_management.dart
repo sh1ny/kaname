@@ -59,6 +59,14 @@ extension SessionManagement on SsoSessions {
     );
   }
 
+  /// Identifies the list reservation without trusting any client-supplied ID.
+  /// The page repeats admission in its own snapshot after acquiring the slot.
+  Future<int?> listAccount(Session session, SessionKey actor) =>
+      session.db.transaction((tx) async {
+        await _limits(session, tx);
+        return (await viewerForKey(session, actor, transaction: tx))?.accountId;
+      });
+
   static const _entryColumns =
       '''s."entryKey"::text, s.client, s.system, i."characterName", s."lastUsedAt"''';
 
@@ -81,6 +89,7 @@ extension SessionManagement on SsoSessions {
     Session session,
     SessionKey actor,
     SessionCursor? after,
+    int reservedAccount,
   ) => session.db.transaction(
     (tx) async {
       await _limits(session, tx);
@@ -95,7 +104,7 @@ extension SessionManagement on SsoSessions {
         }),
         transaction: tx,
       );
-      if (current.isEmpty) return null;
+      if (current.isEmpty || current.single[7] != reservedAccount) return null;
       final self = current.single;
       final id = self[6]! as int;
       final now = self[8]! as DateTime;
@@ -156,50 +165,71 @@ extension SessionManagement on SsoSessions {
     Session session,
     SessionKey actor,
     String entry,
-  ) => session.db.transaction((tx) async {
-    await _limits(session, tx);
-    final source = await session.db.unsafeQuery(
-      '''SELECT id,"accountId","identityId" FROM esi_session WHERE digest=@digest''',
-      parameters: QueryParameters.named({'digest': actor.digest}),
-      transaction: tx,
-    );
-    if (source.isEmpty) return null;
-    final [id, account, signer] = source.single.toList();
-    await SsoSessions.lockAccountMains(session, tx, account! as int);
-    await session.db.unsafeQuery(
-      '''
+  ) => _revoke(session, actor, entry);
+
+  /// Keeps only the caller's exact session at the account-lock cutoff. A
+  /// sign-in admitted later survives, even if its EVE proof began earlier.
+  Future<String?> revokeOthers(Session session, SessionKey actor) =>
+      _revoke(session, actor, null);
+
+  Future<String?> _revoke(Session session, SessionKey actor, String? entry) =>
+      session.db.transaction((tx) async {
+        await _limits(session, tx);
+        final source = await session.db.unsafeQuery(
+          '''SELECT id,"accountId","identityId" FROM esi_session WHERE digest=@digest''',
+          parameters: QueryParameters.named({'digest': actor.digest}),
+          transaction: tx,
+        );
+        if (source.isEmpty) return null;
+        final [id, account, signer] = source.single.toList();
+        await SsoSessions.lockAccountMains(session, tx, account! as int);
+        await session.db.unsafeQuery(
+          '''
       SELECT id FROM esi_session WHERE "accountId"=@account
         AND (id=@actor OR "entryKey"=@entry::uuid) ORDER BY id FOR UPDATE
       ''',
-      parameters: QueryParameters.named({
-        'account': account,
-        'actor': id,
-        'entry': entry,
-      }),
-      transaction: tx,
-    );
-    final live = await viewerForKey(session, actor, transaction: tx);
-    if (live == null ||
-        live.accountId != account ||
-        live.sessionId != id ||
-        live.identity.id != signer) {
-      return null;
-    }
-    final removed = await session.db.unsafeQuery(
-      '''
+          parameters: QueryParameters.named({
+            'account': account,
+            'actor': id,
+            'entry': entry,
+          }),
+          transaction: tx,
+        );
+        final live = await viewerForKey(session, actor, transaction: tx);
+        if (live == null ||
+            live.accountId != account ||
+            live.sessionId != id ||
+            live.identity.id != signer) {
+          return null;
+        }
+        if (entry == null) {
+          // The account lock serializes issuance. Use a fresh read-committed
+          // statement after any wait, not the snapshot that located the actor.
+          await session.db.unsafeExecute(
+            'DELETE FROM esi_session WHERE "accountId"=@account AND id<>@actor',
+            parameters: QueryParameters.named({
+              'account': account,
+              'actor': id,
+            }),
+            transaction: tx,
+          );
+          return 'revokedOthers';
+        }
+        final removed = await session.db.unsafeQuery(
+          '''
       DELETE FROM esi_session s USING esi_identity i
       WHERE s."accountId"=@account AND s.id<>@actor AND s."entryKey"=@entry::uuid
         AND i.id=s."identityId" AND i."accountId"=s."accountId" AND NOT i.blocked
         AND s."expiresAt">${SsoSessions._databaseUtc} RETURNING s.id
       ''',
-      parameters: QueryParameters.named({
-        'account': account,
-        'actor': id,
-        'entry': entry,
-        'clock': _now?.call().toUtc(),
-      }),
-      transaction: tx,
-    );
-    return removed.isEmpty ? 'absent' : 'revoked';
-  });
+          parameters: QueryParameters.named({
+            'account': account,
+            'actor': id,
+            'entry': entry,
+            'clock': _now?.call().toUtc(),
+          }),
+          transaction: tx,
+        );
+        return removed.isEmpty ? 'absent' : 'revoked';
+      });
 }
