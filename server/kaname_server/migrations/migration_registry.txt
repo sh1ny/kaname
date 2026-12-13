@@ -19,3 +19,4 @@
 20261128152428892-character-transfer
 20261201095105864-groups-and-capabilities
 20261209164801428-session-ref
+20261213001221305-connected-sessions

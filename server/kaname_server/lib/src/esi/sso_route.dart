@@ -11,6 +11,7 @@ import 'closing_page.dart';
 import 'esi_call_log_store.dart';
 import 'member_accounts.dart';
 import 'server_sso_grants.dart';
+import 'session_client.dart';
 import 'sso_cookie_request.dart';
 import 'sso_handoff.dart';
 import 'sso_held_outcomes.dart';
@@ -177,11 +178,21 @@ final class SsoRoute {
   final _states = <String, _Attempt>{};
   final _perClient = <ClientKey, int>{};
   int _exchanges = 0;
+  int _managing = 0;
+  int _listing = 0;
+  final _readingAccounts = <int>{};
 
   static final _proof = RegExp(r'^[A-Za-z0-9_-]{43}$');
   static final _digest = RegExp(r'^[0-9a-f]{64}$');
   static final _endBody = RegExp(
     r'^\s*\{\s*"sessionRef"\s*:\s*"([0-9a-f]{32})"\s*\}\s*$',
+  );
+  static final _emptyBody = RegExp(r'^\s*\{\s*\}\s*$');
+  static final _pageBody = RegExp(r'^\s*\{\s*"after"\s*:\s*"([^"]+)"\s*\}\s*$');
+  static final _revokeBody = RegExp(
+    r'^\s*\{\s*"entry"\s*:\s*"('
+    '${SessionCursor.keyPattern}'
+    r')"\s*\}\s*$',
   );
   static final _completion = RegExp(r'^[A-Za-z0-9_-]{22}$');
   static const _cookie = '__Host-kaname-sso';
@@ -253,7 +264,12 @@ final class SsoRoute {
       } on Object {
         return _failure(400);
       }
-      return switch (action) {
+      if (action == 'sessions' ||
+          action == 'revoke-session' ||
+          action == 'revoke-others') {
+        return await _manageSessions(request, action, raw);
+      }
+      final response = switch (action) {
         'session/end' => await _endSession(request, raw),
         'begin' => await _begin(request, decoded),
         'complete' => await _complete(request, decoded),
@@ -267,8 +283,30 @@ final class SsoRoute {
         'join' => await _handoffRequest(request, action, decoded),
         _ => _failure(404),
       };
+      if (response.statusCode == 200) {
+        final authenticated = switch (action) {
+          'begin' =>
+            decoded is Map<String, Object?> &&
+                (decoded['link'] == true || decoded['scoped'] == true),
+          'complete' || 'session/end' || 'sign-out' => false,
+          _ => true,
+        };
+        if (authenticated) {
+          final bearer = _credential(request, named: action != 'viewer');
+          if (bearer != null) await _sample(bearer);
+        }
+      }
+      return response;
     } on Object {
       return _failure(503);
+    }
+  }
+
+  Future<void> _sample(String bearer) async {
+    try {
+      await _withSession((s) => _sessions.sampleActivity(s, ssoDigest(bearer)));
+    } on Exception {
+      // Acquiring a session for optional activity must not change the reply.
     }
   }
 
@@ -441,7 +479,11 @@ final class SsoRoute {
         try {
           if (web) {
             return attempt.kind == _AttemptKind.signIn
-                ? await _finishSignIn(attempt, code)
+                ? await _finishSignIn(
+                    attempt,
+                    code,
+                    SessionClient.browser(_onlyHeader(request, 'user-agent')),
+                  )
                 : await _finishWrite(attempt, code);
           }
           final exchange = await _oauth.exchange(_registration, code);
@@ -489,7 +531,11 @@ final class SsoRoute {
   /// The exchange slot is held until the write settles. The settled outcome is
   /// stored before the reply is built, so a tab told by the page always finds
   /// it. The session leaves only as the `Set-Cookie` of this reply.
-  Future<Response> _finishSignIn(_Attempt attempt, String code) async {
+  Future<Response> _finishSignIn(
+    _Attempt attempt,
+    String code,
+    SessionClient client,
+  ) async {
     // Set once the write is under way: from then on a throw leaves the
     // outcome unknown, because the commit may have landed before the failure.
     var writing = false;
@@ -527,8 +573,13 @@ final class SsoRoute {
           : attempt.expires;
       writing = true;
       final result = await _withSession(
-        (session) =>
-            _sessions.signIn(session, identity, deadline, attempt.order),
+        (session) => _sessions.signIn(
+          session,
+          identity,
+          deadline,
+          attempt.order,
+          client: client,
+        ),
       );
       // A refused sign-in (not admitted, or a stale browser proof) committed
       // nothing, so it is a plain failure.
@@ -919,9 +970,9 @@ final class SsoRoute {
                 attempt.order,
               );
             });
-            return linked is Linked
-                ? _json(200, {'status': 'linked'})
-                : _failure(403);
+            if (linked is! Linked) return _failure(403);
+            await _sample(bearer);
+            return _json(200, {'status': 'linked'});
           }
           final proofDeadline = identity.expiresAt.isBefore(attempt.expires)
               ? identity.expiresAt
@@ -938,9 +989,9 @@ final class SsoRoute {
                 attempt.order,
               ),
             );
-            return activated is Granted
-                ? _json(200, {'status': 'authorized'})
-                : _failure(403);
+            if (activated is! Granted) return _failure(403);
+            await _sample(bearer!);
+            return _json(200, {'status': 'authorized'});
           }
           final result = await _withSession(
             (session) => _sessions.signIn(
@@ -948,6 +999,7 @@ final class SsoRoute {
               identity,
               proofDeadline,
               attempt.order,
+              client: SessionClient.native(input['system']),
             ),
           );
           return result == null
@@ -1018,6 +1070,67 @@ final class SsoRoute {
     if (bearer == null) return _failure(401);
     await _withSession((s) => _sessions.signOut(s, bearer));
     return _json(200, {'status': 'signedOut'});
+  }
+
+  Future<Response> _manageSessions(
+    Request request,
+    String action,
+    String raw,
+  ) async {
+    if (request.headers['authorization'] != null &&
+        (SsoCookieRequest.carriesCookie(request) ||
+            request.headers[SsoCookieRequest.markerHeader] != null ||
+            request.headers[SsoCookieRequest.sessionHeader] != null)) {
+      return _failure(400);
+    }
+    final bearer = _credential(request);
+    if (bearer == null) return _failure(401);
+    final listing = action == 'sessions';
+    SessionCursor? cursor;
+    String? entry;
+    if (action == 'revoke-session') {
+      entry = _revokeBody.firstMatch(raw)?.group(1);
+      if (entry == null) return _failure(400);
+    } else if (!_emptyBody.hasMatch(raw)) {
+      final value = _pageBody.firstMatch(raw)?.group(1);
+      if (!listing || value == null) return _failure(400);
+      cursor = SessionCursor.parse(value);
+      if (cursor == null) return _failure(400);
+    }
+
+    // Reserve before acquiring a database session, including for admission.
+    // Four slots are unavailable to lists. Writes can use all sixteen.
+    if (_managing >= 16 || (listing && _listing >= 12)) return _failure(429);
+    _managing++;
+    if (listing) _listing++;
+    int? reservation;
+    try {
+      final actor = SessionKey.of(bearer);
+      return await _withSession((s) async {
+        final Map<String, Object?> result;
+        if (listing) {
+          final account = await _sessions.listAccount(s, actor);
+          if (account == null) return _failure(401);
+          if (!_readingAccounts.add(account)) return _failure(429);
+          reservation = account;
+          final page = await _sessions.sessionPage(s, actor, cursor, account);
+          if (page == null) return _failure(401);
+          result = page;
+        } else {
+          final status = action == 'revoke-others'
+              ? await _sessions.revokeOthers(s, actor)
+              : await _sessions.revokeSession(s, actor, entry!);
+          if (status == null) return _failure(401);
+          result = {'status': status};
+        }
+        await _sessions.sampleActivity(s, actor.digest);
+        return _json(200, result);
+      });
+    } finally {
+      if (reservation != null) _readingAccounts.remove(reservation);
+      if (listing) _listing--;
+      _managing--;
+    }
   }
 
   /// Ends exactly the session a tab names by its reference (design D9).

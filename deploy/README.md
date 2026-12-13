@@ -198,8 +198,31 @@ shipped Caddy config covers `/api/accessControl`, `/api/memberRoster` and
 The browser must keep Kaname's short-lived attempt cookie. Other cookies on
 the same host do not affect the sign-in check.
 
-Kaname uses Postgres UTC for session deadlines. Once Postgres commits the
-removal of an expired session, a backward clock step cannot restore it.
+Keep the application server and Postgres clocks synchronized to UTC. New
+sessions last 30 days from sign-in, even with daily use. The browser cookie
+gets only the time left. Upgrades keep existing deadlines. Postgres enforces
+the deadline. Once it removes an expired session, moving the clock back
+cannot restore it.
+
+Each character can have eight active sessions. A ninth sign-in ends the one
+used least recently. Unknown activity comes first, then the oldest session
+on a tie. Kaname records the client and system families and approximate use
+in five-minute intervals. It does not store a device name, address or raw
+user agent for the list. Native apps still require sign-in after a restart.
+
+Open **Settings → Where you're signed in** to see your browsers and apps,
+including sign-ins with your other characters. **This browser** or **This
+app** marks the one you're using. Its end date uses your local time.
+**Sign out** on another row ends just that sign-in, without asking you to
+confirm. The next time you use that browser or app, sign in again.
+
+**Sign out everywhere else** keeps this sign-in and ends all others on
+your account, including any you haven't loaded. It asks for confirmation.
+A sign-in that finishes after the server accepts your request stays active.
+If Kaname can't confirm the result, **Check again** only reads the list.
+It doesn't send another sign-out request. Return to Settings to see the
+result if you left while waiting. Reloading the tab or closing the app
+clears the reminder.
 
 ### M3 live check
 

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../access_control/ui/access_settings_section.dart';
 import '../../esi_sso/ui/call_log_panel.dart';
 import '../../esi_sso/ui/esi_account_section.dart';
+import '../../esi_sso/ui/sessions_section.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../server/ui/server_section.dart';
 import '../logic/section_requests.dart';
@@ -170,6 +171,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const StaticDataSection(),
                     const SizedBox(height: EmberSpace.xl),
                     const EsiAccountSection(),
+                    ValueListenableBuilder<RouteInformation>(
+                      valueListenable: _router!,
+                      builder: (_, route, _) => isSettingsPage(route.uri)
+                          ? const SessionsSection()
+                          : const SizedBox.shrink(),
+                    ),
                     const AccessSettingsSection(),
                     const SizedBox(height: EmberSpace.xl),
                     const CallLogPanel(),

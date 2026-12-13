@@ -71,6 +71,90 @@ WriteWords? _words(_Tab tab) => switch (tab.state.notice) {
 };
 
 void main() {
+  Future<_Tab> loseViewer(WidgetTester tester, WebAttemptKind kind) async {
+    final tab = await _open(tester);
+    await tab.press(kind);
+    tab.rig.server.cookie = null;
+    await tab.focus(tester);
+    expect(tab.harness.container.read(gateProvider), isA<GateSignIn>());
+    expect(tab.state.attempt, isNotNull);
+    return tab;
+  }
+
+  testWidgets('A link finishes after another tab signs in', (tester) async {
+    final tab = await loseViewer(tester, WebAttemptKind.link);
+    final requests = tab.viewerRequests;
+    tab.rig.server.signIn(_b, name: 'Other pilot');
+    tab.rig.attempts.answerWith(settled('linked'));
+    await tab.focus(tester);
+    expect(tab.viewerRequests, requests + 1);
+    expect(
+      tab.harness.container.read(accountProvider).connected?.pilot.name,
+      'Other pilot',
+    );
+    expect(_words(tab), isNull);
+    expect(tab.state.attempt, isNull);
+  });
+
+  testWidgets('The old outcome was lost', (tester) async {
+    final tab = await loseViewer(tester, WebAttemptKind.permission);
+    tab.rig.server.viewerDown = true;
+    tab.rig.attempts.answerWith(lost());
+    await tab.focus(tester);
+    expect(tab.harness.container.read(gateProvider), isA<GateUnreachable>());
+    expect(tab.state.attempt, isNull);
+    tab.rig.server
+      ..viewerDown = false
+      ..signIn(_b, name: 'New pilot');
+    final before = tab.viewerRequests;
+    await tab.focus(tester);
+    expect(tab.harness.container.read(gateProvider), isA<GateOpen>());
+    expect(
+      tab.harness.container.read(accountProvider).connected?.pilot.name,
+      'New pilot',
+    );
+    expect(tab.viewerRequests, before + 1);
+    expect(_words(tab), isNull);
+  });
+
+  testWidgets('No cookie remains', (tester) async {
+    final tab = await loseViewer(tester, WebAttemptKind.permission);
+    final requests = tab.viewerRequests;
+    tab.rig.attempts.answerWith(settled('granted'));
+    await tab.focus(tester);
+    expect(tab.viewerRequests, requests + 1);
+    expect(tab.harness.container.read(gateProvider), isA<GateSignIn>());
+    expect(_words(tab), isNull);
+  });
+
+  testWidgets('Recovery is not a signed-out tab', (tester) async {
+    final tab = await _open(tester);
+    await tab.press(WebAttemptKind.link);
+    tab.rig.server.endAnswers.add(EndAnswer.retry);
+    final account = tab.harness.container.read(accountProvider.notifier);
+    await account.signOut();
+    final count = tab.viewerRequests;
+    tab.rig.server.signIn(_b, name: 'Next pilot');
+    tab.rig.attempts.answerWith(settled('linked'));
+    // A channel message asks for the outcome but does not retry the end
+    // request, unlike focusing the window.
+    await tab.flow.check();
+    await tester.pumpAndSettle();
+    expect(tab.viewerRequests, count);
+    expect(
+      tab.harness.container.read(accountProvider),
+      isA<AccountSignOutUnconfirmed>(),
+    );
+    expect(_words(tab), isNull);
+    await account.retrySignOut();
+    await tester.pumpAndSettle();
+    expect(
+      tab.harness.container.read(accountProvider).connected?.pilot.name,
+      'Next pilot',
+    );
+    expect(_words(tab), isNull);
+  });
+
   testWidgets('forgetting a web link attempt in the tab does not cancel it', (
     tester,
   ) async {
@@ -364,11 +448,52 @@ void main() {
 
     optIn.complete();
     await saving;
-    await tab.focusBusy(tester);
-
+    // Going idle must start the reload without a second focus event.
+    await tester.pumpAndSettle();
     expect(tab.viewerRequests, greaterThan(viewers));
     expect(_words(tab), WriteWords.granted);
   });
+
+  for (final failed in [true, false]) {
+    final outcome = failed ? 'failed' : 'confirmed';
+    testWidgets('An older idle reload cannot replace a newer $outcome reload', (
+      tester,
+    ) async {
+      final tab = await _open(tester);
+      final server = tab.rig.server;
+      final saving = Completer<void>();
+      server.routes['/auth/esi/opt-in'] = (_) async {
+        await saving.future;
+        return json(const <String, Object?>{});
+      };
+      await tab.press(failed ? WebAttemptKind.permission : WebAttemptKind.link);
+      final busy = tab.harness.container
+          .read(accountProvider.notifier)
+          .optIn(true);
+      tab.rig.attempts.answerWith(settled(failed ? 'granted' : 'linked'));
+      await tab.flow.check();
+      final arrived = Completer<void>();
+      final first = server.holdViewer = Completer<void>();
+      server.viewerArrived = arrived.complete;
+      saving.complete();
+      await busy;
+      await arrived.future;
+      server
+        ..holdViewer = null
+        ..viewerArrived = null;
+      // A grant keeps the epoch, so it cannot hide stale words from the link.
+      await tab.press(failed ? WebAttemptKind.link : WebAttemptKind.permission);
+      tab.rig.attempts.answerWith(settled(failed ? 'linked' : 'granted'));
+      server.viewerDown = failed;
+      await tab.flow.check();
+      first.completeError(http.ClientException('lost viewer response'));
+      await tester.pumpAndSettle();
+      expect(_words(tab), failed ? isNull : WriteWords.granted);
+      server.viewerDown = false;
+      await tab.focus(tester);
+      expect(_words(tab), failed ? WriteWords.added : WriteWords.granted);
+    });
+  }
 
   testWidgets('a reload that could not reach the viewer says nothing until '
       'one succeeds', (tester) async {

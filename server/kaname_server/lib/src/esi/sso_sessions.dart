@@ -10,6 +10,11 @@ import '../access_control/access_bootstrap.dart';
 import '../generated/protocol.dart';
 import 'esi_call_log_store.dart';
 import 'server_esi_vault.dart';
+import 'session_client.dart';
+
+part 'session_management.dart';
+
+typedef _ReadActivity = void Function(DateTime? lastUsedAt, DateTime bucket);
 
 /// Live account and exact signing character. ESI authority follows the signer.
 typedef SsoViewer = ({
@@ -73,6 +78,7 @@ final class SsoSessions {
   /// Without a test clock, live reads check expiry against the database clock.
   /// [afterCharacterLock] and [callLog] let integration tests advance proof
   /// time at the character or release lock without waiting for a deadline.
+  /// [onActivityTransaction] observes the start of a sampling transaction.
   /// [afterFirstIdentity] queues public work after an identity commits.
   /// [reportFirstIdentity] reports an unconfirmed enqueue without using the
   /// auth session's disabled logging.
@@ -81,6 +87,7 @@ final class SsoSessions {
     Set<int> bootstrapCharacters = const {},
     EsiCallLogStore? callLog,
     this._afterCharacterLock,
+    this._onActivityTransaction,
     this._afterFirstIdentity,
     this._reportFirstIdentity,
   }) : _bootstrapCharacters = Set.unmodifiable(bootstrapCharacters),
@@ -91,6 +98,7 @@ final class SsoSessions {
   static final _defaultCallLog = EsiCallLogStore();
   final EsiCallLogStore _callLog;
   final Future<void> Function(int character)? _afterCharacterLock;
+  final void Function()? _onActivityTransaction;
   final Future<void> Function(int identityId)? _afterFirstIdentity;
   final void Function(String message)? _reportFirstIdentity;
   static const _firstIdentityBudget = Duration(seconds: 1);
@@ -161,8 +169,18 @@ final class SsoSessions {
         MethodCallSession(:final endpoint) => endpoint,
         _ => null,
       };
-      final current = await _liveWithin(session, digest, endpoint);
+      late bool sampleDue;
+      final current = await _liveWithin(
+        session,
+        digest,
+        endpoint,
+        onActivity: (lastUsedAt, bucket) {
+          sampleDue = lastUsedAt == null || lastUsedAt.isBefore(bucket);
+        },
+      );
       if (current == null) return null;
+      // Concurrent calls may both see the old bucket. The UPDATE rechecks it.
+      if (sampleDue) await sampleActivity(session, digest);
       return AuthenticationInfo(
         current.accountId.toString(),
         {},
@@ -175,6 +193,40 @@ final class SsoSessions {
         _unavailableAuthentication[session] = true;
       }
       return null;
+    }
+  }
+
+  /// Samples a verified request only after its admission locks are released.
+  /// Sampling has a separate transaction: it cannot undo a successful call.
+  Future<void> sampleActivity(Session session, String digest) async {
+    try {
+      await session.db.transaction((tx) async {
+        _onActivityTransaction?.call();
+        await session.db.unsafeExecute(
+          "SET LOCAL statement_timeout = '100ms'",
+          transaction: tx,
+        );
+        await session.db.unsafeExecute(
+          '''
+          WITH sample AS MATERIALIZED (SELECT $_databaseUtc AS instant)
+          UPDATE esi_session s
+          SET "lastUsedAt" = date_bin('5 minutes', sample.instant, TIMESTAMP 'epoch')
+          FROM sample, esi_identity i
+          WHERE s.digest = @digest AND s."identityId" = i.id
+            AND i."accountId" = s."accountId" AND NOT i.blocked
+            AND s."expiresAt" > sample.instant
+            AND (s."lastUsedAt" IS NULL OR
+              s."lastUsedAt" < date_bin('5 minutes', sample.instant, TIMESTAMP 'epoch'))
+          ''',
+          parameters: QueryParameters.named({
+            'digest': digest,
+            'clock': _now?.call().toUtc(),
+          }),
+          transaction: tx,
+        );
+      });
+    } on Exception {
+      // Approximate activity is optional; the next admitted call can sample.
     }
   }
 
@@ -192,13 +244,19 @@ final class SsoSessions {
   Future<SsoViewer?> _liveWithin(
     Session session,
     String digest,
-    String? endpoint,
-  ) => switch (statementBudgetFor(endpoint)) {
+    String? endpoint, {
+    _ReadActivity? onActivity,
+  }) => switch (statementBudgetFor(endpoint)) {
     final budget? => session.db.transaction((tx) async {
       await session.db.unsafeExecute(budget, transaction: tx);
-      return _live(session, digest: digest, transaction: tx);
+      return _live(
+        session,
+        digest: digest,
+        transaction: tx,
+        onActivity: onActivity,
+      );
     }),
-    null => _live(session, digest: digest),
+    null => _live(session, digest: digest, onActivity: onActivity),
   };
 
   /// Whether the session cookie value [bearer] still names a live session.
@@ -341,12 +399,14 @@ final class SsoSessions {
     Transaction? transaction,
     bool includeExclusion = false,
     int? browserAttempt,
+    _ReadActivity? onActivity,
   }) async {
     final rows = await session.db.unsafeQuery(
       '''
       SELECT s.id, s."accountId", i.id, i."characterId", i.owner,
              i."characterName", i."wasDetached", $_expired,
              i."ownershipGeneration"
+             ${onActivity == null ? '' : ''', s."lastUsedAt", date_bin('5 minutes', $_databaseUtc, TIMESTAMP 'epoch')'''}
              ${includeExclusion ? ', EXISTS (SELECT 1 FROM esi_call_log_exclusion e WHERE e.id = s."accountId")' : ''}
       $_liveSignerSource AND ${digest != null ? 's.digest = @digest' : _exactSession}
         ${browserAttempt == null ? '' : '''
@@ -371,6 +431,7 @@ final class SsoSessions {
       await _deleteExpired(session, exactId, transaction);
       return null;
     }
+    onActivity?.call(row[9] as DateTime?, row[10] as DateTime);
     final account = row[1] as int;
     final character = row[3] as int;
     return (
@@ -385,7 +446,7 @@ final class SsoSessions {
         wasDetached: row[6] as bool,
         ownershipGeneration: row[8] as int,
       ),
-      accountExcluded: includeExclusion ? row[9] as bool : null,
+      accountExcluded: includeExclusion ? row.last as bool : null,
       sessionId: exactId,
     );
   }
@@ -465,18 +526,19 @@ final class SsoSessions {
   /// instant the session ends. The web callback turns the instant into the
   /// session cookie's `Max-Age`; a native reply leaves it out.
   ///
-  /// Known gap (C6): The 24-hour session and the list of signed-in browsers
-  /// belong to `account-and-characters`. Until then every session lasts a
-  /// fixed 24 hours, and nothing lists or revokes a pilot's other browsers.
+  /// New sessions have a fixed 30-day deadline. [client] supplies optional
+  /// display hints only. Activity can affect eviction, never the deadline.
   Future<Map<String, Object?>?> signIn(
     Session session,
     CcpVerifiedIdentity claims,
     DateTime proofDeadline,
-    int browserAttempt,
-  ) async {
+    int browserAttempt, {
+    SessionClient? client,
+  }) async {
     try {
       final signedIn = await session.db.transaction(
-        (tx) => _signIn(session, tx, claims, proofDeadline, browserAttempt),
+        (tx) =>
+            _signIn(session, tx, claims, proofDeadline, browserAttempt, client),
       );
       if (signedIn?.insertedIdentity case final id?) {
         await identityCommitted(id);
@@ -509,6 +571,7 @@ final class SsoSessions {
     CcpVerifiedIdentity claims,
     DateTime proofDeadline,
     int browserAttempt,
+    SessionClient? client,
   ) async {
     bool admit() => proofIsFresh(proofDeadline);
 
@@ -589,9 +652,8 @@ final class SsoSessions {
           )) {
         throw const SsoProofExpired();
       }
-    } else if (bootstrapEligible) {
-      // Character locks precede account and session locks; claim the protected
-      // row only after both. Group writes never take character locks.
+    } else {
+      // Serialize issuance with revocation before choosing a session to evict.
       await lockAccountMains(session, transaction, member);
     }
     final time = await session.db.unsafeQuery(
@@ -600,24 +662,22 @@ final class SsoSessions {
       transaction: transaction,
     );
     final now = (time.single.single as DateTime).toUtc();
-    final existing = await SsoSessionRow.db.find(
-      session,
-      where: (t) => t.identityId.equals(signer) & (t.expiresAt > now),
-      orderBy: (t) => t.id,
-      limit: 8,
+    // Keep the seven most recently used sessions, newest first on a tie.
+    await session.db.unsafeExecute(
+      '''
+      DELETE FROM esi_session WHERE id IN (
+        SELECT id FROM esi_session
+        WHERE "identityId" = @signer AND "expiresAt" > @now
+        ORDER BY "lastUsedAt" DESC NULLS LAST, id DESC OFFSET 7
+      )
+      ''',
+      parameters: QueryParameters.named({'signer': signer, 'now': now}),
       transaction: transaction,
     );
-    if (existing.length == 8) {
-      await SsoSessionRow.db.deleteRow(
-        session,
-        existing.first,
-        transaction: transaction,
-      );
-    }
     if (!admit()) throw const SsoProofExpired();
     final bearer = newOAuthProof();
     final digest = ssoDigest(bearer);
-    final expiresAt = now.add(const Duration(hours: 24));
+    final expiresAt = now.add(const Duration(days: 30));
     await SsoSessionRow.db.insertRow(
       session,
       SsoSessionRow(
@@ -626,6 +686,15 @@ final class SsoSessions {
         identityId: signer,
         accountId: member,
         expiresAt: expiresAt,
+        client: client?.family,
+        system: client?.system,
+        lastUsedAt: DateTime.utc(
+          now.year,
+          now.month,
+          now.day,
+          now.hour,
+          now.minute ~/ 5 * 5,
+        ),
       ),
       transaction: transaction,
     );
@@ -660,6 +729,9 @@ final class SsoSessions {
   }
 
   /// Locks account rows in ID order, then reports their current mains.
+  ///
+  /// Take these locks before locking or deleting sessions in any transaction
+  /// that also references their account, including new session insertion.
   static Future<({int? actor, int? previous})> lockAccountMains(
     Session session,
     Transaction tx,

@@ -1236,6 +1236,262 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paletteGroupGameData => 'Game data';
 
   @override
+  String get gateSessionEnded => 'You\'ve been signed out.';
+
+  @override
+  String get gateSessionExpiry =>
+      'A sign-in ends after 30 days. It can end sooner if you sign it out on another device, or sign in with the same character in more than eight places.';
+
+  @override
+  String get sessionsTitle => 'Where you\'re signed in';
+
+  @override
+  String get sessionsHelp =>
+      'Signing one out only means signing in again there. Every sign-in ends after 30 days.';
+
+  @override
+  String get sessionsAlone =>
+      'You\'re not signed in anywhere else. Every sign-in ends after 30 days.';
+
+  @override
+  String get sessionsLoading => 'Loading where you\'re signed in';
+
+  @override
+  String get sessionsFailed => 'Kaname couldn\'t load this list.';
+
+  @override
+  String get sessionsTry => 'Try again';
+
+  @override
+  String get sessionsCheck => 'Check again';
+
+  @override
+  String get sessionsUnsupported =>
+      'This Kaname server can\'t list your sign-ins yet.';
+
+  @override
+  String get sessionsUpdate =>
+      'It needs an update from whoever runs it. You can still sign out here from the character menu.';
+
+  @override
+  String get sessionsMore => 'Show more';
+
+  @override
+  String get sessionsAdded => 'More sign-ins loaded.';
+
+  @override
+  String get sessionsMoreFailed => 'Kaname couldn\'t load more sign-ins.';
+
+  @override
+  String get sessionsDuplicates =>
+      'Some of these read the same, because Kaname doesn\'t keep computer names. Go by when each was last used.';
+
+  @override
+  String get sessionsBrowser => 'This browser';
+
+  @override
+  String get sessionsApp => 'This app';
+
+  @override
+  String get sessionsUsing => 'In use now';
+
+  @override
+  String get sessionsUnknown => 'Browser and system not known';
+
+  @override
+  String sessionsUnknownClient(String system) {
+    return 'Browser not known, on $system';
+  }
+
+  @override
+  String sessionsUnknownSystem(String client) {
+    return '$client, system not known';
+  }
+
+  @override
+  String sessionsClient(String client) {
+    String _temp0 = intl.Intl.selectLogic(client, {
+      'app': 'Kaname app',
+      'chrome': 'Chrome',
+      'edge': 'Edge',
+      'firefox': 'Firefox',
+      'safari': 'Safari',
+      'opera': 'Opera',
+      'other': 'Browser',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String sessionsSystem(String platform) {
+    String _temp0 = intl.Intl.selectLogic(platform, {
+      'windows': 'Windows',
+      'macos': 'macOS',
+      'ios': 'iOS',
+      'android': 'Android',
+      'chromeos': 'ChromeOS',
+      'other': 'Linux',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String sessionsDescription(String client, String system) {
+    return '$client on $system';
+  }
+
+  @override
+  String sessionsAs(String character) {
+    return 'Signed in as $character';
+  }
+
+  @override
+  String get sessionsLastUnknown => 'Last use not known';
+
+  @override
+  String get sessionsRecent => 'Used just now';
+
+  @override
+  String sessionsMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Used $count minutes ago',
+      one: 'Used 1 minute ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionsHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Used $count hours ago',
+      one: 'Used 1 hour ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sessionsYesterday => 'Used yesterday';
+
+  @override
+  String sessionsDate(String day) {
+    return 'Used on $day';
+  }
+
+  @override
+  String sessionsEnds(String day) {
+    return 'Ends on $day';
+  }
+
+  @override
+  String get sessionsWait => 'An account change is finishing.';
+
+  @override
+  String get sessionsHere => 'Sign out here';
+
+  @override
+  String get sessionsBlocked =>
+      'Sign out here, unavailable. An account change is finishing.';
+
+  @override
+  String sessionsEnd(String device, String character) {
+    return 'Sign out $device, signed in as $character';
+  }
+
+  @override
+  String get sessionsEnding => 'Signing out…';
+
+  @override
+  String sessionsEndingDevice(String device) {
+    return 'Signing out $device';
+  }
+
+  @override
+  String sessionsEnded(String device) {
+    return '$device signed out';
+  }
+
+  @override
+  String get sessionsAlreadyEnded => 'That sign-in had already ended';
+
+  @override
+  String get sessionsRefused => 'Kaname couldn\'t sign this one out.';
+
+  @override
+  String get sessionsUnconfirmed =>
+      'Kaname couldn\'t confirm this sign-out. It may still be signed in.';
+
+  @override
+  String get sessionsReplaced =>
+      'Another tab signed in again. This page now shows that sign-in.';
+
+  @override
+  String get sessionsEverywhere => 'Sign out everywhere else';
+
+  @override
+  String get sessionsQuestion => 'Sign out everywhere else?';
+
+  @override
+  String get sessionsEveryAccount =>
+      'Every other browser and app on your account is signed out, whichever character it used.';
+
+  @override
+  String get sessionsStay => 'You stay signed in here.';
+
+  @override
+  String get sessionsLater =>
+      'Signing in again there undoes it. Anything that signs in after you press stays signed in.';
+
+  @override
+  String get sessionsPending => 'Signing out everywhere else…';
+
+  @override
+  String get sessionsSuccess => 'Signed out everywhere else';
+
+  @override
+  String get sessionsNew => 'Signed out everywhere else.';
+
+  @override
+  String sessionsNewOne(String device) {
+    return '$device signed in after you pressed, so it stays signed in.';
+  }
+
+  @override
+  String get sessionsNewSeveral =>
+      'Some sign-ins are newer than your press, so they stay signed in.';
+
+  @override
+  String get sessionsUnexpectedOne =>
+      'If that wasn\'t you, sign it out in the list.';
+
+  @override
+  String get sessionsUnexpectedSeveral =>
+      'If one wasn\'t you, sign it out in the list.';
+
+  @override
+  String get sessionsOthersRefused => 'Kaname couldn\'t sign the others out.';
+
+  @override
+  String get sessionsAllRefused =>
+      'Kaname couldn\'t sign you out everywhere else.';
+
+  @override
+  String get sessionsRefusalDetail =>
+      'The server refused it, so it changed nothing.';
+
+  @override
+  String get sessionsUnknownResult => 'Kaname couldn\'t confirm this sign-out.';
+
+  @override
+  String get sessionsMaybe => 'The others may still be signed in.';
+
+  @override
+  String get sessionsMaybeNoList => 'It may or may not have happened.';
+
+  @override
   String get gateSignInGeneric => 'Sign in to Kaname';
 
   @override

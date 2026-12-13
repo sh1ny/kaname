@@ -29,6 +29,7 @@ final class AccountIdle extends AccountState {
   const AccountIdle({
     ConnectedSession? connected,
     this.notice = AccountNotice.none,
+    this.sessionEnded = false,
     this.skills,
     this.refusal,
     this.solo = false,
@@ -36,6 +37,10 @@ final class AccountIdle extends AccountState {
 
   /// Fixed action outcome.
   final AccountNotice notice;
+
+  /// A previously shown session ended involuntarily. A successful self-unlink
+  /// or explicit sign-out must not display this explanation.
+  final bool sessionEnded;
 
   /// Last skills result for the same viewer only.
   final SkillStats? skills;
@@ -284,7 +289,8 @@ final class AccountNotifier extends Notifier<AccountState> {
   WebSessionPlatform? _web;
   int _epoch = 0;
   DateTime? _nextComplete;
-  Future<void>? _checking;
+  ({String origin, SessionCredential credential, Future<void> check})?
+  _checking;
   Timer? _retryTimer;
   int _failures = 0;
 
@@ -402,6 +408,8 @@ final class AccountNotifier extends Notifier<AccountState> {
     }
     state = attempt == null
         ? AccountIdle(
+            sessionEnded:
+                link && connected != null && notice == AccountNotice.signedOut,
             connected: link && notice == AccountNotice.signedOut
                 ? null
                 : connected,
@@ -454,7 +462,8 @@ final class AccountNotifier extends Notifier<AccountState> {
         before.attempt,
         notice: notice,
       ),
-      AccountNotice.signedOut => const AccountIdle(
+      AccountNotice.signedOut => AccountIdle(
+        sessionEnded: before.connected != null,
         notice: AccountNotice.signedOut,
       ),
       _ => AccountIdle(connected: updated ?? before.connected, notice: notice),
@@ -534,8 +543,10 @@ final class AccountNotifier extends Notifier<AccountState> {
     state = switch (result) {
       MemberAccountStatus.mainChanged ||
       MemberAccountStatus.unlinked => AccountIdle(connected: session),
-      MemberAccountStatus.selfUnlinked || MemberAccountStatus.denied =>
-        const AccountIdle(notice: AccountNotice.signedOut),
+      MemberAccountStatus.selfUnlinked => const AccountIdle(
+        notice: AccountNotice.signedOut,
+      ),
+      MemberAccountStatus.denied => _ended,
       MemberAccountStatus.mainRequired => AccountIdle(
         connected: session,
         notice: AccountNotice.memberMainRequired,
@@ -723,13 +734,23 @@ final class AccountNotifier extends Notifier<AccountState> {
     };
   }
 
+  static const _ended = AccountIdle(
+    notice: AccountNotice.signedOut,
+    sessionEnded: true,
+  );
+
+  bool _shown(ConnectedSession captured) {
+    final shown = state.connected;
+    return shown != null &&
+        shown.origin == captured.origin &&
+        shown.credential == captured.credential;
+  }
+
   /// Removes only the session that actually failed, not a newer viewer.
   void rejectConnected(ConnectedSession captured) {
-    if (identical(state.connected, captured)) {
+    if (_shown(captured)) {
       _epoch++;
-      state =
-          _pendingUnlinks[captured.origin] ??
-          const AccountIdle(notice: AccountNotice.signedOut);
+      state = _pendingUnlinks[captured.origin] ?? _ended;
     }
   }
 
@@ -740,18 +761,36 @@ final class AccountNotifier extends Notifier<AccountState> {
   /// nothing. It does nothing when [captured] is no longer the current
   /// session, so a late refusal cannot undo a newer session, and it never runs
   /// while a sign-out or recovery is unconfirmed.
+  ///
+  /// Compare origin and credential before and after the wait, not viewer
+  /// identity. Only the completing check may clear its own slot.
   Future<void> checkSession(ConnectedSession captured) {
-    if (!ref.mounted || !identical(state.connected, captured)) {
+    if (!ref.mounted || !_shown(captured) || _unlinkInFlight) {
       return Future.value();
     }
-    return _checking ??= _check(captured).whenComplete(() => _checking = null);
+    final pending = _checking;
+    if (pending != null &&
+        pending.origin == captured.origin &&
+        pending.credential == captured.credential) {
+      return pending.check;
+    }
+    late final Future<void> check;
+    check = _check(captured).whenComplete(() {
+      if (identical(_checking?.check, check)) _checking = null;
+    });
+    _checking = (
+      origin: captured.origin,
+      credential: captured.credential,
+      check: check,
+    );
+    return check;
   }
 
   Future<void> _check(ConnectedSession captured) async {
     final target = _target;
     final result = await captured.refresh();
     if (!ref.mounted ||
-        !identical(state.connected, captured) ||
+        !_shown(captured) ||
         !identical(target, ref.read(serverTargetProvider)) ||
         _unlinkInFlight) {
       return;
@@ -759,9 +798,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     switch (result) {
       case ViewerRefreshInvalid():
         _epoch++;
-        state =
-            _pendingUnlinks[captured.origin] ??
-            const AccountIdle(notice: AccountNotice.signedOut);
+        state = _pendingUnlinks[captured.origin] ?? _ended;
       case ViewerRefreshReplaced(:final session):
         _epoch++;
         state = AccountIdle(connected: session);
@@ -810,7 +847,11 @@ final class AccountNotifier extends Notifier<AccountState> {
         return ViewerCheckSession(state.connected!);
       case WebViewerNone():
         _epoch++;
-        state = const AccountIdle();
+        state = switch (state) {
+          AccountIdle(connected: != null) ||
+          AccountIdle(sessionEnded: true) => _ended,
+          _ => const AccountIdle(),
+        };
         return const ViewerCheckNone();
       case WebViewerUnknown():
         return const ViewerCheckUnknown();
@@ -841,9 +882,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     switch (result) {
       case ViewerRefreshInvalid():
         _epoch++;
-        state =
-            _pendingUnlinks[captured.origin] ??
-            const AccountIdle(notice: AccountNotice.signedOut);
+        state = _pendingUnlinks[captured.origin] ?? _ended;
       case ViewerRefreshReplaced(:final session):
         _epoch++;
         state = AccountIdle(connected: session);
@@ -939,6 +978,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     }
     state = AccountIdle(
       connected: notice == AccountNotice.signedOut ? null : session,
+      sessionEnded: notice == AccountNotice.signedOut,
       notice: notice,
     );
   }
@@ -987,6 +1027,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     final (notice, stats, refusal) = result;
     return AccountIdle(
       connected: notice == AccountNotice.signedOut ? null : connected,
+      sessionEnded: connected != null && notice == AccountNotice.signedOut,
       notice: stats == null && refusal == null && notice == AccountNotice.none
           ? AccountNotice.unavailable
           : notice,
@@ -1137,9 +1178,7 @@ final class AccountNotifier extends Notifier<AccountState> {
         connected: session,
         notice: handoffNotice,
       ),
-      ViewerRefreshInvalid() => const AccountIdle(
-        notice: AccountNotice.signedOut,
-      ),
+      ViewerRefreshInvalid() => _ended,
       ViewerRefreshUnavailable() => AccountIdle(
         connected: connected,
         notice: handoffNotice,

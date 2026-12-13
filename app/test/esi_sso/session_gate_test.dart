@@ -39,6 +39,57 @@ void _expectNoFrame() {
 }
 
 void main() {
+  const reason =
+      'A sign-in ends after 30 days. It can end sooner if you sign it out on another device, or sign in with the same character in more than eight places.';
+  for (final path in ['focus', 'refusal', 'reload']) {
+    testWidgets(
+      path == 'focus' ? 'An open page loses its viewer' : 'Loss through $path',
+      (tester) async {
+        final rig = GateRig()..server.signIn(_a);
+        final harness = await rig.pump(tester, location: '/settings#account');
+        final account = harness.container.read(accountProvider.notifier);
+        rig.server.cookie = null;
+        switch (path) {
+          case 'focus':
+            rig.platform.wakeups.focusWindow();
+          case 'refusal':
+            await account.checkSession(
+              harness.container.read(accountProvider).connected!,
+            );
+          case 'reload':
+            await account.reloadViewer();
+        }
+        await tester.pumpAndSettle();
+        expect(find.text("You've been signed out."), findsOneWidget);
+        expect(find.text(reason), findsOneWidget);
+        expect(find.byKey(SignInKeys.headingPage), findsOneWidget);
+        expect(_address(harness).toString(), '/settings#account');
+        await harness.container.read(signInProvider.notifier).check();
+        await tester.pumpAndSettle();
+        expect(find.text(reason), findsOneWidget);
+        rig.server.signIn(_b);
+        await harness.container.read(signInProvider.notifier).check();
+        await tester.pumpAndSettle();
+        expect(_gate(harness), isA<GateOpen>());
+        expect(find.text(reason), findsNothing);
+      },
+    );
+  }
+
+  testWidgets('No previous viewer', (tester) async {
+    final rig = GateRig();
+    final harness = await rig.pump(tester);
+    expect(_gate(harness), isA<GateSignIn>());
+    expect(find.text(reason), findsNothing);
+    rig.server.signIn(_a);
+    await harness.container.read(signInProvider.notifier).check();
+    await tester.pumpAndSettle();
+    await harness.container.read(accountProvider.notifier).signOut();
+    await tester.pumpAndSettle();
+    expect(_gate(harness), isA<GateSignIn>());
+    expect(find.text(reason), findsNothing);
+  });
+
   testWidgets('server stopped', (tester) async {
     final rig = GateRig()..server.down = true;
     final harness = await rig.pump(tester);

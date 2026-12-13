@@ -291,9 +291,8 @@ void main() {
     expect(calls, 2);
     final maxAge = RegExp(r'Max-Age=(\d+)')
         .firstMatch(page.headers['set-cookie']!)!;
-    // The session was made at the fixed clock and lasts a day: the cookie
-    // keeps only what is left after the standing read.
-    const lifetime = 24 * 60 * 60;
+    // The cookie keeps only what is left after the standing read.
+    final lifetime = const Duration(days: 30).inSeconds;
     expect(int.parse(maxAge.group(1)!), lifetime - 100);
   });
 

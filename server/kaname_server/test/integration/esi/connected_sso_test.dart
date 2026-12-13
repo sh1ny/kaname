@@ -54,6 +54,7 @@ void main() {
   late http.Client browser;
   late int exchanges;
   late int refreshes;
+  late int activityTransactions;
   late List<String> issued;
   late List<EsiCallLogEntry> receipts;
   late EsiScheduler scheduler;
@@ -94,6 +95,7 @@ void main() {
     identityLifetime = const Duration(minutes: 20);
     exchanges = 0;
     refreshes = 0;
+    activityTransactions = 0;
     rateLimited = false;
     failViewerLookup = false;
     issued = [];
@@ -201,6 +203,7 @@ void main() {
       bootstrapCharacters: {409},
       callLog: callLog,
       afterCharacterLock: (id) async => await afterCharacterLock?.call(id),
+      onActivityTransaction: () => activityTransactions++,
       now: () {
         if (failViewerLookup) {
           throw const FormatException('synthetic lookup failure');
@@ -440,6 +443,7 @@ void main() {
     bool withCookie = true,
     String? query,
     String? host,
+    String? userAgent,
   }) {
     return browser.get(
       Uri.parse(
@@ -448,6 +452,7 @@ void main() {
       headers: {
         ...headers(cookie: withCookie ? start.cookie : null),
         'x-forwarded-host': ?host,
+        'user-agent': ?userAgent,
       },
     );
   }
@@ -481,12 +486,14 @@ void main() {
     String? bearer,
     bool link = false,
     bool scoped = false,
+    String? system,
   }) => post(
     'complete',
     {
       'attemptId': start.id,
       'proof': start.proof,
       'code': ?(code ?? (typed ? shownCodes[start.id] : null)),
+      'system': ?system,
       if (link) 'link': true,
       if (scoped) 'scoped': true,
     },
@@ -4116,13 +4123,231 @@ void main() {
     },
   );
 
+  Future<String> nativeLogin({String? system}) async {
+    final attempt = await begin(native: true);
+    await callback(attempt);
+    final response = await complete(attempt, system: system);
+    expect(response.statusCode, 200);
+    return (jsonDecode(response.body) as Map<String, Object?>)['session']
+        as String;
+  }
+
+  Future<List<Object?>> metadata(String token) => pod.pod.withSession(
+    (s) async => (await s.db.unsafeQuery(
+      '''SELECT client, system, "lastUsedAt", "expiresAt" FROM esi_session
+         WHERE digest = @digest''',
+      parameters: QueryParameters.named({'digest': ssoDigest(token)}),
+    )).single.toList(),
+    enableLogging: false,
+  );
+
+  test(
+    'An attempt already open at EVE survives signing out everywhere else',
+    () async {
+      final active = await nativeLogin();
+      final victim = await nativeLogin();
+      final pending = await begin();
+      final reply = await post('revoke-others', {}, bearer: active);
+      expect(reply.statusCode, 200);
+      expect(await sessionExists(victim), isFalse);
+      final later = sessionIn(await rawCallback(pending));
+      expect((await post('viewer', {}, bearer: later)).statusCode, 200);
+      expect((await post('viewer', {}, bearer: active)).statusCode, 200);
+    },
+  );
+
+  test('An active browser and app both reach expiry', () async {
+    final start = clock;
+    final web = (await signIn())['session'] as String;
+    clock = clock.add(const Duration(seconds: 1));
+    final app = await nativeLogin();
+    clock = start.add(const Duration(days: 30, microseconds: -1));
+    for (final token in [web, app]) {
+      expect((await post('viewer', {}, bearer: token)).statusCode, 200);
+      clock = clock.add(const Duration(microseconds: 1));
+      expect((await post('viewer', {}, bearer: token)).statusCode, 401);
+      clock = clock.add(const Duration(microseconds: 999999));
+    }
+  });
+
+  test('Another sign-in reaches the limit', () async {
+    final main = (await signIn())['session'] as String;
+    expect((await linkAlt(main, 411)).statusCode, 200);
+    final alt = await nativeLogin();
+    characterId = 410;
+    final others = [for (var i = 0; i < 7; i++) await nativeLogin()];
+    clock = clock.add(const Duration(minutes: 6));
+    expect((await post('viewer', {}, bearer: main)).statusCode, 200);
+    final latest = await nativeLogin();
+    expect(await sessionExists(others.first), isFalse);
+    for (final token in [main, alt, latest, ...others.skip(1)]) {
+      expect(await sessionExists(token), isTrue);
+    }
+  });
+
+  test('An active browser survives native restarts', () async {
+    final web = (await signIn())['session'] as String;
+    final apps = <String>[];
+    for (var day = 0; day < 8; day++) {
+      clock = clock.add(const Duration(days: 1));
+      expect((await post('viewer', {}, bearer: web)).statusCode, 200);
+      apps.add(await nativeLogin());
+    }
+    expect(await sessionExists(web), isTrue);
+    expect(await sessionExists(apps.first), isFalse);
+    expect(await sessionExists(apps.last), isTrue);
+  });
+
+  test('Unknown activity and equal times', () async {
+    final logins = [for (var i = 0; i < 8; i++) await nativeLogin()];
+    await pod.pod.withSession((s) async {
+      await s.db.unsafeExecute(
+        '''UPDATE esi_session SET "lastUsedAt" = NULL
+           WHERE digest IN (@one, @two)''',
+        parameters: QueryParameters.named({
+          'one': ssoDigest(logins[2]),
+          'two': ssoDigest(logins[4]),
+        }),
+      );
+    }, enableLogging: false);
+    for (final victim in [2, 4, 0]) {
+      await nativeLogin();
+      expect(await sessionExists(logins[victim]), isFalse);
+      expect(await sessionExists(logins[1]), isTrue);
+      if (victim == 2) expect(await sessionExists(logins[4]), isTrue);
+    }
+  });
+
+  test('RPCs skip the sampling transaction in an active bucket', () async {
+    final token = await nativeLogin();
+    final initial = clock;
+    final baseline = activityTransactions;
+    Future<void> read() async {
+      expect(
+        (await accountRpc(token, 'page', {'after': null})).statusCode,
+        200,
+      );
+    }
+
+    clock = initial.add(const Duration(minutes: 5, microseconds: -1));
+    await read();
+    expect(activityTransactions, baseline);
+    clock = initial.add(const Duration(minutes: 5));
+    await read();
+    expect(activityTransactions, baseline + 1);
+    expect((await metadata(token))[2], clock);
+    clock = initial.add(const Duration(minutes: 9));
+    await read();
+    expect(activityTransactions, baseline + 1);
+
+    await pod.pod.withSession((s) async {
+      await s.db.unsafeExecute(
+        'UPDATE esi_session SET "lastUsedAt" = NULL WHERE digest = @digest',
+        parameters: QueryParameters.named({'digest': ssoDigest(token)}),
+      );
+    }, enableLogging: false);
+    await read();
+    expect(activityTransactions, baseline + 2);
+    expect((await metadata(token))[2], initial.add(const Duration(minutes: 5)));
+  });
+
+  test('Activity cannot be recorded', () async {
+    final token = await nativeLogin();
+    final initial = await metadata(token);
+    await pod.pod.withSession((s) async {
+      await s.db.unsafeExecute(r'''
+        CREATE FUNCTION refuse_sample() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'sample failed'; END
+        $$
+      ''');
+      await s.db.unsafeExecute('''
+        CREATE TRIGGER reject_sample BEFORE UPDATE ON esi_session
+        FOR EACH ROW EXECUTE FUNCTION refuse_sample()
+      ''');
+    }, enableLogging: false);
+    clock = clock.add(const Duration(minutes: 10));
+    expect((await post('viewer', {}, bearer: token)).statusCode, 200);
+    final beforeRpc = activityTransactions;
+    expect((await accountRpc(token, 'page', {'after': null})).statusCode, 200);
+    expect(activityTransactions, beforeRpc + 1);
+    expect((await post('sessions', {}, bearer: token)).statusCode, 200);
+    expect(await metadata(token), initial);
+  });
+
+  test('Browser and connected app use the same character', () async {
+    final start = clock;
+    final web = sessionIn(
+      await rawCallback(
+        await begin(),
+        userAgent:
+            'Mozilla/5.0 (Windows NT 10.0) Chrome/141 Safari/537 Edg/141',
+      ),
+    );
+    clock = start.add(const Duration(minutes: 2));
+    final app = await nativeLogin(system: 'linux');
+    clock = start.add(const Duration(minutes: 9));
+    expect((await accountRpc(app, 'page', {'after': null})).statusCode, 200);
+    expect(await metadata(web), [
+      'edge',
+      'windows',
+      start,
+      start.add(const Duration(days: 30)),
+    ]);
+    final used = await metadata(app);
+    expect(used, [
+      'app',
+      'linux',
+      start.add(const Duration(minutes: 5)),
+      start.add(const Duration(days: 30, minutes: 2)),
+    ]);
+    clock = start.add(const Duration(minutes: 1));
+    expect((await post('viewer', {}, bearer: app)).statusCode, 200);
+    expect(await metadata(app), used);
+  });
+
+  test('Old or unrecognised client', () async {
+    final app = await nativeLogin(system: 'PRIVATE-DEVICE-123');
+    expect((await metadata(app)).take(2), ['app', null]);
+    for (final ua in [
+      'Mystery/42',
+      'Firefox/123 Chrome/42',
+      'Chrome/9 ${'x' * 1024}',
+      'WebView/4.0',
+    ]) {
+      final token = sessionIn(await rawCallback(await begin(), userAgent: ua));
+      expect((await metadata(token)).take(2), ['browser', null]);
+      expect((await post('viewer', {}, bearer: token)).statusCode, 200);
+    }
+  });
+
+  test('A session is denied', () async {
+    final old = await nativeLogin();
+    final current = await nativeLogin();
+    final original = await metadata(current);
+    expect((await post('sign-out', {}, bearer: old)).statusCode, 200);
+    clock = clock.add(const Duration(minutes: 10));
+    final response = await browser.post(
+      Uri.parse('${pod.baseUrl}auth/esi/viewer'),
+      headers: {
+        ...headers(cookie: '__Host-kaname-session=$current'),
+        'x-serverpod-auth-mode': 'cookie',
+        'x-kaname-session': ssoSessionRef(ssoDigest(old)),
+      },
+      body: '{}',
+    );
+    expect(response.statusCode, 409);
+    expect((await post('viewer', {}, bearer: old)).statusCode, 401);
+    expect(await sessionExists(old), isFalse);
+    expect(await metadata(current), original);
+  });
+
   test('expiry stays permanent after a lost reply and restart', () async {
     final first = clock;
     final expired = (await signIn())['session'] as String;
     clock = first.add(const Duration(hours: 1));
     final live = (await signIn())['session'] as String;
     expect((await post('viewer', {}, bearer: expired)).statusCode, 200);
-    clock = first.add(const Duration(days: 1));
+    clock = first.add(const Duration(days: 30));
     final committed = Completer<void>();
     final release = Completer<void>();
     final abort = Completer<void>();
@@ -4158,7 +4383,7 @@ void main() {
         release.complete();
       }
     }
-    clock = first.add(const Duration(hours: 23));
+    clock = first.add(const Duration(days: 29, hours: 23));
     final restarted = await pod.restart();
     addTearDown(restarted.shutdown);
     await restarted.pod.withSession((s) async {
@@ -4171,9 +4396,9 @@ void main() {
   test('an unobserved clock crossing does not expire a session', () async {
     final first = clock;
     final bearer = (await signIn())['session'] as String;
-    clock = first.add(const Duration(days: 1));
+    clock = first.add(const Duration(days: 30));
     expect(await sessionExists(bearer), isTrue);
-    clock = first.add(const Duration(hours: 23));
+    clock = first.add(const Duration(days: 29, hours: 23));
     expect((await post('viewer', {}, bearer: bearer)).statusCode, 200);
   });
 
@@ -4196,7 +4421,7 @@ void main() {
         DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION refuse_expiry_commit()
       ''');
     }, enableLogging: false);
-    clock = first.add(const Duration(days: 1));
+    clock = first.add(const Duration(days: 30));
     for (final route in ['skills', 'viewer']) {
       final reply = await post(route, {}, bearer: bearer);
       expect(reply.statusCode, 503, reason: route);
@@ -4204,7 +4429,7 @@ void main() {
     }
     expect(skillsSends, 0);
     expect(await sessionExists(bearer), isTrue);
-    clock = first.add(const Duration(hours: 23));
+    clock = first.add(const Duration(days: 29, hours: 23));
     expect((await post('viewer', {}, bearer: bearer)).statusCode, 200);
     final resumed = await post('skills', {}, bearer: bearer);
     expect(resumed.statusCode, 200);
@@ -4235,7 +4460,7 @@ void main() {
           sampled.future,
           older.then((_) => fail('The older viewer did not hold a snapshot.')),
         ]);
-        clock = first.add(const Duration(days: 1));
+        clock = first.add(const Duration(days: 30));
         expect((await post('viewer', {}, bearer: bearer)).statusCode, 401);
       } finally {
         resume.complete();
@@ -4243,7 +4468,7 @@ void main() {
       }
       expect(answer.statusCode, 503);
       expect(jsonDecode(answer.body), {'status': 'unavailable'});
-      clock = first.add(const Duration(hours: 23));
+      clock = first.add(const Duration(days: 29, hours: 23));
       expect((await post('viewer', {}, bearer: bearer)).statusCode, 401);
     },
     timeout: const Timeout(Duration(minutes: 3)),
@@ -4256,9 +4481,10 @@ void main() {
         final first = clock;
         final signed = await signIn();
         final acting = signed['session'] as String;
+        // Keep the entry inside the seven-day history window across expiry.
+        clock = first.add(const Duration(days: 29));
         await history(signed['memberId'] as String, 410);
         expect(await ownCharacters(acting), ['410']);
-        clock = first.add(const Duration(hours: 1));
         final keeper = (await signIn())['session'] as String;
         final authenticated = Completer<void>();
         final resume = Completer<void>();
@@ -4278,7 +4504,7 @@ void main() {
             authenticated.future,
             pending.then((_) => fail('request finished before live admission')),
           ]);
-          clock = first.add(const Duration(days: 1));
+          clock = first.add(const Duration(days: 30));
         } finally {
           afterRpcAuth = null;
           resume.complete();
@@ -4289,7 +4515,7 @@ void main() {
         expect(body['status'], 'denied');
         expect(body[roster ? 'characters' : 'rows'], isEmpty);
         expect(await sessionExists(acting), isFalse);
-        clock = first.add(const Duration(hours: 23));
+        clock = first.add(const Duration(days: 29, hours: 23));
         expect((await post('viewer', {}, bearer: acting)).statusCode, 401);
         expect(await ownCharacters(keeper), ['410']);
       },
@@ -4330,7 +4556,7 @@ void main() {
                 ),
               ),
             );
-            clock = first.add(const Duration(days: 1));
+            clock = first.add(const Duration(days: 30));
           },
         );
         return mutations.unlink(s, (
@@ -4341,7 +4567,7 @@ void main() {
       }, enableLogging: false);
       expect(result, MemberAccountStatus.denied);
       expect(await sessionExists(acting), isFalse);
-      clock = first.add(const Duration(hours: 23));
+      clock = first.add(const Duration(days: 29, hours: 23));
       expect((await post('viewer', {}, bearer: acting)).statusCode, 401);
       final roster = await accountRpc(keeper, 'page', {'after': null});
       expect(roster.statusCode, 200);
@@ -4356,7 +4582,7 @@ void main() {
     timeout: const Timeout(Duration(minutes: 3)),
   );
 
-  test('ordinary viewer lookup does not lock or write the session', () async {
+  test('same-bucket viewer lookup does not lock or write the session', () async {
     final bearer = (await signIn())['session'] as String;
     await pod.pod.withSession((s) async {
       await s.db.unsafeExecute(r'''
@@ -4366,7 +4592,7 @@ void main() {
       ''');
       await s.db.unsafeExecute('''
         CREATE TRIGGER reject_live_session_write BEFORE INSERT OR UPDATE OR DELETE
-        ON esi_session FOR EACH STATEMENT EXECUTE FUNCTION reject_live_session_write()
+        ON esi_session FOR EACH ROW EXECUTE FUNCTION reject_live_session_write()
       ''');
       await s.db.transaction((tx) async {
         final holder =

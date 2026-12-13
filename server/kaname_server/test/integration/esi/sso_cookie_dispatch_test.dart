@@ -80,7 +80,7 @@ void main() {
 
       test('an expired session gets 401: $name', () async {
         final pilot = await cookies.signIn(410);
-        cookies.now = cookies.now.add(const Duration(days: 3));
+        cookies.now = cookies.now.add(const Duration(days: 30));
         final headers = cookies.browserHeaders(pilot);
         await expectLater(call(cookies.client(headers)), throwsA(_http(401)));
       }, timeout: _hangGuard);
