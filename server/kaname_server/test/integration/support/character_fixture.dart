@@ -1,0 +1,225 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:kaname_esi_sso/kaname_esi_sso.dart';
+import 'package:kaname_esi_vault/kaname_esi_vault.dart';
+import 'package:kaname_server/src/esi/server_esi_vault.dart';
+import 'package:kaname_server/src/esi/server_sso_grants.dart';
+import 'package:kaname_server/src/esi/sso_route.dart';
+import 'package:kaname_server/src/esi/sso_sessions.dart';
+import 'package:kaname_server/src/generated/protocol.dart';
+import 'package:kaname_server/src/network/trusted_proxies.dart';
+import 'package:serverpod/serverpod.dart';
+import 'package:test/test.dart';
+
+import 'in_process_pod.dart';
+import 'test_access.dart';
+
+/// Live HTTP, Postgres and encrypted server grants without contacting CCP.
+final class CharacterFixture {
+  static const origin = 'https://kaname.test';
+  static const scope = 'esi-skills.read_skills.v1';
+  final main = newOAuthProof();
+  final alt = newOAuthProof();
+  final client = http.Client();
+  late final InProcessPod pod;
+  late final ServerEsiVault vault;
+  late final SsoSessions sessions;
+  late final ServerSsoGrants grants;
+  late final int account;
+  DateTime now = DateTime.utc(2026, 12, 12);
+  Future<void> Function()? beforeSession;
+  int exchanges = 0;
+
+  Future<T> use<T>(Future<T> Function(Session) action) =>
+      pod.pod.withSession(action, enableLogging: false);
+
+  Future<void> start({ScopePolicy? policy, bool admin = true}) async {
+    late final SsoRoute route;
+    pod = await InProcessPod.start(
+      middleware: [
+        (next) =>
+            (request) => route.middleware(next)(request),
+      ],
+    );
+    addTearDown(pod.stop);
+    addTearDown(client.close);
+    sessions = SsoSessions(now: () => now)..bind(pod.pod);
+    await use((s) async {
+      final info = await addTestSigner(
+        s,
+        character: 409,
+        digest: ssoDigest(main),
+        admin: admin,
+      );
+      account = int.parse(info.userIdentifier);
+      final target = await SsoIdentityRow.db.insertRow(
+        s,
+        SsoIdentityRow(
+          characterId: 410,
+          accountId: account,
+          owner: 'alt-owner',
+          characterName: 'Linked pilot',
+          blocked: false,
+        ),
+      );
+      await SsoSessionRow.db.insertRow(
+        s,
+        SsoSessionRow(
+          identityId: target.id!,
+          accountId: account,
+          digest: ssoDigest(alt),
+          expiresAt: now.add(const Duration(days: 1)),
+        ),
+      );
+    });
+    final upstream = MockClient((_) async {
+      exchanges++;
+      throw StateError('Unexpected EVE exchange');
+    });
+    addTearDown(upstream.close);
+    final oauth = CcpOAuth(upstream, now: () => now);
+    final registration = CcpConfidential(
+      'server',
+      Uri.parse('$origin/auth/esi/callback'),
+      'test',
+    );
+    final verifier = CcpJwtVerifier(
+      now: () => now,
+      loadKeys: oauth.loadSigningKeys,
+    );
+    vault = createServerEsiVault(
+      pod.pod,
+      now: () => now,
+      readKey: () => base64Encode(List.filled(32, 18)),
+      refresh: (_, _) async => const VaultRefreshUnverifiedGrant(),
+    );
+    grants = ServerSsoGrants(
+      sessions: sessions,
+      gate: sessions.gate,
+      policy: policy,
+      vault: vault,
+      oauth: oauth,
+      verifier: verifier,
+      registration: registration,
+    );
+    route = SsoRoute(
+      registration: registration,
+      allowLocalHttp: false,
+      trustedProxies: TrustedProxies.parse('127.0.0.1,::1'),
+      oauth: oauth,
+      verifier: verifier,
+      sessions: sessions,
+      grants: grants,
+      now: () => now,
+      withSession: <T>(Future<T> Function(Session) action) async {
+        await beforeSession?.call();
+        return use(action);
+      },
+    );
+  }
+
+  /// Seeds an independent, committed grant without exercising the approval API.
+  Future<void> seed({
+    int id = 410,
+    ScopePolicy? requiredPolicy,
+    bool consentOnly = false,
+  }) => use(
+    (s) => s.db.transaction((tx) async {
+      final identity = (await SsoIdentityRow.db.findFirstRow(
+        s,
+        where: (t) => t.characterId.equals(id),
+        transaction: tx,
+      ))!;
+      final policy = requiredPolicy ?? ScopePolicy.personalSkills;
+      var fingerprint = policy.fingerprint;
+      if (requiredPolicy == null) {
+        final consent = await SsoOptInRow.db.insertRow(
+          s,
+          SsoOptInRow(
+            identityId: identity.id!,
+            owner: identity.owner,
+            scopeClass: ScopeClass.characterSkills.name,
+            policyFingerprint: fingerprint,
+          ),
+          transaction: tx,
+        );
+        fingerprint = '$fingerprint:${consent.id}';
+      }
+      if (consentOnly) return;
+      final ok = await vault.activateScoped(
+        s,
+        tx,
+        character: id,
+        holder: ServerSsoGrants.holder,
+        refreshToken: 'test-refresh-$id',
+        bearer: VaultBearer(
+          'test-access-$id',
+          now.add(const Duration(hours: 1)),
+        ),
+        admit: () => true,
+        writeHolder: (auth) async {
+          await SsoHolderRow.db.insertRow(
+            s,
+            SsoHolderRow(
+              characterId: id,
+              generation: 7,
+              phase: 'serverHeld',
+              vaultGeneration: auth.generation,
+              grantFingerprint: fingerprint,
+              requestedScopes: [scope],
+              proofDigest: ssoDigest('saved proof'),
+              takeClosures: 3,
+            ),
+            transaction: tx,
+          );
+        },
+      );
+      expect(ok, isTrue);
+    }),
+  );
+
+  Future<void> sql(String statement) => use((s) async {
+    await s.db.unsafeExecute(statement);
+  });
+
+  Map<String, String> headers({String? bearer}) => {
+    'content-type': 'application/json',
+    'origin': origin,
+    'x-forwarded-proto': 'https',
+    'x-forwarded-host': 'kaname.test',
+    'authorization': 'Bearer ${bearer ?? main}',
+  };
+
+  Uri uri(String action) => Uri.parse('${pod.baseUrl}auth/esi/$action');
+
+  Future<http.Response> post(
+    String action,
+    Object input, {
+    String? bearer,
+    Map<String, String>? custom,
+  }) => client.post(
+    uri(action),
+    headers: custom ?? headers(bearer: bearer),
+    body: input is String ? input : jsonEncode(input),
+  );
+
+  Future<Map<String, Object?>> details({int id = 410, String? bearer}) async {
+    final reply = await post('character-access', {
+      'characterId': '$id',
+    }, bearer: bearer);
+    expect(reply.statusCode, 200, reason: reply.body);
+    return jsonDecode(reply.body) as Map<String, Object?>;
+  }
+
+  Future<http.Response> remove({
+    int id = 410,
+    String revision = '0',
+    String? bearer,
+  }) => post('character-remove', {
+    'characterId': '$id',
+    'revision': revision,
+    'permission': 'skills',
+  }, bearer: bearer);
+}

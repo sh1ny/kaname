@@ -525,9 +525,10 @@ final class SsoSessions {
     Session session,
     Transaction tx,
     int a,
-    int b,
-  ) async {
-    await _boundIdentityWrite(session, tx);
+    int b, {
+    bool bounded = false,
+  }) async {
+    if (!bounded) await _boundIdentityWrite(session, tx);
     await lockCharacter(session, tx, a <= b ? a : b);
     if (a != b) await lockCharacter(session, tx, a > b ? a : b);
   }
@@ -539,9 +540,16 @@ final class SsoSessions {
     Session session,
     Transaction tx,
     SsoViewer viewer,
-    int character,
-  ) async {
-    await lockCharacters(session, tx, viewer.identity.characterId, character);
+    int character, {
+    bool bounded = false,
+  }) async {
+    await lockCharacters(
+      session,
+      tx,
+      viewer.identity.characterId,
+      character,
+      bounded: bounded,
+    );
     final account = viewer.accountId;
     if ((await lockAccountMains(session, tx, account)).actor == null ||
         !await lockSession(session, tx, viewer.sessionId)) {
