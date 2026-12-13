@@ -1140,6 +1140,39 @@ END
       expect(requests.last['proof'], requests[2]['proof']);
       expect((await local()).phase, LocalPhase.absent);
     });
+    test('Linked moves preserve the selected solo pilot', () async {
+      final solo = _character(123, phase: DevicePhase.solo);
+      device.store.save(solo);
+      device.store.setSetting(DeviceStore.selectedCharacterSetting, '123');
+      void selected() {
+        expect(device.account.pilot?.characterId, '123');
+        expect(device.account.canDisableSoloFor('123'), isTrue);
+        expect(device.store.character(123), solo);
+      }
+
+      losesStart = true;
+      expect(await device.account.take(remote), AccountNotice.unavailable);
+      selected();
+      await device.reopen(createAccount: native);
+      losesStart = false;
+      await start();
+      selected();
+      expect(await device.account.take(remote), AccountNotice.none);
+      selected();
+      expect((await grant()).notice, AccountNotice.none);
+      selected();
+      losesReturn = true;
+      expect(await device.account.returnTo(remote), AccountNotice.unavailable);
+      selected();
+      await device.reopen();
+      selected();
+      losesReturn = false;
+      expect(await device.account.returnTo(remote), AccountNotice.none);
+      selected();
+      expect(await device.account.disableSkills(), AccountNotice.none);
+      expect(device.store.character(123)!.optInRevision, 2);
+      expect(device.store.character(456)!.phase, DevicePhase.returned);
+    });
     test('Take an alt to this computer', () async {
       await fresh();
       expect(actor.pilot.characterId, '123');

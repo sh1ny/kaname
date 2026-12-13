@@ -86,6 +86,7 @@ final class AccountIdle extends AccountState {
     ConnectedSession? connected,
     this.notice = AccountNotice.none,
     this.sessionEnded = false,
+    this.localDeletionDenied = false,
     this.removed,
     this.unconfirmedRemoval,
     this.skills,
@@ -105,6 +106,10 @@ final class AccountIdle extends AccountState {
   /// A previously shown session ended involuntarily. A successful self-unlink
   /// or explicit sign-out must not display this explanation.
   final bool sessionEnded;
+
+  /// A confirmed local deletion followed by a definite unlink denial. No
+  /// character or account identity is retained on the signed-out surface.
+  final bool localDeletionDenied;
 
   /// Last skills result for the same viewer only.
   final SkillStats? skills;
@@ -727,6 +732,12 @@ final class AccountNotifier extends Notifier<AccountState> {
       MemberAccountStatus.selfUnlinked => const AccountIdle(
         notice: AccountNotice.signedOut,
       ),
+      MemberAccountStatus.denied when effect?.local == true =>
+        const AccountIdle(
+          notice: AccountNotice.signedOut,
+          sessionEnded: true,
+          localDeletionDenied: true,
+        ),
       MemberAccountStatus.denied => _ended,
       MemberAccountStatus.mainRequired => AccountIdle(
         connected: session,
@@ -1038,8 +1049,8 @@ final class AccountNotifier extends Notifier<AccountState> {
       case WebViewerNone():
         _epoch++;
         state = switch (state) {
-          AccountIdle(connected: != null) ||
-          AccountIdle(sessionEnded: true) => _ended,
+          AccountIdle(sessionEnded: true) => state,
+          AccountIdle(connected: != null) => _ended,
           AccountViewerUnconfirmed(_removal: final effect?) ||
           AccountIdle(unconfirmedRemoval: final effect?) => AccountIdle(
             notice: AccountNotice.signedOut,

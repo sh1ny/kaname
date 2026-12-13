@@ -128,6 +128,7 @@ final class _Scene {
   int reads = 0;
   DateTime now = DateTime(2026, 12, 13, 10);
   bool failRead = false;
+  bool staleGrant = false;
   final events = <String>[];
   http.Response? approval;
   Completer<void>? details, beginHold, codeHold;
@@ -196,7 +197,11 @@ final class _Scene {
             !blocked &&
             ['required', 'optional'].contains(policy) &&
             !['deviceReserved', 'toDevice'].contains(phase);
-        final read = allow && phase == 'serverHeld' && permission == 'saved';
+        final read =
+            allow &&
+            !staleGrant &&
+            phase == 'serverHeld' &&
+            permission == 'saved';
         return json({
           'characterId': '2',
           'characterName': 'Alt',
@@ -559,6 +564,47 @@ void main() {
       });
     });
   }
+  for (final policy in ['required', 'optional']) {
+    testWidgets(
+      'A saved permission invalidated by policy needs approval again: $policy',
+      (t) async {
+        final s = _Scene()
+          ..policy = policy
+          ..staleGrant = true;
+        await s.open(t, (c) async {
+          expect(
+            find.textContaining('Needs your approval again'),
+            findsOneWidget,
+          );
+          expect(find.textContaining('Not allowed.'), findsNothing);
+          expect(find.text('Read skills'), findsNothing);
+          expect(find.text('Remove'), findsOneWidget);
+          await _press(t, 'Allow again');
+          await _press(t, _allow);
+          s.staleGrant = false;
+          await _codePress(t);
+          expect(find.text('Read skills'), findsOneWidget);
+        });
+      },
+    );
+  }
+  testWidgets('Native approval explains a verified transfer', (t) async {
+    final s = _Scene()
+      ..permission = 'none'
+      ..approval = json({'status': 'ownershipChanged'});
+    await s.open(t, (c) async {
+      await _press(t, 'Allow');
+      await _press(t, _allow);
+      s.error = 403;
+      await _codePress(t);
+      expect(find.textContaining('Alt changed EVE accounts'), findsOneWidget);
+      expect(
+        find.textContaining('Its owner must first sign in'),
+        findsOneWidget,
+      );
+      expect(find.text('Read skills'), findsNothing);
+    });
+  });
   testWidgets(
     'wrong code stays selected for correction without another request',
     (t) async {

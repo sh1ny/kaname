@@ -494,6 +494,13 @@ class _SignInPageState extends ConsumerState<SignInPage> {
           ),
           const SizedBox(height: EmberSpace.md),
           ExcludeSemantics(child: _Body(l10n.gateSessionEnded)),
+          if (account.localDeletionDenied) ...[
+            const SizedBox(height: EmberSpace.sm),
+            Semantics(
+              liveRegion: true,
+              child: _Body(l10n.gateLocalDeletionDenied),
+            ),
+          ],
           const SizedBox(height: EmberSpace.sm),
           _Body(l10n.gateSessionExpiry),
         ] else

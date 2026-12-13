@@ -37,6 +37,27 @@ void main() {
     expect(f.exchanges, 0);
   });
 
+  test('Native approval reports a verified transfer', () async {
+    f.approvedOwner = 'new-owner';
+    final a = await f.begin(native: true);
+    final page = await f.callback(a);
+    final code = RegExp('<code>([^<]+)</code>').firstMatch(page.body)![1]!;
+    final reply = await f.complete(a, code: code);
+    expect(reply.statusCode, 200);
+    expect(jsonDecode(reply.body), {'status': 'ownershipChanged'});
+    final row = await f.use(
+      (s) => SsoIdentityRow.db.findFirstRow(
+        s,
+        where: (t) => t.characterId.equals(410),
+      ),
+    );
+    expect(row!.accountId, isNull);
+    expect(row.awaitingSignIn, isTrue);
+    expect(await f.use((s) => SsoOptInRow.db.count(s)), 0);
+    expect(await f.use((s) => EsiTokenVaultRow.db.count(s)), 0);
+    expect((await f.complete(a, code: code)).statusCode, 400);
+  });
+
   test('another session cannot finish a valid native grant', () async {
     final a = await f.begin(native: true);
     final page = await f.callback(a);

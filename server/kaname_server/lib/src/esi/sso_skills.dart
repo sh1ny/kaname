@@ -98,6 +98,22 @@ final class ServerSsoSkills {
     ),
   );
 
+  // Never compete for another account's gate or reveal whether it is busy.
+  // The check inside the gate still decides admission after a membership race.
+  Future<bool> _linkedToViewer(
+    Session session,
+    SsoViewer viewer,
+    int character,
+  ) async =>
+      character == viewer.identity.characterId ||
+      await SsoIdentityRow.db.count(
+            session,
+            where: (t) =>
+                t.characterId.equals(character) &
+                t.accountId.equals(viewer.accountId),
+          ) !=
+          0;
+
   /// Resolves actor, target, exclusion and authority in one snapshot under
   /// the target gate. Never hold the database transaction during EVE I/O.
   Future<({int status, Map<String, Object?> body})> read(
@@ -112,6 +128,10 @@ final class ServerSsoSkills {
       return (status: 401, body: {'status': 'signInRequired'});
     }
     final character = selection?.character ?? viewer.identity.characterId;
+    if (selection != null &&
+        !await _linkedToViewer(session, viewer, character)) {
+      return (status: 403, body: {'status': 'notAuthorized'});
+    }
     return await _sessions.gate.runDispatch(character, () async {
           final admission = await _admit(session, bearer, character, selection);
           switch (admission) {

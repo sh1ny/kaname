@@ -1419,6 +1419,8 @@
   "@paletteGroupCommands": {"description": "Heading of the search results group that lists commands."},
   "paletteGroupGameData": "Game data",
   "@paletteGroupGameData": {"description": "Heading of the search results group that lists game-data matches, shown when pages or commands are listed above it."},
+  "gateLocalDeletionDenied": "Kaname couldn't remove the character from your account. This computer has already deleted its EVE permission for it.",
+  "@gateLocalDeletionDenied": {"description": "Shown at sign-in only after this computer erased its permission and the server refused to remove the character. Do not name the character."},
   "gateSessionEnded": "You've been signed out.",
   "@gateSessionEnded": {"description": "Announced before the sign-in heading if the app loses a session it was showing."},
   "gateSessionExpiry": "A sign-in ends after 30 days. It can end sooner if you sign it out on another device, or sign in with the same character in more than eight places.",

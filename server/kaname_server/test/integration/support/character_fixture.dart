@@ -45,6 +45,7 @@ final class CharacterFixture {
   late final int account;
   DateTime now = DateTime.utc(2026, 12, 12);
   Future<void> Function()? beforeSession;
+  void Function()? onSessionRead;
   int exchanges = 0;
   final wires = <(String, String?)>[];
   final receipts = <EsiCallLogEntry>[];
@@ -211,7 +212,12 @@ final class CharacterFixture {
     );
     addTearDown(pod.stop);
     addTearDown(client.close);
-    sessions = SsoSessions(now: () => now)..bind(pod.pod);
+    sessions = SsoSessions(
+      now: () {
+        onSessionRead?.call();
+        return now;
+      },
+    )..bind(pod.pod);
     await use((s) async {
       final info = await addTestSigner(
         s,

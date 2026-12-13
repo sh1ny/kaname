@@ -1376,6 +1376,9 @@ final class SsoRoute {
                 attempt.order,
               ),
             );
+            if (scoped.explicit && activated is GrantOwnershipChanged) {
+              return _json(200, {'status': 'ownershipChanged'});
+            }
             if (activated is! Granted) return _failure(403);
             await _sample(bearer!);
             return _json(200, {'status': 'authorized'});

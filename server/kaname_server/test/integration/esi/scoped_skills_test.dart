@@ -7,11 +7,13 @@ import 'package:kaname_esi_scheduler/kaname_esi_scheduler.dart';
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:kaname_server/src/esi/server_esi_vault.dart';
+import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/esi/sso_skills.dart';
 import 'package:test/test.dart';
 
 import '../support/character_fixture.dart';
 import '../support/in_process_pod.dart';
+import '../support/test_access.dart';
 
 void main() {
   group('vault', _vault);
@@ -70,6 +72,46 @@ void _target() {
       expect(f.receipts, isEmpty);
     });
   }
+
+  test('Foreign targets never enter the dispatch gate', () async {
+    final other = newOAuthProof();
+    await f.use(
+      (s) => addTestSigner(s, character: 411, digest: ssoDigest(other)),
+    );
+    // Observe the gate while the session is resolved, including the second
+    // check inside a real dispatch. A foreign read must never hold it.
+    var held = false;
+    f.onSessionRead = () {
+      held |= f.sessions.gate.isBusy(410);
+    };
+    final idle = await f.readSkills(bearer: other);
+    expect(idle.statusCode, 403);
+    expect(jsonDecode(idle.body), {'status': 'notAuthorized'});
+    expect(held, isFalse);
+    final admitted = Completer<void>();
+    final release = Completer<void>();
+    f.beforeWireReply = () async {
+      admitted.complete();
+      await release.future;
+    };
+    final read = f.readSkills();
+    try {
+      await Future.any([
+        admitted.future,
+        read.then((_) => fail('Did not reach EVE')),
+      ]);
+      expect(held, isTrue);
+      final busy = await f.readSkills(bearer: other);
+      expect(busy.statusCode, idle.statusCode);
+      expect(busy.body, idle.body);
+      expect((await f.readSkills(bearer: f.alt)).statusCode, 429);
+    } finally {
+      release.complete();
+    }
+    expect((await read).statusCode, 200);
+    expect(f.wires, hasLength(1));
+    expect(f.receipts.single.member, f.account);
+  }, timeout: const Timeout(Duration(minutes: 3)));
 
   test('Removal overtakes an admitted read', () async {
     final admitted = Completer<void>();

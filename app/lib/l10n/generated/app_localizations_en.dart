@@ -2049,6 +2049,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paletteGroupGameData => 'Game data';
 
   @override
+  String get gateLocalDeletionDenied =>
+      'Kaname couldn\'t remove the character from your account. This computer has already deleted its EVE permission for it.';
+
+  @override
   String get gateSessionEnded => 'You\'ve been signed out.';
 
   @override

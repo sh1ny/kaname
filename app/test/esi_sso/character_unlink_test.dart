@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/ui/gate_page.dart';
 import 'package:kaname_app/esi_sso/ui/member_roster_panel.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/server/data/server_address.dart';
@@ -173,9 +174,17 @@ final class _Scene {
               ...GlobalMaterialLocalizations.delegates,
             ],
             supportedLocales: AppLocalizations.supportedLocales,
-            home: const Scaffold(
+            home: Scaffold(
               body: SingleChildScrollView(
-                child: MemberRosterPanel(canEdit: true),
+                child: Consumer(
+                  builder: (context, ref, _) =>
+                      switch (ref.watch(accountProvider)) {
+                        AccountIdle(sessionEnded: true) => SignInPage(
+                          location: Uri.parse('/'),
+                        ),
+                        _ => const MemberRosterPanel(canEdit: true),
+                      },
+                ),
               ),
             ),
           ),
@@ -434,6 +443,35 @@ void main() {
       expect(find.text(_choice), findsNothing);
     });
   });
+  for (final local in [true, false]) {
+    testWidgets(
+      'Denied unlink reports completed local deletion: local=$local',
+      (t) async {
+        final s = (local ? assigned(LocalPhase.active) : _Scene())
+          ..answer = MemberAccountStatus.denied;
+        await s.open(t, (c) async {
+          await _press(t, _remove);
+          expect(s.computer.erased, local);
+          expect(find.text("You've been signed out."), findsOneWidget);
+          expect(
+            find.textContaining('already deleted its EVE permission'),
+            local ? findsOneWidget : findsNothing,
+          );
+          expect(find.textContaining('Alt'), findsNothing);
+          expect(find.text('Try again'), findsNothing);
+          final account = c.read(accountProvider.notifier);
+          await account.start();
+          await account.complete(code: '');
+          await t.pumpAndSettle();
+          expect(
+            find.textContaining('already deleted its EVE permission'),
+            findsNothing,
+          );
+          expect(find.text('Unlink'), findsOneWidget);
+        });
+      },
+    );
+  }
   testWidgets('A lost unlink response', (t) async {
     final s = _Scene()..lose = true;
     await s.open(t, (c) async {

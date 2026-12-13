@@ -402,6 +402,9 @@ final class ConnectedSession implements HolderRemote {
       if (reply.body case {'status': 'authorized'} && Map(length: 1)) {
         return (result: AccessResult.granted, name: null);
       }
+      if (reply.body case {'status': 'ownershipChanged'} && Map(length: 1)) {
+        return (result: AccessResult.transferred, name: null);
+      }
       if (reply.body case {'status': 'missingSkills'} && Map(length: 1)) {
         return (result: AccessResult.missingSkills, name: null);
       }

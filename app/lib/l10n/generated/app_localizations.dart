@@ -3469,6 +3469,12 @@ abstract class AppLocalizations {
   /// **'Game data'**
   String get paletteGroupGameData;
 
+  /// Shown at sign-in only after this computer erased its permission and the server refused to remove the character. Do not name the character.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t remove the character from your account. This computer has already deleted its EVE permission for it.'**
+  String get gateLocalDeletionDenied;
+
   /// Announced before the sign-in heading if the app loses a session it was showing.
   ///
   /// In en, this message translates to:

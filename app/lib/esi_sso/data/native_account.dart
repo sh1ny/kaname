@@ -328,7 +328,7 @@ final class NativeAccount implements CharacterDesktop {
         final revision = row.optInRevision.isOdd
             ? row.optInRevision
             : row.optInRevision + 1;
-        _select(
+        _store.save(
           _change(
             row,
             owner: identity.owner,
@@ -566,11 +566,12 @@ final class NativeAccount implements CharacterDesktop {
       return AccountNotice.unavailable;
     }
     var row = _store.character(id);
+    final select = remote is! CheckedJoinRemote;
     var fresh = false;
     if (row?.phase == DevicePhase.deviceReserved ||
         row?.phase == DevicePhase.solo) {
       if (row!.serverOrigin != remote.origin) return AccountNotice.blocked;
-      _select(row);
+      if (select) _select(row);
       return AccountNotice.none;
     }
     if (row == null ||
@@ -592,7 +593,7 @@ final class NativeAccount implements CharacterDesktop {
         serverOrigin: remote.origin,
         proofDigest: digest,
       );
-      _store.beginTake(row, epoch);
+      _store.beginTake(row, epoch, select: select);
       fresh = true;
     }
     if (row.phase != DevicePhase.taking ||
@@ -642,6 +643,7 @@ final class NativeAccount implements CharacterDesktop {
             assignment: assignment,
             ownerFingerprint: ownerFingerprint,
           ),
+          select: select,
         );
         return AccountNotice.none;
     }
@@ -655,6 +657,8 @@ final class NativeAccount implements CharacterDesktop {
     if (row == null) {
       return AccountNotice.blocked;
     }
+    // Only the original signer-only flow changes Settings' solo selection.
+    final saveMove = remote is CheckedJoinRemote ? _store.save : _select;
     if (row.phase == DevicePhase.taking) {
       final pending = await _take(remote);
       if (pending != AccountNotice.none) return pending;
@@ -679,10 +683,10 @@ final class NativeAccount implements CharacterDesktop {
         serverOrigin: remote.origin,
         proofDigest: digest,
       );
-      _select(row);
+      saveMove(row);
     } else if (_holdsReservationFor(row, remote.origin)) {
       row = _change(row, phase: DevicePhase.returning);
-      _select(row);
+      saveMove(row);
     }
     if (row.serverOrigin != remote.origin ||
         (row.phase != DevicePhase.returning &&
@@ -705,7 +709,7 @@ final class NativeAccount implements CharacterDesktop {
       if (row.owner.isEmpty) return AccountNotice.blocked;
       final joined = await remote.join(proof, _owner(id, row.owner));
       if (joined == AccountNotice.none) {
-        _select(_change(row, phase: DevicePhase.returned));
+        saveMove(_change(row, phase: DevicePhase.returned));
       }
       return joined;
     }
@@ -713,7 +717,7 @@ final class NativeAccount implements CharacterDesktop {
     if (generation == null) return AccountNotice.blocked;
     final released = await remote.release(proof, generation.toString());
     if (released == AccountNotice.none) {
-      _select(_change(row, phase: DevicePhase.returned));
+      saveMove(_change(row, phase: DevicePhase.returned));
     }
     return released;
   });

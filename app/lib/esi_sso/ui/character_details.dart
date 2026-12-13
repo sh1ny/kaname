@@ -329,7 +329,11 @@ final class _DetailsState extends ConsumerState<_Details> {
     final remove = here ? local!.canRemove : info.canRemove;
     final renew = here
         ? local!.needsApproval
-        : info.permission == ServerPermission.renew;
+        : info.permission == ServerPermission.renew ||
+              server &&
+                  info.permission == ServerPermission.saved &&
+                  info.canAllow &&
+                  !info.canRead;
     final allow =
         !blocked &&
         !localBlock &&

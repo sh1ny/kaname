@@ -310,7 +310,11 @@ INSERT INTO character VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(character) DO 
   ///
   /// `taking` references the new proof; the snapshot may also reference the
   /// prior proof until reservation or rollback commits. No proof is in SQLite.
-  void beginTake(DeviceCharacter taking, int? sourceEpoch) {
+  void beginTake(
+    DeviceCharacter taking,
+    int? sourceEpoch, {
+    required bool select,
+  }) {
     _transaction(_db, () {
       _db.execute(
         '''
@@ -328,7 +332,7 @@ LEFT JOIN character ON character.character = ?
           taking.characterId,
         ],
       );
-      _saveSelected(taking);
+      _saveTake(taking, select: select);
     });
   }
 
@@ -350,12 +354,16 @@ LEFT JOIN character ON character.character = ?
   }
 
   /// Commits the reservation and drops only the rollback snapshot.
-  void finishTake(DeviceCharacter taking, DeviceCharacter reserved) {
+  void finishTake(
+    DeviceCharacter taking,
+    DeviceCharacter reserved, {
+    required bool select,
+  }) {
     _transaction(_db, () {
       if (character(taking.characterId) != taking) {
         throw StateError('Pending take changed');
       }
-      _saveSelected(reserved);
+      _saveTake(reserved, select: select);
       _deleteTakeRecovery(taking.characterId);
     });
   }
@@ -459,9 +467,11 @@ FROM take_recovery WHERE character=?
     }
   }
 
-  void _saveSelected(DeviceCharacter row) {
+  void _saveTake(DeviceCharacter row, {required bool select}) {
     save(row);
-    setSetting(selectedCharacterSetting, row.characterId.toString());
+    if (select) {
+      setSetting(selectedCharacterSetting, row.characterId.toString());
+    }
   }
 
   void _deleteTakeRecovery(int character) =>
