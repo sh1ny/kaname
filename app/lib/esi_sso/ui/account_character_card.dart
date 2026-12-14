@@ -18,7 +18,15 @@ import 'character_monogram.dart';
 
 /// Portrait with a stable size while loading, offline or missing.
 final class AccountPortrait extends StatelessWidget {
-  const AccountPortrait(this.pilot, {required this.size, super.key});
+  const AccountPortrait(
+    this.pilot, {
+    required this.size,
+    this.main = false,
+    super.key,
+  });
+
+  /// Distinguish the main on cards and in the character menu.
+  final bool main;
 
   /// Verified public character.
   final MemberCharacter pilot;
@@ -26,16 +34,41 @@ final class AccountPortrait extends StatelessWidget {
   /// Logical pixels.
   final double size;
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: ClipOval(
+  Widget build(BuildContext context) {
+    final portrait = ClipOval(
       child: AccountImage(
         picture: AccountPicture.portrait,
         id: int.tryParse(pilot.characterId),
         size: size,
         fallback: CharacterMonogram(pilot.name, size: size),
       ),
-    ),
-  );
+    );
+    if (!main) return ExcludeSemantics(child: portrait);
+    final colors = EmberColors.of(context);
+    return ExcludeSemantics(
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          portrait,
+          Positioned(
+            right: -2,
+            bottom: -2,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.raised,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.star,
+                size: size <= 32 ? 12 : 18,
+                color: colors.accentText,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// A card is an entry to details, not a way to change the signing identity.
@@ -189,7 +222,7 @@ final class _CardState extends ConsumerState<AccountCharacterCard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: EmberType.label.copyWith(color: c.inkTertiary)),
-        Text(text, style: EmberType.proseSmall.copyWith(color: c.ink)),
+        Text(text, style: EmberType.body.copyWith(color: c.ink)),
       ],
     );
     final content = Container(
@@ -205,24 +238,7 @@ final class _CardState extends ConsumerState<AccountCharacterCard> {
         children: [
           Row(
             children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  AccountPortrait(widget.role, size: 56),
-                  if (main)
-                    Positioned(
-                      right: -2,
-                      bottom: -2,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: c.raised,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(Icons.star, size: 18, color: c.accentText),
-                      ),
-                    ),
-                ],
-              ),
+              AccountPortrait(widget.role, size: 56, main: main),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -299,10 +315,7 @@ final class _CardState extends ConsumerState<AccountCharacterCard> {
             ),
           ],
           if (note != null)
-            Text(
-              note,
-              style: EmberType.proseSmall.copyWith(color: c.inkSecondary),
-            ),
+            Text(note, style: EmberType.body.copyWith(color: c.inkSecondary)),
           if (fact.asksAgain ||
               fact == CardReading.unfinished ||
               widget.view.successes.containsKey(id)) ...[
@@ -393,7 +406,7 @@ final class _CardState extends ConsumerState<AccountCharacterCard> {
                 (alliance
                     ? l.accountUnknownAlliance
                     : l.accountUnknownCorporation),
-            style: EmberType.proseSmall.copyWith(color: c.inkTertiary),
+            style: EmberType.body.copyWith(color: c.inkTertiary),
           ),
         ),
       ],
@@ -430,7 +443,7 @@ final class _AgeState extends ConsumerState<_ReadAge> {
     });
     return Text(
       widget.rejected ? l.characterLast(time) : l.characterUpdated(time),
-      style: EmberType.proseSmall.copyWith(
+      style: EmberType.body.copyWith(
         color: EmberColors.of(context).inkSecondary,
       ),
     );

@@ -317,7 +317,7 @@ class _ChipFaceState extends State<_ChipFace> {
         child: Padding(
           padding: EdgeInsetsDirectional.only(
             start: !showInitials ? EmberSpace.md : 3,
-            end: EmberSpace.md,
+            end: showInitials ? EmberSpace.sm : EmberSpace.md,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -325,16 +325,6 @@ class _ChipFaceState extends State<_ChipFace> {
               if (showInitials) ...[
                 AccountPortrait(widget.main!, size: 22),
                 const SizedBox(width: EmberSpace.xs + 2),
-              ],
-              if (widget.warning) ...[
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.warnStrong,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const SizedBox.square(dimension: 7),
-                ),
-                const SizedBox(width: EmberSpace.xs),
               ],
               ConstrainedBox(
                 constraints: BoxConstraints(
@@ -348,6 +338,18 @@ class _ChipFaceState extends State<_ChipFace> {
                   style: EmberType.control.copyWith(color: foreground),
                 ),
               ),
+              if (showInitials || widget.warning) ...[
+                const SizedBox(width: EmberSpace.xs + 2),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: widget.warning ? colors.warnStrong : colors.ok,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const SizedBox.square(dimension: 7),
+                ),
+                const SizedBox(width: EmberSpace.xs),
+                Icon(Icons.expand_more, size: 14, color: colors.inkSecondary),
+              ],
             ],
           ),
         ),

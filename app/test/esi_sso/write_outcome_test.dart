@@ -14,7 +14,7 @@ import 'package:kaname_app/esi_sso/logic/sign_in.dart';
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_client/kaname_client.dart';
-import 'package:material_ui/material_ui.dart' show FilledButton;
+import 'package:material_ui/material_ui.dart' show ButtonStyleButton;
 
 import '../support/pump_shell.dart';
 import 'support/gate_support.dart';
@@ -1027,7 +1027,7 @@ void main() {
     expect(find.byKey(SignInKeys.waiting), findsNothing);
     expect(
       tester
-          .widget<FilledButton>(find.byKey(SignInKeys.addCharacter))
+          .widget<ButtonStyleButton>(find.byKey(SignInKeys.addCharacter))
           .onPressed,
       isNotNull,
     );
@@ -1111,7 +1111,7 @@ void main() {
     // The button is off while an attempt waits.
     expect(
       tester
-          .widget<FilledButton>(find.byKey(SignInKeys.addCharacter))
+          .widget<ButtonStyleButton>(find.byKey(SignInKeys.addCharacter))
           .onPressed,
       isNull,
     );

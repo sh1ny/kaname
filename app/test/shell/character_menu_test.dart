@@ -82,6 +82,25 @@ void main() {
     );
     expect(find.text('CR'), findsOneWidget);
   });
+  testWidgets('A phone with large text still reaches an alt and its card', (
+    t,
+  ) async {
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final shell = CharacterShell(t, total: 2, rejected: {2});
+    await shell.start(phone: true, location: '/settings/account');
+    expect(shell.label, contains('1 character needs signing in'));
+    await shell.menu();
+    expect(
+      find.widgetWithText(MenuItemButton, 'Needs signing in again'),
+      findsOneWidget,
+    );
+    await shell.tap(
+      find.widgetWithText(MenuItemButton, 'Account and characters'),
+    );
+    await shell.tap(find.byTooltip('More for Pilot 2'));
+    expect(find.text('Make main'), findsOneWidget);
+  });
   testWidgets('The session changes with the menu open', (t) async {
     final s = CharacterShell(t);
     await s.start();

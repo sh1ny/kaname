@@ -218,6 +218,12 @@ void main() {
       await start(t);
       await add(t, status: 'alreadyLinked', outcome: outcome);
       expect(find.textContaining(words), findsOneWidget);
+      if (outcome == 'linked') {
+        expect(
+          find.textContaining('choose Switch character on EVE Online.'),
+          findsOneWidget,
+        );
+      }
       expect(find.text('Undo'), findsNothing);
       expect(find.text('Close'), findsWidgets);
     });
@@ -443,5 +449,15 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Aster Vey'), findsNothing);
+
+    first = accountBatch(1, total: 1);
+    server.signIn(refOf('b'), characterId: '1');
+    rig.platform.wakeups.focusWindow();
+    await t.pumpAndSettle();
+    expect(
+      app.container.read(accountProvider).connected?.pilot.characterId,
+      '1',
+    );
+    expect(find.textContaining('Pilot 2'), findsNothing);
   });
 }

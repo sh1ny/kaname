@@ -79,10 +79,14 @@ final class CharacterShell {
   late ShellHarness app;
   Finder get chip => find.byKey(ShellKeys.chip);
   String get label => t.getSemantics(chip).label;
-  Future<void> start({bool phone = false, bool settle = true}) async {
+  Future<void> start({
+    bool phone = false,
+    bool settle = true,
+    String location = '/',
+  }) async {
     app = await pumpShell(
       t,
-      location: '/',
+      location: location,
       size: phone ? const Size(390, 844) : const Size(1440, 900),
       target: ConfiguredServer(webServerBase),
       health: rig.health,

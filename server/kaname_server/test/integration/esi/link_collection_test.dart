@@ -28,6 +28,12 @@ void main() {
       'outcome': 'linked',
       'characterName': 'Name in JWT',
     });
+    final wrong = await f.post('link-result', {
+      'attemptId': a.attempt,
+      'proof': '${a.proof.startsWith('A') ? 'B' : 'A'}${a.proof.substring(1)}',
+    }, custom: f.cookie(f.main));
+    expect(wrong.statusCode, 403);
+    expect(wrong.body, isNot(contains('undoProof')));
     final result = await f.collect(a);
     expect(result.statusCode, 200);
     final body = jsonDecode(result.body) as Map<String, Object?>;

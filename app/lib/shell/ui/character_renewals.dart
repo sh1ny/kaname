@@ -127,7 +127,7 @@ class CharacterMenuRow extends StatelessWidget {
       key: ValueKey(item.characterId),
       focusNode: focusNode,
       onPressed: press,
-      leadingIcon: AccountPortrait(item, size: 32),
+      leadingIcon: AccountPortrait(item, size: 32, main: main && !picker),
       child: MenuCaption(item.name, note: note),
     );
   }

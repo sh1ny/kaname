@@ -1226,6 +1226,7 @@ void main() {
             find.textContaining("Kaname can't show whose account"),
             findsOneWidget,
           );
+          expect(find.text('Remove anyway'), findsOneWidget);
           expect(
             Focus.of(tester.element(find.text('Cancel'))).hasFocus,
             isTrue,

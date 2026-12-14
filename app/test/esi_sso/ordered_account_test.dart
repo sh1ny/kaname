@@ -88,7 +88,12 @@ void main() {
       };
       await tab.startRoster();
       final next = tab.reader.next();
-      await entered.future;
+      await Future.any([entered.future, next]);
+      expect(
+        entered.isCompleted,
+        isTrue,
+        reason: 'Load the requested page as well',
+      );
       expect(tab.loaded.page.characters.first.name, 'Aster Vey');
       expect(tab.loaded.rebuilding, true);
       release.complete();

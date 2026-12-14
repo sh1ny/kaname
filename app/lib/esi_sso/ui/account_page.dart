@@ -273,7 +273,7 @@ final class _AccountCharactersState extends ConsumerState<AccountCharacters> {
               ],
             ),
             if (ready != null && idle)
-              FilledButton.icon(
+              OutlinedButton.icon(
                 key: SignInKeys.addCharacter,
                 icon: const Icon(Icons.add),
                 label: Text(l.accountAdd),
