@@ -230,7 +230,7 @@ void main() {
         )
         .data!;
     expect(crumb(0), 'Settings');
-    expect(crumb(1), 'Access management');
+    expect(crumb(1), 'Groups and access');
 
     await _type(tester, 'access');
     expect(find.byKey(QuickSearchKeys.page('access-management')), findsNothing);
@@ -298,8 +298,8 @@ void main() {
     await tester.tap(find.byKey(QuickSearchKeys.command('account.sign-in')));
     await tester.pumpAndSettle();
 
-    expect(_uri(harness).path, settingsPath);
-    expect(_uri(harness).fragment, 'account');
+    expect(_uri(harness).path, '/settings/this-computer');
+    expect(_uri(harness).fragment, isEmpty);
     expect(find.byKey(QuickSearchKeys.panel), findsNothing);
   });
 

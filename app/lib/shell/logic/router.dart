@@ -61,6 +61,7 @@ GoRouter buildRouter({
   bool Function() gateOpen = _alwaysOpen,
   Listenable? refreshListenable,
   String? Function()? adminLocation,
+  Uri? Function(Uri)? settingsLocation,
   GatedBuilder gated = _ungated,
 }) {
   return GoRouter(
@@ -69,6 +70,10 @@ GoRouter buildRouter({
     redirect: (context, state) {
       if (!gateOpen()) return null;
       if (state.uri.path == shellRootPath) return rootLocation();
+      if (settingsLocation?.call(state.uri) case final uri?
+          when registry.pageAt(uri.path) != null) {
+        return uri.toString();
+      }
       if (state.error != null) return notFoundPath;
       if (state.uri.path == adminLandingPath) {
         final path = adminLocation?.call();

@@ -13,9 +13,12 @@ import 'package:kaname_app/esi_sso/data/desktop_platform.dart';
 import 'package:kaname_app/esi_sso/data/session_credential.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/call_log.dart';
+import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/esi_sso/ui/account_page.dart';
 import 'package:kaname_app/esi_sso/ui/call_log_panel.dart';
 import 'package:kaname_app/esi_sso/ui/esi_account_section.dart';
+import 'package:kaname_app/esi_sso/ui/gate_page.dart';
+import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/server/logic/server_status.dart';
@@ -274,7 +277,7 @@ void main() {
           expect(find.text('Main: Main Pilot'), findsNothing);
           expect(find.textContaining('Account state:'), findsNothing);
           expect(find.textContaining(_observationPrefix), findsNothing);
-          expect(find.text('Sign in to server'), findsOneWidget);
+          expect(find.byKey(SignInKeys.button), findsOneWidget);
         }, () => MockClient(server.call));
       },
     );
@@ -292,7 +295,7 @@ void main() {
       expect(find.text('My calls'), findsNothing);
       server.selfReply.complete();
       await tester.pumpAndSettle();
-      expect(find.text('Sign in to server'), findsOneWidget);
+      expect(find.byKey(SignInKeys.button), findsOneWidget);
       expect(find.text('Main: Main Pilot'), findsNothing);
       expect(server.revocations, isEmpty);
     }, () => MockClient(server.call));
@@ -347,9 +350,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Stale second page'), findsNothing);
       expect(find.text('My calls'), findsNothing);
-      expect(find.text('Sign in to server'), findsNothing);
+      expect(find.byKey(SignInKeys.button), findsNothing);
       await _tap(tester, _recover);
-      expect(find.text('Sign in to server'), findsOneWidget);
+      expect(find.byKey(SignInKeys.button), findsOneWidget);
       await _signIn(tester);
       expect(find.text('Main: Main Pilot'), findsOneWidget);
       expect(find.text('Stale second page'), findsNothing);
@@ -381,7 +384,7 @@ void main() {
             findsOneWidget,
           );
           expect(find.text('Original receipt'), findsOneWidget);
-          expect(find.text('Sign in to server'), findsNothing);
+          expect(find.byKey(SignInKeys.button), findsNothing);
 
           if (pendingHistory) await _tap(tester, 'Older calls', settle: false);
           server.viewerFailure = 401;
@@ -390,7 +393,7 @@ void main() {
             history.pages.last.complete(_historyPage('2', 'Delayed receipt'));
             await tester.pumpAndSettle();
           }
-          expect(find.text('Sign in to server'), findsOneWidget);
+          expect(find.byKey(SignInKeys.button), findsOneWidget);
           expect(find.text('My calls'), findsNothing);
           expect(find.text('Original receipt'), findsNothing);
           expect(find.text('Delayed receipt'), findsNothing);
@@ -429,7 +432,7 @@ void main() {
 
             target.change('https://kaname.test/api/');
             await tester.pumpAndSettle();
-            expect(find.text('Sign in to server'), findsNothing);
+            expect(find.byKey(SignInKeys.button), findsNothing);
             expect(find.text('Linked characters'), findsNothing);
             expect(find.text('My calls'), findsNothing);
             expect(original.rosterRequests, hasLength(1));
@@ -475,11 +478,11 @@ void main() {
           expect(find.text(_recover), findsNothing);
           expect(server.revocations, isEmpty);
         } else {
-          expect(find.text('Sign in to server'), findsNothing);
+          expect(find.byKey(SignInKeys.button), findsNothing);
           await _tap(tester, _recover);
           expect(server.revocations, ['Bearer ${'b' * 43}']);
         }
-        expect(find.text('Sign in to server'), findsOneWidget);
+        expect(find.byKey(SignInKeys.button), findsOneWidget);
         expect(server.unlinkCalls, 1);
       }, () => MockClient(server.call));
     });
@@ -496,7 +499,7 @@ void main() {
         await _signIn(tester);
         await _tap(tester, _unlink);
         expect(find.text(_recover), findsNothing);
-        expect(find.text('Sign in to server'), findsNothing);
+        expect(find.byKey(SignInKeys.button), findsNothing);
         expect(
           find.text("Kaname couldn't remove Another Alt. Nothing changed."),
           findsOneWidget,
@@ -529,7 +532,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Original receipt'), findsNothing);
       expect(find.text('Linked characters'), findsNothing);
-      expect(find.text('Sign in to server'), findsNothing);
+      expect(find.byKey(SignInKeys.button), findsNothing);
       expect(server.rosterRequests, hasLength(1));
 
       await _tap(tester, _recover);
@@ -657,7 +660,7 @@ void main() {
               settle: false,
             );
             expect(server.viewerBearers, ['Bearer ${'b' * 43}']);
-            expect(find.text('Sign in to server'), findsNothing);
+            expect(find.byKey(SignInKeys.button), findsNothing);
             viewerReply.complete();
             await tester.pump();
             history.pages.last.complete(_historyPage('2', 'Delayed receipt'));
@@ -665,7 +668,7 @@ void main() {
 
             final invalid = status == 401;
             expect(
-              find.text('Sign in to server'),
+              find.byKey(SignInKeys.button),
               invalid ? findsOneWidget : findsNothing,
             );
             for (final label in [
@@ -748,11 +751,11 @@ void main() {
           await _closeDetails(tester);
           expect(server.viewerBearers, ['Bearer ${'b' * 43}']);
           if (status == 401) {
-            expect(find.text('Sign in to server'), findsOneWidget);
+            expect(find.byKey(SignInKeys.button), findsOneWidget);
             expect(find.text('Original receipt'), findsNothing);
             expect(find.text('Linked characters'), findsNothing);
           } else {
-            expect(find.text('Sign in to server'), findsNothing);
+            expect(find.byKey(SignInKeys.button), findsNothing);
             expect(find.text('Original receipt'), findsOneWidget);
           }
         }, () => MockClient(server.call));
@@ -820,7 +823,7 @@ void main() {
           final oldBearer = 'Bearer ${'b' * 43}';
           expect(server.mainBearers, [oldBearer]);
           if (viewerStatus == 401) {
-            expect(find.text('Sign in to server'), findsOneWidget);
+            expect(find.byKey(SignInKeys.button), findsOneWidget);
             expect(find.text('My calls'), findsNothing);
             return;
           }
@@ -828,7 +831,7 @@ void main() {
             find.text('Kaname could not complete the EVE request.'),
             findsOneWidget,
           );
-          expect(find.text('Sign in to server'), findsNothing);
+          expect(find.byKey(SignInKeys.button), findsNothing);
           expect(find.text('My calls'), findsOneWidget);
           server.mainAuthFailure = null;
           await _tap(tester, 'Make main');
@@ -851,7 +854,7 @@ void main() {
         await _signIn(tester);
         await _tap(tester, _unlink);
         await _tap(tester, _recover);
-        expect(find.text('Sign in to server'), findsNothing);
+        expect(find.byKey(SignInKeys.button), findsNothing);
         expect(find.text('My calls'), findsNothing);
         await _tap(tester, _recover);
         expect(find.text('Main: Main Pilot'), findsNothing);
@@ -887,7 +890,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(find.text('12 skills, 345 skill points'), findsOneWidget);
-      expect(find.text('Sign in to server'), findsOneWidget);
+      expect(find.byKey(SignInKeys.button), findsOneWidget);
       expect(find.text('My calls'), findsNothing);
       expect(server.revocations, List.filled(2, 'Bearer ${'b' * 43}'));
     }, () => MockClient(server.call));
@@ -1028,21 +1031,41 @@ Future<ProviderContainer> _open(
           ...GlobalMaterialLocalizations.delegates,
         ],
         supportedLocales: AppLocalizations.supportedLocales,
-        home: const Scaffold(
-          body: SingleChildScrollView(
-            child: Column(
-              children: [
-                EsiAccountSection(),
-                CustomScrollView(
-                  shrinkWrap: true,
-                  primary: false,
-                  physics: NeverScrollableScrollPhysics(),
-                  slivers: [AccountCharacters()],
+        home: Consumer(
+          builder: (context, ref, _) {
+            final account = ref.watch(accountProvider);
+            final gate = switch (account) {
+              AccountUnlinkRecovery(:final revoking) => GateRecovering(
+                revoking: revoking,
+              ),
+              _ when account.connected == null => const GateSignIn(),
+              _ => const GateOpen(),
+            };
+            return Scaffold(
+              body: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    if (gate is! GateOpen)
+                      SizedBox(
+                        height: 320,
+                        child: GatePage(
+                          gate: gate,
+                          location: Uri.parse('/settings/account'),
+                        ),
+                      ),
+                    if (desktop != null) const EsiAccountSection(),
+                    const CustomScrollView(
+                      shrinkWrap: true,
+                      primary: false,
+                      physics: NeverScrollableScrollPhysics(),
+                      slivers: [AccountCharacters()],
+                    ),
+                    const CallLogPanel(),
+                  ],
                 ),
-                CallLogPanel(),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         ),
       ),
     ),
@@ -1052,8 +1075,13 @@ Future<ProviderContainer> _open(
 }
 
 Future<void> _signIn(WidgetTester tester) async {
-  await _tap(tester, 'Sign in to server');
-  await _tap(tester, 'Finish sign-in');
+  final scope = ProviderScope.containerOf(
+    tester.element(find.byType(Scaffold).first),
+  );
+  final account = scope.read(accountProvider.notifier);
+  await account.start();
+  await account.complete(code: '123456');
+  await tester.pumpAndSettle();
 }
 
 Future<void> _tap(
@@ -1394,7 +1422,8 @@ final class _Solo implements DesktopAccount {
   bool canReturnTo(String origin, String characterId) => false;
 
   @override
-  AccountNotice configure(String clientId) => fail('unexpected configure');
+  DesktopRegistrationResult configure(String clientId) =>
+      fail('unexpected configure');
 
   @override
   Future<AccountNotice> identify() => fail('unexpected identify');

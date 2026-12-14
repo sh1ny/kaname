@@ -3,17 +3,14 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
-import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/settings/logic/change_report_source.dart';
-import 'package:kaname_app/settings/settings_module.dart';
+import 'package:kaname_app/settings/settings_sections.dart';
 import 'package:kaname_app/settings/ui/change_report_page.dart';
 import 'package:kaname_app/static_data/data/report_client.dart';
 import 'package:kaname_client/kaname_client.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../server/fake_server_health.dart';
-import '../support/fake_browser_history.dart';
 import '../support/pump_shell.dart';
 
 class _Client implements StaticDataReportClient {
@@ -228,53 +225,21 @@ void main() {
     expect(client.reads, 2);
   });
 
-  testWidgets('Back from the report', (tester) async {
-    final history = FakeBrowserHistory(tester);
-    final health = FakeServerHealth();
+  testWidgets('The old bookmark needs a confirmed static-data grant', (
+    tester,
+  ) async {
+    final client = _Client([_ready(_file())]);
     final harness = await pumpShell(
       tester,
-      location: '/settings',
+      location: legacyStaticDataReportPath,
       size: const Size(1440, 900),
-      target: ConfiguredServer(Uri.parse('http://localhost:8080/')),
-      browserHistory: history,
-      health: health,
+      reportClient: client,
     );
-    health.answer(
-      HealthReport(
-        version: '1',
-        postgres: DependencyStatus.up,
-        redis: DependencyStatus.up,
-      ),
+    expect(
+      harness.router.routeInformationProvider.value.uri.path,
+      adminStaticDataReportPath,
     );
-    await tester.pumpAndSettle();
-
-    Future<void> openReport() async {
-      final link = find.text('View change report');
-      await tester.ensureVisible(link);
-      await tester.tap(link);
-      await tester.pumpAndSettle();
-      expect(history.current, staticDataReportPath);
-      expect(find.text('Change report'), findsOneWidget);
-    }
-
-    await openReport();
-    await tester.tap(find.text('Back to Settings'));
-    await tester.pumpAndSettle();
-    expect(harness.router.routeInformationProvider.value.uri.path, '/settings');
-    await openReport();
-    await history.pressBack();
-    await tester.pumpAndSettle();
-    expect(harness.router.routeInformationProvider.value.uri.path, '/settings');
-  });
-
-  testWidgets('Opened by its address', (tester) async {
-    final harness = await pumpShell(
-      tester,
-      location: staticDataReportPath,
-      size: const Size(1440, 900),
-    );
-    await tester.tap(find.text('Back to Settings'));
-    await tester.pumpAndSettle();
-    expect(harness.router.routeInformationProvider.value.uri.path, '/settings');
+    expect(find.byType(ChangeReportPage), findsNothing);
+    expect(client.reads, 0);
   });
 }

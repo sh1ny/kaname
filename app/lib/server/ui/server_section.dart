@@ -1,125 +1,112 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:kaname_client/kaname_client.dart';
-import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
-import '../../settings/settings_sections.dart';
 import '../../settings/ui/settings_keys.dart';
-import '../../settings/ui/settings_row.dart';
 import '../../settings/ui/settings_section.dart';
+import '../data/server_address.dart';
 import '../logic/server_status.dart';
 import 'server_keys.dart';
 
-/// The Settings → Server section: the full health answer and "Check again".
-///
-/// Every [ServerStatus] has its own text; none shows exception text, hosts or
-/// ports (constraint C7). While a check runs, the previous answer stays on
-/// screen and the control shows that it is busy.
+/// The public connection result, without the install's dependency details.
 class ServerSection extends ConsumerWidget {
-  /// Creates the section.
+  /// Creates the connection summary.
   const ServerSection({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final status = ref.watch(serverStatusProvider);
-    final body = switch (status) {
-      NotConfigured() => [_Message(l10n.serverStatusNotConfigured)],
-      InvalidAddress() => [_Message(l10n.serverInvalidBody)],
-      Connected(:final report) => [
-        ..._answer(context, report),
-        _checkAgain(ref, l10n, busy: false),
-      ],
-      Checking(:final previous) => [
-        if (previous != null) ..._answer(context, previous.report),
-        _checkAgain(ref, l10n, busy: true),
-      ],
-      Unreachable() => [
-        _Message(l10n.serverUnreachableBody),
-        _checkAgain(ref, l10n, busy: false),
-      ],
+    final target = ref.watch(serverTargetProvider);
+    final accepted = switch (status) {
+      Connected() => status,
+      Checking(:final previous) => previous,
+      _ => null,
     };
+    final at = switch (status) {
+      Unreachable(:final attemptedAt) => attemptedAt,
+      _ => accepted?.checkedAt,
+    };
+    final degraded =
+        accepted != null &&
+        (accepted.report.postgres == DependencyStatus.down ||
+            accepted.report.redis == DependencyStatus.down);
+    final checking = status is Checking;
     return SettingsSection(
       key: SettingsKeys.server,
-      id: SettingsSectionId.server,
-      title: l10n.settingsServer,
-      children: body,
+      title: switch (status) {
+        NotConfigured() => l10n.settingsStandalone,
+        InvalidAddress() => l10n.settingsAddressInvalid,
+        Checking() when accepted == null => l10n.settingsConnectionChecking,
+        Unreachable() => l10n.settingsConnectionUnreachable,
+        _ => l10n.settingsConnectionConnected,
+      },
+      children: [
+        if (target case ConfiguredServer(:final uri)) Text(uri.host),
+        if (accepted != null)
+          Text(
+            kIsWeb ? l10n.settingsConnectionWeb : l10n.settingsConnectionChange,
+          ),
+        if (degraded)
+          Semantics(
+            liveRegion: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.settingsConnectionDegraded),
+                Text(l10n.settingsConnectionDegradedBody),
+              ],
+            ),
+          ),
+        if (status is NotConfigured) ...[
+          Text(l10n.settingsNoConnection),
+          Text(l10n.settingsStandaloneHelp),
+        ],
+        if (status is InvalidAddress)
+          Semantics(
+            liveRegion: true,
+            child: Text(l10n.settingsAddressInvalidBody),
+          ),
+        if (status is Unreachable)
+          Semantics(
+            liveRegion: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.settingsConnectionFailed),
+                Text(l10n.settingsConnectionFailedBody),
+              ],
+            ),
+          ),
+        if (at != null)
+          Text(
+            l10n.settingsCheckedAt(
+              DateFormat.yMMMd(l10n.localeName).add_Hm().format(at.toLocal()),
+            ),
+          ),
+        if (checking && accepted == null)
+          Semantics(label: l10n.settingsCheckingSpoken, liveRegion: true),
+        if (status is! NotConfigured && status is! InvalidAddress)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton(
+              key: ServerKeys.checkAgain,
+              onPressed: checking
+                  ? null
+                  : () => unawaited(
+                      ref.read(serverStatusProvider.notifier).check(),
+                    ),
+              child: Text(
+                checking ? l10n.serverChecking : l10n.serverCheckAgain,
+              ),
+            ),
+          ),
+      ],
     );
   }
-
-  List<Widget> _answer(BuildContext context, HealthReport report) {
-    final l10n = AppLocalizations.of(context);
-    return [
-      SettingsRow(
-        key: ServerKeys.version,
-        label: l10n.serverVersionLabel,
-        value: report.version,
-      ),
-      _dependency(
-        context,
-        ServerKeys.postgres,
-        l10n.serverPostgresLabel,
-        report.postgres,
-      ),
-      _dependency(
-        context,
-        ServerKeys.redis,
-        l10n.serverRedisLabel,
-        report.redis,
-      ),
-    ];
-  }
-
-  Widget _dependency(
-    BuildContext context,
-    Key key,
-    String label,
-    DependencyStatus status,
-  ) {
-    final l10n = AppLocalizations.of(context);
-    return switch (status) {
-      DependencyStatus.up => SettingsRow(
-        key: key,
-        label: label,
-        value: l10n.serverDependencyUp,
-      ),
-      // Down is text and the theme's error colour, never colour alone.
-      DependencyStatus.down => SettingsRow(
-        key: key,
-        label: label,
-        value: l10n.serverDependencyDown,
-        valueColor: Theme.of(context).colorScheme.error,
-      ),
-    };
-  }
-
-  Widget _checkAgain(
-    WidgetRef ref,
-    AppLocalizations l10n, {
-    required bool busy,
-  }) => Align(
-    alignment: AlignmentDirectional.centerStart,
-    child: OutlinedButton(
-      key: ServerKeys.checkAgain,
-      onPressed: busy
-          ? null
-          : () => unawaited(ref.read(serverStatusProvider.notifier).check()),
-      child: Text(busy ? l10n.serverChecking : l10n.serverCheckAgain),
-    ),
-  );
-}
-
-class _Message extends StatelessWidget {
-  const _Message(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: EmberType.body.copyWith(color: EmberColors.of(context).inkSecondary),
-  );
 }

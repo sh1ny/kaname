@@ -148,7 +148,6 @@ void main() {
     await _show(t, section);
     expect(find.text('Build 101'), findsWidgets);
     expect(find.text('Build 102'), findsWidgets);
-    expect(find.text('Connected'), findsOneWidget);
     expect(find.text('Up to date'), findsOneWidget);
   });
   testWidgets('Waiting after a failed download: time and reason', (t) async {
@@ -159,8 +158,16 @@ void main() {
         download: local.WaitingToRetry(_retry, local.DownloadFailure.network),
       ),
     );
-    expect(find.textContaining('Waiting to retry at 12:01:00'), findsOneWidget);
-    expect(find.textContaining('network error'), findsOneWidget);
+    expect(
+      find.textContaining("Build 102 couldn't be downloaded."),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        'Your connection or the server failed. Kaname tries again at 12:01.',
+      ),
+      findsOneWidget,
+    );
   });
   testWidgets('Format too new: names the upgrade', (t) async {
     await _show(
@@ -170,7 +177,13 @@ void main() {
         download: const local.Stopped(local.DownloadStopReason.appUpdateNeeded),
       ),
     );
-    expect(find.text('App update needed'), findsOneWidget);
+    expect(
+      find.textContaining(
+        "This version of Kaname can't read the new game data.",
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('A newer build'), findsOneWidget);
   });
   testWidgets('Stream down: names next reconnect', (t) async {
     await _show(
@@ -179,7 +192,7 @@ void main() {
       bundle: _bundle(connection: local.StreamDown(_reconnect)),
     );
     expect(
-      find.text('Server unreachable, retrying at 12:00:30'),
+      find.text("Kaname can't hear from the server. It tries again at 12:00."),
       findsOneWidget,
     );
   });
@@ -192,12 +205,9 @@ void main() {
         download: local.WaitingToRetry(_retry, local.DownloadFailure.network),
       ),
     );
-    expect(find.text('Server unreachable, reconnecting'), findsOneWidget);
-    expect(find.textContaining('12:01:00'), findsOneWidget);
-    expect(
-      find.textContaining('12:00:30', findRichText: true),
-      findsWidgets,
-    ); // Server check still shows its time.
+    expect(find.text('Connecting to the server again…'), findsOneWidget);
+    expect(find.textContaining('12:01.'), findsOneWidget);
+    expect(find.textContaining('12:00', findRichText: true), findsNothing);
     expect(find.text('Download now'), findsOneWidget);
   });
   testWidgets('Stream down while a download waits: independent times', (
@@ -212,15 +222,15 @@ void main() {
       ),
     );
     expect(
-      find.text('Server unreachable, retrying at 12:00:30'),
+      find.text("Kaname can't hear from the server. It tries again at 12:00."),
       findsOneWidget,
     );
-    expect(find.textContaining('12:01:00'), findsOneWidget);
+    expect(find.textContaining('12:01.'), findsOneWidget);
     expect(find.text('Download now'), findsOneWidget);
   });
   testWidgets('No server configured: no polling action', (t) async {
     await _show(t, section, configured: false);
-    expect(find.text('No server configured'), findsWidgets);
+    expect(find.text('No server'), findsWidgets);
     expect(find.text('Refresh'), findsNothing);
   });
   testWidgets('Download stored: names build and time', (t) async {
@@ -229,7 +239,7 @@ void main() {
       section,
       bundle: _bundle(last: local.DownloadSucceeded(102, _retry, 1)),
     );
-    expect(find.text('Build 102 stored at 12:01'), findsOneWidget);
+    expect(find.text('Build 102, saved Jan 1, 2026 12:01'), findsOneWidget);
   });
   testWidgets('Download now pressed: replaces retry with downloading', (
     t,
@@ -243,7 +253,7 @@ void main() {
     );
     await t.tap(find.text('Download now'));
     await t.pump();
-    expect(find.text('Downloading'), findsOneWidget);
+    expect(find.text('Downloading build 102'), findsOneWidget);
     expect(find.text('Download now'), findsNothing);
   });
   testWidgets('Nothing to download: no download action', (t) async {
@@ -251,8 +261,9 @@ void main() {
     expect(find.text('Up to date'), findsOneWidget);
     expect(find.text('Download now'), findsNothing);
   });
+  const admin = StaticDataAdminSection();
   testWidgets('Status shown: build identities and check result', (t) async {
-    await _show(t, section);
+    await _show(t, admin);
     for (final value in ['Build 101', 'Build 102', 'CCP latest']) {
       expect(find.text(value), findsWidgets);
     }
@@ -260,16 +271,15 @@ void main() {
     expect(find.textContaining('12:00:30'), findsWidgets);
   });
   testWidgets('Newer build waiting: staged and auto-update off', (t) async {
-    await _show(t, section, status: StatusShown(_snapshot(staged: true)));
+    await _show(t, admin, status: StatusShown(_snapshot(staged: true)));
     expect(find.text('Build 102, waiting to be switched to'), findsOneWidget);
     expect(find.text('Off'), findsOneWidget);
   });
   testWidgets('Status unavailable: bundle stays and Refresh retries', (
     t,
   ) async {
-    await _show(t, section, status: const StatusUnavailable());
+    await _show(t, admin, status: const StatusUnavailable());
     expect(find.text('Server status unavailable'), findsOneWidget);
-    expect(find.text('Connected'), findsOneWidget);
     expect(find.textContaining('localhost'), findsNothing);
     await t.tap(find.text('Refresh'));
     await t.pump();
@@ -283,7 +293,7 @@ void main() {
     ('Settlement stuck', _snapshot(settlement: true)),
   ]) {
     testWidgets('$label: restart is stated in text', (t) async {
-      await _show(t, section, status: StatusShown(snapshot));
+      await _show(t, admin, status: StatusShown(snapshot));
       expect(find.text('$label, restart the server'), findsOneWidget);
     });
   }

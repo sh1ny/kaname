@@ -187,6 +187,570 @@ abstract class AppLocalizations {
   /// **'Appearance'**
   String get settingsAppearance;
 
+  /// No description provided for @settingsAppearanceIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'How Kaname looks on this device.'**
+  String get settingsAppearanceIntro;
+
+  /// No description provided for @settingsTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get settingsTheme;
+
+  /// No description provided for @settingsThemeSystemHint.
+  ///
+  /// In en, this message translates to:
+  /// **'System follows this device\'s setting.'**
+  String get settingsThemeSystemHint;
+
+  /// No description provided for @settingsThemeRunOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'It lasts until you close Kaname.'**
+  String get settingsThemeRunOnly;
+
+  /// No description provided for @settingsKeyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard'**
+  String get settingsKeyboard;
+
+  /// No description provided for @settingsKeyboardIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The shortcuts that work today.'**
+  String get settingsKeyboardIntro;
+
+  /// No description provided for @settingsKeyboardAnywhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Anywhere'**
+  String get settingsKeyboardAnywhere;
+
+  /// No description provided for @settingsKeyboardOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the search'**
+  String get settingsKeyboardOpen;
+
+  /// No description provided for @settingsKeyboardClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close a menu or a question'**
+  String get settingsKeyboardClose;
+
+  /// No description provided for @settingsKeyboardSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'In the search'**
+  String get settingsKeyboardSearch;
+
+  /// No description provided for @settingsKeyboardMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move through the results'**
+  String get settingsKeyboardMove;
+
+  /// No description provided for @settingsKeyboardRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the marked page or run the marked command'**
+  String get settingsKeyboardRun;
+
+  /// No description provided for @settingsKeyboardClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear what you typed'**
+  String get settingsKeyboardClear;
+
+  /// No description provided for @settingsKeyboardCmd.
+  ///
+  /// In en, this message translates to:
+  /// **'Cmd K'**
+  String get settingsKeyboardCmd;
+
+  /// No description provided for @settingsKeyboardCtrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Ctrl K'**
+  String get settingsKeyboardCtrl;
+
+  /// No description provided for @settingsKeyboardEsc.
+  ///
+  /// In en, this message translates to:
+  /// **'Escape'**
+  String get settingsKeyboardEsc;
+
+  /// No description provided for @settingsKeyboardArrows.
+  ///
+  /// In en, this message translates to:
+  /// **'Up or Down'**
+  String get settingsKeyboardArrows;
+
+  /// No description provided for @settingsKeyboardEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter'**
+  String get settingsKeyboardEnter;
+
+  /// No description provided for @settingsConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Server connection'**
+  String get settingsConnection;
+
+  /// No description provided for @settingsConnectionIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The server this app talks to, and the game data it keeps here.'**
+  String get settingsConnectionIntro;
+
+  /// No description provided for @settingsDeviceGameData.
+  ///
+  /// In en, this message translates to:
+  /// **'Game data on this device'**
+  String get settingsDeviceGameData;
+
+  /// No description provided for @settingsOwnRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Your EVE requests'**
+  String get settingsOwnRequests;
+
+  /// No description provided for @settingsThisComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE on this computer'**
+  String get settingsThisComputer;
+
+  /// No description provided for @settingsDesktopIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'What this app needs to read your characters from this computer itself.'**
+  String get settingsDesktopIntro;
+
+  /// No description provided for @settingsDesktopOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This page is only in the desktop app'**
+  String get settingsDesktopOnly;
+
+  /// No description provided for @settingsDesktopOnlyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It holds what Kaname needs to read characters from that computer. Open Kaname there to use it.'**
+  String get settingsDesktopOnlyBody;
+
+  /// No description provided for @settingsStandalone.
+  ///
+  /// In en, this message translates to:
+  /// **'Standalone'**
+  String get settingsStandalone;
+
+  /// No description provided for @settingsNoConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'This app isn\'t connected to a Kaname server.'**
+  String get settingsNoConnection;
+
+  /// No description provided for @settingsStandaloneHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'It can\'t show anything from a corp. The settings on this device still work.'**
+  String get settingsStandaloneHelp;
+
+  /// No description provided for @settingsPagesOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings pages'**
+  String get settingsPagesOpen;
+
+  /// No description provided for @settingsPagesClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close Settings pages'**
+  String get settingsPagesClose;
+
+  /// No description provided for @settingsGroupYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get settingsGroupYou;
+
+  /// No description provided for @settingsGroupApp.
+  ///
+  /// In en, this message translates to:
+  /// **'This app'**
+  String get settingsGroupApp;
+
+  /// No description provided for @settingsGroupCorp.
+  ///
+  /// In en, this message translates to:
+  /// **'Corp'**
+  String get settingsGroupCorp;
+
+  /// No description provided for @settingsAccessFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t check what you may open, so a page may be missing here.'**
+  String get settingsAccessFailed;
+
+  /// No description provided for @settingsBuildOnServer.
+  ///
+  /// In en, this message translates to:
+  /// **'On the server'**
+  String get settingsBuildOnServer;
+
+  /// No description provided for @settingsNoServer.
+  ///
+  /// In en, this message translates to:
+  /// **'No server'**
+  String get settingsNoServer;
+
+  /// No description provided for @settingsBuildUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Not known yet'**
+  String get settingsBuildUnknown;
+
+  /// No description provided for @settingsLicenceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The packages and fonts Kaname uses'**
+  String get settingsLicenceHint;
+
+  /// No description provided for @settingsBundleNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'A newer build'**
+  String get settingsBundleNewer;
+
+  /// No description provided for @settingsBundleWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the server'**
+  String get settingsBundleWaiting;
+
+  /// No description provided for @settingsBundleNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to download yet'**
+  String get settingsBundleNone;
+
+  /// No description provided for @settingsBundleServerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This server has no game data yet, so the search finds only pages and commands.'**
+  String get settingsBundleServerEmpty;
+
+  /// No description provided for @settingsBundleDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading build {build}'**
+  String settingsBundleDownloading(int build);
+
+  /// No description provided for @settingsBundleKeepUsing.
+  ///
+  /// In en, this message translates to:
+  /// **'You can go on using Kaname.'**
+  String get settingsBundleKeepUsing;
+
+  /// No description provided for @settingsBundleDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build} couldn\'t be downloaded.'**
+  String settingsBundleDownloadFailed(int build);
+
+  /// No description provided for @settingsBundleDownloadFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your connection or the server failed. Kaname tries again at {time}.'**
+  String settingsBundleDownloadFailedBody(String time);
+
+  /// No description provided for @settingsBundleRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname didn\'t use the download of build {build}.'**
+  String settingsBundleRefused(int build);
+
+  /// No description provided for @settingsBundleDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'The file was damaged or incomplete.'**
+  String get settingsBundleDamaged;
+
+  /// No description provided for @settingsBundleKeeps.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build} stays in use.'**
+  String settingsBundleKeeps(int build);
+
+  /// No description provided for @settingsBundleSearchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The search has no game data until a download works.'**
+  String get settingsBundleSearchEmpty;
+
+  /// No description provided for @settingsBundleRetries.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname tries again at {time}.'**
+  String settingsBundleRetries(String time);
+
+  /// No description provided for @settingsBundleIncompatible.
+  ///
+  /// In en, this message translates to:
+  /// **'This version of Kaname can\'t read the new game data.'**
+  String get settingsBundleIncompatible;
+
+  /// No description provided for @settingsBundleUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the app to get the new one.'**
+  String get settingsBundleUpdate;
+
+  /// No description provided for @settingsBundleReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload this page to get the new version.'**
+  String get settingsBundleReload;
+
+  /// No description provided for @settingsBundleLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Server lost'**
+  String get settingsBundleLost;
+
+  /// No description provided for @settingsBundleRetryConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can\'t hear from the server. It tries again at {time}.'**
+  String settingsBundleRetryConnection(String time);
+
+  /// No description provided for @settingsBundleReconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to the server again…'**
+  String get settingsBundleReconnecting;
+
+  /// No description provided for @settingsBundleLastOffered.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build}, when it last answered'**
+  String settingsBundleLastOffered(int build);
+
+  /// No description provided for @settingsBundleUnsaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build} isn\'t saved on this device.'**
+  String settingsBundleUnsaved(int build);
+
+  /// No description provided for @settingsBundleUnsavedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It works until you close Kaname. Next time Kaname downloads it again.'**
+  String get settingsBundleUnsavedBody;
+
+  /// No description provided for @settingsBundleNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build}, not saved'**
+  String settingsBundleNotSaved(int build);
+
+  /// No description provided for @settingsBundleNoDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'None since Kaname opened'**
+  String get settingsBundleNoDownload;
+
+  /// No description provided for @settingsBundleSavedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build}, saved {time}'**
+  String settingsBundleSavedAt(int build, String time);
+
+  /// No description provided for @settingsBundleRefusedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build} refused {time}'**
+  String settingsBundleRefusedAt(int build, String time);
+
+  /// No description provided for @settingsBundleFailedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build} failed {time}'**
+  String settingsBundleFailedAt(int build, String time);
+
+  /// No description provided for @settingsConnectionConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get settingsConnectionConnected;
+
+  /// No description provided for @settingsConnectionChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking'**
+  String get settingsConnectionChecking;
+
+  /// No description provided for @settingsCheckingSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the server'**
+  String get settingsCheckingSpoken;
+
+  /// No description provided for @settingsConnectionUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t be reached'**
+  String get settingsConnectionUnreachable;
+
+  /// No description provided for @settingsConnectionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t reach this server.'**
+  String get settingsConnectionFailed;
+
+  /// No description provided for @settingsConnectionFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection, then try again. Pages you have open may show old data.'**
+  String get settingsConnectionFailedBody;
+
+  /// No description provided for @settingsConnectionWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname in this browser always uses this server.'**
+  String get settingsConnectionWeb;
+
+  /// No description provided for @settingsConnectionChange.
+  ///
+  /// In en, this message translates to:
+  /// **'To use another server, sign out and choose Change on the sign-in page.'**
+  String get settingsConnectionChange;
+
+  /// No description provided for @settingsConnectionDegraded.
+  ///
+  /// In en, this message translates to:
+  /// **'Part of this server isn\'t working.'**
+  String get settingsConnectionDegraded;
+
+  /// No description provided for @settingsConnectionDegradedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Some things may fail until whoever runs it fixes that.'**
+  String get settingsConnectionDegradedBody;
+
+  /// No description provided for @settingsAddressInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The server address can\'t be used.'**
+  String get settingsAddressInvalid;
+
+  /// No description provided for @settingsAddressInvalidBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Change on the sign-in page and enter an http or https address.'**
+  String get settingsAddressInvalidBody;
+
+  /// No description provided for @settingsCheckedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked {time}'**
+  String settingsCheckedAt(String time);
+
+  /// No description provided for @settingsRegistration.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE registration'**
+  String get settingsRegistration;
+
+  /// No description provided for @settingsRegistrationExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE Online answers only applications that are registered with it. Register one for this computer, then paste its client ID here.'**
+  String get settingsRegistrationExplain;
+
+  /// No description provided for @settingsRegistrationHandoff.
+  ///
+  /// In en, this message translates to:
+  /// **'When the client ID is saved, open the character again and choose Move reading to this computer.'**
+  String get settingsRegistrationHandoff;
+
+  /// No description provided for @settingsRegistrationSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this computer'**
+  String get settingsRegistrationSaved;
+
+  /// No description provided for @settingsRegistrationInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This can\'t be a client ID.\nIt has only letters, digits, hyphens and underscores. Copy it again from your EVE application.'**
+  String get settingsRegistrationInvalid;
+
+  /// No description provided for @settingsRegistrationInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'A character on this computer still uses the saved client ID.\nStop that character\'s reading here first. Then save the new one.'**
+  String get settingsRegistrationInUse;
+
+  /// No description provided for @settingsRegistrationUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t save the client ID on this computer.\nTry again. If it keeps failing, restart Kaname.'**
+  String get settingsRegistrationUnconfirmed;
+
+  /// No description provided for @settingsReadingHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading on this computer'**
+  String get settingsReadingHere;
+
+  /// No description provided for @settingsReadingStandalone.
+  ///
+  /// In en, this message translates to:
+  /// **'Without a Kaname server, this computer asks EVE Online itself. First sign in here as the character, then allow its skills.'**
+  String get settingsReadingStandalone;
+
+  /// No description provided for @settingsReadingNeedsRegistration.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the client ID first.'**
+  String get settingsReadingNeedsRegistration;
+
+  /// No description provided for @settingsReadingNoPilot.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody is signed in on this computer.'**
+  String get settingsReadingNoPilot;
+
+  /// No description provided for @settingsReadingNoSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in on this computer. Skills aren\'t allowed yet.'**
+  String get settingsReadingNoSkills;
+
+  /// No description provided for @settingsReadingApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve in your browser, then return here.'**
+  String get settingsReadingApproval;
+
+  /// No description provided for @settingsReadingSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading skills from EVE Online. Wait until it has finished.'**
+  String get settingsReadingSkills;
+
+  /// No description provided for @settingsReadingAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'To let this computer read a character, open the character there and choose Move reading to this computer.'**
+  String get settingsReadingAccount;
+
   /// Heading of the Server section of Settings.
   ///
   /// In en, this message translates to:
@@ -1162,7 +1726,7 @@ abstract class AppLocalizations {
   /// Back control on the change report page.
   ///
   /// In en, this message translates to:
-  /// **'Back to Settings'**
+  /// **'Back to Static data'**
   String get sdReportBack;
 
   /// Shown while the change report is loading.
@@ -4165,10 +4729,16 @@ abstract class AppLocalizations {
   /// **'Game data changes'**
   String get pageChangeReport;
 
+  /// No description provided for @accessBackToSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Settings'**
+  String get accessBackToSettings;
+
   /// Name of the access management page under Settings.
   ///
   /// In en, this message translates to:
-  /// **'Access management'**
+  /// **'Groups and access'**
   String get pageAccessManagement;
 
   /// Label of the phone bottom bar's last item, which opens a sheet listing the areas that do not fit in the bar.

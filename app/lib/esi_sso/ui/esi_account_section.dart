@@ -1,29 +1,23 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../settings/settings_sections.dart';
 import '../../settings/ui/settings_section.dart';
 import '../data/account_types.dart';
-import '../data/desktop_platform.dart';
 import '../logic/account.dart';
 import '../logic/account_destination.dart';
 import 'account_actions.dart';
-import 'character_unlink_dialog.dart';
 import 'skills_refusal_view.dart';
 
-/// Connected and solo account actions, with separate dispatch buttons.
+/// The desktop's own EVE registration and reading controls.
 final class EsiAccountSection extends ConsumerStatefulWidget {
-  /// Adds EVE sign-in and holder controls to Settings.
-  const EsiAccountSection({super.key, this.now = DateTime.now, this.linkFocus});
-
-  /// Return target when the account page is closed.
-  final FocusNode? linkFocus;
+  /// Shows the desktop form, also reached from a character's details.
+  const EsiAccountSection({super.key, this.now = DateTime.now});
 
   /// Supplies the current time when formatting a scheduler deadline.
   final DateTime Function() now;
@@ -34,221 +28,266 @@ final class EsiAccountSection extends ConsumerStatefulWidget {
 
 final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
   final _clientId = TextEditingController();
-  final _code = TextEditingController();
+  final _saveFocus = FocusNode();
+  final _returnFocus = FocusNode();
+  final _cancelFocus = FocusNode();
+  final _readFocus = FocusNode(skipTraversal: true);
+  DesktopRegistrationResult? _result;
+  DesktopAccount? _runtime;
+  bool _handoff = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final router = GoRouter.maybeOf(context);
+    _handoff =
+        router != null &&
+        GoRouterState.of(context).extra ==
+            EveRegistrationEntry.characterDetails;
+  }
 
   @override
   void dispose() {
     _clientId.dispose();
-    _code.dispose();
+    _saveFocus.dispose();
+    _returnFocus.dispose();
+    _cancelFocus.dispose();
+    _readFocus.dispose();
     super.dispose();
+  }
+
+  void _focusAfterFrame(FocusNode focus) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || focus.context == null || !focus.canRequestFocus) return;
+      focus.requestFocus();
+      unawaited(Scrollable.ensureVisible(focus.context!));
+    });
+  }
+
+  void _save() {
+    final result = ref
+        .read(accountProvider.notifier)
+        .configureDesktop(_clientId.text);
+    setState(() => _result = result);
+    if (result == DesktopRegistrationResult.saved) {
+      _clientId.text = _clientId.text.trim();
+      _focusAfterFrame(_handoff ? _returnFocus : _saveFocus);
+    } else {
+      _clientId.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _clientId.text.length,
+      );
+      _focusAfterFrame(ref.read(registrationFocusProvider));
+    }
+  }
+
+  Future<void> _act(Future<void> Function() run, {FocusNode? pending}) async {
+    final previous = FocusManager.instance.primaryFocus;
+    final work = run();
+    if (pending != null) _focusAfterFrame(pending);
+    await work;
+    if (mounted && previous != null) _focusAfterFrame(previous);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(accountProvider);
+    final stored = ref.watch(desktopAccountProvider);
+    if (stored.isLoading) return const LinearProgressIndicator();
+    final desktop = stored.value;
+    if (desktop == null) return Text(l10n.esiNativeUnavailable);
+    final savedId = desktop.clientId;
+    if (!identical(desktop, _runtime)) {
+      _runtime = desktop;
+      _clientId.text = savedId ?? '';
+      if (_handoff) _focusAfterFrame(ref.read(registrationFocusProvider));
+    }
     final account = ref.read(accountProvider.notifier);
-    final desktopState = hasDesktopHolder
-        ? ref.watch(desktopAccountProvider)
-        : null;
-    final desktop = desktopState?.value;
-    final connection = state.connected;
-    final connected = connection?.pilot;
-    final local = desktop?.pilot;
-    final nativeReady = desktop?.clientId != null;
-    final idle = state is AccountIdle;
+    final local = savedId == null ? null : desktop.pilot;
+    final connected = state.connected != null;
     final action = state is AccountUnlinkRecovery ? state.desktopAction : state;
-    final canUseDesktop = action is AccountIdle;
-    final nativeHolder = switch (local?.holder) {
-      'solo' => l10n.esiDeviceHolder,
-      'taking' || 'returning' || 'joining' => l10n.esiHolderPending,
-      'deviceReserved' => l10n.esiHolderReserved,
-      _ => null,
+    final idle = action is AccountIdle;
+    final solo = local?.holder == 'solo';
+    final error = switch (_result) {
+      DesktopRegistrationResult.invalid => l10n.settingsRegistrationInvalid,
+      DesktopRegistrationResult.inUse => l10n.settingsRegistrationInUse,
+      DesktopRegistrationResult.unconfirmed =>
+        l10n.settingsRegistrationUnconfirmed,
+      DesktopRegistrationResult.saved || null => null,
     };
     final notice = switch (action) {
-      AccountIdle(rosterAction: true) => AccountNotice.none,
-      AccountBrowser(:final attempt) when attempt.linking => AccountNotice.none,
-      AccountIdle(:final notice) => notice,
-      AccountBrowser(:final notice) => notice,
-      AccountWorking() ||
-      AccountUnlinkRecovery() ||
-      AccountSignOutUnconfirmed() ||
-      AccountViewerUnconfirmed() => AccountNotice.none,
+      AccountIdle(rosterAction: false, :final notice) => notice,
+      _ => AccountNotice.none,
     };
-    ref.listen(accountProvider, (before, after) {
-      if (after is AccountIdle) _code.clear();
-    });
-    return SettingsSection(
-      id: SettingsSectionId.account,
-      title: l10n.esiAccountTitle,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: EmberSpace.lg,
       children: [
-        if (connected != null)
-          Semantics(
-            link: true,
-            child: Material(
-              type: MaterialType.transparency,
-              child: ListTile(
-                focusNode: widget.linkFocus,
-                onTap: () => context.go(accountPath),
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.accountTitle),
-                subtitle: Text(l10n.accountLink),
-                trailing: const Icon(Icons.chevron_right),
-              ),
-            ),
-          ),
-        if (state case AccountBrowser(:final attempt)
-            when !attempt.linking) ...[
-          Text(
-            attempt.linking
-                ? l10n.esiRosterLinkInstruction
-                : l10n.esiBrowserInstruction,
-          ),
-          _buttons([
-            FilledButton(
-              onPressed: () => _open(attempt.url),
-              child: Text(l10n.esiOpenBrowser),
-            ),
-            TextButton(onPressed: account.cancel, child: Text(l10n.esiCancel)),
-          ]),
-          if (!kIsWeb)
+        SettingsSection(
+          title: l10n.settingsRegistration,
+          children: [
+            Text(l10n.settingsRegistrationExplain),
+            if (_handoff) Text(l10n.settingsRegistrationHandoff),
             TextField(
-              controller: _code,
-              obscureText: true,
+              controller: _clientId,
+              focusNode: ref.watch(registrationFocusProvider),
+              enabled: idle,
               enableSuggestions: false,
               autocorrect: false,
-              decoration: InputDecoration(labelText: l10n.esiCompletionCode),
-            ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton.tonal(
-              onPressed: () =>
-                  account.complete(code: kIsWeb ? null : _code.text.trim()),
-              child: Text(
-                attempt.linking
-                    ? l10n.esiRosterFinishLink
-                    : attempt.scoped
-                    ? l10n.esiFinishAuthorization
-                    : l10n.esiFinishSignIn,
+              onChanged: (_) {
+                if (_result != null) setState(() => _result = null);
+              },
+              onSubmitted: idle ? (_) => _save() : null,
+              decoration: InputDecoration(
+                labelText: l10n.esiNativeRegistration,
+                errorText: error,
+                errorMaxLines: 5,
               ),
             ),
-          ),
-        ] else if (idle && connected == null) ...[
-          if (account.canConnect)
-            _buttons([
-              FilledButton(
-                onPressed: account.start,
-                child: Text(l10n.esiSignIn),
+            if (savedId != null &&
+                error == null &&
+                savedId == _clientId.text.trim())
+              Semantics(
+                liveRegion: true,
+                child: Text(l10n.settingsRegistrationSaved),
               ),
-            ])
-          else
-            Text(l10n.esiSecureConnection),
-        ],
-        if (state case AccountUnlinkRecovery(:final revoking)) ...[
-          Semantics(liveRegion: true, child: Text(l10n.esiRosterRecovery)),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton.tonal(
-              onPressed: revoking ? null : account.recoverUnlink,
-              child: Text(
-                revoking ? l10n.esiRosterRevoking : l10n.esiRosterRevoke,
-              ),
+            Wrap(
+              spacing: EmberSpace.sm,
+              runSpacing: EmberSpace.sm,
+              children: [
+                OutlinedButton(
+                  focusNode: _saveFocus,
+                  onPressed: idle ? _save : null,
+                  child: Text(l10n.esiSaveRegistration),
+                ),
+                if (_handoff && savedId != null && error == null)
+                  FilledButton(
+                    focusNode: _returnFocus,
+                    onPressed: idle ? () => context.go(accountPath) : null,
+                    child: Text(l10n.accountOpenPage),
+                  ),
+              ],
             ),
-          ),
-        ],
-        if (state case AccountIdle(unconfirmedRemoval: final effect?))
-          UnconfirmedRemoval(effect),
-        if (action case AccountWorking(:final native)) ...[
-          const LinearProgressIndicator(),
-          if (native)
-            _buttons([
-              TextButton(
-                onPressed: account.cancel,
-                child: Text(l10n.esiCancel),
-              ),
-            ]),
-        ],
-        if (desktop != null) ...[
-          if (local != null) ...[
-            Text(l10n.esiNativePilot(local.name)),
-            if (nativeHolder != null) Text(nativeHolder),
           ],
-          TextField(
-            controller: _clientId,
-            focusNode: ref.watch(registrationFocusProvider),
-            enabled: canUseDesktop,
-            enableSuggestions: false,
-            autocorrect: false,
-            decoration: InputDecoration(
-              labelText: l10n.esiNativeRegistration,
-              hintText: desktop.clientId,
-            ),
-          ),
-          _buttons([
-            OutlinedButton(
-              onPressed: canUseDesktop
-                  ? () => account.configureDesktop(_clientId.text)
-                  : null,
-              child: Text(l10n.esiSaveRegistration),
-            ),
-            if (nativeReady)
-              OutlinedButton(
-                onPressed: canUseDesktop ? account.identifyDesktop : null,
-                child: Text(l10n.esiNativeIdentify),
-              ),
-            if (nativeReady && local != null) ...[
-              FilledButton.tonal(
-                onPressed: canUseDesktop ? account.authorizeDesktop : null,
-                child: Text(l10n.esiNativeAuthorize),
-              ),
-              OutlinedButton(
-                onPressed: canUseDesktop && local.holder == 'solo'
-                    ? () => account.readSkills(solo: true)
-                    : null,
-                child: Text(l10n.esiReadNativeSkills),
-              ),
-              if (local.holder == 'solo')
-                TextButton(
-                  onPressed: canUseDesktop
-                      ? account.disableDesktopSkills
-                      : null,
-                  child: Text(l10n.esiNativeDisable),
+        ),
+        if (!connected || savedId != null)
+          SettingsSection(
+            title: l10n.settingsReadingHere,
+            children: [
+              if (!connected) Text(l10n.settingsReadingStandalone),
+              if (savedId == null) Text(l10n.settingsReadingNeedsRegistration),
+              if (savedId != null && local == null && connected)
+                Text(l10n.settingsReadingNoPilot),
+              if (local != null) ...[
+                Text(local.name),
+                Text(switch (local.holder) {
+                  'solo' => l10n.esiDeviceHolder,
+                  'taking' || 'returning' || 'joining' => l10n.esiHolderPending,
+                  'deviceReserved' => l10n.esiHolderReserved,
+                  _ => l10n.settingsReadingNoSkills,
+                }),
+              ],
+              if (action case AccountWorking(
+                :final native,
+                :final soloSkills,
+              )) ...[
+                const LinearProgressIndicator(),
+                if (native)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(l10n.settingsReadingApproval),
+                  ),
+                if (soloSkills)
+                  Focus(
+                    focusNode: _readFocus,
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(l10n.settingsReadingSkills),
+                    ),
+                  ),
+                if (native)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      focusNode: _cancelFocus,
+                      onPressed: account.cancel,
+                      child: Text(l10n.esiCancel),
+                    ),
+                  ),
+              ],
+              if (savedId != null)
+                Wrap(
+                  spacing: EmberSpace.sm,
+                  runSpacing: EmberSpace.sm,
+                  children: [
+                    OutlinedButton(
+                      onPressed: idle
+                          ? () => _act(
+                              account.identifyDesktop,
+                              pending: _cancelFocus,
+                            )
+                          : null,
+                      child: Text(l10n.esiNativeIdentify),
+                    ),
+                    if (local != null && !solo)
+                      FilledButton.tonal(
+                        onPressed: idle
+                            ? () => _act(
+                                account.authorizeDesktop,
+                                pending: _cancelFocus,
+                              )
+                            : null,
+                        child: Text(l10n.esiNativeAuthorize),
+                      ),
+                    if (solo) ...[
+                      OutlinedButton(
+                        onPressed: idle
+                            ? () => _act(
+                                () => account.readSkills(solo: true),
+                                pending: _readFocus,
+                              )
+                            : null,
+                        child: Text(l10n.esiReadNativeSkills),
+                      ),
+                      TextButton(
+                        onPressed: idle
+                            ? () => _act(account.disableDesktopSkills)
+                            : null,
+                        child: Text(l10n.esiNativeDisable),
+                      ),
+                    ],
+                  ],
+                ),
+              if (notice != AccountNotice.none)
+                AccountNoticeLine(notice, browser: false),
+              if (action case AccountIdle(solo: true, refusal: final refusal?))
+                SkillsRefusalView(refusal, now: widget.now()),
+              if (action case AccountIdle(
+                solo: true,
+                skills: (:final count, :final totalSp),
+              ))
+                Semantics(
+                  liveRegion: true,
+                  child: Text(l10n.esiSkillsResult(count, totalSp)),
+                ),
+              if (savedId != null && connected && !_handoff)
+                Semantics(
+                  link: true,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: ListTile(
+                      onTap: idle ? () => context.go(accountPath) : null,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.accountTitle),
+                      subtitle: Text(l10n.settingsReadingAccount),
+                      trailing: const Icon(Icons.chevron_right),
+                    ),
+                  ),
                 ),
             ],
-          ]),
-        ] else if (desktopState is AsyncData<DesktopAccount?>)
-          Text(l10n.esiNativeUnavailable),
-        if (notice != AccountNotice.none)
-          AccountNoticeLine(notice, browser: state is AccountBrowser),
-        if (action case AccountIdle(refusal: final refusal?))
-          SkillsRefusalView(refusal, now: widget.now()),
-        if (action case AccountIdle(skills: (:final count, :final totalSp)))
-          Semantics(
-            liveRegion: true,
-            child: Text(l10n.esiSkillsResult(count, totalSp)),
           ),
       ],
     );
-  }
-
-  Wrap _buttons(List<Widget> buttons) =>
-      Wrap(spacing: 8, runSpacing: 8, children: buttons);
-
-  Future<void> _open(Uri uri) async {
-    var opened = false;
-    try {
-      opened = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-        webOnlyWindowName: '_blank',
-      );
-    } on Object {
-      // Open a fixed notice rather than showing the authorization URL or error.
-    }
-    if (!opened && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context).esiUnavailable)),
-      );
-    }
   }
 }

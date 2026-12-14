@@ -42,11 +42,35 @@ class ThemeChoiceNotifier extends Notifier<ThemeChoice> {
   /// Returns [ThemeSaveResult.notSaved] when storing throws; never throws.
   Future<ThemeSaveResult> select(ThemeChoice choice) async {
     state = choice;
+    final selection = ++_selection;
+    ThemeSaveResult result;
     try {
       await ref.read(themePreferenceStoreProvider).save(choice);
-      return ThemeSaveResult.saved;
+      result = ThemeSaveResult.saved;
     } on Object {
-      return ThemeSaveResult.notSaved;
+      result = ThemeSaveResult.notSaved;
     }
+    if (ref.mounted && selection == _selection) {
+      ref
+          .read(themeSaveFailedProvider.notifier)
+          .show(result == ThemeSaveResult.notSaved);
+    }
+    return result;
   }
+
+  int _selection = 0;
+}
+
+/// Whether the current theme choice applies only until Kaname closes.
+final themeSaveFailedProvider = NotifierProvider<ThemeSaveFailure, bool>(
+  ThemeSaveFailure.new,
+);
+
+/// Tracks the storage outcome for the current choice.
+final class ThemeSaveFailure extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  /// Shows the storage failure until the current choice can be saved.
+  void show(bool failed) => state = failed;
 }

@@ -138,7 +138,6 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
         _loading();
       } else if (before == null ||
           before == accessManagementPath && path.startsWith('/settings/') ||
-          before == accessManagementPath && path == '/settings' ||
           (isAccessDestination(path) &&
               !(before == adminLandingPath && state is AccessReady))) {
         unawaited(_requestRead());

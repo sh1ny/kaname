@@ -158,8 +158,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final uri = harness.router.routeInformationProvider.value.uri;
-    expect(uri.path, '/settings');
-    expect(uri.fragment, 'account');
+    expect(uri.path, '/settings/this-computer');
+    expect(uri.fragment, isEmpty);
     expect(find.byType(SettingsScreen), findsOne);
   });
 
@@ -236,7 +236,10 @@ void main() {
     expect(harness.container.read(accountProvider).connected, isNull);
     expect(find.byKey(SignInKeys.page), findsOne);
     expect(_chip, findsNothing);
-    expect(harness.router.routeInformationProvider.value.uri.path, '/settings');
+    expect(
+      harness.router.routeInformationProvider.value.uri.path,
+      '/settings/appearance',
+    );
   });
 
   testWidgets('signing out from the chip shows another tab\'s session', (
@@ -287,7 +290,7 @@ void main() {
     await tester.tap(_chip);
     await tester.pumpAndSettle();
     final uri = harness.router.routeInformationProvider.value.uri;
-    expect(uri.path, '/settings');
-    expect(uri.fragment, 'account');
+    expect(uri.path, '/settings/this-computer');
+    expect(uri.fragment, isEmpty);
   });
 }

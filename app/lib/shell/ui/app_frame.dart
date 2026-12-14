@@ -6,7 +6,10 @@ import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../access_control/logic/access_visibility.dart';
+import '../../access_control/logic/connected_access.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../settings/logic/section_requests.dart';
+import '../../settings/settings_sections.dart';
 import '../logic/area_registry.dart';
 import '../logic/area_visibility.dart';
 import '../logic/breakpoint.dart';
@@ -75,6 +78,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
   final _drawerToggleFocus = FocusNode(debugLabel: 'pages drawer toggle');
   final _drawerCurrentFocus = FocusNode(debugLabel: 'current drawer page');
   String? _lastAdminPath;
+  String? _previousPath;
   final _mainKey = GlobalKey(debugLabel: 'main column');
   final _searchRequests = _SearchRequests();
   final _menus = ShellMenus();
@@ -234,6 +238,17 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     ];
     void closeInspector() => ref.read(inspectorProvider.notifier).close();
     final path = GoRouterState.of(context).uri.path;
+    final returnToLicences = _previousPath == licencesPath && path == aboutPath;
+    _previousPath = path;
+    if (returnToLicences) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _previousPath == aboutPath) {
+          ref
+              .read(settingsSectionRequestProvider.notifier)
+              .requestFor(aboutLicencesFocus);
+        }
+      });
+    }
     final admin = currentArea?.id == BuiltInArea.admin.id ? currentArea : null;
     final currentPage = admin == null ? null : widget.registry.pageAt(path);
     final showAdminTitle =
@@ -270,16 +285,52 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     final adminLabels = admin == null
         ? null
         : ref.watch(adminNavigationGrantsProvider);
-    final adminPages = admin == null
+    final settings = currentArea?.id == BuiltInArea.settings.id
+        ? currentArea
+        : null;
+    final pageListArea = admin ?? settings;
+    final settingsAccess = settings == null
+        ? null
+        : ref.watch(connectedAccessProvider);
+    final pages = pageListArea == null
         ? null
         : [
-            for (final page in admin.pages)
-              if (page.inSidebar && admin.allows(page, adminLabels))
+            for (final page
+                in settings == null
+                    ? pageListArea.pages
+                    : [
+                        ...settings.pages.where(
+                          (page) => _personalSetting(page.path),
+                        ),
+                        ...settings.pages.where(
+                          (page) =>
+                              !_personalSetting(page.path) &&
+                              page.path != accessManagementPath,
+                        ),
+                        ...settings.pages.where(
+                          (page) => page.path == accessManagementPath,
+                        ),
+                      ])
+              if (page.inSidebar &&
+                  (admin == null || admin.allows(page, adminLabels)) &&
+                  (page.visibleWhen == null ||
+                      (settingsAccess != null &&
+                          page.visibleWhen!(settingsAccess))) &&
+                  (page.listedWhen == null || ref.watch(page.listedWhen!)))
                 (
                   name: page.label(l10n),
                   path: page.path,
                   selected:
-                      path == page.path || path.startsWith('${page.path}/'),
+                      path == page.path ||
+                      (admin != null && path.startsWith('${page.path}/')),
+                  group: settings == null
+                      ? null
+                      : switch (page.path) {
+                          accessManagementPath => l10n.settingsGroupCorp,
+                          final path when _personalSetting(path) =>
+                            l10n.settingsGroupYou,
+                          _ => l10n.settingsGroupApp,
+                        },
                 ),
           ];
 
@@ -294,7 +345,8 @@ class _AppFrameState extends ConsumerState<AppFrame> {
         destinations: destinations,
         crumbs: crumbs,
         title: title,
-        adminPages: adminPages,
+        pages: pages,
+        isSettings: settings != null,
         closeInspector: closeInspector,
       ),
     );
@@ -309,7 +361,8 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     required List<ShellDestination> destinations,
     required List<Crumb> crumbs,
     required String title,
-    required List<SidebarPage>? adminPages,
+    required List<SidebarPage>? pages,
+    required bool isSettings,
     required VoidCallback closeInspector,
   }) {
     return Scaffold(
@@ -324,14 +377,19 @@ class _AppFrameState extends ConsumerState<AppFrame> {
           }
           final narrow = breakpoint == ShellBreakpoint.narrow;
           final sidebar = ShellSidebar(
-            title: adminPages != null
+            title: pages != null && !isSettings
                 ? l10n.areaAdmin
                 : selected == null
                 ? l10n.appTitle
                 : selected.label(l10n),
-            pages: adminPages ?? const [],
-            currentFocus: narrow ? _drawerCurrentFocus : null,
-            onSelected: adminPages == null
+            pages: pages ?? const [],
+            currentFocus: _drawerCurrentFocus,
+            footer: isSettings
+                ? _SettingsAccessNotice(
+                    onConfirmed: _drawerCurrentFocus.requestFocus,
+                  )
+                : null,
+            onSelected: pages == null
                 ? null
                 : (path) {
                     _closeDrawer(restoreFocus: false);
@@ -355,11 +413,15 @@ class _AppFrameState extends ConsumerState<AppFrame> {
                   drawerOpen: _drawerOpen,
                   onDrawerToggle: narrow ? _toggleDrawer : null,
                   drawerToggleFocus: _drawerToggleFocus,
-                  drawerToggleLabel: adminPages == null
+                  drawerToggleLabel: pages == null
                       ? null
-                      : _drawerOpen
-                      ? l10n.adminPagesClose
-                      : l10n.adminPagesOpen,
+                      : isSettings
+                      ? (_drawerOpen
+                            ? l10n.settingsPagesClose
+                            : l10n.settingsPagesOpen)
+                      : (_drawerOpen
+                            ? l10n.adminPagesClose
+                            : l10n.adminPagesOpen),
                 ),
                 Expanded(
                   child: Stack(
@@ -432,6 +494,55 @@ class _AppFrameState extends ConsumerState<AppFrame> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+bool _personalSetting(String path) =>
+    path == accountPath || path == ownRequestsPath || path == thisComputerPath;
+
+class _SettingsAccessNotice extends ConsumerStatefulWidget {
+  const _SettingsAccessNotice({required this.onConfirmed});
+  final VoidCallback onConfirmed;
+
+  @override
+  ConsumerState<_SettingsAccessNotice> createState() =>
+      _SettingsAccessNoticeState();
+}
+
+class _SettingsAccessNoticeState extends ConsumerState<_SettingsAccessNotice> {
+  bool _checking = false;
+
+  Future<void> _retry() async {
+    setState(() => _checking = true);
+    await ref.read(connectedAccessProvider.notifier).refresh();
+    if (!mounted) return;
+    setState(() => _checking = false);
+    if (ref.read(connectedAccessProvider) is AccessReady) widget.onConfirmed();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final access = ref.watch(connectedAccessProvider);
+    if (access is AccessDisconnected ||
+        (!_checking && access is! AccessUnavailable)) {
+      return const SizedBox.shrink();
+    }
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: EmberSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(liveRegion: true, child: Text(l10n.settingsAccessFailed)),
+          TextButton(
+            onPressed: _checking ? null : _retry,
+            child: Text(
+              _checking ? l10n.serverChecking : l10n.serverCheckAgain,
+            ),
+          ),
+        ],
       ),
     );
   }

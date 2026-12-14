@@ -46,7 +46,7 @@ void main() {
     );
     expect(find.byType(SettingsScreen), findsOne);
     expect(_crumbText(tester, 0), 'Settings');
-    expect(find.byKey(ShellKeys.crumb(1)), findsNothing);
+    expect(_crumbText(tester, 1), 'Appearance');
   });
 
   testWidgets('breadcrumbs name the not-found state', (tester) async {

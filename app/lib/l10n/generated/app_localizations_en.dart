@@ -58,6 +58,344 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAppearance => 'Appearance';
 
   @override
+  String get settingsAppearanceIntro => 'How Kaname looks on this device.';
+
+  @override
+  String get settingsTheme => 'Theme';
+
+  @override
+  String get settingsThemeSystemHint =>
+      'System follows this device\'s setting.';
+
+  @override
+  String get settingsThemeRunOnly => 'It lasts until you close Kaname.';
+
+  @override
+  String get settingsKeyboard => 'Keyboard';
+
+  @override
+  String get settingsKeyboardIntro => 'The shortcuts that work today.';
+
+  @override
+  String get settingsKeyboardAnywhere => 'Anywhere';
+
+  @override
+  String get settingsKeyboardOpen => 'Open the search';
+
+  @override
+  String get settingsKeyboardClose => 'Close a menu or a question';
+
+  @override
+  String get settingsKeyboardSearch => 'In the search';
+
+  @override
+  String get settingsKeyboardMove => 'Move through the results';
+
+  @override
+  String get settingsKeyboardRun =>
+      'Open the marked page or run the marked command';
+
+  @override
+  String get settingsKeyboardClear => 'Clear what you typed';
+
+  @override
+  String get settingsKeyboardCmd => 'Cmd K';
+
+  @override
+  String get settingsKeyboardCtrl => 'Ctrl K';
+
+  @override
+  String get settingsKeyboardEsc => 'Escape';
+
+  @override
+  String get settingsKeyboardArrows => 'Up or Down';
+
+  @override
+  String get settingsKeyboardEnter => 'Enter';
+
+  @override
+  String get settingsConnection => 'Server connection';
+
+  @override
+  String get settingsConnectionIntro =>
+      'The server this app talks to, and the game data it keeps here.';
+
+  @override
+  String get settingsDeviceGameData => 'Game data on this device';
+
+  @override
+  String get settingsOwnRequests => 'Your EVE requests';
+
+  @override
+  String get settingsThisComputer => 'EVE on this computer';
+
+  @override
+  String get settingsDesktopIntro =>
+      'What this app needs to read your characters from this computer itself.';
+
+  @override
+  String get settingsDesktopOnly => 'This page is only in the desktop app';
+
+  @override
+  String get settingsDesktopOnlyBody =>
+      'It holds what Kaname needs to read characters from that computer. Open Kaname there to use it.';
+
+  @override
+  String get settingsStandalone => 'Standalone';
+
+  @override
+  String get settingsNoConnection =>
+      'This app isn\'t connected to a Kaname server.';
+
+  @override
+  String get settingsStandaloneHelp =>
+      'It can\'t show anything from a corp. The settings on this device still work.';
+
+  @override
+  String get settingsPagesOpen => 'Open Settings pages';
+
+  @override
+  String get settingsPagesClose => 'Close Settings pages';
+
+  @override
+  String get settingsGroupYou => 'You';
+
+  @override
+  String get settingsGroupApp => 'This app';
+
+  @override
+  String get settingsGroupCorp => 'Corp';
+
+  @override
+  String get settingsAccessFailed =>
+      'Kaname couldn\'t check what you may open, so a page may be missing here.';
+
+  @override
+  String get settingsBuildOnServer => 'On the server';
+
+  @override
+  String get settingsNoServer => 'No server';
+
+  @override
+  String get settingsBuildUnknown => 'Not known yet';
+
+  @override
+  String get settingsLicenceHint => 'The packages and fonts Kaname uses';
+
+  @override
+  String get settingsBundleNewer => 'A newer build';
+
+  @override
+  String get settingsBundleWaiting => 'Waiting for the server';
+
+  @override
+  String get settingsBundleNone => 'Nothing to download yet';
+
+  @override
+  String get settingsBundleServerEmpty =>
+      'This server has no game data yet, so the search finds only pages and commands.';
+
+  @override
+  String settingsBundleDownloading(int build) {
+    return 'Downloading build $build';
+  }
+
+  @override
+  String get settingsBundleKeepUsing => 'You can go on using Kaname.';
+
+  @override
+  String settingsBundleDownloadFailed(int build) {
+    return 'Build $build couldn\'t be downloaded.';
+  }
+
+  @override
+  String settingsBundleDownloadFailedBody(String time) {
+    return 'Your connection or the server failed. Kaname tries again at $time.';
+  }
+
+  @override
+  String settingsBundleRefused(int build) {
+    return 'Kaname didn\'t use the download of build $build.';
+  }
+
+  @override
+  String get settingsBundleDamaged => 'The file was damaged or incomplete.';
+
+  @override
+  String settingsBundleKeeps(int build) {
+    return 'Build $build stays in use.';
+  }
+
+  @override
+  String get settingsBundleSearchEmpty =>
+      'The search has no game data until a download works.';
+
+  @override
+  String settingsBundleRetries(String time) {
+    return 'Kaname tries again at $time.';
+  }
+
+  @override
+  String get settingsBundleIncompatible =>
+      'This version of Kaname can\'t read the new game data.';
+
+  @override
+  String get settingsBundleUpdate => 'Update the app to get the new one.';
+
+  @override
+  String get settingsBundleReload => 'Reload this page to get the new version.';
+
+  @override
+  String get settingsBundleLost => 'Server lost';
+
+  @override
+  String settingsBundleRetryConnection(String time) {
+    return 'Kaname can\'t hear from the server. It tries again at $time.';
+  }
+
+  @override
+  String get settingsBundleReconnecting => 'Connecting to the server again…';
+
+  @override
+  String settingsBundleLastOffered(int build) {
+    return 'Build $build, when it last answered';
+  }
+
+  @override
+  String settingsBundleUnsaved(int build) {
+    return 'Build $build isn\'t saved on this device.';
+  }
+
+  @override
+  String get settingsBundleUnsavedBody =>
+      'It works until you close Kaname. Next time Kaname downloads it again.';
+
+  @override
+  String settingsBundleNotSaved(int build) {
+    return 'Build $build, not saved';
+  }
+
+  @override
+  String get settingsBundleNoDownload => 'None since Kaname opened';
+
+  @override
+  String settingsBundleSavedAt(int build, String time) {
+    return 'Build $build, saved $time';
+  }
+
+  @override
+  String settingsBundleRefusedAt(int build, String time) {
+    return 'Build $build refused $time';
+  }
+
+  @override
+  String settingsBundleFailedAt(int build, String time) {
+    return 'Build $build failed $time';
+  }
+
+  @override
+  String get settingsConnectionConnected => 'Connected';
+
+  @override
+  String get settingsConnectionChecking => 'Checking';
+
+  @override
+  String get settingsCheckingSpoken => 'Checking the server';
+
+  @override
+  String get settingsConnectionUnreachable => 'Can\'t be reached';
+
+  @override
+  String get settingsConnectionFailed => 'Kaname couldn\'t reach this server.';
+
+  @override
+  String get settingsConnectionFailedBody =>
+      'Check your connection, then try again. Pages you have open may show old data.';
+
+  @override
+  String get settingsConnectionWeb =>
+      'Kaname in this browser always uses this server.';
+
+  @override
+  String get settingsConnectionChange =>
+      'To use another server, sign out and choose Change on the sign-in page.';
+
+  @override
+  String get settingsConnectionDegraded =>
+      'Part of this server isn\'t working.';
+
+  @override
+  String get settingsConnectionDegradedBody =>
+      'Some things may fail until whoever runs it fixes that.';
+
+  @override
+  String get settingsAddressInvalid => 'The server address can\'t be used.';
+
+  @override
+  String get settingsAddressInvalidBody =>
+      'Choose Change on the sign-in page and enter an http or https address.';
+
+  @override
+  String settingsCheckedAt(String time) {
+    return 'Checked $time';
+  }
+
+  @override
+  String get settingsRegistration => 'EVE registration';
+
+  @override
+  String get settingsRegistrationExplain =>
+      'EVE Online answers only applications that are registered with it. Register one for this computer, then paste its client ID here.';
+
+  @override
+  String get settingsRegistrationHandoff =>
+      'When the client ID is saved, open the character again and choose Move reading to this computer.';
+
+  @override
+  String get settingsRegistrationSaved => 'Saved on this computer';
+
+  @override
+  String get settingsRegistrationInvalid =>
+      'This can\'t be a client ID.\nIt has only letters, digits, hyphens and underscores. Copy it again from your EVE application.';
+
+  @override
+  String get settingsRegistrationInUse =>
+      'A character on this computer still uses the saved client ID.\nStop that character\'s reading here first. Then save the new one.';
+
+  @override
+  String get settingsRegistrationUnconfirmed =>
+      'Kaname couldn\'t save the client ID on this computer.\nTry again. If it keeps failing, restart Kaname.';
+
+  @override
+  String get settingsReadingHere => 'Reading on this computer';
+
+  @override
+  String get settingsReadingStandalone =>
+      'Without a Kaname server, this computer asks EVE Online itself. First sign in here as the character, then allow its skills.';
+
+  @override
+  String get settingsReadingNeedsRegistration => 'Save the client ID first.';
+
+  @override
+  String get settingsReadingNoPilot => 'Nobody is signed in on this computer.';
+
+  @override
+  String get settingsReadingNoSkills =>
+      'Signed in on this computer. Skills aren\'t allowed yet.';
+
+  @override
+  String get settingsReadingApproval =>
+      'Approve in your browser, then return here.';
+
+  @override
+  String get settingsReadingSkills =>
+      'Reading skills from EVE Online. Wait until it has finished.';
+
+  @override
+  String get settingsReadingAccount =>
+      'To let this computer read a character, open the character there and choose Move reading to this computer.';
+
+  @override
   String get settingsServer => 'Server';
 
   @override
@@ -591,7 +929,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sdReportTitle => 'Change report';
 
   @override
-  String get sdReportBack => 'Back to Settings';
+  String get sdReportBack => 'Back to Static data';
 
   @override
   String get sdReportLoading => 'Loading the report…';
@@ -2518,7 +2856,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pageChangeReport => 'Game data changes';
 
   @override
-  String get pageAccessManagement => 'Access management';
+  String get accessBackToSettings => 'Back to Settings';
+
+  @override
+  String get pageAccessManagement => 'Groups and access';
 
   @override
   String get navMore => 'More';

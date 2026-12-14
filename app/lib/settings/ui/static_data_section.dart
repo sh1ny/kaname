@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -11,7 +12,7 @@ import '../../server/logic/server_status.dart';
 import '../../static_data/logic/server_static_data_status_notifier.dart';
 import '../../static_data/logic/static_data_notifier.dart';
 import '../../static_data/logic/static_data_state.dart' as local;
-import '../settings_module.dart';
+import '../logic/section_requests.dart';
 import '../settings_sections.dart';
 import 'settings_keys.dart';
 import 'settings_row.dart';
@@ -29,85 +30,153 @@ final class StaticDataSection extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final configured = ref.watch(serverTargetProvider) is ConfiguredServer;
     final bundle = ref.watch(staticDataProvider);
-    final status = configured
-        ? ref.watch(serverStaticDataStatusProvider)
-        : null;
+    final copy = _StatusCopy(l10n);
+    final held = switch (bundle) {
+      local.BundleReady(:final identity) => identity.build,
+      local.NoBundle() => null,
+    };
+    final offered = bundle.announced?.build;
+    final lost =
+        bundle.connection is local.StreamDown ||
+        bundle.connection is local.Reconnecting;
+    final status = switch (bundle.download) {
+      local.WaitingForFirstBundle() when !lost => l10n.settingsBundleWaiting,
+      local.UpToDate() when !lost => l10n.sdUpToDate,
+      local.DownloadInProgress() when offered != null =>
+        l10n.settingsBundleDownloading(offered),
+      local.Stopped(reason: local.DownloadStopReason.noBundle) when !lost =>
+        l10n.settingsBundleNone,
+      _ => null,
+    };
+    return SettingsSection(
+      key: SettingsKeys.staticData,
+      fragment: 'game-data',
+      title: l10n.settingsDeviceGameData,
+      children: [
+        if (status != null) Semantics(liveRegion: true, child: Text(status)),
+        if (bundle.connection case local.StreamDown(:final nextReconnect)) ...[
+          Text(l10n.settingsBundleLost),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              l10n.settingsBundleRetryConnection(copy.time(nextReconnect)),
+            ),
+          ),
+        ],
+        if (bundle.connection is local.Reconnecting)
+          Text(l10n.settingsBundleReconnecting),
+        if (bundle.download
+            case local.WaitingToRetry(:final reason, :final nextTry)
+            when offered != null) ...[
+          Semantics(
+            liveRegion: true,
+            child: Text(switch (reason) {
+              local.DownloadFailure.refused =>
+                '${l10n.settingsBundleRefused(offered)}\n'
+                    '${l10n.settingsBundleDamaged} '
+                    '${held == null ? l10n.settingsBundleSearchEmpty : l10n.settingsBundleKeeps(held)} '
+                    '${l10n.settingsBundleRetries(copy.time(nextTry))}',
+              _ =>
+                '${l10n.settingsBundleDownloadFailed(offered)}\n'
+                    '${l10n.settingsBundleDownloadFailedBody(copy.time(nextTry))}',
+            }),
+          ),
+          _Action(
+            label: l10n.sdDownloadNow,
+            run: () {
+              ref.read(staticDataProvider.notifier).downloadNow();
+              ref
+                  .read(settingsSectionRequestProvider.notifier)
+                  .requestFor(gameDataSectionLocation);
+            },
+          ),
+        ],
+        if (bundle.download is local.DownloadInProgress)
+          Text(l10n.settingsBundleKeepUsing),
+        if (bundle.download
+            case local.Stopped(reason: local.DownloadStopReason.noBundle)
+            when held == null)
+          Text(l10n.settingsBundleServerEmpty),
+        if (bundle.download case local.Stopped(
+          reason: local.DownloadStopReason.appUpdateNeeded,
+        ))
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              '${l10n.settingsBundleIncompatible}\n'
+              '${held == null ? '' : '${l10n.settingsBundleKeeps(held)} '}'
+              '${kIsWeb ? l10n.settingsBundleReload : l10n.settingsBundleUpdate}',
+            ),
+          ),
+        if (bundle.lastDownload case local.DownloadNotSaved(:final build))
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              '${l10n.settingsBundleUnsaved(build)}\n${l10n.settingsBundleUnsavedBody}',
+            ),
+          ),
+        SettingsRow(label: l10n.sdInUse, value: copy.build(held)),
+        SettingsRow(
+          label: l10n.settingsBuildOnServer,
+          value: switch (bundle.download) {
+            _ when !configured => l10n.settingsNoServer,
+            local.Stopped(reason: local.DownloadStopReason.appUpdateNeeded) =>
+              l10n.settingsBundleNewer,
+            _ when lost && offered != null => l10n.settingsBundleLastOffered(
+              offered,
+            ),
+            local.WaitingForFirstBundle() => l10n.settingsBuildUnknown,
+            _ => copy.build(offered),
+          },
+        ),
+        SettingsRow(
+          label: l10n.sdLastDownload,
+          value: copy.last(bundle.lastDownload),
+        ),
+      ],
+    );
+  }
+}
+
+/// Installed build status and actions, shown only through the Admin gate.
+final class StaticDataAdminSection extends ConsumerWidget {
+  /// Builds the install's static data page.
+  const StaticDataAdminSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final status = ref.watch(serverStaticDataStatusProvider);
     final snapshot = switch (status) {
       StatusShown(:final status) => status,
       _ => null,
     };
     final copy = _StatusCopy(l10n);
     return SettingsSection(
-      key: SettingsKeys.staticData,
-      id: SettingsSectionId.gameData,
-      title: l10n.sdTitle,
+      title: l10n.sdServer,
       children: [
-        _Group(
-          title: l10n.sdAppBundle,
+        ...switch (status) {
+          StatusLoading() => [Text(l10n.sdStatusLoading)],
+          StatusUnavailable() => [Text(l10n.sdStatusUnavailable)],
+          StatusShown(:final status) => copy.serverRows(status),
+        },
+        Wrap(
+          spacing: EmberSpace.sm,
+          runSpacing: EmberSpace.xs,
           children: [
-            SettingsRow(
-              label: l10n.sdInUse,
-              value: copy.build(switch (bundle) {
-                local.BundleReady(:final identity) => identity.build,
-                local.NoBundle() => null,
-              }),
+            OutlinedButton(
+              onPressed: ref
+                  .read(serverStaticDataStatusProvider.notifier)
+                  .refresh,
+              child: Text(l10n.sdRefresh),
             ),
-            SettingsRow(
-              label: l10n.sdAnnounced,
-              value: configured
-                  ? copy.build(bundle.announced?.build)
-                  : l10n.sdNoServer,
+            TextButton(
+              onPressed: () => context.go(adminStaticDataReportPath),
+              child: Text(l10n.sdOpenReport),
             ),
-            if (configured)
-              SettingsRow(
-                label: l10n.sdConnection,
-                value: copy.connection(bundle.connection),
-              ),
-            SettingsRow(
-              label: l10n.sdDownload,
-              value: copy.download(bundle.download),
-            ),
-            SettingsRow(
-              label: l10n.sdLastDownload,
-              value: copy.last(bundle.lastDownload),
-            ),
-            if (bundle.download is local.WaitingToRetry)
-              _Action(
-                label: l10n.sdDownloadNow,
-                run: ref.read(staticDataProvider.notifier).downloadNow,
-              ),
           ],
         ),
-        const Divider(height: 1),
-        _Group(
-          title: l10n.sdServer,
-          children: [
-            ...switch (status) {
-              null => [Text(l10n.sdNoServer)],
-              StatusLoading() => [Text(l10n.sdStatusLoading)],
-              StatusUnavailable() => [Text(l10n.sdStatusUnavailable)],
-              StatusShown(:final status) => copy.serverRows(status),
-            },
-            if (configured)
-              Wrap(
-                spacing: EmberSpace.sm,
-                runSpacing: EmberSpace.xs,
-                children: [
-                  OutlinedButton(
-                    onPressed: ref
-                        .read(serverStaticDataStatusProvider.notifier)
-                        .refresh,
-                    child: Text(l10n.sdRefresh),
-                  ),
-                  TextButton(
-                    onPressed: () => context.go(staticDataReportPath),
-                    child: Text(l10n.sdOpenReport),
-                  ),
-                ],
-              ),
-          ],
-        ),
-        if (configured) StaticDataAdminControls(status: snapshot),
+        StaticDataAdminControls(status: snapshot),
         if (snapshot?.latestImport case final imported?
             when (imported.fileCounts?.isNotEmpty ?? false) ||
                 imported.fileCountsCutOff) ...[
@@ -162,58 +231,28 @@ final class _StatusCopy {
   _StatusCopy(this.l10n);
   final AppLocalizations l10n;
 
-  late final _preciseTime = DateFormat.Hms(l10n.localeName);
   late final _shortTime = DateFormat.Hm(l10n.localeName);
   late final _dateTime = DateFormat.yMMMd(l10n.localeName).add_Hms();
 
   String build(int? value) => value == null ? l10n.sdNone : l10n.sdBuild(value);
   String at(DateTime value) => _dateTime.format(value.toLocal());
 
-  String connection(local.ConnectionState value) => switch (value) {
-    local.AwaitingAnnouncement() => l10n.sdAwaitingServer,
-    local.Connected() => l10n.sdConnected,
-    local.StreamDown(:final nextReconnect) => l10n.sdStreamDown(
-      _preciseTime.format(nextReconnect.toLocal()),
-    ),
-    local.Reconnecting() => l10n.sdReconnecting,
-  };
-
-  String download(local.DownloadState value) => switch (value) {
-    local.WaitingForFirstBundle() => l10n.sdAwaitingBundle,
-    local.UpToDate() => l10n.sdUpToDate,
-    local.DownloadInProgress() => l10n.sdDownloading,
-    local.WaitingToRetry(:final nextTry, :final reason) => l10n.sdDownloadWait(
-      _preciseTime.format(nextTry.toLocal()),
-      failure(reason),
-    ),
-    local.Stopped(:final reason) => switch (reason) {
-      local.DownloadStopReason.noServer => l10n.sdNoServer,
-      local.DownloadStopReason.noBundle => l10n.sdServerNoBundle,
-      local.DownloadStopReason.appUpdateNeeded => l10n.sdAppUpdate,
-    },
-  };
-
-  String failure(local.DownloadFailure reason) => switch (reason) {
-    local.DownloadFailure.network => l10n.sdNetworkError,
-    local.DownloadFailure.server => l10n.sdServerError,
-    local.DownloadFailure.refused => l10n.sdRefusedBundle,
-  };
+  String time(DateTime value) => _shortTime.format(value.toLocal());
 
   String last(local.LastDownload value) => switch (value) {
-    local.NoDownloadYet() => l10n.sdNoneYet,
+    local.NoDownloadYet() => l10n.settingsBundleNoDownload,
     local.DownloadSaving(:final build) => l10n.sdSaving(build),
-    local.DownloadSucceeded(:final build, :final at) => l10n.sdStored(
-      build,
-      _shortTime.format(at.toLocal()),
-    ),
-    local.DownloadNotSaved(:final build) => l10n.sdNotSaved(build),
+    local.DownloadSucceeded(:final build, :final at) =>
+      l10n.settingsBundleSavedAt(build, atLocal(at)),
+    local.DownloadNotSaved(:final build) => l10n.settingsBundleNotSaved(build),
     local.DownloadFailed(:final build, :final at, :final reason) =>
-      l10n.sdDownloadFailed(
-        build,
-        _shortTime.format(at.toLocal()),
-        failure(reason),
-      ),
+      reason == local.DownloadFailure.refused
+          ? l10n.settingsBundleRefusedAt(build, atLocal(at))
+          : l10n.settingsBundleFailedAt(build, atLocal(at)),
   };
+
+  String atLocal(DateTime value) =>
+      DateFormat.yMMMd(l10n.localeName).add_Hm().format(value.toLocal());
 
   String reasonText(String text, PublicReason? reason) => reason == null
       ? text

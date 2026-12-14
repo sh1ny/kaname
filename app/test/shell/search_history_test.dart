@@ -102,12 +102,12 @@ void main() {
     final browser = _Browser(tester);
     await browser.pump();
     await browser.openAndType('licen');
-    expect(browser.history.entries, ['/settings', '/settings?search']);
+    expect(browser.history.entries, [settingsPath, '$settingsPath?search']);
 
     await tester.tap(find.byKey(_licences));
     await tester.pumpAndSettle();
 
-    expect(browser.history.entries, ['/settings', licencesPath]);
+    expect(browser.history.entries, [settingsPath, licencesPath]);
     expect(browser.location, licencesPath);
     expect(browser.searchOpen, isFalse);
     expect(browser.focusOnPage, isTrue);
@@ -130,11 +130,11 @@ void main() {
     await browser.openAndTypeBeforeRecording('licen');
     await tester.tap(find.byKey(_licences));
     await tester.pump();
-    expect(browser.location, '/settings?search', reason: 'still waiting');
+    expect(browser.location, '$settingsPath?search', reason: 'still waiting');
 
     await tester.pumpAndSettle();
 
-    expect(browser.history.entries, ['/settings', licencesPath]);
+    expect(browser.history.entries, [settingsPath, licencesPath]);
     expect(browser.location, licencesPath);
     expect(browser.searchOpen, isFalse);
     await browser.history.pressBack();
@@ -194,10 +194,10 @@ void main() {
     await browser.pump(location: '/settings#server');
     await browser.openAndTypeBeforeRecording('licen');
     await tester.tap(find.byKey(_licences));
-    browser.harness.router.go('/settings#account');
+    browser.harness.router.go('/settings/keyboard');
     await tester.pumpAndSettle();
 
-    expect(browser.location, '/settings#account');
+    expect(browser.location, '/settings/keyboard');
     expect(browser.history.entries, isNot(contains(licencesPath)));
   });
 
@@ -207,7 +207,7 @@ void main() {
     await browser.pump(location: '/settings#server');
     await browser.openAndTypeBeforeRecording('licen');
     await tester.tap(find.byKey(_licences));
-    browser.harness.router.go('/settings?search#account');
+    browser.harness.router.go('/settings/keyboard?search');
     browser.harness.router.go('/settings?search#server');
     await tester.pumpAndSettle();
 
@@ -225,7 +225,7 @@ void main() {
     browser.account.use(session);
     await tester.pumpAndSettle();
 
-    expect(browser.location, '/settings?search');
+    expect(browser.location, '$settingsPath?search');
     expect(browser.searchOpen, isTrue);
     expect(find.byKey(_signIn), findsNothing);
     expect(find.byKey(QuickSearchKeys.command('account.sign-out')), findsOne);
@@ -244,7 +244,7 @@ void main() {
     expect(browser.history.entries, [
       settingsPath,
       licencesPath,
-      '/settings#account',
+      '/settings/this-computer',
     ]);
     expect(browser.searchOpen, isFalse);
     await browser.history.pressBack();
@@ -284,15 +284,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(browser.searchOpen, isFalse);
-    expect(browser.location, '/settings#account');
-    expect(browser.history.current, '/settings#account');
+    expect(browser.location, '/settings/this-computer');
+    expect(browser.history.current, '/settings/this-computer');
     // As after Escape: the original entry is current, and the search's own
     // entry, stepped back off, is the only one after it. No entry was added
     // for the section, so Back leaves the page instead of reopening the
     // search.
     expect(browser.history.entries, [
-      '/settings#account',
-      '/settings?search#account',
+      '/settings/this-computer',
+      '/settings/this-computer?search',
     ]);
     expect(browser.history.currentTagged, isFalse);
   });

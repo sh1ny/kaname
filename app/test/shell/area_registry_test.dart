@@ -75,7 +75,7 @@ void main() {
       'admin',
       'settings',
     ]);
-    expect(registry.areas.last.landing.path, '/settings');
+    expect(registry.areas.last.landing.path, settingsPath);
   });
 
   group('clashes fail at startup naming the duplicate', () {

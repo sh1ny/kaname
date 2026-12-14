@@ -1,15 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kaname_app/access_control/logic/connected_access.dart';
+import 'package:kaname_app/settings/settings_sections.dart';
 import 'package:kaname_app/shell/ui/foreground_route_binding.dart';
 import 'package:kaname_app/static_data/logic/server_static_data_status_notifier.dart';
+import 'package:kaname_app/static_data/logic/static_data_notifier.dart';
+import 'package:kaname_client/kaname_client.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/fake_browser_history.dart';
 import 'server_static_data_status_notifier_test.dart' as support;
 
 void main() {
-  testWidgets('A10: Settings navigation and browser Back notify listeners', (
+  testWidgets('The router publishes Admin addresses on navigation and Back', (
     tester,
   ) async {
     final history = FakeBrowserHistory(tester);
@@ -17,11 +21,11 @@ void main() {
       routes: [
         GoRoute(path: '/', builder: (_, _) => const Text('Home')),
         GoRoute(
-          path: '/settings',
+          path: adminStaticDataPath,
           builder: (_, _) => const Text('Settings'),
           routes: [
             GoRoute(
-              path: 'static-data/report',
+              path: 'report',
               builder: (_, _) => const Text('Change report'),
             ),
           ],
@@ -36,9 +40,9 @@ void main() {
     provider.addListener(() => locations.add(provider.value.uri));
 
     for (final location in [
-      '/settings',
-      '/settings?search',
-      '/settings/static-data/report',
+      adminStaticDataPath,
+      '$adminStaticDataPath?search',
+      adminStaticDataReportPath,
     ]) {
       locations.clear();
       router.go(location);
@@ -51,7 +55,7 @@ void main() {
     locations.clear();
     await history.pressBack();
     await tester.pumpAndSettle();
-    final settings = Uri.parse('/settings?search');
+    final settings = Uri.parse('$adminStaticDataPath?search');
     expect(locations, contains(settings));
     expect(provider.value.uri, settings);
     expect(find.text('Settings'), findsOneWidget);
@@ -59,7 +63,7 @@ void main() {
 
   testWidgets('Another destination shown', (tester) async {
     final client = support.FakeStatusClient();
-    final container = support.statusContainer(client);
+    final container = _adminContainer(client);
     container.read(serverStaticDataStatusProvider);
     final router = _router();
     addTearDown(container.dispose);
@@ -73,7 +77,7 @@ void main() {
         ),
       ),
     );
-    router.go('/settings');
+    router.go(adminStaticDataPath);
     await tester.pumpAndSettle();
     expect(client.calls.length, 1);
     client.complete(support.snapshot(busy: true));
@@ -82,7 +86,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 10));
     expect(client.calls.length, 1);
-    router.go('/settings');
+    router.go(adminStaticDataPath);
     await tester.pumpAndSettle();
     expect(client.calls.length, 2);
     client.complete(support.snapshot());
@@ -93,7 +97,7 @@ void main() {
 
   testWidgets('Quick search open on Settings', (tester) async {
     final client = support.FakeStatusClient();
-    final container = support.statusContainer(client);
+    final container = _adminContainer(client);
     container.read(serverStaticDataStatusProvider);
     final router = _router();
     addTearDown(container.dispose);
@@ -107,11 +111,11 @@ void main() {
         ),
       ),
     );
-    router.go('/settings');
+    router.go(adminStaticDataPath);
     await tester.pumpAndSettle();
     client.complete(support.snapshot(busy: true));
     await tester.pump();
-    router.go('/settings?search');
+    router.go('$adminStaticDataPath?search');
     await tester.pumpAndSettle();
     expect(container.read(staticDataSettingsVisibleProvider), isTrue);
     await tester.pump(const Duration(seconds: 5));
@@ -125,7 +129,7 @@ void main() {
   testWidgets('Report page open', (tester) async {
     final history = FakeBrowserHistory(tester);
     final client = support.FakeStatusClient();
-    final container = support.statusContainer(client);
+    final container = _adminContainer(client);
     container.read(serverStaticDataStatusProvider);
     final router = _router();
     addTearDown(container.dispose);
@@ -139,11 +143,11 @@ void main() {
         ),
       ),
     );
-    router.go('/settings');
+    router.go(adminStaticDataPath);
     await tester.pumpAndSettle();
     client.complete(support.snapshot(busy: true));
     await tester.pump();
-    router.go('/settings/static-data/report');
+    router.go(adminStaticDataReportPath);
     await tester.pumpAndSettle();
     expect(container.read(staticDataSettingsVisibleProvider), isFalse);
     await tester.pump(const Duration(seconds: 10));
@@ -160,7 +164,7 @@ void main() {
 
   testWidgets('Background suspends polling until foreground', (tester) async {
     final client = support.FakeStatusClient();
-    final container = support.statusContainer(client);
+    final container = _adminContainer(client);
     container.read(serverStaticDataStatusProvider);
     final router = _router();
     addTearDown(container.dispose);
@@ -174,7 +178,7 @@ void main() {
         ),
       ),
     );
-    router.go('/settings');
+    router.go(adminStaticDataPath);
     await tester.pumpAndSettle();
     client.complete(support.snapshot(busy: true));
     await tester.pump();
@@ -190,17 +194,33 @@ void main() {
   });
 }
 
+ProviderContainer _adminContainer(support.FakeStatusClient client) =>
+    ProviderContainer(
+      overrides: [
+        staticDataStatusClientProvider.overrideWithValue(client),
+        staticDataProvider.overrideWith(support.FakeStaticDataNotifier.new),
+        connectedAccessProvider.overrideWithBuild(
+          (_, _) => AccessReady(
+            AccessSummary(
+              status: AccessStatus.ok,
+              accountId: '4',
+              capabilityIds: [staticDataAdminPermission],
+              managesGroups: false,
+              ordinaryCapabilities: [],
+            ),
+          ),
+        ),
+      ],
+    );
+
 GoRouter _router() => GoRouter(
   routes: [
     GoRoute(path: '/', builder: (_, _) => const Text('Home')),
     GoRoute(
-      path: '/settings',
-      builder: (_, _) => const Text('Settings'),
+      path: adminStaticDataPath,
+      builder: (_, _) => const Text('Static data'),
       routes: [
-        GoRoute(
-          path: 'static-data/report',
-          builder: (_, _) => const Text('Change report'),
-        ),
+        GoRoute(path: 'report', builder: (_, _) => const Text('Change report')),
       ],
     ),
   ],

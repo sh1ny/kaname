@@ -270,6 +270,21 @@ abstract interface class CheckedJoinRemote implements HolderRemote {
   bool get isCurrent;
 }
 
+/// Local evidence after attempting to save the desktop's public client ID.
+enum DesktopRegistrationResult {
+  /// The requested ID was committed and read back.
+  saved,
+
+  /// The input is not a valid native SSO client ID.
+  invalid,
+
+  /// A local character still depends on the existing registration.
+  inUse,
+
+  /// Storage did not confirm the requested ID.
+  unconfirmed,
+}
+
 /// Credential-only surface available on the supported desktop platforms.
 abstract interface class DesktopAccount {
   /// Stored public ID, not a client secret.
@@ -290,7 +305,7 @@ abstract interface class DesktopAccount {
   AccountPilot? get pilot;
 
   /// Sets the owner-provided native application ID when safe to do so.
-  AccountNotice configure(String clientId);
+  DesktopRegistrationResult configure(String clientId);
 
   /// Runs an unscoped native identity check.
   Future<AccountNotice> identify();

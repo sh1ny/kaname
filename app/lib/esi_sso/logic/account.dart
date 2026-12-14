@@ -154,11 +154,15 @@ final class AccountWorking extends AccountState {
   const AccountWorking(
     super.connected, {
     this.native = false,
+    this.soloSkills = false,
     this.membershipWrite = false,
   });
 
   /// A native PKCE attempt can be cancelled.
   final bool native;
+
+  /// An admitted solo skills read, which cannot be cancelled.
+  final bool soloSkills;
 
   /// Connected membership views stay suspended until this mutation settles.
   final bool membershipWrite;
@@ -304,6 +308,11 @@ final class AccountBrowser extends AccountState {
 /// One in-memory session and sign-in flow per app instance.
 final accountProvider = NotifierProvider<AccountNotifier, AccountState>(
   AccountNotifier.new,
+);
+
+/// Whether this platform can offer the local EVE controls.
+final desktopHolderSupportedProvider = Provider<bool>(
+  (ref) => hasDesktopHolder,
 );
 
 /// One credential runtime per desktop process, independent of server target.
@@ -1349,6 +1358,7 @@ final class AccountNotifier extends Notifier<AccountState> {
           await desktop?.skills() ?? (AccountNotice.unavailable, null, null),
           solo: true,
         ),
+        soloSkills: true,
       );
     }
     if (state is! AccountIdle) return;
@@ -1395,17 +1405,21 @@ final class AccountNotifier extends Notifier<AccountState> {
   }
 
   /// Configures the public desktop client without contacting a server.
-  void configureDesktop(String value) {
-    if (_nativeState is! AccountIdle) return;
+  DesktopRegistrationResult configureDesktop(String value) {
+    if (_nativeState is! AccountIdle) {
+      return DesktopRegistrationResult.unconfirmed;
+    }
     final desktop = ref.read(desktopAccountProvider).value;
-    final notice =
-        desktop?.configure(value.trim()) ?? AccountNotice.unavailable;
-    _showNative(AccountIdle(connected: state.connected, notice: notice));
+    final result =
+        desktop?.configure(value.trim()) ??
+        DesktopRegistrationResult.unconfirmed;
+    _showNative(AccountIdle(connected: state.connected));
+    return result;
   }
 
   /// Identifies a desktop character without requesting skills scope.
   Future<void> identifyDesktop() =>
-      _localAction((account) => account.identify());
+      _localAction((account) => account.identify(), opensBrowser: true);
 
   /// Records native consent, then runs a separate PKCE authorization.
   Future<void> authorizeDesktop() {
@@ -1440,7 +1454,7 @@ final class AccountNotifier extends Notifier<AccountState> {
                     identical(target, ref.read(serverTargetProvider)),
               ),
       );
-    });
+    }, opensBrowser: true);
   }
 
   /// Revokes local scope without handing a linked character to another holder.
@@ -1474,25 +1488,31 @@ final class AccountNotifier extends Notifier<AccountState> {
   }
 
   Future<void> _localAction(
-    Future<AccountNotice> Function(DesktopAccount) action,
-  ) => _runNative(
+    Future<AccountNotice> Function(DesktopAccount) action, {
+    bool opensBrowser = false,
+  }) => _runNative(
     (desktop, connected) async => AccountIdle(
       connected: connected,
       notice: desktop == null
           ? AccountNotice.unavailable
           : await action(desktop),
     ),
-    cancellable: true,
+    cancellable: opensBrowser,
   );
 
   Future<void> _runNative(
     Future<AccountIdle> Function(DesktopAccount?, ConnectedSession?) action, {
     bool cancellable = false,
+    bool soloSkills = false,
   }) async {
     final before = _nativeState;
     if (before is! AccountIdle) return;
     final target = _target;
-    final running = AccountWorking(before.connected, native: cancellable);
+    final running = AccountWorking(
+      before.connected,
+      native: cancellable,
+      soloSkills: soloSkills,
+    );
     _showNative(running);
     final answer = await action(
       ref.read(desktopAccountProvider).value,

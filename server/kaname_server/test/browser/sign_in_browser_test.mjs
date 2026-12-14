@@ -520,6 +520,11 @@ function makeTab(browser, tab) {
     async location() {
       return self.eval('location.href');
     },
+    async back() {
+      const { currentIndex, entries } = await send('Page.getNavigationHistory', {}, sessionId);
+      assert.ok(currentIndex > 0, 'there is a previous history entry');
+      await send('Page.navigateToHistoryEntry', { entryId: entries[currentIndex - 1].id }, sessionId);
+    },
     /**
      * Brings the tab to the front, as a pilot switching back to it would.
      * Chrome draws no frame for a hidden tab, so a Flutter page shows its new
@@ -767,26 +772,67 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
  * tab navigates after its own two seconds, to the stored return address, and
  * opens signed in as the session it was issued.
  */
-async function closedStarter(path, landing) {
+async function closedStarter(path, landing, check, { character = 410, noAccess = false } = {}) {
   const browser = await launchBrowser();
   try {
     const from = harness.log.length;
     const { starter, eve, state } = await pressSignIn(browser, path);
     await starter.close();
     const mark = eve.mark();
-    await finishAtStandIn(state, 410, from);
+    await finishAtStandIn(state, character, from);
     const callback = await eve.mainFrame(`${origin}/auth/esi/callback`, mark);
     const landed = await eve.nextMainFrame(callback.index + 1);
     assert.equal(landed.url, `${origin}${landing}`, 'the exact landing address');
     await eve.front();
-    await eve.label(words('gateSignedInAs', 'Pilot 410'));
+    await eve.label(noAccess ? arb.gateNoAccessTitle : words('gateSignedInAs', `Pilot ${character}`));
+    await check?.(eve);
   } finally {
     await browser.close();
   }
 }
 
-scenario('closed starter lands on an accepted return address with its query and fragment', () =>
-  closedStarter('/settings?pane=one&x=%C3%A9#account', '/settings?pane=one&x=%C3%A9#account'));
+scenario('closed starter restores a Settings bookmark without an alias in history', () => {
+  const legacy = '/settings?pane=one&x=%C3%A9#account';
+  const canonical = `${origin}${accountSettings}?pane=one&x=%C3%A9`;
+  return closedStarter(legacy, legacy, async (tab) => {
+    await tab.label(arb.accountAdd);
+    assert.equal(await tab.location(), canonical, 'sign-in normalizes the entire return address');
+    await tab.navigate(`${origin}/settings/about`);
+    await tab.label(arb.settingsLicenceHint);
+    await tab.back();
+    await tab.label(arb.accountAdd);
+    assert.equal(await tab.location(), canonical, 'Back restores the canonical account link');
+  });
+});
+
+scenario('closed starter restores the game-data heading and repeated query values', () => {
+  const legacy = '/settings?pane=one&pane=two#game-data';
+  return closedStarter(legacy, legacy, async (tab) => {
+    await tab.label(arb.settingsDeviceGameData);
+    assert.equal(await tab.location(), `${origin}/settings/server?pane=one&pane=two#game-data`);
+  });
+});
+
+scenario('the old report bookmark opens the Admin report for its administrator', () => {
+  const legacy = '/settings/static-data/report';
+  return closedStarter(legacy, legacy, async (tab) => {
+    const outcome = await Promise.race(
+      [arb.adminAccessDenied, arb.adminAccessUnavailable, arb.sdReportTitle, arb.notFoundTitle]
+        .map(async (text) => { await tab.label(text); return text; }),
+    );
+    assert.equal(await tab.location(), `${origin}/admin/static-data/report`);
+    assert.equal(outcome, arb.sdReportTitle);
+  });
+});
+
+scenario('the old report bookmark stays behind the gate for an account with no access', () => {
+  // 411 joined the administrator's account above; 412 is a separate account.
+  const legacy = '/settings/static-data/report';
+  return closedStarter(legacy, legacy, async (tab) => {
+    assert.equal(await tab.location(), `${origin}${legacy}`);
+    assert.equal(await tab.has(arb.sdReportTitle), false);
+  }, { character: 412, noAccess: true });
+});
 
 scenario('closed starter lands on / for a rejected return address', () =>
   // Over 1,024 bytes once JSON-encoded: the server stores `/` instead.

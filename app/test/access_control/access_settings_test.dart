@@ -812,7 +812,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(summaries, 1);
-          await _tap(tester, 'Manage access groups');
+          await _tap(tester, 'Groups and access');
           await tester.pumpAndSettle();
           expect(summaries, 2);
           expect(find.text('Create group'), findsOneWidget);
@@ -821,8 +821,8 @@ void main() {
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
           expect(summaries, 3);
-          expect(container.read(staticDataSettingsVisibleProvider), isTrue);
-          expect(find.text('Manage access groups'), findsNothing);
+          expect(container.read(staticDataSettingsVisibleProvider), isFalse);
+          expect(find.byKey(const ValueKey('/settings/access')), findsNothing);
           expect(
             container.read(connectedAccessProvider).allows(_admin),
             isFalse,
@@ -903,7 +903,7 @@ void main() {
         GoRouter router() =>
             GoRouter.of(tester.element(find.byType(Scaffold).first));
 
-        await _tap(tester, 'Manage access groups');
+        await _tap(tester, 'Groups and access');
         await tester.pumpAndSettle();
         expect(find.byType(AccessManagementPage), findsOneWidget);
         expect(
@@ -914,7 +914,10 @@ void main() {
         await _tap(tester, 'Back to Settings');
         await tester.pumpAndSettle();
         expect(find.byType(AccessManagementPage), findsNothing);
-        expect(router().routeInformationProvider.value.uri.path, '/settings');
+        expect(
+          router().routeInformationProvider.value.uri.path,
+          '/settings/appearance',
+        );
       },
       () => MockClient(
         (request) async => switch (_method(request)) {

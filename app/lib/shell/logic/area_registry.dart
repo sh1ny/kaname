@@ -135,6 +135,7 @@ final class ShellPage {
     this.capability,
     this.inSidebar = true,
     this.visibleWhen,
+    this.listedWhen,
     this.synonyms,
   });
 
@@ -159,8 +160,11 @@ final class ShellPage {
   /// Whether this page is an area landing candidate and an item in its list.
   final bool inSidebar;
 
-  /// An additional condition for listing this page in search.
+  /// A confirmed access condition for offering this page in lists.
   final PageVisibility? visibleWhen;
+
+  /// A runtime condition for offering this page in lists, not for routing.
+  final Provider<bool>? listedWhen;
 
   /// Other words the search matches the page by.
   final ShellSynonyms? synonyms;

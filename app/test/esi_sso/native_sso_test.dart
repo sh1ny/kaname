@@ -221,7 +221,7 @@ void main() {
     );
     var runtime = open(store);
     addTearDown(() => runtime.close());
-    expect(runtime.configure(_clientId), AccountNotice.none);
+    expect(runtime.configure(_clientId), DesktopRegistrationResult.saved);
     expect(await runtime.identify(), AccountNotice.none);
     expect(authorizedScopes, isEmpty);
     expect((await runtime.skills()).$2, isNull);
@@ -1331,12 +1331,32 @@ END
         await start();
         device.store.save(_character(123));
         device.store.setSetting(DeviceStore.selectedCharacterSetting, '123');
-        expect(device.account.configure('other'), AccountNotice.blocked);
+        expect(
+          device.account.configure('other'),
+          DesktopRegistrationResult.inUse,
+        );
         expect(device.account.clientId, _clientId);
         expect(await device.account.returnTo(remote), AccountNotice.none);
-        expect(device.account.configure('other'), AccountNotice.none);
+        expect(
+          device.account.configure('other'),
+          DesktopRegistrationResult.saved,
+        );
       },
     );
+    test('A registration write that cannot be read back leaves the prior ID intact', () {
+      device.alterJournal(
+        (db) => db.execute('''
+CREATE TRIGGER return_old_registration AFTER UPDATE ON setting
+WHEN NEW.name = 'ccp-native-client-id'
+BEGIN UPDATE setting SET value = OLD.value WHERE name = NEW.name; END
+'''),
+      );
+      expect(
+        device.account.configure('next'),
+        DesktopRegistrationResult.unconfirmed,
+      );
+      expect(device.account.clientId, _clientId);
+    });
     test(
       'a local unlink keeps proof and excludes new grants through dispatch',
       () async {
@@ -1512,7 +1532,10 @@ END
       expect(await device.account.returnTo(remote), AccountNotice.blocked);
       expect(requests.last, requests[3]);
       expect((await local()).phase, LocalPhase.stopped);
-      expect(device.account.configure('other'), AccountNotice.blocked);
+      expect(
+        device.account.configure('other'),
+        DesktopRegistrationResult.inUse,
+      );
     });
     test('activation and local decision are one durable write', () async {
       await start();
@@ -2173,7 +2196,10 @@ final class _TakeDevice {
     );
     await device._open(createAccount: createAccount);
     addTearDown(() => device.account.close());
-    expect(device.account.configure(_clientId), AccountNotice.none);
+    expect(
+      device.account.configure(_clientId),
+      DesktopRegistrationResult.saved,
+    );
     return device;
   }
 

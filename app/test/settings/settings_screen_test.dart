@@ -1,73 +1,116 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/settings/ui/settings_keys.dart';
+import 'package:kaname_app/shell/ui/shell_keys.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/pump_shell.dart';
 
-double _top(WidgetTester tester, Key key) =>
-    tester.getTopLeft(find.byKey(key)).dy;
-
 void main() {
-  testWidgets('Open Settings: Appearance, Server, Static data, About', (
+  testWidgets('Settings opens Appearance without mounting other pages', (
     tester,
   ) async {
-    await pumpShell(tester, location: '/settings', size: const Size(1440, 900));
+    final app = await pumpShell(tester, size: const Size(1440, 900));
 
+    expect(
+      app.router.routeInformationProvider.value.uri.path,
+      '/settings/appearance',
+    );
     expect(find.byKey(SettingsKeys.appearance), findsOneWidget);
-    expect(find.byKey(SettingsKeys.server), findsOneWidget);
-    expect(find.byKey(SettingsKeys.about), findsOneWidget);
-    expect(
-      _top(tester, SettingsKeys.appearance),
-      lessThan(_top(tester, SettingsKeys.server)),
-    );
-    expect(
-      _top(tester, SettingsKeys.server),
-      lessThan(_top(tester, const Key('settings.static-data'))),
-    );
-    expect(
-      _top(tester, const Key('settings.static-data')),
-      lessThan(_top(tester, SettingsKeys.about)),
-    );
-    for (final heading in ['Appearance', 'Server', 'Static data', 'About']) {
-      expect(find.text(heading), findsOneWidget, reason: heading);
-    }
+    expect(find.byKey(SettingsKeys.server), findsNothing);
+    expect(find.byKey(SettingsKeys.about), findsNothing);
+    expect(find.text('Server connection'), findsOneWidget);
+    expect(find.text('Keyboard'), findsOneWidget);
   });
 
-  testWidgets('Narrow window: at 390 all sections stack without overflow', (
+  testWidgets('A 390px Settings drawer opens Server connection', (
     tester,
   ) async {
-    await pumpShell(tester, location: '/settings', size: const Size(390, 800));
+    final app = await pumpShell(tester, size: const Size(390, 800));
+    await tester.tap(find.byKey(ShellKeys.drawerToggle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Server connection'));
+    await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    final appearance = tester.getRect(find.byKey(SettingsKeys.appearance));
-    final server = tester.getRect(find.byKey(SettingsKeys.server));
-    final staticData = tester.getRect(
-      find.byKey(const Key('settings.static-data')),
+    expect(
+      app.router.routeInformationProvider.value.uri.path,
+      '/settings/server',
     );
-    final about = tester.getRect(find.byKey(SettingsKeys.about));
-    expect(appearance.bottom, lessThanOrEqualTo(server.top));
-    expect(server.bottom, lessThanOrEqualTo(staticData.top));
-    expect(staticData.bottom, lessThanOrEqualTo(about.top));
-    for (final rect in [appearance, server, staticData, about]) {
-      expect(rect.left, greaterThanOrEqualTo(0));
-      expect(rect.right, lessThanOrEqualTo(390));
-    }
-    // One column, scrolled vertically only.
-    final scrollables = tester.widgetList<Scrollable>(find.byType(Scrollable));
-    for (final scrollable in scrollables) {
-      expect(scrollable.axis, Axis.vertical);
-    }
+    expect(find.byKey(SettingsKeys.appearance), findsNothing);
+    final server = tester.getRect(find.byKey(SettingsKeys.server));
+    expect(server.left, greaterThanOrEqualTo(0));
+    expect(server.right, lessThanOrEqualTo(390));
+    expect(find.byKey(const ValueKey('/settings/server')), findsNothing);
   });
 
-  testWidgets('No server configured: Static data remains in Settings', (
+  testWidgets('The Settings drawer returns focus to its opener on Escape', (
     tester,
   ) async {
-    await pumpShell(tester, location: '/settings');
-    final section = find.byKey(const Key('settings.static-data'));
+    await pumpShell(tester, size: const Size(390, 800));
+    await tester.tap(find.byKey(ShellKeys.drawerToggle));
+    await tester.pumpAndSettle();
+    final selected = find.byKey(const ValueKey('/settings/appearance'));
+    expect(tester.widget<TextButton>(selected).focusNode!.hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(selected, findsNothing);
     expect(
-      find.descendant(of: section, matching: find.text('No server configured')),
-      findsWidgets,
+      FocusManager.instance.primaryFocus?.debugLabel,
+      'pages drawer toggle',
     );
-    expect(find.text('Admin key'), findsNothing);
+  });
+
+  for (final (platform, key) in const [
+    (TargetPlatform.macOS, 'Cmd K'),
+    (TargetPlatform.linux, 'Ctrl K'),
+  ]) {
+    testWidgets('Keyboard advertises only the live keys on $platform', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await pumpShell(tester, location: '/settings/keyboard');
+      expect(find.text(key), findsOne);
+      expect(find.text('Close a menu or a question'), findsOne);
+      expect(
+        find.text('Open the marked page or run the marked command'),
+        findsOne,
+      );
+      expect(find.textContaining('Ctrl 1'), findsNothing);
+      expect(find.textContaining('F1'), findsNothing);
+    });
+  }
+
+  testWidgets('A game-data bookmark keeps its query and focuses the heading', (
+    tester,
+  ) async {
+    final app = await pumpShell(
+      tester,
+      location: '/settings?pane=one&pane=two#game-data',
+    );
+    expect(
+      app.router.routeInformationProvider.value.uri,
+      Uri.parse('/settings/server?pane=one&pane=two#game-data'),
+    );
+    expect(find.text('Game data on this device'), findsOneWidget);
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      'settings section game-data',
+    );
+    expect(find.byKey(SettingsKeys.about), findsNothing);
+  });
+
+  testWidgets('No server configured: Server connection keeps device data', (
+    tester,
+  ) async {
+    await pumpShell(tester, location: '/settings/server');
+    expect(
+      find.text("This app isn't connected to a Kaname server."),
+      findsOneWidget,
+    );
+    expect(find.text('Game data on this device'), findsOneWidget);
+    expect(find.text('Check again'), findsNothing);
   });
 }

@@ -4,7 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 /// A destination shown in the contextual page list.
-typedef SidebarPage = ({String name, String path, bool selected});
+typedef SidebarPage = ({
+  String name,
+  String path,
+  bool selected,
+  String? group,
+});
 
 /// The contextual page list, docked or shown in the phone drawer.
 class ShellSidebar extends StatelessWidget {
@@ -14,6 +19,7 @@ class ShellSidebar extends StatelessWidget {
     this.pages = const [],
     this.onSelected,
     this.currentFocus,
+    this.footer,
     super.key,
   });
 
@@ -28,6 +34,9 @@ class ShellSidebar extends StatelessWidget {
 
   /// Focus for the current drawer entry when the drawer opens.
   final FocusNode? currentFocus;
+
+  /// A message or retry action after the last group.
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +69,24 @@ class ShellSidebar extends StatelessWidget {
                   child: ListView(
                     padding: EdgeInsets.zero,
                     children: [
-                      for (final page in pages)
+                      for (final (index, page) in pages.indexed) ...[
+                        if (page.group case final group?
+                            when index == 0 || group != pages[index - 1].group)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              top: EmberSpace.md,
+                              bottom: EmberSpace.xs,
+                            ),
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                group,
+                                style: EmberType.body.copyWith(
+                                  color: colors.inkSecondary,
+                                ),
+                              ),
+                            ),
+                          ),
                         Semantics(
                           selected: page.selected,
                           child: TextButton(
@@ -76,6 +102,8 @@ class ShellSidebar extends StatelessWidget {
                             child: Text(page.name),
                           ),
                         ),
+                      ],
+                      ?footer,
                     ],
                   ),
                 ),

@@ -98,7 +98,7 @@ class _Harness {
           ],
           supportedLocales: AppLocalizations.supportedLocales,
           home: const Scaffold(
-            body: SingleChildScrollView(child: StaticDataSection()),
+            body: SingleChildScrollView(child: StaticDataAdminSection()),
           ),
         ),
       ),

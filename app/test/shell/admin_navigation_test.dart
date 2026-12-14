@@ -3,7 +3,6 @@ import 'package:kaname_app/access_control/logic/connected_access.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/settings/settings_module.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../server/fake_server_health.dart';
 import '../support/admin_pages.dart';

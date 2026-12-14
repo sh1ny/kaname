@@ -16,7 +16,8 @@ import '../../esi_sso/logic/sign_in.dart';
 import '../../esi_sso/ui/account_actions.dart';
 import '../../esi_sso/ui/account_character_card.dart';
 import '../../l10n/generated/app_localizations.dart';
-import '../../settings/logic/section_requests.dart';
+import '../../server/data/server_address.dart';
+import '../../server/logic/server_target.dart';
 import '../../settings/settings_sections.dart';
 import '../logic/session_actions.dart';
 import 'character_renewals.dart';
@@ -90,16 +91,16 @@ class _CharacterChipState extends ConsumerState<CharacterChip>
     final l10n = AppLocalizations.of(context);
     final session = ref.watch(connectedAccountSessionProvider);
     if (session == null) {
+      final standalone = ref.watch(serverTargetProvider) is NoServer;
+      if (standalone && !ref.watch(desktopHolderSupportedProvider)) {
+        return Text(l10n.settingsStandalone);
+      }
       return _ChipFace(
         key: ShellKeys.chip,
         focusNode: _focus,
         name: l10n.chipSignIn,
-        onPressed: () {
-          ref
-              .read(settingsSectionRequestProvider.notifier)
-              .request(SettingsSectionId.account);
-          context.go(accountSectionLocation);
-        },
+        onPressed: () =>
+            context.go(standalone ? thisComputerPath : accountPath),
       );
     }
     final view = ref.watch(memberRosterProvider);

@@ -5,9 +5,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../access_control/logic/access_visibility.dart';
 import '../../esi_sso/logic/account.dart';
 import '../../esi_sso/logic/sessions.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
 import '../../settings/data/theme_choice.dart';
 import '../../settings/logic/theme_choice_notifier.dart';
@@ -25,9 +27,11 @@ final List<ShellCommand> shellCommands = [
     id: 'account.sign-in',
     label: (l10n) => l10n.chipSignIn,
     synonyms: (l10n) => [l10n.commandSynonymsAccount],
-    // A page choice: it opens the account section (design D12).
-    offer: (ref) => ref.watch(connectedAccountSessionProvider) == null
-        ? const OpenLocation(accountSectionLocation)
+    offer: (ref) =>
+        ref.watch(connectedAccountSessionProvider) == null &&
+            ref.watch(serverTargetProvider) is NoServer &&
+            ref.watch(desktopHolderSupportedProvider)
+        ? const OpenLocation(thisComputerPath)
         : null,
   ),
   ShellCommand(
@@ -84,7 +88,12 @@ ShellCommand _theme(String id, ThemeChoice choice, ShellLabel label) =>
           // as Appearance tells them (design D12).
           run: () async => switch (await notifier.select(choice)) {
             ThemeSaveResult.saved => null,
-            ThemeSaveResult.notSaved => _themeNotSaved,
+            ThemeSaveResult.notSaved =>
+              ref.mounted &&
+                      ref.read(connectedAccessVisibilityProvider) !=
+                          settingsPath
+                  ? _themeNotSaved
+                  : null,
           },
         );
       },

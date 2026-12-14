@@ -8,8 +8,11 @@ import 'access_control/logic/connected_access.dart';
 import 'esi_sso/logic/session_gate.dart';
 import 'esi_sso/ui/gate_page.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'server/data/server_address.dart';
+import 'server/logic/server_target.dart';
 import 'server/ui/server_indicator.dart';
 import 'settings/logic/theme_choice_notifier.dart';
+import 'settings/settings_sections.dart';
 import 'shell/logic/area_registry.dart';
 import 'shell/logic/area_visibility.dart';
 import 'shell/logic/router.dart';
@@ -64,6 +67,10 @@ class _KanameAppState extends ConsumerState<KanameApp> {
             .path ??
         notFoundPath,
     adminLocation: () => ref.read(adminLandingPageProvider)?.path,
+    settingsLocation: (uri) => canonicalSettingsLocation(
+      uri,
+      standalone: ref.read(serverTargetProvider) is NoServer,
+    ),
     initialLocation: widget.initialLocation,
     statusBarTrailing: const ServerStatusIndicator(),
     gateOpen: () => ref.read(gateProvider) is GateOpen,

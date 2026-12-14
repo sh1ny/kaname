@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kaname_client/kaname_client.dart';
 
 import '../../access_control/logic/access_visibility.dart';
+import '../../access_control/logic/connected_access.dart';
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
+import '../../settings/settings_sections.dart';
 import '../data/rpc_call.dart';
 import '../data/status_client.dart';
 import 'static_data_notifier.dart';
@@ -21,10 +23,14 @@ class StaticDataSettingsVisibleNotifier extends Notifier<bool> {
   @override
   bool build() {
     final shown = connectedAccessVisibilityProvider.select(
-      (path) => path == '/settings',
+      (path) => path == adminStaticDataPath,
     );
-    ref.listen(shown, (_, visible) => state = visible);
-    return ref.read(shown);
+    final allowed = connectedAccessProvider.select(
+      (access) => access.allows(staticDataAdminPermission),
+    );
+    ref.listen(shown, (_, visible) => state = visible && ref.read(allowed));
+    ref.listen(allowed, (_, granted) => state = granted && ref.read(shown));
+    return ref.read(shown) && ref.read(allowed);
   }
 
   /// Updates Settings visibility for a caller without the router binding.

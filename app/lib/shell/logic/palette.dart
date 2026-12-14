@@ -206,7 +206,8 @@ final paletteOfferProvider = Provider<PaletteOffer>((ref) {
           if ((area.id != BuiltInArea.admin.id ||
                   area.allows(page, capabilities)) &&
               (page.visibleWhen == null ||
-                  (access != null && page.visibleWhen!(access))))
+                  (access != null && page.visibleWhen!(access))) &&
+              (page.listedWhen == null || ref.watch(page.listedWhen!)))
             PalettePage(area, page),
     ],
     commands: [

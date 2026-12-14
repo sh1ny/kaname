@@ -5,11 +5,17 @@ import 'package:kaname_client/kaname_client.dart';
 import 'account.dart';
 
 /// The Settings registration field and the details sheet share the return target.
-final registrationFocusProvider = Provider.autoDispose<FocusNode>((ref) {
+final registrationFocusProvider = Provider<FocusNode>((ref) {
   final node = FocusNode();
   ref.onDispose(node.dispose);
   return node;
 });
+
+/// Explains why the local EVE registration form was opened.
+enum EveRegistrationEntry {
+  /// A connected character's details linked to the missing registration.
+  characterDetails,
+}
 
 /// A one-shot navigation request, not part of history or the route URL.
 typedef AccountSelection = ({MemberCharacter character, bool renew});

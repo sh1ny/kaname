@@ -26,11 +26,15 @@ List<Crumb> crumbsFor({
 }) {
   if (area == null) return [(label: l10n.notFoundTitle, location: null)];
   final page = registry.pageAt(path);
-  if (page == null || identical(page, area.landing)) {
+  if (page == null ||
+      (identical(page, area.landing) && area.id != BuiltInArea.settings.id)) {
     return [(label: area.label(l10n), location: null)];
   }
   return [
-    (label: area.label(l10n), location: area.landing.path),
+    (
+      label: area.label(l10n),
+      location: identical(page, area.landing) ? null : area.landing.path,
+    ),
     (label: page.label(l10n), location: null),
   ];
 }

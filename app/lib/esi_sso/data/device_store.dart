@@ -253,6 +253,24 @@ INSERT INTO setting VALUES (?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.
     [name, value],
   );
 
+  /// Store and verify the registration in one transaction. An unreadable or
+  /// different value rolls back the write. Returns false if the ID is in use.
+  bool configureRegistration(String clientId) {
+    var saved = false;
+    _transaction(_db, () {
+      if (!canConfigure(clientId)) return;
+      setSetting(registrationSetting, clientId);
+      if (setting(registrationSetting) != clientId) {
+        throw StateError('The desktop registration could not be verified.');
+      }
+      saved = true;
+    });
+    return saved;
+  }
+
+  /// The one public client ID used by all characters on this computer.
+  static const registrationSetting = 'ccp-native-client-id';
+
   /// All journals share the registration, including nonselected characters.
   bool canConfigure(String registration) => _db.select(
     "SELECT 1 FROM character WHERE registration<>? AND phase NOT IN ('identified','returned') LIMIT 1",

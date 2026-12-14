@@ -21,33 +21,17 @@ class AppearanceSection extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final choice = ref.watch(themeChoiceProvider);
 
-    Future<void> select(ThemeChoice picked) async {
-      // Taken before the await: the message outlives this screen.
-      final messenger = ScaffoldMessenger.of(context);
-      final notSaved = l10n.themeNotSaved;
-      final result = await ref
-          .read(themeChoiceProvider.notifier)
-          .select(picked);
-      switch (result) {
-        case ThemeSaveResult.saved:
-          break;
-        case ThemeSaveResult.notSaved:
-          messenger
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(notSaved)));
-      }
-    }
-
     return SettingsSection(
       key: SettingsKeys.appearance,
-      title: l10n.settingsAppearance,
+      title: l10n.settingsTheme,
       children: [
+        Text(l10n.settingsThemeSystemHint),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: EmberSegmentedControl<ThemeChoice>(
             semanticLabel: l10n.themeChoiceLabel,
             value: choice,
-            onChanged: select,
+            onChanged: ref.read(themeChoiceProvider.notifier).select,
             segments: [
               for (final option in ThemeChoice.values)
                 EmberSegment(
@@ -62,6 +46,17 @@ class AppearanceSection extends ConsumerWidget {
             ],
           ),
         ),
+        if (ref.watch(themeSaveFailedProvider))
+          Semantics(
+            liveRegion: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.themeNotSaved),
+                Text(l10n.settingsThemeRunOnly),
+              ],
+            ),
+          ),
       ],
     );
   }

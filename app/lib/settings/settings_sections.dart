@@ -1,57 +1,63 @@
-/// The addresses of Settings' sections (design D10).
-///
-/// A control that leads to where something is fixed opens one of these: the
-/// character chip while signed out, and each status-bar problem.
+/// Canonical Settings destinations and the bookmarked addresses they replace.
 library;
 
-/// The path of the Settings page.
-const String settingsPath = '/settings';
+/// The Settings landing page.
+const String settingsPath = '/settings/appearance';
 
-/// Own characters and sessions, below Settings in the navigation stack.
+/// Own characters and sessions on the connected server.
 const String accountPath = '/settings/account';
 
 /// The session list on the account page, never a different route.
 const String devicesLocation = '$accountPath#devices';
 
-/// Whether [location] is the Settings page itself, whatever its fragment,
-/// and not a page above it such as the licences.
-bool isSettingsPage(Uri location) => location.path == settingsPath;
+/// Health and the game data available to this device.
+const String serverSectionLocation = '/settings/server';
 
-/// The sections that have an address, by fragment.
-enum SettingsSectionId {
-  /// The server section.
-  server('server'),
+/// Opens and focuses the device's game-data heading.
+const String gameDataSectionLocation = '$serverSectionLocation#game-data';
 
-  /// The account section.
-  account('account'),
+/// The desktop's own EVE registration and reading controls.
+const String thisComputerPath = '/settings/this-computer';
 
-  /// The game data section.
-  gameData('game-data');
+/// The original address of the static data change report.
+const String legacyStaticDataReportPath = '/settings/static-data/report';
 
-  const SettingsSectionId(this.fragment);
+/// The capability-gated install game data page.
+const String adminStaticDataPath = '/admin/static-data';
 
-  /// The fragment that names the section in an address.
-  final String fragment;
+/// The capability-gated static data change report.
+const String adminStaticDataReportPath = '$adminStaticDataPath/report';
 
-  /// The section's address.
-  String get location => '$settingsPath#$fragment';
+/// The desktop and phone app's own executable shortcuts.
+const String keyboardPath = '/settings/keyboard';
 
-  /// The section [location] names, or null when it names none: another
-  /// page, no fragment or an unknown one.
-  static SettingsSectionId? of(Uri location) {
-    if (location.path != settingsPath || !location.hasFragment) return null;
-    for (final section in values) {
-      if (section.fragment == location.fragment) return section;
-    }
-    return null;
+/// The app, its game data and its licences.
+const String aboutPath = '/settings/about';
+
+/// The licence list keeps its original bookmark.
+const String licencesPath = '/settings/licences';
+
+/// Internal focus target when returning from the licence list to About.
+const String aboutLicencesFocus = '$aboutPath#licences';
+
+/// Own EVE requests for the exact signed-in viewer.
+const String ownRequestsPath = '/settings/eve-requests';
+
+/// The canonical address for an old Settings bookmark, or null if unchanged.
+///
+/// Every query value is preserved. Only the game-data heading still uses a
+/// fragment; account and server bookmarks become their own pages.
+Uri? canonicalSettingsLocation(Uri uri, {required bool standalone}) {
+  if (uri.path == legacyStaticDataReportPath) {
+    return uri.replace(path: adminStaticDataReportPath);
   }
+  if (uri.path != '/settings') return null;
+  return switch (uri.fragment) {
+    'server' => uri.removeFragment().replace(path: serverSectionLocation),
+    'game-data' => uri.replace(path: serverSectionLocation),
+    'account' => uri.removeFragment().replace(
+      path: standalone ? thisComputerPath : accountPath,
+    ),
+    _ => uri.removeFragment().replace(path: settingsPath),
+  };
 }
-
-/// The server section of Settings.
-const String serverSectionLocation = '/settings#server';
-
-/// The account section of Settings.
-const String accountSectionLocation = '/settings#account';
-
-/// The game data section of Settings.
-const String gameDataSectionLocation = '/settings#game-data';

@@ -41,6 +41,21 @@ void main() {
     expect(find.byKey(SignInKeys.change), findsNothing);
   });
 
+  for (final (address, page) in const [
+    ('/settings?pane=one#server', 'Server connection'),
+    ('/admin/health', 'Admin'),
+    ('/settings/static-data/report', 'Admin'),
+  ]) {
+    testWidgets('a signed-out bookmark to $address names only $page', (
+      tester,
+    ) async {
+      final rig = GateRig();
+      final app = await rig.pump(tester, location: address);
+      expect(tester.widget<Text>(find.byKey(SignInKeys.pageName)).data, page);
+      expect(app.router.routeInformationProvider.value.uri, Uri.parse(address));
+    });
+  }
+
   testWidgets('an unknown address', (tester) async {
     final rig = GateRig();
     await rig.pump(tester, location: '/no-such-area');

@@ -86,6 +86,7 @@ final testAccountProvider = NotifierProvider<TestAccount, TestAccountState>(
 
 /// Binds the frame's session, busy flag and sign-out to [testAccountProvider].
 final List<Override> testAccountOverrides = [
+  desktopAccountProvider.overrideWith((_) async => null),
   connectedAccountSessionProvider.overrideWith(
     (ref) => ref.watch(testAccountProvider.select((state) => state.session)),
   ),

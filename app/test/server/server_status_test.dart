@@ -52,7 +52,7 @@ void main() {
 
     final harness = await pumpShell(
       tester,
-      location: '/settings',
+      location: '/settings/server',
       size: const Size(1440, 900),
       health: fake,
     );
@@ -68,7 +68,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(SettingsKeys.server),
-        matching: find.text('No server configured'),
+        matching: find.text("This app isn't connected to a Kaname server."),
       ),
       findsOneWidget,
     );
@@ -83,7 +83,7 @@ void main() {
 
     await pumpShell(
       tester,
-      location: '/settings',
+      location: '/settings/server',
       size: const Size(1440, 900),
       target: const InvalidServer('localhost'),
       health: fake,
@@ -92,7 +92,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(SettingsKeys.server),
-        matching: find.text('The configured server address is invalid.'),
+        matching: find.text("The server address can't be used."),
       ),
       findsOneWidget,
     );
@@ -181,7 +181,7 @@ void main() {
     final shownFake = FakeServerHealth();
     final harness = await pumpShell(
       tester,
-      location: '/settings',
+      location: '/settings/server',
       size: const Size(1440, 900),
       target: _configured,
       health: shownFake,

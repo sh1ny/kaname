@@ -16,7 +16,6 @@ import 'support/session_entries.dart';
 import 'support/web_session_support.dart';
 
 const _account = '/settings/account';
-const _title = 'Account and characters';
 const _list = '/auth/esi/sessions';
 const _heading = "Where you're signed in";
 Future<void> _press(WidgetTester t, Finder f) async {
@@ -80,9 +79,7 @@ void main() {
     server.signIn(refOf('a'), characterId: '2', name: 'Pilot 2');
     first = accountBatch(1, total: 2, signer: 2);
     await start(t, location: '/settings#account');
-    expect(server.to(_list), isEmpty);
-    expect(find.text(_heading), findsNothing);
-    await _press(t, find.text(_title));
+    expect(app.router.routeInformationProvider.value.uri.path, _account);
     expect(find.text('Main'), findsOneWidget);
     expect(find.text('Signed in'), findsOneWidget);
     expect(find.text('Add a character'), findsOneWidget);
@@ -117,11 +114,8 @@ void main() {
   testWidgets('The old section and the devices address', (t) async {
     server.routes[orderedPath] = (_) => json({}, 503);
     await start(t, location: '/settings#account');
-    await _press(t, find.text(_title));
+    expect(app.router.routeInformationProvider.value.uri.path, _account);
     expect(find.text("Kaname couldn't load your characters."), findsOneWidget);
-    app.router.pop();
-    await t.pumpAndSettle();
-    _focused(t, find.text(_title));
     app.router.go('$_account#devices');
     await t.pumpAndSettle();
     _focused(t, find.text(_heading));

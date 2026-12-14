@@ -13,6 +13,7 @@ import '../data/account_types.dart';
 import '../data/character_access.dart';
 import '../data/desktop_platform.dart';
 import '../logic/account.dart';
+import '../logic/account_destination.dart';
 import '../logic/character_access.dart';
 import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
@@ -54,7 +55,7 @@ Future<void> showCharacterDetails(
   if (register == true) {
     final router = GoRouter.maybeOf(context);
     if (router != null) {
-      router.go(SettingsSectionId.account.location);
+      router.go(thisComputerPath, extra: EveRegistrationEntry.characterDetails);
       await WidgetsBinding.instance.endOfFrame;
     }
   }

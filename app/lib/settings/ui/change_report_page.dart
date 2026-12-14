@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../static_data/data/report_client.dart';
 import '../logic/change_report_source.dart';
+import '../settings_sections.dart';
 import 'settings_row.dart';
 import 'settings_section.dart';
 import 'static_data_public_reason.dart';
@@ -71,13 +72,7 @@ class _ChangeReportPageState extends ConsumerState<ChangeReportPage> {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
-                        onPressed: () {
-                          if (context.canPop()) {
-                            context.pop();
-                          } else {
-                            context.go('/settings');
-                          }
-                        },
+                        onPressed: () => context.go(adminStaticDataPath),
                         icon: const Icon(Icons.arrow_back),
                         label: Text(l10n.sdReportBack),
                       ),

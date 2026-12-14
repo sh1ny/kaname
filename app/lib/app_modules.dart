@@ -1,5 +1,31 @@
+import 'access_control/logic/connected_access.dart';
 import 'settings/settings_module.dart';
+import 'settings/settings_sections.dart';
+import 'settings/ui/change_report_page.dart';
+import 'settings/ui/static_data_section.dart';
 import 'shell/logic/area_registry.dart';
 
 /// Every module the app ships, in registration order.
-final List<ShellModule> appModules = [settingsModule];
+final List<ShellModule> appModules = [settingsModule, _adminStaticDataModule];
+
+final _adminStaticDataModule = ShellModule(
+  id: 'admin-static-data',
+  area: BuiltInArea.admin,
+  pages: [
+    ShellPage(
+      id: 'admin-static-data',
+      path: adminStaticDataPath,
+      label: (l) => l.sdTitle,
+      capability: staticDataAdminPermission,
+      builder: (context) => const StaticDataAdminSection(),
+    ),
+    ShellPage(
+      id: 'static-data-report',
+      path: adminStaticDataReportPath,
+      label: (l) => l.pageChangeReport,
+      capability: staticDataAdminPermission,
+      inSidebar: false,
+      builder: (_) => const ChangeReportPage(),
+    ),
+  ],
+);
