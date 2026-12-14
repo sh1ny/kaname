@@ -23,7 +23,7 @@ The frame SHALL keep a live summary for the exact session. It SHALL refresh on p
 - **THEN** the older reply cannot restore the group list, selected assignments or controls
 
 #### Scenario: A delegated manager uses the interim Settings page
-- **WHEN** a delegated manager opens Access management from Settings, the palette or `/settings/access`
+- **WHEN** a delegated manager opens Groups and access from Settings, the palette or `/settings/access`
 - **THEN** only their delegated groups and existing membership actions are available
 - **AND** the app does not open Admin, change the ID assignment flow, or give the manager any additional operation
 

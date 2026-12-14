@@ -12,11 +12,11 @@ The Pages group SHALL list matching canonical pages the current viewer may open,
 
 #### Scenario: A page the person may not open
 - **WHEN** access is unavailable, or a confirmed viewer manages no groups and has no Admin capabilities
-- **THEN** Admin pages and Access management are not listed
+- **THEN** Admin pages and Groups and access are not listed
 
 #### Scenario: A delegated group manager
 - **WHEN** a delegated manager searches for `access`
-- **THEN** Access management is listed under Settings and opens the existing page
+- **THEN** Groups and access is listed under Settings and opens the existing page
 - **AND** delegation does not list any Admin page
 
 #### Scenario: A moved page matches the old wording

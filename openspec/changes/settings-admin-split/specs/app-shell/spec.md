@@ -81,7 +81,7 @@ Above 760 logical pixels the top bar SHALL show the current area and, when disti
 
 #### Scenario: A page that is not listed in the search
 - **WHEN** the person opens `/settings/access` directly without confirmed group access
-- **THEN** its existing access refusal still applies and breadcrumbs read Settings, then Access management
+- **THEN** its existing access refusal still applies and breadcrumbs read Settings, then Groups and access
 
 ### Requirement: Settings sections have their own addresses
 
@@ -108,7 +108,7 @@ Settings SHALL use separate paths for its pages. `/settings` and unknown fragmen
 - **THEN** it opens the same report destination and applies the same admission as `/admin/static-data/report`
 - **AND** an unauthorized viewer sees no report or report actions
 
-#### Scenario: Access management has not moved yet
+#### Scenario: Groups and access stays in Settings
 - **WHEN** an administrator or delegated manager follows `/settings/access` or the corresponding Settings link
 - **THEN** it opens the existing access management page under Settings with its existing groups, actions and masked assignment controls
 

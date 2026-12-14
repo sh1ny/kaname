@@ -213,6 +213,7 @@ Verify the representative pages at desktop width and 390 pixels in light and dar
 | U13 | General worker health | `worker-health` under Later, unplaced; report available static-data failures here | Add a general worker tile now | medium | yes | Owner accepted the deferral on 2026-12-14 |
 | U14 | HTTP on this machine | Keep existing loopback exceptions and require HTTPS for remote access | Require HTTPS for loopback as well | medium | yes | Ormy |
 | U15 | Build numbers in ADM28 | Say "A build was imported and waits for Update now." or "A build is held back after a rollback." The operation reply does not identify the affected build. A later status read may describe someone else's work. | Add the affected build number to the operation reply | low | yes | Ormy |
+| U16 | Interim navigation label | Use "Groups and access" in Settings, search and breadcrumbs. Keep `/settings/access` and the existing assignment controls. | Keep the old navigation label | low | yes | Label approved by the owner with the drawings on 2026-12-14 (item 438); spec correction confirmed by Ormy |
 
 ## Assumptions
 
@@ -222,7 +223,7 @@ Verify the representative pages at desktop width and 390 pixels in light and dar
 
 - **C1:** A route and its navigation offers share the same Admin page authority. Kind: invariant. Destination: spec: specs/app-admin/spec.md → Requirement: Admin visibility follows each page's existing capability
 - **C2:** Protected responses belong to the exact server, session, capability generation and visit. Kind: invariant. Destination: spec: specs/app-admin/spec.md → Requirement: Installed organisation and member-state policy are read-only
-- **C3:** Access management and masked and copy-only controls keep working until `corp-groups-access`. Kind: deliberate gap. Destination: spec: specs/groups-and-capabilities/spec.md → Requirement: Connected Settings can show and change current access
+- **C3:** Keep the Groups and access page, masked assignments and copy-only control working until `corp-groups-access`. Kind: deliberate gap. Destination: spec: specs/groups-and-capabilities/spec.md → Requirement: Connected Settings can show and change current access
 - **C4:** Installed policy remains the startup configuration, and viewing it never needs another member's data. Kind: invariant. Destination: spec: specs/app-admin/spec.md → Requirement: Installed organisation and member-state policy are read-only
 - **C5:** Report and install-build presentation moves; its existing public wire contract and the device bundle do not become privileged. Kind: invariant. Destination: spec: specs/static-data-settings/spec.md → Requirement: Static-data controls follow the current admin session
 - **C6:** EVE totals do not expose another account's receipts or invent a new release window. Kind: invariant. Destination: spec: specs/esi-call-log/spec.md → Requirement: The connected app reads the viewer's ESI call log
