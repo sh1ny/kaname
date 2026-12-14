@@ -18,6 +18,7 @@ import '../logic/character_access.dart';
 import '../logic/member_roster.dart';
 import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
+import 'account_access.dart';
 import 'account_character_card.dart';
 import 'character_details.dart';
 import 'character_unlink_dialog.dart';
@@ -439,6 +440,7 @@ final class _AccountCharactersState extends ConsumerState<AccountCharacters> {
               ],
             ),
         ],
+        const AccountAccess(),
       ],
     );
   }

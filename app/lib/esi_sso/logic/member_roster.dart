@@ -417,7 +417,6 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
         renewals > total ||
         main == null ||
         signing == null ||
-        batch.access == null ||
         signing.characterId !=
             ref.read(connectedAccountSessionProvider)?.pilot.characterId ||
         batch.characters.length != min(50, total - offset) ||

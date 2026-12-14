@@ -71,10 +71,11 @@ final class AccessUnavailable extends ConnectedAccessState {
   const AccessUnavailable._({super.afterWrite});
 }
 
-/// Group and role to reread after an assignment write was not confirmed.
+/// Recheck a lost write or restore focus after confirmed removal.
 typedef AccessAssignmentReview = ({
   AccessGroup group,
   AccessAssignmentKind kind,
+  int? removedAt,
 });
 
 /// Identity (not value equality) is the fence for one set of protected replies.
@@ -234,7 +235,11 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     if (!recheck) return status;
     _writeOutcome = (
       status: status,
-      assignment: status == AccessStatus.notConfirmed ? assignment : null,
+      assignment:
+          status == AccessStatus.notConfirmed ||
+              status == AccessStatus.ok && assignment?.removedAt != null
+          ? assignment
+          : null,
     );
     if (ref.read(connectedAccessVisibilityProvider) != null) {
       await refresh();

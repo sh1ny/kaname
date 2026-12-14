@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kaname_client/kaname_client.dart';
@@ -130,7 +131,6 @@ class _GroupsState extends ConsumerState<_Groups> {
   AccessStatus? _actionResult;
   bool _busy = false;
   bool _laterGroups = false;
-  bool _laterAssignments = false;
 
   bool get _admin => widget.snapshot.allows(accessAdminPermission);
   bool get _current =>
@@ -202,7 +202,6 @@ class _GroupsState extends ConsumerState<_Groups> {
       }
       if (!samePageScope) {
         _assignments = null;
-        _laterAssignments = false;
       }
       _actionResult = null;
     });
@@ -222,8 +221,17 @@ class _GroupsState extends ConsumerState<_Groups> {
             _assignments?.status == AccessStatus.ok) {
           _actionResult = page.status;
         } else {
-          _assignments = page;
-          _laterAssignments = after != null && page.status == AccessStatus.ok;
+          _assignments =
+              after != null &&
+                  page.status == AccessStatus.ok &&
+                  _assignments != null
+              ? page.copyWith(
+                  accountIds: {
+                    ..._assignments!.accountIds,
+                    ...page.accountIds,
+                  }.toList(),
+                )
+              : page;
         }
       });
     } on Object {
@@ -265,10 +273,11 @@ class _GroupsState extends ConsumerState<_Groups> {
     AccessGroup group,
     AccessAssignmentKind kind,
     String id,
-    bool present,
-  ) => _write(
+    bool present, {
+    int? removedAt,
+  }) => _write(
     () => widget.client.assign(group, kind, id, present),
-    assignment: (group: group, kind: kind),
+    assignment: (group: group, kind: kind, removedAt: removedAt),
   );
 
   Widget _dialog(Widget Function(BuildContext) child) {
@@ -322,27 +331,37 @@ class _GroupsState extends ConsumerState<_Groups> {
     AccessGroup group,
     AccessAssignmentKind kind,
     String id,
+    bool matched,
+    int index,
   ) async {
-    final l10n = AppLocalizations.of(context);
-    final groupName = group.isProtected
-        ? l10n.accessAdministrators
-        : group.label;
-    if (await _confirm(
-      l10n.accessRemove,
-      l10n.accessRemoveWarning(id, groupName),
-    )) {
-      await _assign(group, kind, id, false);
+    final l = AppLocalizations.of(context);
+    final name = group.isProtected ? l.accessAdministrators : group.label;
+    final members = _assignments;
+    final ok = await _confirm(
+      matched ? l.accessRemoveMatched : l.accessRemoveUnmatched,
+      matched
+          ? '${l.accessMatches}\n\n${l.accessLoss(name)}'
+          : '${l.accessWarning}\n\n${l.accessMistake}',
+      title: l.accessRemoveWarning(name),
+    );
+    if (ok &&
+        _current &&
+        _kind == kind &&
+        _selected?.id == group.id &&
+        identical(_assignments, members)) {
+      await _assign(group, kind, id, false, removedAt: index);
     }
   }
 
-  Future<bool> _confirm(String action, String warning) async {
+  Future<bool> _confirm(String action, String warning, {String? title}) async {
     final l10n = AppLocalizations.of(context);
     final dialog = _dialog(
       (context) => AlertDialog(
-        title: Text(action),
+        title: Text(title ?? action),
         content: Text(warning),
         actions: [
           TextButton(
+            autofocus: true,
             onPressed: () => Navigator.pop(context, false),
             child: Text(l10n.sdAdminCancel),
           ),
@@ -372,7 +391,17 @@ class _GroupsState extends ConsumerState<_Groups> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (result != null) ...[
-          _notice(_status(l10n, result)),
+          if (widget.snapshot.assignmentReview case final review?
+              when result == AccessStatus.ok && review.removedAt != null)
+            _notice(
+              l10n.accessRemoved(
+                review.group.isProtected
+                    ? l10n.accessAdministrators
+                    : review.group.label,
+              ),
+            )
+          else
+            _notice(_status(l10n, result)),
           const SizedBox(height: EmberSpace.md),
         ],
         if (_busy) _notice(l10n.accessChecking),
@@ -500,40 +529,23 @@ class _GroupsState extends ConsumerState<_Groups> {
                 if (page.status != AccessStatus.ok)
                   _notice(_status(l10n, page.status))
                 else ...[
-                  if (page.accountIds.isEmpty) Text(l10n.accessNoAssignments),
-                  Material(
-                    type: MaterialType.transparency,
-                    child: Column(
-                      children: [
-                        for (final id in page.accountIds)
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: SelectableText(id),
-                            trailing: TextButton(
-                              onPressed: _busy
-                                  ? null
-                                  : () => _remove(selection, _kind, id),
-                              child: Text(l10n.accessRemove),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (page.next case final after?)
-                    _more(
-                      l10n,
-                      _busy
-                          ? null
-                          : () =>
-                                _assignmentsFor(selection, _kind, after: after),
-                    ),
-                  if (_laterAssignments)
-                    _pageButton(
-                      l10n.accessFirstPage,
-                      _busy ? null : () => _assignmentsFor(selection, _kind),
-                    ),
                   _AssignmentEditor(
                     key: ValueKey((selection.id, _kind)),
+                    page: page,
+                    self: widget.snapshot.summary.accountId!,
+                    busy: _busy,
+                    heading: _kindName(l10n, _kind),
+                    afterRemoval:
+                        widget.snapshot.afterWrite == AccessStatus.ok &&
+                            widget.snapshot.assignmentReview?.group.id ==
+                                selection.id &&
+                            widget.snapshot.assignmentReview?.kind == _kind
+                        ? widget.snapshot.assignmentReview?.removedAt
+                        : null,
+                    more: () =>
+                        _assignmentsFor(selection, _kind, after: page.next),
+                    remove: (id, matched, index) =>
+                        _remove(selection, _kind, id, matched, index),
                     label: selection.isProtected
                         ? l10n.accessAppoint
                         : switch (_kind) {
@@ -541,9 +553,7 @@ class _GroupsState extends ConsumerState<_Groups> {
                             AccessAssignmentKind.manager =>
                               l10n.accessAddManager,
                           },
-                    add: _busy
-                        ? null
-                        : (id) => _assign(selection, _kind, id, true),
+                    add: (id) => _assign(selection, _kind, id, true),
                   ),
                 ],
             ],
@@ -553,57 +563,270 @@ class _GroupsState extends ConsumerState<_Groups> {
   }
 }
 
+// C4: names are not available. Only a local match can identify a row.
 class _AssignmentEditor extends StatefulWidget {
-  const _AssignmentEditor({required this.label, required this.add, super.key});
+  const _AssignmentEditor({
+    required this.label,
+    required this.page,
+    required this.self,
+    required this.busy,
+    required this.add,
+    required this.remove,
+    required this.more,
+    required this.heading,
+    required this.afterRemoval,
+    super.key,
+  });
+  final String heading;
   final String label;
-  final ValueChanged<String>? add;
-
+  final AccessAssignmentPage page;
+  final String self;
+  final bool busy;
+  final ValueChanged<String> add;
+  final Future<void> Function(String id, bool matched, int index) remove;
+  final VoidCallback more;
+  final int? afterRemoval;
   @override
   State<_AssignmentEditor> createState() => _AssignmentEditorState();
 }
 
+// Even on phones which briefly reveal the last password digit, the text
+// controller, selection overlay and accessibility tree only receive bullets.
+final class _AccountMask extends TextInputFormatter {
+  _AccountMask(this.onEdit);
+  final VoidCallback onEdit;
+  String _digits = '';
+  String? get account {
+    final value = _digits.trim();
+    if (!RegExp(r'^[1-9][0-9]{0,18}$').hasMatch(value) ||
+        value.length == 19 && value.compareTo('9223372036854775807') > 0) {
+      return null;
+    }
+    return value;
+  }
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final input = newValue.text;
+    var from = 0, to = 0;
+    while (from < input.length && input[from] == '•') {
+      from++;
+    }
+    while (to < input.length - from && input[input.length - to - 1] == '•') {
+      to++;
+    }
+    // Deleting in a run of identical bullets has no visible common boundary.
+    // Use the resulting caret for that operation, not the end of the run.
+    if (from == input.length && input.length < _digits.length) {
+      from = newValue.selection.extentOffset.clamp(0, input.length);
+      to = input.length - from;
+    }
+    final inserted = input.substring(from, input.length - to);
+    onEdit();
+    if (input.length > 19 ||
+        from + to > _digits.length ||
+        inserted.contains('•')) {
+      _digits = '';
+      return TextEditingValue.empty;
+    }
+    _digits =
+        _digits.substring(0, from) +
+        inserted +
+        _digits.substring(_digits.length - to);
+    return newValue.copyWith(
+      text: '•' * input.length,
+      composing: TextRange.empty,
+    );
+  }
+}
+
 class _AssignmentEditorState extends State<_AssignmentEditor> {
   final _form = GlobalKey<FormState>();
+  late final _mask = _AccountMask(_clear);
   final _id = TextEditingController();
-  static final _idPattern = RegExp(r'^[1-9][0-9]{0,18}$');
+  final _field = FocusNode();
+  final _heading = FocusNode(skipTraversal: true);
+  final _buttons = <String, FocusNode>{};
+  String? _match;
+  String? _removing;
+  bool _miss = false;
+  @override
+  void initState() {
+    super.initState();
+    final index = widget.afterRemoval;
+    if (index != null) {
+      final ids = widget.page.accountIds;
+      _focus(index < ids.length ? ids[index] : null);
+    }
+  }
+
+  void _focus(String? id) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final node = _buttons[id] ?? _heading;
+      node.requestFocus();
+      if (node.context case final target?) Scrollable.ensureVisible(target);
+    });
+  }
 
   @override
   void dispose() {
+    for (final node in _buttons.values) {
+      node.dispose();
+    }
+    _heading.dispose();
+    _field.dispose();
     _id.dispose();
     super.dispose();
   }
 
-  void _submit() {
-    if (widget.add != null && (_form.currentState?.validate() ?? false)) {
-      widget.add!(_id.text.trim());
+  void _clear() {
+    if (_miss || _match != null) {
+      setState(() {
+        _match = null;
+        _miss = false;
+      });
     }
+  }
+
+  void _submit({bool find = false}) {
+    if (widget.busy || !(_form.currentState?.validate() ?? false)) return;
+    final id = _mask.account!;
+    if (!find) {
+      widget.add(id);
+      return;
+    }
+    setState(() {
+      _miss = !widget.page.accountIds.contains(id);
+      _match = _miss ? null : id;
+    });
+    if (_miss) {
+      _field.requestFocus();
+      _id.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _id.text.length,
+      );
+    } else {
+      _focus(id);
+    }
+  }
+
+  Future<void> _remove(String id, int index) async {
+    setState(() => _removing = id);
+    await widget.remove(id, _match == id, index);
+    if (!mounted) return;
+    setState(() => _removing = null);
+    _focus(id);
   }
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Form(
-      key: _form,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextFormField(
+    final l = AppLocalizations.of(context);
+    final ids = widget.page.accountIds;
+    final rows = _match == null
+        ? ids
+        : [_match!, ...ids.where((id) => id != _match)];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: EmberSpace.sm,
+      children: [
+        Form(
+          key: _form,
+          child: TextFormField(
             controller: _id,
+            focusNode: _field,
             keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: l10n.accessAccountId),
-            enabled: widget.add != null,
-            validator: (value) => _idPattern.hasMatch(value?.trim() ?? '')
-                ? null
-                : l10n.accessInvalidAccountId,
+            enableSuggestions: false,
+            autocorrect: false,
+            obscureText: true,
+            autofillHints: null,
+            inputFormatters: [_mask],
+            decoration: InputDecoration(labelText: l.accessAccountId),
+            enabled: !widget.busy,
+            validator: (_) =>
+                _mask.account == null ? l.accessInvalidAccountId : null,
             onFieldSubmitted: (_) => _submit(),
           ),
-          const SizedBox(height: EmberSpace.sm),
-          FilledButton(
-            onPressed: widget.add == null ? null : _submit,
-            child: Text(widget.label),
+        ),
+        Text(l.accessIdHint),
+        Wrap(
+          spacing: EmberSpace.sm,
+          runSpacing: EmberSpace.xs,
+          children: [
+            FilledButton(
+              onPressed: widget.busy ? null : _submit,
+              child: Text(widget.label),
+            ),
+            OutlinedButton(
+              onPressed: widget.busy ? null : () => _submit(find: true),
+              child: Text(l.accessFind),
+            ),
+          ],
+        ),
+        if (_miss) _notice(l.accessMiss),
+        Focus(
+          focusNode: _heading,
+          child: Semantics(
+            header: true,
+            child: Text(rows.isEmpty ? l.accessNoAssignments : widget.heading),
           ),
-        ],
-      ),
+        ),
+        Material(
+          type: MaterialType.transparency,
+          child: Column(
+            children: [
+              for (final (index, id) in rows.indexed)
+                ListTile(
+                  key: ObjectKey(_buttons[id] ??= FocusNode()),
+                  contentPadding: EdgeInsets.zero,
+                  title: Semantics(
+                    excludeSemantics: true,
+                    label: l.accessPosition(
+                      id == widget.self
+                          ? l.accessYou
+                          : '${l.accessAnonymous}, ${l.accessAnonymousHint}',
+                      '${index + 1}',
+                      '${rows.length}',
+                    ),
+                    child: Text(
+                      id == widget.self ? l.accessYou : l.accessAnonymous,
+                    ),
+                  ),
+                  subtitle: _match == id
+                      ? Semantics(
+                          liveRegion: true,
+                          excludeSemantics: true,
+                          label: l.accessMatchSpoken,
+                          child: Text(l.accessMatched),
+                        )
+                      : id == widget.self
+                      ? null
+                      : ExcludeSemantics(child: Text(l.accessAnonymousHint)),
+                  trailing: TextButton(
+                    focusNode: _buttons[id],
+                    onPressed: widget.busy ? null : () => _remove(id, index),
+                    child: Text(
+                      widget.busy && _removing == id
+                          ? l.accessRemoving
+                          : l.accessRemove,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (widget.page.next != null)
+          Align(
+            alignment: AlignmentDirectional.topStart,
+            child: TextButton(
+              onPressed: widget.busy ? null : widget.more,
+              child: Text(l.sessionsMore),
+            ),
+          ),
+      ],
     );
   }
 }

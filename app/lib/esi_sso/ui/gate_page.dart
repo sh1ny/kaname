@@ -16,6 +16,7 @@ import '../logic/account.dart';
 import '../logic/session_gate.dart';
 import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
+import 'account_access.dart';
 import 'character_unlink_dialog.dart';
 import 'sign_in_keys.dart';
 
@@ -292,6 +293,8 @@ class _NoAccess extends ConsumerWidget {
         _Heading(l10n.gateNoAccessTitle),
         const SizedBox(height: EmberSpace.sm),
         _Body(l10n.gateNoAccessBody),
+        const SizedBox(height: EmberSpace.sm),
+        const AccountCopy(gate: true),
         const SizedBox(height: EmberSpace.lg),
         Wrap(
           spacing: EmberSpace.sm,

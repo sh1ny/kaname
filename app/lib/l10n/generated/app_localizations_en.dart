@@ -2052,8 +2052,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accessRemove => 'Remove';
 
   @override
-  String accessRemoveWarning(String account, String group) {
-    return 'Remove $account from $group?';
+  String accessRemoveWarning(String group) {
+    return 'Remove this account from $group?';
   }
 
   @override
@@ -2063,14 +2063,184 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accessFirstPage => 'First page';
 
   @override
+  String get accessCopyWhy =>
+      'A group admin needs your account ID to add you to a group. Kaname copies it without showing it.';
+
+  @override
+  String get accessGateWhy =>
+      'An admin needs your account ID to add you to a group.';
+
+  @override
+  String get accessCopied => 'Copied';
+
+  @override
+  String get accessShared => 'Send it only to the admin who asked.';
+
+  @override
+  String get accessGateShared => 'Send it only to your Kaname admin.';
+
+  @override
+  String accessCopySpoken(String notice) {
+    return 'Account ID copied. $notice';
+  }
+
+  @override
+  String get accessCopyError =>
+      'Kaname couldn\'t copy it. Your browser may be blocking the clipboard for this page. Allow it, then try again.';
+
+  @override
+  String get accessYour => 'Your access';
+
+  @override
+  String accessNamed(String name) {
+    return 'Your access in $name';
+  }
+
+  @override
+  String get accessCoalition => 'your coalition';
+
+  @override
+  String get accessNoTree =>
+      'This Kaname has no organisation set up yet, so nobody can be a member.';
+
+  @override
+  String get accessTreeMissing =>
+      'Kaname doesn\'t know the name of its organisation yet.';
+
+  @override
+  String accessOutside(String name) {
+    return 'Not a member of $name.';
+  }
+
+  @override
+  String get accessAddKnown =>
+      'If you have a character there, add it and your access updates.';
+
+  @override
+  String accessJoinNames(String first, String last) {
+    return '$first and $last';
+  }
+
+  @override
+  String accessThrough(String names) {
+    return 'through $names.';
+  }
+
+  @override
+  String accessInCompany(String names, String company) {
+    return '$names in $company';
+  }
+
+  @override
+  String accessSole(String names, String company) {
+    return '$names, in $company';
+  }
+
+  @override
+  String accessBoth(String names, String company) {
+    return '$names, both in $company';
+  }
+
+  @override
+  String accessAll(String names, String company) {
+    return '$names, all in $company';
+  }
+
+  @override
+  String accessOtherCharacters(String count) {
+    return '$count more characters';
+  }
+
+  @override
+  String get accessOtherCharacter => '1 more character';
+
+  @override
+  String accessOtherCorporations(String names, String count) {
+    return '$names, in $count corporations';
+  }
+
+  @override
+  String get accessYourGroups => 'Your groups';
+
+  @override
+  String accessOtherGroups(String count) {
+    return 'and $count more groups';
+  }
+
+  @override
+  String get accessOtherGroup => 'and 1 more group';
+
+  @override
+  String get accessCannotLoad => 'Kaname couldn\'t load your access.';
+
+  @override
+  String get accessIdHint =>
+      'The pilot copies it with Copy account ID in Account and characters. It stays hidden here too.';
+
+  @override
+  String get accessFind => 'Find in this list';
+
+  @override
+  String get accessAnonymous => 'Kaname account';
+
+  @override
+  String get accessAnonymousHint => 'Name not available yet';
+
+  @override
+  String accessPosition(String label, String position, String total) {
+    return '$label, $position of $total';
+  }
+
+  @override
+  String get accessYou => 'You';
+
+  @override
+  String get accessMatched => 'Matches the ID you entered';
+
+  @override
+  String get accessMatchSpoken => '1 account matches the ID you entered.';
+
+  @override
+  String get accessMiss =>
+      'No account in this list matches. If there are more, choose Show more and look again.';
+
+  @override
+  String get accessMatches => 'It matches the ID you entered.';
+
+  @override
+  String accessLoss(String group) {
+    return 'The pilot loses what $group gives. They stay on Kaname and in their other groups.';
+  }
+
+  @override
+  String get accessWarning => 'Kaname can\'t show whose account this is.';
+
+  @override
+  String get accessMistake =>
+      'To be sure, cancel, enter the pilot\'s account ID and choose Find in this list. A wrong removal can only be undone with that pilot\'s ID.';
+
+  @override
+  String get accessRemoveMatched => 'Remove account';
+
+  @override
+  String get accessRemoveUnmatched => 'Remove anyway';
+
+  @override
+  String get accessRemoving => 'Removing…';
+
+  @override
+  String accessRemoved(String group) {
+    return 'Account removed from $group';
+  }
+
+  @override
   String get accessAccountId => 'Account ID';
 
   @override
   String get accessCopyId => 'Copy account ID';
 
   @override
-  String get accessInvalidAccountId =>
-      'Enter the account ID shown in the pilot’s Settings.';
+  String get accessInvalidAccountId => 'Enter the account ID the pilot copied.';
 
   @override
   String get accessStaticData => 'Manage static data';

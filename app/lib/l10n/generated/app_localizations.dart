@@ -3448,8 +3448,8 @@ abstract class AppLocalizations {
   /// No description provided for @accessRemoveWarning.
   ///
   /// In en, this message translates to:
-  /// **'Remove {account} from {group}?'**
-  String accessRemoveWarning(String account, String group);
+  /// **'Remove this account from {group}?'**
+  String accessRemoveWarning(String group);
 
   /// No description provided for @accessNextPage.
   ///
@@ -3462,6 +3462,270 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'First page'**
   String get accessFirstPage;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'A group admin needs your account ID to add you to a group. Kaname copies it without showing it.'**
+  String get accessCopyWhy;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'An admin needs your account ID to add you to a group.'**
+  String get accessGateWhy;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get accessCopied;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Send it only to the admin who asked.'**
+  String get accessShared;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Send it only to your Kaname admin.'**
+  String get accessGateShared;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Account ID copied. {notice}'**
+  String accessCopySpoken(String notice);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t copy it. Your browser may be blocking the clipboard for this page. Allow it, then try again.'**
+  String get accessCopyError;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Your access'**
+  String get accessYour;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Your access in {name}'**
+  String accessNamed(String name);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'your coalition'**
+  String get accessCoalition;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'This Kaname has no organisation set up yet, so nobody can be a member.'**
+  String get accessNoTree;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname doesn\'t know the name of its organisation yet.'**
+  String get accessTreeMissing;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a member of {name}.'**
+  String accessOutside(String name);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'If you have a character there, add it and your access updates.'**
+  String get accessAddKnown;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {last}'**
+  String accessJoinNames(String first, String last);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'through {names}.'**
+  String accessThrough(String names);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} in {company}'**
+  String accessInCompany(String names, String company);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'{names}, in {company}'**
+  String accessSole(String names, String company);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'{names}, both in {company}'**
+  String accessBoth(String names, String company);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'{names}, all in {company}'**
+  String accessAll(String names, String company);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more characters'**
+  String accessOtherCharacters(String count);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'1 more character'**
+  String get accessOtherCharacter;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'{names}, in {count} corporations'**
+  String accessOtherCorporations(String names, String count);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Your groups'**
+  String get accessYourGroups;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'and {count} more groups'**
+  String accessOtherGroups(String count);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'and 1 more group'**
+  String get accessOtherGroup;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load your access.'**
+  String get accessCannotLoad;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'The pilot copies it with Copy account ID in Account and characters. It stays hidden here too.'**
+  String get accessIdHint;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in this list'**
+  String get accessFind;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname account'**
+  String get accessAnonymous;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Name not available yet'**
+  String get accessAnonymousHint;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}, {position} of {total}'**
+  String accessPosition(String label, String position, String total);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get accessYou;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches the ID you entered'**
+  String get accessMatched;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'1 account matches the ID you entered.'**
+  String get accessMatchSpoken;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'No account in this list matches. If there are more, choose Show more and look again.'**
+  String get accessMiss;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'It matches the ID you entered.'**
+  String get accessMatches;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'The pilot loses what {group} gives. They stay on Kaname and in their other groups.'**
+  String accessLoss(String group);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can\'t show whose account this is.'**
+  String get accessWarning;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'To be sure, cancel, enter the pilot\'s account ID and choose Find in this list. A wrong removal can only be undone with that pilot\'s ID.'**
+  String get accessMistake;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove account'**
+  String get accessRemoveMatched;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove anyway'**
+  String get accessRemoveUnmatched;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing…'**
+  String get accessRemoving;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Account removed from {group}'**
+  String accessRemoved(String group);
 
   /// No description provided for @accessAccountId.
   ///
@@ -3478,7 +3742,7 @@ abstract class AppLocalizations {
   /// No description provided for @accessInvalidAccountId.
   ///
   /// In en, this message translates to:
-  /// **'Enter the account ID shown in the pilot’s Settings.'**
+  /// **'Enter the account ID the pilot copied.'**
   String get accessInvalidAccountId;
 
   /// No description provided for @accessStaticData.

@@ -288,14 +288,19 @@ in the EVE application registration.
    affiliation, reload the page. Check that the roster
    marks the main and lists the alt, that the main's saved affiliation is
    inside the tree, and that the account state is **Member**.
-   Copy the account ID, then sign in as the alt in another browser
-   profile. Confirm the same account ID, roster and account state.
+   Choose **Copy account ID**, then sign in as the alt in another browser
+   profile. Confirm that both sign-ins have the same roster, access and
+   group assignments. Kaname never displays the ID.
 3. Use a separate profile to sign in as a different in-tree account. Copy
    its account ID. Confirm it has **No access permissions** and no
    **Auto-update** switch under **Static data**. In the administrator's
    Settings, choose **Access → Manage access groups → Create group**.
    Give the group **Manage static data**, save it, open it and add the
-   target account ID under **Members**.
+   target account ID under **Members**. Only share the copied ID with the
+   admin who asked for it. To find an assignment later, paste the ID and
+   choose **Find in this list**. A miss covers only loaded rows. Choose
+   **Show more** and look again. Without a match, check with the pilot
+   before removing an account: adding it back requires the pilot’s ID.
 4. In the target profile, stay signed in and choose **Refresh access**.
    Confirm **Manage static data** and the **Auto-update** switch appear.
    Toggle **Auto-update**, wait for the confirmed value, then restore the

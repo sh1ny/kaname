@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kaname_app/esi_sso/logic/account.dart';
@@ -579,6 +580,35 @@ void main() {
     expect(find.byKey(SignInKeys.noticeBar), findsOne);
   });
 
+  testWidgets("An admin needs the pilot's ID before granting access", (
+    tester,
+  ) async {
+    final rig = GateRig()..server.signIn(_a);
+    rig.server.standings[_a] = 'noAccess';
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final copied = <Object?>[];
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied.add(call.arguments);
+        if (copied.length == 1) throw PlatformException(code: 'denied');
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await rig.pump(tester, location: '/settings/account');
+    await tester.tap(find.text('Copy account ID'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("Kaname couldn't copy it."), findsOneWidget);
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(copied.last, {'text': '9007199254740993'});
+    expect(find.text('Send it only to your Kaname admin.'), findsOneWidget);
+    expect(find.textContaining('9007199254740993'), findsNothing);
+    expect(find.text('Add a character'), findsNothing);
+    _expectNoFrame();
+  });
   testWidgets('no access', (tester) async {
     final rig = GateRig()..server.signIn(_a);
     rig.server.standings[_a] = 'noAccess';
