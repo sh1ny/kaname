@@ -2470,6 +2470,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get areaAdmin => 'Admin';
 
   @override
+  String get adminAccessChecking => 'Checking what you may open…';
+
+  @override
+  String get adminAccessCheckingDetail =>
+      'The page opens here as soon as Kaname knows.';
+
+  @override
+  String get adminAccessUnavailable =>
+      'Kaname couldn\'t check what you may open';
+
+  @override
+  String get adminAccessUnavailableDetail =>
+      'This page stays closed until it can.';
+
+  @override
+  String get adminAccessNeedsHttps =>
+      'Admin needs a secure connection (https).';
+
+  @override
+  String get adminAccessRetry => 'Try again';
+
+  @override
+  String get adminPagesOpen => 'Open Admin pages';
+
+  @override
+  String get adminPagesClose => 'Close Admin pages';
+
+  @override
+  String get adminAccessDenied => 'You can\'t open this page';
+
+  @override
+  String get adminAccessDeniedDetail =>
+      'It needs a right that your account doesn\'t have. If you need it, ask an admin of this Kaname.';
+
+  @override
+  String get adminAccessRevoked => 'You can\'t open this page any more';
+
+  @override
+  String get adminAccessRevokedDetail =>
+      'Your rights changed while it was open. If you still need it, ask an admin of this Kaname.';
+
+  @override
   String get pageLicences => 'Licences';
 
   @override

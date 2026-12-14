@@ -26,7 +26,6 @@ import 'package:kaname_app/settings/settings_module.dart';
 import 'package:kaname_app/shell/logic/area_registry.dart';
 import 'package:kaname_app/shell/logic/area_visibility.dart';
 import 'package:kaname_app/shell/logic/shell_commands.dart';
-import 'package:kaname_app/shell/ui/not_found_screen.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
 import 'package:kaname_app/static_data/logic/admin_session_notifier.dart';
 import 'package:kaname_app/static_data/logic/server_static_data_status_notifier.dart';
@@ -35,8 +34,10 @@ import 'package:kaname_client/kaname_client.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../esi_sso/support/web_session_support.dart' show FakeTimers;
 import '../static_data/server_static_data_status_notifier_test.dart'
     show FakeStaticDataNotifier, FakeStatusClient;
+import '../support/admin_pages.dart';
 import '../support/state_probe.dart';
 
 final _origin = Uri.parse('https://kaname.test/api/');
@@ -405,6 +406,334 @@ void main() {
     );
   }
 
+  for (final busyAgain in [false, true]) {
+    test(
+      'An access check hits the server work limit: busy again=$busyAgain',
+      () async {
+        final session = await _login();
+        final armed = Completer<void>();
+        final timers = FakeTimers();
+        var reads = 0;
+        await http.runWithClient(
+          () async {
+            final container = _container(
+              session,
+              extra: [
+                accessSummaryRetryDelayProvider.overrideWithValue(
+                  () => const Duration(seconds: 2),
+                ),
+                accessSummaryRetryTimerProvider.overrideWithValue((delay, run) {
+                  final timer = timers.create(delay, run);
+                  armed.complete();
+                  return timer;
+                }),
+              ],
+            );
+            final access = container.read(connectedAccessProvider.notifier);
+            final pending = access.refresh();
+            await Future.any([
+              armed.future,
+              pending.then(
+                (_) => fail('The busy answer did not schedule a retry'),
+              ),
+            ]);
+            expect(reads, 1);
+            expect(
+              container.read(connectedAccessProvider).allows(_admin),
+              isFalse,
+            );
+
+            timers.fire();
+            await pending;
+            expect(reads, 2);
+            expect(timers.waiting, isEmpty);
+            expect(
+              container.read(connectedAccessProvider).allows(_admin),
+              !busyAgain,
+            );
+
+            if (busyAgain) {
+              expect(
+                container.read(connectedAccessProvider),
+                isA<AccessUnavailable>(),
+              );
+              await access.refresh();
+              expect(reads, 3);
+              expect(
+                container.read(connectedAccessProvider).allows(_admin),
+                isTrue,
+              );
+            }
+          },
+          () => MockClient((request) async {
+            expect(_method(request), 'summary');
+            return ++reads <= (busyAgain ? 2 : 1)
+                ? _json({'status': 'busy'}, 429)
+                : _json(_reply([_admin]).toJson());
+          }),
+        );
+      },
+    );
+  }
+
+  test(
+    'A hidden app confirms access again when a personal page becomes visible',
+    () async {
+      final session = await _login();
+      var reads = 0;
+      await http.runWithClient(
+        () async {
+          final container = _container(session);
+          final visibility = container.read(
+            connectedAccessVisibilityProvider.notifier,
+          );
+          final ready = StreamController<AccessReady>();
+          addTearDown(ready.close);
+          final checks = StreamIterator(ready.stream);
+          addTearDown(checks.cancel);
+          container.listen(connectedAccessProvider, (_, next) {
+            if (next is AccessReady) ready.add(next);
+          });
+          visibility.show('/settings/licences');
+          expect(await checks.moveNext(), isTrue);
+          expect(checks.current.allows(_admin), isTrue);
+          visibility.show(null);
+          expect(
+            container.read(connectedAccessProvider).allows(_admin),
+            isFalse,
+          );
+          visibility.show('/settings/licences');
+          expect(await checks.moveNext(), isTrue);
+          expect(checks.current.allows(_admin), isFalse);
+          expect(reads, 2);
+        },
+        () => MockClient((request) async {
+          expect(_method(request), 'summary');
+          return _json(_reply(++reads == 1 ? [_admin] : []).toJson());
+        }),
+      );
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test('A queued busy retry cannot follow a signed-out viewer', () async {
+    final session = await _login();
+    final armed = Completer<void>();
+    final timers = FakeTimers();
+    var reads = 0;
+    await http.runWithClient(
+      () async {
+        final container = _container(
+          session,
+          extra: [
+            accessSummaryRetryTimerProvider.overrideWithValue((delay, run) {
+              final timer = timers.create(delay, run);
+              armed.complete();
+              return timer;
+            }),
+          ],
+        );
+        final pending = container
+            .read(connectedAccessProvider.notifier)
+            .refresh();
+        await Future.any([
+          armed.future,
+          pending.then((_) => fail('The busy answer did not schedule a retry')),
+        ]);
+        container.read(_viewer.notifier).use(null);
+        expect(
+          container.read(connectedAccessProvider),
+          isA<AccessDisconnected>(),
+        );
+        await pending;
+        expect(timers.waiting, isEmpty);
+        expect(reads, 1);
+      },
+      () => MockClient((request) async {
+        expect(_method(request), 'summary');
+        reads++;
+        return _json({'status': 'busy'}, 429);
+      }),
+    );
+  });
+
+  testWidgets('An authority check does not belong to one page', (tester) async {
+    final session = await _login();
+    var reads = 0;
+    await http.runWithClient(
+      () async {
+        final container = _container(session, realRouter: true);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const KanameApp(initialLocation: '/settings/licences'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(reads, 1);
+        expect(container.read(connectedAccessProvider).allows(_admin), isTrue);
+
+        final context = tester.element(find.byType(Scaffold).first);
+        GoRouter.of(context).go('/settings/licences?note=1');
+        await tester.pumpAndSettle();
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        await tester.pumpAndSettle();
+        expect(reads, 1);
+        expect(container.read(connectedAccessProvider).allows(_admin), isTrue);
+
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        await tester.pump();
+        expect(container.read(connectedAccessProvider).allows(_admin), isFalse);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        await tester.pumpAndSettle();
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          container.read(connectedAccessVisibilityProvider),
+          '/settings/licences',
+        );
+      },
+      () => MockClient((request) async {
+        expect(_method(request), 'summary');
+        reads++;
+        return _json(_reply([_admin]).toJson());
+      }),
+    );
+  });
+
+  for (final phone in [false, true]) {
+    testWidgets('Going between Admin pages rechecks access: phone=$phone', (
+      tester,
+    ) async {
+      final session = await _login();
+      final old = Completer<http.Response>();
+      final latest = Completer<http.Response>();
+      final grants = _reply([_admin, _staticData]);
+      var reads = 0;
+      tester.view.physicalSize = phone
+          ? const Size(390, 844)
+          : const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await http.runWithClient(
+        () async {
+          final container = _container(
+            session,
+            realRouter: true,
+            extra: [
+              areaRegistryProvider.overrideWithValue(
+                AreaRegistry(
+                  modules: [adminTestModule, settingsModule],
+                  shellCommands: shellCommands,
+                ),
+              ),
+            ],
+          );
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: const KanameApp(initialLocation: '/admin/health'),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(reads, 1);
+          expect(find.text('Database tile'), findsOneWidget);
+
+          Future<void> choose(String path) async {
+            if (phone) {
+              await tester.tap(find.byKey(ShellKeys.drawerToggle));
+              await tester.pumpAndSettle();
+            }
+            await tester.tap(find.byKey(ValueKey(path)));
+            await tester.pumpAndSettle();
+          }
+
+          await choose('/admin/organisation');
+          expect(reads, 2);
+          expect(find.text('Database tile'), findsNothing);
+          expect(find.text('Installed policy rows'), findsNothing);
+          expect(find.text('Checking what you may open…'), findsOneWidget);
+
+          await choose('/admin/static-data');
+          expect(reads, 2);
+          old.complete(_json(grants.toJson()));
+          await tester.pumpAndSettle();
+          expect(reads, 3);
+          expect(find.text('Installed policy rows'), findsNothing);
+          expect(find.text('Build controls'), findsNothing);
+
+          latest.complete(_json(grants.toJson()));
+          await tester.pumpAndSettle();
+          expect(find.text('Build controls'), findsOneWidget);
+          expect(find.text('Database tile'), findsNothing);
+          expect(find.text('Installed policy rows'), findsNothing);
+        },
+        () => MockClient((request) async {
+          expect(_method(request), 'summary');
+          return switch (++reads) {
+            1 => _json(grants.toJson()),
+            2 => old.future,
+            3 => latest.future,
+            _ => fail('Unexpected access summary'),
+          };
+        }),
+      );
+    });
+  }
+
+  testWidgets('Losing access during an Admin recheck', (tester) async {
+    final session = await _login();
+    final pending = Completer<http.Response>();
+    var reads = 0;
+    await http.runWithClient(
+      () async {
+        final container = _container(
+          session,
+          realRouter: true,
+          extra: [
+            areaRegistryProvider.overrideWithValue(
+              AreaRegistry(modules: [adminTestModule, settingsModule]),
+            ),
+          ],
+        );
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const KanameApp(initialLocation: '/admin/health'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Database tile'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('/admin/organisation')));
+        await tester.pumpAndSettle();
+        expect(reads, 2);
+        expect(find.byKey(ShellKeys.rail('admin')), findsOneWidget);
+        expect(find.text('Database tile'), findsNothing);
+
+        pending.complete(_json({}, 503));
+        await tester.pumpAndSettle();
+        expect(find.byKey(ShellKeys.rail('admin')), findsNothing);
+        expect(
+          find.text("Kaname couldn't check what you may open"),
+          findsOneWidget,
+        );
+        expect(find.text('Installed policy rows'), findsNothing);
+      },
+      () => MockClient((request) async {
+        expect(_method(request), 'summary');
+        return ++reads == 1 ? _json(_reply([_admin]).toJson()) : pending.future;
+      }),
+    );
+  });
+
   test('The access summary is unavailable', () async {
     final session = await _login();
     await http.runWithClient(() async {
@@ -599,8 +928,9 @@ void main() {
     );
   });
 
-  testWidgets('C4: an area gated on a capability confirmed in Settings shows '
-      'not-found once Settings is left', (tester) async {
+  testWidgets('A confirmed area grant remains usable after leaving Settings', (
+    tester,
+  ) async {
     final session = await _login();
     await http.runWithClient(
       () async {
@@ -626,7 +956,6 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        // Confirmed in Settings: the area shows.
         expect(container.read(shellCapabilitiesProvider), contains(_gated));
         final rail = find.byKey(ShellKeys.rail('logistics'));
         expect(rail, findsOneWidget);
@@ -634,13 +963,11 @@ void main() {
         await tester.tap(rail);
         await tester.pumpAndSettle();
 
-        // Leaving Settings resets the access read: the area fails closed
-        // and its address shows not-found in place.
-        expect(container.read(shellCapabilitiesProvider), isNull);
-        expect(find.byKey(ShellKeys.rail('logistics')), findsNothing);
-        expect(find.byType(NotFoundScreen), findsOneWidget);
-        expect(find.text('Logistics page'), findsNothing);
-        final router = GoRouter.of(tester.element(find.byType(NotFoundScreen)));
+        expect(container.read(shellCapabilitiesProvider), contains(_gated));
+        expect(find.byKey(ShellKeys.rail('logistics')), findsOneWidget);
+        final page = find.text('Logistics page');
+        expect(page, findsOneWidget);
+        final router = GoRouter.of(tester.element(page));
         expect(router.routeInformationProvider.value.uri.path, '/logistics');
       },
       () => MockClient(

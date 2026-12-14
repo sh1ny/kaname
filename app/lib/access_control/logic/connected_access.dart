@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kaname_client/kaname_client.dart';
@@ -61,9 +62,12 @@ final class AccessDisconnected extends ConnectedAccessState {
   const AccessDisconnected._();
 }
 
-/// An old snapshot must not be used while the replacement is loading.
+/// Access is unconfirmed. Prior labels for the same viewer are not grants.
 final class AccessLoading extends ConnectedAccessState {
-  const AccessLoading._();
+  const AccessLoading._([this.previousCapabilityIds]);
+
+  /// Capabilities used only to preserve Admin labels during a recheck.
+  final List<String>? previousCapabilityIds;
 }
 
 /// The connected server could not confirm access, including on older servers.
@@ -96,10 +100,23 @@ final connectedAccessProvider =
       ConnectedAccess.new,
     );
 
+/// Schedules the one delayed access summary retry.
+final accessSummaryRetryTimerProvider =
+    Provider<Timer Function(Duration, void Function())>((ref) => Timer.new);
+
+/// Delay before retrying an access summary refused by the ingress as busy.
+final accessSummaryRetryDelayProvider = Provider<Duration Function()>((ref) {
+  final random = Random();
+  return () => Duration(milliseconds: 1000 + random.nextInt(2001));
+});
+
 /// Refreshes and invalidates the live access snapshot without signing out.
 final class ConnectedAccess extends Notifier<ConnectedAccessState> {
   int _read = 0;
   int? _summaryGeneration;
+  Timer? _retry;
+  Completer<bool>? _retryReady;
+  bool _requested = false;
   AccessClient? _writing;
   ({AccessStatus status, AccessAssignmentReview? assignment})? _writeOutcome;
 
@@ -109,65 +126,124 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     final viewer = ref.watch(connectedAccountSessionProvider);
     final generation = ++_read;
     _summaryGeneration = null;
+    _requested = false;
     _writing = null;
     _writeOutcome = null;
+    ref.onDispose(_cancelRetry);
     if (client == null || viewer == null) return const AccessDisconnected._();
-    ref.listen(connectedAccessVisibilityProvider, (_, path) {
-      if (path != null) unawaited(refresh());
+    ref.listen(connectedAccessVisibilityProvider, (before, path) {
       if (path == null) {
-        ++_read;
-        state = const AccessLoading._();
+        _invalidate();
+        _requested = false;
+        _loading();
+      } else if (before == null ||
+          before == accessManagementPath && path.startsWith('/settings/') ||
+          before == accessManagementPath && path == '/settings' ||
+          (isAccessDestination(path) &&
+              !(before == adminLandingPath && state is AccessReady))) {
+        unawaited(_requestRead());
       }
     });
     if (ref.read(connectedAccessVisibilityProvider) != null) {
-      unawaited(
-        Future.microtask(() async {
-          if (ref.mounted && _read == generation) await refresh();
-        }),
-      );
+      scheduleMicrotask(() {
+        if (ref.mounted && _read == generation) unawaited(refresh());
+      });
     }
     return const AccessLoading._();
   }
 
-  /// Discards the old grants and rechecks, after any submitted write settles.
-  /// The current viewer shares one pending read, even when reentering Settings.
-  Future<void> refresh() async {
+  /// Discards the old grants and rechecks after any submitted write.
+  ///
+  /// Repeated presses share an ongoing check. A new protected visit, unlike a
+  /// repeat press, supersedes earlier evidence.
+  Future<void> refresh() {
+    if (_requested || _summaryGeneration != null) return Future.value();
+    return _requestRead();
+  }
+
+  Future<void> _requestRead() {
+    if (ref.read(connectedAccessClientProvider) == null) return Future.value();
+    _invalidate();
+    _requested = true;
+    _loading();
+    return _drain();
+  }
+
+  void _loading() {
+    final previous = switch (state) {
+      AccessReady(:final summary) => summary.capabilityIds,
+      AccessLoading(:final previousCapabilityIds) => previousCapabilityIds,
+      _ => null,
+    };
+    state = AccessLoading._(previous);
+  }
+
+  void _invalidate() {
+    ++_read;
+    _cancelRetry();
+  }
+
+  void _cancelRetry() {
+    _retry?.cancel();
+    _retry = null;
+    _retryReady?.complete(false);
+    _retryReady = null;
+  }
+
+  Future<bool> _waitToRetry() {
+    final ready = _retryReady = Completer<bool>();
+    _retry = ref.read(accessSummaryRetryTimerProvider)(
+      ref.read(accessSummaryRetryDelayProvider)(),
+      () {
+        _retry = null;
+        _retryReady = null;
+        ready.complete(true);
+      },
+    );
+    return ready.future;
+  }
+
+  Future<void> _drain() async {
+    if (!_requested || _summaryGeneration != null || _writing != null) return;
     final client = ref.read(connectedAccessClientProvider);
-    final account = ref.read(connectedAccountSessionProvider)?.pilot.memberId;
-    if (client == null || account == null || _summaryGeneration != null) return;
-    final generation = ++_read;
-    final waitForWrite = identical(_writing, client);
-    if (!waitForWrite) _summaryGeneration = generation;
-    state = const AccessLoading._();
-    if (waitForWrite) return;
     final viewer = ref.read(connectedAccountSessionProvider);
+    if (client == null || viewer == null) return;
+    _requested = false;
+    final generation = _summaryGeneration = _read;
     AccessSummary? result;
     var checkSession = false;
-    try {
-      result = await client.summary();
-    } on ServerpodClientHttpException catch (error) {
-      checkSession =
-          sessionRefusalOf(error.statusCode) == SessionRefusal.checkSession;
-    } on Object {
-      // An older server and a temporarily unavailable one both deny controls.
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        result = await client.summary();
+      } on ServerpodClientHttpException catch (error) {
+        if (error.statusCode == 429 &&
+            attempt == 0 &&
+            _isCurrent(generation, client) &&
+            await _waitToRetry() &&
+            _isCurrent(generation, client)) {
+          continue;
+        }
+        checkSession =
+            sessionRefusalOf(error.statusCode) == SessionRefusal.checkSession;
+      } on Object {
+        // An older server and a temporarily unavailable one both deny controls.
+      }
+      break;
     }
     if (!ref.mounted ||
         _summaryGeneration != generation ||
         !identical(ref.read(connectedAccessClientProvider), client)) {
       return;
     }
-    if (checkSession && viewer != null) {
-      // The grants are unknown until the viewer says which session this is;
-      // a replacement session rebuilds this notifier.
-      unawaited(ref.read(accountProvider.notifier).checkSession(viewer));
-    }
     _summaryGeneration = null;
     if (_read != generation) {
-      // Leaving Settings invalidated the pending reply. If it reopened, do
-      // the new read now, rather than letting it overlap the invalidated one.
-      if (ref.read(connectedAccessVisibilityProvider) != null) await refresh();
+      await _drain();
       return;
     }
+    if (checkSession) {
+      unawaited(ref.read(accountProvider.notifier).checkSession(viewer));
+    }
+    final account = viewer.pilot.memberId;
     final afterWrite = _writeOutcome;
     _writeOutcome = null;
     state = switch (result) {
@@ -181,6 +257,11 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
       _ => AccessUnavailable._(afterWrite: afterWrite?.status),
     };
   }
+
+  bool _isCurrent(int generation, AccessClient client) =>
+      ref.mounted &&
+      _read == generation &&
+      identical(ref.read(connectedAccessClientProvider), client);
 
   /// Runs one write for [snapshot] and reconciles it before another read.
   ///
@@ -225,7 +306,8 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
         status == AccessStatus.ok ||
         status == AccessStatus.notConfirmed;
     if (status == AccessStatus.denied) {
-      ++_read;
+      _invalidate();
+      _requested = false;
       state = const AccessUnavailable._();
       if (checkSession && viewer != null) {
         unawaited(ref.read(accountProvider.notifier).checkSession(viewer));
@@ -242,7 +324,7 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
           : null,
     );
     if (ref.read(connectedAccessVisibilityProvider) != null) {
-      await refresh();
+      await _requestRead();
     }
     return null;
   }
@@ -250,7 +332,8 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
   /// Clears only the generation that received a server-side refusal.
   void refuse(AccessReady snapshot) {
     if (!identical(state, snapshot)) return;
-    ++_read;
+    _invalidate();
+    _requested = false;
     state = const AccessUnavailable._();
   }
 }

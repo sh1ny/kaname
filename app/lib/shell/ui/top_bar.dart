@@ -74,6 +74,8 @@ class ShellTopBar extends ConsumerStatefulWidget {
     this.inlineSearch = false,
     this.onDrawerToggle,
     this.drawerOpen = false,
+    this.drawerToggleFocus,
+    this.drawerToggleLabel,
     this.searchRequests,
     this.onPageOpened,
     super.key,
@@ -107,6 +109,12 @@ class ShellTopBar extends ConsumerStatefulWidget {
 
   /// Whether the sidebar drawer is open.
   final bool drawerOpen;
+
+  /// Focus returned to the page-list opener on dismissal.
+  final FocusNode? drawerToggleFocus;
+
+  /// The active area's name for its page-list opener or closer.
+  final String? drawerToggleLabel;
 
   /// Notifies when the person asks for the search (Ctrl K).
   final Listenable? searchRequests;
@@ -691,7 +699,10 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
       if (widget.onDrawerToggle case final onDrawerToggle?)
         ShellIconButton(
           key: ShellKeys.drawerToggle,
-          label: widget.drawerOpen ? l10n.sidebarClose : l10n.sidebarOpen,
+          label:
+              widget.drawerToggleLabel ??
+              (widget.drawerOpen ? l10n.sidebarClose : l10n.sidebarOpen),
+          focusNode: widget.drawerToggleFocus,
           selected: widget.drawerOpen,
           icon: const Icon(Icons.menu),
           onPressed: onDrawerToggle,

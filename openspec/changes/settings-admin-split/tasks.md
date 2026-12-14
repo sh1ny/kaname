@@ -112,8 +112,8 @@
 | app-shell → The character chip is on every screen | A phone has no server | `app/test/shell/character_chip_test.dart` | A phone has no server | red |
 | app-shell → The contextual sidebar and phone drawer list usable pages | Install health and its details | `app/test/shell/admin_navigation_test.dart` | Install health and its details | red |
 | app-shell → The contextual sidebar and phone drawer list usable pages | Access becomes unavailable with the drawer open | `app/test/shell/admin_navigation_test.dart` | Access becomes unavailable with the drawer open | red |
-| app-shell → The contextual sidebar and phone drawer list usable pages | Going between Admin pages rechecks access | `app/test/shell/admin_navigation_test.dart` | Going between Admin pages rechecks access | red |
-| app-shell → The contextual sidebar and phone drawer list usable pages | Losing access during an Admin recheck | `app/test/shell/admin_navigation_test.dart` | Losing access during an Admin recheck | red |
+| app-shell → The contextual sidebar and phone drawer list usable pages | Going between Admin pages rechecks access | `app/test/access_control/access_settings_test.dart` | Going between Admin pages rechecks access: phone=$phone | green |
+| app-shell → The contextual sidebar and phone drawer list usable pages | Losing access during an Admin recheck | `app/test/access_control/access_settings_test.dart` | Losing access during an Admin recheck | green |
 | esi-call-log → The connected app reads the viewer's ESI call log | A member pages through their own calls | `app/test/esi_sso/call_log_notifier_test.dart` | A member pages through their own calls | red |
 | esi-call-log → The connected app reads the viewer's ESI call log | An admin reads both views | `app/test/esi_sso/call_log_notifier_test.dart` | An admin reads both views | red |
 | esi-call-log → The connected app reads the viewer's ESI call log | An anonymous or forged viewer requests data | `server/kaname_server/test/integration/esi/call_log_endpoint_test.dart` | An anonymous or forged viewer requests data | green |
@@ -130,8 +130,8 @@
 | groups-and-capabilities → Connected Settings can show and change current access | The access summary is unavailable | `app/test/access_control/access_settings_test.dart` | The access summary is unavailable | red |
 | groups-and-capabilities → Connected Settings can show and change current access | A late group reply cannot restore revoked access | `app/test/access_control/access_settings_test.dart` | A late group reply cannot restore revoked access | red |
 | groups-and-capabilities → Connected Settings can show and change current access | A delegated manager uses the interim Settings page | `app/test/access_control/access_settings_test.dart` | A delegated manager uses the interim Settings page | red |
-| groups-and-capabilities → Connected Settings can show and change current access | An access check hits the server work limit | `app/test/access_control/access_settings_test.dart` | An access check hits the server work limit | red |
-| groups-and-capabilities → Connected Settings can show and change current access | An authority check does not belong to one page | `app/test/access_control/access_settings_test.dart` | An authority check does not belong to one page | red |
+| groups-and-capabilities → Connected Settings can show and change current access | An access check hits the server work limit | `app/test/access_control/access_settings_test.dart` | An access check hits the server work limit: busy again=$busyAgain; A queued busy retry cannot follow a signed-out viewer | green |
+| groups-and-capabilities → Connected Settings can show and change current access | An authority check does not belong to one page | `app/test/access_control/access_settings_test.dart` | An authority check does not belong to one page; A hidden app confirms access again when a personal page becomes visible | green |
 | static-data-settings → Device bundle recovery stays in personal Settings | An ordinary pilot needs to retry a download | `app/test/static_data/static_data_section_test.dart` | An ordinary pilot needs to retry a download | red |
 | static-data-settings → Device bundle recovery stays in personal Settings | No Admin page or server | `app/test/static_data/static_data_section_test.dart` | No Admin page or server | red |
 | static-data-settings → The in-app report does not list organisation IDs | The report contains a corporation record change | `app/test/static_data/change_report_page_test.dart` | The report contains a corporation record change | red |
@@ -221,8 +221,8 @@
 
 ## 1. Live access and Admin navigation
 
-- [ ] 1.1 Cover the new summary and Admin navigation scenarios in `app/test/access_control/access_settings_test.dart` and `app/test/shell/admin_navigation_test.dart` first. Control summary completion and retry time independently. Assert that a second destination wins, that no old rows or actions survive, and that visiting an already open child is not redirected back to the Admin landing. Record the expected failures.
-- [ ] 1.2 Implement C1 and the exact-viewer access refresh. Keep the four server slots. Gate routes as well as actionable navigation. Preserve confirmed labels only during the approved same-viewer check (ADM52), use existing loopback exceptions (ADM4) and pause when hidden, not on blur. Run the new access, registry, route, palette and focus tests. Rerun the existing interim group tests and confirm that the original grants, assignment controls and URLs still work (C3).
+- [x] 1.1 Cover the new summary and Admin navigation scenarios in `app/test/access_control/access_settings_test.dart` and `app/test/shell/admin_navigation_test.dart` first. Control summary completion and retry time independently. Assert that a second destination wins, that no old rows or actions survive, and that visiting an already open child is not redirected back to the Admin landing. Record the expected failures.
+- [x] 1.2 Implement C1 and the exact-viewer access refresh. Keep the four server slots. Gate routes as well as actionable navigation. Preserve confirmed labels only during the approved same-viewer check (ADM52), use existing loopback exceptions (ADM4) and pause when hidden, not on blur. Run the new access, registry, route, palette and focus tests. Rerun the existing interim group tests and confirm that the original grants, assignment controls and URLs still work (C3).
 
 ## 2. Settings destinations and old addresses
 

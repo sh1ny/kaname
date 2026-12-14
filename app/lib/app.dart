@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'access_control/logic/access_visibility.dart';
+import 'access_control/logic/connected_access.dart';
 import 'esi_sso/logic/session_gate.dart';
 import 'esi_sso/ui/gate_page.dart';
 import 'l10n/generated/app_localizations.dart';
@@ -11,6 +13,7 @@ import 'settings/logic/theme_choice_notifier.dart';
 import 'shell/logic/area_registry.dart';
 import 'shell/logic/area_visibility.dart';
 import 'shell/logic/router.dart';
+import 'shell/ui/foreground_route_binding.dart';
 import 'static_data/logic/server_static_data_status_notifier.dart';
 
 /// The Kaname app: the shell over the registered modules' areas
@@ -42,15 +45,25 @@ class _KanameAppState extends ConsumerState<KanameApp> {
     super.initState();
     // The router's redirect reads the gate, and runs again when it changes.
     ref.listenManual(gateProvider, (_, _) => _gateChanges.notify());
+    ref.listenManual(adminLandingPageProvider, (_, _) {
+      if (_router.routeInformationProvider.value.uri.path == adminLandingPath) {
+        _gateChanges.notify();
+      }
+    });
   }
 
   late final GoRouter _router = buildRouter(
     registry: ref.read(areaRegistryProvider),
-    // The first visible area's landing page; while none is visible, the
-    // not-found state.
+    // Admin is never the app's home.
     rootLocation: () =>
-        ref.read(visibleAreasProvider).firstOrNull?.landing.path ??
+        ref
+            .read(visibleAreasProvider)
+            .where((area) => area.id != BuiltInArea.admin.id)
+            .firstOrNull
+            ?.landing
+            .path ??
         notFoundPath,
+    adminLocation: () => ref.read(adminLandingPageProvider)?.path,
     initialLocation: widget.initialLocation,
     statusBarTrailing: const ServerStatusIndicator(),
     gateOpen: () => ref.read(gateProvider) is GateOpen,
@@ -71,8 +84,11 @@ class _KanameAppState extends ConsumerState<KanameApp> {
   @override
   Widget build(BuildContext context) {
     final choice = ref.watch(themeChoiceProvider);
-    return StaticDataSettingsVisibilityBinding(
+    ref.watch(connectedAccessProvider);
+    ref.watch(serverStaticDataStatusProvider);
+    return ForegroundRouteBinding(
       router: _router,
+      active: ref.watch(gateProvider) is GateOpen,
       child: MaterialApp.router(
         onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
         routerConfig: _router,

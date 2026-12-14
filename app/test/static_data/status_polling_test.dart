@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kaname_app/shell/ui/foreground_route_binding.dart';
 import 'package:kaname_app/static_data/logic/server_static_data_status_notifier.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -59,13 +60,14 @@ void main() {
   testWidgets('Another destination shown', (tester) async {
     final client = support.FakeStatusClient();
     final container = support.statusContainer(client);
+    container.read(serverStaticDataStatusProvider);
     final router = _router();
     addTearDown(container.dispose);
     addTearDown(router.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: StaticDataSettingsVisibilityBinding(
+        child: ForegroundRouteBinding(
           router: router,
           child: MaterialApp.router(routerConfig: router),
         ),
@@ -92,13 +94,14 @@ void main() {
   testWidgets('Quick search open on Settings', (tester) async {
     final client = support.FakeStatusClient();
     final container = support.statusContainer(client);
+    container.read(serverStaticDataStatusProvider);
     final router = _router();
     addTearDown(container.dispose);
     addTearDown(router.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: StaticDataSettingsVisibilityBinding(
+        child: ForegroundRouteBinding(
           router: router,
           child: MaterialApp.router(routerConfig: router),
         ),
@@ -123,13 +126,14 @@ void main() {
     final history = FakeBrowserHistory(tester);
     final client = support.FakeStatusClient();
     final container = support.statusContainer(client);
+    container.read(serverStaticDataStatusProvider);
     final router = _router();
     addTearDown(container.dispose);
     addTearDown(router.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: StaticDataSettingsVisibilityBinding(
+        child: ForegroundRouteBinding(
           router: router,
           child: MaterialApp.router(routerConfig: router),
         ),
@@ -157,13 +161,14 @@ void main() {
   testWidgets('Background suspends polling until foreground', (tester) async {
     final client = support.FakeStatusClient();
     final container = support.statusContainer(client);
+    container.read(serverStaticDataStatusProvider);
     final router = _router();
     addTearDown(container.dispose);
     addTearDown(router.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: StaticDataSettingsVisibilityBinding(
+        child: ForegroundRouteBinding(
           router: router,
           child: MaterialApp.router(routerConfig: router),
         ),

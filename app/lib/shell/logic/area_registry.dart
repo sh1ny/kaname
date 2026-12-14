@@ -55,7 +55,7 @@ enum BuiltInArea implements AreaDefinition {
   /// The corporation.
   corp('corp', Icons.apartment_outlined),
 
-  /// Administration, at the foot; needs the access administration capability.
+  /// Administration, at the foot; each page declares its own capability.
   admin('admin', Icons.admin_panel_settings_outlined, foot: true),
 
   /// Settings, at the foot.
@@ -84,12 +84,6 @@ enum BuiltInArea implements AreaDefinition {
     corp => l10n.areaCorp,
     admin => l10n.areaAdmin,
     settings => l10n.navSettings,
-  };
-
-  /// The capability the person needs to see the area, or null for none.
-  String? get capability => switch (this) {
-    admin => accessAdminPermission,
-    _ => null,
   };
 }
 
@@ -128,10 +122,9 @@ final class AreaById extends AreaRef {
 
 /// One page a module brings: an address inside its area.
 ///
-/// C13: a page's [visibleWhen] only filters the search's Pages group; it never
-/// redirects or blocks a route, and the top bar names the current page by its
-/// own label whether or not it is listed. A page that needs a capability
-/// checks it in place, as access management does.
+/// [capability] governs the Admin route and its navigation. [visibleWhen]
+/// separately filters search, without blocking an ordinary page such as
+/// the interim access management destination.
 final class ShellPage {
   /// Creates a page.
   const ShellPage({
@@ -139,6 +132,8 @@ final class ShellPage {
     required this.path,
     required this.label,
     required this.builder,
+    this.capability,
+    this.inSidebar = true,
     this.visibleWhen,
     this.synonyms,
   });
@@ -158,7 +153,13 @@ final class ShellPage {
   /// Builds the page.
   final WidgetBuilder builder;
 
-  /// Whether the search lists the page; always when null.
+  /// The confirmed capability required to open this Admin page, if any.
+  final String? capability;
+
+  /// Whether this page is an area landing candidate and an item in its list.
+  final bool inSidebar;
+
+  /// An additional condition for listing this page in search.
   final PageVisibility? visibleWhen;
 
   /// Other words the search matches the page by.
@@ -290,9 +291,18 @@ final class RegisteredArea {
 
   /// The capability the area needs, or null for none.
   String? get capability => switch (ref) {
-    final BuiltInArea area => area.capability,
+    BuiltInArea() => null,
     DeclaredArea(:final capability) => capability,
   };
+
+  /// Whether the current grants allow [page].
+  bool allows(ShellPage page, Set<String>? grants) =>
+      (capability == null || (grants?.contains(capability) ?? false)) &&
+      (page.capability == null || (grants?.contains(page.capability) ?? false));
+
+  /// First usable page shown in the area's list.
+  ShellPage? firstAllowed(Set<String>? grants) =>
+      pages.where((page) => page.inSidebar && allows(page, grants)).firstOrNull;
 
   /// Whether the area sits at the rail's foot.
   bool get foot => switch (ref) {
@@ -385,6 +395,14 @@ final class AreaRegistry {
             'with "/", and have no trailing "/", no empty segment, no query, '
             'no fragment, no route parameter, and read the same once parsed '
             'as a URI.',
+          );
+        }
+        if (id == BuiltInArea.admin.id &&
+            (page.capability == null ||
+                !page.path.startsWith('/${BuiltInArea.admin.id}/'))) {
+          throw StateError(
+            'Admin page "${page.id}" must declare a capability '
+            'and live under /admin/.',
           );
         }
         if (_reserved(page.path)) {

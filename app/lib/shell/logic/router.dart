@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../access_control/logic/access_visibility.dart';
 import '../ui/app_frame.dart';
 import '../ui/area_gate.dart';
 import '../ui/not_found_screen.dart';
@@ -59,6 +60,7 @@ GoRouter buildRouter({
   Widget? statusBarTrailing,
   bool Function() gateOpen = _alwaysOpen,
   Listenable? refreshListenable,
+  String? Function()? adminLocation,
   GatedBuilder gated = _ungated,
 }) {
   return GoRouter(
@@ -68,6 +70,10 @@ GoRouter buildRouter({
       if (!gateOpen()) return null;
       if (state.uri.path == shellRootPath) return rootLocation();
       if (state.error != null) return notFoundPath;
+      if (state.uri.path == adminLandingPath) {
+        final path = adminLocation?.call();
+        if (path != null) return state.uri.replace(path: path).toString();
+      }
       return null;
     },
     errorBuilder: (context, state) =>
@@ -88,7 +94,9 @@ GoRouter buildRouter({
             // The area's first visit opens its landing page, which need not
             // be the first root route of the branch.
             StatefulShellBranch(
-              initialLocation: area.landing.path,
+              initialLocation: area.id == BuiltInArea.admin.id
+                  ? adminLandingPath
+                  : area.landing.path,
               routes: _routes(area),
             ),
           StatefulShellBranch(
@@ -127,10 +135,12 @@ List<RouteBase> _routes(RegisteredArea area) {
         : page.path.substring(parentPath.length + 1),
     pageBuilder: (context, state) => _page(
       state,
-      AreaGate(
-        areaId: area.id,
-        child: Builder(builder: page.builder),
-      ),
+      area.id == BuiltInArea.admin.id
+          ? AdminPageGate(area: area, page: page, location: state.uri.path)
+          : AreaGate(
+              areaId: area.id,
+              child: Builder(builder: page.builder),
+            ),
     ),
     routes: [
       for (final child in area.pages)
@@ -139,6 +149,12 @@ List<RouteBase> _routes(RegisteredArea area) {
   );
 
   return [
+    if (area.id == BuiltInArea.admin.id)
+      GoRoute(
+        path: adminLandingPath,
+        pageBuilder: (context, state) =>
+            _page(state, AdminPageGate(area: area, location: state.uri.path)),
+      ),
     for (final page in area.pages)
       if (parentOf(page) == null) route(page, null),
   ];

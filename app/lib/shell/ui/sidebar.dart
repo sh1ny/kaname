@@ -3,14 +3,31 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 
-/// The 268px contextual sidebar: a Shelf panel headed by the current
-/// destination's name. In M0 it holds no sections.
+/// A destination shown in the contextual page list.
+typedef SidebarPage = ({String name, String path, bool selected});
+
+/// The contextual page list, docked or shown in the phone drawer.
 class ShellSidebar extends StatelessWidget {
   /// Creates the sidebar headed by [title].
-  const ShellSidebar({required this.title, super.key});
+  const ShellSidebar({
+    required this.title,
+    this.pages = const [],
+    this.onSelected,
+    this.currentFocus,
+    super.key,
+  });
 
   /// The current destination's name.
   final String title;
+
+  /// The allowed pages in navigation order.
+  final List<SidebarPage> pages;
+
+  /// Opens a listed page.
+  final ValueChanged<String>? onSelected;
+
+  /// Focus for the current drawer entry when the drawer opens.
+  final FocusNode? currentFocus;
 
   @override
   Widget build(BuildContext context) {
@@ -33,10 +50,35 @@ class ShellSidebar extends StatelessWidget {
                 style: EmberType.uiHeading.copyWith(color: colors.ink),
               ),
               const SizedBox(height: EmberSpace.sm),
-              Text(
-                l10n.sidebarEmpty,
-                style: EmberType.body.copyWith(color: colors.inkSecondary),
-              ),
+              if (pages.isEmpty && onSelected == null)
+                Text(
+                  l10n.sidebarEmpty,
+                  style: EmberType.body.copyWith(color: colors.inkSecondary),
+                )
+              else
+                Expanded(
+                  child: ListView(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      for (final page in pages)
+                        Semantics(
+                          selected: page.selected,
+                          child: TextButton(
+                            key: ValueKey(page.path),
+                            focusNode: page.selected ? currentFocus : null,
+                            style: TextButton.styleFrom(
+                              alignment: AlignmentDirectional.centerStart,
+                              foregroundColor: page.selected
+                                  ? colors.ink
+                                  : colors.inkSecondary,
+                            ),
+                            onPressed: () => onSelected?.call(page.path),
+                            child: Text(page.name),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),

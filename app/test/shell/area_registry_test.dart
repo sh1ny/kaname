@@ -52,7 +52,19 @@ void main() {
           area: BuiltInArea.market,
           pages: [_page('orders')],
         ),
-        ShellModule(id: 'admin', area: BuiltInArea.admin, pages: [_page('a')]),
+        ShellModule(
+          id: 'admin',
+          area: BuiltInArea.admin,
+          pages: [
+            ShellPage(
+              id: 'a',
+              path: '/admin/a',
+              capability: 'access.admin',
+              label: (_) => 'a',
+              builder: (_) => const SizedBox.shrink(),
+            ),
+          ],
+        ),
       ],
     );
 

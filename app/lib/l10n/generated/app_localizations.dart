@@ -4081,6 +4081,78 @@ abstract class AppLocalizations {
   /// **'Admin'**
   String get areaAdmin;
 
+  /// No description provided for @adminAccessChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking what you may open…'**
+  String get adminAccessChecking;
+
+  /// No description provided for @adminAccessCheckingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The page opens here as soon as Kaname knows.'**
+  String get adminAccessCheckingDetail;
+
+  /// No description provided for @adminAccessUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t check what you may open'**
+  String get adminAccessUnavailable;
+
+  /// No description provided for @adminAccessUnavailableDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'This page stays closed until it can.'**
+  String get adminAccessUnavailableDetail;
+
+  /// No description provided for @adminAccessNeedsHttps.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin needs a secure connection (https).'**
+  String get adminAccessNeedsHttps;
+
+  /// No description provided for @adminAccessRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get adminAccessRetry;
+
+  /// No description provided for @adminPagesOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Admin pages'**
+  String get adminPagesOpen;
+
+  /// No description provided for @adminPagesClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close Admin pages'**
+  String get adminPagesClose;
+
+  /// No description provided for @adminAccessDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t open this page'**
+  String get adminAccessDenied;
+
+  /// No description provided for @adminAccessDeniedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'It needs a right that your account doesn\'t have. If you need it, ask an admin of this Kaname.'**
+  String get adminAccessDeniedDetail;
+
+  /// No description provided for @adminAccessRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t open this page any more'**
+  String get adminAccessRevoked;
+
+  /// No description provided for @adminAccessRevokedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Your rights changed while it was open. If you still need it, ask an admin of this Kaname.'**
+  String get adminAccessRevokedDetail;
+
   /// Name of the licences page under Settings, in breadcrumbs and search.
   ///
   /// In en, this message translates to:

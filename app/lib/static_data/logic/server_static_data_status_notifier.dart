@@ -1,8 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:kaname_client/kaname_client.dart';
 
 import '../../access_control/logic/access_visibility.dart';
@@ -21,9 +19,15 @@ final staticDataSettingsVisibleProvider =
 /// Holds the router and lifecycle visibility shared by Settings' pollers.
 class StaticDataSettingsVisibleNotifier extends Notifier<bool> {
   @override
-  bool build() => false;
+  bool build() {
+    final shown = connectedAccessVisibilityProvider.select(
+      (path) => path == '/settings',
+    );
+    ref.listen(shown, (_, visible) => state = visible);
+    return ref.read(shown);
+  }
 
-  /// Updates whether Settings is visible in the foreground.
+  /// Updates Settings visibility for a caller without the router binding.
   void setVisible(bool visible) => state = visible;
 }
 
@@ -186,98 +190,5 @@ class ServerStaticDataStatusNotifier
     } else {
       _timer = Timer(Duration(seconds: _last?.busy == true ? 5 : 30), _trigger);
     }
-  }
-}
-
-/// Binds the current router path and app lifecycle to Settings visibility.
-class StaticDataSettingsVisibilityBinding extends ConsumerStatefulWidget {
-  /// Creates a binding for [router] around [child].
-  const StaticDataSettingsVisibilityBinding({
-    required this.router,
-    required this.child,
-    super.key,
-  });
-
-  /// The router whose current location determines visibility.
-  final GoRouter router;
-
-  /// The application below the binding.
-  final Widget child;
-
-  @override
-  ConsumerState<StaticDataSettingsVisibilityBinding> createState() =>
-      _StaticDataSettingsVisibilityBindingState();
-}
-
-class _StaticDataSettingsVisibilityBindingState
-    extends ConsumerState<StaticDataSettingsVisibilityBinding>
-    with WidgetsBindingObserver {
-  late bool _foreground;
-
-  @override
-  void initState() {
-    super.initState();
-    _foreground =
-        WidgetsBinding.instance.lifecycleState == null ||
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-    WidgetsBinding.instance.addObserver(this);
-    widget.router.routerDelegate.addListener(_routeChanged);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _update();
-    });
-  }
-
-  @override
-  void didUpdateWidget(StaticDataSettingsVisibilityBinding oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.router != widget.router) {
-      oldWidget.router.routerDelegate.removeListener(_routeChanged);
-      widget.router.routerDelegate.addListener(_routeChanged);
-      _routeChanged();
-    }
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    _foreground = state == AppLifecycleState.resumed;
-    _update();
-  }
-
-  void _routeChanged() {
-    // The delegate changes on system Back as well as GoRouter.push/pop.
-    // Defer provider writes until the router has finished this build.
-    scheduleMicrotask(() {
-      if (mounted) _update();
-    });
-  }
-
-  void _update() {
-    final delegate = widget.router.routerDelegate;
-    final path = delegate.currentConfiguration.isEmpty
-        ? null
-        : delegate.state.uri.path;
-    ref
-        .read(connectedAccessVisibilityProvider.notifier)
-        .show(
-          _foreground && (path == '/settings' || path == accessManagementPath)
-              ? path
-              : null,
-        );
-    ref
-        .read(staticDataSettingsVisibleProvider.notifier)
-        .setVisible(_foreground && path == '/settings');
-  }
-
-  @override
-  void dispose() {
-    widget.router.routerDelegate.removeListener(_routeChanged);
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    ref.watch(serverStaticDataStatusProvider);
-    return widget.child;
   }
 }

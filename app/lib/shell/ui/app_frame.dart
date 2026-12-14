@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../access_control/logic/access_visibility.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../logic/area_registry.dart';
 import '../logic/area_visibility.dart';
@@ -71,6 +72,9 @@ class _AppFrameState extends ConsumerState<AppFrame> {
   final _toggleFocus = FocusNode(debugLabel: 'inspector toggle');
   final _closeFocus = FocusNode(debugLabel: 'inspector close');
   final _mainFocus = FocusNode(debugLabel: 'main column');
+  final _drawerToggleFocus = FocusNode(debugLabel: 'pages drawer toggle');
+  final _drawerCurrentFocus = FocusNode(debugLabel: 'current drawer page');
+  String? _lastAdminPath;
   final _mainKey = GlobalKey(debugLabel: 'main column');
   final _searchRequests = _SearchRequests();
   final _menus = ShellMenus();
@@ -97,6 +101,8 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     _toggleFocus.dispose();
     _closeFocus.dispose();
     _mainFocus.dispose();
+    _drawerToggleFocus.dispose();
+    _drawerCurrentFocus.dispose();
     _searchRequests.dispose();
     super.dispose();
   }
@@ -109,6 +115,12 @@ class _AppFrameState extends ConsumerState<AppFrame> {
   /// Cmd K on macOS only, as the spec says; an iPad's hardware keyboard
   /// uses Ctrl K like every other platform.
   KeyEventResult _onKey(KeyEvent event) {
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape &&
+        _drawerOpen) {
+      _closeDrawer(restoreFocus: true);
+      return KeyEventResult.handled;
+    }
     if (event is KeyUpEvent || event.logicalKey != LogicalKeyboardKey.keyK) {
       return KeyEventResult.ignored;
     }
@@ -164,10 +176,38 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     ref.read(inspectorProvider.notifier).toggle();
   }
 
+  void _closeDrawer({required bool restoreFocus}) {
+    if (_drawerOpen) setState(() => _drawerOpen = false);
+    if (restoreFocus) _drawerToggleFocus.requestFocus();
+  }
+
+  void _toggleDrawer() {
+    if (_drawerOpen) {
+      _closeDrawer(restoreFocus: true);
+      return;
+    }
+    setState(() => _drawerOpen = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _drawerOpen && _drawerCurrentFocus.context != null) {
+        _drawerCurrentFocus.requestFocus();
+      }
+    });
+  }
+
   void _select(int index) {
     final shell = widget.navigationShell;
-    setState(() => _drawerOpen = false);
-    shell.goBranch(index, initialLocation: index == shell.currentIndex);
+    _closeDrawer(restoreFocus: false);
+    final area = widget.registry.areas[index];
+    var reset = index == shell.currentIndex;
+    if (area.id == BuiltInArea.admin.id) {
+      final last = _lastAdminPath;
+      final page = last == null ? null : widget.registry.pageAt(last);
+      reset =
+          reset ||
+          page == null ||
+          !area.allows(page, ref.read(shellCapabilitiesProvider));
+    }
+    shell.goBranch(index, initialLocation: reset);
   }
 
   @override
@@ -194,18 +234,54 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     ];
     void closeInspector() => ref.read(inspectorProvider.notifier).close();
     final path = GoRouterState.of(context).uri.path;
-    final crumbs = crumbsFor(
-      l10n: l10n,
-      registry: widget.registry,
-      area: selected,
-      path: path,
-    );
-    final title = pageTitleFor(
-      l10n: l10n,
-      registry: widget.registry,
-      area: selected,
-      path: path,
-    );
+    final admin = currentArea?.id == BuiltInArea.admin.id ? currentArea : null;
+    final currentPage = admin == null ? null : widget.registry.pageAt(path);
+    final showAdminTitle =
+        admin != null &&
+        currentPage != null &&
+        ref.watch(connectedAccessVisibilityProvider) == path &&
+        admin.allows(currentPage, ref.watch(shellCapabilitiesProvider));
+    if (showAdminTitle) _lastAdminPath = path;
+    final crumbs = admin == null
+        ? crumbsFor(
+            l10n: l10n,
+            registry: widget.registry,
+            area: selected,
+            path: path,
+          )
+        : [
+            (
+              label: l10n.areaAdmin,
+              location: showAdminTitle ? adminLandingPath : null,
+            ),
+            if (showAdminTitle)
+              (label: currentPage.label(l10n), location: null),
+          ];
+    final title = admin == null
+        ? pageTitleFor(
+            l10n: l10n,
+            registry: widget.registry,
+            area: selected,
+            path: path,
+          )
+        : showAdminTitle
+        ? currentPage.label(l10n)
+        : l10n.areaAdmin;
+    final adminLabels = admin == null
+        ? null
+        : ref.watch(adminNavigationGrantsProvider);
+    final adminPages = admin == null
+        ? null
+        : [
+            for (final page in admin.pages)
+              if (page.inSidebar && admin.allows(page, adminLabels))
+                (
+                  name: page.label(l10n),
+                  path: page.path,
+                  selected:
+                      path == page.path || path.startsWith('${page.path}/'),
+                ),
+          ];
 
     return ShellMenuScope(
       menus: _menus,
@@ -218,6 +294,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
         destinations: destinations,
         crumbs: crumbs,
         title: title,
+        adminPages: adminPages,
         closeInspector: closeInspector,
       ),
     );
@@ -232,6 +309,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     required List<ShellDestination> destinations,
     required List<Crumb> crumbs,
     required String title,
+    required List<SidebarPage>? adminPages,
     required VoidCallback closeInspector,
   }) {
     return Scaffold(
@@ -246,7 +324,19 @@ class _AppFrameState extends ConsumerState<AppFrame> {
           }
           final narrow = breakpoint == ShellBreakpoint.narrow;
           final sidebar = ShellSidebar(
-            title: selected == null ? l10n.appTitle : selected.label(l10n),
+            title: adminPages != null
+                ? l10n.areaAdmin
+                : selected == null
+                ? l10n.appTitle
+                : selected.label(l10n),
+            pages: adminPages ?? const [],
+            currentFocus: narrow ? _drawerCurrentFocus : null,
+            onSelected: adminPages == null
+                ? null
+                : (path) {
+                    _closeDrawer(restoreFocus: false);
+                    context.go(path);
+                  },
           );
           // The frame keeps inside the system insets (status bar, cutout,
           // home indicator); the canvas fills the rest of the window.
@@ -263,9 +353,13 @@ class _AppFrameState extends ConsumerState<AppFrame> {
                   onInspectorToggle: _toggleInspector,
                   inspectorToggleFocus: _toggleFocus,
                   drawerOpen: _drawerOpen,
-                  onDrawerToggle: narrow
-                      ? () => setState(() => _drawerOpen = !_drawerOpen)
-                      : null,
+                  onDrawerToggle: narrow ? _toggleDrawer : null,
+                  drawerToggleFocus: _drawerToggleFocus,
+                  drawerToggleLabel: adminPages == null
+                      ? null
+                      : _drawerOpen
+                      ? l10n.adminPagesClose
+                      : l10n.adminPagesOpen,
                 ),
                 Expanded(
                   child: Stack(
@@ -316,8 +410,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
                             duration: duration,
                             builder: (context, progress) => ShellDrawer(
                               progress: progress,
-                              onClose: () =>
-                                  setState(() => _drawerOpen = false),
+                              onClose: () => _closeDrawer(restoreFocus: true),
                               child: sidebar,
                             ),
                           ),

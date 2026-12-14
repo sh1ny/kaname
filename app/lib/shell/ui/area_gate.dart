@@ -1,6 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../access_control/logic/access_visibility.dart';
+import '../../access_control/logic/connected_access.dart';
+import '../../l10n/generated/app_localizations.dart';
+import '../../server/data/secure_for_admin.dart';
+import '../../server/data/server_address.dart';
+import '../../server/logic/server_status.dart';
+import '../logic/area_registry.dart';
 import '../logic/area_visibility.dart';
 import 'not_found_screen.dart';
 
@@ -28,5 +37,125 @@ class AreaGate extends ConsumerWidget {
       ),
     );
     return visible ? child : const NotFoundScreen();
+  }
+}
+
+/// Opens only the selected Admin page once its live grant is confirmed.
+/// Until then the route stays at its address without mounting the page.
+class AdminPageGate extends ConsumerStatefulWidget {
+  /// [page] is absent for the landing URL, pending a confirmed destination.
+  const AdminPageGate({
+    required this.area,
+    required this.location,
+    this.page,
+    super.key,
+  });
+
+  /// The registered Admin area.
+  final RegisteredArea area;
+
+  /// The route address, without query or fragment.
+  final String location;
+
+  /// The requested page, if not the Admin landing.
+  final ShellPage? page;
+
+  @override
+  ConsumerState<AdminPageGate> createState() => _AdminPageGateState();
+}
+
+class _AdminPageGateState extends ConsumerState<AdminPageGate> {
+  bool _opened = false;
+  final _messageFocus = FocusNode(debugLabel: 'Admin access status');
+
+  @override
+  void dispose() {
+    _messageFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final path = ref.watch(connectedAccessVisibilityProvider);
+    final location = widget.location;
+    final page = widget.page;
+    // A cached branch or the parent of a report is not an active page.
+    if ((page?.path ?? adminLandingPath) != location ||
+        path != null && path != location) {
+      _opened = false;
+      return const SizedBox.shrink();
+    }
+    final l10n = AppLocalizations.of(context);
+    final target = ref.watch(serverTargetProvider);
+    final insecure = switch (target) {
+      ConfiguredServer(:final uri) => !isSecureForAdmin(uri),
+      _ => false,
+    };
+    final grants = ref.watch(shellCapabilitiesProvider);
+    final access = ref.watch(connectedAccessProvider);
+    if (path == location &&
+        page != null &&
+        !insecure &&
+        widget.area.allows(page, grants)) {
+      _opened = true;
+      return Builder(key: ObjectKey(access), builder: page.builder);
+    }
+    final waiting =
+        !insecure &&
+        (access is AccessLoading ||
+            grants != null &&
+                (path != location ||
+                    page == null && widget.area.firstAllowed(grants) != null));
+    final unavailable =
+        insecure ||
+        grants == null &&
+            (access is AccessUnavailable || access is AccessDisconnected);
+    final heading = waiting
+        ? l10n.adminAccessChecking
+        : unavailable
+        ? l10n.adminAccessUnavailable
+        : _opened
+        ? l10n.adminAccessRevoked
+        : l10n.adminAccessDenied;
+    final detail = waiting
+        ? l10n.adminAccessCheckingDetail
+        : insecure
+        ? l10n.adminAccessNeedsHttps
+        : unavailable
+        ? l10n.adminAccessUnavailableDetail
+        : _opened
+        ? l10n.adminAccessRevokedDetail
+        : l10n.adminAccessDeniedDetail;
+    return Padding(
+      padding: const EdgeInsets.all(EmberSpace.xl),
+      child: Focus(
+        key: ValueKey(heading),
+        focusNode: _messageFocus,
+        autofocus: true,
+        child: Semantics(
+          liveRegion: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(heading, style: EmberType.headline),
+              ),
+              const SizedBox(height: EmberSpace.sm),
+              Text(detail),
+              if (!waiting && !insecure)
+                TextButton(
+                  onPressed: unavailable
+                      ? ref.read(connectedAccessProvider.notifier).refresh
+                      : () => context.go(shellRootPath),
+                  child: Text(
+                    unavailable ? l10n.adminAccessRetry : l10n.notFoundHome,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
