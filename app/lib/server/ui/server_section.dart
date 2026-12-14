@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:kaname_client/kaname_client.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../admin/admin_paths.dart';
+import '../../admin/logic/install_access.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../settings/ui/settings_keys.dart';
 import '../../settings/ui/settings_section.dart';
@@ -22,6 +25,7 @@ class ServerSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final status = ref.watch(serverStatusProvider);
+    final canOpenHealth = ref.watch(installAccessProvider) != null;
     final target = ref.watch(serverTargetProvider);
     final accepted = switch (status) {
       Connected() => status,
@@ -91,6 +95,18 @@ class ServerSection extends ConsumerWidget {
           ),
         if (checking && accepted == null)
           Semantics(label: l10n.settingsCheckingSpoken, liveRegion: true),
+        if (canOpenHealth)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () {
+                if (ref.read(installAccessProvider) != null) {
+                  context.go(installHealthPath);
+                }
+              },
+              child: Text(l10n.installHealthOpen),
+            ),
+          ),
         if (status is! NotConfigured && status is! InvalidAddress)
           Align(
             alignment: AlignmentDirectional.centerStart,

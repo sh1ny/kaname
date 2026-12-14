@@ -4717,6 +4717,618 @@ abstract class AppLocalizations {
   /// **'Your rights changed while it was open. If you still need it, ask an admin of this Kaname.'**
   String get adminAccessRevokedDetail;
 
+  /// No description provided for @installHealthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Install health'**
+  String get installHealthTitle;
+
+  /// No description provided for @installHealthOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Install health'**
+  String get installHealthOpen;
+
+  /// No description provided for @installCheckNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Check now'**
+  String get installCheckNow;
+
+  /// No description provided for @installNoAnswerYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer yet'**
+  String get installNoAnswerYet;
+
+  /// No description provided for @installNotKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Not known'**
+  String get installNotKnown;
+
+  /// No description provided for @installTileMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load this.'**
+  String get installTileMissing;
+
+  /// No description provided for @installNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname got no answer from the server.'**
+  String get installNoAnswer;
+
+  /// No description provided for @installNoAnswerDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'It may be down, or your connection may be.'**
+  String get installNoAnswerDetail;
+
+  /// No description provided for @installVersionChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Server version {version} · Checked {time}'**
+  String installVersionChecked(String version, String time);
+
+  /// No description provided for @installLastTried.
+  ///
+  /// In en, this message translates to:
+  /// **'Last tried {time}'**
+  String installLastTried(String time);
+
+  /// No description provided for @installTimeAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes, plural, =0{just now} =1{1 minute ago} other{{minutes} minutes ago}}'**
+  String installTimeAgo(int minutes);
+
+  /// No description provided for @installTodayAt.
+  ///
+  /// In en, this message translates to:
+  /// **'today at {time}'**
+  String installTodayAt(String time);
+
+  /// No description provided for @installCheckedAllFine.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked. Everything is fine.'**
+  String get installCheckedAllFine;
+
+  /// No description provided for @installCheckedProblems.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Checked. 1 problem.} other{Checked. {count} problems.}}'**
+  String installCheckedProblems(int count);
+
+  /// No description provided for @installDatabase.
+  ///
+  /// In en, this message translates to:
+  /// **'Database'**
+  String get installDatabase;
+
+  /// No description provided for @installCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache'**
+  String get installCache;
+
+  /// No description provided for @installDatabaseUp.
+  ///
+  /// In en, this message translates to:
+  /// **'The server reaches Postgres.'**
+  String get installDatabaseUp;
+
+  /// No description provided for @installDatabaseDown.
+  ///
+  /// In en, this message translates to:
+  /// **'The server can\'t reach Postgres. Signing in and most pages fail until it can.'**
+  String get installDatabaseDown;
+
+  /// No description provided for @installCacheUp.
+  ///
+  /// In en, this message translates to:
+  /// **'The server reaches Redis.'**
+  String get installCacheUp;
+
+  /// No description provided for @installCacheDown.
+  ///
+  /// In en, this message translates to:
+  /// **'The server can\'t reach Redis. Live updates and background work may stop until it can.'**
+  String get installCacheDown;
+
+  /// No description provided for @installStaticOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Static data'**
+  String get installStaticOpen;
+
+  /// No description provided for @installAskStaticAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask a static-data admin.'**
+  String get installAskStaticAdmin;
+
+  /// No description provided for @installNotImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Not imported'**
+  String get installNotImported;
+
+  /// No description provided for @installNotImportedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'This server has no static data yet. Item names and the search stay empty until it has.'**
+  String get installNotImportedDetail;
+
+  /// No description provided for @installNewerWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Newer build waiting'**
+  String get installNewerWaiting;
+
+  /// No description provided for @installNewerWaitingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {active} is active. Build {waiting} is ready, and auto-update is off.'**
+  String installNewerWaitingDetail(int active, int waiting);
+
+  /// No description provided for @installLastUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Last update failed'**
+  String get installLastUpdateFailed;
+
+  /// No description provided for @installLastUpdateFailedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {active} is still active. The last update failed {time}.'**
+  String installLastUpdateFailedDetail(int active, String time);
+
+  /// No description provided for @installRestartNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart needed'**
+  String get installRestartNeeded;
+
+  /// No description provided for @installStaticStuck.
+  ///
+  /// In en, this message translates to:
+  /// **'Work on static data is stuck. Restart the server.'**
+  String get installStaticStuck;
+
+  /// No description provided for @installBuildAutoOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build} is active. Auto-update is on.'**
+  String installBuildAutoOn(int build);
+
+  /// No description provided for @installBuildAutoOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build} is active. Auto-update is off.'**
+  String installBuildAutoOff(int build);
+
+  /// No description provided for @installSweepTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Affiliation check'**
+  String get installSweepTitle;
+
+  /// No description provided for @installSweepDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set up'**
+  String get installSweepDisabled;
+
+  /// No description provided for @installSweepDisabledDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'This server isn\'t set up to look up corporations and alliances. Member states stay as they are, even when someone leaves.'**
+  String get installSweepDisabledDetail;
+
+  /// No description provided for @installSweepNeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'It needs Redis, background jobs and a service secret on the server.'**
+  String get installSweepNeeds;
+
+  /// No description provided for @installSweepNotRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Not run yet'**
+  String get installSweepNotRun;
+
+  /// No description provided for @installSweepNotRunDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'It hasn\'t run since the server started. It starts by itself and then repeats, as a rule once an hour.'**
+  String get installSweepNotRunDetail;
+
+  /// No description provided for @installSweepRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get installSweepRunning;
+
+  /// No description provided for @installSweepRunningDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Started {time}.'**
+  String installSweepRunningDetail(String time);
+
+  /// No description provided for @installSweepFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get installSweepFinished;
+
+  /// No description provided for @installSweepFinishedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Ran {time}. It looks up the corporation and alliance of every character, as a rule once an hour.'**
+  String installSweepFinishedDetail(String time);
+
+  /// No description provided for @installSweepSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Some skipped'**
+  String get installSweepSkipped;
+
+  /// No description provided for @installSweepSkippedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Ran {time}, but skipped some characters. They keep the corporation and alliance that Kaname saw last. The next run tries them again.'**
+  String installSweepSkippedDetail(String time);
+
+  /// No description provided for @installSweepFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get installSweepFailed;
+
+  /// No description provided for @installSweepFailedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The run stopped {time}, before the end. Some characters may be up to date, and the others keep what Kaname saw last. The next run starts over.'**
+  String installSweepFailedDetail(String time);
+
+  /// No description provided for @installTreeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Organisation tree'**
+  String get installTreeTitle;
+
+  /// No description provided for @installTreeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Which corporations belong to this Kaname.'**
+  String get installTreeSubtitle;
+
+  /// No description provided for @installRulesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Member-state rules'**
+  String get installRulesTitle;
+
+  /// No description provided for @installRulesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What makes a character a member or a guest.'**
+  String get installRulesSubtitle;
+
+  /// No description provided for @installServerSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Set on the server'**
+  String get installServerSetting;
+
+  /// No description provided for @installServerSettingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'You can read this here but not change it. Whoever runs the server sets it with {setting} and restarts Kaname.'**
+  String installServerSettingDetail(String setting);
+
+  /// No description provided for @installTreeAlliance.
+  ///
+  /// In en, this message translates to:
+  /// **'Your organisation is an alliance'**
+  String get installTreeAlliance;
+
+  /// No description provided for @installTreeAllianceDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Every corporation in the alliance belongs to it.'**
+  String get installTreeAllianceDetail;
+
+  /// No description provided for @installTreeCorporation.
+  ///
+  /// In en, this message translates to:
+  /// **'Your organisation is a corporation'**
+  String get installTreeCorporation;
+
+  /// No description provided for @installTreeCorporationDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this corporation belongs to it.'**
+  String get installTreeCorporationDetail;
+
+  /// No description provided for @installTreeCoalition.
+  ///
+  /// In en, this message translates to:
+  /// **'Your organisation is a coalition of {count} alliances'**
+  String installTreeCoalition(int count);
+
+  /// No description provided for @installTreeCoalitionDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Every corporation in these alliances belongs to it.'**
+  String get installTreeCoalitionDetail;
+
+  /// No description provided for @installTreeMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'No organisation is set'**
+  String get installTreeMissing;
+
+  /// No description provided for @installTreeMissingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody can be a member until whoever runs the server sets one. A guest rule still works without it.'**
+  String get installTreeMissingDetail;
+
+  /// No description provided for @installAlliance.
+  ///
+  /// In en, this message translates to:
+  /// **'Alliance'**
+  String get installAlliance;
+
+  /// No description provided for @installCorporation.
+  ///
+  /// In en, this message translates to:
+  /// **'Corporation'**
+  String get installCorporation;
+
+  /// No description provided for @installWithTicker.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind} · {ticker}'**
+  String installWithTicker(String kind, String ticker);
+
+  /// No description provided for @installUnknownAlliance.
+  ///
+  /// In en, this message translates to:
+  /// **'An alliance without a known name'**
+  String get installUnknownAlliance;
+
+  /// No description provided for @installUnknownCorporation.
+  ///
+  /// In en, this message translates to:
+  /// **'A corporation without a known name'**
+  String get installUnknownCorporation;
+
+  /// No description provided for @installNoName.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE Online gave no name for it. The setting works all the same.'**
+  String get installNoName;
+
+  /// No description provided for @installAlliancePending.
+  ///
+  /// In en, this message translates to:
+  /// **'An alliance'**
+  String get installAlliancePending;
+
+  /// No description provided for @installCorporationPending.
+  ///
+  /// In en, this message translates to:
+  /// **'A corporation'**
+  String get installCorporationPending;
+
+  /// No description provided for @installNamePendingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Its name is still loading.'**
+  String get installNamePendingDetail;
+
+  /// No description provided for @installNamesPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Some names are still loading.'**
+  String get installNamesPending;
+
+  /// No description provided for @installRefreshNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh names'**
+  String get installRefreshNames;
+
+  /// No description provided for @installRefreshingNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Refreshing…'**
+  String get installRefreshingNames;
+
+  /// No description provided for @installNamesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t refresh the names.'**
+  String get installNamesFailed;
+
+  /// No description provided for @installNamesLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'All names loaded.'**
+  String get installNamesLoaded;
+
+  /// No description provided for @installShowMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get installShowMore;
+
+  /// No description provided for @installMoreLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'More loaded'**
+  String get installMoreLoaded;
+
+  /// No description provided for @installMoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the rest of the list.'**
+  String get installMoreFailed;
+
+  /// No description provided for @installRestartedList.
+  ///
+  /// In en, this message translates to:
+  /// **'The settings on the server changed, so the list starts again from the top.'**
+  String get installRestartedList;
+
+  /// No description provided for @installTreeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the organisation tree.'**
+  String get installTreeFailed;
+
+  /// No description provided for @installRulesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the member-state rules.'**
+  String get installRulesFailed;
+
+  /// No description provided for @installRulesOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname takes the first rule that fits a character, from the top down.'**
+  String get installRulesOrder;
+
+  /// No description provided for @installRuleCorporations.
+  ///
+  /// In en, this message translates to:
+  /// **'Corporations'**
+  String get installRuleCorporations;
+
+  /// No description provided for @installRuleAlliances.
+  ///
+  /// In en, this message translates to:
+  /// **'Alliances'**
+  String get installRuleAlliances;
+
+  /// No description provided for @installRuleRest.
+  ///
+  /// In en, this message translates to:
+  /// **'The rest of your organisation'**
+  String get installRuleRest;
+
+  /// No description provided for @installRuleNumbered.
+  ///
+  /// In en, this message translates to:
+  /// **'{number}. {group}'**
+  String installRuleNumbered(int number, String group);
+
+  /// No description provided for @installAnyoneElseIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone else in {name}'**
+  String installAnyoneElseIn(String name);
+
+  /// No description provided for @installAnyoneElseCoalition.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone else in your coalition'**
+  String get installAnyoneElseCoalition;
+
+  /// No description provided for @installAnyOfAlliances.
+  ///
+  /// In en, this message translates to:
+  /// **'Any of its {count} alliances'**
+  String installAnyOfAlliances(int count);
+
+  /// No description provided for @installWholeOrganisation.
+  ///
+  /// In en, this message translates to:
+  /// **'Your whole organisation'**
+  String get installWholeOrganisation;
+
+  /// No description provided for @installEveryoneElse.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone else'**
+  String get installEveryoneElse;
+
+  /// No description provided for @installAnyOtherCharacter.
+  ///
+  /// In en, this message translates to:
+  /// **'Any other character'**
+  String get installAnyOtherCharacter;
+
+  /// No description provided for @installNoRuleFits.
+  ///
+  /// In en, this message translates to:
+  /// **'No rule fits'**
+  String get installNoRuleFits;
+
+  /// No description provided for @installRuleMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Member'**
+  String get installRuleMember;
+
+  /// No description provided for @installRuleGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest'**
+  String get installRuleGuest;
+
+  /// No description provided for @installRuleNeither.
+  ///
+  /// In en, this message translates to:
+  /// **'Neither'**
+  String get installRuleNeither;
+
+  /// No description provided for @installOnlyInTreeMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Only a character inside your organisation can be a member. For anyone outside it, a rule that says Member gives nothing.'**
+  String get installOnlyInTreeMember;
+
+  /// No description provided for @installNoRules.
+  ///
+  /// In en, this message translates to:
+  /// **'No rules are set'**
+  String get installNoRules;
+
+  /// No description provided for @installNoRulesDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody is a member or a guest, not even in your organisation. Access then comes only from groups.'**
+  String get installNoRulesDetail;
+
+  /// No description provided for @installNoTreeNoMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'No organisation is set, so nobody can be a member.'**
+  String get installNoTreeNoMembers;
+
+  /// No description provided for @installGuestStillWorks.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest rules still work.'**
+  String get installGuestStillWorks;
+
+  /// No description provided for @installRuleNoEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'No effect'**
+  String get installRuleNoEffect;
+
+  /// No description provided for @installRuleSays.
+  ///
+  /// In en, this message translates to:
+  /// **'The rule says {state}.'**
+  String installRuleSays(String state);
+
   /// Name of the licences page under Settings, in breadcrumbs and search.
   ///
   /// In en, this message translates to:

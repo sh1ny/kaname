@@ -160,6 +160,20 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     return _requestRead();
   }
 
+  /// Discards evidence contradicted by a protected read for this viewer only.
+  ///
+  /// The next explicit or foreground check may confirm access again.
+  void refuseRead(AccessReady issuedUnder, {SessionRefusal? refusal}) {
+    if (!identical(state, issuedUnder)) return;
+    final viewer = ref.read(connectedAccountSessionProvider);
+    _invalidate();
+    _requested = false;
+    state = const AccessUnavailable._();
+    if (refusal == SessionRefusal.checkSession && viewer != null) {
+      unawaited(ref.read(accountProvider.notifier).checkSession(viewer));
+    }
+  }
+
   Future<void> _requestRead() {
     if (ref.read(connectedAccessClientProvider) == null) return Future.value();
     _invalidate();

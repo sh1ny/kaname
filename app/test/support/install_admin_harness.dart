@@ -1,0 +1,168 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:kaname_app/esi_sso/data/connected_account.dart';
+import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/server/data/server_address.dart';
+import 'package:kaname_app/server/logic/server_status.dart';
+import 'package:kaname_client/kaname_client.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../server/fake_server_health.dart';
+import '../static_data/server_static_data_status_notifier_test.dart'
+    show FakeStatusClient;
+import 'pump_shell.dart';
+
+final _origin = Uri.parse('https://kaname.test/api/');
+const _account = '901';
+const _proof = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+/// Encodes an actual generated RPC response for the test transport.
+http.Response adminReply(Object? body, {int status = 200}) => http.Response(
+  jsonEncode(body),
+  status,
+  headers: {'content-type': 'application/json'},
+);
+
+final _actor = NotifierProvider<_Actor, ConnectedSession?>(_Actor.new);
+
+final class _Actor extends Notifier<ConnectedSession?> {
+  @override
+  ConnectedSession? build() => null;
+
+  void set(ConnectedSession? session) => state = session;
+}
+
+/// Controlled responses at the wire boundary of the real Admin routes.
+final class InstallAdminHarness {
+  InstallAdminHarness._(this.grants);
+
+  final List<String> grants;
+  final health = FakeServerHealth();
+  final status = FakeStatusClient();
+  final requests = <({String method, Map<String, Object?> body})>[];
+  DateTime now = DateTime.utc(2026, 12, 14, 14, 7);
+  late final ShellHarness shell;
+
+  FutureOr<http.Response> Function()? summary;
+  FutureOr<http.Response> Function()? sweep;
+  FutureOr<http.Response> Function(Map<String, Object?>)? policy;
+
+  static Future<ConnectedSession> _login(String token) async {
+    final viewer = {
+      'memberId': _account,
+      'characterId': '415',
+      'characterName': 'Fixture Pilot',
+      'admin': true,
+    };
+    final httpClient = MockClient(
+      (r) async => switch (r.url.pathSegments.last) {
+        'begin' => adminReply({
+          'attemptId': _proof,
+          'authorizationUrl': 'https://login.eveonline.com/oauth',
+        }),
+        'complete' => adminReply({...viewer, 'session': token}),
+        'viewer' => adminReply(viewer),
+        _ => fail('Unexpected login request: ${r.url.path}'),
+      },
+    );
+    try {
+      final account = ConnectedAccount(_origin, httpClient, native: false);
+      final (_, attempt) = await account.start();
+      final (_, session) = await account.complete(attempt!);
+      return session!;
+    } finally {
+      httpClient.close();
+    }
+  }
+
+  /// Rebinds the socket to a new credential for the same account.
+  Future<void> replaceViewer() async {
+    final fresh = await _login('baaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    shell.container.read(_actor.notifier).set(fresh);
+  }
+
+  int count(String method) => requests.where((r) => r.method == method).length;
+
+  HealthReport healthy() => HealthReport(
+    version: '0.2.0',
+    postgres: DependencyStatus.up,
+    redis: DependencyStatus.up,
+  );
+
+  Future<http.Response> _serve(http.Request request) async {
+    if (request.url.host == 'images.evetech.net') {
+      return http.Response('', 404);
+    }
+    final method = request.url.pathSegments.last;
+    final raw = method == 'installedPolicy'
+        ? jsonDecode(request.body) as Map<String, Object?>
+        : const <String, Object?>{};
+    requests.add((method: method, body: raw));
+    return switch (method) {
+      'summary' =>
+        summary?.call() ??
+            adminReply(
+              AccessSummary(
+                status: AccessStatus.ok,
+                accountId: _account,
+                capabilityIds: grants,
+                managesGroups: true,
+                ordinaryCapabilities: const [],
+              ),
+            ),
+      'affiliationSweep' =>
+        sweep?.call() ??
+            adminReply(
+              AffiliationSweepReport(
+                status: AccessStatus.ok,
+                phase: AffiliationSweepPhase.disabled,
+              ),
+            ),
+      'installedPolicy' => policy!(raw),
+      _ => fail('Unexpected Admin method: $method'),
+    };
+  }
+}
+
+/// Boots the shipped shell, keeping all transport inside the fixture zone.
+Future<void> withInstallAdmin(
+  WidgetTester tester, {
+  required String location,
+  List<String> grants = const ['access.admin'],
+  Size size = const Size(1440, 900),
+  void Function(InstallAdminHarness)? configure,
+  required Future<void> Function(InstallAdminHarness) run,
+}) async {
+  final fixture = InstallAdminHarness._(grants);
+  final initial = await InstallAdminHarness._login(_proof);
+  configure?.call(fixture);
+  await http.runWithClient(() async {
+    try {
+      fixture.shell = await pumpShell(
+        tester,
+        location: location,
+        size: size,
+        target: ConfiguredServer(_origin),
+        health: fixture.health,
+        statusClient: fixture.status,
+        extraOverrides: [
+          connectedAccountSessionProvider.overrideWith(
+            (ref) => ref.watch(_actor) ?? initial,
+          ),
+          serverCheckClockProvider.overrideWithValue(() => fixture.now),
+        ],
+      );
+      await run(fixture);
+    } finally {
+      for (final check in fixture.health.pending) {
+        if (!check.isCompleted) check.complete(fixture.healthy());
+      }
+      await tester.pump();
+    }
+  }, () => MockClient(fixture._serve));
+}

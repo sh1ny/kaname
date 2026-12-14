@@ -4,5 +4,6 @@ fields:
   status: AccessStatus
   boot: String?
   tree: InstalledTreeKind?
+  coalitionSize: int?
   rows: List<InstalledPolicyRow>
   next: String?

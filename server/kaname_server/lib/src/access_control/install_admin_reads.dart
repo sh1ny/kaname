@@ -93,14 +93,13 @@ final class InstallAdminReads {
     final policy = MemberStateReader.forPod(pod);
     final stamp = policy.configurationId;
     if (stamp == null) return _noPolicy(AccessStatus.unavailable);
-    final total = switch (kind) {
-      InstallPolicyKind.rules => policy.rules.length,
-      InstallPolicyKind.tree => switch (policy.tree) {
-        UnconfiguredOrgTree() => 0,
-        CoalitionOrgTree(:final allianceIds) => allianceIds.length,
-        CorporationOrgTree() || AllianceOrgTree() => 1,
-      },
+    final coalitionSize = switch (policy.tree) {
+      CoalitionOrgTree(:final allianceIds) => allianceIds.length,
+      _ => null,
     };
+    final total = kind == InstallPolicyKind.rules
+        ? policy.rules.length
+        : coalitionSize ?? (policy.treeId == null ? 0 : 1);
     var start = 0;
     if (after != null) {
       if (after.length > 96) return _noPolicy(AccessStatus.invalid);
@@ -125,12 +124,15 @@ final class InstallAdminReads {
       InstallPolicyKind.rules => policy.rules.skip(start).take(_pageSize),
     };
     final resolver = OrganisationLabels.forPod(pod);
-    final rows = [for (final subject in subjects) _row(subject, resolver)];
+    final rows = [
+      for (final subject in subjects) _row(subject, policy, resolver),
+    ];
     final end = start + rows.length;
     return InstalledPolicyPage(
       status: AccessStatus.ok,
       boot: stamp,
       tree: policy.installedTreeKind,
+      coalitionSize: coalitionSize,
       rows: rows,
       next: end < total ? '$stamp.${kind.name}.$end' : null,
     );
@@ -166,12 +168,19 @@ final class InstallAdminReads {
               ),
       };
 
-  static InstalledPolicyRow _row(_Selector item, OrganisationLabels? resolver) {
-    final subject = item.subject;
+  static InstalledPolicyRow _row(
+    _Selector item,
+    MemberStateReader policy,
+    OrganisationLabels? resolver,
+  ) {
+    final inTree = item.selector == InstalledPolicySelector.inTree;
+    final subject = inTree ? policy.treeId?.toString() : item.subject;
     final observed = subject == null
         ? null
         : resolver?.observe((
-            alliance: item.selector == InstalledPolicySelector.alliance,
+            alliance:
+                item.selector == InstalledPolicySelector.alliance ||
+                inTree && policy.tree is AllianceOrgTree,
             id: int.parse(subject, radix: 10),
           ));
     return InstalledPolicyRow(

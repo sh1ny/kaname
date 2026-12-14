@@ -24,6 +24,7 @@ abstract class InstalledPolicyPage
     required this.status,
     this.boot,
     this.tree,
+    this.coalitionSize,
     required this.rows,
     this.next,
   });
@@ -32,6 +33,7 @@ abstract class InstalledPolicyPage
     required _ik7kta6b.AccessStatus status,
     String? boot,
     _iovp394r.InstalledTreeKind? tree,
+    int? coalitionSize,
     required List<_inon11dp.InstalledPolicyRow> rows,
     String? next,
   }) = _InstalledPolicyPageImpl;
@@ -47,6 +49,7 @@ abstract class InstalledPolicyPage
           : _iovp394r.InstalledTreeKind.fromJson(
               (jsonSerialization['tree'] as String),
             ),
+      coalitionSize: jsonSerialization['coalitionSize'] as int?,
       rows: _iwxagaxh.Protocol()
           .deserialize<List<_inon11dp.InstalledPolicyRow>>(
             jsonSerialization['rows'],
@@ -61,6 +64,8 @@ abstract class InstalledPolicyPage
 
   _iovp394r.InstalledTreeKind? tree;
 
+  int? coalitionSize;
+
   List<_inon11dp.InstalledPolicyRow> rows;
 
   String? next;
@@ -72,6 +77,7 @@ abstract class InstalledPolicyPage
     _ik7kta6b.AccessStatus? status,
     String? boot,
     _iovp394r.InstalledTreeKind? tree,
+    int? coalitionSize,
     List<_inon11dp.InstalledPolicyRow>? rows,
     String? next,
   });
@@ -82,6 +88,7 @@ abstract class InstalledPolicyPage
       'status': status.toJson(),
       if (boot != null) 'boot': boot,
       if (tree != null) 'tree': tree?.toJson(),
+      if (coalitionSize != null) 'coalitionSize': coalitionSize,
       'rows': rows.toJson(valueToJson: (v) => v.toJson()),
       if (next != null) 'next': next,
     };
@@ -94,6 +101,7 @@ abstract class InstalledPolicyPage
       'status': status.toJson(),
       if (boot != null) 'boot': boot,
       if (tree != null) 'tree': tree?.toJson(),
+      if (coalitionSize != null) 'coalitionSize': coalitionSize,
       'rows': rows.toJson(valueToJson: (v) => v.toJsonForProtocol()),
       if (next != null) 'next': next,
     };
@@ -112,9 +120,17 @@ class _InstalledPolicyPageImpl extends InstalledPolicyPage {
     required _ik7kta6b.AccessStatus status,
     String? boot,
     _iovp394r.InstalledTreeKind? tree,
+    int? coalitionSize,
     required List<_inon11dp.InstalledPolicyRow> rows,
     String? next,
-  }) : super._(status: status, boot: boot, tree: tree, rows: rows, next: next);
+  }) : super._(
+         status: status,
+         boot: boot,
+         tree: tree,
+         coalitionSize: coalitionSize,
+         rows: rows,
+         next: next,
+       );
 
   /// Returns a shallow copy of this [InstalledPolicyPage]
   /// with some or all fields replaced by the given arguments.
@@ -124,6 +140,7 @@ class _InstalledPolicyPageImpl extends InstalledPolicyPage {
     _ik7kta6b.AccessStatus? status,
     Object? boot = _Undefined,
     Object? tree = _Undefined,
+    Object? coalitionSize = _Undefined,
     List<_inon11dp.InstalledPolicyRow>? rows,
     Object? next = _Undefined,
   }) {
@@ -131,6 +148,7 @@ class _InstalledPolicyPageImpl extends InstalledPolicyPage {
       status: status ?? this.status,
       boot: boot is String? ? boot : this.boot,
       tree: tree is _iovp394r.InstalledTreeKind? ? tree : this.tree,
+      coalitionSize: coalitionSize is int? ? coalitionSize : this.coalitionSize,
       rows: rows ?? this.rows.map((e0) => e0.copyWith()).toList(),
       next: next is String? ? next : this.next,
     );

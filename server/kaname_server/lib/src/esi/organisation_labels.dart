@@ -10,8 +10,8 @@ import '../generated/protocol.dart';
 /// A public ID is unique only within its organisation kind.
 typedef OrganisationKey = ({bool alliance, int id});
 
-/// Public display data, never an affiliation or a membership decision.
-typedef PublicLabel = ({String name, String ticker});
+/// An EVE name answer, with empty fields when no usable name was given.
+typedef PublicLabel = ({String? name, String? ticker});
 
 typedef _Batch = ({
   int session,
@@ -20,7 +20,11 @@ typedef _Batch = ({
   Set<OrganisationKey> keys,
   List<Future<void>> waits,
 });
-typedef _Cached = ({OrganisationLabel? label, DateTime refresh});
+typedef _Cached = ({
+  OrganisationLabel? label,
+  InstallNameState failure,
+  DateTime refresh,
+});
 
 /// Coalesces bounded public lookups across accounts, without retaining rosters.
 final class OrganisationLabels {
@@ -33,20 +37,19 @@ final class OrganisationLabels {
     required DateTime Function() now,
   }) => OrganisationLabels(
     now: now,
-    lookup: (key) async {
-      if (key.alliance) {
-        if (await client.getAlliancesAllianceId(allianceId: key.id)
-            case EsiSuccess(:final body)) {
-          return (name: body.name, ticker: body.ticker);
-        }
-      } else if (await client.getCorporationsCorporationId(
+    lookup: (key) async => key.alliance
+        ? switch (await client.getAlliancesAllianceId(allianceId: key.id)) {
+            EsiSuccess(:final body) => (name: body.name, ticker: body.ticker),
+            EsiError(status: 404) => (name: null, ticker: null),
+            _ => null,
+          }
+        : switch (await client.getCorporationsCorporationId(
             corporationId: key.id,
-          )
-          case EsiSuccess(:final body)) {
-        return (name: body.name, ticker: body.ticker);
-      }
-      return null;
-    },
+          )) {
+            EsiSuccess(:final body) => (name: body.name, ticker: body.ticker),
+            EsiError(status: 404) => (name: null, ticker: null),
+            _ => null,
+          },
   );
 
   static final _installed = Expando<OrganisationLabels>();
@@ -128,7 +131,7 @@ final class OrganisationLabels {
       state: label != null
           ? InstallNameState.available
           : coolingDown
-          ? InstallNameState.unavailable
+          ? existing.failure
           : InstallNameState.pending,
     );
   }
@@ -175,14 +178,18 @@ final class OrganisationLabels {
 
   Future<void> _resolve(OrganisationKey key) async {
     OrganisationLabel? result;
+    var failure = InstallNameState.unavailable;
     final end = _now().add(const Duration(seconds: 15));
     try {
       final reply = await _lookup(key);
       if (reply != null && _now().isBefore(end)) {
-        final name = reply.name.trim();
-        final ticker = reply.ticker.trim();
-        if (name.isNotEmpty &&
+        failure = InstallNameState.missing;
+        final name = reply.name?.trim();
+        final ticker = reply.ticker?.trim();
+        if (name != null &&
+            name.isNotEmpty &&
             name.length <= 256 &&
+            ticker != null &&
             ticker.isNotEmpty &&
             ticker.length <= 32) {
           result = OrganisationLabel(
@@ -200,6 +207,7 @@ final class OrganisationLabels {
       if (_cache.length >= 2048) _cache.remove(_cache.keys.first);
       _cache[key] = (
         label: result ?? old?.label,
+        failure: failure,
         refresh: _now().add(
           result == null
               ? const Duration(minutes: 5)

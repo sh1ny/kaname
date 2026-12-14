@@ -185,10 +185,13 @@ final class AccountPrompt extends CommandAction {
 /// Opens [location]: chosen like a page (design D12).
 final class OpenLocation extends CommandAction {
   /// Creates the action.
-  const OpenLocation(this.location);
+  const OpenLocation(this.location, {this.target});
 
   /// Where the command leads.
   final String location;
+
+  /// Optional exact authority the offer was based on.
+  final Object? target;
 }
 
 /// Runs [run] at once, against [target], the thing the command was listed

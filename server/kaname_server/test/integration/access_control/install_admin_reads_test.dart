@@ -149,6 +149,7 @@ void main() {
     final first = await policy(admin);
     expect(first, containsPair('status', 'ok'));
     expect(first, containsPair('tree', 'coalition'));
+    expect(first, containsPair('coalitionSize', 53));
     expect(
       rows(first).map((r) => r['subject']),
       List.generate(50, (i) => '${99000001 + i}'),
@@ -175,11 +176,22 @@ void main() {
     final invalid = await policy(admin, after: '${first['boot']}.tree.100');
     expect(invalid['status'], 'invalid');
     expect(rows(invalid), isEmpty);
-    await install.start(environment: _declarations);
+    await install.start(
+      environment: const {
+        'KANAME_ORG_TREE': 'alliance:99000002',
+        'KANAME_MEMBER_STATE_RULES': 'tree=guest',
+      },
+    );
     final stopped = await policy(admin, after: after);
     expect(stopped['status'], 'notFound');
     expect(rows(stopped), isEmpty);
-    expect((await policy(admin))['boot'], isNot(first['boot']));
+    final changed = await policy(admin, kind: 'rules');
+    expect(changed['boot'], isNot(first['boot']));
+    expect(changed['coalitionSize'], isNull);
+    expect(
+      rows(changed).map((r) => (r['selector'], r['subject'], r['state'])),
+      [('inTree', '99000002', 'guest')],
+    );
   }, timeout: _hang);
 
   test(
@@ -195,7 +207,7 @@ void main() {
           await reply.future;
           return key.id == 99000001
               ? (name: 'Fixture alliance', ticker: 'FIX')
-              : null;
+              : (name: null, ticker: null);
         },
       );
       await install.db(
@@ -223,7 +235,7 @@ void main() {
       final refreshed = await policy(admin);
       expect(rows(refreshed).take(2).map((r) => (r['nameState'], r['name'])), [
         ('available', 'Fixture alliance'),
-        ('unavailable', null),
+        ('missing', null),
       ]);
     },
     timeout: _hang,

@@ -2850,6 +2850,386 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your rights changed while it was open. If you still need it, ask an admin of this Kaname.';
 
   @override
+  String get installHealthTitle => 'Install health';
+
+  @override
+  String get installHealthOpen => 'Open Install health';
+
+  @override
+  String get installCheckNow => 'Check now';
+
+  @override
+  String get installNoAnswerYet => 'No answer yet';
+
+  @override
+  String get installNotKnown => 'Not known';
+
+  @override
+  String get installTileMissing => 'Kaname couldn\'t load this.';
+
+  @override
+  String get installNoAnswer => 'Kaname got no answer from the server.';
+
+  @override
+  String get installNoAnswerDetail =>
+      'It may be down, or your connection may be.';
+
+  @override
+  String installVersionChecked(String version, String time) {
+    return 'Server version $version · Checked $time';
+  }
+
+  @override
+  String installLastTried(String time) {
+    return 'Last tried $time';
+  }
+
+  @override
+  String installTimeAgo(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutes ago',
+      one: '1 minute ago',
+      zero: 'just now',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String installTodayAt(String time) {
+    return 'today at $time';
+  }
+
+  @override
+  String get installCheckedAllFine => 'Checked. Everything is fine.';
+
+  @override
+  String installCheckedProblems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Checked. $count problems.',
+      one: 'Checked. 1 problem.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get installDatabase => 'Database';
+
+  @override
+  String get installCache => 'Cache';
+
+  @override
+  String get installDatabaseUp => 'The server reaches Postgres.';
+
+  @override
+  String get installDatabaseDown =>
+      'The server can\'t reach Postgres. Signing in and most pages fail until it can.';
+
+  @override
+  String get installCacheUp => 'The server reaches Redis.';
+
+  @override
+  String get installCacheDown =>
+      'The server can\'t reach Redis. Live updates and background work may stop until it can.';
+
+  @override
+  String get installStaticOpen => 'Open Static data';
+
+  @override
+  String get installAskStaticAdmin => 'Ask a static-data admin.';
+
+  @override
+  String get installNotImported => 'Not imported';
+
+  @override
+  String get installNotImportedDetail =>
+      'This server has no static data yet. Item names and the search stay empty until it has.';
+
+  @override
+  String get installNewerWaiting => 'Newer build waiting';
+
+  @override
+  String installNewerWaitingDetail(int active, int waiting) {
+    return 'Build $active is active. Build $waiting is ready, and auto-update is off.';
+  }
+
+  @override
+  String get installLastUpdateFailed => 'Last update failed';
+
+  @override
+  String installLastUpdateFailedDetail(int active, String time) {
+    return 'Build $active is still active. The last update failed $time.';
+  }
+
+  @override
+  String get installRestartNeeded => 'Restart needed';
+
+  @override
+  String get installStaticStuck =>
+      'Work on static data is stuck. Restart the server.';
+
+  @override
+  String installBuildAutoOn(int build) {
+    return 'Build $build is active. Auto-update is on.';
+  }
+
+  @override
+  String installBuildAutoOff(int build) {
+    return 'Build $build is active. Auto-update is off.';
+  }
+
+  @override
+  String get installSweepTitle => 'Affiliation check';
+
+  @override
+  String get installSweepDisabled => 'Not set up';
+
+  @override
+  String get installSweepDisabledDetail =>
+      'This server isn\'t set up to look up corporations and alliances. Member states stay as they are, even when someone leaves.';
+
+  @override
+  String get installSweepNeeds =>
+      'It needs Redis, background jobs and a service secret on the server.';
+
+  @override
+  String get installSweepNotRun => 'Not run yet';
+
+  @override
+  String get installSweepNotRunDetail =>
+      'It hasn\'t run since the server started. It starts by itself and then repeats, as a rule once an hour.';
+
+  @override
+  String get installSweepRunning => 'Running';
+
+  @override
+  String installSweepRunningDetail(String time) {
+    return 'Started $time.';
+  }
+
+  @override
+  String get installSweepFinished => 'Finished';
+
+  @override
+  String installSweepFinishedDetail(String time) {
+    return 'Ran $time. It looks up the corporation and alliance of every character, as a rule once an hour.';
+  }
+
+  @override
+  String get installSweepSkipped => 'Some skipped';
+
+  @override
+  String installSweepSkippedDetail(String time) {
+    return 'Ran $time, but skipped some characters. They keep the corporation and alliance that Kaname saw last. The next run tries them again.';
+  }
+
+  @override
+  String get installSweepFailed => 'Failed';
+
+  @override
+  String installSweepFailedDetail(String time) {
+    return 'The run stopped $time, before the end. Some characters may be up to date, and the others keep what Kaname saw last. The next run starts over.';
+  }
+
+  @override
+  String get installTreeTitle => 'Organisation tree';
+
+  @override
+  String get installTreeSubtitle => 'Which corporations belong to this Kaname.';
+
+  @override
+  String get installRulesTitle => 'Member-state rules';
+
+  @override
+  String get installRulesSubtitle =>
+      'What makes a character a member or a guest.';
+
+  @override
+  String get installServerSetting => 'Set on the server';
+
+  @override
+  String installServerSettingDetail(String setting) {
+    return 'You can read this here but not change it. Whoever runs the server sets it with $setting and restarts Kaname.';
+  }
+
+  @override
+  String get installTreeAlliance => 'Your organisation is an alliance';
+
+  @override
+  String get installTreeAllianceDetail =>
+      'Every corporation in the alliance belongs to it.';
+
+  @override
+  String get installTreeCorporation => 'Your organisation is a corporation';
+
+  @override
+  String get installTreeCorporationDetail =>
+      'Only this corporation belongs to it.';
+
+  @override
+  String installTreeCoalition(int count) {
+    return 'Your organisation is a coalition of $count alliances';
+  }
+
+  @override
+  String get installTreeCoalitionDetail =>
+      'Every corporation in these alliances belongs to it.';
+
+  @override
+  String get installTreeMissing => 'No organisation is set';
+
+  @override
+  String get installTreeMissingDetail =>
+      'Nobody can be a member until whoever runs the server sets one. A guest rule still works without it.';
+
+  @override
+  String get installAlliance => 'Alliance';
+
+  @override
+  String get installCorporation => 'Corporation';
+
+  @override
+  String installWithTicker(String kind, String ticker) {
+    return '$kind · $ticker';
+  }
+
+  @override
+  String get installUnknownAlliance => 'An alliance without a known name';
+
+  @override
+  String get installUnknownCorporation => 'A corporation without a known name';
+
+  @override
+  String get installNoName =>
+      'EVE Online gave no name for it. The setting works all the same.';
+
+  @override
+  String get installAlliancePending => 'An alliance';
+
+  @override
+  String get installCorporationPending => 'A corporation';
+
+  @override
+  String get installNamePendingDetail => 'Its name is still loading.';
+
+  @override
+  String get installNamesPending => 'Some names are still loading.';
+
+  @override
+  String get installRefreshNames => 'Refresh names';
+
+  @override
+  String get installRefreshingNames => 'Refreshing…';
+
+  @override
+  String get installNamesFailed => 'Kaname couldn\'t refresh the names.';
+
+  @override
+  String get installNamesLoaded => 'All names loaded.';
+
+  @override
+  String get installShowMore => 'Show more';
+
+  @override
+  String get installMoreLoaded => 'More loaded';
+
+  @override
+  String get installMoreFailed => 'Kaname couldn\'t load the rest of the list.';
+
+  @override
+  String get installRestartedList =>
+      'The settings on the server changed, so the list starts again from the top.';
+
+  @override
+  String get installTreeFailed =>
+      'Kaname couldn\'t load the organisation tree.';
+
+  @override
+  String get installRulesFailed =>
+      'Kaname couldn\'t load the member-state rules.';
+
+  @override
+  String get installRulesOrder =>
+      'Kaname takes the first rule that fits a character, from the top down.';
+
+  @override
+  String get installRuleCorporations => 'Corporations';
+
+  @override
+  String get installRuleAlliances => 'Alliances';
+
+  @override
+  String get installRuleRest => 'The rest of your organisation';
+
+  @override
+  String installRuleNumbered(int number, String group) {
+    return '$number. $group';
+  }
+
+  @override
+  String installAnyoneElseIn(String name) {
+    return 'Anyone else in $name';
+  }
+
+  @override
+  String get installAnyoneElseCoalition => 'Anyone else in your coalition';
+
+  @override
+  String installAnyOfAlliances(int count) {
+    return 'Any of its $count alliances';
+  }
+
+  @override
+  String get installWholeOrganisation => 'Your whole organisation';
+
+  @override
+  String get installEveryoneElse => 'Everyone else';
+
+  @override
+  String get installAnyOtherCharacter => 'Any other character';
+
+  @override
+  String get installNoRuleFits => 'No rule fits';
+
+  @override
+  String get installRuleMember => 'Member';
+
+  @override
+  String get installRuleGuest => 'Guest';
+
+  @override
+  String get installRuleNeither => 'Neither';
+
+  @override
+  String get installOnlyInTreeMember =>
+      'Only a character inside your organisation can be a member. For anyone outside it, a rule that says Member gives nothing.';
+
+  @override
+  String get installNoRules => 'No rules are set';
+
+  @override
+  String get installNoRulesDetail =>
+      'Nobody is a member or a guest, not even in your organisation. Access then comes only from groups.';
+
+  @override
+  String get installNoTreeNoMembers =>
+      'No organisation is set, so nobody can be a member.';
+
+  @override
+  String get installGuestStillWorks => 'Guest rules still work.';
+
+  @override
+  String get installRuleNoEffect => 'No effect';
+
+  @override
+  String installRuleSays(String state) {
+    return 'The rule says $state.';
+  }
+
+  @override
   String get pageLicences => 'Licences';
 
   @override

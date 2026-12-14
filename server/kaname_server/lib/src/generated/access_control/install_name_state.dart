@@ -16,6 +16,7 @@ import 'package:serverpod/serverpod.dart' as _is;
 enum InstallNameState implements _is.SerializableModel {
   available,
   pending,
+  missing,
   unavailable;
 
   static InstallNameState fromJson(String name) {
@@ -24,6 +25,8 @@ enum InstallNameState implements _is.SerializableModel {
         return InstallNameState.available;
       case 'pending':
         return InstallNameState.pending;
+      case 'missing':
+        return InstallNameState.missing;
       case 'unavailable':
         return InstallNameState.unavailable;
       default:

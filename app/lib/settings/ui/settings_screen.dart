@@ -5,13 +5,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../logic/section_requests.dart';
 
-/// The layout and keyboard heading of one personal Settings page.
+/// The layout and keyboard heading of a Settings or Admin page.
 class SettingsScreen extends StatelessWidget {
   /// Lays out the page [title], introduction and [children].
   const SettingsScreen({
     required this.title,
     required this.children,
     this.description,
+    this.action,
+    this.maxWidth = 640,
     super.key,
   });
 
@@ -21,43 +23,66 @@ class SettingsScreen extends StatelessWidget {
   /// What the page affects, if a heading alone is not enough.
   final String? description;
 
+  /// The page's primary action, beside the heading when space permits.
+  final Widget? action;
+
+  /// The maximum width of the page's content.
+  final double maxWidth;
+
   /// The page's contents in reading order.
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final side = constraints.maxWidth < 600 ? EmberSpace.lg : EmberSpace.xxl;
+      final narrow = constraints.maxWidth < 600;
+      final side = narrow ? EmberSpace.lg : EmberSpace.xxl;
       final colors = EmberColors.of(context);
+      final heading = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: EmberSpace.xs,
+        children: [
+          SettingsHeading(
+            child: Text(
+              title,
+              style: EmberType.headline.copyWith(color: colors.ink),
+            ),
+          ),
+          if (description case final text?)
+            Text(
+              text,
+              style: EmberType.body.copyWith(color: colors.inkSecondary),
+            ),
+        ],
+      );
+      final primary = action;
       return SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(side, 44, side, EmberSpace.xxl),
         child: Align(
           alignment: AlignmentDirectional.topStart,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
+            constraints: BoxConstraints(maxWidth: maxWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: EmberSpace.lg,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: EmberSpace.xs,
-                  children: [
-                    SettingsHeading(
-                      child: Text(
-                        title,
-                        style: EmberType.headline.copyWith(color: colors.ink),
-                      ),
-                    ),
-                    if (description case final text?)
-                      Text(
-                        text,
-                        style: EmberType.body.copyWith(
-                          color: colors.inkSecondary,
-                        ),
-                      ),
-                  ],
-                ),
+                if (primary == null)
+                  heading
+                else if (narrow)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: EmberSpace.sm,
+                    children: [heading, primary],
+                  )
+                else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: EmberSpace.md,
+                    children: [
+                      Expanded(child: heading),
+                      primary,
+                    ],
+                  ),
                 ...children,
               ],
             ),

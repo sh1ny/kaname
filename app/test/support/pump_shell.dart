@@ -22,6 +22,7 @@ import 'package:kaname_app/static_data/data/bundle_announcements.dart';
 import 'package:kaname_app/static_data/data/bundle_downloader.dart';
 import 'package:kaname_app/static_data/data/bundle_store.dart';
 import 'package:kaname_app/static_data/data/report_client.dart';
+import 'package:kaname_app/static_data/data/status_client.dart';
 import 'package:kaname_app/static_data/logic/admin_session_notifier.dart';
 import 'package:kaname_app/static_data/logic/server_static_data_status_notifier.dart';
 import 'package:kaname_app/static_data/logic/static_data_notifier.dart';
@@ -90,6 +91,7 @@ Future<ShellHarness> pumpShell(
   BundleAnnouncementSource? bundleSource,
   BundleDownloader? bundleDownloader,
   StaticDataReportClient? reportClient,
+  StaticDataStatusClient? statusClient,
   BrowserHistory? browserHistory,
   bool settle = true,
   bool realGate = false,
@@ -114,7 +116,7 @@ Future<ShellHarness> pumpShell(
         serverHealthProvider.overrideWithValue(health ?? FakeServerHealth()),
         serverCheckTimeoutProvider.overrideWithValue(checkTimeout),
         appVersionProvider.overrideWithValue(version),
-        staticDataStatusClientProvider.overrideWithValue(null),
+        staticDataStatusClientProvider.overrideWithValue(statusClient),
         changeReportClientProvider.overrideWithValue(reportClient),
         staticDataAdminClientProvider.overrideWithValue(null),
         bundleStoreProvider.overrideWithValue(bundleStore ?? FakeBundleStore()),

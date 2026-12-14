@@ -58,7 +58,7 @@ final class PaletteCommand extends PaletteItem {
 
   @override
   PaletteIdentity get identity => CommandIdentity(command.id, switch (action) {
-    OpenLocation(:final location) => location,
+    OpenLocation(:final location, :final target) => target ?? location,
     RunNow(:final target) || AccountPrompt(:final target) => target,
   });
 
