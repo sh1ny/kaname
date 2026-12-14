@@ -123,7 +123,19 @@ final class ReplacedNotice extends GateNotice {
 /// it.
 final class WriteNotice extends GateNotice {
   /// Creates the notice.
-  const WriteNotice(this.words, {super.sessionRef, super.epoch});
+  const WriteNotice(
+    this.words, {
+    super.sessionRef,
+    super.epoch,
+    this.addition,
+    this.unknownLink = false,
+  });
+
+  /// Only the original viewer and epoch may use this link result.
+  final AccountAddition? addition;
+
+  /// Account data, not a repetition of the approval, can settle the display.
+  final bool unknownLink;
 
   /// What happened.
   final WriteWords words;
@@ -464,7 +476,7 @@ final class SignInNotifier extends Notifier<SignInState> {
           await _settleWrite(tracked, null);
         case WebOutcomeSettled(:final kind):
           _parked.remove(tracked);
-          await _settleWrite(tracked, kind);
+          await _settleWrite(tracked, kind, name: outcome.name);
       }
       if (!ref.mounted) return;
     }
@@ -487,7 +499,7 @@ final class SignInNotifier extends Notifier<SignInState> {
         if (tracked.attempt.kind == WebAttemptKind.signIn) {
           await _settleSignIn(tracked, outcome);
         } else {
-          await _settleWrite(tracked, outcome.kind);
+          await _settleWrite(tracked, outcome.kind, name: outcome.name);
         }
     }
     return true;
@@ -608,14 +620,42 @@ final class SignInNotifier extends Notifier<SignInState> {
   /// What a write outcome does to the views, by kind (design D12).
   Future<void> _settleWrite(
     TrackedAttempt tracked,
-    WebOutcomeKind? kind,
-  ) async {
+    WebOutcomeKind? kind, {
+    String? name,
+  }) async {
     if (tracked.onPermission case final settle?) {
       _drop(tracked);
       await settle(tracked.attempt, kind, tracked.shown);
       return;
     }
     final link = tracked.attempt.kind == WebAttemptKind.link;
+    final wasTracked = _tracks(tracked);
+    AccountAddition? addition;
+    if (link &&
+        tracked.recordedRef == _shownRef &&
+        tracked.recordedEpoch == _epoch) {
+      final actor = ref.read(accountProvider).connected;
+      if (kind == WebOutcomeKind.linked && actor != null) {
+        addition = await actor.collectLink(tracked.attempt);
+        if (!ref.mounted) return;
+        if (wasTracked && !_tracks(tracked) && !_parked.contains(tracked)) {
+          return;
+        }
+        _parked.remove(tracked);
+        if (addition == null || addition is RefusedAddition) {
+          addition = null;
+          kind = null;
+        }
+      } else if (name != null &&
+          name.isNotEmpty &&
+          (kind == WebOutcomeKind.ownershipChanged ||
+              kind == WebOutcomeKind.onAnotherAccount)) {
+        addition = RefusedAddition(
+          changedOwner: kind == WebOutcomeKind.ownershipChanged,
+          name: name,
+        );
+      }
+    }
     final (WriteWords words, bool advance, bool reload) = switch (kind) {
       WebOutcomeKind.linked when link => (WriteWords.added, true, true),
       WebOutcomeKind.granted when !link => (WriteWords.granted, false, true),
@@ -656,6 +696,8 @@ final class SignInNotifier extends Notifier<SignInState> {
       words,
       tracked.recordedRef,
       tracked.recordedEpoch + (advance ? 1 : 0),
+      addition: addition,
+      unknownLink: link && words == WriteWords.unconfirmed,
     );
     if (!reload) {
       _announce(pending);
@@ -692,6 +734,8 @@ final class SignInNotifier extends Notifier<SignInState> {
       notice: _isShown(pending)
           ? WriteNotice(
               pending.words,
+              addition: pending.addition,
+              unknownLink: pending.unknownLink,
               sessionRef: pending.sessionRef,
               epoch: pending.epoch,
             )
@@ -923,7 +967,15 @@ final class SignInNotifier extends Notifier<SignInState> {
 
 /// A write outcome whose words wait for the views to reload.
 final class _PendingReload {
-  const _PendingReload(this.words, this.sessionRef, this.epoch);
+  const _PendingReload(
+    this.words,
+    this.sessionRef,
+    this.epoch, {
+    this.addition,
+    this.unknownLink = false,
+  });
+  final AccountAddition? addition;
+  final bool unknownLink;
 
   final WriteWords words;
 

@@ -1465,8 +1465,14 @@ final class SsoRoute {
             if (attempt.privateLink) {
               final result = switch (linked) {
                 Linked() => linked.privateResult(),
-                OnAnotherAccount() => {'status': 'onAnotherAccount'},
-                LinkOwnershipChanged() => {'status': 'ownershipChanged'},
+                OnAnotherAccount() => {
+                  'status': 'onAnotherAccount',
+                  'characterName': identity.name,
+                },
+                LinkOwnershipChanged() => {
+                  'status': 'ownershipChanged',
+                  'characterName': identity.name,
+                },
                 LinkRefused() => null,
               };
               if (result == null) return _failure(403);

@@ -703,6 +703,7 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
     // Add-character finishes on the callback; the starting tab hears it.
     const linkFrom = { browser: browser.log.length, harness: harness.log.length };
     await starter.press(arb.accountAdd);
+    await starter.press(arb.gateSignInButton);
     const linkTab = await browser.nextTab(linkFrom.browser, starter);
     const { item: linkAuth } = await harness.log.wait(
       'the add-character attempt reaches the stand-in',
@@ -717,7 +718,7 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
     // The starting tab answers from behind the link tab, then shows the result.
     assert.equal((await linkTab.answered()).type, 'kaname-sign-in-seen');
     await starter.front();
-    await starter.label(arb.writeAdded);
+    await starter.label(words('accountAdded','Pilot 411'));
     // The roster refreshes by itself: with no press on the starting tab it
     // lists the character just linked. A stale roster waits here until the
     // test's own hang guard fails it.

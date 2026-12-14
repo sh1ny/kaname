@@ -2317,6 +2317,252 @@ abstract class AppLocalizations {
   /// **'Blocked'**
   String get accountBlocked;
 
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the alt on EVE Online. If EVE signs you in as your main, choose Switch character first.'**
+  String get accountAddHint;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname asks for no permissions now. You can allow them later.'**
+  String get accountAddPrivacy;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} added'**
+  String accountAdded(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} added, and its own Kaname account was closed. Any EVE permissions it has stay as they are. Undo takes it off this account but doesn\'t bring that one back.'**
+  String accountAbsorbed(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get accountUndo;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo available for 8 seconds.'**
+  String get accountUndoSpoken;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Taking {name} off your account…'**
+  String accountUndoing(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is off your account again'**
+  String accountUndone(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is off your account again. Its old Kaname account stays closed. Signing in as {name} starts a new one.'**
+  String accountRetired(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s too late to undo adding {name}. Check your characters to see your account as it is now.'**
+  String accountTooLate(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t undo that. The server refused it, so it changed nothing. Check your characters to see your account as it is now.'**
+  String get accountUndoRefused;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get accountOpen;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Account and characters'**
+  String get accountOpenPage;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm that {name} was taken off. Sign in again to see your account as it is now.'**
+  String accountUndoUnknown(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is already on this account. Nothing changed.'**
+  String accountAlready(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'To add another one, choose Switch character on EVE Online.'**
+  String get accountSwitch;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is linked to another Kaname account. Nothing changed.'**
+  String accountElsewhere(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} changed EVE accounts, so it wasn\'t added.'**
+  String accountOwnership(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to Kaname as {name} once, then add it again.'**
+  String accountOwnershipHint(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm the change. Your account has been reloaded.'**
+  String get accountAddUnknown;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your characters before you try again.'**
+  String get accountBeforeRetry;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm the change. Your characters couldn\'t be reloaded either, so Kaname can\'t say whether one was added.'**
+  String get accountAddLost;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Your main is the name {organisation} sees for you. Making {name} your main changes neither your access nor who you are signed in as.'**
+  String accountMainWhy(String organisation, String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Making {name} your main changes neither your access nor who you are signed in as.'**
+  String accountMainEffect(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Making main…'**
+  String get accountMaking;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is your main now'**
+  String accountNewMain(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t change your main. It\'s still {name}.'**
+  String accountMainRefused(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm your new main.'**
+  String get accountMainUncertain;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t make {name} your main.'**
+  String accountMainOther(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Your main is {name} now.'**
+  String accountMainChanged(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Your main is {name}.'**
+  String accountMainStill(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'It is no longer on your account.'**
+  String get accountMainGone;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Your characters couldn\'t be reloaded either, so Kaname can\'t say who your main is.'**
+  String get accountMainUnknown;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'This is your main. Make another character your main first, then you can remove {name}.'**
+  String accountMainBlocked(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is the only character on your account, so it can\'t be removed.'**
+  String accountOnly(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was removed from the account, so you are signed out here. Signing in as {name} would start a new account.'**
+  String accountSelfRemoved(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Only {name} makes you a member of {organisation}. Without it your member status ends.'**
+  String accountOnlyMember(String name, String organisation);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Without it your member status ends.'**
+  String get accountMemberEnds;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'You stay a guest through {name}.'**
+  String accountStaysGuest(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Only {name} makes you a guest. Without it your guest status ends.'**
+  String accountOnlyGuest(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Your sign-in ended. This computer had already deleted its EVE permission for one character. Sign in again to check your characters.'**
+  String get accountDeletionInterrupted;
+
   /// No description provided for @accountAdd.
   ///
   /// In en, this message translates to:
@@ -4606,7 +4852,7 @@ abstract class AppLocalizations {
   /// Notice: an add-character attempt linked a character.
   ///
   /// In en, this message translates to:
-  /// **'Character added.'**
+  /// **'The character you chose is on your account.'**
   String get writeAdded;
 
   /// Notice: a permission attempt granted the permission.

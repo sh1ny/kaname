@@ -11,7 +11,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../settings/settings_sections.dart';
 import '../data/character_access.dart';
-import '../data/connected_account.dart';
 import '../logic/account.dart';
 import '../logic/account_destination.dart';
 import '../logic/character_access.dart';
@@ -19,6 +18,7 @@ import '../logic/member_roster.dart';
 import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
 import 'account_access.dart';
+import 'account_actions.dart';
 import 'account_character_card.dart';
 import 'character_details.dart';
 import 'character_unlink_dialog.dart';
@@ -277,20 +277,7 @@ final class _AccountCharactersState extends ConsumerState<AccountCharacters> {
                 key: SignInKeys.addCharacter,
                 icon: const Icon(Icons.add),
                 label: Text(l.accountAdd),
-                onPressed: writing
-                    ? null
-                    : () {
-                        if (web) {
-                          final win = ref.read(windowOpenerProvider).open();
-                          unawaited(
-                            ref
-                                .read(signInProvider.notifier)
-                                .pressWrite(WebAttemptKind.link, win),
-                          );
-                        } else {
-                          unawaited(notifier.linkCharacter());
-                        }
-                      },
+                onPressed: writing ? null : () => showAccountAdd(context, ref),
               ),
           ],
         ),

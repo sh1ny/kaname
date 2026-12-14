@@ -15,6 +15,7 @@ import '../data/desktop_platform.dart';
 import '../logic/account.dart';
 import '../logic/character_access.dart';
 import '../logic/session_platform.dart';
+import 'character_membership.dart';
 import 'character_monogram.dart';
 import 'permission_sheet.dart';
 import 'skills_refusal_view.dart';
@@ -270,6 +271,11 @@ final class _DetailsState extends ConsumerState<_Details> {
                           icon: const Icon(Icons.close),
                         ),
                       ],
+                    ),
+                    CharacterMembership(
+                      character: widget.character,
+                      info: state.details,
+                      idle: state.work == AccessWork.idle,
                     ),
                     Semantics(
                       header: true,

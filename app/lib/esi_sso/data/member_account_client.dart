@@ -146,8 +146,15 @@ final class MemberAccountClient {
   /// Selects a different main. `null` means HTTP 401 or 409, so the caller
   /// must check the viewer. HTTP 403 is a refusal and leaves the session
   /// alone.
-  Future<MemberAccountStatus?> makeMain(String character) =>
-      _mutate(() => _client.memberAccount.makeMain(character));
+  Future<MemberAccountStatus?> makeMain(
+    String character, {
+    String? revision,
+    String? expectedMain,
+  }) => _mutate(
+    () => revision == null
+        ? _client.memberAccount.makeMain(character)
+        : _client.memberAccount.chooseMain(character, revision, expectedMain!),
+  );
 
   /// Detaches a character. An outcome from a different mutation does not
   /// settle the unlink, even if the reply decodes.
@@ -155,6 +162,7 @@ final class MemberAccountClient {
     String character, {
     required CharacterInfo? checked,
     required bool removePermissions,
+    String? expectedMain,
   }) async {
     if (checked == null && removePermissions ||
         checked != null && checked.pilot.characterId != character) {
@@ -168,6 +176,18 @@ final class MemberAccountClient {
               'memberAccount',
               'unlink',
               {'characterId': character},
+            )
+          : expectedMain != null
+          ? _client.memberAccount.removeCharacter(
+              character,
+              checked.revision,
+              checked.generation,
+              checked.phase.name,
+              removePermissions,
+              expectedMain,
+              checked.consequence!.rank,
+              checked.consequence!.remaining,
+              checked.consequence!.name,
             )
           : _client.memberAccount.unlinkCharacter(
               character,

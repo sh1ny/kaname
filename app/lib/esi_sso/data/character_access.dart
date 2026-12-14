@@ -67,6 +67,7 @@ final class CharacterInfo {
     this.canRead,
     this.canAllow,
     this.canRemove,
+    this.consequence,
   );
 
   /// Name and number of the linked target, not the session's signer.
@@ -98,6 +99,9 @@ final class CharacterInfo {
 
   /// Remove erases server authority only.
   final bool canRemove;
+
+  /// Compared again on removal. An older response has no consequence fields.
+  final ({String rank, String remaining, String? name})? consequence;
 
   /// The revision to present when acting on this choice.
   PermissionTarget get target =>
@@ -154,6 +158,28 @@ final class CharacterInfo {
                   phase == ReadingPhase.toDevice)) {
         return null;
       }
+      final consequence = switch (body) {
+        {
+          'rank': final String rank,
+          'remainingRank': final String remaining,
+          'remainingName': final String name,
+        }
+            when rank == 'member' &&
+                remaining == 'guest' &&
+                name.isNotEmpty &&
+                name.length <= 200 =>
+          (rank: rank, remaining: remaining, name: name),
+        {'rank': final String rank, 'remainingRank': final String remaining}
+            when !body.containsKey('remainingName') &&
+                switch ((rank, remaining)) {
+                  ('none', 'none') ||
+                  ('guest', 'none' || 'guest') ||
+                  ('member', 'member' || 'none') => true,
+                  _ => false,
+                } =>
+          (rank: rank, remaining: remaining, name: null),
+        _ => null,
+      };
       return CharacterInfo._(
         AccountPilot(characterId: id, name: name),
         revision,
@@ -165,6 +191,7 @@ final class CharacterInfo {
         read,
         allow,
         remove,
+        consequence,
       );
     }
     return null;

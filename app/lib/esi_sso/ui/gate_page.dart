@@ -17,6 +17,7 @@ import '../logic/session_gate.dart';
 import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
 import 'account_access.dart';
+import 'account_actions.dart';
 import 'character_unlink_dialog.dart';
 import 'sign_in_keys.dart';
 
@@ -47,9 +48,20 @@ class GateHost extends ConsumerWidget {
     final notice = ref.watch(signInProvider.select((state) => state.notice));
     return Column(
       children: [
-        if (notice != null)
+        if (notice != null &&
+            !(notice is WriteNotice &&
+                (notice.addition != null || notice.unknownLink)))
           GateNoticeBar(key: SignInKeys.noticeBar, notice: notice),
-        Expanded(key: const ValueKey('gate.frame'), child: frame()),
+        Expanded(
+          key: const ValueKey('gate.frame'),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              frame(),
+              AccountNotices(location: location),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -455,7 +467,16 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     final enabled = usable && !working && !waiting && !flow.starting;
     final browser = account is AccountBrowser ? account : null;
     final words = flow.words;
-    final ended = account is AccountIdle && account.sessionEnded;
+    final ended =
+        account is AccountIdle &&
+        (account.sessionEnded || account.removedSigner != null);
+    final endedText = switch (account) {
+      AccountIdle(interruptedDeletion: true) => l10n.accountDeletionInterrupted,
+      AccountIdle(removedSigner: final signer?) => l10n.accountSelfRemoved(
+        signer,
+      ),
+      _ => l10n.gateSessionEnded,
+    };
     final heading = name == null
         ? _Heading(l10n.gateSignInGeneric, widgetKey: SignInKeys.headingGeneric)
         : Semantics(
@@ -491,12 +512,12 @@ class _SignInPageState extends ConsumerState<SignInPage> {
               liveRegion: true,
               excludeSemantics: true,
               label:
-                  '${l10n.gateSessionEnded} ${name == null ? l10n.gateSignInGeneric : '${l10n.gateSignInToOpen} $name'}',
+                  '$endedText ${name == null ? l10n.gateSignInGeneric : '${l10n.gateSignInToOpen} $name'}',
               child: heading,
             ),
           ),
           const SizedBox(height: EmberSpace.md),
-          ExcludeSemantics(child: _Body(l10n.gateSessionEnded)),
+          ExcludeSemantics(child: _Body(endedText)),
           if (account.localDeletionDenied) ...[
             const SizedBox(height: EmberSpace.sm),
             Semantics(
@@ -504,8 +525,11 @@ class _SignInPageState extends ConsumerState<SignInPage> {
               child: _Body(l10n.gateLocalDeletionDenied),
             ),
           ],
-          const SizedBox(height: EmberSpace.sm),
-          _Body(l10n.gateSessionExpiry),
+          if (account.removedSigner == null &&
+              !account.interruptedDeletion) ...[
+            const SizedBox(height: EmberSpace.sm),
+            _Body(l10n.gateSessionExpiry),
+          ],
         ] else
           heading,
         const SizedBox(height: EmberSpace.lg),

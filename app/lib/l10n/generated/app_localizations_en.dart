@@ -1345,6 +1345,186 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountBlocked => 'Blocked';
 
   @override
+  String get accountAddHint =>
+      'Pick the alt on EVE Online. If EVE signs you in as your main, choose Switch character first.';
+
+  @override
+  String get accountAddPrivacy =>
+      'Kaname asks for no permissions now. You can allow them later.';
+
+  @override
+  String accountAdded(String name) {
+    return '$name added';
+  }
+
+  @override
+  String accountAbsorbed(String name) {
+    return '$name added, and its own Kaname account was closed. Any EVE permissions it has stay as they are. Undo takes it off this account but doesn\'t bring that one back.';
+  }
+
+  @override
+  String get accountUndo => 'Undo';
+
+  @override
+  String get accountUndoSpoken => 'Undo available for 8 seconds.';
+
+  @override
+  String accountUndoing(String name) {
+    return 'Taking $name off your account…';
+  }
+
+  @override
+  String accountUndone(String name) {
+    return '$name is off your account again';
+  }
+
+  @override
+  String accountRetired(String name) {
+    return '$name is off your account again. Its old Kaname account stays closed. Signing in as $name starts a new one.';
+  }
+
+  @override
+  String accountTooLate(String name) {
+    return 'It\'s too late to undo adding $name. Check your characters to see your account as it is now.';
+  }
+
+  @override
+  String get accountUndoRefused =>
+      'Kaname couldn\'t undo that. The server refused it, so it changed nothing. Check your characters to see your account as it is now.';
+
+  @override
+  String get accountOpen => 'Open';
+
+  @override
+  String get accountOpenPage => 'Open Account and characters';
+
+  @override
+  String accountUndoUnknown(String name) {
+    return 'Kaname couldn\'t confirm that $name was taken off. Sign in again to see your account as it is now.';
+  }
+
+  @override
+  String accountAlready(String name) {
+    return '$name is already on this account. Nothing changed.';
+  }
+
+  @override
+  String get accountSwitch =>
+      'To add another one, choose Switch character on EVE Online.';
+
+  @override
+  String accountElsewhere(String name) {
+    return '$name is linked to another Kaname account. Nothing changed.';
+  }
+
+  @override
+  String accountOwnership(String name) {
+    return '$name changed EVE accounts, so it wasn\'t added.';
+  }
+
+  @override
+  String accountOwnershipHint(String name) {
+    return 'Sign in to Kaname as $name once, then add it again.';
+  }
+
+  @override
+  String get accountAddUnknown =>
+      'Kaname couldn\'t confirm the change. Your account has been reloaded.';
+
+  @override
+  String get accountBeforeRetry =>
+      'Check your characters before you try again.';
+
+  @override
+  String get accountAddLost =>
+      'Kaname couldn\'t confirm the change. Your characters couldn\'t be reloaded either, so Kaname can\'t say whether one was added.';
+
+  @override
+  String accountMainWhy(String organisation, String name) {
+    return 'Your main is the name $organisation sees for you. Making $name your main changes neither your access nor who you are signed in as.';
+  }
+
+  @override
+  String accountMainEffect(String name) {
+    return 'Making $name your main changes neither your access nor who you are signed in as.';
+  }
+
+  @override
+  String get accountMaking => 'Making main…';
+
+  @override
+  String accountNewMain(String name) {
+    return '$name is your main now';
+  }
+
+  @override
+  String accountMainRefused(String name) {
+    return 'Kaname couldn\'t change your main. It\'s still $name.';
+  }
+
+  @override
+  String get accountMainUncertain => 'Kaname couldn\'t confirm your new main.';
+
+  @override
+  String accountMainOther(String name) {
+    return 'Kaname couldn\'t make $name your main.';
+  }
+
+  @override
+  String accountMainChanged(String name) {
+    return 'Your main is $name now.';
+  }
+
+  @override
+  String accountMainStill(String name) {
+    return 'Your main is $name.';
+  }
+
+  @override
+  String get accountMainGone => 'It is no longer on your account.';
+
+  @override
+  String get accountMainUnknown =>
+      'Your characters couldn\'t be reloaded either, so Kaname can\'t say who your main is.';
+
+  @override
+  String accountMainBlocked(String name) {
+    return 'This is your main. Make another character your main first, then you can remove $name.';
+  }
+
+  @override
+  String accountOnly(String name) {
+    return '$name is the only character on your account, so it can\'t be removed.';
+  }
+
+  @override
+  String accountSelfRemoved(String name) {
+    return '$name was removed from the account, so you are signed out here. Signing in as $name would start a new account.';
+  }
+
+  @override
+  String accountOnlyMember(String name, String organisation) {
+    return 'Only $name makes you a member of $organisation. Without it your member status ends.';
+  }
+
+  @override
+  String get accountMemberEnds => 'Without it your member status ends.';
+
+  @override
+  String accountStaysGuest(String name) {
+    return 'You stay a guest through $name.';
+  }
+
+  @override
+  String accountOnlyGuest(String name) {
+    return 'Only $name makes you a guest. Without it your guest status ends.';
+  }
+
+  @override
+  String get accountDeletionInterrupted =>
+      'Your sign-in ended. This computer had already deleted its EVE permission for one character. Sign in again to check your characters.';
+
+  @override
   String get accountAdd => 'Add a character';
 
   @override
@@ -2776,7 +2956,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gateReplaced => 'Another sign-in in this browser replaced it.';
 
   @override
-  String get writeAdded => 'Character added.';
+  String get writeAdded => 'The character you chose is on your account.';
 
   @override
   String get writeGranted => 'Skills permission granted.';

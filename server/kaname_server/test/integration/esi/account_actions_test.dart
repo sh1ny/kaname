@@ -80,9 +80,15 @@ void main() {
     await f.sql(
       '''INSERT INTO esi_identity ("characterId","accountId",owner,"characterName",blocked) VALUES (412,${other.userIdentifier},'other','Elsewhere',false)''',
     );
-    expect(await f.link(411), {'status': 'onAnotherAccount'});
+    expect(await f.link(411), {
+      'status': 'onAnotherAccount',
+      'characterName': 'Name in JWT',
+    });
     f.approvedOwner = 'new-owner';
-    expect(await f.link(410), {'status': 'ownershipChanged'});
+    expect(await f.link(410), {
+      'status': 'ownershipChanged',
+      'characterName': 'Name in JWT',
+    });
     expect((await f.ordered()).ids, ['409']);
   });
   test('An eligible standalone account closes', () async {

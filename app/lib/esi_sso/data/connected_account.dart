@@ -21,7 +21,10 @@ enum UndoResult { undone, expired, refused, denied, unknown }
 
 /// The verified owner changed or already has a durable account.
 final class RefusedAddition extends AccountAddition {
-  const RefusedAddition({required this.changedOwner});
+  const RefusedAddition({required this.changedOwner, required this.name});
+
+  /// EVE's verified name, not a lookup of the other account.
+  final String name;
 
   /// True only when the owner fingerprint no longer matched.
   final bool changedOwner;
@@ -33,10 +36,14 @@ sealed class AccountAddition {
 
   static AccountAddition? _parse(Object? input) {
     if (input
-        case {'status': 'ownershipChanged' || 'onAnotherAccount'} &&
+        case {
+              'status': 'ownershipChanged' || 'onAnotherAccount',
+              'characterName': final String name,
+            } &&
             final Map<String, Object?> value
-        when value.length == 1) {
+        when value.length == 2 && name.isNotEmpty && name.length <= 200) {
       return RefusedAddition(
+        name: name,
         changedOwner: value['status'] == 'ownershipChanged',
       );
     }

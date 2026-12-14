@@ -63,10 +63,29 @@ final class _Tab {
 Future<_Tab> _open(
   WidgetTester tester, {
   void Function(FakeBrowserServer server)? prepare,
+  bool account = false,
 }) async {
   final rig = GateRig()..server.signIn(_a);
+  if (account) {
+    rig.server.routes['/api/memberRoster/page'] = (_) => json(
+      MemberRosterPage(
+        status: MemberRosterStatus.ok,
+        accountId: '55',
+        characters: [
+          MemberCharacter(
+            characterId: '2112000001',
+            name: 'Aster Vey',
+            blocked: false,
+          ),
+        ],
+      ).toJson(),
+    );
+  }
   prepare?.call(rig.server);
-  final harness = await rig.pump(tester);
+  final harness = await rig.pump(
+    tester,
+    location: account ? '/settings/account' : '/settings',
+  );
   return _Tab(rig, harness);
 }
 
@@ -989,8 +1008,8 @@ void main() {
   });
 
   testWidgets('a write attempt left under another session is parked: '
-      'Settings keeps its buttons and offers no reopen', (tester) async {
-    final tab = await _open(tester);
+      'Account keeps its buttons and offers no reopen', (tester) async {
+    final tab = await _open(tester, account: true);
     await tester.ensureVisible(find.byKey(SignInKeys.addCharacter));
     await tab.press(WebAttemptKind.permission);
     await tester.pumpAndSettle();
@@ -1075,11 +1094,14 @@ void main() {
   });
 
   testWidgets('the add-character button opens the tab first', (tester) async {
-    final tab = await _open(tester);
+    final tab = await _open(tester, account: true);
     tab.rig.opener.log.clear();
 
     await tester.ensureVisible(find.byKey(SignInKeys.addCharacter));
     await tester.tap(find.byKey(SignInKeys.addCharacter));
+    await tester.pumpAndSettle();
+    expect(tab.rig.opener.log, isEmpty);
+    await tester.tap(find.text('Sign in with EVE Online'));
     await tester.pumpAndSettle();
 
     expect(tab.rig.opener.log, ['open', 'begin', 'navigate']);
@@ -1098,6 +1120,7 @@ void main() {
   testWidgets('the permission button starts a scoped attempt', (tester) async {
     final tab = await _open(
       tester,
+      account: true,
       prepare: (server) {
         server.routes['/api/memberRoster/page'] = (_) => json(
           MemberRosterPage(

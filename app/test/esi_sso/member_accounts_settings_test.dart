@@ -979,6 +979,14 @@ Future<void> _tap(
   expect(finder, findsOneWidget);
   await tester.ensureVisible(finder);
   await tester.tap(finder);
+  if (label == 'Add a character') {
+    await tester.pump();
+    final dialog = ModalRoute.of(tester.element(find.byType(AlertDialog)))!;
+    await tester.pump(dialog.transitionDuration);
+    await tester.tap(find.text('Sign in with EVE Online'));
+    await tester.pump();
+    await tester.pump(dialog.reverseTransitionDuration);
+  }
   if (label == _unlink) {
     // The old call-history page may still be loading behind the confirmation.
     // Finish this route's transition without waiting for that page.
