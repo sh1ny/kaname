@@ -10,7 +10,7 @@ environment:
 dependencies:
   crypto: ^3.0.7
   http: ^1.7.0
-  jose: ^0.3.5+2
+  jose: ^0.3.8
   kaname_esi: any
 
 dev_dependencies:
