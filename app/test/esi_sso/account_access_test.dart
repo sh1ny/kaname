@@ -131,6 +131,13 @@ void main() {
     await _press(t, find.text(_copy));
     expect(calls.last, {'text': '424242'});
   });
+  Future<void> scrollToAccess(WidgetTester t) async {
+    final heading = find.textContaining('Your access', skipOffstage: false);
+    await t.ensureVisible(heading);
+    await t.pumpAndSettle();
+    expect(heading.hitTestable(), findsOneWidget);
+  }
+
   MemberCharacter who(int id, String name, [String? corp]) => MemberCharacter(
     characterId: '$id',
     name: name,
@@ -159,8 +166,15 @@ void main() {
     first.access!.contributors = [who(51, 'Mira Kade', '20')];
     first.labels = [label('20', 'Lamplight Holdings')];
     await start(t);
-    expect(find.text('Your access in Lamplight Holdings'), findsOneWidget);
-    expect(find.textContaining('through Mira Kade'), findsOneWidget);
+    await scrollToAccess(t);
+    expect(
+      find.text('Your access in Lamplight Holdings').hitTestable(),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('through Mira Kade').hitTestable(),
+      findsOneWidget,
+    );
     expect(find.textContaining('through Pilot 2'), findsNothing);
   });
   testWidgets('Bounded explanation and older removal check', (t) async {
@@ -174,10 +188,13 @@ void main() {
         who(3, 'Kell Dorrin'),
       ];
     await start(t);
+    await scrollToAccess(t);
     expect(
-      find.textContaining(
-        'Aster Vey, Ines Sarro, Kell Dorrin and 9 more characters, in 4 corporations.',
-      ),
+      find
+          .textContaining(
+            'Aster Vey, Ines Sarro, Kell Dorrin and 9 more characters, in 4 corporations.',
+          )
+          .hitTestable(),
       findsOneWidget,
     );
   });

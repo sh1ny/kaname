@@ -1,5 +1,3 @@
-Both fixes are checked against the worktree, and the complete round 7 review follows.
-
 # Review
 
 ## Metadata

@@ -73,11 +73,19 @@ void main() {
     await tester.tap(_chip);
     await tester.pumpAndSettle();
 
-    expect(
-      tester.widget<MenuItemButton>(find.byKey(ShellKeys.chipSignOut)).enabled,
-      isFalse,
-    );
-    expect(find.text('An account change is finishing.'), findsOne);
+    for (final row in [
+      find.widgetWithText(MenuItemButton, 'Add a character'),
+      find.byKey(ShellKeys.chipSignOut),
+    ]) {
+      expect(tester.widget<MenuItemButton>(row).enabled, isFalse);
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.text('An account change is finishing.'),
+        ),
+        findsOneWidget,
+      );
+    }
   });
 
   testWidgets('a replaced session closes the menu, focuses the chip, and the '

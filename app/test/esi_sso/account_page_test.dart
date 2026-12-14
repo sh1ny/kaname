@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -87,6 +88,22 @@ void main() {
     expect(find.text('Add a character'), findsOneWidget);
     expect(find.text(_heading), findsOneWidget);
     expect(server.to(orderedPath), hasLength(1));
+  });
+  testWidgets('Wheel input beside a wide roster reaches the access section', (
+    t,
+  ) async {
+    first = accountBatch(1, total: 12);
+    app = await rig.pump(t, location: _account, size: const Size(1920, 960));
+    final access = find.textContaining('Your access');
+    expect(access.hitTestable(), findsNothing);
+    await t.sendEventToBinding(
+      const PointerScrollEvent(
+        position: Offset(1840, 480),
+        scrollDelta: Offset(0, 800),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(access.hitTestable(), findsOneWidget);
   });
   testWidgets('The devices link reaches the section below a lazy roster', (
     t,

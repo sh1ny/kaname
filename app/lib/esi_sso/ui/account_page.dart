@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,21 +53,25 @@ final class _AccountVisit extends ConsumerWidget {
     final side = MediaQuery.sizeOf(context).width < 600
         ? EmberSpace.lg
         : EmberSpace.xxl;
-    return Align(
-      alignment: AlignmentDirectional.topStart,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 1120 + 2 * side),
-        child: CustomScrollView(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final end = max(side, constraints.maxWidth - side - 1120);
+        return CustomScrollView(
           slivers: [
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(side, 32, side, 0),
+              padding: EdgeInsetsDirectional.fromSTEB(side, 32, end, 0),
               sliver: AccountCharacters(
                 key: ObjectKey(viewer),
                 addressed: devices,
               ),
             ),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(side, 0, side, EmberSpace.xxl),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                side,
+                0,
+                end,
+                EmberSpace.xxl,
+              ),
               sliver: SliverToBoxAdapter(
                 child: Align(
                   alignment: AlignmentDirectional.topStart,
@@ -78,8 +83,8 @@ final class _AccountVisit extends ConsumerWidget {
               ),
             ),
           ],
-        ),
-      ),
+        );
+      },
     );
   }
 }
