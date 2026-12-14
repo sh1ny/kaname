@@ -1,4 +1,3 @@
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
@@ -13,7 +12,6 @@ import '../support/pump_shell.dart';
 import '../support/test_sessions.dart';
 
 const _wide = Size(1440, 900);
-const _phone = Size(390, 800);
 
 Finder get _chip => find.byKey(ShellKeys.chip);
 
@@ -34,16 +32,21 @@ TestAccount _account(ShellHarness harness) =>
     harness.container.read(testAccountProvider.notifier);
 
 void main() {
-  testWidgets('signed in shows initials and name', (tester) async {
+  testWidgets('without a confirmed main the signer is not substituted', (
+    tester,
+  ) async {
     final session = await testSession();
     final harness = await _pump(tester);
     _account(harness).use(session);
     await tester.pumpAndSettle();
 
-    expect(find.descendant(of: _chip, matching: find.text('AV')), findsOne);
+    expect(
+      find.descendant(of: _chip, matching: find.text('Signed in')),
+      findsOne,
+    );
     expect(
       find.descendant(of: _chip, matching: find.text('Aster Vey')),
-      findsOne,
+      findsNothing,
     );
 
     await tester.tap(_chip);
@@ -107,7 +110,10 @@ void main() {
     final state = harness.container.read(testAccountProvider);
     expect(identical(state.session, second), isTrue);
     expect(state.signOuts, 0);
-    expect(find.descendant(of: _chip, matching: find.text('AV')), findsOne);
+    expect(
+      find.descendant(of: _chip, matching: find.text('Signed in')),
+      findsOne,
+    );
   });
 
   testWidgets('Sign out from the menu signs out and shows Sign in', (
@@ -149,27 +155,6 @@ void main() {
     expect(find.byType(SettingsScreen), findsOne);
   });
 
-  testWidgets('a long name ends in an ellipsis and stays the semantic label', (
-    tester,
-  ) async {
-    const long = 'Commander Aster Vey of the Outer Reaches';
-    final semantics = tester.ensureSemantics();
-    final session = await testSession(name: long);
-    final harness = await _pump(tester, size: _phone);
-    _account(harness).use(session);
-    await tester.pumpAndSettle();
-
-    expect(tester.takeException(), isNull);
-    final text = find.descendant(of: _chip, matching: find.text(long));
-    expect(
-      tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
-      isTrue,
-    );
-    expect(find.descendant(of: _chip, matching: find.text('CR')), findsOne);
-    expect(tester.getSemantics(_chip).label, long);
-    semantics.dispose();
-  });
-
   testWidgets('an empty name shows Signed in with no initials or ID', (
     tester,
   ) async {
@@ -207,11 +192,11 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
-    final signOut = find.byKey(ShellKeys.chipSignOut);
+    final settings = find.byKey(ShellKeys.chipSettings);
     expect(
       Focus.of(
         tester.element(
-          find.descendant(of: signOut, matching: find.byType(Text)),
+          find.descendant(of: settings, matching: find.byType(Text)),
         ),
       ).hasPrimaryFocus,
       isTrue,
@@ -226,7 +211,10 @@ void main() {
   testWidgets('signing out from the chip', (tester) async {
     final rig = GateRig()..server.signIn(refOf('a'));
     final harness = await rig.pump(tester, location: '/settings');
-    expect(find.descendant(of: _chip, matching: find.text('AV')), findsOne);
+    expect(
+      find.descendant(of: _chip, matching: find.text('Signed in')),
+      findsOne,
+    );
 
     await tester.tap(_chip);
     await tester.pumpAndSettle();
@@ -262,7 +250,10 @@ void main() {
       'Bo Kaner',
     );
     expect(find.byKey(SignInKeys.page), findsNothing);
-    expect(find.descendant(of: _chip, matching: find.text('BK')), findsOne);
+    expect(
+      find.descendant(of: _chip, matching: find.text('Signed in')),
+      findsOne,
+    );
   });
 
   testWidgets('signed out', (tester) async {

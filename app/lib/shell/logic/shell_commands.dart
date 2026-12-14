@@ -30,6 +30,17 @@ final List<ShellCommand> shellCommands = [
         : null,
   ),
   ShellCommand(
+    id: 'account.add',
+    label: (l) => l.accountAdd,
+    synonyms: (l) => [l.commandSynonymsAccount],
+    offer: (ref) {
+      final actor = ref.watch(connectedAccountSessionProvider);
+      return actor == null || ref.watch(accountBusyProvider)
+          ? null
+          : AccountPrompt(actor);
+    },
+  ),
+  ShellCommand(
     id: 'account.sign-out',
     label: (l10n) => l10n.chipSignOut,
     synonyms: (l10n) => [l10n.commandSynonymsAccount],
@@ -41,7 +52,9 @@ final List<ShellCommand> shellCommands = [
       return RunNow(
         target: session,
         run: () async {
-          actions.signOutSession(session);
+          if (ref.mounted && !ref.read(accountBusyProvider)) {
+            actions.signOutSession(session);
+          }
           return null;
         },
       );

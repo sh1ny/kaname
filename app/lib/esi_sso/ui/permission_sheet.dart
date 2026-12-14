@@ -23,6 +23,7 @@ Future<void> showPermissionSheet(
   BuildContext context,
   PermissionAction action, {
   bool resume = false,
+  bool renewal = false,
 }) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final snapshot = container.read(characterAccessProvider);
@@ -31,7 +32,7 @@ Future<void> showPermissionSheet(
   await showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => _Sheet(action, snapshot, resume),
+    builder: (_) => _Sheet(action, snapshot, resume, renewal),
   );
   if (!context.mounted) return;
   final state = container.read(characterAccessProvider);
@@ -43,7 +44,8 @@ Future<void> showPermissionSheet(
 }
 
 final class _Sheet extends ConsumerStatefulWidget {
-  const _Sheet(this.action, this.snapshot, this.resume);
+  const _Sheet(this.action, this.snapshot, this.resume, this.renewal);
+  final bool renewal;
   final PermissionAction action;
   final CharacterAccessState snapshot;
   final bool resume;
@@ -316,7 +318,8 @@ final class _SheetState extends ConsumerState<_Sheet> {
         _stage == _Stage.checking;
     final ask = _stage == _Stage.ask;
     final title = switch (widget.action) {
-      PermissionAction.allow => l.characterApproval(_name),
+      PermissionAction.allow =>
+        widget.renewal ? l.menuRenewAsk(_name) : l.characterApproval(_name),
       PermissionAction.remove => l.characterRemoveTitle(_name),
       PermissionAction.take =>
         ask ? l.characterTakeQuestion(_name) : l.characterTakeTitle(_name),
@@ -389,7 +392,12 @@ final class _SheetState extends ConsumerState<_Sheet> {
         switch (widget.action) {
           case PermissionAction.allow:
             final waiting = web && (flow.starting || flow.attempt != null);
-            line(l.characterExplain);
+            if (widget.renewal) {
+              line(l.menuRenewExplain);
+              line(l.characterRead);
+            } else {
+              line(l.characterExplain);
+            }
             line(l.characterSwitch);
             if (waiting) line(l.characterWaiting, live: true);
             button(l.characterLater, _close);

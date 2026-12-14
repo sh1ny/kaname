@@ -4117,6 +4117,120 @@ abstract class AppLocalizations {
   /// **'More areas'**
   String get navMoreAreas;
 
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Your characters'**
+  String get menuCharacters;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'All characters'**
+  String get menuAll;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with another character'**
+  String get menuAddHint;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish the one that is waiting first.'**
+  String get menuAddBusy;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Of this browser only'**
+  String get menuBrowser;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Of this app only'**
+  String get menuApp;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Your characters can\'t be shown right now'**
+  String get menuReadFailed;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, character menu'**
+  String menuLabel(String name);
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, character menu, {count}'**
+  String menuWithCount(String name, String count);
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Need signing in again'**
+  String get menuRenewTitle;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'1 character needs signing in'**
+  String get menuRenewOne;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} characters need signing in'**
+  String menuRenewMany(String count);
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'At least {count} characters need signing in'**
+  String menuRenewSome(String count);
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 1 character needs signing in'**
+  String get menuRenewAtLeastOne;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'at least {count} characters need signing in'**
+  String menuRenewSpoken(String count);
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'at least 1 character needs signing in'**
+  String get menuRenewSpokenOne;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again: {name}'**
+  String commandSignAgain(String name);
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign {name} in again'**
+  String menuRenewAsk(String name);
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE Online stopped accepting this character. It will ask you to approve what Kaname had before:'**
+  String get menuRenewExplain;
+
   /// The top bar's character chip while no character is signed in; it opens the account section of Settings.
   ///
   /// In en, this message translates to:

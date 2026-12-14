@@ -4,10 +4,12 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../access_control/logic/connected_access.dart';
+import '../../esi_sso/logic/member_roster.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'area_registry.dart';
 import 'area_visibility.dart';
 import 'palette_matcher.dart';
+import 'session_actions.dart';
 
 /// A row the Pages or Commands group lists.
 sealed class PaletteItem {
@@ -57,7 +59,7 @@ final class PaletteCommand extends PaletteItem {
   @override
   PaletteIdentity get identity => CommandIdentity(command.id, switch (action) {
     OpenLocation(:final location) => location,
-    RunNow(:final target) => target,
+    RunNow(:final target) || AccountPrompt(:final target) => target,
   });
 
   @override
@@ -167,6 +169,27 @@ final paletteOfferProvider = Provider<PaletteOffer>((ref) {
     for (final area in areas)
       for (final command in area.commands) (command, area),
   ];
+  // Character commands are per loaded row. The row instance changes when
+  // the roster, credential or grant changes, dropping the old highlight.
+  final roster = ref.watch(memberRosterProvider);
+  if (roster is MemberRosterReady &&
+      roster.renewals > 0 &&
+      !ref.watch(accountBusyProvider)) {
+    for (final row in roster.ordered!.characters) {
+      if (row.reading?.needsRenewal != true &&
+          roster.local[row.characterId]?.needsApproval != true) {
+        continue;
+      }
+      commands.add((
+        ShellCommand(
+          id: 'account.renew.${row.characterId}',
+          label: (l) => l.commandSignAgain(row.name),
+          offer: (_) => AccountPrompt(row),
+        ),
+        null,
+      ));
+    }
+  }
   return PaletteOffer(
     pages: [
       for (final area in areas)

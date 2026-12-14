@@ -132,39 +132,39 @@ Count rows from 1, top to bottom. `A` = `app/test`, `S` = `server/kaname_server/
 | groups-and-capabilities → Assignment review hides the pilot's ID | Hidden input throughout the operation | `A/access_control/access_settings_test.dart` | `Hidden input throughout the operation` | green |
 | groups-and-capabilities → Assignment review hides the pilot's ID | Matched and unidentified removal | `A/access_control/access_settings_test.dart` | `Matched and unidentified removal` | green |
 | groups-and-capabilities → Assignment review hides the pilot's ID | The exact assignment is removed or refused | `A/access_control/access_settings_test.dart` | `The exact assignment is removed or refused` | green |
-| app-shell → The character chip is on every screen | Signed in | `A/shell/character_menu_test.dart` | `Signed in` | red |
+| app-shell → The character chip is on every screen | Signed in | `A/shell/character_menu_test.dart` | `Signed in` | green |
 | app-shell → The character chip is on every screen | Sign out while an account change finishes | `A/shell/character_chip_test.dart` | `Sign out is disabled with a reason while the account is busy` | green |
-| app-shell → The character chip is on every screen | The session changes with the menu open | `A/shell/character_menu_test.dart` | `The session changes with the menu open` | red |
+| app-shell → The character chip is on every screen | The session changes with the menu open | `A/shell/character_menu_test.dart` | `The session changes with the menu open` | green |
 | app-shell → The character chip is on every screen | Signing out from the chip | `A/shell/character_chip_test.dart` | `signing out from the chip` | green |
 | app-shell → The character chip is on every screen | The phone search is open | `A/shell/top_bar_test.dart` | `the chip hides while the phone search is open and returns when it closes` | green |
 | app-shell → The character chip is on every screen | Signed out | `A/shell/character_chip_test.dart` | `signed out` | green |
-| app-shell → The character chip is on every screen | A name too long for the bar | `A/shell/character_menu_test.dart` | `A name too long for the bar` | red |
+| app-shell → The character chip is on every screen | A name too long for the bar | `A/shell/character_menu_test.dart` | `A name too long for the bar` | green |
 | app-shell → The frame shows no account, corporation or alliance ID | Signed in with a known account | `A/shell/no_ids_test.dart` | `no frame text contains the session's character or account ID` | green |
-| app-shell → The frame shows no account, corporation or alliance ID | A character with no name | `A/shell/character_menu_test.dart` | `A character with no name` | red |
-| app-shell → The character menu follows the live account | An alt opens the menu | `A/shell/character_menu_test.dart` | `An alt opens the menu` | red |
-| app-shell → The character menu follows the live account | A link or permission is waiting | `A/shell/character_menu_test.dart` | `A link or permission is waiting` | red |
-| app-shell → The character menu follows the live account | Loading or unavailable characters | `A/shell/character_menu_test.dart` | `Loading or unavailable characters` | red |
-| app-shell → The character menu follows the live account | Two sessions load the same account together | `A/esi_sso/ordered_account_test.dart`; `A/shell/character_menu_test.dart` | `Two sessions load the same account together` | red |
+| app-shell → The frame shows no account, corporation or alliance ID | A character with no name | `A/shell/character_menu_test.dart` | `A character with no name` | green |
+| app-shell → The character menu follows the live account | An alt opens the menu | `A/shell/character_menu_test.dart` | `An alt opens the menu` | green |
+| app-shell → The character menu follows the live account | A link or permission is waiting | `A/shell/character_menu_test.dart` | `A link or permission is waiting` | green |
+| app-shell → The character menu follows the live account | Loading or unavailable characters | `A/shell/character_menu_test.dart` | `Loading or unavailable characters` | green |
+| app-shell → The character menu follows the live account | Two sessions load the same account together | `A/esi_sso/ordered_account_test.dart`; `A/shell/character_menu_test.dart` | `Two sessions load the same account together` | green |
 | app-shell → Account navigation keeps the current session boundary | Open a character from outside Settings | `A/esi_sso/account_page_test.dart` | `Open a character from outside Settings` | green |
 | app-shell → Account navigation keeps the current session boundary | The old section and the devices address | `A/esi_sso/account_page_test.dart` | `The old section and the devices address` | green |
 | app-shell → Account navigation keeps the current session boundary | Opening an account address without a viewer | `A/esi_sso/account_page_test.dart` | `Opening an account address without a viewer` | green |
-| app-shell → Renewal is visible without interrupting the pilot | A single renewal from any page | `A/shell/renewal_status_test.dart` | `A single renewal from any page` | red |
-| app-shell → Renewal is visible without interrupting the pilot | More than one affected character | `A/shell/renewal_status_test.dart` | `More than one affected character` | red |
-| app-shell → Renewal is visible without interrupting the pilot | Known count while more pages remain | `A/shell/renewal_status_test.dart` | `Known count while more pages remain` | red |
-| app-shell → Renewal is visible without interrupting the pilot | Phone or stale activation | `A/shell/renewal_status_test.dart` | `Phone or stale activation` | red |
+| app-shell → Renewal is visible without interrupting the pilot | A single renewal from any page | `A/shell/renewal_status_test.dart` | `A single renewal from any page` | green |
+| app-shell → Renewal is visible without interrupting the pilot | More than one affected character | `A/shell/renewal_status_test.dart` | `More than one affected character` | green |
+| app-shell → Renewal is visible without interrupting the pilot | Known count while more pages remain | `A/shell/renewal_status_test.dart` | `Known count while more pages remain` | green |
+| app-shell → Renewal is visible without interrupting the pilot | Phone or stale activation | `A/shell/renewal_status_test.dart` | `Phone or stale activation` | green |
 | app-command-palette → The search field offers pages | A page by name | `A/shell/command_palette_test.dart` | `licen lists Licences under Settings and opens it` | green |
 | app-command-palette → The search field offers pages | A page the person may not open | `A/shell/command_palette_test.dart` | `access management is not listed for unconfirmed or no-groups access` | green |
 | app-command-palette → The search field offers pages | A delegated group manager | `A/shell/command_palette_test.dart` | `access management is listed for a delegated group manager` | green |
 | app-command-palette → The search field offers pages | No page matches | `A/shell/command_palette_test.dart` | `no page or command match shows only game data` | green |
-| app-command-palette → The search field offers pages | The account page is connected only | `A/shell/account_commands_test.dart` | `The account page is connected only` | red |
+| app-command-palette → The search field offers pages | The account page is connected only | `A/shell/account_commands_test.dart` | `The account page is connected only` | green |
 | app-command-palette → The search field offers commands | The highlighted command changes underneath | `A/static_data/quick_search_test.dart` | `a highlighted Sign in replaced by Sign out clears the highlight and Enter runs nothing` | green |
 | app-command-palette → The search field offers commands | The session changes under a highlighted Sign out | `A/static_data/quick_search_test.dart` | `Sign out highlighted for session A runs nothing after B replaces A` | green |
 | app-command-palette → The search field offers commands | Switching the theme | `A/shell/command_palette_test.dart` | `Use dark theme switches, saves and closes the search` | green |
 | app-command-palette → The search field offers commands | Sign-in state decides the command | `A/shell/command_palette_test.dart` | `signed out lists Sign in, which opens the account section` | green |
 | app-command-palette → The search field offers commands | A command that cannot run now | `A/shell/command_palette_test.dart` | `Check the server again is hidden with no or an invalid address` | green |
 | app-command-palette → The search field offers commands | Sign out while an account change finishes | `A/shell/command_palette_test.dart` | `Sign out is not listed while the account is busy` | green |
-| app-command-palette → The search field offers commands | Character commands reuse the approval prompts | `A/shell/account_commands_test.dart` | `Character commands reuse the approval prompts` | red |
-| app-command-palette → The search field offers commands | An outstanding attempt or a changed session | `A/shell/account_commands_test.dart` | `An outstanding attempt or a changed session` | red |
+| app-command-palette → The search field offers commands | Character commands reuse the approval prompts | `A/shell/account_commands_test.dart` | `Character commands reuse the approval prompts` | green |
+| app-command-palette → The search field offers commands | An outstanding attempt or a changed session | `A/shell/account_commands_test.dart` | `An outstanding attempt or a changed session` | green |
 | web-session → A permission or add-character outcome refreshes what it may have changed | An ownership change on add-character | `A/esi_sso/write_outcome_test.dart` | `an ownership change on add-character` | green |
 | web-session → A permission or add-character outcome refreshes what it may have changed | A late outcome after the tab changed session | `A/esi_sso/write_outcome_test.dart` | `a late outcome after the tab changed session` | green |
 | web-session → A permission or add-character outcome refreshes what it may have changed | Unconfirmed permission | `A/esi_sso/write_outcome_test.dart` | `unconfirmed permission while the session is live` | green |
@@ -201,9 +201,9 @@ Count rows from 1, top to bottom. `A` = `app/test`, `S` = `server/kaname_server/
 | esi-sso → Skills results belong to the current session and character | No success in the current context | `A/esi_sso/character_access_notifier_test.dart` | `No success in the current context` | green |
 | esi-sso → Skills results belong to the current session and character | Access ends while a read is outstanding | `A/esi_sso/character_access_notifier_test.dart` | `Access ends while a read is outstanding` | green |
 | esi-sso → Skills results belong to the current session and character | EVE rejects a previously successful grant | `A/esi_sso/local_renewal_test.dart`; `S/integration/esi/character_approval_test.dart` | `EVE rejects a previously successful grant` | green |
-| esi-sso → Renewal indicators reflect a rejected grant, not temporary trouble | The main is not the affected character | `A/shell/renewal_status_test.dart`; `A/esi_sso/local_renewal_test.dart`; `S/integration/esi/character_approval_test.dart` | `The main is not the affected character` | red |
-| esi-sso → Renewal indicators reflect a rejected grant, not temporary trouble | Policy drift, unavailable evidence or a temporary EVE failure | `S/integration/esi/account_summary_test.dart`; `A/shell/renewal_status_test.dart`; `A/esi_sso/local_renewal_test.dart` | `Policy drift, unavailable evidence or a temporary EVE failure` | red |
-| esi-sso → A computer checks renewal on loaded assignments only | The original computer observes rejection beyond page one | `A/shell/renewal_status_test.dart`; `A/esi_sso/local_renewal_test.dart` | `The original computer observes rejection beyond page one` | red |
+| esi-sso → Renewal indicators reflect a rejected grant, not temporary trouble | The main is not the affected character | `A/shell/renewal_status_test.dart`; `A/esi_sso/local_renewal_test.dart`; `S/integration/esi/character_approval_test.dart` | `The main is not the affected character` | green |
+| esi-sso → Renewal indicators reflect a rejected grant, not temporary trouble | Policy drift, unavailable evidence or a temporary EVE failure | `S/integration/esi/account_summary_test.dart`; `A/shell/renewal_status_test.dart`; `A/esi_sso/local_renewal_test.dart` | `Policy drift, unavailable evidence or a temporary EVE failure` | green |
+| esi-sso → A computer checks renewal on loaded assignments only | The original computer observes rejection beyond page one | `A/shell/renewal_status_test.dart`; `A/esi_sso/local_renewal_test.dart` | `The original computer observes rejection beyond page one` | green |
 | esi-sso → A computer checks renewal on loaded assignments only | Local check fails or returns too late | `A/esi_sso/local_renewal_test.dart` | `Local check fails or returns too late` | green |
 | esi-sso → A computer checks renewal on loaded assignments only | Another device or independent reading | `A/esi_sso/local_renewal_test.dart` | `Another device or independent reading` | green |
 | web-build → The web build is skwasm with a CanvasKit fallback | Wasm build with its fallback | `tools/kaname_tools/test/webbuild_test.dart` | `a wasm build with skwasm before its CanvasKit fallback passes` | green |
@@ -257,9 +257,9 @@ Count rows from 1, top to bottom. `A` = `app/test`, `S` = `server/kaname_server/
 
 ## 8. Connect the chip, menu, palette and status
 
-- [ ] 8.1 Write failing cases in 127, 129, 133, 135–146, 151, 158–159 and 196–198 against the actual frame and command registry. Use small and large widths, keyboard traversal, disabled actions, a changing highlighted command and a credential change. Confirm the prior chip, menu and palette cannot satisfy these cases.
-- [ ] 8.2 Connect the main, signer, first six entries, menu actions, account search and palette to the shared flow. Preserve session-only sign-out, busy reasons, replacement handling, phone search, focus and the unconfigured desktop. Run 127–142 and 147–159 with the actual page and dialogs. Update localized shortcuts and help where documented. Keep `mise run test:browser` passing.
-- [ ] 8.3 Add the chip and separate problem status, the affected-character picker and exact renewal actions. Preserve local order and truthfully qualify partial counts. Carry C7 in Renewal is visible without interrupting the pilot. Verify 143–146, 158–159 and 192–200, including the phone, multiple pages, an unlisted local renewal, rejected approval, stale policy and no spontaneous EVE launch.
+- [x] 8.1 Write failing cases in 127, 129, 133, 135–146, 151, 158–159 and 196–198 against the actual frame and command registry. Use small and large widths, keyboard traversal, disabled actions, a changing highlighted command and a credential change. Confirm the prior chip, menu and palette cannot satisfy these cases.
+- [x] 8.2 Connect the main, signer, first six entries, menu actions, account search and palette to the shared flow. Preserve session-only sign-out, busy reasons, replacement handling, phone search, focus and the unconfigured desktop. Run 127–142 and 147–159 with the actual page and dialogs. Update localized shortcuts and help where documented. Keep `mise run test:browser` passing.
+- [x] 8.3 Add the chip and separate problem status, the affected-character picker and exact renewal actions. Preserve local order and truthfully qualify partial counts. Carry C7 in Renewal is visible without interrupting the pilot. Verify 143–146, 158–159 and 192–200, including the phone, multiple pages, an unlisted local renewal, rejected approval, stale policy and no spontaneous EVE launch.
 
 ## 9. Cross-layer release checks
 

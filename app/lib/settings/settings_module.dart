@@ -33,7 +33,7 @@ final settingsModule = ShellModule(
       path: accountPath,
       label: (l) => l.accountTitle,
       builder: (_) => const AccountPage(),
-      visibleWhen: (access) => access is AccessReady,
+      visibleWhen: (access) => access is! AccessDisconnected,
     ),
     ShellPage(
       id: 'licences',

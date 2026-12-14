@@ -2489,6 +2489,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navMoreAreas => 'More areas';
 
   @override
+  String get menuCharacters => 'Your characters';
+
+  @override
+  String get menuAll => 'All characters';
+
+  @override
+  String get menuAddHint => 'Sign in with another character';
+
+  @override
+  String get menuAddBusy => 'Finish the one that is waiting first.';
+
+  @override
+  String get menuBrowser => 'Of this browser only';
+
+  @override
+  String get menuApp => 'Of this app only';
+
+  @override
+  String get menuReadFailed => 'Your characters can\'t be shown right now';
+
+  @override
+  String menuLabel(String name) {
+    return '$name, character menu';
+  }
+
+  @override
+  String menuWithCount(String name, String count) {
+    return '$name, character menu, $count';
+  }
+
+  @override
+  String get menuRenewTitle => 'Need signing in again';
+
+  @override
+  String get menuRenewOne => '1 character needs signing in';
+
+  @override
+  String menuRenewMany(String count) {
+    return '$count characters need signing in';
+  }
+
+  @override
+  String menuRenewSome(String count) {
+    return 'At least $count characters need signing in';
+  }
+
+  @override
+  String get menuRenewAtLeastOne => 'At least 1 character needs signing in';
+
+  @override
+  String menuRenewSpoken(String count) {
+    return 'at least $count characters need signing in';
+  }
+
+  @override
+  String get menuRenewSpokenOne => 'at least 1 character needs signing in';
+
+  @override
+  String commandSignAgain(String name) {
+    return 'Sign in again: $name';
+  }
+
+  @override
+  String menuRenewAsk(String name) {
+    return 'Sign $name in again';
+  }
+
+  @override
+  String get menuRenewExplain =>
+      'EVE Online stopped accepting this character. It will ask you to approve what Kaname had before:';
+
+  @override
   String get chipSignIn => 'Sign in';
 
   @override

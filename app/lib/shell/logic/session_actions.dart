@@ -4,19 +4,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../esi_sso/data/connected_account.dart';
 import '../../esi_sso/logic/account.dart';
+import '../../esi_sso/logic/sign_in.dart';
 
-/// Whether an account change is finishing: an unlink being recovered or a
-/// membership write in flight, while the account's sign-out does nothing.
-final accountBusyProvider = Provider<bool>(
-  (ref) => switch (ref.watch(accountProvider)) {
-    AccountUnlinkRecovery() || AccountWorking(membershipWrite: true) => true,
-    AccountIdle() ||
-    AccountWorking() ||
-    AccountBrowser() ||
-    AccountSignOutUnconfirmed() ||
-    AccountViewerUnconfirmed() => false,
-  },
-);
+/// A pending web approval and a native browser attempt both own the next
+/// account transition. Recheck this on activation, not only when drawing.
+final accountBusyProvider = Provider<bool>((ref) {
+  final state = ref.watch(accountProvider);
+  if (state is AccountUnlinkRecovery ||
+      state is AccountWorking ||
+      state is AccountBrowser) {
+    return true;
+  }
+  if (state.connected == null) return false;
+  return ref.watch(
+    signInProvider.select((flow) => flow.starting || flow.attempt != null),
+  );
+});
 
 /// Ends the current session as the account section's sign-out does.
 ///

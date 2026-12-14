@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kaname_client/kaname_client.dart' show OrderedCharacter;
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../esi_sso/ui/account_actions.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../settings/logic/section_requests.dart';
 import '../../static_data/logic/quick_search.dart';
@@ -17,6 +19,7 @@ import '../logic/palette.dart';
 import '../logic/router.dart';
 import 'breadcrumbs.dart';
 import 'character_chip.dart';
+import 'character_renewals.dart';
 import 'shell_icon_button.dart';
 import 'shell_keys.dart';
 
@@ -507,6 +510,16 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
   /// Acts on what the person chose in the search (design D12).
   void _choose(PaletteItem item) {
     switch (item) {
+      case PaletteCommand(action: AccountPrompt(:final target)):
+        if (!widget.inlineSearch) _closeSearch();
+        _afterFrame(() {
+          if (!ref.read(paletteOfferProvider).offers(item.identity)) return;
+          if (target is OrderedCharacter) {
+            unawaited(renewFromShell(context, ref, target));
+          } else {
+            unawaited(showAccountAdd(context, ref));
+          }
+        });
       case PaletteCommand(action: RunNow(:final run)):
         // Against the target it was listed for; history is not touched.
         // Taken before the await: the notice outlives the search.

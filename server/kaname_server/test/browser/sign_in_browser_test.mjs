@@ -702,7 +702,10 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
 
     // Add-character finishes on the callback; the starting tab hears it.
     const linkFrom = { browser: browser.log.length, harness: harness.log.length };
-    await starter.press(arb.accountAdd);
+    await starter.press(words('menuLabel', 'Pilot 410'));
+    await starter.label(arb.menuCharacters);
+    await starter.label(arb.menuBrowser);
+    await starter.press(arb.menuAddHint);
     await starter.press(arb.gateSignInButton);
     const linkTab = await browser.nextTab(linkFrom.browser, starter);
     const { item: linkAuth } = await harness.log.wait(
