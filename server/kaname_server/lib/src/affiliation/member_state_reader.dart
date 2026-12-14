@@ -1,9 +1,17 @@
 import 'dart:convert';
 
+import 'package:kaname_esi_sso/kaname_esi_sso.dart' show newOAuthProof;
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
 import 'org_tree_config.dart';
+
+/// One declaration in the order the installed member-state rules evaluate.
+typedef InstalledMemberRule = ({
+  InstalledPolicySelector selector,
+  String? subject,
+  MemberState state,
+});
 
 /// Derives member state from authoritative inputs at read time (ADR 0021).
 ///
@@ -11,16 +19,38 @@ import 'org_tree_config.dart';
 /// use the own-account roster store, and a failure is not a state of none.
 final class MemberStateReader {
   const MemberStateReader._(
-    this._policy, [
-    this.treeKind = 'unconfigured',
-    this.treeId,
-  ]);
+    this._policy, {
+    this.tree = const UnconfiguredOrgTree(),
+    this.rules = const [],
+    this.configurationId,
+  });
 
-  /// Declared organisation shape, independent of eligibility.
-  final String treeKind;
+  /// The parsed tree shared by admission and configuration projection.
+  final OrgTree tree;
+
+  /// Exact selectors in precedence order, without the unmatched outcome.
+  final List<InstalledMemberRule> rules;
+
+  /// An opaque stamp for this installed policy, changed on every boot.
+  final String? configurationId;
+
+  /// Typed shape of the tree, independent of admission or its rules.
+  InstalledTreeKind get installedTreeKind => switch (tree) {
+    CorporationOrgTree() => InstalledTreeKind.corporation,
+    AllianceOrgTree() => InstalledTreeKind.alliance,
+    CoalitionOrgTree() => InstalledTreeKind.coalition,
+    UnconfiguredOrgTree() => InstalledTreeKind.unconfigured,
+  };
+
+  /// Declared organisation shape in the existing roster response.
+  String get treeKind => installedTreeKind.name;
 
   /// Public organisation subject. Coalitions have no single EVE ID.
-  final int? treeId;
+  int? get treeId => switch (tree) {
+    CorporationOrgTree(:final corporationId) => corporationId,
+    AllianceOrgTree(:final allianceId) => allianceId,
+    _ => null,
+  };
 
   static const _setting = 'KANAME_MEMBER_STATE_RULES';
   static const _maxBytes = 16 * 1024;
@@ -51,19 +81,13 @@ final class MemberStateReader {
   static MemberStateReader forPod(Serverpod pod) => _installed[pod] ?? _noRules;
 
   static MemberStateReader _parse(OrgTree tree, String? value) {
-    final kind = switch (tree) {
-      CorporationOrgTree() => 'corporation',
-      AllianceOrgTree() => 'alliance',
-      CoalitionOrgTree() => 'coalition',
-      UnconfiguredOrgTree() => 'unconfigured',
-    };
-    final subject = switch (tree) {
-      CorporationOrgTree(:final corporationId) => corporationId,
-      AllianceOrgTree(:final allianceId) => allianceId,
-      _ => null,
-    };
+    final incarnation = newOAuthProof();
     if (value == null || value.isEmpty) {
-      return MemberStateReader._(null, kind, subject);
+      return MemberStateReader._(
+        null,
+        tree: tree,
+        configurationId: incarnation,
+      );
     }
     // Valid input is all ASCII, so its byte and code-unit counts are equal.
     if (value.length > _maxBytes) throw _invalid;
@@ -107,10 +131,36 @@ final class MemberStateReader {
         'treeAlliances': jsonEncode(treeAlliances),
         'treeRank': inTree,
       },
-      kind,
-      subject,
+      tree: tree,
+      configurationId: incarnation,
+      rules: List.unmodifiable([
+        for (final entry in corporations.entries)
+          (
+            selector: InstalledPolicySelector.corporation,
+            subject: entry.key,
+            state: _state(entry.value),
+          ),
+        for (final entry in alliances.entries)
+          (
+            selector: InstalledPolicySelector.alliance,
+            subject: entry.key,
+            state: _state(entry.value),
+          ),
+        if (inTree case final rank?)
+          (
+            selector: InstalledPolicySelector.inTree,
+            subject: null,
+            state: _state(rank),
+          ),
+      ]),
     );
   }
+
+  static MemberState _state(int rank) => switch (rank) {
+    2 => MemberState.member,
+    1 => MemberState.guest,
+    _ => MemberState.none,
+  };
 
   static void _add(Map<String, int> rules, String digits, int rank) {
     final id = _decimal.hasMatch(digits)

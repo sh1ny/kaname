@@ -60,6 +60,13 @@ enum AffiliationDispatch {
   failed,
 }
 
+/// The latest admitted full sweep, without identities or change counts.
+typedef AffiliationSweepSnapshot = ({
+  AffiliationSweepPhase phase,
+  DateTime? startedAt,
+  DateTime? finishedAt,
+});
+
 /// Binds the per-boot registrar and both dispatch paths to one shared ESI client.
 final class AffiliationRuntime {
   AffiliationRuntime._(
@@ -135,6 +142,14 @@ final class AffiliationRuntime {
   final SweepRegistrar _registrar;
   bool _stopping = false;
   bool _sweeping = false;
+  AffiliationSweepSnapshot _latestSweep = (
+    phase: AffiliationSweepPhase.notYetRun,
+    startedAt: null,
+    finishedAt: null,
+  );
+
+  /// This boot's current full sweep, not the result of a first-known lookup.
+  AffiliationSweepSnapshot get latestSweep => _latestSweep;
   Future<void>? _startupRegistration;
 
   /// Starts boot-relative registration after the listener starts.
@@ -171,9 +186,30 @@ final class AffiliationRuntime {
       return AffiliationDispatch.coalesced;
     }
     _sweeping = true;
+    final startedAt = _now();
+    _latestSweep = (
+      phase: AffiliationSweepPhase.running,
+      startedAt: startedAt,
+      finishedAt: null,
+    );
+    var hadIssues = false;
+    var result = AffiliationDispatch.failed;
     try {
-      return await _run(session);
+      return result = await _run(session, onIssue: () => hadIssues = true);
     } finally {
+      _latestSweep = (
+        phase: switch (result) {
+          AffiliationDispatch.completed =>
+            hadIssues
+                ? AffiliationSweepPhase.completedWithIssues
+                : AffiliationSweepPhase.completed,
+          AffiliationDispatch.stopped ||
+          AffiliationDispatch.inactive => AffiliationSweepPhase.interrupted,
+          _ => AffiliationSweepPhase.failed,
+        },
+        startedAt: startedAt,
+        finishedAt: _now(),
+      );
       _sweeping = false;
     }
   }
@@ -182,7 +218,11 @@ final class AffiliationRuntime {
   Future<AffiliationDispatch> firstKnown(Session session, int identityId) =>
       _run(session, identityId: identityId);
 
-  Future<AffiliationDispatch> _run(Session session, {int? identityId}) async {
+  Future<AffiliationDispatch> _run(
+    Session session, {
+    int? identityId,
+    void Function()? onIssue,
+  }) async {
     if (_stopping) return AffiliationDispatch.inactive;
     try {
       final result = await AffiliationJob(
@@ -191,16 +231,19 @@ final class AffiliationRuntime {
         now: _now,
         isStopping: () => _stopping,
         identityId: identityId,
-        onIssue: (issue, count) => _report(switch (issue) {
-          AffiliationIssue.unavailable =>
-            'affiliation: batch unavailable ($count)',
-          AffiliationIssue.malformed =>
-            'affiliation: invalid batch reply ($count requested)',
-          AffiliationIssue.omitted =>
-            'affiliation: reply omitted $count characters',
-          AffiliationIssue.writeFailed =>
-            'affiliation: could not write observations ($count)',
-        }),
+        onIssue: (issue, count) {
+          onIssue?.call();
+          _report(switch (issue) {
+            AffiliationIssue.unavailable =>
+              'affiliation: batch unavailable ($count)',
+            AffiliationIssue.malformed =>
+              'affiliation: invalid batch reply ($count requested)',
+            AffiliationIssue.omitted =>
+              'affiliation: reply omitted $count characters',
+            AffiliationIssue.writeFailed =>
+              'affiliation: could not write observations ($count)',
+          });
+        },
       ).run();
       return switch (result) {
         AffiliationJobResult.completed => AffiliationDispatch.completed,

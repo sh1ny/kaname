@@ -28,6 +28,14 @@ import 'access_control/access_group_row.dart' as _icr094ng;
 import 'access_control/access_mutation.dart' as _i78tv8xp;
 import 'access_control/access_status.dart' as _ibx5r530;
 import 'access_control/access_summary.dart' as _is7ocexd;
+import 'access_control/affiliation_sweep_phase.dart' as _i2nhbfac;
+import 'access_control/affiliation_sweep_report.dart' as _ip5mzj1b;
+import 'access_control/install_name_state.dart' as _ihre4y6x;
+import 'access_control/install_policy_kind.dart' as _i6plhi8v;
+import 'access_control/installed_policy_page.dart' as _ihow3ceo;
+import 'access_control/installed_policy_row.dart' as _iy5qnugu;
+import 'access_control/installed_policy_selector.dart' as _iupic5us;
+import 'access_control/installed_tree_kind.dart' as _iao2amgy;
 import 'affiliation/affiliation_first_known_args.dart' as _iwdn9x44;
 import 'affiliation/affiliation_sweep_args.dart' as _i8vb6afp;
 import 'affiliation/character_affiliation_row.dart' as _ir16nlj1;
@@ -127,6 +135,14 @@ export 'access_control/access_group_row.dart';
 export 'access_control/access_mutation.dart';
 export 'access_control/access_status.dart';
 export 'access_control/access_summary.dart';
+export 'access_control/affiliation_sweep_phase.dart';
+export 'access_control/affiliation_sweep_report.dart';
+export 'access_control/install_name_state.dart';
+export 'access_control/install_policy_kind.dart';
+export 'access_control/installed_policy_page.dart';
+export 'access_control/installed_policy_row.dart';
+export 'access_control/installed_policy_selector.dart';
+export 'access_control/installed_tree_kind.dart';
 export 'affiliation/affiliation_first_known_args.dart';
 export 'affiliation/affiliation_sweep_args.dart';
 export 'affiliation/character_affiliation_row.dart';
@@ -240,6 +256,14 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i78tv8xp.AccessMutation>,
           _is.getType<_ibx5r530.AccessStatus>,
           _is.getType<_is7ocexd.AccessSummary>,
+          _is.getType<_i2nhbfac.AffiliationSweepPhase>,
+          _is.getType<_ip5mzj1b.AffiliationSweepReport>,
+          _is.getType<_ihre4y6x.InstallNameState>,
+          _is.getType<_i6plhi8v.InstallPolicyKind>,
+          _is.getType<_ihow3ceo.InstalledPolicyPage>,
+          _is.getType<_iy5qnugu.InstalledPolicyRow>,
+          _is.getType<_iupic5us.InstalledPolicySelector>,
+          _is.getType<_iao2amgy.InstalledTreeKind>,
           _is.getType<_iwdn9x44.AffiliationFirstKnownArgs>,
           _is.getType<_i8vb6afp.AffiliationSweepArgs>,
           _is.getType<_ir16nlj1.CharacterAffiliationRow>,
@@ -341,6 +365,14 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i78tv8xp.AccessMutation?>,
           _is.getType<_ibx5r530.AccessStatus?>,
           _is.getType<_is7ocexd.AccessSummary?>,
+          _is.getType<_i2nhbfac.AffiliationSweepPhase?>,
+          _is.getType<_ip5mzj1b.AffiliationSweepReport?>,
+          _is.getType<_ihre4y6x.InstallNameState?>,
+          _is.getType<_i6plhi8v.InstallPolicyKind?>,
+          _is.getType<_ihow3ceo.InstalledPolicyPage?>,
+          _is.getType<_iy5qnugu.InstalledPolicyRow?>,
+          _is.getType<_iupic5us.InstalledPolicySelector?>,
+          _is.getType<_iao2amgy.InstalledTreeKind?>,
           _is.getType<_iwdn9x44.AffiliationFirstKnownArgs?>,
           _is.getType<_i8vb6afp.AffiliationSweepArgs?>,
           _is.getType<_ir16nlj1.CharacterAffiliationRow?>,
@@ -434,6 +466,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<String>>,
           _is.getType<List<String>?>,
           _is.getType<List<_ikbotfaf.AccessGroup>>,
+          _is.getType<List<_iy5qnugu.InstalledPolicyRow>>,
           _is.getType<List<_iuknwcy9.EsiCallLogReceipt>>,
           _is.getType<List<_iy73o4xt.EsiRouteCount>>,
           _is.getType<List<_ixvgfduz.MemberCharacter>>,
@@ -464,6 +497,14 @@ class Protocol extends _is.DatabaseSerializationManager
           'AccessMutation',
           'AccessStatus',
           'AccessSummary',
+          'AffiliationSweepPhase',
+          'AffiliationSweepReport',
+          'InstallNameState',
+          'InstallPolicyKind',
+          'InstalledPolicyPage',
+          'InstalledPolicyRow',
+          'InstalledPolicySelector',
+          'InstalledTreeKind',
           'AffiliationFirstKnownArgs',
           'AffiliationSweepArgs',
           'CharacterAffiliationRow',
@@ -3551,6 +3592,30 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _is7ocexd.AccessSummary) {
       return _is7ocexd.AccessSummary.fromJson(data) as T;
     }
+    if (t == _i2nhbfac.AffiliationSweepPhase) {
+      return _i2nhbfac.AffiliationSweepPhase.fromJson(data) as T;
+    }
+    if (t == _ip5mzj1b.AffiliationSweepReport) {
+      return _ip5mzj1b.AffiliationSweepReport.fromJson(data) as T;
+    }
+    if (t == _ihre4y6x.InstallNameState) {
+      return _ihre4y6x.InstallNameState.fromJson(data) as T;
+    }
+    if (t == _i6plhi8v.InstallPolicyKind) {
+      return _i6plhi8v.InstallPolicyKind.fromJson(data) as T;
+    }
+    if (t == _ihow3ceo.InstalledPolicyPage) {
+      return _ihow3ceo.InstalledPolicyPage.fromJson(data) as T;
+    }
+    if (t == _iy5qnugu.InstalledPolicyRow) {
+      return _iy5qnugu.InstalledPolicyRow.fromJson(data) as T;
+    }
+    if (t == _iupic5us.InstalledPolicySelector) {
+      return _iupic5us.InstalledPolicySelector.fromJson(data) as T;
+    }
+    if (t == _iao2amgy.InstalledTreeKind) {
+      return _iao2amgy.InstalledTreeKind.fromJson(data) as T;
+    }
     if (t == _iwdn9x44.AffiliationFirstKnownArgs) {
       return _iwdn9x44.AffiliationFirstKnownArgs.fromJson(data) as T;
     }
@@ -3871,6 +3936,46 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _is.getType<_is7ocexd.AccessSummary?>()) {
       return (data != null ? _is7ocexd.AccessSummary.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i2nhbfac.AffiliationSweepPhase?>()) {
+      return (data != null
+              ? _i2nhbfac.AffiliationSweepPhase.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_ip5mzj1b.AffiliationSweepReport?>()) {
+      return (data != null
+              ? _ip5mzj1b.AffiliationSweepReport.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_ihre4y6x.InstallNameState?>()) {
+      return (data != null ? _ihre4y6x.InstallNameState.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i6plhi8v.InstallPolicyKind?>()) {
+      return (data != null ? _i6plhi8v.InstallPolicyKind.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ihow3ceo.InstalledPolicyPage?>()) {
+      return (data != null
+              ? _ihow3ceo.InstalledPolicyPage.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_iy5qnugu.InstalledPolicyRow?>()) {
+      return (data != null ? _iy5qnugu.InstalledPolicyRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_iupic5us.InstalledPolicySelector?>()) {
+      return (data != null
+              ? _iupic5us.InstalledPolicySelector.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_iao2amgy.InstalledTreeKind?>()) {
+      return (data != null ? _iao2amgy.InstalledTreeKind.fromJson(data) : null)
           as T;
     }
     if (t == _is.getType<_iwdn9x44.AffiliationFirstKnownArgs?>()) {
@@ -4280,6 +4385,12 @@ class Protocol extends _is.DatabaseSerializationManager
               .toList()
           as T;
     }
+    if (t == List<_iy5qnugu.InstalledPolicyRow>) {
+      return (data as List)
+              .map((e) => deserialize<_iy5qnugu.InstalledPolicyRow>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_iuknwcy9.EsiCallLogReceipt>) {
       return (data as List)
               .map((e) => deserialize<_iuknwcy9.EsiCallLogReceipt>(e))
@@ -4391,6 +4502,14 @@ class Protocol extends _is.DatabaseSerializationManager
       _i78tv8xp.AccessMutation => 'AccessMutation',
       _ibx5r530.AccessStatus => 'AccessStatus',
       _is7ocexd.AccessSummary => 'AccessSummary',
+      _i2nhbfac.AffiliationSweepPhase => 'AffiliationSweepPhase',
+      _ip5mzj1b.AffiliationSweepReport => 'AffiliationSweepReport',
+      _ihre4y6x.InstallNameState => 'InstallNameState',
+      _i6plhi8v.InstallPolicyKind => 'InstallPolicyKind',
+      _ihow3ceo.InstalledPolicyPage => 'InstalledPolicyPage',
+      _iy5qnugu.InstalledPolicyRow => 'InstalledPolicyRow',
+      _iupic5us.InstalledPolicySelector => 'InstalledPolicySelector',
+      _iao2amgy.InstalledTreeKind => 'InstalledTreeKind',
       _iwdn9x44.AffiliationFirstKnownArgs => 'AffiliationFirstKnownArgs',
       _i8vb6afp.AffiliationSweepArgs => 'AffiliationSweepArgs',
       _ir16nlj1.CharacterAffiliationRow => 'CharacterAffiliationRow',
@@ -4519,6 +4638,22 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'AccessStatus';
       case _is7ocexd.AccessSummary():
         return 'AccessSummary';
+      case _i2nhbfac.AffiliationSweepPhase():
+        return 'AffiliationSweepPhase';
+      case _ip5mzj1b.AffiliationSweepReport():
+        return 'AffiliationSweepReport';
+      case _ihre4y6x.InstallNameState():
+        return 'InstallNameState';
+      case _i6plhi8v.InstallPolicyKind():
+        return 'InstallPolicyKind';
+      case _ihow3ceo.InstalledPolicyPage():
+        return 'InstalledPolicyPage';
+      case _iy5qnugu.InstalledPolicyRow():
+        return 'InstalledPolicyRow';
+      case _iupic5us.InstalledPolicySelector():
+        return 'InstalledPolicySelector';
+      case _iao2amgy.InstalledTreeKind():
+        return 'InstalledTreeKind';
       case _iwdn9x44.AffiliationFirstKnownArgs():
         return 'AffiliationFirstKnownArgs';
       case _i8vb6afp.AffiliationSweepArgs():
@@ -4748,6 +4883,30 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'AccessSummary') {
       return deserialize<_is7ocexd.AccessSummary>(data['data']);
+    }
+    if (dataClassName == 'AffiliationSweepPhase') {
+      return deserialize<_i2nhbfac.AffiliationSweepPhase>(data['data']);
+    }
+    if (dataClassName == 'AffiliationSweepReport') {
+      return deserialize<_ip5mzj1b.AffiliationSweepReport>(data['data']);
+    }
+    if (dataClassName == 'InstallNameState') {
+      return deserialize<_ihre4y6x.InstallNameState>(data['data']);
+    }
+    if (dataClassName == 'InstallPolicyKind') {
+      return deserialize<_i6plhi8v.InstallPolicyKind>(data['data']);
+    }
+    if (dataClassName == 'InstalledPolicyPage') {
+      return deserialize<_ihow3ceo.InstalledPolicyPage>(data['data']);
+    }
+    if (dataClassName == 'InstalledPolicyRow') {
+      return deserialize<_iy5qnugu.InstalledPolicyRow>(data['data']);
+    }
+    if (dataClassName == 'InstalledPolicySelector') {
+      return deserialize<_iupic5us.InstalledPolicySelector>(data['data']);
+    }
+    if (dataClassName == 'InstalledTreeKind') {
+      return deserialize<_iao2amgy.InstalledTreeKind>(data['data']);
     }
     if (dataClassName == 'AffiliationFirstKnownArgs') {
       return deserialize<_iwdn9x44.AffiliationFirstKnownArgs>(data['data']);

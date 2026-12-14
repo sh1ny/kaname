@@ -23,6 +23,12 @@ import 'package:kaname_client/src/protocol/access_control/access_mutation.dart'
     as _iyz0vyup;
 import 'package:kaname_client/src/protocol/access_control/access_summary.dart'
     as _i5kkr105;
+import 'package:kaname_client/src/protocol/access_control/affiliation_sweep_report.dart'
+    as _ift50voi;
+import 'package:kaname_client/src/protocol/access_control/install_policy_kind.dart'
+    as _i0q4sfm2;
+import 'package:kaname_client/src/protocol/access_control/installed_policy_page.dart'
+    as _igdabx24;
 import 'package:kaname_client/src/protocol/esi/esi_call_log_cursor.dart'
     as _isbxvgd1;
 import 'package:kaname_client/src/protocol/esi/esi_call_log_page.dart'
@@ -66,6 +72,24 @@ class EndpointAccessControl extends _isc.EndpointRef {
       caller.callServerEndpoint<_i5kkr105.AccessSummary>(
         'accessControl',
         'summary',
+        {},
+      );
+
+  /// Reads one slice of installed policy for a current access administrator.
+  _ida.Future<_igdabx24.InstalledPolicyPage> installedPolicy(
+    _i0q4sfm2.InstallPolicyKind kind,
+    String? after,
+  ) => caller.callServerEndpoint<_igdabx24.InstalledPolicyPage>(
+    'accessControl',
+    'installedPolicy',
+    {'kind': kind, 'after': after},
+  );
+
+  /// Reports only the latest full sweep for the current process.
+  _ida.Future<_ift50voi.AffiliationSweepReport> affiliationSweep() =>
+      caller.callServerEndpoint<_ift50voi.AffiliationSweepReport>(
+        'accessControl',
+        'affiliationSweep',
         {},
       );
 

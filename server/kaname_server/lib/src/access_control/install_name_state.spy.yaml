@@ -1,0 +1,7 @@
+### What is known about a configured subject’s public label.
+enum: InstallNameState
+serialized: byName
+values:
+  - available
+  - pending
+  - unavailable

@@ -21,7 +21,6 @@ final class MemberRosterStore {
   static const _pageSize = 50;
 
   static final _policies = Expando<ScopePolicy>();
-  static final _labels = Expando<OrganisationLabels>();
   static final _cursorKey = Hmac(sha256, utf8.encode(newOAuthProof()));
   static final _incarnation = newOAuthProof().substring(0, 12);
 
@@ -32,7 +31,7 @@ final class MemberRosterStore {
     OrganisationLabels? labels,
   ) {
     _policies[pod] = policy;
-    _labels[pod] = labels;
+    OrganisationLabels.bind(pod, labels);
   }
 
   /// Current rank and the rank without the selected character, for unlink.
@@ -248,7 +247,7 @@ final class MemberRosterStore {
 
   /// Start anonymous lookups only after the account transaction has closed.
   OrderedRosterPage withLabels(Session session, OrderedRosterPage page) {
-    final resolver = _labels[session.serverpod];
+    final resolver = OrganisationLabels.forPod(session.serverpod);
     final auth = session.authenticated;
     if (resolver == null ||
         page.status != OrderedRosterStatus.ok ||
@@ -290,7 +289,7 @@ final class MemberRosterStore {
     Session session,
     String reference,
   ) async {
-    final resolver = _labels[session.serverpod];
+    final resolver = OrganisationLabels.forPod(session.serverpod);
     final auth = session.authenticated;
     if (resolver == null || auth == null) return [];
     return await resolver.collect(

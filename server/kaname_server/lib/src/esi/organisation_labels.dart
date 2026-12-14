@@ -3,6 +3,7 @@ import 'dart:collection';
 
 import 'package:kaname_esi/kaname_esi.dart';
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
+import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
 
@@ -48,6 +49,15 @@ final class OrganisationLabels {
     },
   );
 
+  static final _installed = Expando<OrganisationLabels>();
+
+  /// Binds the one cache and queue shared by public roster and policy labels.
+  static void bind(Serverpod pod, OrganisationLabels? resolver) =>
+      _installed[pod] = resolver;
+
+  /// The install's public label resolver, if its scheduler is available.
+  static OrganisationLabels? forPod(Serverpod pod) => _installed[pod];
+
   final DateTime Function() _now;
   final Future<PublicLabel?> Function(OrganisationKey) _lookup;
   final _cache = <OrganisationKey, _Cached>{};
@@ -67,19 +77,10 @@ final class OrganisationLabels {
     final labels = <OrganisationLabel>[];
     final waits = <Future<void>>[];
     for (final key in keys) {
-      final existing = _cache.remove(key);
-      if (existing != null) {
-        _cache[key] = existing;
-        if (existing.label case final label?) labels.add(label);
-        if (now.isBefore(existing.refresh)) continue;
-      }
-      var pending = _pending[key];
-      if (pending == null) {
-        if (_pending.length >= 128) continue;
-        pending = _pending[key] = Completer<void>();
-        _queue.add(key);
-      }
-      waits.add(pending.future);
+      final existing = _touch(key);
+      if (existing?.label case final label?) labels.add(label);
+      if (existing != null && now.isBefore(existing.refresh)) continue;
+      if (_queueLookup(key) case final pending?) waits.add(pending.future);
     }
     _drain();
     _batches.removeWhere((_, batch) => !now.isBefore(batch.expires));
@@ -106,6 +107,43 @@ final class OrganisationLabels {
       waits: waits,
     );
     return (labels: labels, reference: ref);
+  }
+
+  /// Returns the public facts known now and schedules a missing or stale label.
+  ///
+  /// The caller must take [key] from an admitted policy slice. This path
+  /// shares the roster queue but neither creates nor consumes a batch.
+  ({OrganisationLabel? label, InstallNameState state}) observe(
+    OrganisationKey key,
+  ) {
+    final existing = _touch(key);
+    final coolingDown = existing != null && _now().isBefore(existing.refresh);
+    if (!coolingDown) {
+      _queueLookup(key);
+      _drain();
+    }
+    final label = existing?.label;
+    return (
+      label: label,
+      state: label != null
+          ? InstallNameState.available
+          : coolingDown
+          ? InstallNameState.unavailable
+          : InstallNameState.pending,
+    );
+  }
+
+  _Cached? _touch(OrganisationKey key) {
+    final existing = _cache.remove(key);
+    if (existing != null) _cache[key] = existing;
+    return existing;
+  }
+
+  Completer<void>? _queueLookup(OrganisationKey key) {
+    if (_pending[key] case final existing?) return existing;
+    if (_pending.length >= 128) return null;
+    _queue.add(key);
+    return _pending[key] = Completer<void>();
   }
 
   /// Consume an exact-session reference once. No new work starts here.

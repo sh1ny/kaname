@@ -1,0 +1,11 @@
+### Aggregate outcome of the latest accepted full sweep in this boot.
+enum: AffiliationSweepPhase
+serialized: byName
+values:
+  - disabled
+  - notYetRun
+  - running
+  - completed
+  - completedWithIssues
+  - failed
+  - interrupted

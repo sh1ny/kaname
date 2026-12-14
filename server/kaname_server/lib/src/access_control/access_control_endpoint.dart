@@ -2,10 +2,12 @@ import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
 import 'access_group_store.dart';
+import 'install_admin_reads.dart';
 
 /// Same-origin HTTP access RPCs. [AccessGroupStore] checks every admission.
 final class AccessControlEndpoint extends Endpoint {
   static const _store = AccessGroupStore();
+  static const _install = InstallAdminReads();
 
   /// Keep command bodies, account IDs and bearer details out of session logs.
   @override
@@ -13,6 +15,17 @@ final class AccessControlEndpoint extends Endpoint {
 
   /// Reads the exact viewer's live access without extending their session.
   Future<AccessSummary> summary(Session session) => _store.summary(session);
+
+  /// Reads one slice of installed policy for a current access administrator.
+  Future<InstalledPolicyPage> installedPolicy(
+    Session session,
+    InstallPolicyKind kind,
+    String? after,
+  ) => _install.policy(session, kind, after);
+
+  /// Reports only the latest full sweep for the current process.
+  Future<AffiliationSweepReport> affiliationSweep(Session session) =>
+      _install.sweep(session);
 
   /// Reads one page of groups the current account may manage.
   Future<AccessGroupPage> groups(Session session, String? after) =>
