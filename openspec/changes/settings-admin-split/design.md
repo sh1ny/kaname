@@ -210,8 +210,9 @@ Verify the representative pages at desktop width and 390 pixels in light and dar
 | U10 | Admin bookmark during sign-in | Name Admin, not the protected page | Name the exact destination | low | yes | Ormy |
 | U11 | Standalone phone sign-in | Standalone label and no Sign in command | No chip at all | low | yes | Ormy |
 | U12 | Missing public names | Pending or unavailable text and Refresh names | One automatic reread | low | yes | Ormy |
-| U13 | General worker health | `worker-health` under Later, unplaced; report available static-data failures here | Add a general worker tile now | medium | yes | Ormy; deferral goes to the owner with design approval |
+| U13 | General worker health | `worker-health` under Later, unplaced; report available static-data failures here | Add a general worker tile now | medium | yes | Owner accepted the deferral on 2026-12-14 |
 | U14 | HTTP on this machine | Keep existing loopback exceptions and require HTTPS for remote access | Require HTTPS for loopback as well | medium | yes | Ormy |
+| U15 | Build numbers in ADM28 | Say "A build was imported and waits for Update now." or "A build is held back after a rollback." The operation reply does not identify the affected build. A later status read may describe someone else's work. | Add the affected build number to the operation reply | low | yes | Ormy |
 
 ## Assumptions
 
