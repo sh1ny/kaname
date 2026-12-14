@@ -9,7 +9,7 @@ environment:
 
 dependencies:
   crypto: ^3.0.8
-  http: ^1.6.0
+  http: ^1.7.0
   kaname_core:
     path: ../../packages/kaname_core
   kaname_esi:

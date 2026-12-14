@@ -195,12 +195,12 @@ flutter_test 0.0.0 sdk flutter-sdk
 flutter_web_plugins 0.0.0 sdk flutter-sdk
 frontend_server_client 4.2.0 hosted L31
 glob 2.2.0 hosted L18
-go_router 18.1.5 hosted L22
+go_router 18.2.0 hosted L22
 graphs 2.3.2 hosted L32
 hooks 2.2.0 hosted L16
 hooks_runner 1.6.4 hosted L13
 hotreloader 4.5.0 hosted L33
-http 1.6.0 hosted L18
+http 1.7.0 hosted L18
 http_multi_server 3.2.3 hosted L18
 http_parser 4.1.2 hosted L18
 image 4.13.1 hosted L34
@@ -223,7 +223,7 @@ lsp_server 0.4.0 hosted L38
 markdown 7.3.1 hosted L39
 matcher 0.12.20 hosted L18
 material_color_utilities 0.13.0 hosted L40
-material_ui 1.12.0 hosted L22
+material_ui 1.13.0 hosted L22
 meta 1.19.0 hosted L7
 mime 2.1.0 hosted L6
 native_toolchain_c 0.19.6 hosted L13
@@ -309,7 +309,7 @@ term_glyph 1.2.2 hosted L32
 test 1.32.0 hosted L18
 test_api 0.7.14 hosted L50
 test_core 0.6.20 hosted L50
-two_dimensional_scrollables 0.5.7 hosted L22
+two_dimensional_scrollables 0.5.8 hosted L22
 type_plus 2.1.1 hosted L23
 typed_data 1.4.0 hosted L6
 url_launcher 6.3.3 hosted L22

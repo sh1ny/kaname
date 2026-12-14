@@ -8,7 +8,7 @@ environment:
 
 dependencies:
   archive: ^4.7.1
-  http: ^1.6.0
+  http: ^1.7.0
   kaname_core:
     path: ../kaname_core
   kaname_static_data_bundle:
