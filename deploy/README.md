@@ -309,10 +309,11 @@ in the EVE application registration.
    the switch and permission are gone. Public static-data status is still
    visible.
 5. In another profile, sign in with an unlinked character outside the tree.
-   After an affiliation observation, select **Refresh characters** and
-   **Refresh access**. Verify there is no member state, no access permission, no
-   group-management action, no static-data controls and no ESI route
-   totals. **My calls** is still available.
+   After the server checks the character’s affiliation, reload the page.
+   If that account has no other access, check that Kaname shows the no-access
+   page. If it can still open Settings, choose **Refresh access** and verify
+   that the character does not confer member access. Check any remaining
+   permissions against the account’s other characters and groups.
 
 ### Before the M4 owner walk
 

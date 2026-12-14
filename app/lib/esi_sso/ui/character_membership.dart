@@ -6,6 +6,7 @@ import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../shell/logic/session_actions.dart';
 import '../data/character_access.dart';
 import '../logic/account.dart';
 import '../logic/member_roster.dart';
@@ -170,7 +171,7 @@ class _MembershipState extends ConsumerState<CharacterMembership> {
           ],
           if (all?.total != 1)
             TextButton(
-              onPressed: isMain || !enabled
+              onPressed: isMain || !enabled || ref.watch(accountBusyProvider)
                   ? null
                   : () => confirmUnlink(
                       context,

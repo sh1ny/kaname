@@ -328,6 +328,17 @@ void main() {
     expect(find.text('Chrome on Windows signed out'), findsNothing);
   });
   for (final kind in [WebAttemptKind.link, WebAttemptKind.permission]) {
+    testWidgets('Cancel restores This session for ${kind.name}', (t) async {
+      final app = await rig.pump(t, location: '/settings/account');
+      final flow = app.container.read(signInProvider.notifier);
+      await flow.pressWrite(kind, rig.opener.open());
+      await t.pumpAndSettle();
+      flow.cancel();
+      await t.pumpAndSettle();
+      await _press(t, _button(0));
+      expect(server.ended, [refOf('a')]);
+      expect(server.to(_end), isEmpty);
+    });
     testWidgets('A permission or character change is finishing: ${kind.name}', (
       t,
     ) async {

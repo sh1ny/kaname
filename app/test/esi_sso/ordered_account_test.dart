@@ -169,6 +169,78 @@ void main() {
     expect(tab.timers.waiting, isEmpty);
     expect(calls, 4);
   });
+  test('Cold summary labels survive returning to the first page', () async {
+    final first = accountBatch(1)..labelRequest = 'summary';
+    MemberAffiliation org(String id) =>
+        MemberAffiliation(corporationId: id, observedAt: DateTime.utc(2026));
+    first.main!.affiliation = org('2');
+    first.signing!.affiliation = org('3');
+    first.access!.contributors.single.affiliation = org('4');
+    first.access!.tree = 'alliance';
+    server.routes[orderedPath] = (_) => json(first.toJson());
+    server.routes['/api/memberRoster/labels'] = (_) => json([
+      for (final id in ['2', '3', '4', '20', '99'])
+        OrganisationLabel(
+          alliance: id == '20',
+          subject: id,
+          name: 'Label $id',
+          ticker: 'X',
+        ).toJson(),
+    ]);
+    await tab.startRoster();
+    tab.reader.leave();
+    expect(
+      tab.loaded.labels.values.map((l) => l.name),
+      unorderedEquals(['Label 2', 'Label 3', 'Label 4', 'Label 20']),
+    );
+  });
+  test(
+    'A rebuild collects each cold page before publishing the replacement',
+    () async {
+      const labels = '/api/memberRoster/labels';
+      final entered = Completer<void>(), release = Completer<void>();
+      server.routes[orderedPath] = (_) async {
+        switch (server.to(orderedPath).length) {
+          case 1:
+            return json(accountBatch(1).toJson());
+          case 2:
+            return json(changed.toJson());
+          case 3:
+            return json(
+              (accountBatch(1, run: 'new')..labelRequest = 'page-one').toJson(),
+            );
+          default:
+            entered.complete();
+            await release.future;
+            return json(
+              (accountBatch(
+                51,
+                run: 'new',
+              )..labelRequest = 'page-two').toJson(),
+            );
+        }
+      };
+      server.routes[labels] = (_) => json([
+        OrganisationLabel(
+          alliance: false,
+          subject: '20',
+          name: 'New label',
+          ticker: 'ORG',
+        ).toJson(),
+      ]);
+      await tab.startRoster();
+      final next = tab.reader.next();
+      await entered.future;
+      await settle();
+      expect(server.to(labels), hasLength(1));
+      expect(tab.loaded.labels, isEmpty);
+      release.complete();
+      await next;
+      await settle();
+      expect(server.to(labels), hasLength(2));
+      expect(tab.loaded.labels.values.single.name, 'New label');
+    },
+  );
   for (final reset in [false, true]) {
     test('A first-page name arrives after leaving (new run: $reset)', () async {
       const labels = '/api/memberRoster/labels';

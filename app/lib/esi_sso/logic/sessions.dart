@@ -362,12 +362,19 @@ final class SessionsNotifier extends Notifier<SessionsState> {
   }
 }
 
-/// The local action waits for a pending EVE approval; remote actions need not.
+/// Only a visible web approval blocks Sign out. Cancel keeps the write
+/// tracked for the original session, but signing out ends its authority.
 final signOutHereBusyProvider = Provider<bool>((ref) {
   final account = ref.watch(accountProvider);
-  final flow = ref.watch(signInProvider);
-  return account is AccountWorking ||
-      account is AccountBrowser ||
-      flow.starting ||
-      flow.attempt != null;
+  if (account is AccountUnlinkRecovery ||
+      account is AccountWorking ||
+      account is AccountBrowser) {
+    return true;
+  }
+  if (account.connected == null) return false;
+  return ref.watch(
+    signInProvider.select(
+      (flow) => flow.starting || flow.attempt?.shown == true,
+    ),
+  );
 });

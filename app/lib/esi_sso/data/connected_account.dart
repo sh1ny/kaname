@@ -73,7 +73,7 @@ sealed class AccountAddition {
         if (until != null &&
             until.isUtc &&
             ConnectedAccount._shape.hasMatch(proof)) {
-          return AddedCharacter._(id, name, status == 'absorbed', proof, until);
+          return AddedCharacter._(id, name, status == 'absorbed', proof);
         }
       }
     }
@@ -101,7 +101,6 @@ final class AddedCharacter extends AccountAddition {
     this.name,
     this.retired,
     this._proof,
-    this.until,
   );
 
   /// Linked EVE character, not the signing identity.
@@ -113,9 +112,6 @@ final class AddedCharacter extends AccountAddition {
   /// Whether the old account was retired.
   final bool retired;
   final String _proof;
-
-  /// Absolute server limit, independent of the notice timer.
-  final DateTime until;
 }
 
 /// A new browser attempt. The proof stays in the initiating app's memory.

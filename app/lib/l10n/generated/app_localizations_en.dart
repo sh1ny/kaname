@@ -1046,10 +1046,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get characterWaiting =>
-      'Finish the change that is waiting on EVE Online first.';
-
-  @override
   String characterApproved(String name) {
     return 'Kaname may now read $name\'s skills';
   }
@@ -2496,6 +2492,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get menuAddHint => 'Sign in with another character';
+
+  @override
+  String get accountCancelledApproval =>
+      'The approval you cancelled can still go through. Wait up to 5 minutes.';
 
   @override
   String get menuAddBusy => 'Finish the one that is waiting first.';

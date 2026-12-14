@@ -283,7 +283,15 @@ final class _Scene {
             home: const Scaffold(
               body: SingleChildScrollView(
                 child: Column(
-                  children: [EsiAccountSection(), AccountCharacters()],
+                  children: [
+                    EsiAccountSection(),
+                    CustomScrollView(
+                      shrinkWrap: true,
+                      primary: false,
+                      physics: NeverScrollableScrollPhysics(),
+                      slivers: [AccountCharacters()],
+                    ),
+                  ],
                 ),
               ),
             ),

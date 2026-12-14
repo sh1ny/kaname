@@ -24,6 +24,10 @@ void main() {
     expect(page['renewals'], 1);
     expect(page.cards.last.field('reading')['needsRenewal'], true);
     expect(page.cards.last.field('reading')['canRead'], false);
+    expect((await f.details())['needsRenewal'], true);
+    await f.sql('DELETE FROM esi_scope_opt_in');
+    expect((await f.details())['needsRenewal'], false);
+    expect((await f.ordered())['renewals'], 0);
   });
 
   test('The main is not the affected character', () async {

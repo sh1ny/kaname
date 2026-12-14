@@ -235,6 +235,28 @@ void main() {
     expect(jsonDecode(calls('access').last.body), {'characterId': alt});
     expect(calls('skills'), isEmpty);
   });
+  test(
+    'Cancel then sign out adopts the replacement on the late permission reply',
+    () async {
+      saved = false;
+      await access.refresh();
+      await allow();
+      access.dismissApproval();
+      expect(container.read(signInProvider).attempt?.shown, false);
+      await container.read(accountProvider.notifier).signOut();
+      expect(rig.server.ended, [refOf('a')]);
+      rig.server.signIn(refOf('b'), name: 'Next pilot', characterId: '701');
+      await finish(settled('notGranted'));
+      expect(
+        container.read(accountProvider).connected?.pilot.name,
+        'Next pilot',
+      );
+      expect(container.read(signInProvider).attempt, isNull);
+      expect(container.read(signInProvider).notice, isNull);
+      expect(getState().details, isNull);
+      expect(getState().result, AccessResult.none);
+    },
+  );
   test('The tab stops waiting before approval', () async {
     saved = false;
     await access.refresh();

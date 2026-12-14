@@ -31,6 +31,24 @@ void _focused(WidgetTester t, Finder f) => expect(
   reason: FocusManager.instance.primaryFocus.toString(),
 );
 
+Future<void> _scrollTo(WidgetTester t, Finder target) async {
+  await t.scrollUntilVisible(
+    target,
+    380,
+    scrollable: find
+        .ancestor(
+          of: find.byKey(
+            const ValueKey('account-heading'),
+            skipOffstage: false,
+          ),
+          matching: find.byType(Scrollable, skipOffstage: false),
+        )
+        .first,
+    maxScrolls: 150,
+  );
+  await t.pumpAndSettle();
+}
+
 void main() {
   late GateRig rig;
   late FakeBrowserServer server;
@@ -69,6 +87,15 @@ void main() {
     expect(find.text('Add a character'), findsOneWidget);
     expect(find.text(_heading), findsOneWidget);
     expect(server.to(orderedPath), hasLength(1));
+  });
+  testWidgets('The devices link reaches the section below a lazy roster', (
+    t,
+  ) async {
+    first = accountBatch(1, total: 51);
+    await start(t, phone: true, location: '$_account#devices');
+    final heading = find.text(_heading);
+    expect(heading.hitTestable(), findsOneWidget);
+    _focused(t, heading);
   });
   testWidgets('The old section and the devices address', (t) async {
     server.routes[orderedPath] = (_) => json({}, 503);
@@ -162,15 +189,59 @@ void main() {
         ).toJson(),
       );
       await start(t);
+      await _scrollTo(t, find.text('Show more'));
       expect(find.text('Showing 50 of 101 characters'), findsOneWidget);
       await _press(t, find.text('Show more'));
+      await _scrollTo(t, find.text('Show more'));
       expect(find.text('Showing 100 of 101 characters'), findsOneWidget);
       await _press(t, find.text('Show more'));
+      await _scrollTo(t, find.text('Showing all 101 characters'));
       expect(find.text('Showing all 101 characters'), findsOneWidget);
-      expect(find.byIcon(Icons.more_horiz), findsNWidgets(101));
+      expect(
+        (app.container.read(memberRosterProvider) as MemberRosterReady)
+            .page
+            .characters
+            .map((c) => c.characterId),
+        [for (var i = 1; i <= 101; i++) '$i'],
+      );
+      expect(find.byIcon(Icons.more_horiz), findsWidgets);
       expect(find.text('Show more'), findsNothing);
     },
   );
+  testWidgets('Only the viewport and its cache request character cards', (
+    t,
+  ) async {
+    first = accountBatch(1, total: 101);
+    await start(t, phone: true);
+    expect(find.byTooltip('More for Pilot 2'), findsOneWidget);
+    expect(
+      find.byTooltip('More for Pilot 49', skipOffstage: false),
+      findsNothing,
+    );
+    server.routes[orderedPath] = (_) =>
+        json(accountBatch(51, total: 101).toJson());
+    await _scrollTo(t, find.text('Show more'));
+    await _press(t, find.text('Show more'));
+    final added = find.text('Pilot 51');
+    expect(added, findsOneWidget);
+    expect(
+      find.ancestor(
+        of: added,
+        matching: find.byWidget(
+          FocusManager.instance.primaryFocus!.context!.widget,
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byTooltip('More for Pilot 2', skipOffstage: false),
+      findsNothing,
+    );
+    expect(
+      find.byTooltip('More for Pilot 99', skipOffstage: false),
+      findsNothing,
+    );
+  });
   testWidgets('An ordinary rebuild fails or the list changes again', (t) async {
     first = accountBatch(1, total: 51);
     await start(t);
@@ -180,10 +251,14 @@ void main() {
         characters: [],
       ).toJson(),
     );
+    await _scrollTo(t, find.text('Show more'));
     await _press(t, find.text('Show more'));
     expect(find.text('Pilot 50'), findsOneWidget);
     expect(
-      find.textContaining('These cards are from before the change.'),
+      find.textContaining(
+        'These cards are from before the change.',
+        skipOffstage: false,
+      ),
       findsOneWidget,
     );
     server.routes[orderedPath] = (_) =>
@@ -206,6 +281,7 @@ void main() {
         json(accountBatch(1, total: 51).toJson());
     await _press(t, find.text('Try again'));
     server.routes[orderedPath] = (_) => json({}, 503);
+    await _scrollTo(t, find.text('Show more'));
     await _press(t, find.text('Show more'));
     expect(find.text('Pilot 50'), findsOneWidget);
     _focused(t, find.text('Try again'));

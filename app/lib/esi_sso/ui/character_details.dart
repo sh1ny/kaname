@@ -15,6 +15,7 @@ import '../data/desktop_platform.dart';
 import '../logic/account.dart';
 import '../logic/character_access.dart';
 import '../logic/session_platform.dart';
+import '../logic/sign_in.dart';
 import 'character_membership.dart';
 import 'character_monogram.dart';
 import 'permission_sheet.dart';
@@ -364,6 +365,9 @@ final class _DetailsState extends ConsumerState<_Details> {
         info.phase == ReadingPhase.serverHeld ||
         info.phase == ReadingPhase.serverReserved;
     final working = view.work != AccessWork.idle;
+    final pending = ref.watch(webSessionPlatformProvider) != null
+        ? ref.watch(signInProvider.select((flow) => flow.attempt?.shown))
+        : null;
     final remove = here ? local!.canRemove : info.canRemove;
     final renew = here
         ? local!.needsApproval
@@ -409,13 +413,16 @@ final class _DetailsState extends ConsumerState<_Details> {
     final actions = <Widget>[
       if (allow)
         OutlinedButton(
-          onPressed: working ? null : () => _launch(PermissionAction.allow),
+          onPressed: working || pending != null
+              ? null
+              : () => _launch(PermissionAction.allow),
           child: Text(renew ? l.characterAgain : l.characterAllow),
         ),
       if (remove)
         TextButton(
           focusNode: _remove,
-          onPressed: working && view.work != AccessWork.reading
+          onPressed:
+              pending != null || working && view.work != AccessWork.reading
               ? null
               : () => _launch(PermissionAction.remove),
           child: Text(l.characterRemove),
@@ -499,6 +506,11 @@ final class _DetailsState extends ConsumerState<_Details> {
             ],
           ],
         ),
+        if (pending != null && actions.isNotEmpty)
+          Semantics(
+            liveRegion: true,
+            child: Text(pending ? l.menuAddBusy : l.accountCancelledApproval),
+          ),
         if (!inline && actions.isNotEmpty)
           Wrap(
             spacing: EmberSpace.sm,

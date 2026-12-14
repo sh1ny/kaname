@@ -399,7 +399,14 @@ final class _SheetState extends ConsumerState<_Sheet> {
               line(l.characterExplain);
             }
             line(l.characterSwitch);
-            if (waiting) line(l.characterWaiting, live: true);
+            if (waiting) {
+              line(
+                flow.attempt?.shown == false
+                    ? l.accountCancelledApproval
+                    : l.menuAddBusy,
+                live: true,
+              );
+            }
             button(l.characterLater, _close);
             button(l.characterEve, waiting ? null : _approve, primary: true);
           case PermissionAction.remove:

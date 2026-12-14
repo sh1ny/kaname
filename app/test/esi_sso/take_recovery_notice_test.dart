@@ -149,7 +149,17 @@ Future<void> _openSettings(
         supportedLocales: AppLocalizations.supportedLocales,
         home: const Scaffold(
           body: SingleChildScrollView(
-            child: Column(children: [EsiAccountSection(), AccountCharacters()]),
+            child: Column(
+              children: [
+                EsiAccountSection(),
+                CustomScrollView(
+                  shrinkWrap: true,
+                  primary: false,
+                  physics: NeverScrollableScrollPhysics(),
+                  slivers: [AccountCharacters()],
+                ),
+              ],
+            ),
           ),
         ),
       ),

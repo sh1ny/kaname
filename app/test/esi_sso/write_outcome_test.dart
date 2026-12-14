@@ -151,6 +151,30 @@ void main() {
     expect(_words(tab), isNull);
   });
 
+  for (final (kind, refusal) in [
+    (WebAttemptKind.link, 'notLinked'),
+    (WebAttemptKind.permission, 'notGranted'),
+  ]) {
+    testWidgets('Cancel then sign out hides $refusal from the replacement', (
+      tester,
+    ) async {
+      final tab = await _open(tester);
+      await tab.press(kind);
+      tab.flow.cancel();
+      await tab.harness.container.read(accountProvider.notifier).signOut();
+      expect(tab.rig.server.ended, [_a]);
+      tab.rig.server.signIn(_b, name: 'Next pilot');
+      tab.rig.attempts.answerWith(settled(refusal));
+      await tab.focus(tester);
+      expect(
+        tab.harness.container.read(accountProvider).connected?.pilot.name,
+        'Next pilot',
+      );
+      expect(tab.rig.attempts.completes, hasLength(1));
+      expect(tab.state.attempt, isNull);
+      expect(_words(tab), isNull);
+    });
+  }
   testWidgets('Recovery is not a signed-out tab', (tester) async {
     final tab = await _open(tester);
     await tab.press(WebAttemptKind.link);

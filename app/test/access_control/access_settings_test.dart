@@ -773,7 +773,7 @@ void main() {
             await _mount(
               tester,
               container,
-              const SingleChildScrollView(child: AccountCharacters()),
+              const CustomScrollView(slivers: [AccountCharacters()]),
             );
             final account = container.read(accountProvider.notifier);
             await account.start();

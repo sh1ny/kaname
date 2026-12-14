@@ -60,6 +60,14 @@ final class _PictureSource extends ImageProvider<_Key> {
 
   final _Key key;
 
+  // Image compares providers on rebuild. Only a new subject or a remount
+  // should try a failed request again.
+  @override
+  bool operator ==(Object other) => other is _PictureSource && other.key == key;
+
+  @override
+  int get hashCode => key.hashCode;
+
   @override
   Future<_Key> obtainKey(ImageConfiguration configuration) =>
       SynchronousFuture(key);
@@ -70,7 +78,13 @@ final class _PictureSource extends ImageProvider<_Key> {
 
   static Future<ui.Codec> _load(_Key key, ImageDecoderCallback decode) async {
     final (picture, id, client) = key;
-    final bytes = await picture.read(id, client);
-    return decode(await ui.ImmutableBuffer.fromUint8List(bytes));
+    try {
+      final bytes = await picture.read(id, client);
+      return await decode(await ui.ImmutableBuffer.fromUint8List(bytes));
+    } catch (_) {
+      // Do not retry the mounted image. A later visit may try the key again.
+      PaintingBinding.instance.imageCache.evict(key);
+      rethrow;
+    }
   }
 }

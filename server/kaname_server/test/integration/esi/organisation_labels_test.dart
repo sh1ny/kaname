@@ -6,6 +6,40 @@ import 'package:test/test.dart';
 void main() {
   const corp = (alliance: false, id: 42);
   const alliance = (alliance: true, id: 42);
+  test('Only a fifth live reference evicts the account’s oldest', () async {
+    final held = Completer<PublicLabel?>();
+    final labels = OrganisationLabels(
+      now: () => DateTime.utc(2026),
+      lookup: (_) => held.future,
+    );
+    final refs = [
+      for (var i = 1; i <= 5; i++) labels.start(1, i, {corp}).reference!,
+    ];
+    expect(labels.start(1, 6, {}).reference, isNull);
+    held.complete((name: 'North', ticker: 'N'));
+    expect(await labels.collect(1, 1, refs.first), isNull);
+    for (var i = 2; i <= 5; i++) {
+      expect((await labels.collect(1, i, refs[i - 1]))!.single.name, 'North');
+    }
+  });
+  test('128 live references never let another account evict one', () async {
+    final held = Completer<PublicLabel?>();
+    final labels = OrganisationLabels(
+      now: () => DateTime.utc(2026),
+      lookup: (_) => held.future,
+    );
+    final refs = [
+      for (var i = 1; i <= 128; i++) labels.start(i, i, {corp}).reference!,
+    ];
+    expect(labels.start(129, 129, {corp}).reference, isNull);
+    final latest = labels.start(128, 130, {corp}).reference!;
+    held.complete((name: 'North', ticker: 'N'));
+    expect(await labels.collect(128, 128, refs.last), isNull);
+    expect((await labels.collect(128, 130, latest))!.single.name, 'North');
+    for (var i = 1; i < 128; i++) {
+      expect((await labels.collect(i, i, refs[i - 1]))!.single.name, 'North');
+    }
+  });
   test('Partial public data or picture failure', () async {
     var now = DateTime.utc(2026);
     var lookup = Completer<PublicLabel?>();

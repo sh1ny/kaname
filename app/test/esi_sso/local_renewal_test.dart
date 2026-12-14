@@ -239,7 +239,39 @@ void main() {
       expect(cards().renewals, 0);
     },
   );
+  for (final currentPolicy in [false, true]) {
+    test(
+      'reopening a changed grant distinguishes current rules: $currentPolicy',
+      () async {
+        server.routes[orderedPath] = (_) =>
+            json(accountBatch(1, total: 2).toJson());
+        await start();
+        server.routes['/auth/esi/character-access'] = (_) => json({
+          'characterId': '2',
+          'characterName': 'Pilot 2',
+          'revision': '0',
+          'blocked': false,
+          'policy': 'optional',
+          'permission': 'renew',
+          'generation': '5',
+          'phase': 'serverHeld',
+          'canAllow': true,
+          'canRemove': true,
+          'canRead': false,
+          'canMove': false,
+          'needsRenewal': currentPolicy,
+        });
+        container.listen(characterAccessProvider, (_, _) {});
+        await container.read(characterAccessProvider.notifier).open('2');
+        expect(cards().renewals, currentPolicy ? 1 : 0);
+        expect(cards().needsRenewal('2'), currentPolicy);
+      },
+    );
+  }
   test('EVE rejects a previously successful grant', () async {
+    server.routes[orderedPath] = (_) =>
+        json(accountBatch(1, total: 2).toJson());
+    await start();
     var expired = false;
     server.routes['/auth/esi/character-access'] = (_) => json({
       'characterId': '2',
@@ -269,6 +301,11 @@ void main() {
     final state = container.read(characterAccessProvider);
     expect(state.last, isNull);
     expect(state.lastGoodAt, first.at);
+    access.close();
+    await access.open('2');
+    expect(cards().successes['2'], first.at);
+    expect(cards().needsRenewal('2'), true);
+    expect(container.read(characterAccessProvider).last, isNull);
     await access.open('1');
     expect(container.read(characterAccessProvider).lastGoodAt, isNull);
   });

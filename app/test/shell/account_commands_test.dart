@@ -4,6 +4,7 @@ import 'package:kaname_app/static_data/ui/quick_search_keys.dart';
 
 import '../esi_sso/support/character_shell.dart';
 import '../esi_sso/support/ordered_account.dart';
+import '../esi_sso/support/web_session_support.dart';
 import '../support/pump_shell.dart';
 
 Future<void> _search(WidgetTester t, String words) async {
@@ -16,6 +17,19 @@ Future<void> _search(WidgetTester t, String words) async {
 }
 
 void main() {
+  testWidgets('Cancel restores Sign out in search but not a second Add', (
+    t,
+  ) async {
+    final s = CharacterShell(t);
+    await s.start(location: '/settings/account');
+    await s.tap(find.text('Add a character'));
+    await s.tap(find.text('Sign in with EVE Online'));
+    await s.tap(find.text('Cancel'));
+    await _search(t, 'Sign out');
+    await s.tap(find.byKey(QuickSearchKeys.command('account.sign-out')));
+    expect(s.server.ended, [refOf('a')]);
+    expect(s.rig.attempts.begins, hasLength(1));
+  });
   testWidgets('The account page is connected only: no server', (t) async {
     await pumpShell(t, location: '/', size: const Size(1440, 900));
     await _search(t, 'Account and characters');

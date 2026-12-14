@@ -100,7 +100,12 @@ void main() {
                 child: Column(
                   children: [
                     EsiAccountSection(now: () => clock),
-                    const AccountCharacters(),
+                    const CustomScrollView(
+                      shrinkWrap: true,
+                      primary: false,
+                      physics: NeverScrollableScrollPhysics(),
+                      slivers: [AccountCharacters()],
+                    ),
                   ],
                 ),
               ),

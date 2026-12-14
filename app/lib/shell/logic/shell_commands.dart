@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../esi_sso/logic/account.dart';
+import '../../esi_sso/logic/sessions.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../server/logic/server_status.dart';
 import '../../settings/data/theme_choice.dart';
@@ -46,15 +47,13 @@ final List<ShellCommand> shellCommands = [
     synonyms: (l10n) => [l10n.commandSynonymsAccount],
     offer: (ref) {
       final session = ref.watch(connectedAccountSessionProvider);
-      if (session == null || ref.watch(accountBusyProvider)) return null;
+      if (session == null || ref.watch(signOutHereBusyProvider)) return null;
       final actions = ref.watch(sessionActionsProvider);
       // Bound to the session it is listed for (design D16).
       return RunNow(
         target: session,
         run: () async {
-          if (ref.mounted && !ref.read(accountBusyProvider)) {
-            actions.signOutSession(session);
-          }
+          if (ref.mounted) actions.signOutSession(session);
           return null;
         },
       );

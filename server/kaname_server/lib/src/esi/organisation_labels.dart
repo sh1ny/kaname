@@ -14,7 +14,7 @@ typedef PublicLabel = ({String name, String ticker});
 
 typedef _Batch = ({
   int session,
-  String reference,
+  int account,
   DateTime expires,
   Set<OrganisationKey> keys,
   List<Future<void>> waits,
@@ -53,7 +53,7 @@ final class OrganisationLabels {
   final _cache = <OrganisationKey, _Cached>{};
   final _pending = <OrganisationKey, Completer<void>>{};
   final _queue = Queue<OrganisationKey>();
-  final _batches = <int, _Batch>{};
+  final _batches = <String, _Batch>{};
   int _running = 0;
 
   /// Return available labels immediately. The caller supplies only subjects
@@ -82,13 +82,25 @@ final class OrganisationLabels {
       waits.add(pending.future);
     }
     _drain();
-    _batches.removeWhere((k, b) => k == account || !now.isBefore(b.expires));
+    _batches.removeWhere((_, batch) => !now.isBefore(batch.expires));
     if (waits.isEmpty) return (labels: labels, reference: null);
-    if (_batches.length >= 128) _batches.remove(_batches.keys.first);
+    // Insertion order: pressure may replace this account's oldest, never
+    // another account's live reference, even at the global limit.
+    String? oldest;
+    var count = 0;
+    for (final entry in _batches.entries) {
+      if (entry.value.account != account) continue;
+      oldest ??= entry.key;
+      count++;
+    }
+    if (count >= 4 || _batches.length >= 128) {
+      if (oldest == null) return (labels: labels, reference: null);
+      _batches.remove(oldest);
+    }
     final ref = newOAuthProof();
-    _batches[account] = (
+    _batches[ref] = (
       session: session,
-      reference: ref,
+      account: account,
       expires: now.add(const Duration(seconds: 30)),
       keys: keys,
       waits: waits,
@@ -102,13 +114,11 @@ final class OrganisationLabels {
     int session,
     String reference,
   ) async {
-    final batch = _batches[account];
-    if (batch == null ||
-        batch.session != session ||
-        batch.reference != reference) {
+    final batch = _batches[reference];
+    if (batch == null || batch.account != account || batch.session != session) {
       return null;
     }
-    _batches.remove(account);
+    _batches.remove(reference);
     if (!_now().isBefore(batch.expires)) return null;
     try {
       await Future.wait(batch.waits).timeout(const Duration(seconds: 15));

@@ -1885,12 +1885,6 @@ abstract class AppLocalizations {
   /// **'Finish on EVE Online in the other tab. Kaname will notice. Approve as {name}.'**
   String characterWeb(String name);
 
-  /// No description provided for @characterWaiting.
-  ///
-  /// In en, this message translates to:
-  /// **'Finish the change that is waiting on EVE Online first.'**
-  String get characterWaiting;
-
   /// No description provided for @characterApproved.
   ///
   /// In en, this message translates to:
@@ -4134,6 +4128,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign in with another character'**
   String get menuAddHint;
+
+  /// A dismissed web approval can still finish, so no second change can start yet.
+  ///
+  /// In en, this message translates to:
+  /// **'The approval you cancelled can still go through. Wait up to 5 minutes.'**
+  String get accountCancelledApproval;
 
   /// The connected character menu, status and search actions.
   ///

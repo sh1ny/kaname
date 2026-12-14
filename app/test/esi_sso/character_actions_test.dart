@@ -258,17 +258,27 @@ void main() {
     expect(find.text('Nila is off your account again'), findsOneWidget);
     expect(rig.platform.markers.value, isNull);
   });
-  testWidgets('Expired or superseded proof', (t) async {
-    await start(t);
-    await add(t);
-    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    await t.pump(const Duration(minutes: 5));
-    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await t.pumpAndSettle();
-    await tap(t, 'Undo');
-    expect(find.textContaining("It's too late to undo"), findsOneWidget);
-    expect(server.to(undo), isEmpty);
-  });
+  for (final outcome in ['expired', 'undone']) {
+    testWidgets('Only the server clock decides Undo: $outcome', (t) async {
+      await start(t);
+      await add(t);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await t.pump(const Duration(minutes: 5));
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      server.routes[undo] = (_) => json({'status': outcome});
+      await tap(t, 'Undo');
+      expect(server.to(undo), hasLength(1));
+      expect(
+        find.textContaining(
+          outcome == 'expired'
+              ? "It's too late to undo"
+              : 'Nila is off your account again',
+        ),
+        findsOneWidget,
+      );
+    });
+  }
   testWidgets('Refused or late Undo against a changed roster', (t) async {
     await start(t);
     await add(t);
@@ -501,6 +511,12 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Aster Vey'), findsNothing);
+    rig.platform.wakeups.focusWindow();
+    await t.pumpAndSettle();
+    expect(
+      find.textContaining('Pilot 2 was removed from the account'),
+      findsOneWidget,
+    );
 
     first = accountBatch(1, total: 1);
     server.signIn(refOf('b'), characterId: '1');

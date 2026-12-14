@@ -234,6 +234,7 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
     _delay?.complete();
     _delay = null;
     _work.clear();
+    _requests.clear();
     _run++;
     _first = null;
   }
@@ -399,7 +400,8 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
       local: current?.local ?? const {},
       successes: current?.successes ?? const {},
     );
-    _enrich([batch]);
+    _enqueue(batch.characters);
+    _collect(batch, first: prefix == null);
   }
 
   bool _valid(
@@ -454,11 +456,14 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
 
   Future<void> _rebuild(int epoch, MemberRosterReady old) async {
     _work.clear();
-    _run++;
     state = old._progress(rebuilding: true);
     final goal = old.page.characters.length + 50;
     for (var attempt = 0; attempt < 2; attempt++) {
       final pages = <OrderedRosterPage>[];
+      final staged = <LabelKey, OrganisationLabel>{};
+      var published = false;
+      _requests.clear();
+      _run++;
       final ids = <String>{};
       final cursors = <String>{};
       String? cursor;
@@ -473,15 +478,25 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
           return;
         }
         pages.add(page);
+        _collect(
+          page,
+          first: pages.length == 1,
+          stage: (labels) {
+            if (published) return false;
+            staged.addAll(labels);
+            return true;
+          },
+        );
         cursor = page.next;
         if (ids.length >= goal || cursor == null) {
           _first = pages.first;
+          published = true;
           state = _present(
             page.copyWith(characters: [for (final p in pages) ...p.characters]),
-            labels: _labels(pages, const {}),
+            labels: {..._labels(pages, const {}), ...staged},
             replaced: true,
           );
-          _enrich(pages);
+          _enqueue(pages.expand((p) => p.characters));
           return;
         }
       } while (true);
@@ -506,8 +521,23 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
   }
 
   Iterable<LabelKey> _keys(OrderedRosterPage p) sync* {
-    for (final item in p.characters) {
-      final aff = item.affiliation;
+    if (p.access?.treeId case final id?) {
+      yield (alliance: p.access!.tree == 'alliance', subject: id);
+    }
+    Iterable<MemberAffiliation?> affiliations() sync* {
+      yield p.main?.affiliation;
+      yield p.signing?.affiliation;
+      for (final item in p.characters) {
+        yield item.affiliation;
+      }
+      if (p.access case final access?) {
+        for (final item in access.contributors) {
+          yield item.affiliation;
+        }
+      }
+    }
+
+    for (final aff in affiliations()) {
       if (aff?.corporationId case final id?) {
         yield (alliance: false, subject: id);
       }
@@ -515,35 +545,46 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
     }
   }
 
-  void _enrich(List<OrderedRosterPage> pages) {
-    _enqueue(pages.expand((p) => p.characters));
-    unawaited(_names(pages, _run));
+  // Keep the label lane independent of the roster and journal lanes. During
+  // replacement, collect references immediately but publish no partial list.
+  final _requests = Queue<Future<void> Function()>();
+  int _collecting = 0;
+
+  void _collect(
+    OrderedRosterPage page, {
+    required bool first,
+    bool Function(Map<LabelKey, OrganisationLabel>)? stage,
+  }) {
+    final request = page.labelRequest;
+    if (request == null) return;
+    final run = _run, visit = _visit;
+    bool current() => ref.mounted && run == _run && (first || visit == _visit);
+    _requests.add(() async {
+      if (!current()) return;
+      final result = await _client!.labels(request);
+      if (!current() || result.isEmpty) return;
+      final allowed = _keys(page).toSet();
+      final labels = {
+        for (final l in result)
+          if (allowed.contains((alliance: l.alliance, subject: l.subject)))
+            (alliance: l.alliance, subject: l.subject): l,
+      };
+      if (labels.isEmpty || stage?.call(labels) == true) return;
+      if (state case final MemberRosterReady old) {
+        state = old._facts(labels: {...old.labels, ...labels});
+      }
+    });
+    _drainLabels();
   }
 
-  Future<void> _names(List<OrderedRosterPage> pages, int run) async {
-    final visit = _visit;
-    for (final page in pages) {
-      if (_visit != visit) return;
-      final retained = identical(page, _first);
-      final request = page.labelRequest;
-      if (request == null) continue;
-      final result = await _client!.labels(request);
-      if (!ref.mounted ||
-          _run != run ||
-          !retained && _visit != visit ||
-          state is! MemberRosterReady) {
-        return;
-      }
-      if (result.isEmpty) continue;
-      final old = state as MemberRosterReady;
-      final allowed = _keys(page).toSet();
-      state = old._facts(
-        labels: {
-          ...old.labels,
-          for (final l in result)
-            if (allowed.contains((alliance: l.alliance, subject: l.subject)))
-              (alliance: l.alliance, subject: l.subject): l,
-        },
+  void _drainLabels() {
+    while (_collecting < 4 && _requests.isNotEmpty) {
+      _collecting++;
+      unawaited(
+        _requests.removeFirst()().whenComplete(() {
+          _collecting--;
+          _drainLabels();
+        }),
       );
     }
   }
@@ -671,23 +712,30 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
     }
     final old = page.characters[index];
     final was = old.reading;
+    final sameGrant =
+        old.revision == info.revision &&
+        was?.generation == info.generation &&
+        was?.phase == info.phase.name;
+    final rejected =
+        info.needsRenewal ??
+        (info.permission == ServerPermission.renew &&
+            info.canAllow &&
+            info.phase == ReadingPhase.serverHeld &&
+            (after.result == AccessResult.reauthorize ||
+                sameGrant && was?.needsRenewal == true));
+    final report = after.local;
+    final localRejection =
+        report != null &&
+        report.needsApproval &&
+        _matches(old, report) &&
+        !info.blocked;
     final success = after.last?.at ?? after.lastGoodAt;
     final times = {...current.successes};
     if (success != null) {
       times[id] = success;
-    } else if (old.revision != info.revision ||
-        was?.generation != info.generation ||
-        !after.canRead) {
+    } else if (!sameGrant || !after.canRead && !rejected && !localRejection) {
       times.remove(id);
     }
-    final rejected =
-        info.permission == ServerPermission.renew &&
-        !info.blocked &&
-        info.phase != ReadingPhase.deviceReserved &&
-        info.policy != SkillsPolicy.disabled &&
-        info.policy != SkillsPolicy.unavailable &&
-        (after.result == AccessResult.reauthorize ||
-            info.revision == old.revision && was?.needsRenewal == true);
     final delta = (rejected ? 1 : 0) - (was?.needsRenewal == true ? 1 : 0);
     final reading = RosterReading(
       phase: info.phase.name,
@@ -712,7 +760,6 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
           : p.characters,
     );
     final facts = {...current.local}..remove(id);
-    final report = after.local;
     if (report != null && _matches(changed, report)) facts[id] = report;
     _first = update(_first!);
     ++_epoch;

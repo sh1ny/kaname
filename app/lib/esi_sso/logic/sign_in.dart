@@ -626,6 +626,11 @@ final class SignInNotifier extends Notifier<SignInState> {
     if (tracked.onPermission case final settle?) {
       _drop(tracked);
       await settle(tracked.attempt, kind, tracked.shown);
+      // A detached character callback cannot adopt another tab's session.
+      // This focus still owes the signed-out tab its normal viewer check.
+      if (ref.mounted && tracked.recordedRef != _shownRef) {
+        await _account.checkViewer();
+      }
       return;
     }
     final link = tracked.attempt.kind == WebAttemptKind.link;

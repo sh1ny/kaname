@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/connected_account.dart';
 import 'account.dart';
-import 'character_access.dart';
 import 'sign_in.dart';
 
 /// Elapsed time is independent of changes to the pilot's wall clock.
@@ -85,13 +84,7 @@ final class AccountMessages extends Notifier<AccountMessage?> {
     if (!identical(state, message) || !identical(link, message.outcome)) return;
     final pending = UndoMessage(link.name, link.retired, null);
     state = pending;
-    final UndoResult result;
-    if (!ref.read(characterClockProvider)().toUtc().isBefore(link.until)) {
-      ref.read(membershipEpochProvider.notifier).advance();
-      result = UndoResult.expired;
-    } else {
-      result = await ref.read(accountProvider.notifier).undo(link);
-    }
+    final result = await ref.read(accountProvider.notifier).undo(link);
     if (!ref.mounted || !identical(state, pending)) return;
     state = result == UndoResult.unknown || result == UndoResult.denied
         ? null

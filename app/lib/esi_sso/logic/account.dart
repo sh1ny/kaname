@@ -1194,7 +1194,8 @@ final class AccountNotifier extends Notifier<AccountState> {
       case WebViewerNone():
         _epoch++;
         state = switch (state) {
-          AccountIdle(sessionEnded: true) => state,
+          AccountIdle(sessionEnded: true) ||
+          AccountIdle(removedSigner: != null) => state,
           AccountIdle(connected: != null) => _ended,
           AccountViewerUnconfirmed(_removal: final effect?) ||
           AccountIdle(unconfirmedRemoval: final effect?) => AccountIdle(

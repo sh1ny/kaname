@@ -11,6 +11,8 @@ import '../../esi_sso/logic/account.dart';
 import '../../esi_sso/logic/account_destination.dart';
 import '../../esi_sso/logic/member_roster.dart';
 import '../../esi_sso/logic/session_platform.dart';
+import '../../esi_sso/logic/sessions.dart';
+import '../../esi_sso/logic/sign_in.dart';
 import '../../esi_sso/ui/account_actions.dart';
 import '../../esi_sso/ui/account_character_card.dart';
 import '../../l10n/generated/app_localizations.dart';
@@ -106,6 +108,10 @@ class _CharacterChipState extends ConsumerState<CharacterChip>
     final name = main?.name.trim() ?? '';
     final text = name.isEmpty ? l10n.chipSignedIn : name;
     final busy = ref.watch(accountBusyProvider);
+    final endingBlocked = ref.watch(signOutHereBusyProvider);
+    final waiting = ref.watch(
+      signInProvider.select((flow) => flow.attempt?.shown),
+    );
     final web = ref.watch(webSessionPlatformProvider) != null;
     final rows = ready?.page.characters ?? const <MemberCharacter>[];
     final warn = ready != null && ready.renewals > 0;
@@ -202,7 +208,11 @@ class _CharacterChipState extends ConsumerState<CharacterChip>
           child: MenuCaption(
             l10n.accountAdd,
             note: busy
-                ? l10n.menuAddBusy
+                ? switch (waiting) {
+                    true => l10n.menuAddBusy,
+                    false => l10n.accountCancelledApproval,
+                    null => l10n.chipSignOutBusy,
+                  }
                 : rows.length == 1
                 ? l10n.menuAddHint
                 : '',
@@ -225,17 +235,13 @@ class _CharacterChipState extends ConsumerState<CharacterChip>
         const Divider(),
         MenuItemButton(
           key: ShellKeys.chipSignOut,
-          onPressed: busy
+          onPressed: endingBlocked
               ? null
-              : () {
-                  if (current() && !ref.read(accountBusyProvider)) {
-                    actions.signOutSession(session);
-                  }
-                },
+              : () => actions.signOutSession(session),
           leadingIcon: const Icon(Icons.logout),
           child: MenuCaption(
             l10n.chipSignOut,
-            note: busy
+            note: endingBlocked
                 ? l10n.chipSignOutBusy
                 : web
                 ? l10n.menuBrowser

@@ -6,6 +6,7 @@ import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../shell/logic/session_actions.dart';
 import '../data/account_types.dart';
 import '../data/character_access.dart';
 import '../data/desktop_platform.dart';
@@ -119,7 +120,7 @@ final class _DialogState extends ConsumerState<_Dialog> {
   }
 
   Future<void> _send() async {
-    if (_stage != _Stage.ready) return;
+    if (_stage != _Stage.ready || ref.read(accountBusyProvider)) return;
     setState(() => _stage = _Stage.sending);
     final result = await ref
         .read(accountProvider.notifier)
@@ -208,7 +209,7 @@ final class _DialogState extends ConsumerState<_Dialog> {
             FilledButton(onPressed: _check, child: Text(l.gateTryAgain)),
           if (_stage == _Stage.ready)
             FilledButton(
-              onPressed: _send,
+              onPressed: ref.watch(accountBusyProvider) ? null : _send,
               child: Text(
                 widget.self ? l.unlinkSelfAction : l.unlinkAction(name),
               ),

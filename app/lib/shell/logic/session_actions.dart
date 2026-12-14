@@ -4,10 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../esi_sso/data/connected_account.dart';
 import '../../esi_sso/logic/account.dart';
+import '../../esi_sso/logic/sessions.dart';
 import '../../esi_sso/logic/sign_in.dart';
 
-/// A pending web approval and a native browser attempt both own the next
-/// account transition. Recheck this on activation, not only when drawing.
+/// Even a cancelled web approval can still finish. Do not start a second
+/// change before it settles. Sign out has its own admission rule.
 final accountBusyProvider = Provider<bool>((ref) {
   final state = ref.watch(accountProvider);
   if (state is AccountUnlinkRecovery ||
@@ -50,7 +51,8 @@ final class SessionActions {
   /// first `await`, so no other session can become current in between. When
   /// [session] is no longer current it does nothing.
   void signOutSession(ConnectedSession session) {
-    if (!identical(_ref.read(connectedAccountSessionProvider), session)) {
+    if (!identical(_ref.read(connectedAccountSessionProvider), session) ||
+        _ref.read(signOutHereBusyProvider)) {
       return;
     }
     unawaited(_ref.read(signOutActionProvider)());

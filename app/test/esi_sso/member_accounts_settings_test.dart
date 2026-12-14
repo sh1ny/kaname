@@ -1033,7 +1033,12 @@ Future<ProviderContainer> _open(
             child: Column(
               children: [
                 EsiAccountSection(),
-                AccountCharacters(),
+                CustomScrollView(
+                  shrinkWrap: true,
+                  primary: false,
+                  physics: NeverScrollableScrollPhysics(),
+                  slivers: [AccountCharacters()],
+                ),
                 CallLogPanel(),
               ],
             ),

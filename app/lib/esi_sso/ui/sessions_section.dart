@@ -12,6 +12,7 @@ import '../../shell/logic/session_actions.dart';
 import '../data/connected_account.dart';
 import '../data/session_credential.dart';
 import '../logic/account.dart';
+import '../logic/member_roster.dart';
 import '../logic/sessions.dart';
 import '../logic/sign_in.dart';
 
@@ -484,6 +485,16 @@ final class _SessionsSectionState extends ConsumerState<SessionsSection> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.addressed) {
+      // A lazy list can displace the initial target after the route opens.
+      // Never take focus back from a waiting refusal or a pilot's next action.
+      ref.listen(memberRosterProvider.select((s) => s is MemberRosterReady), (
+        _,
+        ready,
+      ) {
+        if (ready && _heading.hasFocus) _focus(_heading);
+      });
+    }
     ref.listen(connectedAccountBindingProvider, (_, _) {
       _timer?.cancel();
       if (_notice.isShowing) {

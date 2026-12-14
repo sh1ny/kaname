@@ -52,25 +52,32 @@ final class _AccountVisit extends ConsumerWidget {
     final side = MediaQuery.sizeOf(context).width < 600
         ? EmberSpace.lg
         : EmberSpace.xxl;
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(side, 32, side, EmberSpace.xxl),
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1120),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AccountCharacters(key: ObjectKey(viewer), addressed: devices),
-              Align(
-                alignment: AlignmentDirectional.topStart,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: SessionsSection(addressed: devices),
+    return Align(
+      alignment: AlignmentDirectional.topStart,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 1120 + 2 * side),
+        child: CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(side, 32, side, 0),
+              sliver: AccountCharacters(
+                key: ObjectKey(viewer),
+                addressed: devices,
+              ),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(side, 0, side, EmberSpace.xxl),
+              sliver: SliverToBoxAdapter(
+                child: Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: SessionsSection(addressed: devices),
+                  ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -195,7 +202,7 @@ final class _AccountCharactersState extends ConsumerState<AccountCharacters> {
   @override
   Widget build(BuildContext context) {
     final account = ref.watch(accountProvider);
-    if (account.connected == null) return const SizedBox.shrink();
+    if (account.connected == null) return const SliverToBoxAdapter();
     final state = ref.watch(memberRosterProvider);
     _reader = ref.read(memberRosterProvider.notifier);
     final legacy = !account.connected!.pilot.orderedAccount;
@@ -241,210 +248,266 @@ final class _AccountCharactersState extends ConsumerState<AccountCharacters> {
         .map((row) => row.reading?.policy)
         .nonNulls
         .firstOrNull;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: EmberSpace.lg,
-      children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: EmberSpace.md,
-          runSpacing: EmberSpace.md,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Focus(
-                  focusNode: _heading,
-                  autofocus: !widget.addressed,
-                  child: Semantics(
-                    key: const ValueKey('account-heading'),
-                    header: true,
-                    child: Text(
-                      l.accountTitle,
-                      style: EmberType.headline.copyWith(color: c.ink),
-                    ),
-                  ),
-                ),
-                if (ready != null)
-                  Text(
-                    total == 1 ? l.accountOne : l.accountIntro,
-                    style: EmberType.body.copyWith(color: c.inkSecondary),
-                  ),
-              ],
-            ),
-            if (ready != null && idle)
-              OutlinedButton.icon(
-                key: SignInKeys.addCharacter,
-                icon: const Icon(Icons.add),
-                label: Text(l.accountAdd),
-                onPressed: writing ? null : () => showAccountAdd(context, ref),
-              ),
-          ],
-        ),
-        if (account case AccountBrowser(attempt: final attempt)
-            when attempt.linking) ...[
-          Text(l.esiRosterLinkInstruction),
-          if (account.notice != AccountNotice.none)
-            AccountNoticeLine(account.notice, browser: true),
-          Wrap(
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: EmberSpace.lg,
             children: [
-              FilledButton(
-                onPressed: () => launchUrl(
-                  attempt.url,
-                  mode: LaunchMode.externalApplication,
-                ),
-                child: Text(l.esiOpenBrowser),
-              ),
-              TextButton(onPressed: notifier.cancel, child: Text(l.esiCancel)),
-            ],
-          ),
-          if (!kIsWeb)
-            TextField(
-              controller: _code,
-              obscureText: true,
-              enableSuggestions: false,
-              autocorrect: false,
-              decoration: InputDecoration(labelText: l.esiCompletionCode),
-            ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton.tonal(
-              onPressed: () =>
-                  notifier.complete(code: kIsWeb ? null : _code.text.trim()),
-              child: Text(l.esiRosterFinishLink),
-            ),
-          ),
-        ],
-        if (web &&
-            tracked != null &&
-            tracked.shown &&
-            tracked.onPermission == null)
-          WaitingNote(
-            onOpen: () => ref
-                .read(windowOpenerProvider)
-                .open()
-                ?.navigate(tracked.attempt.url),
-            onCancel: ref.read(signInProvider.notifier).cancel,
-          ),
-        if (account
-            case AccountIdle(
-              rosterAction: true,
-              unknownLink: false,
-              addition: null,
-              :final notice,
-            )
-            when notice != AccountNotice.none)
-          AccountNoticeLine(notice, browser: false),
-        if (account case AccountIdle(unconfirmedRemoval: final effect?))
-          UnconfirmedRemoval(effect),
-        if (legacy) ...[
-          if (ready != null) ...[
-            Text(l.accountLegacy),
-            Text(
-              _unsupported
-                  ? l.accountUpgrade
-                  : '${l.accountUpgrade} ${l.accountUseDetails}',
-            ),
-            Text(l.accountLegacyTotal('${ready.page.characters.length}')),
-          ],
-          MemberRosterPanel(
-            canEdit: idle && !writing,
-            registration: registration,
-          ),
-        ] else if (state is MemberRosterLoading)
-          Semantics(
-            liveRegion: true,
-            label: _announce ? l.accountLoading : null,
-            child: Container(height: 116, color: c.panel),
-          )
-        else if (state is MemberRosterFailed) ...[
-          Semantics(liveRegion: true, child: Text(l.accountFailed)),
-          if (account is AccountIdle &&
-              !account.rosterAction &&
-              account.unconfirmedRemoval == null &&
-              account.removed == null &&
-              ref.watch(accountMessagesProvider) == null)
-            Text(l.accountUnchanged),
-          _retryButton(l),
-        ] else if (ready != null && batch != null) ...[
-          if (ready.replaced)
-            Focus(
-              focusNode: _notice,
-              child: Semantics(liveRegion: true, child: Text(l.accountMoved)),
-            ),
-          if (ready.stale)
-            Semantics(liveRegion: true, child: Text(l.accountRestartFailed)),
-          if (missing) ...[
-            Semantics(liveRegion: true, child: Text(l.accountNoFacts)),
-            _retryButton(l),
-          ] else if (policy == 'unavailable')
-            Text('${l.characterSoloRules} ${l.accountRules}')
-          else if (policy == 'disabled')
-            Text(l.characterDisabled),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              const gap = 12.0;
-              final columns = ((constraints.maxWidth + gap) / (260 + gap))
-                  .floor()
-                  .clamp(1, 4);
-              final width =
-                  (constraints.maxWidth - gap * (columns - 1)) / columns;
-              return Wrap(
-                spacing: gap,
-                runSpacing: gap,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: EmberSpace.md,
+                runSpacing: EmberSpace.md,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  for (var i = 0; i < count; i++)
-                    SizedBox(
-                      width: width,
-                      key: ValueKey(batch.characters[i].characterId),
-                      child: AccountCharacterCard(
-                        item: batch.characters[i],
-                        role: ready.page.characters[i],
-                        view: ready,
-                        showFailure: !missing,
-                        entry: i == _newRow ? _firstNew : null,
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Focus(
+                        focusNode: _heading,
+                        autofocus: !widget.addressed,
+                        child: Semantics(
+                          key: const ValueKey('account-heading'),
+                          header: true,
+                          child: Text(
+                            l.accountTitle,
+                            style: EmberType.headline.copyWith(color: c.ink),
+                          ),
+                        ),
                       ),
+                      if (ready != null)
+                        Text(
+                          total == 1 ? l.accountOne : l.accountIntro,
+                          style: EmberType.body.copyWith(color: c.inkSecondary),
+                        ),
+                    ],
+                  ),
+                  if (ready != null && idle)
+                    OutlinedButton.icon(
+                      key: SignInKeys.addCharacter,
+                      icon: const Icon(Icons.add),
+                      label: Text(l.accountAdd),
+                      onPressed: writing
+                          ? null
+                          : () => showAccountAdd(context, ref),
                     ),
                 ],
-              );
-            },
-          ),
-          if (ready.moreFailed)
-            Semantics(liveRegion: true, child: Text(l.accountPageFailed)),
-          if (total > 50 || ready.stale)
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: EmberSpace.md,
-              children: [
-                if (!ready.stale)
-                  Semantics(
-                    liveRegion: true,
-                    label: ready.rebuilding
-                        ? l.accountRestarting
-                        : _newRow != null
-                        ? l.accountAppended(progress)
-                        : progress,
-                    excludeSemantics: true,
-                    child: Text(progress),
+              ),
+              if (account case AccountBrowser(attempt: final attempt)
+                  when attempt.linking) ...[
+                Text(l.esiRosterLinkInstruction),
+                if (account.notice != AccountNotice.none)
+                  AccountNoticeLine(account.notice, browser: true),
+                Wrap(
+                  children: [
+                    FilledButton(
+                      onPressed: () => launchUrl(
+                        attempt.url,
+                        mode: LaunchMode.externalApplication,
+                      ),
+                      child: Text(l.esiOpenBrowser),
+                    ),
+                    TextButton(
+                      onPressed: notifier.cancel,
+                      child: Text(l.esiCancel),
+                    ),
+                  ],
+                ),
+                if (!kIsWeb)
+                  TextField(
+                    controller: _code,
+                    obscureText: true,
+                    enableSuggestions: false,
+                    autocorrect: false,
+                    decoration: InputDecoration(labelText: l.esiCompletionCode),
                   ),
-                if (!complete || ready.stale)
-                  OutlinedButton(
-                    focusNode: _more,
-                    onPressed: () => _reader!.next(),
-                    child: Text(
-                      ready.stale || ready.moreFailed
-                          ? l.sessionsTry
-                          : ready.loading || ready.rebuilding
-                          ? l.accountPending
-                          : l.sessionsMore,
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.tonal(
+                    onPressed: () => notifier.complete(
+                      code: kIsWeb ? null : _code.text.trim(),
+                    ),
+                    child: Text(l.esiRosterFinishLink),
+                  ),
+                ),
+              ],
+              if (web && tracked != null && ready != null && idle)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    tracked.shown ? l.menuAddBusy : l.accountCancelledApproval,
+                  ),
+                ),
+              if (web &&
+                  tracked != null &&
+                  tracked.shown &&
+                  tracked.onPermission == null)
+                WaitingNote(
+                  onOpen: () => ref
+                      .read(windowOpenerProvider)
+                      .open()
+                      ?.navigate(tracked.attempt.url),
+                  onCancel: ref.read(signInProvider.notifier).cancel,
+                ),
+              if (account
+                  case AccountIdle(
+                    rosterAction: true,
+                    unknownLink: false,
+                    addition: null,
+                    :final notice,
+                  )
+                  when notice != AccountNotice.none)
+                AccountNoticeLine(notice, browser: false),
+              if (account case AccountIdle(unconfirmedRemoval: final effect?))
+                UnconfirmedRemoval(effect),
+              if (legacy) ...[
+                if (ready != null) ...[
+                  Text(l.accountLegacy),
+                  Text(
+                    _unsupported
+                        ? l.accountUpgrade
+                        : '${l.accountUpgrade} ${l.accountUseDetails}',
+                  ),
+                  Text(l.accountLegacyTotal('${ready.page.characters.length}')),
+                ],
+                MemberRosterPanel(
+                  canEdit: idle && !writing,
+                  registration: registration,
+                ),
+              ] else if (state is MemberRosterLoading)
+                Semantics(
+                  liveRegion: true,
+                  label: _announce ? l.accountLoading : null,
+                  child: Container(height: 116, color: c.panel),
+                )
+              else if (state is MemberRosterFailed) ...[
+                Semantics(liveRegion: true, child: Text(l.accountFailed)),
+                if (account is AccountIdle &&
+                    !account.rosterAction &&
+                    account.unconfirmedRemoval == null &&
+                    account.removed == null &&
+                    ref.watch(accountMessagesProvider) == null)
+                  Text(l.accountUnchanged),
+                _retryButton(l),
+              ] else if (ready != null && batch != null) ...[
+                if (ready.replaced)
+                  Focus(
+                    focusNode: _notice,
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(l.accountMoved),
                     ),
                   ),
+                if (ready.stale)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(l.accountRestartFailed),
+                  ),
+                if (missing) ...[
+                  Semantics(liveRegion: true, child: Text(l.accountNoFacts)),
+                  _retryButton(l),
+                ] else if (policy == 'unavailable')
+                  Text('${l.characterSoloRules} ${l.accountRules}')
+                else if (policy == 'disabled')
+                  Text(l.characterDisabled),
+              ],
+            ],
+          ),
+        ),
+        if (!legacy && ready != null && batch != null)
+          SliverPadding(
+            padding: const EdgeInsets.only(top: EmberSpace.lg),
+            sliver: SliverLayoutBuilder(
+              builder: (context, constraints) {
+                const gap = 12.0;
+                final columns =
+                    ((constraints.crossAxisExtent + gap) / (260 + gap))
+                        .floor()
+                        .clamp(1, 4);
+                return SliverList.builder(
+                  itemCount: (count + columns - 1) ~/ columns,
+                  itemBuilder: (context, row) => Padding(
+                    padding: EdgeInsets.only(top: row == 0 ? 0 : gap),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: gap,
+                      children: [
+                        for (
+                          var i = row * columns;
+                          i < (row + 1) * columns;
+                          i++
+                        )
+                          if (i < count)
+                            Expanded(
+                              key: ValueKey(batch.characters[i].characterId),
+                              child: AccountCharacterCard(
+                                item: batch.characters[i],
+                                role: ready.page.characters[i],
+                                view: ready,
+                                showFailure: !missing,
+                                entry: i == _newRow ? _firstNew : null,
+                              ),
+                            )
+                          else
+                            const Spacer(),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: EmberSpace.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: EmberSpace.lg,
+              children: [
+                if (!legacy && ready != null && batch != null) ...[
+                  if (ready.moreFailed)
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(l.accountPageFailed),
+                    ),
+                  if (total > 50 || ready.stale)
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: EmberSpace.md,
+                      children: [
+                        if (!ready.stale)
+                          Semantics(
+                            liveRegion: true,
+                            label: ready.rebuilding
+                                ? l.accountRestarting
+                                : _newRow != null
+                                ? l.accountAppended(progress)
+                                : progress,
+                            excludeSemantics: true,
+                            child: Text(progress),
+                          ),
+                        if (!complete || ready.stale)
+                          OutlinedButton(
+                            focusNode: _more,
+                            onPressed: () => _reader!.next(),
+                            child: Text(
+                              ready.stale || ready.moreFailed
+                                  ? l.sessionsTry
+                                  : ready.loading || ready.rebuilding
+                                  ? l.accountPending
+                                  : l.sessionsMore,
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
+                const AccountAccess(),
               ],
             ),
-        ],
-        const AccountAccess(),
+          ),
+        ),
       ],
     );
   }
