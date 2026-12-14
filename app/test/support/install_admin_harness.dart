@@ -9,6 +9,8 @@ import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/server/logic/server_status.dart';
+import 'package:kaname_app/static_data/data/admin_client.dart';
+import 'package:kaname_app/static_data/data/report_client.dart';
 import 'package:kaname_client/kaname_client.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -51,6 +53,8 @@ final class InstallAdminHarness {
   FutureOr<http.Response> Function()? summary;
   FutureOr<http.Response> Function()? sweep;
   FutureOr<http.Response> Function(Map<String, Object?>)? policy;
+  FutureOr<http.Response> Function(String, Map<String, Object?>)?
+  staticOperation;
 
   static Future<ConnectedSession> _login(String token) async {
     final viewer = {
@@ -99,7 +103,7 @@ final class InstallAdminHarness {
       return http.Response('', 404);
     }
     final method = request.url.pathSegments.last;
-    final raw = method == 'installedPolicy'
+    final raw = request.body.isNotEmpty
         ? jsonDecode(request.body) as Map<String, Object?>
         : const <String, Object?>{};
     requests.add((method: method, body: raw));
@@ -124,6 +128,10 @@ final class InstallAdminHarness {
               ),
             ),
       'installedPolicy' => policy!(raw),
+      'updateNow' ||
+      'rollBack' ||
+      'operation' ||
+      'setAutoUpdate' => staticOperation!(method, raw),
       _ => fail('Unexpected Admin method: $method'),
     };
   }
@@ -136,11 +144,19 @@ Future<void> withInstallAdmin(
   List<String> grants = const ['access.admin'],
   Size size = const Size(1440, 900),
   void Function(InstallAdminHarness)? configure,
+  StaticDataReportClient? reportClient,
   required Future<void> Function(InstallAdminHarness) run,
 }) async {
   final fixture = InstallAdminHarness._(grants);
   final initial = await InstallAdminHarness._login(_proof);
   configure?.call(fixture);
+  final admin = fixture.staticOperation == null
+      ? null
+      : ClientStaticDataAdmin(
+          _origin,
+          httpClientOverride: MockClient(fixture._serve),
+        );
+  if (admin != null) addTearDown(admin.close);
   await http.runWithClient(() async {
     try {
       fixture.shell = await pumpShell(
@@ -150,6 +166,8 @@ Future<void> withInstallAdmin(
         target: ConfiguredServer(_origin),
         health: fixture.health,
         statusClient: fixture.status,
+        adminClient: admin,
+        reportClient: reportClient,
         extraOverrides: [
           connectedAccountSessionProvider.overrideWith(
             (ref) => ref.watch(_actor) ?? initial,

@@ -12,6 +12,8 @@ import '../../settings/settings_sections.dart';
 import '../../settings/ui/settings_screen.dart';
 import '../../shell/logic/area_visibility.dart';
 import '../../static_data/data/rpc_call.dart';
+import '../../static_data/logic/server_static_data_status_notifier.dart'
+    show staticDataIsStuck;
 import '../logic/install_health.dart';
 import 'admin_notice.dart';
 import 'admin_read_button.dart';
@@ -305,10 +307,7 @@ final class _HealthCopy {
     if (read is! RpcAnswered<StaticDataStatus>)
       return _unknown(checking && read == null);
     final value = read.value;
-    if (value.workerStuck ||
-        value.settlementStuck ||
-        value.recoveryStuck ||
-        value.startupStuck) {
+    if (staticDataIsStuck(value)) {
       return _tile(
         l10n.installRestartNeeded,
         l10n.installStaticStuck,

@@ -80,6 +80,9 @@ class _Harness {
           (_, _) => ConfiguredServer(Uri.parse(address)),
         ),
         staticDataStatusClientProvider.overrideWithValue(statusClient),
+        staticDataAdminViewerProvider.overrideWith(
+          (ref) => ref.watch(testBearerProvider)?.credential,
+        ),
         staticDataAdminAuthorityProvider.overrideWith(
           (ref) => ref.watch(testBearerProvider),
         ),
@@ -97,13 +100,11 @@ class _Harness {
             ...GlobalMaterialLocalizations.delegates,
           ],
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const Scaffold(
-            body: SingleChildScrollView(child: StaticDataAdminSection()),
-          ),
+          home: const Scaffold(body: StaticDataAdminSection()),
         ),
       ),
     );
-    container.read(staticDataSettingsVisibleProvider.notifier).setVisible(true);
+    container.read(staticDataAdminVisibleProvider.notifier).setVisible(true);
     await tester.pump();
     statusClient.complete(status);
     await tester.pumpAndSettle();
@@ -154,7 +155,7 @@ void staticDataAdminWidgetCases() {
         find.text('Admin actions need a secure connection.'),
         findsOneWidget,
       );
-      expect(find.text('Server status'), findsOneWidget);
+      expect(find.text('Builds'), findsOneWidget);
       expect(find.byType(TextField), findsNothing);
       h.dispose();
     },
@@ -178,7 +179,7 @@ void staticDataAdminWidgetCases() {
     expect(find.byType(TextField), findsNothing);
     expect(find.text('Check key'), findsNothing);
     expect(find.text('Update now'), findsNothing);
-    expect(find.text('Server status'), findsOneWidget);
+    expect(find.text('Builds'), findsOneWidget);
     expect(h.api.updates, isEmpty);
     h.dispose();
   });
@@ -214,8 +215,8 @@ void staticDataAdminWidgetCases() {
         expect(
           find.text(
             outcome == AdminAnswerOutcome.started
-                ? 'Work running.'
-                : 'No answer yet, watching the server',
+                ? 'Updating. This can take a few minutes.'
+                : "Kaname doesn't know yet whether this worked.",
           ),
           findsOneWidget,
         );
@@ -225,32 +226,30 @@ void staticDataAdminWidgetCases() {
       },
     );
   }
-  testWidgets(
-    'Sign-out or revoked access hides actions without dropping a followed job',
-    (tester) async {
-      final h = _Harness();
-      await h.mount(tester);
-      await h.accept(tester);
-      await h.tap(tester, 'Update now');
-      h.api.updates.single.complete(
-        RpcAnswered(AdminAnswer(outcome: AdminAnswerOutcome.started)),
-      );
-      await tester.pump();
-      expect(find.text('Waiting for the last action.'), findsOneWidget);
-      expect(find.text('Roll back'), findsNothing);
-      h.container.read(testBearerProvider.notifier).set(null);
-      await tester.pump();
-      expect(find.text('Waiting for the last action.'), findsOneWidget);
-      expect(find.text('Update now'), findsNothing);
-      expect(find.text('Roll back'), findsNothing);
-      h.dispose();
-    },
-  );
+  testWidgets('Sign-out hides the operation and its controls', (tester) async {
+    final h = _Harness();
+    await h.mount(tester);
+    await h.accept(tester);
+    await h.tap(tester, 'Update now');
+    h.api.updates.single.complete(
+      RpcAnswered(AdminAnswer(outcome: AdminAnswerOutcome.started)),
+    );
+    await tester.pump();
+    final progress = find.text('Updating. This can take a few minutes.');
+    expect(progress, findsOneWidget);
+    expect(find.text('Roll back'), findsNothing);
+    h.container.read(testBearerProvider.notifier).set(null);
+    await tester.pump();
+    expect(progress, findsNothing);
+    expect(find.text('Update now'), findsNothing);
+    expect(find.text('Roll back'), findsNothing);
+    h.dispose();
+  });
   testWidgets('Permission changes on the same connection', (tester) async {
     final h = _Harness();
     await h.mount(tester);
     await h.accept(tester);
-    final setting = find.byType(SwitchListTile);
+    final setting = find.byType(Switch);
     await tester.ensureVisible(setting);
     await tester.tap(setting);
     await tester.pump();
@@ -273,8 +272,7 @@ void staticDataAdminWidgetCases() {
     await h.accept(tester);
     await h.tap(tester, 'Roll back');
     await tester.pumpAndSettle();
-    expect(find.textContaining('build 19'), findsOneWidget);
-    expect(find.textContaining('build 20'), findsOneWidget);
+    expect(find.text('Roll back from build 20 to build 19?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(h.api.rollbacks, isEmpty);
@@ -306,11 +304,13 @@ void staticDataAdminWidgetCases() {
         ),
       );
       await tester.pump();
-      expect(find.text('Active build'), findsOneWidget);
-      expect(find.text('Held build'), findsOneWidget);
+      expect(find.text('Active'), findsOneWidget);
       expect(find.text('Build 19'), findsOneWidget);
-      expect(find.text('Build 20'), findsNWidgets(2));
-      expect(find.text('Rolled back.'), findsOneWidget);
+      expect(find.text('Build 20, held back after a rollback'), findsOneWidget);
+      expect(
+        find.text('Rolled back from build 20. Build 19 is active.'),
+        findsOneWidget,
+      );
       h.dispose();
     },
   );
@@ -336,14 +336,15 @@ void staticDataAdminWidgetCases() {
       final l10n = AppLocalizations.of(
         tester.element(find.byType(StaticDataAdminControls)),
       );
-      expect(
-        find.text(
-          'Rollback failed. ${staticDataPublicReason(l10n, PublicReason.switchFailed)}',
-        ),
-        findsOneWidget,
-      );
+      final reason = staticDataPublicReason(l10n, PublicReason.switchFailed);
+      expect(find.text('The rollback failed.'), findsOneWidget);
+      expect(find.text(reason), findsOneWidget);
+      expect(find.textContaining('is still active.'), findsNothing);
       expect(find.text('Build 20'), findsOneWidget);
       expect(find.text('Build 19'), findsOneWidget);
+      h.statusClient.complete(h.status);
+      await tester.pump();
+      expect(find.text('$reason Build 20 is still active.'), findsOneWidget);
       h.dispose();
     },
   );
@@ -361,8 +362,11 @@ void staticDataAdminWidgetCases() {
       RpcAnswered(AdminAnswer(outcome: AdminAnswerOutcome.outcomeUnknown)),
     );
     await tester.pump();
-    expect(find.text('Outcome unknown, watching the server'), findsOneWidget);
-    expect(find.text('Outcome unknown, check the builds'), findsNothing);
+    expect(
+      find.text("Kaname doesn't know yet whether this worked."),
+      findsOneWidget,
+    );
+    expect(find.text("Kaname couldn't find out how this ended."), findsNothing);
     expect(find.text('Update now'), findsNothing);
     expect(h.api.reads, hasLength(1));
     h.dispose();
@@ -374,16 +378,20 @@ void staticDataAdminWidgetCases() {
       await h.mount(tester);
       await h.accept(tester);
       for (final (outcome, reason, text) in [
-        (AdminAnswerOutcome.importRunning, null, 'An import is running.'),
+        (
+          AdminAnswerOutcome.importRunning,
+          null,
+          'An import is already running. Try again when it has finished.',
+        ),
         (
           AdminAnswerOutcome.workerNotRunning,
           null,
-          'The worker is not running.',
+          "The part of the server that imports static data isn't running. Restart the server.",
         ),
         (
           AdminAnswerOutcome.updateFailed,
           PublicReason.other,
-          'Update failed. Failed, see the server log',
+          'The update failed.',
         ),
       ]) {
         await h.tap(tester, 'Update now');

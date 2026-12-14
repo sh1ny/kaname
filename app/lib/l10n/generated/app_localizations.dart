@@ -1420,19 +1420,19 @@ abstract class AppLocalizations {
   /// Static data Settings label or message: Could not reach CCP.
   ///
   /// In en, this message translates to:
-  /// **'Could not reach CCP'**
+  /// **'The server couldn\'t reach EVE Online\'s download.'**
   String get sdReasonCcp;
 
   /// Static data Settings label or message: Could not reach the database.
   ///
   /// In en, this message translates to:
-  /// **'Could not reach the database'**
+  /// **'The server couldn\'t reach its database.'**
   String get sdReasonPostgres;
 
   /// Static data Settings label or message: Timed out.
   ///
   /// In en, this message translates to:
-  /// **'Timed out'**
+  /// **'It took too long.'**
   String get sdReasonTimeout;
 
   /// Static data Settings label or message: Import already running.
@@ -1444,19 +1444,19 @@ abstract class AppLocalizations {
   /// Static data Settings label or message: A required file was missing.
   ///
   /// In en, this message translates to:
-  /// **'A required file was missing'**
+  /// **'EVE Online\'s download lacked a required file.'**
   String get sdReasonFile;
 
   /// Static data Settings label or message: Comparison failed.
   ///
   /// In en, this message translates to:
-  /// **'Comparison failed'**
+  /// **'Comparing the builds failed.'**
   String get sdReasonComparison;
 
   /// Static data Settings label or message: Worker stopped.
   ///
   /// In en, this message translates to:
-  /// **'Worker stopped'**
+  /// **'The import stopped.'**
   String get sdReasonWorkerStopped;
 
   /// Static data Settings label or message: Worker not running.
@@ -1468,7 +1468,7 @@ abstract class AppLocalizations {
   /// Static data Settings label or message: Server restarted.
   ///
   /// In en, this message translates to:
-  /// **'Server restarted'**
+  /// **'The server restarted.'**
   String get sdReasonRestart;
 
   /// Static data Settings label or message: Outcome unknown.
@@ -1486,7 +1486,7 @@ abstract class AppLocalizations {
   /// Public fallback for a failure whose details stay in the server log.
   ///
   /// In en, this message translates to:
-  /// **'Failed, see the server log'**
+  /// **'The server log says why.'**
   String get sdReasonOther;
 
   /// Static-data mutations require a confirmed capability.
@@ -1519,11 +1519,11 @@ abstract class AppLocalizations {
   /// **'Roll back'**
   String get sdAdminRollback;
 
-  /// Title of the rollback confirmation.
+  /// No description provided for @sdAdminRollbackTitle.
   ///
   /// In en, this message translates to:
-  /// **'Roll back static data?'**
-  String get sdAdminRollbackTitle;
+  /// **'Roll back from build {from} to build {to}?'**
+  String sdAdminRollbackTitle(int from, int to);
 
   /// Confirmation naming the build to restore and the build to hold.
   ///
@@ -1588,7 +1588,7 @@ abstract class AppLocalizations {
   /// Public job lookup has not found the operation.
   ///
   /// In en, this message translates to:
-  /// **'The server has no record of this action yet.'**
+  /// **'The server has no record of this yet.'**
   String get sdAdminNoRecord;
 
   /// Resend the same action with its original ID.
@@ -1600,19 +1600,19 @@ abstract class AppLocalizations {
   /// An admin action is being sent.
   ///
   /// In en, this message translates to:
-  /// **'Sending action…'**
+  /// **'Asking the server…'**
   String get sdAdminSending;
 
   /// The server started the action.
   ///
   /// In en, this message translates to:
-  /// **'Work running.'**
+  /// **'Updating. This can take a few minutes.'**
   String get sdAdminStarted;
 
   /// Following an action whose answer is uncertain.
   ///
   /// In en, this message translates to:
-  /// **'No answer yet, watching the server'**
+  /// **'Kaname doesn\'t know yet whether this worked.'**
   String get sdAdminWatching;
 
   /// The rollback outcome is unknown, but the app is still watching the operation.
@@ -1624,7 +1624,7 @@ abstract class AppLocalizations {
   /// Following expired without a terminal outcome.
   ///
   /// In en, this message translates to:
-  /// **'Outcome unknown, check the builds'**
+  /// **'Kaname couldn\'t find out how this ended.'**
   String get sdAdminUnknown;
 
   /// An action ended.
@@ -1636,37 +1636,37 @@ abstract class AppLocalizations {
   /// An action was refused because an import is running.
   ///
   /// In en, this message translates to:
-  /// **'An import is running.'**
+  /// **'An import is already running. Try again when it has finished.'**
   String get sdAdminImportRunning;
 
   /// The server worker is unavailable.
   ///
   /// In en, this message translates to:
-  /// **'The worker is not running.'**
+  /// **'The part of the server that imports static data isn\'t running. Restart the server.'**
   String get sdAdminWorkerDown;
 
   /// The update failed.
   ///
   /// In en, this message translates to:
-  /// **'Update failed.'**
+  /// **'The update failed.'**
   String get sdAdminUpdateFailed;
 
   /// The rollback failed.
   ///
   /// In en, this message translates to:
-  /// **'Rollback failed.'**
+  /// **'The rollback failed.'**
   String get sdAdminRollbackFailed;
 
   /// The rollback confirmation was stale.
   ///
   /// In en, this message translates to:
-  /// **'The builds changed, check them and try again'**
+  /// **'The builds changed. Look at them again before you roll back.'**
   String get sdAdminBuildsChanged;
 
   /// There is no build to roll back to.
   ///
   /// In en, this message translates to:
-  /// **'There is no previous build.'**
+  /// **'There is no previous build to go back to.'**
   String get sdAdminNoPrevious;
 
   /// The rollback completed.
@@ -1678,13 +1678,13 @@ abstract class AppLocalizations {
   /// The server refused a busy admin action.
   ///
   /// In en, this message translates to:
-  /// **'The server is busy, try again'**
+  /// **'The server is busy. Try again in a moment.'**
   String get sdAdminBusy;
 
   /// The server rejected a malformed action.
   ///
   /// In en, this message translates to:
-  /// **'The server could not accept this action.'**
+  /// **'The server didn\'t accept this. Reload the page and try again.'**
   String get sdAdminMalformed;
 
   /// The update switched builds.
@@ -1702,7 +1702,7 @@ abstract class AppLocalizations {
   /// The update held the build.
   ///
   /// In en, this message translates to:
-  /// **'The build is held.'**
+  /// **'A build is held back after a rollback.'**
   String get sdAdminHeld;
 
   /// The update found an older build.
@@ -1714,13 +1714,367 @@ abstract class AppLocalizations {
   /// The update staged a build.
   ///
   /// In en, this message translates to:
-  /// **'The new build is staged.'**
+  /// **'A build was imported and waits for Update now.'**
   String get sdAdminStaged;
+
+  /// No description provided for @sdInstallSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The EVE game data this server gives to every app.'**
+  String get sdInstallSubtitle;
+
+  /// No description provided for @sdInstallBuilds.
+  ///
+  /// In en, this message translates to:
+  /// **'Builds'**
+  String get sdInstallBuilds;
+
+  /// No description provided for @sdInstallActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get sdInstallActive;
+
+  /// No description provided for @sdInstallActiveSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build}, since {time}'**
+  String sdInstallActiveSince(int build, String time);
+
+  /// No description provided for @sdInstallWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get sdInstallWaiting;
+
+  /// No description provided for @sdInstallWaitingBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build}, imported and ready'**
+  String sdInstallWaitingBuild(int build);
+
+  /// No description provided for @sdInstallPriorHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build}, held back after a rollback'**
+  String sdInstallPriorHeld(int build);
+
+  /// No description provided for @sdInstallHeldDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-update leaves build {build} alone. Update now makes it active again, unless EVE Online has a newer one by then.'**
+  String sdInstallHeldDetail(int build);
+
+  /// No description provided for @sdInstallNewerAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-update is on, so a newer build still becomes active by itself.'**
+  String get sdInstallNewerAuto;
+
+  /// No description provided for @sdInstallNewerManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-update is off, so a newer build waits for Update now.'**
+  String get sdInstallNewerManual;
+
+  /// No description provided for @sdInstallEveLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE\'s newest'**
+  String get sdInstallEveLatest;
+
+  /// No description provided for @sdInstallEveChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build}, checked {time}'**
+  String sdInstallEveChecked(int build, String time);
+
+  /// No description provided for @sdInstallLastWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Last work'**
+  String get sdInstallLastWork;
+
+  /// No description provided for @sdInstallCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get sdInstallCheck;
+
+  /// No description provided for @sdInstallImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get sdInstallImport;
+
+  /// No description provided for @sdInstallSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch'**
+  String get sdInstallSwitch;
+
+  /// No description provided for @sdInstallFileCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Records in each file'**
+  String get sdInstallFileCounts;
+
+  /// No description provided for @sdInstallCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {from} to build {to}, file by file'**
+  String sdInstallCompare(int from, int to);
+
+  /// No description provided for @sdInstallEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This server has no static data yet.'**
+  String get sdInstallEmpty;
+
+  /// No description provided for @sdInstallEmptyDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Item names and the search stay empty until it has. Update now gets the newest build from EVE Online.'**
+  String get sdInstallEmptyDetail;
+
+  /// No description provided for @sdInstallLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the builds'**
+  String get sdInstallLoading;
+
+  /// No description provided for @sdInstallLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the builds.'**
+  String get sdInstallLoadFailed;
+
+  /// No description provided for @sdInstallStuck.
+  ///
+  /// In en, this message translates to:
+  /// **'Work on static data is stuck.'**
+  String get sdInstallStuck;
+
+  /// No description provided for @sdInstallStuckDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart the server. Until then it can\'t update or roll back.'**
+  String get sdInstallStuckDetail;
+
+  /// No description provided for @sdInstallOtherWork.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is working on static data.'**
+  String get sdInstallOtherWork;
+
+  /// No description provided for @sdInstallOtherWorkDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'You can update or roll back when it has finished.'**
+  String get sdInstallOtherWorkDetail;
+
+  /// No description provided for @sdAdminSwitchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch from build {from} to build {to}?'**
+  String sdAdminSwitchTitle(int from, int to);
+
+  /// No description provided for @sdAdminRollbackAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Every app on this server changes to build {to}, the older one.'**
+  String sdAdminRollbackAll(int to);
+
+  /// No description provided for @sdAdminSwitchAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Every app on this server changes to build {to}, the newer one that was held back.'**
+  String sdAdminSwitchAll(int to);
+
+  /// No description provided for @sdAdminRollbackItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Items and changes that only build {from} has disappear from Kaname.'**
+  String sdAdminRollbackItems(int from);
+
+  /// No description provided for @sdAdminSwitchItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Items and changes that only build {to} has come back. Anything that only build {from} has disappears.'**
+  String sdAdminSwitchItems(int from, int to);
+
+  /// No description provided for @sdAdminRollbackAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-update won\'t bring build {from} back. If EVE Online offers a newer build than that, it becomes active by itself.'**
+  String sdAdminRollbackAuto(int from);
+
+  /// No description provided for @sdAdminSwitchAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-update is on, so a newer build from EVE Online still becomes active by itself.'**
+  String get sdAdminSwitchAuto;
+
+  /// No description provided for @sdAdminRollbackManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-update is off, so build {to} stays active until someone presses Update now or switches again.'**
+  String sdAdminRollbackManual(int to);
+
+  /// No description provided for @sdAdminAutoUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can\'t confirm whether auto-update is on.'**
+  String get sdAdminAutoUnconfirmed;
+
+  /// No description provided for @sdAdminRollingBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Rolling back from build {from} to build {to}.'**
+  String sdAdminRollingBack(int from, int to);
+
+  /// No description provided for @sdAdminSwitching.
+  ///
+  /// In en, this message translates to:
+  /// **'Switching from build {from} to build {to}.'**
+  String sdAdminSwitching(int from, int to);
+
+  /// No description provided for @sdAdminMayLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'You can leave this page. The server goes on.'**
+  String get sdAdminMayLeave;
+
+  /// No description provided for @sdAdminWatchDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'It keeps asking the server. You can wait here or come back later.'**
+  String get sdAdminWatchDetail;
+
+  /// No description provided for @sdAdminRetrySafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Trying again is safe. It can\'t run twice.'**
+  String get sdAdminRetrySafe;
+
+  /// No description provided for @sdAdminCheckBuildsDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the builds before you update or roll back again.'**
+  String get sdAdminCheckBuildsDetail;
+
+  /// No description provided for @sdAdminCheckBuilds.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the builds'**
+  String get sdAdminCheckBuilds;
+
+  /// No description provided for @sdAdminActiveResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build} is active.'**
+  String sdAdminActiveResult(int build);
+
+  /// No description provided for @sdAdminNewestResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to update. Build {build} is the newest.'**
+  String sdAdminNewestResult(int build);
+
+  /// No description provided for @sdAdminOlderResult.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE Online offers an older build. Build {build} stays active.'**
+  String sdAdminOlderResult(int build);
+
+  /// No description provided for @sdAdminRolledBackResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Rolled back from build {from}. Build {build} is active.'**
+  String sdAdminRolledBackResult(int from, int build);
+
+  /// No description provided for @sdAdminSwitchedResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Switched from build {from}. Build {build} is active.'**
+  String sdAdminSwitchedResult(int from, int build);
+
+  /// No description provided for @sdAdminStillActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build} is still active.'**
+  String sdAdminStillActive(int build);
+
+  /// No description provided for @sdAdminSwitchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The switch failed.'**
+  String get sdAdminSwitchFailed;
+
+  /// No description provided for @sdAdminAutoUpdateDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'A new build becomes active by itself.'**
+  String get sdAdminAutoUpdateDetail;
+
+  /// No description provided for @sdAdminSettingSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get sdAdminSettingSaving;
+
+  /// No description provided for @sdAdminSettingSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get sdAdminSettingSaved;
+
+  /// No description provided for @sdAdminSettingStillOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved. Auto-update is still on.'**
+  String get sdAdminSettingStillOn;
+
+  /// No description provided for @sdAdminSettingStillOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved. Auto-update is still off.'**
+  String get sdAdminSettingStillOff;
+
+  /// No description provided for @sdAdminSettingRetryMoment.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again in a moment.'**
+  String get sdAdminSettingRetryMoment;
+
+  /// No description provided for @sdAdminSettingChangedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Another admin changed this. It is on now.'**
+  String get sdAdminSettingChangedOn;
+
+  /// No description provided for @sdAdminSettingChangedOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Another admin changed this. It is off now.'**
+  String get sdAdminSettingChangedOff;
+
+  /// No description provided for @sdAdminSettingUnknownText.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname doesn\'t know whether this was saved.'**
+  String get sdAdminSettingUnknownText;
+
+  /// No description provided for @adminAccessWorkContinues.
+  ///
+  /// In en, this message translates to:
+  /// **'The work you started on the server goes on.'**
+  String get adminAccessWorkContinues;
 
   /// Title of the static data change report page.
   ///
   /// In en, this message translates to:
-  /// **'Change report'**
+  /// **'What changed'**
   String get sdReportTitle;
 
   /// Back control on the change report page.
@@ -1732,13 +2086,13 @@ abstract class AppLocalizations {
   /// Shown while the change report is loading.
   ///
   /// In en, this message translates to:
-  /// **'Loading the report…'**
+  /// **'Loading the report'**
   String get sdReportLoading;
 
   /// Shown when a report request fails or is busy.
   ///
   /// In en, this message translates to:
-  /// **'The report is unavailable'**
+  /// **'Kaname couldn\'t load the report.'**
   String get sdReportUnavailable;
 
   /// Retries a change report request.
@@ -1750,13 +2104,13 @@ abstract class AppLocalizations {
   /// No previous static data build exists.
   ///
   /// In en, this message translates to:
-  /// **'No previous build to compare'**
+  /// **'Nothing to compare yet'**
   String get sdReportNoPrevious;
 
   /// The change report was not stored.
   ///
   /// In en, this message translates to:
-  /// **'No report was stored'**
+  /// **'No report was saved'**
   String get sdReportMissing;
 
   /// The static data comparison failed.
@@ -1792,7 +2146,7 @@ abstract class AppLocalizations {
   /// The report contains no files.
   ///
   /// In en, this message translates to:
-  /// **'No files to show'**
+  /// **'No files differ'**
   String get sdReportNoFiles;
 
   /// Label for the file comparison type.
@@ -1854,6 +2208,95 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No keys to show'**
   String get sdReportNoKeys;
+
+  /// No description provided for @sdReportCompared.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {from} compared with build {to}.'**
+  String sdReportCompared(int from, int to);
+
+  /// No description provided for @sdReportComparedActiveTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {from} compared with build {to}, the active one.'**
+  String sdReportComparedActiveTo(int from, int to);
+
+  /// No description provided for @sdReportComparedActiveFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {from}, the active one, compared with build {to}.'**
+  String sdReportComparedActiveFrom(int from, int to);
+
+  /// No description provided for @sdReportSameFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {from} and build {to} hold the same records.'**
+  String sdReportSameFiles(int from, int to);
+
+  /// No description provided for @sdReportNextBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no previous build. The report comes with the next update.'**
+  String get sdReportNextBuild;
+
+  /// No description provided for @sdReportBuildsWork.
+  ///
+  /// In en, this message translates to:
+  /// **'The builds work all the same.'**
+  String get sdReportBuildsWork;
+
+  /// No description provided for @sdReportClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get sdReportClose;
+
+  /// No description provided for @sdReportRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Records'**
+  String get sdReportRecords;
+
+  /// No description provided for @sdReportOrganisationRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'These records are corporations or alliances. Kaname counts them but doesn\'t list their numbers.'**
+  String get sdReportOrganisationRecords;
+
+  /// No description provided for @sdReportKeysLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the first 1,000 record numbers are listed.'**
+  String get sdReportKeysLimited;
+
+  /// No description provided for @sdReportSomeKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Only some record numbers are listed.'**
+  String get sdReportSomeKeys;
+
+  /// No description provided for @sdReportFieldsLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Only some changed fields are listed.'**
+  String get sdReportFieldsLimited;
+
+  /// No description provided for @sdReportRecordCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 record} other{{count} records}}'**
+  String sdReportRecordCount(int count);
+
+  /// No description provided for @sdReportFileSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'{file}, {added} added, {removed} removed, {changed} changed.'**
+  String sdReportFileSpoken(
+    String file,
+    String added,
+    String removed,
+    String changed,
+  );
 
   /// Heading for a list of changed record keys, with its complete count.
   ///

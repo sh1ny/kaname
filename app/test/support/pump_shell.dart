@@ -18,6 +18,7 @@ import 'package:kaname_app/shell/logic/area_registry.dart';
 import 'package:kaname_app/shell/logic/area_visibility.dart';
 import 'package:kaname_app/shell/logic/browser_history_provider.dart';
 import 'package:kaname_app/shell/logic/shell_commands.dart';
+import 'package:kaname_app/static_data/data/admin_client.dart';
 import 'package:kaname_app/static_data/data/bundle_announcements.dart';
 import 'package:kaname_app/static_data/data/bundle_downloader.dart';
 import 'package:kaname_app/static_data/data/bundle_store.dart';
@@ -92,6 +93,7 @@ Future<ShellHarness> pumpShell(
   BundleDownloader? bundleDownloader,
   StaticDataReportClient? reportClient,
   StaticDataStatusClient? statusClient,
+  StaticDataAdminClient? adminClient,
   BrowserHistory? browserHistory,
   bool settle = true,
   bool realGate = false,
@@ -118,7 +120,7 @@ Future<ShellHarness> pumpShell(
         appVersionProvider.overrideWithValue(version),
         staticDataStatusClientProvider.overrideWithValue(statusClient),
         changeReportClientProvider.overrideWithValue(reportClient),
-        staticDataAdminClientProvider.overrideWithValue(null),
+        staticDataAdminClientProvider.overrideWithValue(adminClient),
         bundleStoreProvider.overrideWithValue(bundleStore ?? FakeBundleStore()),
         bundleOpenerProvider.overrideWithValue(FakeBundleOpener()),
         staticDataTimersProvider.overrideWithValue(FakeClock().start),

@@ -117,7 +117,7 @@ void main() {
     await tester.pump();
     router.go('$adminStaticDataPath?search');
     await tester.pumpAndSettle();
-    expect(container.read(staticDataSettingsVisibleProvider), isTrue);
+    expect(container.read(staticDataAdminVisibleProvider), isTrue);
     await tester.pump(const Duration(seconds: 5));
     expect(client.calls.length, 2);
     client.complete(support.snapshot());
@@ -149,12 +149,12 @@ void main() {
     await tester.pump();
     router.go(adminStaticDataReportPath);
     await tester.pumpAndSettle();
-    expect(container.read(staticDataSettingsVisibleProvider), isFalse);
+    expect(container.read(staticDataAdminVisibleProvider), isFalse);
     await tester.pump(const Duration(seconds: 10));
     expect(client.calls.length, 1);
     await history.pressBack();
     await tester.pumpAndSettle();
-    expect(container.read(staticDataSettingsVisibleProvider), isTrue);
+    expect(container.read(staticDataAdminVisibleProvider), isTrue);
     expect(client.calls.length, 2);
     client.complete(support.snapshot());
     await tester.pump();

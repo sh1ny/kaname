@@ -1,16 +1,14 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kaname_app/l10n/generated/app_localizations.dart';
-import 'package:kaname_app/settings/logic/change_report_source.dart';
 import 'package:kaname_app/settings/settings_sections.dart';
 import 'package:kaname_app/settings/ui/change_report_page.dart';
 import 'package:kaname_app/static_data/data/report_client.dart';
 import 'package:kaname_client/kaname_client.dart';
-import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/install_admin_harness.dart';
 import '../support/pump_shell.dart';
 
 class _Client implements StaticDataReportClient {
@@ -67,26 +65,27 @@ ReportRead _ready(StaticDataReportFile file) => ReportReceived(
   ),
 );
 
-Future<void> _pump(
+Future<ShellHarness> _pump(
   WidgetTester tester,
   StaticDataReportClient client, {
   Size size = const Size(800, 900),
 }) async {
-  setWindowSize(tester, size);
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [changeReportClientProvider.overrideWithValue(client)],
-      child: MaterialApp(
-        theme: EmberTheme.light(),
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          ...GlobalMaterialLocalizations.delegates,
-        ],
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: const Scaffold(body: ChangeReportPage()),
-      ),
-    ),
+  late ShellHarness result;
+  await withInstallAdmin(
+    tester,
+    location: adminStaticDataReportPath,
+    grants: ['static-data.admin'],
+    size: size,
+    reportClient: client,
+    run: (fixture) async {
+      result = fixture.shell;
+    },
   );
+  return result;
+}
+
+Future<void> _open(WidgetTester tester, String file) async {
+  await tester.tap(find.text(file));
   await tester.pumpAndSettle();
 }
 
@@ -94,7 +93,12 @@ Future<void> _scrollTo(WidgetTester tester, Finder target) async {
   await tester.scrollUntilVisible(
     target,
     400,
-    scrollable: find.byType(Scrollable).first,
+    scrollable: find
+        .descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        )
+        .last,
     maxScrolls: 300,
   );
   await tester.pumpAndSettle();
@@ -104,17 +108,79 @@ void main() {
   testWidgets('Report shown', (tester) async {
     final client = _Client([_ready(_file())]);
     await _pump(tester, client);
-    expect(find.text('11'), findsOneWidget);
-    expect(find.text('12'), findsOneWidget);
+    expect(
+      find.text('Build 11 compared with build 12, the active one.'),
+      findsOneWidget,
+    );
     expect(find.text('types'), findsOneWidget);
     expect(find.text('2'), findsWidgets);
     expect(find.text('1'), findsWidgets);
     expect(find.text('3'), findsWidgets);
+    await _open(tester, 'types');
     await _scrollTo(tester, find.text('volume'));
     expect(find.text('volume'), findsOneWidget);
     await _scrollTo(tester, find.text('key-1'));
     expect(find.text('key-1'), findsOneWidget);
     expect(client.reads, 1);
+  });
+
+  testWidgets('The report contains a corporation record change', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      final client = _Client([
+        ReportReceived(
+          StaticDataChangeReport(
+            outcome: StaticDataReportOutcome.reportReady,
+            activeBuild: 11,
+            fromBuild: 11,
+            toBuild: 12,
+            files: [
+              _file(
+                name: 'npcCorporations.jsonl',
+                keys: ['98000003'],
+                field: 'description',
+              ),
+              _file(name: 'alliances.jsonl', keys: ['99000009']),
+              _file(keys: ['12345']),
+            ],
+          ),
+        ),
+      ]);
+      await _pump(tester, client, size: const Size(1440, 900));
+      expect(
+        find.text('Build 11, the active one, compared with build 12.'),
+        findsOneWidget,
+      );
+      for (final (file, id) in [
+        ('npcCorporations', '98000003'),
+        ('alliances', '99000009'),
+      ]) {
+        await tester.tap(find.text(file));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            "These records are corporations or alliances. Kaname counts them but doesn't list their numbers.",
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(file == 'npcCorporations' ? 'description' : 'volume'),
+          findsOneWidget,
+        );
+        expect(find.text(id), findsNothing);
+        expect(find.bySemanticsLabel(id), findsNothing);
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('types'));
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, find.text('12345'));
+      expect(find.text('12345'), findsOneWidget);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('Keys cut off', (tester) async {
@@ -127,18 +193,22 @@ void main() {
         ),
       ]),
     );
-    expect(find.text('5000'), findsOneWidget);
-    expect(find.text('List cut off'), findsWidgets);
+    expect(find.text('5,000'), findsOneWidget);
+    await _open(tester, 'types');
+    expect(find.text('Only some changed fields are listed.'), findsOneWidget);
     await _scrollTo(tester, find.text('Changed keys (5000)'));
-    expect(find.text('List cut off'), findsWidgets);
+    expect(
+      find.text('Only the first 1,000 record numbers are listed.'),
+      findsOneWidget,
+    );
     await _scrollTo(tester, find.text('changed-key-999'));
     expect(find.text('changed-key-999'), findsOneWidget);
   });
 
   testWidgets('No report', (tester) async {
     for (final (outcome, message) in [
-      (StaticDataReportOutcome.noPreviousBuild, 'No previous build to compare'),
-      (StaticDataReportOutcome.reportMissing, 'No report was stored'),
+      (StaticDataReportOutcome.noPreviousBuild, 'Nothing to compare yet'),
+      (StaticDataReportOutcome.reportMissing, 'No report was saved'),
       (StaticDataReportOutcome.comparisonFailed, 'The comparison failed'),
       (
         StaticDataReportOutcome.reportTooLarge,
@@ -170,8 +240,8 @@ void main() {
     ]) {
       final client = _Client([answer, _ready(_file())]);
       await _pump(tester, client);
-      expect(find.text('The report is unavailable'), findsOneWidget);
-      expect(find.text('No report was stored'), findsNothing);
+      expect(find.text("Kaname couldn't load the report."), findsOneWidget);
+      expect(find.text('No report was saved'), findsNothing);
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
       expect(find.text('types'), findsOneWidget);
@@ -188,6 +258,7 @@ void main() {
       _Client([_ready(_file(name: name, field: field))]),
       size: const Size(390, 800),
     );
+    await _open(tester, name);
     await _scrollTo(tester, find.text(field));
     expect(tester.takeException(), isNull);
     expect(
@@ -204,7 +275,8 @@ void main() {
       tester,
       _Client([_ready(_file(keys: keys, count: keys.length))]),
     );
-    expect(find.text('20000'), findsOneWidget);
+    expect(find.text('20,000'), findsOneWidget);
+    await _open(tester, 'types');
     expect(find.text('long-key-19999'), findsNothing);
     await _scrollTo(tester, find.text('Changed keys (20000)'));
     expect(find.text('long-key-19999'), findsNothing);
@@ -215,14 +287,76 @@ void main() {
   testWidgets('Report request stalls', (tester) async {
     final client = _StallingClient();
     await _pump(tester, client);
-    expect(find.text('Loading the report…'), findsOneWidget);
+    expect(find.text('Loading the report'), findsOneWidget);
     client.first.complete(const ReportUnavailable());
     await tester.pumpAndSettle();
-    expect(find.text('The report is unavailable'), findsOneWidget);
+    expect(find.text("Kaname couldn't load the report."), findsOneWidget);
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(find.text('types'), findsOneWidget);
     expect(client.reads, 2);
+  });
+
+  for (final (caption, size) in [
+    ('beside', const Size(1440, 900)),
+    ('over', const Size(390, 844)),
+  ]) {
+    testWidgets(
+      'A file opens $caption the report and restores keyboard focus on close',
+      (tester) async {
+        final harness = await _pump(
+          tester,
+          _Client([_ready(_file())]),
+          size: size,
+        );
+        final row = tester.getRect(find.text('types'));
+        await _open(tester, 'types');
+        final headings = find.text('types');
+        if (caption == 'beside') {
+          expect(headings, findsNWidgets(2));
+          expect(tester.getTopLeft(headings.last).dx, greaterThan(row.left));
+        } else {
+          expect(headings, findsOneWidget);
+          expect(find.text('File'), findsNothing);
+        }
+        expect(
+          harness.router.routerDelegate.currentConfiguration.uri.path,
+          adminStaticDataReportPath,
+        );
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(
+          find.byTooltip('Close'),
+          findsOneWidget,
+          reason: 'Close returns to the file row',
+        );
+      },
+    );
+  }
+
+  testWidgets('A previous viewer cannot repopulate the change report', (
+    tester,
+  ) async {
+    final client = _StallingClient();
+    await withInstallAdmin(
+      tester,
+      location: adminStaticDataReportPath,
+      grants: ['static-data.admin'],
+      reportClient: client,
+      run: (fixture) async {
+        expect(client.reads, 1);
+        await fixture.replaceViewer();
+        await tester.pumpAndSettle();
+        expect(find.text('types'), findsOneWidget);
+        expect(client.reads, 2);
+        client.first.complete(_ready(_file(name: 'Earlier file')));
+        await tester.pumpAndSettle();
+        expect(find.text('Earlier file'), findsNothing);
+        expect(find.text('types'), findsOneWidget);
+      },
+    );
   });
 
   testWidgets('The old bookmark needs a confirmed static-data grant', (

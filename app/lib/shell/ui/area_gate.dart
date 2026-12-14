@@ -3,12 +3,15 @@ import 'package:go_router/go_router.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../access_control/data/access_client.dart';
 import '../../access_control/logic/access_visibility.dart';
 import '../../access_control/logic/connected_access.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../server/data/secure_for_admin.dart';
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
+import '../../settings/settings_sections.dart';
+import '../../static_data/logic/admin_session_notifier.dart';
 import '../logic/area_registry.dart';
 import '../logic/area_visibility.dart';
 import 'not_found_screen.dart';
@@ -66,6 +69,7 @@ class AdminPageGate extends ConsumerStatefulWidget {
 
 class _AdminPageGateState extends ConsumerState<AdminPageGate> {
   bool _opened = false;
+  AccessClient? _openedFor;
   final _messageFocus = FocusNode(debugLabel: 'Admin access status');
 
   @override
@@ -93,11 +97,14 @@ class _AdminPageGateState extends ConsumerState<AdminPageGate> {
     };
     final grants = ref.watch(shellCapabilitiesProvider);
     final access = ref.watch(connectedAccessProvider);
+    final client = ref.watch(connectedAccessClientProvider);
+    if (!identical(_openedFor, client)) _opened = false;
     if (path == location &&
         page != null &&
         !insecure &&
         widget.area.allows(page, grants)) {
       _opened = true;
+      _openedFor = client;
       return Builder(key: ObjectKey(access), builder: page.builder);
     }
     final waiting =
@@ -109,7 +116,18 @@ class _AdminPageGateState extends ConsumerState<AdminPageGate> {
     final unavailable =
         insecure ||
         grants == null &&
-            (access is AccessUnavailable || access is AccessDisconnected);
+            (access is AccessUnavailable && !access.refused ||
+                access is AccessDisconnected);
+    final workContinues =
+        _opened &&
+        !waiting &&
+        !unavailable &&
+        location == adminStaticDataPath &&
+        ref.watch(
+          adminSessionProvider.select(
+            (session) => session.view.job?.admitted == true,
+          ),
+        );
     final heading = waiting
         ? l10n.adminAccessChecking
         : unavailable
@@ -143,6 +161,7 @@ class _AdminPageGateState extends ConsumerState<AdminPageGate> {
               ),
               const SizedBox(height: EmberSpace.sm),
               Text(detail),
+              if (workContinues) Text(l10n.adminAccessWorkContinues),
               if (!waiting && !insecure)
                 TextButton(
                   onPressed: unavailable

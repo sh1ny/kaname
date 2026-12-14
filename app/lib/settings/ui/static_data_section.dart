@@ -6,6 +6,8 @@ import 'package:kaname_client/kaname_client.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../admin/ui/admin_notice.dart';
+import '../../admin/ui/admin_read_button.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
@@ -16,6 +18,7 @@ import '../logic/section_requests.dart';
 import '../settings_sections.dart';
 import 'settings_keys.dart';
 import 'settings_row.dart';
+import 'settings_screen.dart';
 import 'settings_section.dart';
 import 'static_data_admin_controls.dart';
 import 'static_data_public_reason.dart';
@@ -139,52 +142,131 @@ final class StaticDataSection extends ConsumerWidget {
 }
 
 /// Installed build status and actions, shown only through the Admin gate.
-final class StaticDataAdminSection extends ConsumerWidget {
+final class StaticDataAdminSection extends ConsumerStatefulWidget {
   /// Builds the install's static data page.
   const StaticDataAdminSection({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StaticDataAdminSection> createState() =>
+      _StaticDataAdminSectionState();
+}
+
+final class _StaticDataAdminSectionState
+    extends ConsumerState<StaticDataAdminSection> {
+  bool _returnToBuilds = false;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final status = ref.watch(serverStaticDataStatusProvider);
+    ref.listen(serverStaticDataStatusProvider, (_, next) {
+      if (_returnToBuilds && next is StatusShown) {
+        setState(() => _returnToBuilds = false);
+        ref
+            .read(settingsSectionRequestProvider.notifier)
+            .requestFor('$adminStaticDataPath#builds');
+      }
+    });
     final snapshot = switch (status) {
       StatusShown(:final status) => status,
       _ => null,
     };
-    final copy = _StatusCopy(l10n);
-    return SettingsSection(
-      title: l10n.sdServer,
+    final color = EmberColors.of(context);
+    final copy = _StatusCopy(l10n, now: ref.read(serverCheckClockProvider)());
+    return SettingsScreen(
+      title: l10n.sdTitle,
+      description: l10n.sdInstallSubtitle,
       children: [
-        ...switch (status) {
-          StatusLoading() => [Text(l10n.sdStatusLoading)],
-          StatusUnavailable() => [Text(l10n.sdStatusUnavailable)],
-          StatusShown(:final status) => copy.serverRows(status),
-        },
-        Wrap(
-          spacing: EmberSpace.sm,
-          runSpacing: EmberSpace.xs,
+        StaticDataAdminControls(status: snapshot),
+        if (snapshot != null && snapshot.activeBuild == null)
+          AdminNotice(
+            title: l10n.sdInstallEmpty,
+            detail: l10n.sdInstallEmptyDetail,
+          ),
+        SettingsSection(
+          title: l10n.sdInstallBuilds,
+          fragment: 'builds',
           children: [
-            OutlinedButton(
-              onPressed: ref
-                  .read(serverStaticDataStatusProvider.notifier)
-                  .refresh,
-              child: Text(l10n.sdRefresh),
-            ),
-            TextButton(
-              onPressed: () => context.go(adminStaticDataReportPath),
-              child: Text(l10n.sdOpenReport),
-            ),
+            if (status is StatusLoading)
+              Semantics(
+                liveRegion: true,
+                label: l10n.sdInstallLoading,
+                child: FractionallySizedBox(
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: .6,
+                  child: ColoredBox(
+                    color: color.raised,
+                    child: const SizedBox(height: 14),
+                  ),
+                ),
+              )
+            else if (status is StatusUnavailable)
+              AdminNotice(title: l10n.sdInstallLoadFailed, alert: true)
+            else if (snapshot != null) ...[
+              ...copy.installBuilds(snapshot),
+              const StaticDataAutoUpdate(),
+            ],
+            if (status is StatusUnavailable || _returnToBuilds)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: AdminReadButton(
+                  label: l10n.sdRefresh,
+                  onPressed: status is StatusLoading
+                      ? null
+                      : () {
+                          setState(() => _returnToBuilds = true);
+                          ref
+                              .read(serverStaticDataStatusProvider.notifier)
+                              .refresh();
+                        },
+                ),
+              ),
           ],
         ),
-        StaticDataAdminControls(status: snapshot),
-        if (snapshot?.latestImport case final imported?
-            when (imported.fileCounts?.isNotEmpty ?? false) ||
-                imported.fileCountsCutOff) ...[
-          const Divider(height: 1),
-          _Group(
-            title: l10n.sdImportFileCounts,
-            children: copy.importCounts(imported),
+        if (snapshot case final ready?) ...[
+          SettingsSection(
+            title: l10n.sdInstallLastWork,
+            children: [
+              SettingsRow(
+                label: l10n.sdInstallCheck,
+                value: copy.check(ready.latestCheck),
+              ),
+              SettingsRow(
+                label: l10n.sdInstallImport,
+                value: copy.imported(ready.latestImport),
+              ),
+              SettingsRow(
+                label: l10n.sdInstallSwitch,
+                value: copy.switched(ready.latestSwitch),
+              ),
+              if (ready.latestImport case final imported?
+                  when (imported.fileCounts?.isNotEmpty ?? false) ||
+                      imported.fileCountsCutOff)
+                ExpansionTile(
+                  title: Text(l10n.sdInstallFileCounts),
+                  expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: copy.importCounts(imported),
+                ),
+            ],
           ),
+          if (ready.activeBuild != null && ready.previousBuild != null)
+            SettingsSection(
+              title: l10n.sdReportTitle,
+              children: [
+                if (ready.latestDiff case StaticDataDiffStatus(
+                  :final fromBuild,
+                  :final toBuild,
+                ))
+                  Text(l10n.sdInstallCompare(fromBuild, toBuild)),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: () => context.go(adminStaticDataReportPath),
+                    child: Text(l10n.sdOpenReport),
+                  ),
+                ),
+              ],
+            ),
         ],
       ],
     );
@@ -228,14 +310,25 @@ final class _Action extends StatelessWidget {
 }
 
 final class _StatusCopy {
-  _StatusCopy(this.l10n);
+  _StatusCopy(this.l10n, {this.now});
   final AppLocalizations l10n;
+  final DateTime? now;
 
   late final _shortTime = DateFormat.Hm(l10n.localeName);
   late final _dateTime = DateFormat.yMMMd(l10n.localeName).add_Hms();
 
   String build(int? value) => value == null ? l10n.sdNone : l10n.sdBuild(value);
-  String at(DateTime value) => _dateTime.format(value.toLocal());
+  String at(DateTime value) {
+    final date = value.toLocal();
+    final today = now?.toLocal();
+    if (today != null &&
+        date.year == today.year &&
+        date.month == today.month &&
+        date.day == today.day) {
+      return l10n.installTodayAt(time(value));
+    }
+    return _dateTime.format(date);
+  }
 
   String time(DateTime value) => _shortTime.format(value.toLocal());
 
@@ -307,43 +400,59 @@ final class _StatusCopy {
     );
   }
 
-  List<Widget> serverRows(StaticDataStatus value) => [
-    if (value.workerStuck) Text(l10n.sdWorkerStuck),
-    if (value.recoveryStuck) Text(l10n.sdRecoveryStuck),
-    if (value.startupStuck) Text(l10n.sdStartupStuck),
-    if (value.settlementStuck) Text(l10n.sdSettlementStuck),
-    SettingsRow(
-      label: l10n.sdWork,
-      value: value.busy ? l10n.sdRunning : l10n.sdIdle,
-    ),
-    SettingsRow(label: l10n.sdActive, value: build(value.activeBuild)),
-    SettingsRow(label: l10n.sdPrevious, value: build(value.previousBuild)),
-    SettingsRow(
-      label: l10n.sdStaged,
-      value: switch (value.stagedBuild) {
-        final int staged => l10n.sdWaitingToSwitch(staged),
-        null => l10n.sdNone,
-      },
-    ),
-    SettingsRow(label: l10n.sdHeld, value: build(value.heldBuild)),
-    SettingsRow(
-      label: l10n.sdAutoUpdate,
-      value: value.autoUpdate ? l10n.sdOn : l10n.sdOff,
-    ),
-    SettingsRow(
-      label: l10n.sdCcpLatest,
-      value: switch (value.ccpLatest) {
-        StaticDataCcpLatest(build: final latest, :final checkedAt) => l10n.sdAt(
-          build(latest),
-          at(checkedAt),
+  List<Widget> installBuilds(StaticDataStatus value) {
+    final active = value.activeBuild;
+    final previous = value.previousBuild;
+    final held = value.heldBuild;
+    return [
+      SettingsRow(
+        label: l10n.sdInstallActive,
+        value: switch (value.latestSwitch) {
+          StaticDataSwitchStatus(
+            outcome: SdeSwitchOutcome.succeeded,
+            :final toBuild,
+            :final at,
+          )
+              when toBuild == active =>
+            l10n.sdInstallActiveSince(toBuild, this.at(at)),
+          _ => build(active),
+        },
+      ),
+      if (previous != null)
+        SettingsRow(
+          label: l10n.sdPrevious,
+          value: held == previous
+              ? l10n.sdInstallPriorHeld(previous)
+              : build(previous),
         ),
-        null => l10n.sdNoneYet,
-      },
-    ),
-    SettingsRow(label: l10n.sdLastCheck, value: check(value.latestCheck)),
-    SettingsRow(label: l10n.sdLastImport, value: imported(value.latestImport)),
-    SettingsRow(label: l10n.sdLastSwitch, value: switched(value.latestSwitch)),
-  ];
+      if (value.stagedBuild case final waiting?)
+        SettingsRow(
+          label: l10n.sdInstallWaiting,
+          value: l10n.sdInstallWaitingBuild(waiting),
+        ),
+      if (held != null && held != previous)
+        SettingsRow(label: l10n.sdHeld, value: build(held)),
+      if (held != null &&
+          active != null &&
+          held > active &&
+          (value.ccpLatest?.build ?? held) <= held) ...[
+        Text(l10n.sdInstallHeldDetail(held)),
+        Text(
+          value.autoUpdate
+              ? l10n.sdInstallNewerAuto
+              : l10n.sdInstallNewerManual,
+        ),
+      ],
+      if (value.ccpLatest case StaticDataCcpLatest(
+        :final build,
+        :final checkedAt,
+      ))
+        SettingsRow(
+          label: l10n.sdInstallEveLatest,
+          value: l10n.sdInstallEveChecked(build, at(checkedAt)),
+        ),
+    ];
+  }
 
   List<Widget> importCounts(StaticDataImportStatus value) {
     final counts = value.fileCounts;

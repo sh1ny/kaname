@@ -816,12 +816,12 @@ void main() {
           await tester.pumpAndSettle();
           expect(summaries, 2);
           expect(find.text('Create group'), findsOneWidget);
-          expect(container.read(staticDataSettingsVisibleProvider), isFalse);
+          expect(container.read(staticDataAdminVisibleProvider), isFalse);
           allowed = false;
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
           expect(summaries, 3);
-          expect(container.read(staticDataSettingsVisibleProvider), isFalse);
+          expect(container.read(staticDataAdminVisibleProvider), isFalse);
           expect(find.byKey(const ValueKey('/settings/access')), findsNothing);
           expect(
             container.read(connectedAccessProvider).allows(_admin),

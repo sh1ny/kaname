@@ -242,8 +242,8 @@
 
 ## 5. Static data, report and mutation visits
 
-- [ ] 5.1 Write failing route and widget cases for foreground status and job follow, confirmation revision and setting changes, missing previous build, older-build rollback, held-build Switch and unconfirmed auto-update, and same-viewer resume versus stale operation and report results. Test omission of corporation and alliance record keys from visual and spoken details without suppressing ordinary keys (ADM18–37, ADM51; C5, C9).
-- [ ] 5.2 Move the existing status, updates, rollback, auto-update and report into Admin. Keep idempotency, confirmation and read limits. Rerun the admin session, status, polling, report and device bundle suites. The public report route test checks that organisation keys still reach existing callers. Verify that a revoked viewer cannot retry and that leaving the page does not cancel admitted work.
+- [x] 5.1 Write failing route and widget cases for foreground status and job follow, confirmation revision and setting changes, missing previous build, older-build rollback, held-build Switch and unconfirmed auto-update, and same-viewer resume versus stale operation and report results. Test omission of corporation and alliance record keys from visual and spoken details without suppressing ordinary keys (ADM18–37, ADM51; C5, C9).
+- [x] 5.2 Move the existing status, updates, rollback, auto-update and report into Admin. Keep idempotency, confirmation and read limits. Rerun the admin session, status, polling, report and device bundle suites. The public report route test checks that organisation keys still reach existing callers. Verify that a revoked viewer cannot retry and that leaving the page does not cancel admitted work.
 
 ## 6. EVE request pages
 

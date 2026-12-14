@@ -25,6 +25,7 @@ final class SectionRequests extends Notifier<Uri?> {
       aboutPath,
       ownRequestsPath,
       thisComputerPath,
+      adminStaticDataPath,
     }.contains(uri.path)) {
       return false;
     }

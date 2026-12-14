@@ -712,15 +712,15 @@
   "@sdLastSwitch": {
     "description": "Static data Settings label or message: Last switch or rollback."
   },
-  "sdReasonCcp": "Could not reach CCP",
+  "sdReasonCcp": "The server couldn't reach EVE Online's download.",
   "@sdReasonCcp": {
     "description": "Static data Settings label or message: Could not reach CCP."
   },
-  "sdReasonPostgres": "Could not reach the database",
+  "sdReasonPostgres": "The server couldn't reach its database.",
   "@sdReasonPostgres": {
     "description": "Static data Settings label or message: Could not reach the database."
   },
-  "sdReasonTimeout": "Timed out",
+  "sdReasonTimeout": "It took too long.",
   "@sdReasonTimeout": {
     "description": "Static data Settings label or message: Timed out."
   },
@@ -728,15 +728,15 @@
   "@sdReasonImportRunning": {
     "description": "Static data Settings label or message: Import already running."
   },
-  "sdReasonFile": "A required file was missing",
+  "sdReasonFile": "EVE Online's download lacked a required file.",
   "@sdReasonFile": {
     "description": "Static data Settings label or message: A required file was missing."
   },
-  "sdReasonComparison": "Comparison failed",
+  "sdReasonComparison": "Comparing the builds failed.",
   "@sdReasonComparison": {
     "description": "Static data Settings label or message: Comparison failed."
   },
-  "sdReasonWorkerStopped": "Worker stopped",
+  "sdReasonWorkerStopped": "The import stopped.",
   "@sdReasonWorkerStopped": {
     "description": "Static data Settings label or message: Worker stopped."
   },
@@ -744,7 +744,7 @@
   "@sdReasonWorkerNotRunning": {
     "description": "Static data Settings label or message: Worker not running."
   },
-  "sdReasonRestart": "Server restarted",
+  "sdReasonRestart": "The server restarted.",
   "@sdReasonRestart": {
     "description": "Static data Settings label or message: Server restarted."
   },
@@ -756,7 +756,7 @@
   "@sdReasonConnection": {
     "description": "Static data Settings label or message: Connection lost."
   },
-  "sdReasonOther": "Failed, see the server log",
+  "sdReasonOther": "The server log says why.",
   "@sdReasonOther": {
     "description": "Public fallback for a failure whose details stay in the server log."
   },
@@ -780,10 +780,8 @@
   "@sdAdminRollback": {
     "description": "Roll back to the previous build."
   },
-  "sdAdminRollbackTitle": "Roll back static data?",
-  "@sdAdminRollbackTitle": {
-    "description": "Title of the rollback confirmation."
-  },
+  "sdAdminRollbackTitle": "Roll back from build {from} to build {to}?",
+  "@sdAdminRollbackTitle": {"placeholders": {"from": {"type": "int"}, "to": {"type": "int"}}},
   "sdAdminRollbackQuestion": "Make build {build} active and hold build {active}?",
   "@sdAdminRollbackQuestion": {
     "description": "Confirmation naming the build to restore and the build to hold.",
@@ -832,7 +830,7 @@
   "@sdAdminWaiting": {
     "description": "A previous admin action is still pending or followed."
   },
-  "sdAdminNoRecord": "The server has no record of this action yet.",
+  "sdAdminNoRecord": "The server has no record of this yet.",
   "@sdAdminNoRecord": {
     "description": "Public job lookup has not found the operation."
   },
@@ -840,15 +838,15 @@
   "@sdAdminRetryJob": {
     "description": "Resend the same action with its original ID."
   },
-  "sdAdminSending": "Sending action…",
+  "sdAdminSending": "Asking the server…",
   "@sdAdminSending": {
     "description": "An admin action is being sent."
   },
-  "sdAdminStarted": "Work running.",
+  "sdAdminStarted": "Updating. This can take a few minutes.",
   "@sdAdminStarted": {
     "description": "The server started the action."
   },
-  "sdAdminWatching": "No answer yet, watching the server",
+  "sdAdminWatching": "Kaname doesn't know yet whether this worked.",
   "@sdAdminWatching": {
     "description": "Following an action whose answer is uncertain."
   },
@@ -856,7 +854,7 @@
   "@sdAdminOutcomeUnknownWatching": {
     "description": "The rollback outcome is unknown, but the app is still watching the operation."
   },
-  "sdAdminUnknown": "Outcome unknown, check the builds",
+  "sdAdminUnknown": "Kaname couldn't find out how this ended.",
   "@sdAdminUnknown": {
     "description": "Following expired without a terminal outcome."
   },
@@ -864,27 +862,27 @@
   "@sdAdminEnded": {
     "description": "An action ended."
   },
-  "sdAdminImportRunning": "An import is running.",
+  "sdAdminImportRunning": "An import is already running. Try again when it has finished.",
   "@sdAdminImportRunning": {
     "description": "An action was refused because an import is running."
   },
-  "sdAdminWorkerDown": "The worker is not running.",
+  "sdAdminWorkerDown": "The part of the server that imports static data isn't running. Restart the server.",
   "@sdAdminWorkerDown": {
     "description": "The server worker is unavailable."
   },
-  "sdAdminUpdateFailed": "Update failed.",
+  "sdAdminUpdateFailed": "The update failed.",
   "@sdAdminUpdateFailed": {
     "description": "The update failed."
   },
-  "sdAdminRollbackFailed": "Rollback failed.",
+  "sdAdminRollbackFailed": "The rollback failed.",
   "@sdAdminRollbackFailed": {
     "description": "The rollback failed."
   },
-  "sdAdminBuildsChanged": "The builds changed, check them and try again",
+  "sdAdminBuildsChanged": "The builds changed. Look at them again before you roll back.",
   "@sdAdminBuildsChanged": {
     "description": "The rollback confirmation was stale."
   },
-  "sdAdminNoPrevious": "There is no previous build.",
+  "sdAdminNoPrevious": "There is no previous build to go back to.",
   "@sdAdminNoPrevious": {
     "description": "There is no build to roll back to."
   },
@@ -892,11 +890,11 @@
   "@sdAdminRolledBack": {
     "description": "The rollback completed."
   },
-  "sdAdminBusy": "The server is busy, try again",
+  "sdAdminBusy": "The server is busy. Try again in a moment.",
   "@sdAdminBusy": {
     "description": "The server refused a busy admin action."
   },
-  "sdAdminMalformed": "The server could not accept this action.",
+  "sdAdminMalformed": "The server didn't accept this. Reload the page and try again.",
   "@sdAdminMalformed": {
     "description": "The server rejected a malformed action."
   },
@@ -908,7 +906,7 @@
   "@sdAdminUpToDate": {
     "description": "The update found no newer build."
   },
-  "sdAdminHeld": "The build is held.",
+  "sdAdminHeld": "A build is held back after a rollback.",
   "@sdAdminHeld": {
     "description": "The update held the build."
   },
@@ -916,11 +914,91 @@
   "@sdAdminOlder": {
     "description": "The update found an older build."
   },
-  "sdAdminStaged": "The new build is staged.",
+  "sdAdminStaged": "A build was imported and waits for Update now.",
   "@sdAdminStaged": {
     "description": "The update staged a build."
   },
-  "sdReportTitle": "Change report",
+  "sdInstallSubtitle": "The EVE game data this server gives to every app.",
+  "sdInstallBuilds": "Builds",
+  "sdInstallActive": "Active",
+  "sdInstallActiveSince": "Build {build}, since {time}",
+  "@sdInstallActiveSince": {"placeholders": {"build": {"type": "int"}, "time": {"type": "String"}}},
+  "sdInstallWaiting": "Waiting",
+  "sdInstallWaitingBuild": "Build {build}, imported and ready",
+  "@sdInstallWaitingBuild": {"placeholders": {"build": {"type": "int"}}},
+  "sdInstallPriorHeld": "Build {build}, held back after a rollback",
+  "@sdInstallPriorHeld": {"placeholders": {"build": {"type": "int"}}},
+  "sdInstallHeldDetail": "Auto-update leaves build {build} alone. Update now makes it active again, unless EVE Online has a newer one by then.",
+  "@sdInstallHeldDetail": {"placeholders": {"build": {"type": "int"}}},
+  "sdInstallNewerAuto": "Auto-update is on, so a newer build still becomes active by itself.",
+  "sdInstallNewerManual": "Auto-update is off, so a newer build waits for Update now.",
+  "sdInstallEveLatest": "EVE's newest",
+  "sdInstallEveChecked": "Build {build}, checked {time}",
+  "@sdInstallEveChecked": {"placeholders": {"build": {"type": "int"}, "time": {"type": "String"}}},
+  "sdInstallLastWork": "Last work",
+  "sdInstallCheck": "Check",
+  "sdInstallImport": "Import",
+  "sdInstallSwitch": "Switch",
+  "sdInstallFileCounts": "Records in each file",
+  "sdInstallCompare": "Build {from} to build {to}, file by file",
+  "@sdInstallCompare": {"placeholders": {"from": {"type": "int"}, "to": {"type": "int"}}},
+  "sdInstallEmpty": "This server has no static data yet.",
+  "sdInstallEmptyDetail": "Item names and the search stay empty until it has. Update now gets the newest build from EVE Online.",
+  "sdInstallLoading": "Loading the builds",
+  "sdInstallLoadFailed": "Kaname couldn't load the builds.",
+  "sdInstallStuck": "Work on static data is stuck.",
+  "sdInstallStuckDetail": "Restart the server. Until then it can't update or roll back.",
+  "sdInstallOtherWork": "The server is working on static data.",
+  "sdInstallOtherWorkDetail": "You can update or roll back when it has finished.",
+  "sdAdminSwitchTitle": "Switch from build {from} to build {to}?",
+  "@sdAdminSwitchTitle": {"placeholders": {"from": {"type": "int"}, "to": {"type": "int"}}},
+  "sdAdminRollbackAll": "Every app on this server changes to build {to}, the older one.",
+  "@sdAdminRollbackAll": {"placeholders": {"to": {"type": "int"}}},
+  "sdAdminSwitchAll": "Every app on this server changes to build {to}, the newer one that was held back.",
+  "@sdAdminSwitchAll": {"placeholders": {"to": {"type": "int"}}},
+  "sdAdminRollbackItems": "Items and changes that only build {from} has disappear from Kaname.",
+  "@sdAdminRollbackItems": {"placeholders": {"from": {"type": "int"}}},
+  "sdAdminSwitchItems": "Items and changes that only build {to} has come back. Anything that only build {from} has disappears.",
+  "@sdAdminSwitchItems": {"placeholders": {"from": {"type": "int"}, "to": {"type": "int"}}},
+  "sdAdminRollbackAuto": "Auto-update won't bring build {from} back. If EVE Online offers a newer build than that, it becomes active by itself.",
+  "@sdAdminRollbackAuto": {"placeholders": {"from": {"type": "int"}}},
+  "sdAdminSwitchAuto": "Auto-update is on, so a newer build from EVE Online still becomes active by itself.",
+  "sdAdminRollbackManual": "Auto-update is off, so build {to} stays active until someone presses Update now or switches again.",
+  "@sdAdminRollbackManual": {"placeholders": {"to": {"type": "int"}}},
+  "sdAdminAutoUnconfirmed": "Kaname can't confirm whether auto-update is on.",
+  "sdAdminRollingBack": "Rolling back from build {from} to build {to}.",
+  "@sdAdminRollingBack": {"placeholders": {"from": {"type": "int"}, "to": {"type": "int"}}},
+  "sdAdminSwitching": "Switching from build {from} to build {to}.",
+  "@sdAdminSwitching": {"placeholders": {"from": {"type": "int"}, "to": {"type": "int"}}},
+  "sdAdminMayLeave": "You can leave this page. The server goes on.",
+  "sdAdminWatchDetail": "It keeps asking the server. You can wait here or come back later.",
+  "sdAdminRetrySafe": "Trying again is safe. It can't run twice.",
+  "sdAdminCheckBuildsDetail": "Check the builds before you update or roll back again.",
+  "sdAdminCheckBuilds": "Check the builds",
+  "sdAdminActiveResult": "Build {build} is active.",
+  "@sdAdminActiveResult": {"placeholders": {"build": {"type": "int"}}},
+  "sdAdminNewestResult": "Nothing to update. Build {build} is the newest.",
+  "@sdAdminNewestResult": {"placeholders": {"build": {"type": "int"}}},
+  "sdAdminOlderResult": "EVE Online offers an older build. Build {build} stays active.",
+  "@sdAdminOlderResult": {"placeholders": {"build": {"type": "int"}}},
+  "sdAdminRolledBackResult": "Rolled back from build {from}. Build {build} is active.",
+  "@sdAdminRolledBackResult": {"placeholders": {"from": {"type": "int"}, "build": {"type": "int"}}},
+  "sdAdminSwitchedResult": "Switched from build {from}. Build {build} is active.",
+  "@sdAdminSwitchedResult": {"placeholders": {"from": {"type": "int"}, "build": {"type": "int"}}},
+  "sdAdminStillActive": "Build {build} is still active.",
+  "@sdAdminStillActive": {"placeholders": {"build": {"type": "int"}}},
+  "sdAdminSwitchFailed": "The switch failed.",
+  "sdAdminAutoUpdateDetail": "A new build becomes active by itself.",
+  "sdAdminSettingSaving": "Saving…",
+  "sdAdminSettingSaved": "Saved",
+  "sdAdminSettingStillOn": "Not saved. Auto-update is still on.",
+  "sdAdminSettingStillOff": "Not saved. Auto-update is still off.",
+  "sdAdminSettingRetryMoment": "Try again in a moment.",
+  "sdAdminSettingChangedOn": "Another admin changed this. It is on now.",
+  "sdAdminSettingChangedOff": "Another admin changed this. It is off now.",
+  "sdAdminSettingUnknownText": "Kaname doesn't know whether this was saved.",
+  "adminAccessWorkContinues": "The work you started on the server goes on.",
+  "sdReportTitle": "What changed",
   "@sdReportTitle": {
     "description": "Title of the static data change report page."
   },
@@ -928,11 +1006,11 @@
   "@sdReportBack": {
     "description": "Back control on the change report page."
   },
-  "sdReportLoading": "Loading the report…",
+  "sdReportLoading": "Loading the report",
   "@sdReportLoading": {
     "description": "Shown while the change report is loading."
   },
-  "sdReportUnavailable": "The report is unavailable",
+  "sdReportUnavailable": "Kaname couldn't load the report.",
   "@sdReportUnavailable": {
     "description": "Shown when a report request fails or is busy."
   },
@@ -940,11 +1018,11 @@
   "@sdReportRetry": {
     "description": "Retries a change report request."
   },
-  "sdReportNoPrevious": "No previous build to compare",
+  "sdReportNoPrevious": "Nothing to compare yet",
   "@sdReportNoPrevious": {
     "description": "No previous static data build exists."
   },
-  "sdReportMissing": "No report was stored",
+  "sdReportMissing": "No report was saved",
   "@sdReportMissing": {
     "description": "The change report was not stored."
   },
@@ -968,7 +1046,7 @@
   "@sdReportToBuild": {
     "description": "The newer build in the comparison."
   },
-  "sdReportNoFiles": "No files to show",
+  "sdReportNoFiles": "No files differ",
   "@sdReportNoFiles": {
     "description": "The report contains no files."
   },
@@ -1012,6 +1090,26 @@
   "@sdReportNoKeys": {
     "description": "There are no keys in this list."
   },
+  "sdReportCompared": "Build {from} compared with build {to}.",
+  "@sdReportCompared": {"placeholders": {"from": {"type": "int"}, "to": {"type": "int"}}},
+  "sdReportComparedActiveTo": "Build {from} compared with build {to}, the active one.",
+  "@sdReportComparedActiveTo": {"placeholders": {"from": {"type": "int"}, "to": {"type": "int"}}},
+  "sdReportComparedActiveFrom": "Build {from}, the active one, compared with build {to}.",
+  "@sdReportComparedActiveFrom": {"placeholders": {"from": {"type": "int"}, "to": {"type": "int"}}},
+  "sdReportSameFiles": "Build {from} and build {to} hold the same records.",
+  "@sdReportSameFiles": {"placeholders": {"from": {"type": "int"}, "to": {"type": "int"}}},
+  "sdReportNextBuild": "There is no previous build. The report comes with the next update.",
+  "sdReportBuildsWork": "The builds work all the same.",
+  "sdReportClose": "Close",
+  "sdReportRecords": "Records",
+  "sdReportOrganisationRecords": "These records are corporations or alliances. Kaname counts them but doesn't list their numbers.",
+  "sdReportKeysLimited": "Only the first 1,000 record numbers are listed.",
+  "sdReportSomeKeys": "Only some record numbers are listed.",
+  "sdReportFieldsLimited": "Only some changed fields are listed.",
+  "sdReportRecordCount": "{count, plural, =1{1 record} other{{count} records}}",
+  "@sdReportRecordCount": {"placeholders": {"count": {"type": "int"}}},
+  "sdReportFileSpoken": "{file}, {added} added, {removed} removed, {changed} changed.",
+  "@sdReportFileSpoken": {"placeholders": {"file": {"type": "String"}, "added": {"type": "String"}, "removed": {"type": "String"}, "changed": {"type": "String"}}},
   "sdReportKeys": "{kind} keys ({count})",
   "@sdReportKeys": {
     "description": "Heading for a list of changed record keys, with its complete count.",

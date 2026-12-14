@@ -770,31 +770,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sdLastSwitch => 'Last switch or rollback';
 
   @override
-  String get sdReasonCcp => 'Could not reach CCP';
+  String get sdReasonCcp =>
+      'The server couldn\'t reach EVE Online\'s download.';
 
   @override
-  String get sdReasonPostgres => 'Could not reach the database';
+  String get sdReasonPostgres => 'The server couldn\'t reach its database.';
 
   @override
-  String get sdReasonTimeout => 'Timed out';
+  String get sdReasonTimeout => 'It took too long.';
 
   @override
   String get sdReasonImportRunning => 'Import already running';
 
   @override
-  String get sdReasonFile => 'A required file was missing';
+  String get sdReasonFile => 'EVE Online\'s download lacked a required file.';
 
   @override
-  String get sdReasonComparison => 'Comparison failed';
+  String get sdReasonComparison => 'Comparing the builds failed.';
 
   @override
-  String get sdReasonWorkerStopped => 'Worker stopped';
+  String get sdReasonWorkerStopped => 'The import stopped.';
 
   @override
   String get sdReasonWorkerNotRunning => 'Worker not running';
 
   @override
-  String get sdReasonRestart => 'Server restarted';
+  String get sdReasonRestart => 'The server restarted.';
 
   @override
   String get sdReasonUnknown => 'Outcome unknown';
@@ -803,7 +804,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sdReasonConnection => 'Connection lost';
 
   @override
-  String get sdReasonOther => 'Failed, see the server log';
+  String get sdReasonOther => 'The server log says why.';
 
   @override
   String get sdAdminSignIn =>
@@ -823,7 +824,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sdAdminRollback => 'Roll back';
 
   @override
-  String get sdAdminRollbackTitle => 'Roll back static data?';
+  String sdAdminRollbackTitle(int from, int to) {
+    return 'Roll back from build $from to build $to?';
+  }
 
   @override
   String sdAdminRollbackQuestion(int build, int active) {
@@ -858,57 +861,60 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sdAdminWaiting => 'Waiting for the last action.';
 
   @override
-  String get sdAdminNoRecord => 'The server has no record of this action yet.';
+  String get sdAdminNoRecord => 'The server has no record of this yet.';
 
   @override
   String get sdAdminRetryJob => 'Try again';
 
   @override
-  String get sdAdminSending => 'Sending action…';
+  String get sdAdminSending => 'Asking the server…';
 
   @override
-  String get sdAdminStarted => 'Work running.';
+  String get sdAdminStarted => 'Updating. This can take a few minutes.';
 
   @override
-  String get sdAdminWatching => 'No answer yet, watching the server';
+  String get sdAdminWatching => 'Kaname doesn\'t know yet whether this worked.';
 
   @override
   String get sdAdminOutcomeUnknownWatching =>
       'Outcome unknown, watching the server';
 
   @override
-  String get sdAdminUnknown => 'Outcome unknown, check the builds';
+  String get sdAdminUnknown => 'Kaname couldn\'t find out how this ended.';
 
   @override
   String get sdAdminEnded => 'Action ended.';
 
   @override
-  String get sdAdminImportRunning => 'An import is running.';
+  String get sdAdminImportRunning =>
+      'An import is already running. Try again when it has finished.';
 
   @override
-  String get sdAdminWorkerDown => 'The worker is not running.';
+  String get sdAdminWorkerDown =>
+      'The part of the server that imports static data isn\'t running. Restart the server.';
 
   @override
-  String get sdAdminUpdateFailed => 'Update failed.';
+  String get sdAdminUpdateFailed => 'The update failed.';
 
   @override
-  String get sdAdminRollbackFailed => 'Rollback failed.';
+  String get sdAdminRollbackFailed => 'The rollback failed.';
 
   @override
   String get sdAdminBuildsChanged =>
-      'The builds changed, check them and try again';
+      'The builds changed. Look at them again before you roll back.';
 
   @override
-  String get sdAdminNoPrevious => 'There is no previous build.';
+  String get sdAdminNoPrevious => 'There is no previous build to go back to.';
 
   @override
   String get sdAdminRolledBack => 'Rolled back.';
 
   @override
-  String get sdAdminBusy => 'The server is busy, try again';
+  String get sdAdminBusy => 'The server is busy. Try again in a moment.';
 
   @override
-  String get sdAdminMalformed => 'The server could not accept this action.';
+  String get sdAdminMalformed =>
+      'The server didn\'t accept this. Reload the page and try again.';
 
   @override
   String get sdAdminSwitched => 'The new build is active.';
@@ -917,34 +923,267 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sdAdminUpToDate => 'Static data is up to date.';
 
   @override
-  String get sdAdminHeld => 'The build is held.';
+  String get sdAdminHeld => 'A build is held back after a rollback.';
 
   @override
   String get sdAdminOlder => 'The available build is older.';
 
   @override
-  String get sdAdminStaged => 'The new build is staged.';
+  String get sdAdminStaged => 'A build was imported and waits for Update now.';
 
   @override
-  String get sdReportTitle => 'Change report';
+  String get sdInstallSubtitle =>
+      'The EVE game data this server gives to every app.';
+
+  @override
+  String get sdInstallBuilds => 'Builds';
+
+  @override
+  String get sdInstallActive => 'Active';
+
+  @override
+  String sdInstallActiveSince(int build, String time) {
+    return 'Build $build, since $time';
+  }
+
+  @override
+  String get sdInstallWaiting => 'Waiting';
+
+  @override
+  String sdInstallWaitingBuild(int build) {
+    return 'Build $build, imported and ready';
+  }
+
+  @override
+  String sdInstallPriorHeld(int build) {
+    return 'Build $build, held back after a rollback';
+  }
+
+  @override
+  String sdInstallHeldDetail(int build) {
+    return 'Auto-update leaves build $build alone. Update now makes it active again, unless EVE Online has a newer one by then.';
+  }
+
+  @override
+  String get sdInstallNewerAuto =>
+      'Auto-update is on, so a newer build still becomes active by itself.';
+
+  @override
+  String get sdInstallNewerManual =>
+      'Auto-update is off, so a newer build waits for Update now.';
+
+  @override
+  String get sdInstallEveLatest => 'EVE\'s newest';
+
+  @override
+  String sdInstallEveChecked(int build, String time) {
+    return 'Build $build, checked $time';
+  }
+
+  @override
+  String get sdInstallLastWork => 'Last work';
+
+  @override
+  String get sdInstallCheck => 'Check';
+
+  @override
+  String get sdInstallImport => 'Import';
+
+  @override
+  String get sdInstallSwitch => 'Switch';
+
+  @override
+  String get sdInstallFileCounts => 'Records in each file';
+
+  @override
+  String sdInstallCompare(int from, int to) {
+    return 'Build $from to build $to, file by file';
+  }
+
+  @override
+  String get sdInstallEmpty => 'This server has no static data yet.';
+
+  @override
+  String get sdInstallEmptyDetail =>
+      'Item names and the search stay empty until it has. Update now gets the newest build from EVE Online.';
+
+  @override
+  String get sdInstallLoading => 'Loading the builds';
+
+  @override
+  String get sdInstallLoadFailed => 'Kaname couldn\'t load the builds.';
+
+  @override
+  String get sdInstallStuck => 'Work on static data is stuck.';
+
+  @override
+  String get sdInstallStuckDetail =>
+      'Restart the server. Until then it can\'t update or roll back.';
+
+  @override
+  String get sdInstallOtherWork => 'The server is working on static data.';
+
+  @override
+  String get sdInstallOtherWorkDetail =>
+      'You can update or roll back when it has finished.';
+
+  @override
+  String sdAdminSwitchTitle(int from, int to) {
+    return 'Switch from build $from to build $to?';
+  }
+
+  @override
+  String sdAdminRollbackAll(int to) {
+    return 'Every app on this server changes to build $to, the older one.';
+  }
+
+  @override
+  String sdAdminSwitchAll(int to) {
+    return 'Every app on this server changes to build $to, the newer one that was held back.';
+  }
+
+  @override
+  String sdAdminRollbackItems(int from) {
+    return 'Items and changes that only build $from has disappear from Kaname.';
+  }
+
+  @override
+  String sdAdminSwitchItems(int from, int to) {
+    return 'Items and changes that only build $to has come back. Anything that only build $from has disappears.';
+  }
+
+  @override
+  String sdAdminRollbackAuto(int from) {
+    return 'Auto-update won\'t bring build $from back. If EVE Online offers a newer build than that, it becomes active by itself.';
+  }
+
+  @override
+  String get sdAdminSwitchAuto =>
+      'Auto-update is on, so a newer build from EVE Online still becomes active by itself.';
+
+  @override
+  String sdAdminRollbackManual(int to) {
+    return 'Auto-update is off, so build $to stays active until someone presses Update now or switches again.';
+  }
+
+  @override
+  String get sdAdminAutoUnconfirmed =>
+      'Kaname can\'t confirm whether auto-update is on.';
+
+  @override
+  String sdAdminRollingBack(int from, int to) {
+    return 'Rolling back from build $from to build $to.';
+  }
+
+  @override
+  String sdAdminSwitching(int from, int to) {
+    return 'Switching from build $from to build $to.';
+  }
+
+  @override
+  String get sdAdminMayLeave => 'You can leave this page. The server goes on.';
+
+  @override
+  String get sdAdminWatchDetail =>
+      'It keeps asking the server. You can wait here or come back later.';
+
+  @override
+  String get sdAdminRetrySafe => 'Trying again is safe. It can\'t run twice.';
+
+  @override
+  String get sdAdminCheckBuildsDetail =>
+      'Check the builds before you update or roll back again.';
+
+  @override
+  String get sdAdminCheckBuilds => 'Check the builds';
+
+  @override
+  String sdAdminActiveResult(int build) {
+    return 'Build $build is active.';
+  }
+
+  @override
+  String sdAdminNewestResult(int build) {
+    return 'Nothing to update. Build $build is the newest.';
+  }
+
+  @override
+  String sdAdminOlderResult(int build) {
+    return 'EVE Online offers an older build. Build $build stays active.';
+  }
+
+  @override
+  String sdAdminRolledBackResult(int from, int build) {
+    return 'Rolled back from build $from. Build $build is active.';
+  }
+
+  @override
+  String sdAdminSwitchedResult(int from, int build) {
+    return 'Switched from build $from. Build $build is active.';
+  }
+
+  @override
+  String sdAdminStillActive(int build) {
+    return 'Build $build is still active.';
+  }
+
+  @override
+  String get sdAdminSwitchFailed => 'The switch failed.';
+
+  @override
+  String get sdAdminAutoUpdateDetail => 'A new build becomes active by itself.';
+
+  @override
+  String get sdAdminSettingSaving => 'Saving…';
+
+  @override
+  String get sdAdminSettingSaved => 'Saved';
+
+  @override
+  String get sdAdminSettingStillOn => 'Not saved. Auto-update is still on.';
+
+  @override
+  String get sdAdminSettingStillOff => 'Not saved. Auto-update is still off.';
+
+  @override
+  String get sdAdminSettingRetryMoment => 'Try again in a moment.';
+
+  @override
+  String get sdAdminSettingChangedOn =>
+      'Another admin changed this. It is on now.';
+
+  @override
+  String get sdAdminSettingChangedOff =>
+      'Another admin changed this. It is off now.';
+
+  @override
+  String get sdAdminSettingUnknownText =>
+      'Kaname doesn\'t know whether this was saved.';
+
+  @override
+  String get adminAccessWorkContinues =>
+      'The work you started on the server goes on.';
+
+  @override
+  String get sdReportTitle => 'What changed';
 
   @override
   String get sdReportBack => 'Back to Static data';
 
   @override
-  String get sdReportLoading => 'Loading the report…';
+  String get sdReportLoading => 'Loading the report';
 
   @override
-  String get sdReportUnavailable => 'The report is unavailable';
+  String get sdReportUnavailable => 'Kaname couldn\'t load the report.';
 
   @override
   String get sdReportRetry => 'Try again';
 
   @override
-  String get sdReportNoPrevious => 'No previous build to compare';
+  String get sdReportNoPrevious => 'Nothing to compare yet';
 
   @override
-  String get sdReportMissing => 'No report was stored';
+  String get sdReportMissing => 'No report was saved';
 
   @override
   String get sdReportComparisonFailed => 'The comparison failed';
@@ -962,7 +1201,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sdReportToBuild => 'Active build';
 
   @override
-  String get sdReportNoFiles => 'No files to show';
+  String get sdReportNoFiles => 'No files differ';
 
   @override
   String get sdReportFileType => 'File';
@@ -993,6 +1232,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sdReportNoKeys => 'No keys to show';
+
+  @override
+  String sdReportCompared(int from, int to) {
+    return 'Build $from compared with build $to.';
+  }
+
+  @override
+  String sdReportComparedActiveTo(int from, int to) {
+    return 'Build $from compared with build $to, the active one.';
+  }
+
+  @override
+  String sdReportComparedActiveFrom(int from, int to) {
+    return 'Build $from, the active one, compared with build $to.';
+  }
+
+  @override
+  String sdReportSameFiles(int from, int to) {
+    return 'Build $from and build $to hold the same records.';
+  }
+
+  @override
+  String get sdReportNextBuild =>
+      'There is no previous build. The report comes with the next update.';
+
+  @override
+  String get sdReportBuildsWork => 'The builds work all the same.';
+
+  @override
+  String get sdReportClose => 'Close';
+
+  @override
+  String get sdReportRecords => 'Records';
+
+  @override
+  String get sdReportOrganisationRecords =>
+      'These records are corporations or alliances. Kaname counts them but doesn\'t list their numbers.';
+
+  @override
+  String get sdReportKeysLimited =>
+      'Only the first 1,000 record numbers are listed.';
+
+  @override
+  String get sdReportSomeKeys => 'Only some record numbers are listed.';
+
+  @override
+  String get sdReportFieldsLimited => 'Only some changed fields are listed.';
+
+  @override
+  String sdReportRecordCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count records',
+      one: '1 record',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sdReportFileSpoken(
+    String file,
+    String added,
+    String removed,
+    String changed,
+  ) {
+    return '$file, $added added, $removed removed, $changed changed.';
+  }
 
   @override
   String sdReportKeys(String kind, int count) {

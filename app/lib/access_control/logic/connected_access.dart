@@ -72,7 +72,10 @@ final class AccessLoading extends ConnectedAccessState {
 
 /// The connected server could not confirm access, including on older servers.
 final class AccessUnavailable extends ConnectedAccessState {
-  const AccessUnavailable._({super.afterWrite});
+  const AccessUnavailable._({this.refused = false, super.afterWrite});
+
+  /// The server refused this viewer's operation, rather than timing out.
+  final bool refused;
 }
 
 /// Recheck a lost write or restore focus after confirmed removal.
@@ -347,6 +350,6 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     if (!identical(state, snapshot)) return;
     _invalidate();
     _requested = false;
-    state = const AccessUnavailable._();
+    state = const AccessUnavailable._(refused: true);
   }
 }

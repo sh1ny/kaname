@@ -27,7 +27,8 @@ final _adminStaticDataModule = ShellModule(
     ShellPage(
       id: 'static-data-report',
       path: adminStaticDataReportPath,
-      label: (l) => l.pageChangeReport,
+      label: (l) => l.sdReportTitle,
+      synonyms: (l) => [l.pageChangeReport],
       capability: staticDataAdminPermission,
       inSidebar: false,
       builder: (_) => const ChangeReportPage(),

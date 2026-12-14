@@ -264,7 +264,7 @@ void main() {
   const admin = StaticDataAdminSection();
   testWidgets('Status shown: build identities and check result', (t) async {
     await _show(t, admin);
-    for (final value in ['Build 101', 'Build 102', 'CCP latest']) {
+    for (final value in ['Build 101', 'Build 102', "EVE's newest"]) {
       expect(find.text(value), findsWidgets);
     }
     expect(find.textContaining('Switched'), findsOneWidget);
@@ -272,19 +272,19 @@ void main() {
   });
   testWidgets('Newer build waiting: staged and auto-update off', (t) async {
     await _show(t, admin, status: StatusShown(_snapshot(staged: true)));
-    expect(find.text('Build 102, waiting to be switched to'), findsOneWidget);
+    expect(find.text('Build 102, imported and ready'), findsOneWidget);
     expect(find.text('Off'), findsOneWidget);
   });
   testWidgets('Status unavailable: bundle stays and Refresh retries', (
     t,
   ) async {
     await _show(t, admin, status: const StatusUnavailable());
-    expect(find.text('Server status unavailable'), findsOneWidget);
+    expect(find.text("Kaname couldn't load the builds."), findsOneWidget);
     expect(find.textContaining('localhost'), findsNothing);
     await t.tap(find.text('Refresh'));
     await t.pump();
-    expect(find.text('Server status unavailable'), findsNothing);
-    expect(find.text('CCP latest'), findsOneWidget);
+    expect(find.text("Kaname couldn't load the builds."), findsNothing);
+    expect(find.text("EVE's newest"), findsOneWidget);
   });
   for (final (label, snapshot) in [
     ('Worker stuck', _snapshot(worker: true)),
@@ -294,7 +294,13 @@ void main() {
   ]) {
     testWidgets('$label: restart is stated in text', (t) async {
       await _show(t, admin, status: StatusShown(snapshot));
-      expect(find.text('$label, restart the server'), findsOneWidget);
+      expect(find.text('Work on static data is stuck.'), findsOneWidget);
+      expect(
+        find.text(
+          "Restart the server. Until then it can't update or roll back.",
+        ),
+        findsOneWidget,
+      );
     });
   }
 }
