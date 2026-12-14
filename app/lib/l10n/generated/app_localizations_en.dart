@@ -2757,34 +2757,180 @@ class AppLocalizationsEn extends AppLocalizations {
   String get esiRosterRevoking => 'Revoking the old session…';
 
   @override
-  String get esiCallLogTitle => 'ESI call log';
+  String get ownRequestsIntro =>
+      'What Kaname asked EVE Online for your characters in the last seven days.';
 
   @override
-  String get esiCallLogOwn => 'My calls';
+  String get ownRequestsWhen => 'When';
 
   @override
-  String get esiCallLogTotals => 'Server totals by route';
+  String get ownRequestsCharacter => 'Character';
 
   @override
-  String get esiCallLogOlder => 'Older calls';
+  String get ownRequestsPurpose => 'What for';
 
   @override
-  String get esiCallLogEmpty => 'No calls in this view.';
+  String get ownRequestsResult => 'Result';
 
   @override
-  String get esiCallLogBusy => 'The call log is busy. Try again.';
+  String get ownRequestsSkills => 'Read skills';
 
   @override
-  String get esiCallLogUnavailable => 'The call log is unavailable.';
+  String get ownRequestsUnnamed => 'A character on your account';
 
   @override
-  String esiCallLogReceipt(String time, String outcome) {
-    return '$time · $outcome';
+  String get ownRequestsAnswered => 'Answered';
+
+  @override
+  String get ownRequestsNotSent => 'Not sent';
+
+  @override
+  String get ownRequestsError => 'Failed';
+
+  @override
+  String ownRequestsStatus(int code) {
+    return 'EVE Online answered $code';
   }
 
   @override
-  String esiCallLogRouteCounts(int total, int errors) {
-    return 'Calls: $total · Errors: $errors';
+  String get ownRequestsNoAnswer => 'No answer';
+
+  @override
+  String get ownRequestsUnknownResult => 'Result not known';
+
+  @override
+  String get ownRequestsNotSentNote =>
+      'Not sent means that Kaname held the request back before it reached EVE Online.';
+
+  @override
+  String get ownRequestsOlder => 'Show older requests';
+
+  @override
+  String get ownRequestsEnd =>
+      'These are all of them. Kaname deletes a request after seven days.';
+
+  @override
+  String get ownRequestsLoading => 'Loading your requests';
+
+  @override
+  String get ownRequestsEmpty => 'No requests in the last seven days';
+
+  @override
+  String get ownRequestsEmptyDetail =>
+      'They show here after Kaname reads something for you, such as skills.';
+
+  @override
+  String get ownRequestsFailed => 'Kaname couldn\'t load your requests.';
+
+  @override
+  String get ownRequestsOlderFailed => 'Kaname couldn\'t load older requests.';
+
+  @override
+  String ownRequestsSpoken(
+    String time,
+    String character,
+    String purpose,
+    String result,
+  ) {
+    return '$time, $character, $purpose, $result';
+  }
+
+  @override
+  String requestToday(String time) {
+    return 'Today $time';
+  }
+
+  @override
+  String requestYesterday(String time) {
+    return 'Yesterday $time';
+  }
+
+  @override
+  String requestOnDate(String date, String time) {
+    return '$date $time';
+  }
+
+  @override
+  String get requestRefresh => 'Refresh';
+
+  @override
+  String get requestTryAgain => 'Try again';
+
+  @override
+  String get requestBusy => 'Kaname is busy right now. Try again in a moment.';
+
+  @override
+  String get requestAffiliation => 'Corporation and alliance of characters';
+
+  @override
+  String get requestCorporation => 'Corporation details';
+
+  @override
+  String get requestAlliance => 'Alliance details';
+
+  @override
+  String get installRequestTotalsIntro =>
+      'How often this Kaname asked EVE Online';
+
+  @override
+  String get requestTotalsTitle => 'EVE requests';
+
+  @override
+  String get requestTotalsIntro =>
+      'How often this Kaname asked EVE Online over five full days, counted by kind of request.';
+
+  @override
+  String get requestTotalsSkills => 'Skills';
+
+  @override
+  String get requestTotalsType => 'Request';
+
+  @override
+  String get requestTotalsRequests => 'Requests';
+
+  @override
+  String get requestTotalsExplanation =>
+      'New totals come out once a day, after midnight EVE time. Requests for private data of a character, such as skills, are left out when only a few accounts made them, so that nobody can be recognised. Requests for public data, such as corporation details, are not limited in this way.';
+
+  @override
+  String get requestTotalsEmpty => 'No totals to show';
+
+  @override
+  String get requestTotalsEmptyDetail =>
+      'The server doesn\'t say why. It may not have counted five full days yet, there may have been no requests in that time, or only a few accounts made private ones.';
+
+  @override
+  String get requestTotalsLoading => 'Loading the totals';
+
+  @override
+  String get requestTotalsFailed => 'Kaname couldn\'t load the totals.';
+
+  @override
+  String requestTotalsCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString requests',
+      one: '1 request',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String requestTotalsErrors(String count) {
+    return '$count failed';
+  }
+
+  @override
+  String get requestTotalsNoneFailed => 'None failed';
+
+  @override
+  String requestTotalsSpoken(String operation, String requests, String failed) {
+    return '$operation, $requests, $failed';
   }
 
   @override

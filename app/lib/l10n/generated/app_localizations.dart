@@ -4476,59 +4476,286 @@ abstract class AppLocalizations {
   /// **'Revoking the old session…'**
   String get esiRosterRevoking;
 
-  /// No description provided for @esiCallLogTitle.
+  /// No description provided for @ownRequestsIntro.
   ///
   /// In en, this message translates to:
-  /// **'ESI call log'**
-  String get esiCallLogTitle;
+  /// **'What Kaname asked EVE Online for your characters in the last seven days.'**
+  String get ownRequestsIntro;
 
-  /// No description provided for @esiCallLogOwn.
+  /// No description provided for @ownRequestsWhen.
   ///
   /// In en, this message translates to:
-  /// **'My calls'**
-  String get esiCallLogOwn;
+  /// **'When'**
+  String get ownRequestsWhen;
 
-  /// No description provided for @esiCallLogTotals.
+  /// No description provided for @ownRequestsCharacter.
   ///
   /// In en, this message translates to:
-  /// **'Server totals by route'**
-  String get esiCallLogTotals;
+  /// **'Character'**
+  String get ownRequestsCharacter;
 
-  /// No description provided for @esiCallLogOlder.
+  /// No description provided for @ownRequestsPurpose.
   ///
   /// In en, this message translates to:
-  /// **'Older calls'**
-  String get esiCallLogOlder;
+  /// **'What for'**
+  String get ownRequestsPurpose;
 
-  /// No description provided for @esiCallLogEmpty.
+  /// No description provided for @ownRequestsResult.
   ///
   /// In en, this message translates to:
-  /// **'No calls in this view.'**
-  String get esiCallLogEmpty;
+  /// **'Result'**
+  String get ownRequestsResult;
 
-  /// No description provided for @esiCallLogBusy.
+  /// No description provided for @ownRequestsSkills.
   ///
   /// In en, this message translates to:
-  /// **'The call log is busy. Try again.'**
-  String get esiCallLogBusy;
+  /// **'Read skills'**
+  String get ownRequestsSkills;
 
-  /// No description provided for @esiCallLogUnavailable.
+  /// No description provided for @ownRequestsUnnamed.
   ///
   /// In en, this message translates to:
-  /// **'The call log is unavailable.'**
-  String get esiCallLogUnavailable;
+  /// **'A character on your account'**
+  String get ownRequestsUnnamed;
 
-  /// No description provided for @esiCallLogReceipt.
+  /// No description provided for @ownRequestsAnswered.
   ///
   /// In en, this message translates to:
-  /// **'{time} · {outcome}'**
-  String esiCallLogReceipt(String time, String outcome);
+  /// **'Answered'**
+  String get ownRequestsAnswered;
 
-  /// No description provided for @esiCallLogRouteCounts.
+  /// No description provided for @ownRequestsNotSent.
   ///
   /// In en, this message translates to:
-  /// **'Calls: {total} · Errors: {errors}'**
-  String esiCallLogRouteCounts(int total, int errors);
+  /// **'Not sent'**
+  String get ownRequestsNotSent;
+
+  /// No description provided for @ownRequestsError.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get ownRequestsError;
+
+  /// No description provided for @ownRequestsStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE Online answered {code}'**
+  String ownRequestsStatus(int code);
+
+  /// No description provided for @ownRequestsNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer'**
+  String get ownRequestsNoAnswer;
+
+  /// No description provided for @ownRequestsUnknownResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Result not known'**
+  String get ownRequestsUnknownResult;
+
+  /// No description provided for @ownRequestsNotSentNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent means that Kaname held the request back before it reached EVE Online.'**
+  String get ownRequestsNotSentNote;
+
+  /// No description provided for @ownRequestsOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Show older requests'**
+  String get ownRequestsOlder;
+
+  /// No description provided for @ownRequestsEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'These are all of them. Kaname deletes a request after seven days.'**
+  String get ownRequestsEnd;
+
+  /// No description provided for @ownRequestsLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your requests'**
+  String get ownRequestsLoading;
+
+  /// No description provided for @ownRequestsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No requests in the last seven days'**
+  String get ownRequestsEmpty;
+
+  /// No description provided for @ownRequestsEmptyDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'They show here after Kaname reads something for you, such as skills.'**
+  String get ownRequestsEmptyDetail;
+
+  /// No description provided for @ownRequestsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load your requests.'**
+  String get ownRequestsFailed;
+
+  /// No description provided for @ownRequestsOlderFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load older requests.'**
+  String get ownRequestsOlderFailed;
+
+  /// No description provided for @ownRequestsSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'{time}, {character}, {purpose}, {result}'**
+  String ownRequestsSpoken(
+    String time,
+    String character,
+    String purpose,
+    String result,
+  );
+
+  /// No description provided for @requestToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today {time}'**
+  String requestToday(String time);
+
+  /// No description provided for @requestYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday {time}'**
+  String requestYesterday(String time);
+
+  /// No description provided for @requestOnDate.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} {time}'**
+  String requestOnDate(String date, String time);
+
+  /// No description provided for @requestRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get requestRefresh;
+
+  /// No description provided for @requestTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get requestTryAgain;
+
+  /// No description provided for @requestBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname is busy right now. Try again in a moment.'**
+  String get requestBusy;
+
+  /// No description provided for @requestAffiliation.
+  ///
+  /// In en, this message translates to:
+  /// **'Corporation and alliance of characters'**
+  String get requestAffiliation;
+
+  /// No description provided for @requestCorporation.
+  ///
+  /// In en, this message translates to:
+  /// **'Corporation details'**
+  String get requestCorporation;
+
+  /// No description provided for @requestAlliance.
+  ///
+  /// In en, this message translates to:
+  /// **'Alliance details'**
+  String get requestAlliance;
+
+  /// No description provided for @installRequestTotalsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'How often this Kaname asked EVE Online'**
+  String get installRequestTotalsIntro;
+
+  /// No description provided for @requestTotalsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE requests'**
+  String get requestTotalsTitle;
+
+  /// No description provided for @requestTotalsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'How often this Kaname asked EVE Online over five full days, counted by kind of request.'**
+  String get requestTotalsIntro;
+
+  /// No description provided for @requestTotalsSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get requestTotalsSkills;
+
+  /// No description provided for @requestTotalsType.
+  ///
+  /// In en, this message translates to:
+  /// **'Request'**
+  String get requestTotalsType;
+
+  /// No description provided for @requestTotalsRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests'**
+  String get requestTotalsRequests;
+
+  /// No description provided for @requestTotalsExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'New totals come out once a day, after midnight EVE time. Requests for private data of a character, such as skills, are left out when only a few accounts made them, so that nobody can be recognised. Requests for public data, such as corporation details, are not limited in this way.'**
+  String get requestTotalsExplanation;
+
+  /// No description provided for @requestTotalsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No totals to show'**
+  String get requestTotalsEmpty;
+
+  /// No description provided for @requestTotalsEmptyDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The server doesn\'t say why. It may not have counted five full days yet, there may have been no requests in that time, or only a few accounts made private ones.'**
+  String get requestTotalsEmptyDetail;
+
+  /// No description provided for @requestTotalsLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the totals'**
+  String get requestTotalsLoading;
+
+  /// No description provided for @requestTotalsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the totals.'**
+  String get requestTotalsFailed;
+
+  /// No description provided for @requestTotalsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 request} other{{count} requests}}'**
+  String requestTotalsCount(int count);
+
+  /// No description provided for @requestTotalsErrors.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed'**
+  String requestTotalsErrors(String count);
+
+  /// No description provided for @requestTotalsNoneFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'None failed'**
+  String get requestTotalsNoneFailed;
+
+  /// No description provided for @requestTotalsSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'{operation}, {requests}, {failed}'**
+  String requestTotalsSpoken(String operation, String requests, String failed);
 
   /// No description provided for @accessTitle.
   ///

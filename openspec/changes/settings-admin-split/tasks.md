@@ -114,17 +114,17 @@
 | app-shell → The contextual sidebar and phone drawer list usable pages | Access becomes unavailable with the drawer open | `app/test/shell/admin_navigation_test.dart` | Access becomes unavailable with the drawer open | red |
 | app-shell → The contextual sidebar and phone drawer list usable pages | Going between Admin pages rechecks access | `app/test/access_control/access_settings_test.dart` | Going between Admin pages rechecks access: phone=$phone | green |
 | app-shell → The contextual sidebar and phone drawer list usable pages | Losing access during an Admin recheck | `app/test/access_control/access_settings_test.dart` | Losing access during an Admin recheck | green |
-| esi-call-log → The connected app reads the viewer's ESI call log | A member pages through their own calls | `app/test/esi_sso/call_log_notifier_test.dart` | A member pages through their own calls | red |
-| esi-call-log → The connected app reads the viewer's ESI call log | An admin reads both views | `app/test/esi_sso/call_log_notifier_test.dart` | An admin reads both views | red |
+| esi-call-log → The connected app reads the viewer's ESI call log | A member pages through their own calls | `app/test/esi_sso/request_pages_test.dart` | Own history opens automatically and retries the same older page | green |
+| esi-call-log → The connected app reads the viewer's ESI call log | An admin reads both views | `app/test/esi_sso/request_pages_test.dart` | Own history opens automatically and retries the same older page; A totals-only admin gets the released table without private receipts | green |
 | esi-call-log → The connected app reads the viewer's ESI call log | An anonymous or forged viewer requests data | `server/kaname_server/test/integration/esi/call_log_endpoint_test.dart` | An anonymous or forged viewer requests data | green |
-| esi-call-log → The connected app reads the viewer's ESI call log | A reply arrives after sign-out or server change | `app/test/esi_sso/call_log_notifier_test.dart` | A reply arrives after sign-out or server change | red |
+| esi-call-log → The connected app reads the viewer's ESI call log | A reply arrives after sign-out or server change | `app/test/esi_sso/call_log_notifier_test.dart`; `app/test/esi_sso/request_pages_test.dart` | A reply arrives after sign-out or server change; A pending own response cannot cross a visit, member change or viewer | green |
 | esi-call-log → The connected app reads the viewer's ESI call log | Log reads reach the server work limit | `server/kaname_server/test/integration/esi/call_log_endpoint_test.dart` | Log reads reach the server work limit | green |
 | esi-call-log → The connected app reads the viewer's ESI call log | Totals leave a slot for own history | `server/kaname_server/test/integration/esi/call_log_endpoint_test.dart` | Totals leave a slot for own history | green |
 | esi-call-log → The connected app reads the viewer's ESI call log | Admins read the same released window | `server/kaname_server/test/integration/esi/call_log_endpoint_test.dart` | Admins read the same released window | green |
-| esi-call-log → The connected app reads the viewer's ESI call log | A late aggregate reply cannot restore revoked access | `app/test/esi_sso/call_log_notifier_test.dart` | A late aggregate reply cannot restore revoked access | red |
-| esi-call-log → The connected app reads the viewer's ESI call log | Own request labels use only the viewer's available account data | `app/test/esi_sso/call_log_notifier_test.dart` | Own request labels use only the viewer's available account data | red |
-| esi-call-log → The connected app reads the viewer's ESI call log | Totals explain privacy without diagnosing a missing row | `app/test/esi_sso/call_log_notifier_test.dart` | Totals explain privacy without diagnosing a missing row | red |
-| esi-call-log → The connected app reads the viewer's ESI call log | No calls, no totals or a failed read | `app/test/esi_sso/call_log_notifier_test.dart` | No calls, no totals or a failed read | red |
+| esi-call-log → The connected app reads the viewer's ESI call log | A late aggregate reply cannot restore revoked access | `app/test/esi_sso/request_pages_test.dart` | A revoked totals right drops the late response, not eligible own history | green |
+| esi-call-log → The connected app reads the viewer's ESI call log | Own request labels use only the viewer's available account data | `app/test/esi_sso/request_pages_test.dart` | Own history opens automatically and retries the same older page | green |
+| esi-call-log → The connected app reads the viewer's ESI call log | Totals explain privacy without diagnosing a missing row | `app/test/esi_sso/request_pages_test.dart` | A totals-only admin gets the released table without private receipts; A busy or unavailable totals release is not an empty release | green |
+| esi-call-log → The connected app reads the viewer's ESI call log | No calls, no totals or a failed read | `app/test/esi_sso/request_pages_test.dart` | A busy or unavailable totals release is not an empty release | red |
 | groups-and-capabilities → Connected Settings can show and change current access | A user refreshes access with the same bearer | `app/test/access_control/access_settings_test.dart` | A user refreshes access with the same bearer | red |
 | groups-and-capabilities → Connected Settings can show and change current access | A delayed access reply follows a server or session change | `app/test/access_control/access_settings_test.dart` | A delayed access reply follows a server or session change | red |
 | groups-and-capabilities → Connected Settings can show and change current access | The access summary is unavailable | `app/test/access_control/access_settings_test.dart` | The access summary is unavailable | red |
@@ -247,8 +247,8 @@
 
 ## 6. EVE request pages
 
-- [ ] 6.1 Write failing tests for own history loading on entry, names resolved from the current roster only, pagination failures, known and fallback route labels, released totals and late answers on a changed membership, session, server or route (SET25–29, ADM38–40; C6).
-- [ ] 6.2 Split the own and released-total views; reuse the scoped server reads and fixed release semantics. Verify both app call-log and server call-log endpoint tests. Check that the release and contributor thresholds still apply as specified and that revoking totals leaves eligible own history alone.
+- [x] 6.1 Write failing tests for own history loading on entry, names resolved from the current roster only, pagination failures, known and fallback route labels, released totals and late answers on a changed membership, session, server or route (SET25–29, ADM38–40; C6).
+- [x] 6.2 Split the own and released-total views; reuse the scoped server reads and fixed release semantics. Verify both app call-log and server call-log endpoint tests. Check that the release and contributor thresholds still apply as specified and that revoking totals leaves eligible own history alone.
 
 ## 7. Integration and release evidence
 

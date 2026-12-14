@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kaname_client/kaname_client.dart';
 
+import '../../server/logic/server_status.dart';
 import '../data/account_types.dart';
 import '../data/character_access.dart';
 import '../data/member_account_client.dart';
@@ -138,6 +139,32 @@ final class MemberRosterFailed extends MemberRosterState {
 
   /// The reason this page could not load.
   final MemberRosterStatus status;
+}
+
+/// Names from the current roster, without starting a roster read.
+final loadedRosterNamesProvider =
+    NotifierProvider<LoadedRosterNames, Map<String, String>>(
+      LoadedRosterNames.new,
+    );
+
+/// Keeps only names the roster has already loaded for this account.
+final class LoadedRosterNames extends Notifier<Map<String, String>> {
+  @override
+  Map<String, String> build() {
+    ref.watch(connectedAccountBindingProvider);
+    ref.watch(membershipEpochProvider);
+    ref.watch(membershipReadSuspendedProvider);
+    ref.watch(serverTargetProvider);
+    return const {};
+  }
+
+  void _accept(MemberRosterPage page) {
+    state = UnmodifiableMapView({
+      if (page.main case final main?) main.characterId: main.name,
+      if (page.signing case final signing?) signing.characterId: signing.name,
+      for (final row in page.characters) row.characterId: row.name,
+    });
+  }
 }
 
 /// Shared by the signed-in shell and the visible account page.
@@ -288,11 +315,13 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
       final ids = first.characters.map((e) => e.characterId).toSet();
       _work.removeWhere((row) => !ids.contains(row.characterId));
       final kept = {for (final id in ids) id: ?old.local[id]};
-      state = _present(
-        first,
-        labels: _labels([first], old.labels),
-        local: kept,
-        successes: {for (final id in ids) id: ?old.successes[id]},
+      _showRoster(
+        _present(
+          first,
+          labels: _labels([first], old.labels),
+          local: kept,
+          successes: {for (final id in ids) id: ?old.successes[id]},
+        ),
       );
     }
   }
@@ -360,9 +389,11 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
     );
     if (reply == null || !_current(epoch)) return;
     if (reply case RosterAnswered(:final page)) {
-      state = page.status == MemberRosterStatus.ok
-          ? MemberRosterReady(page)
-          : MemberRosterFailed(page.status);
+      if (page.status == MemberRosterStatus.ok) {
+        _showRoster(MemberRosterReady(page));
+      } else {
+        state = MemberRosterFailed(page.status);
+      }
       return;
     }
     final batch = (reply as OrderedAnswer).page;
@@ -391,17 +422,24 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
         : batch.copyWith(
             characters: [...prefix.characters, ...batch.characters],
           );
-    state = _present(
-      page,
-      labels: {
-        ...?current?.labels,
-        ..._labels([batch], const {}),
-      },
-      local: current?.local ?? const {},
-      successes: current?.successes ?? const {},
+    _showRoster(
+      _present(
+        page,
+        labels: {
+          ...?current?.labels,
+          ..._labels([batch], const {}),
+        },
+        local: current?.local ?? const {},
+        successes: current?.successes ?? const {},
+      ),
     );
     _enqueue(batch.characters);
     _collect(batch, first: prefix == null);
+  }
+
+  void _showRoster(MemberRosterReady ready) {
+    ref.read(loadedRosterNamesProvider.notifier)._accept(ready.page);
+    state = ready;
   }
 
   bool _valid(
@@ -491,10 +529,14 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
         if (ids.length >= goal || cursor == null) {
           _first = pages.first;
           published = true;
-          state = _present(
-            page.copyWith(characters: [for (final p in pages) ...p.characters]),
-            labels: {..._labels(pages, const {}), ...staged},
-            replaced: true,
+          _showRoster(
+            _present(
+              page.copyWith(
+                characters: [for (final p in pages) ...p.characters],
+              ),
+              labels: {..._labels(pages, const {}), ...staged},
+              replaced: true,
+            ),
           );
           _enqueue(pages.expand((p) => p.characters));
           return;
@@ -763,11 +805,13 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
     if (report != null && _matches(changed, report)) facts[id] = report;
     _first = update(_first!);
     ++_epoch;
-    state = _present(
-      update(page),
-      labels: current.labels,
-      local: facts,
-      successes: times,
-    )._progress(stale: current.rebuilding || current.stale);
+    _showRoster(
+      _present(
+        update(page),
+        labels: current.labels,
+        local: facts,
+        successes: times,
+      )._progress(stale: current.rebuilding || current.stale),
+    );
   }
 }

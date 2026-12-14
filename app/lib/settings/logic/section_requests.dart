@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../admin/admin_paths.dart';
 import '../settings_sections.dart';
 
 /// Moves focus to a Settings destination even when its address is unchanged.
@@ -26,6 +27,7 @@ final class SectionRequests extends Notifier<Uri?> {
       ownRequestsPath,
       thisComputerPath,
       adminStaticDataPath,
+      routeTotalsPath,
     }.contains(uri.path)) {
       return false;
     }

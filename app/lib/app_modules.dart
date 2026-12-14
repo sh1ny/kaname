@@ -1,5 +1,7 @@
 import 'access_control/logic/connected_access.dart';
+import 'admin/admin_paths.dart';
 import 'admin/install_admin_module.dart';
+import 'esi_sso/ui/call_log_panel.dart';
 import 'settings/settings_module.dart';
 import 'settings/settings_sections.dart';
 import 'settings/ui/change_report_page.dart';
@@ -11,7 +13,22 @@ final List<ShellModule> appModules = [
   settingsModule,
   installAdminModule,
   _adminStaticDataModule,
+  _routeTotalsModule,
 ];
+
+final _routeTotalsModule = ShellModule(
+  id: 'admin-eve-requests',
+  area: BuiltInArea.admin,
+  pages: [
+    ShellPage(
+      id: 'admin-eve-requests',
+      path: routeTotalsPath,
+      label: (l10n) => l10n.requestTotalsTitle,
+      capability: esiRouteTotalsPermission,
+      builder: (_) => const RouteTotalsPage(),
+    ),
+  ],
+);
 
 final _adminStaticDataModule = ShellModule(
   id: 'admin-static-data',

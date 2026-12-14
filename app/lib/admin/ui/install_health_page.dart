@@ -14,6 +14,7 @@ import '../../shell/logic/area_visibility.dart';
 import '../../static_data/data/rpc_call.dart';
 import '../../static_data/logic/server_static_data_status_notifier.dart'
     show staticDataIsStuck;
+import '../admin_paths.dart';
 import '../logic/install_health.dart';
 import 'admin_notice.dart';
 import 'admin_read_button.dart';
@@ -144,6 +145,18 @@ final class InstallHealthPage extends ConsumerWidget {
             );
           },
         ),
+        if (grants?.contains(esiRouteTotalsPermission) == true)
+          ListTile(
+            shape: RoundedRectangleBorder(
+              side: BorderSide(color: EmberColors.of(context).hairline),
+              borderRadius: BorderRadius.circular(EmberRadius.m),
+            ),
+            tileColor: EmberColors.of(context).panel,
+            title: Text(l10n.requestTotalsTitle),
+            subtitle: Text(l10n.installRequestTotalsIntro),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.go(routeTotalsPath),
+          ),
       ],
     );
   }

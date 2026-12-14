@@ -84,10 +84,7 @@ final settingsModule = ShellModule(
       id: 'eve-requests',
       path: ownRequestsPath,
       label: (l) => l.settingsOwnRequests,
-      builder: (context) => SettingsScreen(
-        title: AppLocalizations.of(context).settingsOwnRequests,
-        children: const [CallLogPanel()],
-      ),
+      builder: (_) => const OwnRequestsPage(),
       listedWhen: _connected,
     ),
     ShellPage(

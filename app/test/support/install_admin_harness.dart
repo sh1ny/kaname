@@ -55,6 +55,8 @@ final class InstallAdminHarness {
   FutureOr<http.Response> Function(Map<String, Object?>)? policy;
   FutureOr<http.Response> Function(String, Map<String, Object?>)?
   staticOperation;
+  FutureOr<http.Response> Function(String, Map<String, Object?>)? callLog;
+  MemberRosterPage? roster;
 
   static Future<ConnectedSession> _login(String token) async {
     final viewer = {
@@ -132,6 +134,8 @@ final class InstallAdminHarness {
       'rollBack' ||
       'operation' ||
       'setAutoUpdate' => staticOperation!(method, raw),
+      'ownRows' || 'routeCounts' => callLog!(method, raw),
+      'page' when roster != null => adminReply(roster),
       _ => fail('Unexpected Admin method: $method'),
     };
   }
@@ -169,8 +173,8 @@ Future<void> withInstallAdmin(
         adminClient: admin,
         reportClient: reportClient,
         extraOverrides: [
-          connectedAccountSessionProvider.overrideWith(
-            (ref) => ref.watch(_actor) ?? initial,
+          accountProvider.overrideWithBuild(
+            (ref, _) => AccountIdle(connected: ref.watch(_actor) ?? initial),
           ),
           serverCheckClockProvider.overrideWithValue(() => fixture.now),
         ],
