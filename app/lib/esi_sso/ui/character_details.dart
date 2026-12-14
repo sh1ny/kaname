@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:kaname_client/kaname_client.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../settings/settings_sections.dart';
 import '../data/account_types.dart';
 import '../data/character_access.dart';
 import '../data/desktop_platform.dart';
@@ -22,6 +24,7 @@ Future<void> showCharacterDetails(
   BuildContext context,
   MemberCharacter character, {
   FocusNode? registration,
+  bool renew = false,
 }) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final owner = container.read(characterAccessProvider.notifier);
@@ -38,22 +41,31 @@ Future<void> showCharacterDetails(
               ),
           child: child,
         ),
-    pageBuilder: (context, animation, secondary) => _Details(character),
+    pageBuilder: (context, animation, secondary) =>
+        _Details(character, renew: renew),
   );
   if (!context.mounted) return;
   if (container.read(characterAccessProvider).character ==
       character.characterId) {
     owner.close();
   }
+  if (register == true) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.go(SettingsSectionId.account.location);
+      await WidgetsBinding.instance.endOfFrame;
+    }
+  }
   if (register == true && registration?.context != null) {
     final field = registration!.context!;
     registration.requestFocus();
-    await Scrollable.ensureVisible(field, alignment: 0.3);
+    if (field.mounted) await Scrollable.ensureVisible(field, alignment: 0.3);
   }
 }
 
 final class _Details extends ConsumerStatefulWidget {
-  const _Details(this.character);
+  const _Details(this.character, {required this.renew});
+  final bool renew;
   final MemberCharacter character;
   @override
   ConsumerState<_Details> createState() => _DetailsState();
@@ -68,6 +80,7 @@ final class _DetailsState extends ConsumerState<_Details> {
   Timer? _refreshTime;
   Timer? _loading;
   bool _announce = false;
+  bool _offered = false;
   String _message = '';
   bool _hovering = false;
   bool _focused = false;
@@ -144,6 +157,25 @@ final class _DetailsState extends ConsumerState<_Details> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(characterAccessProvider);
+    if (widget.renew &&
+        !_offered &&
+        state.work == AccessWork.idle &&
+        state.character == widget.character.characterId &&
+        state.details != null) {
+      _offered = true;
+      if (!state.details!.blocked &&
+          (state.localControl && state.local?.phase == LocalPhase.reserved ||
+              state.details!.canAllow &&
+                  (state.details!.permission == ServerPermission.renew ||
+                      state.details!.permission == ServerPermission.saved &&
+                          !state.details!.canRead))) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && identical(ref.read(characterAccessProvider), state)) {
+            unawaited(_launch(PermissionAction.allow));
+          }
+        });
+      }
+    }
     if (state.character != widget.character.characterId) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;

@@ -91,13 +91,17 @@ final sessionLocalTimeProvider = Provider<DateTime Function(DateTime)>(
       (instant) => instant.toLocal(),
 );
 
-/// The scoped list. Settings stops watching this when another route covers it.
+/// Only the visible account page watches this list.
 final sessionsProvider =
     NotifierProvider.autoDispose<SessionsNotifier, SessionsState>(
       SessionsNotifier.new,
     );
 
 /// Independent read and row writes on one membership revision.
+///
+/// C9: Dispose session rows between visits, even when the next list might
+/// be busy. A cached row could describe a revoked or replaced sign-in.
+/// Only the outcome of an outstanding account-wide sign-out survives.
 final class SessionsNotifier extends Notifier<SessionsState> {
   int _generation = 0;
   int _readId = 0;

@@ -1320,6 +1320,183 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get accountTitle => 'Account and characters';
+
+  @override
+  String get accountLink =>
+      'Your characters, your access and where you\'re signed in';
+
+  @override
+  String get accountIntro => 'These characters share one Kaname account.';
+
+  @override
+  String get accountOne =>
+      'Add your other characters and any of them signs you in here.';
+
+  @override
+  String accountMoreFor(String name) {
+    return 'More for $name';
+  }
+
+  @override
+  String get accountMain => 'Main';
+
+  @override
+  String get accountBlocked => 'Blocked';
+
+  @override
+  String get accountAdd => 'Add a character';
+
+  @override
+  String get accountRemove => 'Remove from account';
+
+  @override
+  String accountProgress(String shown, String total) {
+    return 'Showing $shown of $total characters';
+  }
+
+  @override
+  String accountComplete(String total) {
+    return 'Showing all $total characters';
+  }
+
+  @override
+  String accountLegacyTotal(String shown) {
+    return 'Showing $shown characters';
+  }
+
+  @override
+  String accountAppended(String progress) {
+    return 'More characters loaded. $progress';
+  }
+
+  @override
+  String get accountLoading => 'Loading your characters';
+
+  @override
+  String get accountPending => 'Loading…';
+
+  @override
+  String get accountRestarting => 'Loading your characters again';
+
+  @override
+  String get accountPageFailed => 'Kaname couldn\'t load more characters.';
+
+  @override
+  String get accountFailed => 'Kaname couldn\'t load your characters.';
+
+  @override
+  String get accountUnchanged => 'Nothing changed on your account.';
+
+  @override
+  String get accountLegacy =>
+      'This Kaname server can\'t show corporations, why you have access or your groups yet. It also has no Undo after you add a character.';
+
+  @override
+  String get accountUpgrade => 'It needs an update from whoever runs it.';
+
+  @override
+  String get accountUseDetails =>
+      'Open a character to see what Kaname may read and who reads it.';
+
+  @override
+  String get accountMoved =>
+      'Something on your account changed, so the list starts again from the top. A character you saw before may now be further down.';
+
+  @override
+  String get accountRestartFailed =>
+      'Kaname couldn\'t load the changed list. These cards are from before the change.';
+
+  @override
+  String get accountManaged => 'Managed on that computer';
+
+  @override
+  String accountBlockedHelp(String name) {
+    return '$name is blocked on this Kaname. Ask an admin about it.';
+  }
+
+  @override
+  String get accountEmpty => 'Nothing yet';
+
+  @override
+  String get accountPaused => 'Nothing right now';
+
+  @override
+  String accountNeeds(String name) {
+    return 'Your Kaname server needs your approval on EVE Online before it can read $name.';
+  }
+
+  @override
+  String get accountDrift =>
+      'Skills needs your approval again, because this Kaname server\'s permission rules have changed.';
+
+  @override
+  String accountAllowFor(String name) {
+    return 'Allow Skills again for $name';
+  }
+
+  @override
+  String get accountRules =>
+      'It can\'t allow or read anything until whoever runs it fixes that. You can still remove a saved permission.';
+
+  @override
+  String get accountSaved => 'Still saved on your Kaname server';
+
+  @override
+  String get accountMoving =>
+      'A move to another computer isn\'t finished. Only that computer can continue it.';
+
+  @override
+  String get accountWaiting => 'Waiting for the move';
+
+  @override
+  String get accountUnconfirmed =>
+      'Kaname couldn\'t confirm the move to this computer.';
+
+  @override
+  String accountStopped(String name) {
+    return 'This computer has stopped reading $name. Your Kaname server may already have taken over.';
+  }
+
+  @override
+  String get accountNoSkills =>
+      'Nothing is read now, because Skills isn\'t allowed.';
+
+  @override
+  String accountRetryFor(String name) {
+    return 'Try again for $name';
+  }
+
+  @override
+  String get accountNoFacts =>
+      'Kaname couldn\'t load what it may read, or who reads your characters.';
+
+  @override
+  String get accountRenew => 'Needs signing in again';
+
+  @override
+  String get accountSignAgain => 'Sign in again';
+
+  @override
+  String accountLocalOnly(String name) {
+    return 'Only this computer reads $name, so no other device shows this.';
+  }
+
+  @override
+  String get accountUnknownCorporation => 'Corporation not known yet';
+
+  @override
+  String get accountUnknownAlliance => 'Alliance not known yet';
+
+  @override
+  String get accountNotSaved => 'Not saved on your Kaname server';
+
+  @override
+  String accountStopFailed(String name) {
+    return 'Kaname couldn\'t confirm that this computer stopped reading $name.';
+  }
+
+  @override
   String get esiAccountTitle => 'EVE account';
 
   @override
@@ -1683,16 +1860,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get esiRosterNone => 'No membership';
-
-  @override
-  String esiRosterCorporation(String id) {
-    return 'Corporation ID: $id';
-  }
-
-  @override
-  String esiRosterAlliance(String id) {
-    return 'Alliance ID: $id';
-  }
 
   @override
   String get esiRosterNoAlliance => 'No alliance';

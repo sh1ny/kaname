@@ -2275,6 +2275,288 @@ abstract class AppLocalizations {
   /// **'Details for {name}'**
   String accessDetailsFor(String name);
 
+  /// No description provided for @accountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Account and characters'**
+  String get accountTitle;
+
+  /// No description provided for @accountLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Your characters, your access and where you\'re signed in'**
+  String get accountLink;
+
+  /// No description provided for @accountIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'These characters share one Kaname account.'**
+  String get accountIntro;
+
+  /// No description provided for @accountOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your other characters and any of them signs you in here.'**
+  String get accountOne;
+
+  /// No description provided for @accountMoreFor.
+  ///
+  /// In en, this message translates to:
+  /// **'More for {name}'**
+  String accountMoreFor(String name);
+
+  /// No description provided for @accountMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Main'**
+  String get accountMain;
+
+  /// No description provided for @accountBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked'**
+  String get accountBlocked;
+
+  /// No description provided for @accountAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a character'**
+  String get accountAdd;
+
+  /// No description provided for @accountRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from account'**
+  String get accountRemove;
+
+  /// No description provided for @accountProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing {shown} of {total} characters'**
+  String accountProgress(String shown, String total);
+
+  /// No description provided for @accountComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing all {total} characters'**
+  String accountComplete(String total);
+
+  /// No description provided for @accountLegacyTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing {shown} characters'**
+  String accountLegacyTotal(String shown);
+
+  /// No description provided for @accountAppended.
+  ///
+  /// In en, this message translates to:
+  /// **'More characters loaded. {progress}'**
+  String accountAppended(String progress);
+
+  /// No description provided for @accountLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your characters'**
+  String get accountLoading;
+
+  /// No description provided for @accountPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get accountPending;
+
+  /// No description provided for @accountRestarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your characters again'**
+  String get accountRestarting;
+
+  /// No description provided for @accountPageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load more characters.'**
+  String get accountPageFailed;
+
+  /// No description provided for @accountFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load your characters.'**
+  String get accountFailed;
+
+  /// No description provided for @accountUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing changed on your account.'**
+  String get accountUnchanged;
+
+  /// No description provided for @accountLegacy.
+  ///
+  /// In en, this message translates to:
+  /// **'This Kaname server can\'t show corporations, why you have access or your groups yet. It also has no Undo after you add a character.'**
+  String get accountLegacy;
+
+  /// No description provided for @accountUpgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'It needs an update from whoever runs it.'**
+  String get accountUpgrade;
+
+  /// No description provided for @accountUseDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a character to see what Kaname may read and who reads it.'**
+  String get accountUseDetails;
+
+  /// No description provided for @accountMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Something on your account changed, so the list starts again from the top. A character you saw before may now be further down.'**
+  String get accountMoved;
+
+  /// No description provided for @accountRestartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the changed list. These cards are from before the change.'**
+  String get accountRestartFailed;
+
+  /// No description provided for @accountManaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Managed on that computer'**
+  String get accountManaged;
+
+  /// No description provided for @accountBlockedHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is blocked on this Kaname. Ask an admin about it.'**
+  String accountBlockedHelp(String name);
+
+  /// No description provided for @accountEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing yet'**
+  String get accountEmpty;
+
+  /// No description provided for @accountPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing right now'**
+  String get accountPaused;
+
+  /// No description provided for @accountNeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Kaname server needs your approval on EVE Online before it can read {name}.'**
+  String accountNeeds(String name);
+
+  /// No description provided for @accountDrift.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills needs your approval again, because this Kaname server\'s permission rules have changed.'**
+  String get accountDrift;
+
+  /// No description provided for @accountAllowFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Skills again for {name}'**
+  String accountAllowFor(String name);
+
+  /// No description provided for @accountRules.
+  ///
+  /// In en, this message translates to:
+  /// **'It can\'t allow or read anything until whoever runs it fixes that. You can still remove a saved permission.'**
+  String get accountRules;
+
+  /// No description provided for @accountSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Still saved on your Kaname server'**
+  String get accountSaved;
+
+  /// No description provided for @accountMoving.
+  ///
+  /// In en, this message translates to:
+  /// **'A move to another computer isn\'t finished. Only that computer can continue it.'**
+  String get accountMoving;
+
+  /// No description provided for @accountWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the move'**
+  String get accountWaiting;
+
+  /// No description provided for @accountUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm the move to this computer.'**
+  String get accountUnconfirmed;
+
+  /// No description provided for @accountStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer has stopped reading {name}. Your Kaname server may already have taken over.'**
+  String accountStopped(String name);
+
+  /// No description provided for @accountNoSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is read now, because Skills isn\'t allowed.'**
+  String get accountNoSkills;
+
+  /// No description provided for @accountRetryFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again for {name}'**
+  String accountRetryFor(String name);
+
+  /// No description provided for @accountNoFacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load what it may read, or who reads your characters.'**
+  String get accountNoFacts;
+
+  /// No description provided for @accountRenew.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs signing in again'**
+  String get accountRenew;
+
+  /// No description provided for @accountSignAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again'**
+  String get accountSignAgain;
+
+  /// No description provided for @accountLocalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this computer reads {name}, so no other device shows this.'**
+  String accountLocalOnly(String name);
+
+  /// No description provided for @accountUnknownCorporation.
+  ///
+  /// In en, this message translates to:
+  /// **'Corporation not known yet'**
+  String get accountUnknownCorporation;
+
+  /// No description provided for @accountUnknownAlliance.
+  ///
+  /// In en, this message translates to:
+  /// **'Alliance not known yet'**
+  String get accountUnknownAlliance;
+
+  /// No description provided for @accountNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved on your Kaname server'**
+  String get accountNotSaved;
+
+  /// No description provided for @accountStopFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm that this computer stopped reading {name}.'**
+  String accountStopFailed(String name);
+
   /// No description provided for @esiAccountTitle.
   ///
   /// In en, this message translates to:
@@ -2820,18 +3102,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No membership'**
   String get esiRosterNone;
-
-  /// No description provided for @esiRosterCorporation.
-  ///
-  /// In en, this message translates to:
-  /// **'Corporation ID: {id}'**
-  String esiRosterCorporation(String id);
-
-  /// No description provided for @esiRosterAlliance.
-  ///
-  /// In en, this message translates to:
-  /// **'Alliance ID: {id}'**
-  String esiRosterAlliance(String id);
 
   /// No description provided for @esiRosterNoAlliance.
   ///

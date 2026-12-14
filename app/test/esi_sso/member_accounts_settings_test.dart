@@ -13,6 +13,7 @@ import 'package:kaname_app/esi_sso/data/desktop_platform.dart';
 import 'package:kaname_app/esi_sso/data/session_credential.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/call_log.dart';
+import 'package:kaname_app/esi_sso/ui/account_page.dart';
 import 'package:kaname_app/esi_sso/ui/call_log_panel.dart';
 import 'package:kaname_app/esi_sso/ui/esi_account_section.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
@@ -52,7 +53,7 @@ void main() {
     final history = _HistoryRequests();
     await http.runWithClient(() async {
       await _open(tester, history: history);
-      expect(find.text('Link character'), findsNothing);
+      expect(find.text('Add a character'), findsNothing);
       await _signIn(tester);
       expect(server.rosterRequests, hasLength(1));
       expect(server.rosterRequests.single.url.origin, 'https://kaname.test');
@@ -65,15 +66,15 @@ void main() {
       expect(find.text(_mainRequired), findsOneWidget);
       expect(find.text('Signed in as: Alt Pilot'), findsOneWidget);
       expect(find.text(_guest), findsOneWidget);
-      expect(find.text('Corporation ID: 40'), findsOneWidget);
-      expect(find.text('Alliance ID: 90'), findsOneWidget);
-      expect(find.text('Corporation ID: 41'), findsOneWidget);
-      expect(find.text('Alliance ID: 91'), findsOneWidget);
+      expect(find.text('Corporation ID: 40'), findsNothing);
+      expect(find.text('Alliance ID: 90'), findsNothing);
+      expect(find.text('Corporation ID: 41'), findsNothing);
+      expect(find.text('Alliance ID: 91'), findsNothing);
       final localDate = DateFormat.yMMMd('en')
           .add_jm()
           .format(_affiliation('40').observedAt.toLocal());
       expect(find.text('$_observationPrefix $localDate'), findsNWidgets(2));
-      expect(find.text('Link character'), findsOneWidget);
+      expect(find.text('Add a character'), findsOneWidget);
       expect(find.text('Make main'), findsOneWidget);
       expect(find.text(_unlink), findsOneWidget);
       final firstPage = _historyPage('1', 'History before link', next: true);
@@ -85,7 +86,7 @@ void main() {
       expect(history.requests.last.after?.toJson(), firstPage.next!.toJson());
       final oldPage = history.pages.last;
 
-      await _tap(tester, 'Link character', settle: false);
+      await _tap(tester, 'Add a character', settle: false);
       await _tap(tester, 'Finish linking', settle: false);
       await tester.pump();
       expect(find.text('Character linked.'), findsOneWidget);
@@ -141,8 +142,9 @@ void main() {
       expect(find.text(_member), findsOneWidget);
       expect(find.text('Main: Main Pilot'), findsOneWidget);
       expect(find.text('Signed in as: Alt Pilot'), findsOneWidget);
+      expect(find.text('Corporation not known yet'), findsNWidgets(3));
       for (final id in ['400', '410', '420']) {
-        expect(find.text('Corporation ID: $id'), findsOneWidget);
+        expect(find.text('Corporation ID: $id'), findsNothing);
       }
       expect(find.textContaining(_observationPrefix), findsNWidgets(3));
     }, () => MockClient(server.call));
@@ -187,7 +189,7 @@ void main() {
       expect(find.text(_none), findsOneWidget);
       expect(find.text('No alliance'), findsOneWidget);
       expect(find.text(_unknown), findsOneWidget);
-      expect(find.text('Corporation ID: 40'), findsOneWidget);
+      expect(find.text('Corporation ID: 40'), findsNothing);
       expect(find.textContaining(_observationPrefix), findsOneWidget);
     }, () => MockClient(server.call));
   });
@@ -204,14 +206,14 @@ void main() {
       await _open(tester);
       await _signIn(tester);
       expect(find.text(_member), findsOneWidget);
-      expect(find.text('Corporation ID: 400'), findsOneWidget);
+      expect(find.text('Corporation ID: 400'), findsNothing);
       server.firstPage = _page(
         state: MemberState.guest,
         mainAffiliation: _affiliation('401'),
       );
       await _tap(tester, 'Refresh characters');
       expect(find.text(_guest), findsOneWidget);
-      expect(find.text('Corporation ID: 401'), findsOneWidget);
+      expect(find.text('Corporation ID: 401'), findsNothing);
       expect(find.text('No alliance'), findsOneWidget);
       expect(find.text(_member), findsNothing);
       expect(find.text('Corporation ID: 400'), findsNothing);
@@ -563,14 +565,14 @@ void main() {
             expect(find.text('Original receipt'), findsOneWidget);
             await _tap(tester, 'Older calls', settle: false);
 
-            if (!atStart) await _tap(tester, 'Link character', settle: false);
+            if (!atStart) await _tap(tester, 'Add a character', settle: false);
             server
               ..viewerBearers.clear()
               ..viewerReply = viewerReply
               ..viewerFailure = status == 200 ? null : status;
             await _tap(
               tester,
-              atStart ? 'Link character' : 'Finish linking',
+              atStart ? 'Add a character' : 'Finish linking',
               settle: false,
             );
             expect(server.viewerBearers, ['Bearer ${'b' * 43}']);
@@ -691,7 +693,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('Original receipt'), findsOneWidget);
           server.viewerBearers.clear();
-          expect(find.text('Server: Alt Pilot'), findsOneWidget);
+          expect(find.text('Signed in as: Alt Pilot'), findsOneWidget);
           server.saved = route != 'complete';
           final details = find.text('Details').last;
           await tester.ensureVisible(details);
@@ -717,7 +719,7 @@ void main() {
             find.textContaining('The original device must park'),
             findsNothing,
           );
-          expect(find.text('Server: Alt Pilot'), findsOneWidget);
+          expect(find.text('Signed in as: Alt Pilot'), findsOneWidget);
         }, () => MockClient(server.call));
       },
     );
@@ -947,7 +949,13 @@ Future<ProviderContainer> _open(
         supportedLocales: AppLocalizations.supportedLocales,
         home: const Scaffold(
           body: SingleChildScrollView(
-            child: Column(children: [EsiAccountSection(), CallLogPanel()]),
+            child: Column(
+              children: [
+                EsiAccountSection(),
+                AccountCharacters(),
+                CallLogPanel(),
+              ],
+            ),
           ),
         ),
       ),

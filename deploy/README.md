@@ -255,7 +255,7 @@ on a tie. Kaname records the client and system families and approximate use
 in five-minute intervals. It does not store a device name, address or raw
 user agent for the list. Native apps still require sign-in after a restart.
 
-Open **Settings → Where you're signed in** to see your browsers and apps,
+Open **Settings → Account and characters → Where you're signed in** to see your browsers and apps,
 including sign-ins with your other characters. **This browser** or **This
 app** marks the one you're using. Its end date uses your local time.
 **Sign out** on another row ends just that sign-in, without asking you to
@@ -265,7 +265,7 @@ confirm. The next time you use that browser or app, sign in again.
 your account, including any you haven't loaded. It asks for confirmation.
 A sign-in that finishes after the server accepts your request stays active.
 If Kaname can't confirm the result, **Check again** only reads the list.
-It doesn't send another sign-out request. Return to Settings to see the
+It doesn't send another sign-out request. Return to Account and characters to see the
 result if you left while waiting. Reloading the tab or closing the app
 clears the reminder.
 
@@ -283,9 +283,9 @@ in the EVE application registration.
    its first administrator, or start with an existing administrator account.
    For a first claim, set `KANAME_ESI_SSO_ADMIN_CHARACTERS` to the main's CCP
    character ID. Run `mise run stack:up` and open `http://localhost/`.
-2. Sign in as the main in **Settings → EVE account** and link an alt using
-   **Link character**. After the server observes affiliation, select
-   **Refresh characters** in **Linked characters**. Check that the roster
+2. Sign in as the main. In **Settings → Account and characters**, choose
+   **Add a character** and approve the alt. After the server checks the
+   affiliation, reload the page. Check that the roster
    marks the main and lists the alt, that the main's saved affiliation is
    inside the tree, and that the account state is **Member**.
    Copy the account ID, then sign in as the alt in another browser
@@ -339,7 +339,7 @@ It does not link characters based on matching owner hashes.
 It removes sessions that have already expired by Postgres UTC and sessions
 with no signing identity.
 
-In connected ESI Settings, sign in and choose **Link character**. Complete
+Sign in, open **Settings → Account and characters** and choose **Add a character**. Complete
 CCP sign-in with the alt and finish the link in Kaname. You can select a
 different main or unlink any other character. Switching main does not grant
 administrator access. Unlink signs out every session that used the removed
@@ -404,8 +404,8 @@ check before activation.
    ```
 
 3. Run `mise run stack:up` and open `http://localhost/`, not `127.0.0.1`.
-   Sign in through EVE. Back in Kaname, open **Settings → EVE account**
-   and choose **Details** beside the character. Choose **Allow**, then
+   Sign in through EVE. Back in Kaname, open **Settings → Account and characters**
+   and choose **More** on the character's card. Choose **Allow**, then
    **Allow on EVE Online**. Approve as that character and return to Kaname.
    **Read skills** shows a skill count and total skill points. Close Details
    and check **Settings → ESI call log → My calls** for a successful

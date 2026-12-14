@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/data/desktop_platform.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/ui/account_page.dart';
 import 'package:kaname_app/esi_sso/ui/esi_account_section.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/server/data/server_address.dart';
@@ -147,7 +148,9 @@ Future<void> _openSettings(
         ],
         supportedLocales: AppLocalizations.supportedLocales,
         home: const Scaffold(
-          body: SingleChildScrollView(child: EsiAccountSection()),
+          body: SingleChildScrollView(
+            child: Column(children: [EsiAccountSection(), AccountCharacters()]),
+          ),
         ),
       ),
     ),

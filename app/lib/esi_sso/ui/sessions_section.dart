@@ -17,10 +17,17 @@ import '../logic/sign_in.dart';
 
 part 'sign_out_others.dart';
 
-/// The connected account's live sessions. Only mount on visible Settings.
+/// The connected account's live sessions. Only mount on the visible account page.
 final class SessionsSection extends ConsumerStatefulWidget {
   /// Uses the device's own clock and time zone, not EVE time.
-  const SessionsSection({super.key, this.now = DateTime.now});
+  const SessionsSection({
+    super.key,
+    this.now = DateTime.now,
+    this.addressed = false,
+  });
+
+  /// A devices link focuses the list unless a waiting refusal takes priority.
+  final bool addressed;
 
   /// Local clock for approximate activity.
   final DateTime Function() now;
@@ -29,6 +36,12 @@ final class SessionsSection extends ConsumerStatefulWidget {
 }
 
 final class _SessionsSectionState extends ConsumerState<SessionsSection> {
+  @override
+  void didUpdateWidget(SessionsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.addressed && widget.addressed) _focus(_heading);
+  }
+
   final _everywhere = FocusNode();
   final _check = FocusNode();
   ModalRoute<BulkOutcome>? _question;
@@ -330,6 +343,7 @@ final class _SessionsSectionState extends ConsumerState<SessionsSection> {
   void initState() {
     super.initState();
     _replacement = ref.read(listReplacementProvider.notifier);
+    if (widget.addressed) _focus(_heading);
   }
 
   @override

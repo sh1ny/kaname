@@ -77,6 +77,7 @@ void main() {
     pending = Completer<http.Response>();
     app = await rig.pump(
       t,
+      location: '/settings/account',
       size: phone ? const Size(390, 844) : const Size(1200, 900),
     );
   }
@@ -93,7 +94,7 @@ void main() {
   }
 
   Future<void> leave(WidgetTester t) => go(t, '/');
-  Future<void> restore(WidgetTester t) => go(t, '/settings');
+  Future<void> restore(WidgetTester t) => go(t, '/settings/account');
   Future<void> replace(WidgetTester t) async {
     server.signIn(refOf('b'));
     alone();
@@ -617,43 +618,45 @@ void main() {
     expect(server.to(_all), isEmpty);
     expect(_open, findsOneWidget);
   });
-  testWidgets('A dispatched result waits through a suspended membership read', (
-    t,
-  ) async {
-    await start(t);
-    await submit(t);
-    final unlink = Completer<http.Response>();
-    server.routes['/api/memberAccount/unlinkCharacter'] = (_) => unlink.future;
-    final account = app.container.read(accountProvider.notifier);
-    final review = await removalReview(server, account, '2112000002');
-    final request = account.unlink(review, removePermissions: true);
-    // The membership spinner never settles until the held RPC returns.
-    await t.pump();
-    await t.pump();
-    expect(app.container.read(accountProvider), isA<AccountWorking>());
-    expect(_dialog, findsNothing);
-    expect(_text(_old), findsNothing);
-    pending.complete(success());
-    await t.pump();
-    expect(
-      app.container.read(bulkSignOutProvider).outcome,
-      BulkOutcome.committed,
-    );
-    expect(server.to(_list), hasLength(1));
-    expect(find.text(_success), findsNothing);
-    alone();
-    unlink.complete(
-      json(
-        MemberAccountMutation(status: MemberAccountStatus.unlinked).toJson(),
-      ),
-    );
-    await request;
-    await t.pumpAndSettle();
-    expect(server.ended, isEmpty);
-    expect(app.container.read(sessionsProvider), isA<SessionsReady>());
-    expect(server.to(_all), hasLength(1));
-    expect(find.text(_success), findsOneWidget);
-  });
+  testWidgets(
+    'Controls during unlink recovery: a dispatched result waits through a suspended membership read',
+    (t) async {
+      await start(t);
+      await submit(t);
+      final unlink = Completer<http.Response>();
+      server.routes['/api/memberAccount/unlinkCharacter'] = (_) =>
+          unlink.future;
+      final account = app.container.read(accountProvider.notifier);
+      final review = await removalReview(server, account, '2112000002');
+      final request = account.unlink(review, removePermissions: true);
+      // The membership spinner never settles until the held RPC returns.
+      await t.pump();
+      await t.pump();
+      expect(app.container.read(accountProvider), isA<AccountWorking>());
+      expect(_dialog, findsNothing);
+      expect(_text(_old), findsNothing);
+      pending.complete(success());
+      await t.pump();
+      expect(
+        app.container.read(bulkSignOutProvider).outcome,
+        BulkOutcome.committed,
+      );
+      expect(server.to(_list), hasLength(1));
+      expect(find.text(_success), findsNothing);
+      alone();
+      unlink.complete(
+        json(
+          MemberAccountMutation(status: MemberAccountStatus.unlinked).toJson(),
+        ),
+      );
+      await request;
+      await t.pumpAndSettle();
+      expect(server.ended, isEmpty);
+      expect(app.container.read(sessionsProvider), isA<SessionsReady>());
+      expect(server.to(_all), hasLength(1));
+      expect(find.text(_success), findsOneWidget);
+    },
+  );
   testWidgets(
     'Refusal checks the same viewer and never replays automatically',
     (t) async {
@@ -691,7 +694,7 @@ void main() {
     expect(server.to(_list), hasLength(2));
     expect(server.to(_all), hasLength(1));
   });
-  for (final path in ['/settings', '/settings#server']) {
+  for (final path in ['/settings/account', '/settings/account#devices']) {
     testWidgets('Refusal after leaving the dialog: $path', (t) async {
       await start(t);
       await submit(t);

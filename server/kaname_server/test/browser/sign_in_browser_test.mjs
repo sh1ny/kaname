@@ -298,7 +298,10 @@ async function launchBrowser(size = '1000,800') {
             }`,
           }, sessionId);
         }
-        await send('Fetch.enable', { patterns: [{ urlPattern: 'https://login.eveonline.com/*' }] }, sessionId);
+        await send('Fetch.enable', { patterns: [
+          { urlPattern: 'https://login.eveonline.com/*' },
+          { urlPattern: 'https://images.evetech.net/*' },
+        ] }, sessionId);
         await send('Page.addScriptToEvaluateOnNewDocument', { source: shim(browser.hold) }, sessionId);
         if (waitingForDebugger) await send('Runtime.runIfWaitingForDebugger', {}, sessionId);
       })();
@@ -309,7 +312,22 @@ async function launchBrowser(size = '1000,800') {
       const url = new URL(request.url);
       // The server's authorization address is CCP's own. The stand-in takes
       // its place, on a different site from the app.
-      if (url.pathname === '/authorize') {
+      if (url.hostname === 'images.evetech.net') {
+        if (browser.blockPictures) {
+          await send('Fetch.failRequest', { requestId, errorReason: 'ConnectionRefused' }, event.sessionId);
+        } else {
+          // One opaque pixel, served without making a real image request in CI.
+          await send('Fetch.fulfillRequest', {
+            requestId, responseCode: 200,
+            responseHeaders: [
+              { name: 'Content-Type', value: 'image/png' },
+              { name: 'Access-Control-Allow-Origin', value: '*' },
+            ],
+            body: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+          }, event.sessionId);
+        }
+        log.push({ method: 'harness.picture', sessionId: event.sessionId, request });
+      } else if (url.pathname === '/authorize') {
         await send(
           'Fetch.fulfillRequest',
           {
@@ -520,7 +538,7 @@ function makeTab(browser, tab) {
 // ---------------------------------------------------------------------------
 // Scenario steps shared by the scenarios.
 
-const accountSettings = '/settings#account';
+const accountSettings = '/settings/account';
 
 /** Opens [path] signed out, presses the sign-in button and returns the starting tab, the EVE tab and the attempt's state. */
 async function pressSignIn(browser, path) {
@@ -575,6 +593,54 @@ scenario('Browser that gets the fallback', async () => {
   }
 });
 
+for (const noWasmGC of [false, true]) {
+  scenario(`Optional pictures do not supply app assets (${noWasmGC ? 'CanvasKit' : 'skwasm'})`, async () => {
+    const browser = await launchBrowser('1200,1100');
+    browser.noWasmGC = noWasmGC;
+    browser.hold = true;
+    try {
+      const from = harness.log.length;
+      const { starter, eve, state } = await pressSignIn(browser, accountSettings);
+      await finishAtStandIn(state, 410, from);
+      await eve.answered();
+      await starter.front();
+      for (const blocked of [false, true]) {
+        browser.blockPictures = blocked;
+        const tab = blocked ? await browser.open(`${origin}${accountSettings}`) : starter;
+        await tab.label(arb.accountMain);
+        await tab.label(words('accountMoreFor', 'Pilot 410'));
+        await browser.log.wait('intercepted public portrait', (e) => e.method === 'harness.picture' && e.sessionId === tab.sessionId);
+        // Initials are decorative (excluded from the accessibility tree).
+        // Observe the card after the intercepted request instead of adding
+        // redundant semantics solely for the test.
+        if (blocked) {
+          await tab.press(words('accountMoreFor', 'Pilot 410'));
+          await tab.label(arb.characterNever);
+          assert.equal(await tab.has(arb.accountFailed), false);
+        }
+        const urls = [];
+        for (const e of browser.log.items) {
+          if (e.sessionId !== tab.sessionId || e.method !== 'Network.requestWillBeSent') continue;
+          const { request } = e.params;
+          const url = new URL(request.url);
+          if (!['http:', 'https:'].includes(url.protocol)) continue;
+          if (url.origin === origin) {
+            urls.push(url.pathname);
+          } else {
+            assert.equal(url.origin, 'https://images.evetech.net');
+            assert.match(url.pathname, /^\/(characters\/\d+\/portrait|(corporations|alliances)\/\d+\/logo)$/);
+            for (const header of Object.keys(request.headers)) {
+              assert.doesNotMatch(header, /^(authorization|cookie|x-kaname-.*)$/i);
+            }
+          }
+        }
+        assert(urls.some((path) => noWasmGC ? path.endsWith('/canvaskit.wasm') : /\/skwasm[^/]*\.wasm$/.test(path)));
+        assert(urls.includes(noWasmGC ? '/main.dart.js' : '/main.dart.wasm'));
+      }
+    } finally { await browser.close(); }
+  });
+}
+
 scenario('sign-in on the press, cookie, starting tab, generated RPC, add-character and Skills', async () => {
   // Keep the roster on screen without changing layout under the next press.
   const browser = await launchBrowser('1280,1650');
@@ -620,14 +686,15 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
     // A generated RPC the starting tab makes carries the cookie and succeeds.
     const { item: rpc } = await harness.log.wait(
       'a generated RPC with the cookie succeeds',
-      (e) => e.type === 'request' && e.path === '/memberRoster/page' && e.cookie && e.named && e.status === 200,
+      (e) => e.type === 'request' && e.path === '/memberRoster/ordered' && e.cookie && e.named && e.status === 200,
       from,
     );
     assert.equal(rpc.secFetchSite, 'same-origin');
     // A 200 is not a roster: the call can answer a typed denial or
     // unavailable. The starting tab must show the signed-in character as its
     // main, and neither failure text.
-    await starter.label(words('esiRosterMain', 'Pilot 410'));
+    await starter.label(arb.accountMain);
+    await starter.label('Pilot 410');
     for (const failure of [arb.esiSignedOut, arb.esiRosterUnavailable, arb.esiRosterBusy]) {
       assert.equal(await starter.has(failure), false, `the roster shows no failure: ${failure}`);
     }
@@ -635,7 +702,7 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
 
     // Add-character finishes on the callback; the starting tab hears it.
     const linkFrom = { browser: browser.log.length, harness: harness.log.length };
-    await starter.press(arb.esiRosterLink);
+    await starter.press(arb.accountAdd);
     const linkTab = await browser.nextTab(linkFrom.browser, starter);
     const { item: linkAuth } = await harness.log.wait(
       'the add-character attempt reaches the stand-in',
@@ -657,7 +724,7 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
     await starter.label('Pilot 411');
     assert.ok((await linkTab.location()).startsWith(`${origin}/auth/esi/callback`), 'add-character finishes on the callback');
 
-    await starter.press(words('accessDetailsFor', 'Pilot 411'));
+    await starter.press(words('accountMoreFor', 'Pilot 411'));
     await starter.label(arb.characterNever);
     await starter.press(arb.characterAllow);
     await starter.label(words('characterApproval', 'Pilot 411'));

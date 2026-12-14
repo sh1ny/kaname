@@ -10,6 +10,7 @@ import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/data/desktop_platform.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/character_access.dart';
+import 'package:kaname_app/esi_sso/ui/account_page.dart';
 import 'package:kaname_app/esi_sso/ui/esi_account_section.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/server/data/server_address.dart';
@@ -280,7 +281,11 @@ final class _Scene {
               child: child!,
             ),
             home: const Scaffold(
-              body: SingleChildScrollView(child: EsiAccountSection()),
+              body: SingleChildScrollView(
+                child: Column(
+                  children: [EsiAccountSection(), AccountCharacters()],
+                ),
+              ),
             ),
           ),
         ),
@@ -394,7 +399,11 @@ void main() {
       expect(find.text('Remove'), findsNothing);
       s.error = 404;
       await _press(t, 'Try again');
-      expect(find.textContaining('needs an update'), findsOneWidget);
+      expect(
+        find.textContaining("can't show each character's permissions yet"),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Open a character to see'), findsNothing);
       expect(find.text('Try again'), findsNothing);
     });
   });

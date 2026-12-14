@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -10,21 +10,19 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../settings/settings_sections.dart';
 import '../../settings/ui/settings_section.dart';
 import '../data/account_types.dart';
-import '../data/connected_account.dart';
 import '../data/desktop_platform.dart';
 import '../logic/account.dart';
-import '../logic/session_platform.dart';
-import '../logic/sign_in.dart';
+import '../logic/account_destination.dart';
 import 'character_unlink_dialog.dart';
-import 'gate_page.dart';
-import 'member_roster_panel.dart';
-import 'sign_in_keys.dart';
 import 'skills_refusal_view.dart';
 
 /// Connected and solo account actions, with separate dispatch buttons.
 final class EsiAccountSection extends ConsumerStatefulWidget {
   /// Adds EVE sign-in and holder controls to Settings.
-  const EsiAccountSection({super.key, this.now = DateTime.now});
+  const EsiAccountSection({super.key, this.now = DateTime.now, this.linkFocus});
+
+  /// Return target when the account page is closed.
+  final FocusNode? linkFocus;
 
   /// Supplies the current time when formatting a scheduler deadline.
   final DateTime Function() now;
@@ -35,13 +33,11 @@ final class EsiAccountSection extends ConsumerStatefulWidget {
 
 final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
   final _clientId = TextEditingController();
-  final _registration = FocusNode();
   final _code = TextEditingController();
 
   @override
   void dispose() {
     _clientId.dispose();
-    _registration.dispose();
     _code.dispose();
     super.dispose();
   }
@@ -57,19 +53,11 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
     final desktop = desktopState?.value;
     final connection = state.connected;
     final connected = connection?.pilot;
-    final accountId = ref
-        .watch(connectedAccountSessionProvider)
-        ?.pilot
-        .memberId;
     final local = desktop?.pilot;
     final nativeReady = desktop?.clientId != null;
     final idle = state is AccountIdle;
     final action = state is AccountUnlinkRecovery ? state.desktopAction : state;
     final canUseDesktop = action is AccountIdle;
-    final web = ref.watch(webSessionPlatformProvider) != null;
-    final flow = ref.watch(signInProvider);
-    final tracked = flow.attempt;
-    final writing = flow.starting || tracked != null;
     final nativeHolder = switch (local?.holder) {
       'solo' => l10n.esiDeviceHolder,
       'taking' || 'returning' || 'joining' => l10n.esiHolderPending,
@@ -91,20 +79,23 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
       id: SettingsSectionId.account,
       title: l10n.esiAccountTitle,
       children: [
-        if (connected != null) ...[Text(l10n.esiServerPilot(connected.name))],
-        if (accountId case final id?) ...[
-          Text(l10n.accessAccountId),
-          SelectableText(id),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: () => Clipboard.setData(ClipboardData(text: id)),
-              icon: const Icon(Icons.copy),
-              label: Text(l10n.accessCopyId),
+        if (connected != null)
+          Semantics(
+            link: true,
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListTile(
+                focusNode: widget.linkFocus,
+                onTap: () => context.go(accountPath),
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.accountTitle),
+                subtitle: Text(l10n.accountLink),
+                trailing: const Icon(Icons.chevron_right),
+              ),
             ),
           ),
-        ],
-        if (state case AccountBrowser(:final attempt)) ...[
+        if (state case AccountBrowser(:final attempt)
+            when !attempt.linking) ...[
           Text(
             attempt.linking
                 ? l10n.esiRosterLinkInstruction
@@ -149,31 +140,6 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
             ])
           else
             Text(l10n.esiSecureConnection),
-        ] else if (idle && connected != null) ...[
-          _buttons([
-            FilledButton.tonal(
-              key: SignInKeys.addCharacter,
-              onPressed: web
-                  ? (writing ? null : () => _pressWrite(WebAttemptKind.link))
-                  : account.linkCharacter,
-              child: Text(l10n.esiRosterLink),
-            ),
-            TextButton(
-              onPressed: account.signOut,
-              child: Text(l10n.esiSignOut),
-            ),
-          ]),
-          if (web &&
-              tracked != null &&
-              tracked.shown &&
-              tracked.onPermission == null)
-            WaitingNote(
-              onOpen: () => ref
-                  .read(windowOpenerProvider)
-                  .open()
-                  ?.navigate(tracked.attempt.url),
-              onCancel: ref.read(signInProvider.notifier).cancel,
-            ),
         ],
         if (state case AccountUnlinkRecovery(:final revoking)) ...[
           Semantics(liveRegion: true, child: Text(l10n.esiRosterRecovery)),
@@ -189,8 +155,6 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
         ],
         if (state case AccountIdle(unconfirmedRemoval: final effect?))
           UnconfirmedRemoval(effect),
-        if (connected != null)
-          MemberRosterPanel(canEdit: idle, registration: _registration),
         if (action case AccountWorking(:final native)) ...[
           const LinearProgressIndicator(),
           if (native)
@@ -208,7 +172,7 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
           ],
           TextField(
             controller: _clientId,
-            focusNode: _registration,
+            focusNode: ref.watch(registrationFocusProvider),
             enabled: canUseDesktop,
             enableSuggestions: false,
             autocorrect: false,
@@ -282,12 +246,6 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
           ),
       ],
     );
-  }
-
-  /// Opens the EVE tab during the press, then starts the attempt (design D10).
-  void _pressWrite(WebAttemptKind kind) {
-    final window = ref.read(windowOpenerProvider).open();
-    unawaited(ref.read(signInProvider.notifier).pressWrite(kind, window));
   }
 
   Wrap _buttons(List<Widget> buttons) =>

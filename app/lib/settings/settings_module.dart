@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../access_control/logic/access_visibility.dart';
 import '../access_control/logic/connected_access.dart';
 import '../access_control/ui/access_management_page.dart';
+import '../esi_sso/ui/account_page.dart';
 import '../shell/logic/area_registry.dart';
 import 'settings_sections.dart';
 import 'ui/change_report_page.dart';
@@ -26,6 +27,13 @@ final settingsModule = ShellModule(
       path: settingsPath,
       label: (l10n) => l10n.navSettings,
       builder: (_) => const SettingsScreen(),
+    ),
+    ShellPage(
+      id: 'account',
+      path: accountPath,
+      label: (l) => l.accountTitle,
+      builder: (_) => const AccountPage(),
+      visibleWhen: (access) => access is AccessReady,
     ),
     ShellPage(
       id: 'licences',

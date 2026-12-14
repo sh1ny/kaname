@@ -272,6 +272,7 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
 
   /// Drop the visit's extra rows, references and staged deliveries on Back.
   void leave() {
+    if (!ref.mounted) return;
     if (state case final MemberRosterReady old when old.ordered != null) {
       final first = _first;
       if (first == null) return;
@@ -553,7 +554,13 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
   final _checking = <String>{};
   void _enqueue(Iterable<OrderedCharacter> rows) {
     _work.addAll(
-      rows.where((r) => !r.blocked && r.reading?.phase == 'deviceReserved'),
+      rows.where(
+        (r) => const {
+          'deviceReserved',
+          'toDevice',
+          'serverReserved',
+        }.contains(r.reading?.phase),
+      ),
     );
     _pump();
   }
@@ -584,15 +591,23 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
       }
       final current = state as MemberRosterReady;
       if (!current.ordered!.characters.contains(row)) return;
-      if (report.phase != LocalPhase.inaccessible &&
-          report.assignment?.toString() != row.reading!.generation) {
-        return;
-      }
-      if (report.phase != LocalPhase.inaccessible &&
-          report.phase != LocalPhase.reserved &&
-          report.phase != LocalPhase.active &&
-          report.phase != LocalPhase.blocked) {
-        return;
+      switch (report.phase) {
+        case LocalPhase.absent ||
+            LocalPhase.standalone ||
+            LocalPhase.standaloneBlocked ||
+            LocalPhase.otherOrigin:
+          return;
+        case LocalPhase.active || LocalPhase.reserved || LocalPhase.blocked:
+          if (row.reading!.phase != 'deviceReserved' ||
+              report.assignment?.toString() != row.reading!.generation ||
+              row.blocked && report.needsApproval) {
+            return;
+          }
+        case LocalPhase.inaccessible ||
+            LocalPhase.taking ||
+            LocalPhase.stopping ||
+            LocalPhase.stopped:
+          break;
       }
       state = current._facts(local: {...current.local, id: report});
     }

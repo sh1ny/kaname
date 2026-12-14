@@ -60,7 +60,7 @@ void main() {
   });
 
   testWidgets('An alt inspects the account', (t) async {
-    await rig.pump(t);
+    await rig.pump(t, location: '/settings/account');
     expect(_text(_title), findsOneWidget);
     expect(_text('This browser'), findsOneWidget);
     expect(_text('Firefox on Windows'), findsOneWidget);
@@ -92,7 +92,7 @@ void main() {
   });
   testWidgets('The current session predates the longer lifetime', (t) async {
     rows.first = signInRow(0, expiry: DateTime.utc(2026, 12, 15, 12));
-    await rig.pump(t);
+    await rig.pump(t, location: '/settings/account');
     expect(_text('Ends on 15 Dec'), findsOneWidget);
   });
   for (final (hour, offset, expected) in [(0, -4, '2 Jan'), (23, 3, '4 Jan')]) {
@@ -100,6 +100,7 @@ void main() {
       rows.first = signInRow(0, expiry: DateTime.utc(2027, 1, 3, hour));
       await pumpShell(
         t,
+        location: '/settings/account',
         realGate: true,
         target: ConfiguredServer(webServerBase),
         health: rig.health,
@@ -116,7 +117,7 @@ void main() {
   }
   testWidgets('The list omits the deadline', (t) async {
     rows.first = signInRow(0);
-    await rig.pump(t);
+    await rig.pump(t, location: '/settings/account');
     expect(_text(_other), findsOneWidget);
     expect(find.textContaining('Ends on '), findsNothing);
   });
@@ -126,7 +127,7 @@ void main() {
   });
   testWidgets('Only this session', (t) async {
     rows.removeLast();
-    await rig.pump(t);
+    await rig.pump(t, location: '/settings/account');
     expect(
       _text(
         "You're not signed in anywhere else. Every sign-in ends after 30 days.",
@@ -147,7 +148,7 @@ void main() {
         : ++attempt == 1
         ? http.Response('', 503)
         : json(signIns([rows.last]));
-    await rig.pump(t);
+    await rig.pump(t, location: '/settings/account');
     await _press(t, _text('Show more'));
     expect(_text('Sign out'), findsNWidgets(6));
     expect(_text("Kaname couldn't load more sign-ins."), findsOneWidget);
@@ -166,7 +167,7 @@ void main() {
       signInRow(2, client: 'unknown', system: 'unknown'),
       signInRow(1, system: 'unknown'),
     ];
-    await rig.pump(t);
+    await rig.pump(t, location: '/settings/account');
     expect(_text('Browser and system not known'), findsOneWidget);
     expect(_text('Firefox, system not known'), findsOneWidget);
     expect(_text('Last use not known'), findsNWidgets(3));
@@ -188,7 +189,7 @@ void main() {
   });
   testWidgets('Loading fails on the first page', (t) async {
     server.routes[_list] = (_) => json({'status': 'busy'}, 429);
-    await rig.pump(t);
+    await rig.pump(t, location: '/settings/account');
     expect(_text("Kaname couldn't load this list."), findsOneWidget);
     await _press(t, _text('Try again'));
     _focused(t, _text('Try again'));
@@ -197,11 +198,11 @@ void main() {
     _focused(t, _text(_title));
   });
   testWidgets(
-    'A slow initial read announces once and does not block Settings',
+    'A slow initial read announces once and does not block the account page',
     (t) async {
       final slow = Completer<http.Response>();
       server.routes[_list] = (_) => slow.future;
-      await rig.pump(t);
+      await rig.pump(t, location: '/settings/account');
       await t.ensureVisible(_section);
       await t.pump(const Duration(seconds: 1));
       await t.pumpAndSettle();
@@ -209,7 +210,7 @@ void main() {
         find.bySemanticsLabel("Loading where you're signed in"),
         findsOneWidget,
       );
-      expect(find.text('Appearance'), findsWidgets);
+      expect(find.text('Account and characters'), findsWidgets);
       slow.complete(json(signIns(rows)));
       await t.pumpAndSettle();
       expect(
@@ -220,7 +221,7 @@ void main() {
   );
   testWidgets('An older server has no list', (t) async {
     server.routes[_list] = (_) => http.Response('', 404);
-    final app = await rig.pump(t);
+    final app = await rig.pump(t, location: '/settings/account');
     expect(app.container.read(sessionsProvider), isA<SessionsUnsupported>());
     expect(
       _text("This Kaname server can't list your sign-ins yet."),
@@ -230,7 +231,7 @@ void main() {
     expect(_text('Sign out everywhere else'), findsNothing);
   });
   testWidgets('Sign out this session', (t) async {
-    await rig.pump(t);
+    await rig.pump(t, location: '/settings/account');
     await _press(t, _button(0));
     expect(server.ended, [refOf('a')]);
     expect(server.to(_end), isEmpty);
@@ -262,6 +263,7 @@ void main() {
     server.routes[_end] = (_) => json({'status': 'revoked'});
     await pumpShell(
       t,
+      location: '/settings/account',
       target: ConfiguredServer(webServerBase),
       health: rig.health,
       extraOverrides: [
@@ -282,7 +284,7 @@ void main() {
   });
   testWidgets('An uncertain result', (t) async {
     server.routes[_end] = (_) => throw http.ClientException('lost');
-    await rig.pump(t);
+    await rig.pump(t, location: '/settings/account');
     await _press(t, _button(1));
     expect(
       _text(
@@ -298,7 +300,7 @@ void main() {
   });
   testWidgets('The server declined before acting', (t) async {
     server.routes[_end] = (_) => json({'status': 'busy'}, 429);
-    await rig.pump(t);
+    await rig.pump(t, location: '/settings/account');
     await _press(t, _button(1));
     expect(_text("Kaname couldn't sign this one out."), findsOneWidget);
     _focused(t, _text('Try again'));
@@ -311,7 +313,7 @@ void main() {
     final ack = Completer<http.Response>();
     server.routes[_end] = (_) => ack.future;
     rows.insert(1, signInRow(2, client: 'chrome'));
-    await rig.pump(t);
+    await rig.pump(t, location: '/settings/account');
     await _press(t, _button(2));
     expect(_text('Signing out…'), findsOneWidget);
     _focused(t, _text('Signing out…'));
@@ -329,7 +331,7 @@ void main() {
     testWidgets('A permission or character change is finishing: ${kind.name}', (
       t,
     ) async {
-      final app = await rig.pump(t);
+      final app = await rig.pump(t, location: '/settings/account');
       await app.container
           .read(signInProvider.notifier)
           .pressWrite(kind, rig.opener.open());
@@ -345,7 +347,7 @@ void main() {
     final reply = Completer<http.Response>();
     server.routes['/api/memberAccount/unlinkCharacter'] = (_) => reply.future;
     server.endAnswers.add(EndAnswer.retry);
-    final app = await rig.pump(t);
+    final app = await rig.pump(t, location: '/settings/account');
     final account = app.container.read(accountProvider.notifier);
     final review = await removalReview(server, account, '2112000002');
     final unlink = account.unlink(review, removePermissions: true);
@@ -361,7 +363,7 @@ void main() {
   testWidgets('The same character signs in elsewhere in the browser', (
     t,
   ) async {
-    final app = await rig.pump(t);
+    final app = await rig.pump(t, location: '/settings/account');
     await t.ensureVisible(_button(0));
     await t.pumpAndSettle();
     await t.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -385,9 +387,9 @@ void main() {
     expect(_text('Dismiss'), findsNothing);
   });
   testWidgets(
-    'Hidden Settings drops rows and ignores replacement until return',
+    'Leaving the account page drops rows and ignores replacement until return',
     (t) async {
-      final app = await rig.pump(t);
+      final app = await rig.pump(t, location: '/settings/account');
       app.router.go('/');
       await t.pumpAndSettle();
       expect(find.text(_other, skipOffstage: false), findsNothing);
@@ -395,7 +397,7 @@ void main() {
       await app.container.read(accountProvider.notifier).checkViewer();
       await t.pumpAndSettle();
       expect(server.to(_list), hasLength(1));
-      app.router.go('/settings');
+      app.router.go('/settings/account');
       await t.pumpAndSettle();
       expect(server.to(_list), hasLength(2));
       expect(_text('Dismiss'), findsNothing);

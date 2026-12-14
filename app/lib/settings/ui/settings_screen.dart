@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../access_control/ui/access_settings_section.dart';
 import '../../esi_sso/ui/call_log_panel.dart';
 import '../../esi_sso/ui/esi_account_section.dart';
-import '../../esi_sso/ui/sessions_section.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../server/ui/server_section.dart';
 import '../logic/section_requests.dart';
@@ -57,6 +56,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   /// since [_fragment] was answered: coming back to Settings is then a
   /// return, not a rebuild.
   bool _away = false;
+  bool _account = false;
+  final _row = FocusNode();
 
   /// The router's location, which names every branch's page; Settings
   /// stays mounted while another area or the not-found page is shown.
@@ -86,6 +87,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // its fragment is not one Settings answered.
     if (!isSettingsPage(location)) {
       _away = true;
+      _account = location.path == accountPath;
       return;
     }
     final returning = _away;
@@ -94,7 +96,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (!changed && !returning) return;
     final opening = _fragment == null;
     _fragment = location.fragment;
-    if (SettingsSectionId.of(location) case final section?) {
+    if (returning && _account) {
+      _account = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _away || _row.context == null) return;
+        Scrollable.ensureVisible(_row.context!);
+        _row.requestFocus();
+      });
+    } else if (SettingsSectionId.of(location) case final section?) {
       _showAfterFrame(section);
     } else if ((changed || returning) && !opening) {
       _toTopAfterFrame();
@@ -105,6 +114,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   void dispose() {
     _router?.removeListener(_onRouterLocation);
     _scroll.dispose();
+    _row.dispose();
     super.dispose();
   }
 
@@ -170,13 +180,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const SizedBox(height: EmberSpace.xl),
                     const StaticDataSection(),
                     const SizedBox(height: EmberSpace.xl),
-                    const EsiAccountSection(),
-                    ValueListenableBuilder<RouteInformation>(
-                      valueListenable: _router!,
-                      builder: (_, route, _) => isSettingsPage(route.uri)
-                          ? const SessionsSection()
-                          : const SizedBox.shrink(),
-                    ),
+                    EsiAccountSection(linkFocus: _row),
                     const AccessSettingsSection(),
                     const SizedBox(height: EmberSpace.xl),
                     const CallLogPanel(),
