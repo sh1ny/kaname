@@ -99,8 +99,9 @@ class _ChangeReportPageState extends ConsumerState<ChangeReportPage> {
       _origin = null;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _selected == null && row?.context != null)
+      if (mounted && _selected == null && row?.context != null) {
         row!.requestFocus();
+      }
     });
   }
 
