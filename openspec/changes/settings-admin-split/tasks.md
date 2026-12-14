@@ -255,6 +255,8 @@ The test map covers all 212 scenarios in this change’s nine spec deltas. `regr
 - [x] 7.1 Match every scenario row to its passing test. Enumerate in-flight invalidation for each affected read and write, including an access change during selected-group reads. Disable each new access, session, route, revision or policy decision point in isolation; confirm its test fails and restore the code. Cross-check ADRs, specs and design against the final implementation before Claude pre-ship review.
 - [x] 7.2 [evidence] Record the final desktop and 390-pixel browser interaction checks and light/dark screenshots of Settings, Admin and the interim group entry. Record tested URL, focus and visible state, and only app-owned evidence in the repo. Compare with the approved designs outside the repo. Run the complete affected suites before each push, including the app and affected server and tools checks. Observe the workstation load rule before heavy commands. → evidence/verification.md
 
+- [x] 7.3 Update the operator guide for the new Settings and Admin paths. Keep the existing account ID steps and describe how to verify an access change without the group page.
+
 ## Workflow follow-up
 
 - On 2026-12-14, the owner approved the design on item 438, including U13: general worker crash reporting moves to `worker-health` under Later, unplaced. The owner separately authorized the build and opening the PR after pre-ship review. The owner checks the combined Settings/Admin and Corp exit criterion at M4 close, after the second PR ships.

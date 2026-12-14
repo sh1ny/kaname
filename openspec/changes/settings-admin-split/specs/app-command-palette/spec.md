@@ -15,7 +15,7 @@ The Pages group SHALL list matching canonical pages the current viewer may open,
 - **THEN** Admin pages and Groups and access are not listed
 
 #### Scenario: A delegated group manager
-- **WHEN** a delegated manager searches for `access`
+- **WHEN** a delegated manager searches for `access`, `management` or the old name `access management`
 - **THEN** Groups and access is listed under Settings and opens the existing page
 - **AND** delegation does not list any Admin page
 

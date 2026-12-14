@@ -9,7 +9,7 @@ Settings puts personal choices, server upkeep and access management on the same 
 - Give Appearance, Keyboard, Server connection, About and the pilot's EVE request history separate destinations. Open the existing Account and characters page from Settings. Keep the local EVE controls on one desktop-only page for both connected and standalone use. Do not add destinations for features that have not shipped.
 - Move installation health, static-data builds and controls, the installed organisation tree, member-state rules and released EVE route totals to Admin. Show only the pages that the current viewer may open. Keep the tree and rules read-only.
 - Keep device bundle status and download recovery in Server connection. Preserve old links, the Devices and Licences addresses, palette commands and public server interfaces. The in-app change report keeps counts and field changes but does not list corporation or alliance record keys.
-- Keep the existing Settings access-management destination, its authority and both temporary ID controls working until `corp-groups-access`. Do not change the Devices loader or address issue #77 here.
+- Name the existing Settings page Groups and access. Keep its address, authority and both temporary ID controls until `corp-groups-access`. Do not change the Devices loader or address issue #77 here.
 
 ## Capabilities
 
