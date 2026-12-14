@@ -192,7 +192,7 @@ MemberRosterReady _present(
 
 /// Fences every response by session, membership and active operation.
 final class MemberRosterNotifier extends Notifier<MemberRosterState> {
-  int _revision = 0, _epoch = 0, _run = 0;
+  int _revision = 0, _epoch = 0, _run = 0, _visit = 0;
   MemberAccountClient? _client;
   bool _ordered = false;
   Timer? _timer;
@@ -281,18 +281,17 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
         unawaited(refresh());
         return;
       }
-      _work.clear();
-      _run++;
+      // The chip retains this page, including any in-flight one-use label
+      // request. Only work for subsequent pages belongs to this visit.
+      _visit++;
       final ids = first.characters.map((e) => e.characterId).toSet();
+      _work.removeWhere((row) => !ids.contains(row.characterId));
       final kept = {for (final id in ids) id: ?old.local[id]};
       state = _present(
         first,
         labels: _labels([first], old.labels),
         local: kept,
         successes: {for (final id in ids) id: ?old.successes[id]},
-      );
-      _enqueue(
-        first.characters.where((item) => !kept.containsKey(item.characterId)),
       );
     }
   }
@@ -522,11 +521,19 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
   }
 
   Future<void> _names(List<OrderedRosterPage> pages, int run) async {
+    final visit = _visit;
     for (final page in pages) {
+      if (_visit != visit) return;
+      final retained = identical(page, _first);
       final request = page.labelRequest;
       if (request == null) continue;
       final result = await _client!.labels(request);
-      if (!ref.mounted || _run != run || state is! MemberRosterReady) return;
+      if (!ref.mounted ||
+          _run != run ||
+          !retained && _visit != visit ||
+          state is! MemberRosterReady) {
+        return;
+      }
       if (result.isEmpty) continue;
       final old = state as MemberRosterReady;
       final allowed = _keys(page).toSet();
@@ -575,6 +582,24 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
     }
   }
 
+  // Opening details is also a fresh local probe. Apply the same assignment
+  // fence without discarding evidence of a lock or an interrupted handover.
+  static bool _matches(OrderedCharacter row, LocalReading report) =>
+      switch (report.phase) {
+        LocalPhase.absent ||
+        LocalPhase.standalone ||
+        LocalPhase.standaloneBlocked ||
+        LocalPhase.otherOrigin => false,
+        LocalPhase.active || LocalPhase.reserved || LocalPhase.blocked =>
+          row.reading?.phase == 'deviceReserved' &&
+              report.assignment?.toString() == row.reading!.generation &&
+              !(row.blocked && report.needsApproval),
+        LocalPhase.inaccessible ||
+        LocalPhase.taking ||
+        LocalPhase.stopping ||
+        LocalPhase.stopped => true,
+      };
+
   Future<void> _local(OrderedCharacter row, String origin, int run) async {
     final id = row.characterId;
     _checking.add(id);
@@ -590,24 +615,7 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
       }
       final current = state as MemberRosterReady;
       if (!current.ordered!.characters.contains(row)) return;
-      switch (report.phase) {
-        case LocalPhase.absent ||
-            LocalPhase.standalone ||
-            LocalPhase.standaloneBlocked ||
-            LocalPhase.otherOrigin:
-          return;
-        case LocalPhase.active || LocalPhase.reserved || LocalPhase.blocked:
-          if (row.reading!.phase != 'deviceReserved' ||
-              report.assignment?.toString() != row.reading!.generation ||
-              row.blocked && report.needsApproval) {
-            return;
-          }
-        case LocalPhase.inaccessible ||
-            LocalPhase.taking ||
-            LocalPhase.stopping ||
-            LocalPhase.stopped:
-          break;
-      }
+      if (!_matches(row, report)) return;
       state = current._facts(local: {...current.local, id: report});
     }
 
@@ -704,11 +712,8 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
           : p.characters,
     );
     final facts = {...current.local}..remove(id);
-    if (info.phase == ReadingPhase.deviceReserved &&
-        !info.blocked &&
-        after.localControl) {
-      facts[id] = after.local!;
-    }
+    final report = after.local;
+    if (report != null && _matches(changed, report)) facts[id] = report;
     _first = update(_first!);
     ++_epoch;
     state = _present(

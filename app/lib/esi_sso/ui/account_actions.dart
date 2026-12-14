@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../settings/settings_sections.dart';
+import '../data/account_types.dart';
 import '../data/connected_account.dart';
 import '../logic/account.dart';
 import '../logic/account_actions.dart';
@@ -339,6 +340,37 @@ class _NoticeState extends ConsumerState<_Notice> with WidgetsBindingObserver {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Fixed notices shared by Settings and the account action that produced them.
+final class AccountNoticeLine extends StatelessWidget {
+  const AccountNoticeLine(this.notice, {required this.browser, super.key});
+  final AccountNotice notice;
+  final bool browser;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Semantics(
+      liveRegion: true,
+      child: Text(switch (notice) {
+        AccountNotice.none => '',
+        AccountNotice.unavailable => l10n.esiUnavailable,
+        AccountNotice.busy => l10n.esiSkillsBusy,
+        AccountNotice.cancelled => l10n.esiCancelled,
+        AccountNotice.pending =>
+          browser ? l10n.esiBrowserInstruction : l10n.esiHolderPending,
+        AccountNotice.blocked => l10n.esiBlocked,
+        AccountNotice.signedOut => l10n.esiSignedOut,
+        AccountNotice.reauthorize => l10n.esiReauthorize,
+        AccountNotice.takeNotAccepted => l10n.esiTakeNotAccepted,
+        AccountNotice.takeUnconfirmed => l10n.esiTakeUnconfirmed,
+        AccountNotice.memberLinked => l10n.esiRosterLinked,
+        AccountNotice.memberMainRequired => l10n.esiRosterMainRequired,
+        AccountNotice.memberRefused => l10n.esiRosterRefused,
+      }),
     );
   }
 }

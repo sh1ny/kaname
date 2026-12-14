@@ -4,16 +4,35 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/logic/account_reading.dart';
 import 'package:kaname_app/esi_sso/logic/character_access.dart';
 import 'package:kaname_app/esi_sso/logic/member_roster.dart';
 
 import 'support/ordered_account.dart';
 import 'support/web_session_support.dart';
 
+final class _Journal implements CharacterDesktop {
+  LocalReading report = (
+    phase: LocalPhase.absent,
+    assignment: null,
+    revision: 0,
+    generation: null,
+    canRemove: false,
+    needsApproval: false,
+  );
+  @override
+  Future<LocalReading> localReading(String origin, String character) async =>
+      report;
+  @override
+  Object? noSuchMethod(Invocation invocation) =>
+      throw StateError('Unexpected command: $invocation');
+}
+
 void main() {
   late FakeBrowserServer server;
   late ProviderContainer container;
   late DateTime clock;
+  late _Journal journal;
   late Future<LocalReading?> Function(String origin, String id) read;
   const rejected = (
     phase: LocalPhase.reserved,
@@ -33,10 +52,15 @@ void main() {
   setUp(() async {
     clock = DateTime.utc(2026);
     server = accountServer();
+    journal = _Journal();
     read = (_, _) async => rejected;
     container = ProviderContainer.test(
       overrides: [
-        ...webTabOverrides(FakeWebPlatform(server), FakeTimers()),
+        ...webTabOverrides(
+          FakeWebPlatform(server),
+          FakeTimers(),
+          desktop: journal,
+        ),
         characterClockProvider.overrideWithValue(() => clock),
         rosterLocalProvider.overrideWithValue((origin, id) => read(origin, id)),
       ],
@@ -109,6 +133,61 @@ void main() {
     await settle();
     expect(cards().renewals, 0);
   });
+  for (final (phase, expected) in [
+    (LocalPhase.inaccessible, CardReading.unavailable),
+    (LocalPhase.taking, CardReading.taking),
+    (LocalPhase.stopping, CardReading.stopping),
+    (LocalPhase.stopped, CardReading.stopped),
+    (LocalPhase.blocked, CardReading.blockedHere),
+  ]) {
+    test('Closing details preserves this computer’s $phase evidence', () async {
+      final blocked = phase == LocalPhase.blocked;
+      final serverPhase = blocked || phase == LocalPhase.inaccessible
+          ? 'deviceReserved'
+          : 'toDevice';
+      final page = accountBatch(
+        1,
+        total: 2,
+        card: (id) => accountCard(id, device: id == 2),
+      );
+      page.characters.last.blocked = blocked;
+      page.characters.last.reading!.phase = serverPhase;
+      server.routes[orderedPath] = (_) => json(page.toJson());
+      server.routes['/auth/esi/character-access'] = (_) => json({
+        'characterId': '2',
+        'characterName': 'Pilot 2',
+        'revision': '0',
+        'blocked': blocked,
+        'policy': 'optional',
+        'permission': 'none',
+        'generation': '5',
+        'phase': serverPhase,
+        'canAllow': false,
+        'canRemove': false,
+        'canRead': false,
+        'canMove': false,
+      });
+      journal.report = (
+        phase: phase,
+        assignment: 5,
+        revision: 0,
+        generation: null,
+        canRemove: false,
+        needsApproval: false,
+      );
+      read = journal.localReading;
+      await start();
+      CardReading card() =>
+          CardReading.of(cards().ordered!.characters.last, cards().local['2']);
+      expect(card(), expected);
+      final details = container.read(characterAccessProvider.notifier);
+      await details.open('2');
+      expect(container.read(characterAccessProvider).local?.phase, phase);
+      details.close();
+      expect(card(), expected);
+      expect(cards().renewals, 0);
+    });
+  }
   test('Another device or independent reading', () async {
     server.routes[orderedPath] = (_) => json(
       accountBatch(

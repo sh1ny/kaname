@@ -10,8 +10,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../settings/settings_sections.dart';
+import '../data/account_types.dart';
 import '../data/character_access.dart';
 import '../logic/account.dart';
+import '../logic/account_actions.dart';
 import '../logic/account_destination.dart';
 import '../logic/character_access.dart';
 import '../logic/member_roster.dart';
@@ -284,6 +286,8 @@ final class _AccountCharactersState extends ConsumerState<AccountCharacters> {
         if (account case AccountBrowser(attempt: final attempt)
             when attempt.linking) ...[
           Text(l.esiRosterLinkInstruction),
+          if (account.notice != AccountNotice.none)
+            AccountNoticeLine(account.notice, browser: true),
           Wrap(
             children: [
               FilledButton(
@@ -324,6 +328,15 @@ final class _AccountCharactersState extends ConsumerState<AccountCharacters> {
                 ?.navigate(tracked.attempt.url),
             onCancel: ref.read(signInProvider.notifier).cancel,
           ),
+        if (account
+            case AccountIdle(
+              rosterAction: true,
+              unknownLink: false,
+              addition: null,
+              :final notice,
+            )
+            when notice != AccountNotice.none)
+          AccountNoticeLine(notice, browser: false),
         if (account case AccountIdle(unconfirmedRemoval: final effect?))
           UnconfirmedRemoval(effect),
         if (legacy) ...[
@@ -348,7 +361,11 @@ final class _AccountCharactersState extends ConsumerState<AccountCharacters> {
           )
         else if (state is MemberRosterFailed) ...[
           Semantics(liveRegion: true, child: Text(l.accountFailed)),
-          if (account is AccountIdle && account.unconfirmedRemoval == null)
+          if (account is AccountIdle &&
+              !account.rosterAction &&
+              account.unconfirmedRemoval == null &&
+              account.removed == null &&
+              ref.watch(accountMessagesProvider) == null)
             Text(l.accountUnchanged),
           _retryButton(l),
         ] else if (ready != null && batch != null) ...[

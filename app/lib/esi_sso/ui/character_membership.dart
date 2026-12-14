@@ -29,6 +29,7 @@ final class CharacterMembership extends ConsumerStatefulWidget {
 
 class _MembershipState extends ConsumerState<CharacterMembership> {
   bool _pending = false;
+  bool _successExpired = false;
   MemberAccountStatus? _answer;
   String? _expected;
   final _focus = FocusNode();
@@ -45,6 +46,7 @@ class _MembershipState extends ConsumerState<CharacterMembership> {
     _timer?.cancel();
     setState(() {
       _pending = true;
+      _successExpired = false;
       _expected = main;
       _answer = null;
     });
@@ -58,7 +60,7 @@ class _MembershipState extends ConsumerState<CharacterMembership> {
     });
     if (status == MemberAccountStatus.mainChanged) {
       _timer = Timer(const Duration(milliseconds: 2600), () {
-        if (mounted) setState(() => _answer = null);
+        if (mounted) setState(() => _successExpired = true);
       });
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -93,19 +95,38 @@ class _MembershipState extends ConsumerState<CharacterMembership> {
         ready != null &&
         ready.page.next == null &&
         !ready.page.characters.any((c) => c.characterId == id);
-    final result = switch (_answer) {
-      null => null,
-      _ when isMain => l.accountNewMain(name),
-      _ when failed => '${l.accountMainOther(name)} ${l.accountMainUnknown}',
-      _ when main == null => null,
-      _ when missing =>
-        '${l.accountMainOther(name)} ${l.accountMainGone} ${l.accountMainStill(main.name)}',
-      _ when main.characterId != _expected =>
-        '${l.accountMainOther(name)} ${l.accountMainChanged(main.name)}',
-      MemberAccountStatus.unavailable =>
-        '${l.accountMainUncertain} ${l.accountMainStill(main.name)}',
-      _ => l.accountMainRefused(main.name),
-    };
+    // A write result describes the press. The reread describes the account
+    // now, including a different sign-in's later change.
+    String? message(MemberAccountStatus answer) {
+      final confirmed = answer == MemberAccountStatus.mainChanged;
+      if (isMain || confirmed && main == null) {
+        return failed || !_successExpired ? l.accountNewMain(name) : null;
+      }
+      if (!failed && main == null) return null;
+      final changed = main != null && main.characterId != _expected;
+      if (confirmed) {
+        final current = changed
+            ? l.accountMainChanged(main.name)
+            : l.accountMainStill(main!.name);
+        return missing ? '${l.accountMainGone} $current' : current;
+      }
+      final uncertain = answer == MemberAccountStatus.unavailable;
+      if (!uncertain && !failed && !missing && !changed) {
+        return l.accountMainRefused(main!.name);
+      }
+      final outcome = uncertain
+          ? l.accountMainUncertain
+          : l.accountMainOther(name);
+      if (failed) return '$outcome ${l.accountMainUnknown}';
+      if (missing) {
+        return '$outcome ${l.accountMainGone} ${l.accountMainStill(main!.name)}';
+      }
+      return changed
+          ? '$outcome ${l.accountMainChanged(main.name)}'
+          : '$outcome ${l.accountMainStill(main!.name)}';
+    }
+
+    final result = _answer == null ? null : message(_answer!);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -117,6 +138,8 @@ class _MembershipState extends ConsumerState<CharacterMembership> {
             skipTraversal: true,
             child: Semantics(liveRegion: true, child: Text(result)),
           ),
+        if (failed && _answer == MemberAccountStatus.mainChanged)
+          Semantics(liveRegion: true, child: Text(l.accountFailed)),
         if (failed && _answer != null)
           TextButton(
             onPressed: ref.read(memberRosterProvider.notifier).refresh,

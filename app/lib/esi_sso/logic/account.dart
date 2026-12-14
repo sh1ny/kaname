@@ -94,6 +94,7 @@ final class AccountIdle extends AccountState {
     this.loss,
     this.addition,
     this.unknownLink = false,
+    this.rosterAction = false,
     this.removedSigner,
     this.removed,
     this.unconfirmedRemoval,
@@ -113,6 +114,9 @@ final class AccountIdle extends AccountState {
 
   /// The app has to reload before describing an uncertain Add.
   final bool unknownLink;
+
+  /// The last action came from Add or Make main, not a Settings control.
+  final bool rosterAction;
 
   /// A confirmed self-removal, cleared as soon as the pilot signs in.
   final String? removedSigner;
@@ -469,6 +473,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     if (api == null || !api.secure || (scoped || link) && connected == null) {
       state = AccountIdle(
         connected: connected,
+        rosterAction: link,
         notice: AccountNotice.unavailable,
       );
       return;
@@ -508,6 +513,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     }
     state = attempt == null
         ? AccountIdle(
+            rosterAction: link,
             sessionEnded:
                 link && connected != null && notice == AccountNotice.signedOut,
             connected: link && notice == AccountNotice.signedOut
@@ -578,6 +584,7 @@ final class AccountNotifier extends Notifier<AccountState> {
         notice: notice,
         addition: addition,
         unknownLink: unknownLink,
+        rosterAction: before.attempt.linking,
       ),
     };
   }
@@ -841,8 +848,12 @@ final class AccountNotifier extends Notifier<AccountState> {
       return null;
     }
     state = switch (result) {
-      MemberAccountStatus.mainChanged || MemberAccountStatus.unlinked =>
-        AccountIdle(connected: session, removed: undo == null ? effect : null),
+      MemberAccountStatus.mainChanged ||
+      MemberAccountStatus.unlinked => AccountIdle(
+        connected: session,
+        removed: undo == null ? effect : null,
+        rosterAction: !unlink,
+      ),
       MemberAccountStatus.selfUnlinked => AccountIdle(
         removedSigner: effect?.name,
         notice: AccountNotice.signedOut,
@@ -860,13 +871,19 @@ final class AccountNotifier extends Notifier<AccountState> {
       ),
       MemberAccountStatus.refused => AccountIdle(
         connected: session,
-        notice: unlink ? AccountNotice.none : AccountNotice.memberRefused,
+        rosterAction: !unlink,
+        notice: unlink || revision != null
+            ? AccountNotice.none
+            : AccountNotice.memberRefused,
       ),
       MemberAccountStatus.unavailable when unlink =>
         _pendingUnlinks[session.origin]!,
       MemberAccountStatus.unavailable => AccountIdle(
         connected: session,
-        notice: AccountNotice.unavailable,
+        rosterAction: true,
+        notice: revision == null
+            ? AccountNotice.unavailable
+            : AccountNotice.none,
       ),
     };
     // A web tab ends the old session by its reference as soon as the unlink
@@ -955,10 +972,11 @@ final class AccountNotifier extends Notifier<AccountState> {
 
   /// Releases this app's browser attempt or asks the native listener to stop.
   void cancel() {
-    if (state is AccountBrowser) {
+    if (state case AccountBrowser(:final attempt)) {
       _epoch++;
       state = AccountIdle(
         connected: state.connected,
+        rosterAction: attempt.linking,
         notice: AccountNotice.cancelled,
       );
     } else if (_nativeState case AccountWorking(native: true)) {

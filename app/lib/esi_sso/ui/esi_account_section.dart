@@ -13,6 +13,7 @@ import '../data/account_types.dart';
 import '../data/desktop_platform.dart';
 import '../logic/account.dart';
 import '../logic/account_destination.dart';
+import 'account_actions.dart';
 import 'character_unlink_dialog.dart';
 import 'skills_refusal_view.dart';
 
@@ -65,6 +66,8 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
       _ => null,
     };
     final notice = switch (action) {
+      AccountIdle(rosterAction: true) => AccountNotice.none,
+      AccountBrowser(:final attempt) when attempt.linking => AccountNotice.none,
       AccountIdle(:final notice) => notice,
       AccountBrowser(:final notice) => notice,
       AccountWorking() ||
@@ -216,27 +219,7 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
         ] else if (desktopState is AsyncData<DesktopAccount?>)
           Text(l10n.esiNativeUnavailable),
         if (notice != AccountNotice.none)
-          Semantics(
-            liveRegion: true,
-            child: Text(switch (notice) {
-              AccountNotice.none => '',
-              AccountNotice.unavailable => l10n.esiUnavailable,
-              AccountNotice.busy => l10n.esiSkillsBusy,
-              AccountNotice.cancelled => l10n.esiCancelled,
-              AccountNotice.pending =>
-                state is AccountBrowser
-                    ? l10n.esiBrowserInstruction
-                    : l10n.esiHolderPending,
-              AccountNotice.blocked => l10n.esiBlocked,
-              AccountNotice.signedOut => l10n.esiSignedOut,
-              AccountNotice.reauthorize => l10n.esiReauthorize,
-              AccountNotice.takeNotAccepted => l10n.esiTakeNotAccepted,
-              AccountNotice.takeUnconfirmed => l10n.esiTakeUnconfirmed,
-              AccountNotice.memberLinked => l10n.esiRosterLinked,
-              AccountNotice.memberMainRequired => l10n.esiRosterMainRequired,
-              AccountNotice.memberRefused => l10n.esiRosterRefused,
-            }),
-          ),
+          AccountNoticeLine(notice, browser: state is AccountBrowser),
         if (action case AccountIdle(refusal: final refusal?))
           SkillsRefusalView(refusal, now: widget.now()),
         if (action case AccountIdle(skills: (:final count, :final totalSp)))

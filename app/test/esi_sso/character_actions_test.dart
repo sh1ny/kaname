@@ -325,16 +325,68 @@ void main() {
     server.routes[make] = (_) => json({}, 503);
     server.routes[orderedPath] = (_) => json({}, 503);
     await tap(t, 'Make main');
-    expect(find.textContaining("can't say who your main is"), findsOneWidget);
+    expect(
+      find.text(
+        "Kaname couldn't confirm your new main. Your characters couldn't be reloaded either, so Kaname can't say who your main is.",
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Nothing changed on your account.'), findsNothing);
     first
       ..main = accountCard(3)
       ..characters = [accountCard(3), accountCard(2), accountCard(1)]
       ..total = 3;
     server.routes[orderedPath] = (_) => json(first.toJson());
     await tap(t, 'Check again');
-    expect(find.textContaining('Your main is Pilot 3 now.'), findsOneWidget);
+    expect(
+      find.text(
+        "Kaname couldn't confirm your new main. Your main is Pilot 3 now.",
+      ),
+      findsOneWidget,
+    );
     expect(server.to(make), hasLength(1));
   });
+  for (final detached in [false, true]) {
+    testWidgets(
+      'Confirmed main, failed reload, then another change (removed: $detached)',
+      (t) async {
+        freshDetails();
+        await details(t);
+        server.routes[make] = (_) => json(
+          MemberAccountMutation(status: MemberAccountStatus.mainChanged)
+              .toJson(),
+        );
+        server.routes[orderedPath] = (_) => json({}, 503);
+        await tap(t, 'Make main');
+        expect(find.text('Pilot 2 is your main now'), findsOneWidget);
+        expect(
+          find.text("Kaname couldn't load your characters."),
+          findsWidgets,
+        );
+        expect(find.text('Nothing changed on your account.'), findsNothing);
+        await t.pump(const Duration(seconds: 3));
+        expect(find.text('Check again'), findsOneWidget);
+        first
+          ..main = accountCard(3)
+          ..characters = [
+            accountCard(3),
+            if (!detached) accountCard(2),
+            accountCard(1),
+          ]
+          ..total = detached ? 2 : 3;
+        server.routes[orderedPath] = (_) => json(first.toJson());
+        await tap(t, 'Check again');
+        expect(find.textContaining('Your main is Pilot 3'), findsOneWidget);
+        expect(
+          find.textContaining('It is no longer on your account.'),
+          detached ? findsOneWidget : findsNothing,
+        );
+        expect(find.textContaining("couldn't make"), findsNothing);
+        expect(find.textContaining("couldn't change"), findsNothing);
+        expect(server.to(make), hasLength(1));
+      },
+    );
+  }
   for (final result in ['refused', 'lost', 'new']) {
     testWidgets('Main reload after $result answer', (t) async {
       freshDetails();

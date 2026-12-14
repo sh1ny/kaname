@@ -169,6 +169,77 @@ void main() {
     expect(tab.timers.waiting, isEmpty);
     expect(calls, 4);
   });
+  for (final reset in [false, true]) {
+    test('A first-page name arrives after leaving (new run: $reset)', () async {
+      const labels = '/api/memberRoster/labels';
+      final release = Completer<void>();
+      final first = accountBatch(1, total: 1)..labelRequest = 'first';
+      first.characters.first.affiliation = MemberAffiliation(
+        corporationId: '7',
+        observedAt: DateTime.utc(2026),
+      );
+      server.routes[orderedPath] = (_) => json(first.toJson());
+      server.routes[labels] = (_) async {
+        await release.future;
+        return json([
+          OrganisationLabel(
+            alliance: false,
+            subject: '7',
+            name: 'Lamplight Holdings',
+            ticker: 'LAMP',
+          ).toJson(),
+        ]);
+      };
+      await tab.startRoster();
+      expect(server.to(labels), hasLength(1));
+      tab.reader.leave();
+      if (reset) {
+        first.labelRequest = null;
+        await tab.reader.refresh();
+      }
+      release.complete();
+      await settle();
+      expect(
+        tab.loaded.labels[(alliance: false, subject: '7')]?.name,
+        reset ? isNull : 'Lamplight Holdings',
+      );
+      expect(server.to(labels), hasLength(1));
+    });
+  }
+  test('Back drops a label still in flight for the extra page', () async {
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    final more = accountBatch(51, total: 51)..labelRequest = 'more';
+    more.characters.single.affiliation = MemberAffiliation(
+      corporationId: '7',
+      observedAt: DateTime.utc(2026),
+    );
+    server.routes[orderedPath] = (_) => json(
+      (server.to(orderedPath).length == 1 ? accountBatch(1, total: 51) : more)
+          .toJson(),
+    );
+    server.routes['/api/memberRoster/labels'] = (_) async {
+      entered.complete();
+      await release.future;
+      return json([
+        OrganisationLabel(
+          alliance: false,
+          subject: '7',
+          name: 'Later',
+          ticker: 'LAST',
+        ).toJson(),
+      ]);
+    };
+    await tab.startRoster();
+    await tab.reader.next();
+    await entered.future;
+    expect(server.to('/api/memberRoster/labels'), hasLength(1));
+    tab.reader.leave();
+    release.complete();
+    await settle();
+    expect(tab.loaded.labels, isEmpty);
+    expect(tab.loaded.page.characters.last.characterId, '50');
+  });
   test('No automatic downgrade', () async {
     server.routes[orderedPath] = (_) => json({}, 404);
     await tab.startRoster();

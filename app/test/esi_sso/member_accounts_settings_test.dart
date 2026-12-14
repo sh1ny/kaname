@@ -23,6 +23,9 @@ import 'package:kaname_client/kaname_client.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/pump_shell.dart';
+import 'support/gate_support.dart' show AnsweringHealth;
+
 const _next = 'Next characters';
 const _unlink = 'Unlink';
 const _recover = 'Revoke old session';
@@ -89,7 +92,6 @@ void main() {
       await _tap(tester, 'Add a character', settle: false);
       await _tap(tester, 'Finish linking', settle: false);
       await tester.pump();
-      expect(find.text('Character linked.'), findsOneWidget);
       expect(find.text('Signed in as: Alt Pilot'), findsOneWidget);
       expect(
         server.linkRequests.map((request) => request.url.pathSegments.last),
@@ -542,6 +544,85 @@ void main() {
       expect(server.unlinkCalls, 1);
     }, () => MockClient(server.call));
   });
+
+  for (final fault in [
+    'begin',
+    'complete',
+    'pending',
+    'main',
+    'refused',
+    'linked',
+  ]) {
+    testWidgets('Native account route reports $fault without Settings', (
+      t,
+    ) async {
+      final server = _Server();
+      await http.runWithClient(() async {
+        final app = await pumpShell(
+          t,
+          location: '/settings/account',
+          health: AnsweringHealth(),
+          target: ConfiguredServer(Uri.parse('https://kaname.test/api/')),
+          extraOverrides: [
+            desktopAccountProvider.overrideWith((_) async => null),
+          ],
+        );
+        final account = app.container.read(accountProvider.notifier);
+        await account.start();
+        await account.complete(code: '123456');
+        await t.pumpAndSettle();
+        expect(find.byType(EsiAccountSection), findsNothing);
+        if (fault == 'refused') {
+          server.refuseMain = true;
+          await _tap(t, 'Make main');
+          expect(
+            find.text('Kaname did not change the linked characters.'),
+            findsOneWidget,
+          );
+          return;
+        }
+        if (fault == 'main') {
+          server.mainAuthFailure = 401;
+          await _tap(t, 'Make main');
+          expect(
+            find.text('Kaname could not complete the EVE request.'),
+            findsOneWidget,
+          );
+          return;
+        }
+        server
+          ..refuseLinkStart = fault == 'begin'
+          ..refuseLink = fault == 'complete';
+        if (fault == 'pending') {
+          server
+            ..refusedRoute = 'complete'
+            ..refusedResponse = () => _json({'status': 'pending'}, 202);
+        }
+        await _tap(t, 'Add a character');
+        if (fault != 'begin') await _tap(t, 'Finish linking');
+        if (fault == 'linked') {
+          expect(
+            find.text('The character you chose is on your account.'),
+            findsOneWidget,
+          );
+          expect(find.text('Undo'), findsNothing);
+          return;
+        }
+        expect(
+          find.text(
+            fault == 'pending'
+                ? 'Approve in your browser, then return here.'
+                : 'This account, device, or scope cannot perform the request.',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Finish linking'),
+          fault == 'pending' ? findsOneWidget : findsNothing,
+        );
+      }, () => MockClient(server.call));
+    });
+  }
 
   for (final atStart in [false, true]) {
     for (final status in [401, 200, 503]) {
@@ -1109,6 +1190,7 @@ final class _Server {
   final linkRequests = <http.Request>[];
   final mainBearers = <String>[];
   int? mainAuthFailure;
+  bool refuseMain = false;
   int signIns = 0;
   int nextPageCalls = 0;
   int unlinkCalls = 0;
@@ -1133,6 +1215,8 @@ final class _Server {
       'admin': false,
     };
     switch (request.url.pathSegments) {
+      case ['auth', 'esi', 'sessions']:
+        return _json({}, 404);
       case ['api', 'memberRoster', 'page']:
         rosterRequests.add(request);
         if (rosterDenied) {
@@ -1200,8 +1284,11 @@ final class _Server {
           return _json({'status': 'authenticationFailed'}, status);
         }
         return _json(
-          MemberAccountMutation(status: MemberAccountStatus.mainChanged)
-              .toJson(),
+          MemberAccountMutation(
+            status: refuseMain
+                ? MemberAccountStatus.refused
+                : MemberAccountStatus.mainChanged,
+          ).toJson(),
         );
     }
     if (refusedResponse case final refuse?

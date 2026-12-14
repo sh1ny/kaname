@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart' show addTearDown;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/data/session_credential.dart';
 import 'package:kaname_app/esi_sso/data/web_session_platform.dart';
@@ -417,13 +418,14 @@ List<Override> webTabOverrides(
   FakeWebPlatform platform,
   FakeTimers timers, {
   Uri? base,
+  DesktopAccount? desktop,
 }) => [
   serverTargetProvider.overrideWithBuild(
     (_, _) => ConfiguredServer(base ?? webServerBase),
   ),
   webSessionPlatformProvider.overrideWithValue(platform),
   accountTimersProvider.overrideWithValue(timers.create),
-  desktopAccountProvider.overrideWith((_) async => null),
+  desktopAccountProvider.overrideWith((_) async => desktop),
 ];
 
 /// One browser tab: its own app state over a shared [server].
