@@ -6,10 +6,13 @@ import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../shell/logic/session_actions.dart';
 import '../data/account_types.dart';
 import '../data/character_access.dart';
 import '../data/desktop_platform.dart';
 import '../logic/account.dart';
+import '../logic/member_roster.dart';
+import 'account_access.dart';
 import 'character_monogram.dart';
 
 /// The same checked confirmation serves every entry point for removing an alt.
@@ -39,11 +42,15 @@ final class UnconfirmedRemoval extends StatelessWidget {
       liveRegion: true,
       child: Text(
         [
-          l.unlinkLost(effect.name),
-          effect.server
-              ? l.unlinkConditionalServer(effect.name)
-              : l.unlinkConditional(effect.name),
-          if (effect.local) l.unlinkLocalDone,
+          if (effect.undo)
+            l.accountUndoUnknown(effect.name)
+          else ...[
+            l.unlinkLost(effect.name),
+            effect.server
+                ? l.unlinkConditionalServer(effect.name)
+                : l.unlinkConditional(effect.name),
+            if (effect.local) l.unlinkLocalDone,
+          ],
         ].join(' '),
       ),
     );
@@ -102,7 +109,7 @@ final class _DialogState extends ConsumerState<_Dialog> {
     );
     final review = await ref
         .read(accountProvider.notifier)
-        .checkUnlink(widget.character);
+        .checkUnlink(widget.character, expectedMain: widget.main.characterId);
     if (!mounted) return;
     _timer?.cancel();
     setState(() {
@@ -113,7 +120,7 @@ final class _DialogState extends ConsumerState<_Dialog> {
   }
 
   Future<void> _send() async {
-    if (_stage != _Stage.ready) return;
+    if (_stage != _Stage.ready || ref.read(accountBusyProvider)) return;
     setState(() => _stage = _Stage.sending);
     final result = await ref
         .read(accountProvider.notifier)
@@ -202,7 +209,7 @@ final class _DialogState extends ConsumerState<_Dialog> {
             FilledButton(onPressed: _check, child: Text(l.gateTryAgain)),
           if (_stage == _Stage.ready)
             FilledButton(
-              onPressed: _send,
+              onPressed: ref.watch(accountBusyProvider) ? null : _send,
               child: Text(
                 widget.self ? l.unlinkSelfAction : l.unlinkAction(name),
               ),
@@ -215,6 +222,17 @@ final class _DialogState extends ConsumerState<_Dialog> {
   Widget _confirmation(AppLocalizations l, UnlinkReview review) {
     final name = review.character.name;
     final info = review.details;
+    final effect = info?.consequence;
+    final org = effect?.rank == 'member' && effect?.remaining != 'member'
+        ? switch (ref.watch(memberRosterProvider)) {
+            MemberRosterReady(
+              ordered: OrderedRosterPage(access: final access?),
+              :final labels,
+            ) =>
+              organisationName(access, labels, l),
+            _ => null,
+          }
+        : null;
     final remote =
         !review.here &&
         !review.unresolved &&
@@ -249,6 +267,18 @@ final class _DialogState extends ConsumerState<_Dialog> {
           ),
         Text(widget.self ? l.unlinkOtherSignOut(name) : l.unlinkSignOut(name)),
         if (!blocked) Text(l.unlinkNew(name)),
+        if (effect != null && effect.remaining != effect.rank)
+          Text(
+            [
+              if (effect.rank == 'guest')
+                l.accountOnlyGuest(name)
+              else if (org != null)
+                l.accountOnlyMember(name, org)
+              else
+                l.accountMemberEnds,
+              if (effect.name != null) l.accountStaysGuest(effect.name!),
+            ].join(' '),
+          ),
         if (info == null)
           Text(l.unlinkOld(name))
         else if (review.unresolved)

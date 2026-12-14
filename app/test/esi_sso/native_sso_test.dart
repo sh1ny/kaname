@@ -1073,6 +1073,34 @@ END
         }
       };
     });
+    test(
+      'A rejected grant matches only its original journal generation',
+      () async {
+        await fresh();
+        Future<bool?> reject(int offset) => device.store.withCharacter<bool>(
+          456,
+          wait: true,
+          update: (entry) async => (
+            value: true,
+            next: VaultRecord(
+              authorization: (
+                character: 456,
+                holder: entry!.authorization.holder,
+                generation: entry.authorization.generation + offset,
+              ),
+              status: VaultStatus.dead,
+              sealedCredential: null,
+              fence: entry.fence,
+              leaseUntil: null,
+            ),
+          ),
+        );
+        await reject(0);
+        expect((await local()).needsApproval, true);
+        await reject(1);
+        expect((await local()).needsApproval, false);
+      },
+    );
     test('A session change while checking a solo join keeps the original character', () async {
       final solo = _character(456, phase: DevicePhase.solo);
       device.store.save(solo);

@@ -118,6 +118,11 @@ final class ScopePolicy {
     {ScopeClass.characterSkills: _Rule.optional},
   );
 
+  /// Whether Skills needs no per-character consent under this policy.
+  bool get requiresSkills =>
+      _modules.contains(_Module.personalSkills) &&
+      _rules[ScopeClass.characterSkills] == _Rule.required;
+
   /// Requests the local Skills class before a reservation's owner is known.
   /// This cannot authorize a read. Activation requires a signed matching owner.
   Set<String> get reservationScopes =>

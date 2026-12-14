@@ -88,11 +88,11 @@ Use `member`, `guest`, or `none` and positive decimal IDs. An empty or unset
 setting assigns no state. An invalid value, duplicate selector, or value over
 16 KiB prevents startup and names the setting.
 
-Connected ESI Settings shows the account's strongest state across its linked,
-unblocked characters. It also shows each character's stored corporation and
-alliance IDs and observation time. A failed ESI lookup keeps the last valid
-observation. Refresh the roster to read the latest saved result. These rules
-do not control sign-in or ESI authorization.
+**Account and characters** shows the strongest state among the account's
+linked, unblocked characters. It names the characters that give the pilot
+that status and lists active group memberships. A failed ESI lookup keeps
+the last valid affiliation. These rules do not control sign-in or ESI
+authorization.
 
 ### Permissions from member state
 
@@ -171,7 +171,7 @@ setup, and assignments never follow a character through transfer.
 ESI permissions come from `KANAME_ESI_SCOPE_POLICY`; a missing or invalid
 policy permits identity sign-in but does not grant a skills scope.
 
-In **Settings → EVE account**, open **Details** beside a linked character.
+In **Account and characters**, open the linked character's details.
 Use **Allow** to request Skills for that character, or **Allow again** to
 renew it. **Remove** stops new reads even if the server requires Skills.
 It clears the permission in Kaname, not at EVE Online. To change where a
@@ -192,6 +192,29 @@ character signed in. Kaname records the call under the character and account
 that made it, not whoever owns the character when EVE replies. Call history
 keeps metadata for seven days, not the Skills response. Removing permission
 stops new reads. It does not erase those records.
+
+### Upgrading account actions
+
+Upgrade the database and all servers that can change an account before
+serving the new app. Do not mix server versions. Older apps still work,
+but they lack Undo and may display account IDs. A new app on an older
+server can add a character without Undo.
+
+Only the session that added a character can undo it. Undo keeps the
+character's permissions. It cannot restore a retired account. The app
+offers Undo for eight active seconds. The server refuses it after five
+minutes, a main change or a change to that link.
+
+Before rolling back, stop all account writers and invalidate pending
+Undo requests in Postgres:
+
+```sql
+UPDATE esi_identity SET "linkDigest" = NULL, "linkExpiresAt" = NULL
+WHERE "linkDigest" IS NOT NULL;
+```
+
+Keep the extra columns and the current account data. Start the previous
+server version before reopening the site. Do not restore an older roster.
 
 ### Hostname and session cookie
 
@@ -232,7 +255,7 @@ on a tie. Kaname records the client and system families and approximate use
 in five-minute intervals. It does not store a device name, address or raw
 user agent for the list. Native apps still require sign-in after a restart.
 
-Open **Settings → Where you're signed in** to see your browsers and apps,
+Open **Settings → Account and characters → Where you're signed in** to see your browsers and apps,
 including sign-ins with your other characters. **This browser** or **This
 app** marks the one you're using. Its end date uses your local time.
 **Sign out** on another row ends just that sign-in, without asking you to
@@ -242,7 +265,7 @@ confirm. The next time you use that browser or app, sign in again.
 your account, including any you haven't loaded. It asks for confirmation.
 A sign-in that finishes after the server accepts your request stays active.
 If Kaname can't confirm the result, **Check again** only reads the list.
-It doesn't send another sign-out request. Return to Settings to see the
+It doesn't send another sign-out request. Return to Account and characters to see the
 result if you left while waiting. Reloading the tab or closing the app
 clears the reminder.
 
@@ -260,19 +283,24 @@ in the EVE application registration.
    its first administrator, or start with an existing administrator account.
    For a first claim, set `KANAME_ESI_SSO_ADMIN_CHARACTERS` to the main's CCP
    character ID. Run `mise run stack:up` and open `http://localhost/`.
-2. Sign in as the main in **Settings → EVE account** and link an alt using
-   **Link character**. After the server observes affiliation, select
-   **Refresh characters** in **Linked characters**. Check that the roster
+2. Sign in as the main. In **Settings → Account and characters**, choose
+   **Add a character** and approve the alt. After the server checks the
+   affiliation, reload the page. Check that the roster
    marks the main and lists the alt, that the main's saved affiliation is
    inside the tree, and that the account state is **Member**.
-   Copy the account ID, then sign in as the alt in another browser
-   profile. Confirm the same account ID, roster and account state.
+   Choose **Copy account ID**, then sign in as the alt in another browser
+   profile. Confirm that both sign-ins have the same roster, access and
+   group assignments. Kaname never displays the ID.
 3. Use a separate profile to sign in as a different in-tree account. Copy
    its account ID. Confirm it has **No access permissions** and no
    **Auto-update** switch under **Static data**. In the administrator's
    Settings, choose **Access → Manage access groups → Create group**.
    Give the group **Manage static data**, save it, open it and add the
-   target account ID under **Members**.
+   target account ID under **Members**. Only share the copied ID with the
+   admin who asked for it. To find an assignment later, paste the ID and
+   choose **Find in this list**. A miss covers only loaded rows. Choose
+   **Show more** and look again. Without a match, check with the pilot
+   before removing an account: adding it back requires the pilot’s ID.
 4. In the target profile, stay signed in and choose **Refresh access**.
    Confirm **Manage static data** and the **Auto-update** switch appear.
    Toggle **Auto-update**, wait for the confirmed value, then restore the
@@ -281,10 +309,11 @@ in the EVE application registration.
    the switch and permission are gone. Public static-data status is still
    visible.
 5. In another profile, sign in with an unlinked character outside the tree.
-   After an affiliation observation, select **Refresh characters** and
-   **Refresh access**. Verify there is no member state, no access permission, no
-   group-management action, no static-data controls and no ESI route
-   totals. **My calls** is still available.
+   After the server checks the character’s affiliation, reload the page.
+   If that account has no other access, check that Kaname shows the no-access
+   page. If it can still open Settings, choose **Refresh access** and verify
+   that the character does not confer member access. Check any remaining
+   permissions against the account’s other characters and groups.
 
 ### Before the M4 owner walk
 
@@ -316,7 +345,7 @@ It does not link characters based on matching owner hashes.
 It removes sessions that have already expired by Postgres UTC and sessions
 with no signing identity.
 
-In connected ESI Settings, sign in and choose **Link character**. Complete
+Sign in, open **Settings → Account and characters** and choose **Add a character**. Complete
 CCP sign-in with the alt and finish the link in Kaname. You can select a
 different main or unlink any other character. Switching main does not grant
 administrator access. Unlink signs out every session that used the removed
@@ -381,8 +410,8 @@ check before activation.
    ```
 
 3. Run `mise run stack:up` and open `http://localhost/`, not `127.0.0.1`.
-   Sign in through EVE. Back in Kaname, open **Settings → EVE account**
-   and choose **Details** beside the character. Choose **Allow**, then
+   Sign in through EVE. Back in Kaname, open **Settings → Account and characters**
+   and choose **More** on the character's card. Choose **Allow**, then
    **Allow on EVE Online**. Approve as that character and return to Kaname.
    **Read skills** shows a skill count and total skill points. Close Details
    and check **Settings → ESI call log → My calls** for a successful
@@ -558,6 +587,12 @@ for a newer build. Turn **Auto-update** off to stage a newer build without switc
 build it replaced so it is not immediately reactivated.
 
 ## Web app
+
+Connected apps load character portraits and corporation and alliance logos
+directly from `images.evetech.net`. EVE's image host sees the pilot's IP
+address and the requested character, corporation or alliance ID. It may also
+see your Kaname site's address. Kaname sends no credentials with these
+requests. If the host is blocked, the app uses initials or tickers instead.
 
 The web app is one `--wasm` build that holds two builds of the same code, and
 Flutter's loader picks one per browser:

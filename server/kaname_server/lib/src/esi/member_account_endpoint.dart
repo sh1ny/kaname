@@ -50,11 +50,79 @@ final class MemberAccountEndpoint extends Endpoint {
     ));
   }
 
+  /// Use the target and current main seen by this version of the account page.
+  Future<MemberAccountMutation> chooseMain(
+    Session session,
+    String characterId,
+    String revision,
+    String expectedMain,
+  ) {
+    final version = revision == '0' ? 0 : memberWireId(revision);
+    final main = memberWireId(expectedMain);
+    if (version == null || main == null) return _refused();
+    return _change(
+      session,
+      characterId,
+      null,
+      revision: version,
+      expectedMain: main,
+    );
+  }
+
+  /// Check the exact consequence shown when the removal dialog opened.
+  Future<MemberAccountMutation> removeCharacter(
+    Session session,
+    String characterId,
+    String revision,
+    String assignmentGeneration,
+    String phase,
+    bool removePermissions,
+    String expectedMain,
+    String rank,
+    String remainingRank,
+    String? remainingName,
+  ) {
+    final version = revision == '0' ? 0 : memberWireId(revision);
+    final generation = assignmentGeneration == '0'
+        ? 0
+        : memberWireId(assignmentGeneration);
+    final main = memberWireId(expectedMain);
+    final before = MemberState.values.asNameMap()[rank];
+    final after = MemberState.values.asNameMap()[remainingRank];
+    if (main == null ||
+        before == null ||
+        after == null ||
+        version == null ||
+        generation == null ||
+        phase.length > 20 ||
+        (generation == 0) != (phase == 'unassigned')) {
+      return _refused();
+    }
+    return _change(
+      session,
+      characterId,
+      (
+        revision: version,
+        generation: generation,
+        phase: phase,
+        remove: removePermissions,
+      ),
+      expectedMain: main,
+      effect: (rank: before, remaining: after, name: remainingName),
+    );
+  }
+
+  static Future<MemberAccountMutation> _refused() async =>
+      MemberAccountMutation(status: MemberAccountStatus.refused);
+
   Future<MemberAccountMutation> _change(
     Session session,
     String characterId,
-    UnlinkChoice? choice,
-  ) async {
+    UnlinkChoice? choice, {
+    int? revision,
+    int? expectedMain,
+    RemovalEffect? effect,
+  }) async {
     final auth = session.authenticated;
     final sessions = SsoSessions.forPod(session.serverpod);
     final account = auth == null ? null : memberWireId(auth.userIdentifier);
@@ -78,8 +146,21 @@ final class MemberAccountEndpoint extends Endpoint {
       );
       final accounts = MemberAccounts(sessions, _callLog);
       final result = choice != null
-          ? await accounts.unlink(session, actor, character, choice)
-          : await accounts.makeMain(session, actor, character);
+          ? await accounts.unlink(
+              session,
+              actor,
+              character,
+              choice,
+              effect: effect,
+              expectedMain: expectedMain,
+            )
+          : await accounts.makeMain(
+              session,
+              actor,
+              character,
+              revision: revision,
+              expectedMain: expectedMain,
+            );
       return MemberAccountMutation(status: result);
     } on Exception {
       return MemberAccountMutation(status: MemberAccountStatus.unavailable);

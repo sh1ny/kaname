@@ -6,7 +6,7 @@ Lets a person reach any page they may open, and run the shell's commands, by typ
 ## Requirements
 
 ### Requirement: The search field offers pages
-The top bar's search field SHALL offer, as a Pages group above game-data results, every page of every visible area that matches the query: today the Settings page, the licences page, the game-data change report and, when the person's confirmed access says they manage groups (as the Settings link to it requires), access management. Choosing a page SHALL open it and close the search.
+The top bar's search field SHALL offer, as a Pages group above game-data results, every page of every visible area that matches the query: today the Settings page, the connected Account and characters page, the licences page, the game-data change report and, when the person's confirmed access says they manage groups (as the Settings link to it requires), access management. Choosing a page SHALL open it and close the search.
 
 #### Scenario: A page by name
 - **WHEN** the person types `licen`
@@ -24,8 +24,15 @@ The top bar's search field SHALL offer, as a Pages group above game-data results
 - **WHEN** the query matches no page and no command
 - **THEN** no Pages or Commands group is shown, and game-data results show as before
 
+#### Scenario: The account page is connected only
+
+- **WHEN** a signed-in pilot with the frame searches for Account and characters
+- **THEN** the destination opens the same page as the character menu and closes search
+- **AND** a desktop without a server has no connected account destination
+
 ### Requirement: The search field offers commands
-The search field SHALL offer, as a Commands group between Pages and game-data results, the shell's commands that apply now: Use dark theme, Use light theme, Follow the system theme, Check the server again when a valid server address is set, Sign in when signed out, and Sign out when signed in and no account change is finishing. Choosing a command SHALL run it at once and close the search, except Sign in, which opens a page and follows the rules for choosing a page.
+
+Between Pages and game-data results the Commands group SHALL offer only applicable actions: dark, light and system theme, server check for a valid address, Sign in when signed out, Sign out when signed in and idle (including after Cancel hides a pending web approval), Add a character for a connected account and renewal for eligible rejected grants. Choosing one SHALL close search and start the same action as its normal control. Sign in opens the account section.
 
 #### Scenario: The highlighted command changes underneath
 - **WHEN** Sign in is highlighted and a sign-in finishes elsewhere, so Sign out takes its place in the list, and the person presses Enter
@@ -50,6 +57,17 @@ The search field SHALL offer, as a Commands group between Pages and game-data re
 #### Scenario: Sign out while an account change finishes
 - **WHEN** a character is signed in, an account change is still finishing, and the person types `sign`
 - **THEN** Sign out is not listed
+
+#### Scenario: Character commands reuse the approval prompts
+
+- **WHEN** a connected pilot invokes Add a character or chooses to sign a character in again from search
+- **THEN** the app opens the same identity-only link prompt or the targeted permission prompt as the menu and does not send an approval on the search press
+
+#### Scenario: An outstanding attempt or a changed session
+
+- **WHEN** another approval is waiting, a new credential replaces the session or the highlighted character ceases to need renewal
+- **THEN** the unavailable action cannot run and the same Enter press cannot select another character
+- **AND** after Cancel hides a web approval, search offers Sign out for the original session but no second approval until the first settles
 
 ### Requirement: Pages and commands match by words in any order
 A page or command SHALL match when every word of the query, compared without regard to case, starts a word of its name, its area's name or one of its listed synonyms. Every match SHALL be listed. Matches SHALL be ordered by the position, in their own name, of the earliest word that a query word starts (a match only through its area or a synonym comes after every match through its name), then alphabetically. A blank query SHALL show no Pages or Commands group.

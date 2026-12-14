@@ -13,6 +13,7 @@ import 'package:kaname_app/esi_sso/data/desktop_platform.dart';
 import 'package:kaname_app/esi_sso/data/session_credential.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/call_log.dart';
+import 'package:kaname_app/esi_sso/ui/account_page.dart';
 import 'package:kaname_app/esi_sso/ui/call_log_panel.dart';
 import 'package:kaname_app/esi_sso/ui/esi_account_section.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
@@ -21,6 +22,9 @@ import 'package:kaname_app/server/logic/server_status.dart';
 import 'package:kaname_client/kaname_client.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../support/pump_shell.dart';
+import 'support/gate_support.dart' show AnsweringHealth;
 
 const _next = 'Next characters';
 const _unlink = 'Unlink';
@@ -52,7 +56,7 @@ void main() {
     final history = _HistoryRequests();
     await http.runWithClient(() async {
       await _open(tester, history: history);
-      expect(find.text('Link character'), findsNothing);
+      expect(find.text('Add a character'), findsNothing);
       await _signIn(tester);
       expect(server.rosterRequests, hasLength(1));
       expect(server.rosterRequests.single.url.origin, 'https://kaname.test');
@@ -65,15 +69,15 @@ void main() {
       expect(find.text(_mainRequired), findsOneWidget);
       expect(find.text('Signed in as: Alt Pilot'), findsOneWidget);
       expect(find.text(_guest), findsOneWidget);
-      expect(find.text('Corporation ID: 40'), findsOneWidget);
-      expect(find.text('Alliance ID: 90'), findsOneWidget);
-      expect(find.text('Corporation ID: 41'), findsOneWidget);
-      expect(find.text('Alliance ID: 91'), findsOneWidget);
+      expect(find.text('Corporation ID: 40'), findsNothing);
+      expect(find.text('Alliance ID: 90'), findsNothing);
+      expect(find.text('Corporation ID: 41'), findsNothing);
+      expect(find.text('Alliance ID: 91'), findsNothing);
       final localDate = DateFormat.yMMMd('en')
           .add_jm()
           .format(_affiliation('40').observedAt.toLocal());
       expect(find.text('$_observationPrefix $localDate'), findsNWidgets(2));
-      expect(find.text('Link character'), findsOneWidget);
+      expect(find.text('Add a character'), findsOneWidget);
       expect(find.text('Make main'), findsOneWidget);
       expect(find.text(_unlink), findsOneWidget);
       final firstPage = _historyPage('1', 'History before link', next: true);
@@ -85,10 +89,9 @@ void main() {
       expect(history.requests.last.after?.toJson(), firstPage.next!.toJson());
       final oldPage = history.pages.last;
 
-      await _tap(tester, 'Link character', settle: false);
+      await _tap(tester, 'Add a character', settle: false);
       await _tap(tester, 'Finish linking', settle: false);
       await tester.pump();
-      expect(find.text('Character linked.'), findsOneWidget);
       expect(find.text('Signed in as: Alt Pilot'), findsOneWidget);
       expect(
         server.linkRequests.map((request) => request.url.pathSegments.last),
@@ -141,8 +144,9 @@ void main() {
       expect(find.text(_member), findsOneWidget);
       expect(find.text('Main: Main Pilot'), findsOneWidget);
       expect(find.text('Signed in as: Alt Pilot'), findsOneWidget);
+      expect(find.text('Corporation not known yet'), findsNWidgets(3));
       for (final id in ['400', '410', '420']) {
-        expect(find.text('Corporation ID: $id'), findsOneWidget);
+        expect(find.text('Corporation ID: $id'), findsNothing);
       }
       expect(find.textContaining(_observationPrefix), findsNWidgets(3));
     }, () => MockClient(server.call));
@@ -187,7 +191,7 @@ void main() {
       expect(find.text(_none), findsOneWidget);
       expect(find.text('No alliance'), findsOneWidget);
       expect(find.text(_unknown), findsOneWidget);
-      expect(find.text('Corporation ID: 40'), findsOneWidget);
+      expect(find.text('Corporation ID: 40'), findsNothing);
       expect(find.textContaining(_observationPrefix), findsOneWidget);
     }, () => MockClient(server.call));
   });
@@ -204,14 +208,14 @@ void main() {
       await _open(tester);
       await _signIn(tester);
       expect(find.text(_member), findsOneWidget);
-      expect(find.text('Corporation ID: 400'), findsOneWidget);
+      expect(find.text('Corporation ID: 400'), findsNothing);
       server.firstPage = _page(
         state: MemberState.guest,
         mainAffiliation: _affiliation('401'),
       );
       await _tap(tester, 'Refresh characters');
       expect(find.text(_guest), findsOneWidget);
-      expect(find.text('Corporation ID: 401'), findsOneWidget);
+      expect(find.text('Corporation ID: 401'), findsNothing);
       expect(find.text('No alliance'), findsOneWidget);
       expect(find.text(_member), findsNothing);
       expect(find.text('Corporation ID: 400'), findsNothing);
@@ -541,6 +545,85 @@ void main() {
     }, () => MockClient(server.call));
   });
 
+  for (final fault in [
+    'begin',
+    'complete',
+    'pending',
+    'main',
+    'refused',
+    'linked',
+  ]) {
+    testWidgets('Native account route reports $fault without Settings', (
+      t,
+    ) async {
+      final server = _Server();
+      await http.runWithClient(() async {
+        final app = await pumpShell(
+          t,
+          location: '/settings/account',
+          health: AnsweringHealth(),
+          target: ConfiguredServer(Uri.parse('https://kaname.test/api/')),
+          extraOverrides: [
+            desktopAccountProvider.overrideWith((_) async => null),
+          ],
+        );
+        final account = app.container.read(accountProvider.notifier);
+        await account.start();
+        await account.complete(code: '123456');
+        await t.pumpAndSettle();
+        expect(find.byType(EsiAccountSection), findsNothing);
+        if (fault == 'refused') {
+          server.refuseMain = true;
+          await _tap(t, 'Make main');
+          expect(
+            find.text('Kaname did not change the linked characters.'),
+            findsOneWidget,
+          );
+          return;
+        }
+        if (fault == 'main') {
+          server.mainAuthFailure = 401;
+          await _tap(t, 'Make main');
+          expect(
+            find.text('Kaname could not complete the EVE request.'),
+            findsOneWidget,
+          );
+          return;
+        }
+        server
+          ..refuseLinkStart = fault == 'begin'
+          ..refuseLink = fault == 'complete';
+        if (fault == 'pending') {
+          server
+            ..refusedRoute = 'complete'
+            ..refusedResponse = () => _json({'status': 'pending'}, 202);
+        }
+        await _tap(t, 'Add a character');
+        if (fault != 'begin') await _tap(t, 'Finish linking');
+        if (fault == 'linked') {
+          expect(
+            find.text('The character you chose is on your account.'),
+            findsOneWidget,
+          );
+          expect(find.text('Undo'), findsNothing);
+          return;
+        }
+        expect(
+          find.text(
+            fault == 'pending'
+                ? 'Approve in your browser, then return here.'
+                : 'This account, device, or scope cannot perform the request.',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Finish linking'),
+          fault == 'pending' ? findsOneWidget : findsNothing,
+        );
+      }, () => MockClient(server.call));
+    });
+  }
+
   for (final atStart in [false, true]) {
     for (final status in [401, 200, 503]) {
       final phase = atStart ? 'start' : 'completion';
@@ -563,14 +646,14 @@ void main() {
             expect(find.text('Original receipt'), findsOneWidget);
             await _tap(tester, 'Older calls', settle: false);
 
-            if (!atStart) await _tap(tester, 'Link character', settle: false);
+            if (!atStart) await _tap(tester, 'Add a character', settle: false);
             server
               ..viewerBearers.clear()
               ..viewerReply = viewerReply
               ..viewerFailure = status == 200 ? null : status;
             await _tap(
               tester,
-              atStart ? 'Link character' : 'Finish linking',
+              atStart ? 'Add a character' : 'Finish linking',
               settle: false,
             );
             expect(server.viewerBearers, ['Bearer ${'b' * 43}']);
@@ -691,7 +774,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('Original receipt'), findsOneWidget);
           server.viewerBearers.clear();
-          expect(find.text('Server: Alt Pilot'), findsOneWidget);
+          expect(find.text('Signed in as: Alt Pilot'), findsOneWidget);
           server.saved = route != 'complete';
           final details = find.text('Details').last;
           await tester.ensureVisible(details);
@@ -717,7 +800,7 @@ void main() {
             find.textContaining('The original device must park'),
             findsNothing,
           );
-          expect(find.text('Server: Alt Pilot'), findsOneWidget);
+          expect(find.text('Signed in as: Alt Pilot'), findsOneWidget);
         }, () => MockClient(server.call));
       },
     );
@@ -947,7 +1030,18 @@ Future<ProviderContainer> _open(
         supportedLocales: AppLocalizations.supportedLocales,
         home: const Scaffold(
           body: SingleChildScrollView(
-            child: Column(children: [EsiAccountSection(), CallLogPanel()]),
+            child: Column(
+              children: [
+                EsiAccountSection(),
+                CustomScrollView(
+                  shrinkWrap: true,
+                  primary: false,
+                  physics: NeverScrollableScrollPhysics(),
+                  slivers: [AccountCharacters()],
+                ),
+                CallLogPanel(),
+              ],
+            ),
           ),
         ),
       ),
@@ -971,6 +1065,14 @@ Future<void> _tap(
   expect(finder, findsOneWidget);
   await tester.ensureVisible(finder);
   await tester.tap(finder);
+  if (label == 'Add a character') {
+    await tester.pump();
+    final dialog = ModalRoute.of(tester.element(find.byType(AlertDialog)))!;
+    await tester.pump(dialog.transitionDuration);
+    await tester.tap(find.text('Sign in with EVE Online'));
+    await tester.pump();
+    await tester.pump(dialog.reverseTransitionDuration);
+  }
   if (label == _unlink) {
     // The old call-history page may still be loading behind the confirmation.
     // Finish this route's transition without waiting for that page.
@@ -1093,6 +1195,7 @@ final class _Server {
   final linkRequests = <http.Request>[];
   final mainBearers = <String>[];
   int? mainAuthFailure;
+  bool refuseMain = false;
   int signIns = 0;
   int nextPageCalls = 0;
   int unlinkCalls = 0;
@@ -1117,6 +1220,8 @@ final class _Server {
       'admin': false,
     };
     switch (request.url.pathSegments) {
+      case ['auth', 'esi', 'sessions']:
+        return _json({}, 404);
       case ['api', 'memberRoster', 'page']:
         rosterRequests.add(request);
         if (rosterDenied) {
@@ -1184,8 +1289,11 @@ final class _Server {
           return _json({'status': 'authenticationFailed'}, status);
         }
         return _json(
-          MemberAccountMutation(status: MemberAccountStatus.mainChanged)
-              .toJson(),
+          MemberAccountMutation(
+            status: refuseMain
+                ? MemberAccountStatus.refused
+                : MemberAccountStatus.mainChanged,
+          ).toJson(),
         );
     }
     if (refusedResponse case final refuse?

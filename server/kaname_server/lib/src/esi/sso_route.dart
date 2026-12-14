@@ -5,14 +5,16 @@ import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:serverpod/serverpod.dart';
 
 import '../access_control/capability_gate.dart';
-import '../generated/protocol.dart' show SsoIdentityRow;
+import '../generated/protocol.dart' show MemberState, SsoIdentityRow;
 import '../network/client_identity.dart';
 import '../network/trusted_proxies.dart';
 import 'character_action.dart';
 import 'character_permission.dart';
 import 'closing_page.dart';
 import 'esi_call_log_store.dart';
+import 'member_account_endpoint.dart' show memberWireId;
 import 'member_accounts.dart';
+import 'member_roster_store.dart';
 import 'server_sso_grants.dart';
 import 'session_client.dart';
 import 'sso_cookie_request.dart';
@@ -41,6 +43,7 @@ final class _Attempt {
     required this.notice,
     this.sourceSessionDigest,
     this.link,
+    this.privateLink = false,
   });
   final ClientKey client;
   final String id;
@@ -51,6 +54,7 @@ final class _Attempt {
   final DateTime expires;
   final SsoRequestedGrant? scoped;
   final MemberActor? link;
+  final bool privateLink;
   final _AttemptKind kind;
 
   /// The normalised return address; the only one ever used (C4).
@@ -257,6 +261,9 @@ final class SsoRoute {
       } on Object {
         return _failure(400);
       }
+      if (action == 'undo-link' || action == 'link-result') {
+        return await _linkAction(request, action == 'undo-link', raw, decoded);
+      }
       if (action.startsWith('character-')) {
         return await _characterRequest(request, action, raw, decoded);
       }
@@ -303,6 +310,71 @@ final class SsoRoute {
     }
   }
 
+  Future<Response> _linkAction(
+    Request request,
+    bool undo,
+    String raw,
+    Object? input,
+  ) async {
+    if (input is! Map<String, Object?> ||
+        input.length != 2 ||
+        ':'.allMatches(raw).length != 2) {
+      return _failure(400);
+    }
+    final proof = input['proof'];
+    final target = input[undo ? 'characterId' : 'attemptId'];
+    if (proof is! String || !_proof.hasMatch(proof) || target is! String) {
+      return _failure(400);
+    }
+    final id = undo ? memberWireId(target) : null;
+    if (undo ? id == null : !_proof.hasMatch(target)) return _failure(400);
+    if (request.headers['authorization'] != null &&
+        (!undo || _mixed(request))) {
+      return _failure(400);
+    }
+    final token = _credential(request);
+    if (token == null) return _failure(401);
+    if (_targetWork >= 16) return _failure(429);
+    _targetWork++;
+    try {
+      final result = await _withSession((s) async {
+        final viewer = await _sessions.viewerForKey(s, SessionKey.of(token));
+        if (viewer == null) return _failure(401);
+        final actor = (
+          account: viewer.accountId,
+          session: viewer.sessionId,
+          character: viewer.identity.characterId,
+        );
+        if (id != null) {
+          final reply = await _memberAccounts.undo(s, actor, id, proof);
+          if (reply == UndoResult.denied) return _failure(401);
+          return _json(200, {'status': reply.name});
+        }
+        final record = held
+            .read(
+              target,
+              (digest) => ssoDigestMatches(ssoDigest(proof), digest),
+            )
+            ?.addition;
+        if (record == null ||
+            record.actor != actor ||
+            !await _memberAccounts.collectible(s, actor, record.link)) {
+          return _failure(403);
+        }
+        return _json(200, record.link.privateResult());
+      });
+      if (result.statusCode == 200) await _sample(token);
+      return result;
+    } finally {
+      _targetWork--;
+    }
+  }
+
+  static bool _mixed(Request request) =>
+      SsoCookieRequest.carriesCookie(request) ||
+      request.headers[SsoCookieRequest.markerHeader] != null ||
+      SsoCookieRequest.namedSession(request) != null;
+
   Future<Response> _characterRequest(
     Request request,
     String action,
@@ -311,10 +383,7 @@ final class SsoRoute {
   ) async {
     final operation = CharacterAction.parse(action, raw, decoded);
     if (operation == null) return _failure(400);
-    if (request.headers['authorization'] != null &&
-        (SsoCookieRequest.carriesCookie(request) ||
-            request.headers[SsoCookieRequest.markerHeader] != null ||
-            SsoCookieRequest.namedSession(request) != null)) {
+    if (request.headers['authorization'] != null && _mixed(request)) {
       return _failure(400);
     }
     final bearer = _credential(request);
@@ -444,8 +513,21 @@ final class SsoRoute {
                 LocalMismatch():
               throw StateError('Not a permission detail or removal.');
             case CharacterDetails():
+              final effect = await MemberRosterStore.consequence(
+                s,
+                tx,
+                actor.accountId,
+                target.id!,
+              );
               budget.remaining();
-              return _json(200, grants.details(permission));
+              return _json(200, {
+                ...grants.details(permission),
+                'rank': effect.rank.name,
+                'remainingRank': effect.remaining.name,
+                if (effect.rank == MemberState.member &&
+                    effect.remaining == MemberState.guest)
+                  'remainingName': effect.name,
+              });
             case RemoveSkills(:final revision):
               if (revision != target.authorityRevision) return _staleTarget();
               if (!permission.canRemove) return _failure(403);
@@ -519,6 +601,16 @@ final class SsoRoute {
       final scoped = allow != null || fields['scoped'] == true;
       final linking = fields['link'] == true;
       if (scoped && linking) return _failure(400);
+      final privateLink = linking && fields['accountVersion'] == 1;
+      if (fields.containsKey('accountVersion') &&
+          (!privateLink || fields['accountVersion'] is! int)) {
+        return _failure(400);
+      }
+      if (privateLink &&
+          native &&
+          (_bearer(request) == null || _mixed(request))) {
+        return _failure(400);
+      }
       final browser = native ? null : _browserValue(request) ?? newOAuthProof();
       final kind = linking
           ? _AttemptKind.link
@@ -625,6 +717,7 @@ final class SsoRoute {
             expires: attempt.expires,
             scoped: grant,
             link: link,
+            privateLink: privateLink,
             kind: kind,
             returnTo: returnTo,
             notice: notice,
@@ -1055,6 +1148,7 @@ final class SsoRoute {
           ? identity.expiresAt
           : attempt.expires;
       final SsoOutcomeKind kind;
+      ({MemberActor actor, Linked link})? addition;
       if (linking) {
         final result = await _withSession((session) async {
           final actor = await _sessions.viewerOf(session, key);
@@ -1070,8 +1164,12 @@ final class SsoRoute {
             attempt.expires,
             _now,
             attempt.order,
+            issueUndo: attempt.privateLink,
           );
         });
+        if (result is Linked && attempt.privateLink) {
+          addition = (actor: link!, link: result);
+        }
         kind = switch (result) {
           Linked() => SsoOutcomeKind.linked,
           OnAnotherAccount() => SsoOutcomeKind.onAnotherAccount,
@@ -1099,7 +1197,7 @@ final class SsoRoute {
       _remove(attempt);
       return _settle(
         attempt,
-        SsoHeldOutcome(kind, characterName: identity.name),
+        SsoHeldOutcome(kind, characterName: identity.name, addition: addition),
       );
     } on Object {
       _remove(attempt);
@@ -1146,6 +1244,8 @@ final class SsoRoute {
       ClosingPage.render(
         notice: attempt.notice,
         outcome: outcome.kind,
+        alreadyLinked:
+            outcome.addition != null && outcome.addition!.link.proof == null,
         name: outcome.characterName,
         returnTo: signedIn ? attempt.returnTo : null,
         sessionRef: outcome.sessionRef,
@@ -1328,6 +1428,10 @@ final class SsoRoute {
           return _failure(403);
         }
         final scoped = attempt.scoped;
+        if (attempt.privateLink &&
+            (_bearer(request) == null || _mixed(request))) {
+          return _failure(403);
+        }
         final bearer = _credential(request);
         if (scoped?.explicit == true &&
             (_bearer(request) == null ||
@@ -1355,8 +1459,26 @@ final class SsoRoute {
                 attempt.expires,
                 _now,
                 attempt.order,
+                issueUndo: attempt.privateLink,
               );
             });
+            if (attempt.privateLink) {
+              final result = switch (linked) {
+                Linked() => linked.privateResult(),
+                OnAnotherAccount() => {
+                  'status': 'onAnotherAccount',
+                  'characterName': identity.name,
+                },
+                LinkOwnershipChanged() => {
+                  'status': 'ownershipChanged',
+                  'characterName': identity.name,
+                },
+                LinkRefused() => null,
+              };
+              if (result == null) return _failure(403);
+              await _sample(bearer);
+              return _json(200, result);
+            }
             if (linked is! Linked) return _failure(403);
             await _sample(bearer);
             return _json(200, {'status': 'linked'});
@@ -1441,6 +1563,7 @@ final class SsoRoute {
     }
     return _json(200, {
       'standing': shown.name,
+      'accountVersion': 1,
       'memberId': viewer.accountId.toString(),
       'characterId': viewer.identity.characterId.toString(),
       'characterName': viewer.identity.characterName,

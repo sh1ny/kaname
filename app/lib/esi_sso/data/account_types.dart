@@ -22,6 +22,7 @@ final class AccountPilot {
     this.memberId,
     this.holder,
     this.standing = AccountStanding.member,
+    this.orderedAccount = false,
   });
 
   /// String representation preserves the full ID on web.
@@ -38,6 +39,9 @@ final class AccountPilot {
 
   /// What the account may use, as the server reported it.
   final AccountStanding standing;
+
+  /// Set only by a checked viewer reply, never inferred from a failed call.
+  final bool orderedAccount;
 
   /// Decodes a trusted app RPC response; invalid values have no authority.
   ///
@@ -59,9 +63,15 @@ final class AccountPilot {
         'noAccess' => AccountStanding.noAccess,
         _ => null,
       };
-      if (standing == null) return null;
+      final version = result['accountVersion'];
+      if (standing == null ||
+          result.containsKey('accountVersion') &&
+              (version is! int || version != 1)) {
+        return null;
+      }
       return AccountPilot(
         standing: standing,
+        orderedAccount: version == 1,
         characterId: id,
         name: name,
         memberId: member,

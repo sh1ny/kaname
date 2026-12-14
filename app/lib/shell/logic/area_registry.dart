@@ -170,6 +170,13 @@ sealed class CommandAction {
   const CommandAction();
 }
 
+/// Shows an account prompt over the current page. The target is the exact
+/// displayed authority, never a row index or a name.
+final class AccountPrompt extends CommandAction {
+  const AccountPrompt(this.target);
+  final Object target;
+}
+
 /// Opens [location]: chosen like a page (design D12).
 final class OpenLocation extends CommandAction {
   /// Creates the action.

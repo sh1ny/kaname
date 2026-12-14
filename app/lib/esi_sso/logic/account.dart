@@ -22,6 +22,7 @@ typedef RemovalEffect = ({
   bool local,
   bool server,
   bool independent,
+  bool undo,
 });
 
 /// The confirmation never treats a lost reply as a refusal.
@@ -33,6 +34,7 @@ final class UnlinkReview {
   const UnlinkReview._(
     this._actor,
     this._membership,
+    this._expectedMain,
     this.character,
     this.details,
     this._desktop,
@@ -40,6 +42,7 @@ final class UnlinkReview {
   );
   final ConnectedSession _actor;
   final int _membership;
+  final String? _expectedMain;
   final CharacterDesktop? _desktop;
 
   /// The checked target, never inferred from who signed in.
@@ -87,12 +90,36 @@ final class AccountIdle extends AccountState {
     this.notice = AccountNotice.none,
     this.sessionEnded = false,
     this.localDeletionDenied = false,
+    this.interruptedDeletion = false,
+    this.loss,
+    this.addition,
+    this.unknownLink = false,
+    this.rosterAction = false,
+    this.removedSigner,
     this.removed,
     this.unconfirmedRemoval,
     this.skills,
     this.refusal,
     this.solo = false,
   }) : super(connected);
+
+  /// Session ended while the original computer was erasing its grant.
+  final bool interruptedDeletion;
+
+  /// In-process marker for this transition, never a credential or character.
+  final Object? loss;
+
+  /// Result of this app's identity approval, if any.
+  final AccountAddition? addition;
+
+  /// The app has to reload before describing an uncertain Add.
+  final bool unknownLink;
+
+  /// The last action came from Add or Make main, not a Settings control.
+  final bool rosterAction;
+
+  /// A confirmed self-removal, cleared as soon as the pilot signs in.
+  final String? removedSigner;
 
   /// Confirmed unlink feedback for this same signed-in account.
   final RemovalEffect? removed;
@@ -378,6 +405,7 @@ final class AccountNotifier extends Notifier<AccountState> {
   AccountState build() {
     _epoch++;
     _api = null;
+    _erasure = null;
     _nextComplete = null;
     _checking = null;
     _failures = 0;
@@ -445,6 +473,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     if (api == null || !api.secure || (scoped || link) && connected == null) {
       state = AccountIdle(
         connected: connected,
+        rosterAction: link,
         notice: AccountNotice.unavailable,
       );
       return;
@@ -484,6 +513,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     }
     state = attempt == null
         ? AccountIdle(
+            rosterAction: link,
             sessionEnded:
                 link && connected != null && notice == AccountNotice.signedOut,
             connected: link && notice == AccountNotice.signedOut
@@ -516,10 +546,12 @@ final class AccountNotifier extends Notifier<AccountState> {
     if (next != null && DateTime.now().isBefore(next)) return;
     final epoch = ++_epoch;
     state = AccountWorking(before.connected);
+    AccountAddition? addition;
     final (outcome, updated) = await api.complete(
       before.attempt,
       code: code,
       session: before.connected,
+      onAddition: (answer) => addition = answer,
     );
     if (!_current(epoch)) return;
     var notice = outcome;
@@ -528,7 +560,12 @@ final class AccountNotifier extends Notifier<AccountState> {
       notice = await _checkViewerAfterRefusal(session, outcome);
       if (!_current(epoch)) return;
     }
-    if (notice == AccountNotice.memberLinked) {
+    final unknownLink =
+        before.attempt.linking && notice == AccountNotice.unavailable;
+    if (notice == AccountNotice.memberLinked ||
+        unknownLink ||
+        addition is RefusedAddition &&
+            (addition! as RefusedAddition).changedOwner) {
       ref.read(membershipEpochProvider.notifier).advance();
     }
     _nextComplete = DateTime.now().add(const Duration(seconds: 2));
@@ -542,7 +579,13 @@ final class AccountNotifier extends Notifier<AccountState> {
         sessionEnded: before.connected != null,
         notice: AccountNotice.signedOut,
       ),
-      _ => AccountIdle(connected: updated ?? before.connected, notice: notice),
+      _ => AccountIdle(
+        connected: updated ?? before.connected,
+        notice: notice,
+        addition: addition,
+        unknownLink: unknownLink,
+        rosterAction: before.attempt.linking,
+      ),
     };
   }
 
@@ -551,9 +594,40 @@ final class AccountNotifier extends Notifier<AccountState> {
     await _changeMember(character);
   }
 
+  /// Submit only the main and target revision that the pilot inspected.
+  Future<MemberAccountStatus?> chooseMain(
+    PermissionTarget target,
+    String expectedMain,
+  ) => _changeMember(
+    target.characterId,
+    revision: target.revision,
+    expectedMain: expectedMain,
+  );
+
+  /// Undo uses the same pre-dispatch write barrier as an ordinary unlink.
+  Future<UndoResult> undo(AddedCharacter addition) async {
+    var result = UndoResult.refused;
+    await _changeMember(
+      addition.characterId,
+      undo: addition,
+      onUndo: (answer) => result = answer,
+      effect: (
+        name: addition.name,
+        server: false,
+        local: false,
+        independent: false,
+        undo: true,
+      ),
+    );
+    return result;
+  }
+
   /// Checks access before opening a permission choice. A generic HTTP error
   /// or a failed viewer check never enables an old, keep-only write.
-  Future<UnlinkReview?> checkUnlink(MemberCharacter character) async {
+  Future<UnlinkReview?> checkUnlink(
+    MemberCharacter character, {
+    String? expectedMain,
+  }) async {
     final session = state.connected;
     if (state is! AccountIdle || session == null) return null;
     final epoch = ref.read(membershipEpochProvider);
@@ -567,7 +641,10 @@ final class AccountNotifier extends Notifier<AccountState> {
     final info = reply.info;
     if (info == null) {
       if (reply.failure == AccessResult.signedOut) await checkSession(session);
-      if (reply.failure != AccessResult.unsupported) return null;
+      if (reply.failure != AccessResult.unsupported ||
+          session.pilot.orderedAccount) {
+        return null;
+      }
       final viewer = await session.refresh();
       if (!current()) return null;
       if (viewer is! ViewerRefreshUpdated) {
@@ -576,7 +653,11 @@ final class AccountNotifier extends Notifier<AccountState> {
         }
         return null;
       }
-      return UnlinkReview._(session, epoch, character, null, null, null);
+      return UnlinkReview._(session, epoch, null, character, null, null, null);
+    }
+    if (session.pilot.orderedAccount &&
+        (expectedMain == null || info.consequence == null)) {
+      return null;
     }
     final desktop = await ref.read(desktopAccountProvider.future);
     if (!current()) return null;
@@ -589,6 +670,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     return UnlinkReview._(
       session,
       epoch,
+      session.pilot.orderedAccount ? expectedMain : null,
       MemberCharacter(
         characterId: character.characterId,
         name: info.pilot.name,
@@ -605,10 +687,11 @@ final class AccountNotifier extends Notifier<AccountState> {
     UnlinkReview review, {
     required bool removePermissions,
   }) async {
+    final generation = _epoch;
     final actor = review._actor;
     final id = review.character.characterId;
     bool eligible() =>
-        ref.mounted &&
+        _current(generation) &&
         state is AccountIdle &&
         _shown(actor) &&
         ref.read(membershipEpochProvider) == review._membership;
@@ -617,6 +700,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     }
     final effect = (
       name: review.character.name,
+      undo: false,
       local: removePermissions && review.here,
       server: removePermissions && !review.here,
       independent:
@@ -624,21 +708,38 @@ final class AccountNotifier extends Notifier<AccountState> {
           review.details?.phase == ReadingPhase.toDevice,
     );
     MemberAccountStatus? result;
+    final marker = Object();
     Future<void> send() async {
       if (eligible()) {
         result = await _changeMember(id, review: review, effect: effect);
+      } else if (effect.local &&
+          ref.mounted &&
+          state is AccountIdle &&
+          identical(marker, (state as AccountIdle).loss)) {
+        state = const AccountIdle(
+          notice: AccountNotice.signedOut,
+          sessionEnded: true,
+          interruptedDeletion: true,
+        );
       }
     }
 
     final local = review.local;
     if (local != null && (review.here || review.unresolved)) {
-      final ok = await review._desktop!.withUnlink(
-        actor.origin,
-        id,
-        local,
-        erase: effect.local,
-        send: send,
-      );
+      if (_erasure != null) return UnlinkOutcome.closed;
+      if (effect.local) _erasure = (actor: actor, marker: marker);
+      final bool ok;
+      try {
+        ok = await review._desktop!.withUnlink(
+          actor.origin,
+          id,
+          local,
+          erase: effect.local,
+          send: send,
+        );
+      } finally {
+        if (identical(_erasure?.marker, marker)) _erasure = null;
+      }
       if (!ok) {
         return effect.local
             ? UnlinkOutcome.localFailure
@@ -658,9 +759,13 @@ final class AccountNotifier extends Notifier<AccountState> {
   Future<MemberAccountStatus?> _changeMember(
     String character, {
     UnlinkReview? review,
+    String? expectedMain,
+    String? revision,
+    AddedCharacter? undo,
+    void Function(UndoResult)? onUndo,
     RemovalEffect? effect,
   }) async {
-    final unlink = review != null;
+    final unlink = review != null || undo != null;
     final before = state;
     final session = before.connected;
     final target = _target;
@@ -689,23 +794,39 @@ final class AccountNotifier extends Notifier<AccountState> {
         _Revocation(session, effect!),
       );
     }
-    state = AccountWorking(session, membershipWrite: true);
-    final source = MemberAccountClient(
-      target.uri,
-      credential,
-      factory: ref.read(kanameClientFactoryProvider),
-    );
+    state = AccountWorking(session, membershipWrite: revision == null);
     MemberAccountStatus? result;
-    try {
-      result = await (unlink
-          ? source.unlink(
-              character,
-              checked: review.details,
-              removePermissions: effect!.server,
-            )
-          : source.makeMain(character));
-    } finally {
-      source.close();
+    if (undo != null) {
+      final response = await session.undo(undo);
+      onUndo!(response);
+      result = switch (response) {
+        UndoResult.undone => MemberAccountStatus.unlinked,
+        UndoResult.refused || UndoResult.expired => MemberAccountStatus.refused,
+        UndoResult.denied => null,
+        UndoResult.unknown => MemberAccountStatus.unavailable,
+      };
+    } else {
+      final source = MemberAccountClient(
+        target.uri,
+        credential,
+        factory: ref.read(kanameClientFactoryProvider),
+      );
+      try {
+        result = await (review != null
+            ? source.unlink(
+                character,
+                checked: review.details,
+                removePermissions: effect!.server,
+                expectedMain: review._expectedMain,
+              )
+            : source.makeMain(
+                character,
+                revision: revision,
+                expectedMain: expectedMain,
+              ));
+      } finally {
+        source.close();
+      }
     }
     if (!_current(epoch)) return null;
     ConnectedSession? replacement;
@@ -727,9 +848,14 @@ final class AccountNotifier extends Notifier<AccountState> {
       return null;
     }
     state = switch (result) {
-      MemberAccountStatus.mainChanged || MemberAccountStatus.unlinked =>
-        AccountIdle(connected: session, removed: effect),
-      MemberAccountStatus.selfUnlinked => const AccountIdle(
+      MemberAccountStatus.mainChanged ||
+      MemberAccountStatus.unlinked => AccountIdle(
+        connected: session,
+        removed: undo == null ? effect : null,
+        rosterAction: !unlink,
+      ),
+      MemberAccountStatus.selfUnlinked => AccountIdle(
+        removedSigner: effect?.name,
         notice: AccountNotice.signedOut,
       ),
       MemberAccountStatus.denied when effect?.local == true =>
@@ -745,13 +871,19 @@ final class AccountNotifier extends Notifier<AccountState> {
       ),
       MemberAccountStatus.refused => AccountIdle(
         connected: session,
-        notice: unlink ? AccountNotice.none : AccountNotice.memberRefused,
+        rosterAction: !unlink,
+        notice: unlink || revision != null
+            ? AccountNotice.none
+            : AccountNotice.memberRefused,
       ),
       MemberAccountStatus.unavailable when unlink =>
         _pendingUnlinks[session.origin]!,
       MemberAccountStatus.unavailable => AccountIdle(
         connected: session,
-        notice: AccountNotice.unavailable,
+        rosterAction: true,
+        notice: revision == null
+            ? AccountNotice.unavailable
+            : AccountNotice.none,
       ),
     };
     // A web tab ends the old session by its reference as soon as the unlink
@@ -840,10 +972,11 @@ final class AccountNotifier extends Notifier<AccountState> {
 
   /// Releases this app's browser attempt or asks the native listener to stop.
   void cancel() {
-    if (state is AccountBrowser) {
+    if (state case AccountBrowser(:final attempt)) {
       _epoch++;
       state = AccountIdle(
         connected: state.connected,
+        rosterAction: attempt.linking,
         notice: AccountNotice.cancelled,
       );
     } else if (_nativeState case AccountWorking(native: true)) {
@@ -935,7 +1068,12 @@ final class AccountNotifier extends Notifier<AccountState> {
     };
   }
 
-  static const _ended = AccountIdle(
+  ({ConnectedSession actor, Object marker})? _erasure;
+  AccountIdle get _ended => AccountIdle(
+    loss: switch (_erasure) {
+      (:final actor, :final marker) when _shown(actor) => marker,
+      _ => null,
+    },
     notice: AccountNotice.signedOut,
     sessionEnded: true,
   );
@@ -1003,6 +1141,12 @@ final class AccountNotifier extends Notifier<AccountState> {
       case ViewerRefreshReplaced(:final session):
         _epoch++;
         state = AccountIdle(connected: session);
+      case ViewerRefreshUpdated(:final session)
+          when state is AccountIdle &&
+              identical(state.connected, captured) &&
+              captured.pilot.orderedAccount != session.pilot.orderedAccount:
+        _epoch++;
+        state = AccountIdle(connected: session);
       case ViewerRefreshUpdated() || ViewerRefreshUnavailable():
         break;
     }
@@ -1041,6 +1185,7 @@ final class AccountNotifier extends Notifier<AccountState> {
         final shown = state.connected;
         if (shown == null ||
             shown.credential != session.credential ||
+            shown.pilot.orderedAccount != session.pilot.orderedAccount ||
             shown.pilot.standing != session.pilot.standing) {
           _epoch++;
           state = AccountIdle(connected: session);
@@ -1049,7 +1194,8 @@ final class AccountNotifier extends Notifier<AccountState> {
       case WebViewerNone():
         _epoch++;
         state = switch (state) {
-          AccountIdle(sessionEnded: true) => state,
+          AccountIdle(sessionEnded: true) ||
+          AccountIdle(removedSigner: != null) => state,
           AccountIdle(connected: != null) => _ended,
           AccountViewerUnconfirmed(_removal: final effect?) ||
           AccountIdle(unconfirmedRemoval: final effect?) => AccountIdle(

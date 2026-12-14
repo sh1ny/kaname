@@ -19,7 +19,7 @@ The app's release web build SHALL be a wasm build. A browser that supports WasmG
 
 #### Scenario: Browser that gets the fallback
 - **WHEN** the web app is opened in a browser that lacks WasmGC or WebGL, or whose engine the loader does not allow (such as Firefox or Safari by default)
-- **THEN** the page loads the JavaScript entry point and the CanvasKit engine instead, shows its first screen, and loads no file from another host
+- **THEN** the page loads the JavaScript entry point and the CanvasKit engine instead, shows its first screen, and loads no file from another host except public EVE portraits and logos
 
 #### Scenario: CI and stack builds
 - **WHEN** CI's web build job or the stack's build produces the web app
@@ -28,6 +28,11 @@ The app's release web build SHALL be a wasm build. A browser that supports WasmG
 #### Scenario: Code only one compiler accepts
 - **WHEN** app code compiles with one of dart2wasm and dart2js but the other rejects it
 - **THEN** the web build task exits non-zero, because both builds ship from one output
+
+#### Scenario: Optional pictures do not supply app assets
+- **WHEN** the first screen is an account page on either renderer
+- **THEN** the application, renderer files, fonts and other bundled assets still load from the install, with only public EVE portraits and logos eligible to come directly from the image host
+- **AND** if the image requests fail the account still works with initials and tickers
 
 ### Requirement: skwasm runs single-threaded
 The web app SHALL run skwasm single-threaded whatever headers the hosting origin sends, and the self-host stack SHALL serve the web app without the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers. The app SHALL NOT log a warning about running single-threaded.

@@ -33,6 +33,10 @@ import 'package:kaname_client/src/protocol/esi/member_account_mutation.dart'
     as _i20i8hj3;
 import 'package:kaname_client/src/protocol/esi/member_roster_page.dart'
     as _iboz0353;
+import 'package:kaname_client/src/protocol/esi/ordered_roster_page.dart'
+    as _ikrhpj1o;
+import 'package:kaname_client/src/protocol/esi/organisation_label.dart'
+    as _izxpklwy;
 import 'package:kaname_client/src/protocol/health/health_report.dart'
     as _ipujyub9;
 import 'package:kaname_client/src/protocol/static_data/admin_answer.dart'
@@ -207,6 +211,48 @@ class EndpointMemberAccount extends _isc.EndpointRef {
       'removePermissions': removePermissions,
     },
   );
+
+  /// Use the target and current main seen by this version of the account page.
+  _ida.Future<_i20i8hj3.MemberAccountMutation> chooseMain(
+    String characterId,
+    String revision,
+    String expectedMain,
+  ) => caller.callServerEndpoint<_i20i8hj3.MemberAccountMutation>(
+    'memberAccount',
+    'chooseMain',
+    {
+      'characterId': characterId,
+      'revision': revision,
+      'expectedMain': expectedMain,
+    },
+  );
+
+  /// Check the exact consequence shown when the removal dialog opened.
+  _ida.Future<_i20i8hj3.MemberAccountMutation> removeCharacter(
+    String characterId,
+    String revision,
+    String assignmentGeneration,
+    String phase,
+    bool removePermissions,
+    String expectedMain,
+    String rank,
+    String remainingRank,
+    String? remainingName,
+  ) => caller.callServerEndpoint<_i20i8hj3.MemberAccountMutation>(
+    'memberAccount',
+    'removeCharacter',
+    {
+      'characterId': characterId,
+      'revision': revision,
+      'assignmentGeneration': assignmentGeneration,
+      'phase': phase,
+      'removePermissions': removePermissions,
+      'expectedMain': expectedMain,
+      'rank': rank,
+      'remainingRank': remainingRank,
+      'remainingName': remainingName,
+    },
+  );
 }
 
 /// Bounded roster RPC. A separate endpoint lets HTTP ingress match both the
@@ -224,6 +270,22 @@ class EndpointMemberRoster extends _isc.EndpointRef {
         'memberRoster',
         'page',
         {'after': after},
+      );
+
+  /// Ordered account cards. The legacy endpoint competes for the same slot.
+  _ida.Future<_ikrhpj1o.OrderedRosterPage> ordered(String? after) =>
+      caller.callServerEndpoint<_ikrhpj1o.OrderedRosterPage>(
+        'memberRoster',
+        'ordered',
+        {'after': after},
+      );
+
+  /// Collects already scheduled public facts. Accepts no EVE subject IDs.
+  _ida.Future<List<_izxpklwy.OrganisationLabel>> labels(String reference) =>
+      caller.callServerEndpoint<List<_izxpklwy.OrganisationLabel>>(
+        'memberRoster',
+        'labels',
+        {'reference': reference},
       );
 }
 

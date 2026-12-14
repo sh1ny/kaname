@@ -5,3 +5,5 @@ serverOnly: true
 fields:
   ### Null only when transfer leaves no characters in the account.
   mainIdentityId: int?, relation(parent=esi_identity, onDelete=Restrict)
+  ### Changes even when a later choice restores the former main.
+  mainGeneration: int, default=0

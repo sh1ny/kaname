@@ -1046,10 +1046,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get characterWaiting =>
-      'Finish the change that is waiting on EVE Online first.';
-
-  @override
   String characterApproved(String name) {
     return 'Kaname may now read $name\'s skills';
   }
@@ -1317,6 +1313,363 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String accessDetailsFor(String name) {
     return 'Details for $name';
+  }
+
+  @override
+  String get accountTitle => 'Account and characters';
+
+  @override
+  String get accountLink =>
+      'Your characters, your access and where you\'re signed in';
+
+  @override
+  String get accountIntro => 'These characters share one Kaname account.';
+
+  @override
+  String get accountOne =>
+      'Add your other characters and any of them signs you in here.';
+
+  @override
+  String accountMoreFor(String name) {
+    return 'More for $name';
+  }
+
+  @override
+  String get accountMain => 'Main';
+
+  @override
+  String get accountBlocked => 'Blocked';
+
+  @override
+  String get accountAddHint =>
+      'Pick the alt on EVE Online. If EVE signs you in as your main, choose Switch character first.';
+
+  @override
+  String get accountAddPrivacy =>
+      'Kaname asks for no permissions now. You can allow them later.';
+
+  @override
+  String accountAdded(String name) {
+    return '$name added';
+  }
+
+  @override
+  String accountAbsorbed(String name) {
+    return '$name added, and its own Kaname account was closed. Any EVE permissions it has stay as they are. Undo takes it off this account but doesn\'t bring that one back.';
+  }
+
+  @override
+  String get accountUndo => 'Undo';
+
+  @override
+  String get accountUndoSpoken => 'Undo available for 8 seconds.';
+
+  @override
+  String accountUndoing(String name) {
+    return 'Taking $name off your account…';
+  }
+
+  @override
+  String accountUndone(String name) {
+    return '$name is off your account again';
+  }
+
+  @override
+  String accountRetired(String name) {
+    return '$name is off your account again. Its old Kaname account stays closed. Signing in as $name starts a new one.';
+  }
+
+  @override
+  String accountTooLate(String name) {
+    return 'It\'s too late to undo adding $name. Check your characters to see your account as it is now.';
+  }
+
+  @override
+  String get accountUndoRefused =>
+      'Kaname couldn\'t undo that. The server refused it, so it changed nothing. Check your characters to see your account as it is now.';
+
+  @override
+  String get accountOpen => 'Open';
+
+  @override
+  String get accountOpenPage => 'Open Account and characters';
+
+  @override
+  String accountUndoUnknown(String name) {
+    return 'Kaname couldn\'t confirm that $name was taken off. Sign in again to see your account as it is now.';
+  }
+
+  @override
+  String accountAlready(String name) {
+    return '$name is already on this account. Nothing changed.';
+  }
+
+  @override
+  String get accountSwitch =>
+      'To add another one, choose Switch character on EVE Online.';
+
+  @override
+  String accountElsewhere(String name) {
+    return '$name is linked to another Kaname account. Nothing changed.';
+  }
+
+  @override
+  String accountOwnership(String name) {
+    return '$name changed EVE accounts, so it wasn\'t added.';
+  }
+
+  @override
+  String accountOwnershipHint(String name) {
+    return 'Sign in to Kaname as $name once, then add it again.';
+  }
+
+  @override
+  String get accountAddUnknown =>
+      'Kaname couldn\'t confirm the change. Your account has been reloaded.';
+
+  @override
+  String get accountBeforeRetry =>
+      'Check your characters before you try again.';
+
+  @override
+  String get accountAddLost =>
+      'Kaname couldn\'t confirm the change. Your characters couldn\'t be reloaded either, so Kaname can\'t say whether one was added.';
+
+  @override
+  String accountMainWhy(String organisation, String name) {
+    return 'Your main is the name $organisation sees for you. Making $name your main changes neither your access nor who you are signed in as.';
+  }
+
+  @override
+  String accountMainEffect(String name) {
+    return 'Making $name your main changes neither your access nor who you are signed in as.';
+  }
+
+  @override
+  String get accountMaking => 'Making main…';
+
+  @override
+  String accountNewMain(String name) {
+    return '$name is your main now';
+  }
+
+  @override
+  String accountMainRefused(String name) {
+    return 'Kaname couldn\'t change your main. It\'s still $name.';
+  }
+
+  @override
+  String get accountMainUncertain => 'Kaname couldn\'t confirm your new main.';
+
+  @override
+  String accountMainOther(String name) {
+    return 'Kaname couldn\'t make $name your main.';
+  }
+
+  @override
+  String accountMainChanged(String name) {
+    return 'Your main is $name now.';
+  }
+
+  @override
+  String accountMainStill(String name) {
+    return 'Your main is $name.';
+  }
+
+  @override
+  String get accountMainGone => 'It is no longer on your account.';
+
+  @override
+  String get accountMainUnknown =>
+      'Your characters couldn\'t be reloaded either, so Kaname can\'t say who your main is.';
+
+  @override
+  String accountMainBlocked(String name) {
+    return 'This is your main. Make another character your main first, then you can remove $name.';
+  }
+
+  @override
+  String accountOnly(String name) {
+    return '$name is the only character on your account, so it can\'t be removed.';
+  }
+
+  @override
+  String accountSelfRemoved(String name) {
+    return '$name was removed from the account, so you are signed out here. Signing in as $name would start a new account.';
+  }
+
+  @override
+  String accountOnlyMember(String name, String organisation) {
+    return 'Only $name makes you a member of $organisation. Without it your member status ends.';
+  }
+
+  @override
+  String get accountMemberEnds => 'Without it your member status ends.';
+
+  @override
+  String accountStaysGuest(String name) {
+    return 'You stay a guest through $name.';
+  }
+
+  @override
+  String accountOnlyGuest(String name) {
+    return 'Only $name makes you a guest. Without it your guest status ends.';
+  }
+
+  @override
+  String get accountDeletionInterrupted =>
+      'Your sign-in ended. This computer had already deleted its EVE permission for one character. Sign in again to check your characters.';
+
+  @override
+  String get accountAdd => 'Add a character';
+
+  @override
+  String get accountRemove => 'Remove from account';
+
+  @override
+  String accountProgress(String shown, String total) {
+    return 'Showing $shown of $total characters';
+  }
+
+  @override
+  String accountComplete(String total) {
+    return 'Showing all $total characters';
+  }
+
+  @override
+  String accountLegacyTotal(String shown) {
+    return 'Showing $shown characters';
+  }
+
+  @override
+  String accountAppended(String progress) {
+    return 'More characters loaded. $progress';
+  }
+
+  @override
+  String get accountLoading => 'Loading your characters';
+
+  @override
+  String get accountPending => 'Loading…';
+
+  @override
+  String get accountRestarting => 'Loading your characters again';
+
+  @override
+  String get accountPageFailed => 'Kaname couldn\'t load more characters.';
+
+  @override
+  String get accountFailed => 'Kaname couldn\'t load your characters.';
+
+  @override
+  String get accountUnchanged => 'Nothing changed on your account.';
+
+  @override
+  String get accountLegacy =>
+      'This Kaname server can\'t show corporations, why you have access or your groups yet. It also has no Undo after you add a character.';
+
+  @override
+  String get accountUpgrade => 'It needs an update from whoever runs it.';
+
+  @override
+  String get accountUseDetails =>
+      'Open a character to see what Kaname may read and who reads it.';
+
+  @override
+  String get accountMoved =>
+      'Something on your account changed, so the list starts again from the top. A character you saw before may now be further down.';
+
+  @override
+  String get accountRestartFailed =>
+      'Kaname couldn\'t load the changed list. These cards are from before the change.';
+
+  @override
+  String get accountManaged => 'Managed on that computer';
+
+  @override
+  String accountBlockedHelp(String name) {
+    return '$name is blocked on this Kaname. Ask an admin about it.';
+  }
+
+  @override
+  String get accountEmpty => 'Nothing yet';
+
+  @override
+  String get accountPaused => 'Nothing right now';
+
+  @override
+  String accountNeeds(String name) {
+    return 'Your Kaname server needs your approval on EVE Online before it can read $name.';
+  }
+
+  @override
+  String get accountDrift =>
+      'Skills needs your approval again, because this Kaname server\'s permission rules have changed.';
+
+  @override
+  String accountAllowFor(String name) {
+    return 'Allow Skills again for $name';
+  }
+
+  @override
+  String get accountRules =>
+      'It can\'t allow or read anything until whoever runs it fixes that. You can still remove a saved permission.';
+
+  @override
+  String get accountSaved => 'Still saved on your Kaname server';
+
+  @override
+  String get accountMoving =>
+      'A move to another computer isn\'t finished. Only that computer can continue it.';
+
+  @override
+  String get accountWaiting => 'Waiting for the move';
+
+  @override
+  String get accountUnconfirmed =>
+      'Kaname couldn\'t confirm the move to this computer.';
+
+  @override
+  String accountStopped(String name) {
+    return 'This computer has stopped reading $name. Your Kaname server may already have taken over.';
+  }
+
+  @override
+  String get accountNoSkills =>
+      'Nothing is read now, because Skills isn\'t allowed.';
+
+  @override
+  String accountRetryFor(String name) {
+    return 'Try again for $name';
+  }
+
+  @override
+  String get accountNoFacts =>
+      'Kaname couldn\'t load what it may read, or who reads your characters.';
+
+  @override
+  String get accountRenew => 'Needs signing in again';
+
+  @override
+  String get accountSignAgain => 'Sign in again';
+
+  @override
+  String accountLocalOnly(String name) {
+    return 'Only this computer reads $name, so no other device shows this.';
+  }
+
+  @override
+  String get accountUnknownCorporation => 'Corporation not known yet';
+
+  @override
+  String get accountUnknownAlliance => 'Alliance not known yet';
+
+  @override
+  String get accountNotSaved => 'Not saved on your Kaname server';
+
+  @override
+  String accountStopFailed(String name) {
+    return 'Kaname couldn\'t confirm that this computer stopped reading $name.';
   }
 
   @override
@@ -1685,16 +2038,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get esiRosterNone => 'No membership';
 
   @override
-  String esiRosterCorporation(String id) {
-    return 'Corporation ID: $id';
-  }
-
-  @override
-  String esiRosterAlliance(String id) {
-    return 'Alliance ID: $id';
-  }
-
-  @override
   String get esiRosterNoAlliance => 'No alliance';
 
   @override
@@ -1885,8 +2228,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accessRemove => 'Remove';
 
   @override
-  String accessRemoveWarning(String account, String group) {
-    return 'Remove $account from $group?';
+  String accessRemoveWarning(String group) {
+    return 'Remove this account from $group?';
   }
 
   @override
@@ -1896,14 +2239,184 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accessFirstPage => 'First page';
 
   @override
+  String get accessCopyWhy =>
+      'A group admin needs your account ID to add you to a group. Kaname copies it without showing it.';
+
+  @override
+  String get accessGateWhy =>
+      'An admin needs your account ID to add you to a group.';
+
+  @override
+  String get accessCopied => 'Copied';
+
+  @override
+  String get accessShared => 'Send it only to the admin who asked.';
+
+  @override
+  String get accessGateShared => 'Send it only to your Kaname admin.';
+
+  @override
+  String accessCopySpoken(String notice) {
+    return 'Account ID copied. $notice';
+  }
+
+  @override
+  String get accessCopyError =>
+      'Kaname couldn\'t copy it. Your browser may be blocking the clipboard for this page. Allow it, then try again.';
+
+  @override
+  String get accessYour => 'Your access';
+
+  @override
+  String accessNamed(String name) {
+    return 'Your access in $name';
+  }
+
+  @override
+  String get accessCoalition => 'your coalition';
+
+  @override
+  String get accessNoTree =>
+      'This Kaname has no organisation set up yet, so nobody can be a member.';
+
+  @override
+  String get accessTreeMissing =>
+      'Kaname doesn\'t know the name of its organisation yet.';
+
+  @override
+  String accessOutside(String name) {
+    return 'Not a member of $name.';
+  }
+
+  @override
+  String get accessAddKnown =>
+      'If you have a character there, add it and your access updates.';
+
+  @override
+  String accessJoinNames(String first, String last) {
+    return '$first and $last';
+  }
+
+  @override
+  String accessThrough(String names) {
+    return 'through $names.';
+  }
+
+  @override
+  String accessInCompany(String names, String company) {
+    return '$names in $company';
+  }
+
+  @override
+  String accessSole(String names, String company) {
+    return '$names, in $company';
+  }
+
+  @override
+  String accessBoth(String names, String company) {
+    return '$names, both in $company';
+  }
+
+  @override
+  String accessAll(String names, String company) {
+    return '$names, all in $company';
+  }
+
+  @override
+  String accessOtherCharacters(String count) {
+    return '$count more characters';
+  }
+
+  @override
+  String get accessOtherCharacter => '1 more character';
+
+  @override
+  String accessOtherCorporations(String names, String count) {
+    return '$names, in $count corporations';
+  }
+
+  @override
+  String get accessYourGroups => 'Your groups';
+
+  @override
+  String accessOtherGroups(String count) {
+    return 'and $count more groups';
+  }
+
+  @override
+  String get accessOtherGroup => 'and 1 more group';
+
+  @override
+  String get accessCannotLoad => 'Kaname couldn\'t load your access.';
+
+  @override
+  String get accessIdHint =>
+      'The pilot copies it with Copy account ID in Account and characters. It stays hidden here too.';
+
+  @override
+  String get accessFind => 'Find in this list';
+
+  @override
+  String get accessAnonymous => 'Kaname account';
+
+  @override
+  String get accessAnonymousHint => 'Name not available yet';
+
+  @override
+  String accessPosition(String label, String position, String total) {
+    return '$label, $position of $total';
+  }
+
+  @override
+  String get accessYou => 'You';
+
+  @override
+  String get accessMatched => 'Matches the ID you entered';
+
+  @override
+  String get accessMatchSpoken => '1 account matches the ID you entered.';
+
+  @override
+  String get accessMiss =>
+      'No account in this list matches. If there are more, choose Show more and look again.';
+
+  @override
+  String get accessMatches => 'It matches the ID you entered.';
+
+  @override
+  String accessLoss(String group) {
+    return 'The pilot loses what $group gives. They stay on Kaname and in their other groups.';
+  }
+
+  @override
+  String get accessWarning => 'Kaname can\'t show whose account this is.';
+
+  @override
+  String get accessMistake =>
+      'To be sure, cancel, enter the pilot\'s account ID and choose Find in this list. A wrong removal can only be undone with that pilot\'s ID.';
+
+  @override
+  String get accessRemoveMatched => 'Remove account';
+
+  @override
+  String get accessRemoveUnmatched => 'Remove anyway';
+
+  @override
+  String get accessRemoving => 'Removing…';
+
+  @override
+  String accessRemoved(String group) {
+    return 'Account removed from $group';
+  }
+
+  @override
   String get accessAccountId => 'Account ID';
 
   @override
   String get accessCopyId => 'Copy account ID';
 
   @override
-  String get accessInvalidAccountId =>
-      'Enter the account ID shown in the pilot’s Settings.';
+  String get accessInvalidAccountId => 'Enter the account ID the pilot copied.';
 
   @override
   String get accessStaticData => 'Manage static data';
@@ -1970,6 +2483,82 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navMoreAreas => 'More areas';
+
+  @override
+  String get menuCharacters => 'Your characters';
+
+  @override
+  String get menuAll => 'All characters';
+
+  @override
+  String get menuAddHint => 'Sign in with another character';
+
+  @override
+  String get accountCancelledApproval =>
+      'The approval you cancelled can still go through. Wait up to 5 minutes.';
+
+  @override
+  String get menuAddBusy => 'Finish the one that is waiting first.';
+
+  @override
+  String get menuBrowser => 'Of this browser only';
+
+  @override
+  String get menuApp => 'Of this app only';
+
+  @override
+  String get menuReadFailed => 'Your characters can\'t be shown right now';
+
+  @override
+  String menuLabel(String name) {
+    return '$name, character menu';
+  }
+
+  @override
+  String menuWithCount(String name, String count) {
+    return '$name, character menu, $count';
+  }
+
+  @override
+  String get menuRenewTitle => 'Need signing in again';
+
+  @override
+  String get menuRenewOne => '1 character needs signing in';
+
+  @override
+  String menuRenewMany(String count) {
+    return '$count characters need signing in';
+  }
+
+  @override
+  String menuRenewSome(String count) {
+    return 'At least $count characters need signing in';
+  }
+
+  @override
+  String get menuRenewAtLeastOne => 'At least 1 character needs signing in';
+
+  @override
+  String menuRenewSpoken(String count) {
+    return 'at least $count characters need signing in';
+  }
+
+  @override
+  String get menuRenewSpokenOne => 'at least 1 character needs signing in';
+
+  @override
+  String commandSignAgain(String name) {
+    return 'Sign in again: $name';
+  }
+
+  @override
+  String menuRenewAsk(String name) {
+    return 'Sign $name in again';
+  }
+
+  @override
+  String get menuRenewExplain =>
+      'EVE Online stopped accepting this character. It will ask you to approve what Kaname had before:';
 
   @override
   String get chipSignIn => 'Sign in';
@@ -2439,7 +3028,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gateReplaced => 'Another sign-in in this browser replaced it.';
 
   @override
-  String get writeAdded => 'Character added.';
+  String get writeAdded => 'The character you chose is on your account.';
 
   @override
   String get writeGranted => 'Skills permission granted.';

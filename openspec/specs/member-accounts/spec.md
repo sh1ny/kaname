@@ -193,23 +193,23 @@ A live session SHALL be able to unlink its account's non-main characters. Kaname
 
 #### Scenario: Undo keeps permissions
 
-- **WHEN** a caller undoes an added character using the unlink operation
+- **WHEN** the original live session redeems the new link’s proof through the dedicated Undo operation
 - **THEN** undo preserves existing permissions and assignments, never revives a retired account and cannot use a default that deletes permissions
 
 ### Requirement: Connected Settings shows the account and its characters
 
-Connected ESI settings on web and native SHALL show the main, signing character and up to 50 linked characters per page. The server SHALL recheck the live session on every page request. Paging SHALL NOT use a cross-session roster revision token. Restarting paging after a local change SHALL fence older replies. Invalidation or server change SHALL clear the roster, and late replies SHALL NOT restore it. Kaname SHALL NOT push roster changes to other sessions or show this roster in solo mode.
+Connected Settings SHALL open Account and characters on web and native instead of embedding the roster. Show the main and signing character separately. Check the live session on every page. Never use a cross-session roster revision token. Restart after local changes, rejecting older replies. Invalidation or a server change SHALL clear the roster. Late replies SHALL NOT restore it. Do not push changes to other sessions or show the roster in solo mode.
 
 #### Scenario: A linked alt opens Settings
 
-- **WHEN** an alt signs in to an account with a different main and opens connected ESI account settings
+- **WHEN** an alt signs in to an account with a different main and opens Account and characters from Settings
 - **THEN** the app identifies the main and signing character separately and provides the available link, main and unlink actions
-- **AND** a server that supports member states supplies the account state and each available affiliation, and the app labels the stored time “Affiliation observed”
+- **AND** a server that supports member states supplies the account state and each available affiliation, without treating observation time as a Skills read
 
 #### Scenario: The roster spans more than one page
 
 - **WHEN** a signed-in member has more than 50 linked characters and requests the next roster page
-- **THEN** each page shows at most 50 characters for that account, the next page resumes after the previous cursor, and the main and signing character remain identified even if neither is on that page
+- **THEN** each response supplies at most 50 characters for that account, the next page resumes after the previous cursor, and the main and signing character remain identified even off the current page
 - **AND** on a server that supports member states, each page shows the state of the whole account and shows the main's and signing character's affiliation even when neither has a listed row on that page
 - **AND** their missing observations use the same unknown-affiliation display as listed rows
 
@@ -233,7 +233,7 @@ Connected ESI settings on web and native SHALL show the main, signing character 
 
 ### Requirement: Own account state and affiliation share a roster snapshot
 
-The server SHALL deliver account state and observed affiliation as one own-roster data class through a single exact live-session read. Both SHALL come from the same snapshot and only from the viewer's account, even for an admin. An architecture check SHALL reject production consumers bypassing the scoped read. Connected ESI Settings SHALL show the new data when available and preserve the original roster when an older server omits it.
+The server SHALL deliver account state and observed affiliation as one own-roster data class through a single exact live-session read. Both SHALL come from the same snapshot and only from the viewer's account, even for an admin. An architecture check SHALL reject production consumers bypassing the scoped read. Account and characters SHALL show the new data when available and preserve the original roster when an older server omits it.
 
 #### Scenario: A concurrent refresh commits during a roster read
 - **GIVEN** the read has just rechecked the exact live session and is held at an event barrier before either new field is queried
@@ -248,7 +248,7 @@ The server SHALL deliver account state and observed affiliation as one own-roste
 - **THEN** the next roster reply contains the stored affiliation and its original observation time, and reports the state derived from that affiliation
 
 #### Scenario: An older server omits the member-state fields
-- **WHEN** Settings receives a successful older-server roster reply
+- **WHEN** Account and characters receives a successful older-server roster reply
 - **THEN** it shows the main, signer and roster rows without member-state or affiliation labels
 - **AND** a new-server reply with explicit `none` and no observation instead shows no membership and unknown affiliation
 
@@ -374,25 +374,31 @@ A transferred character SHALL have no new membership until ordinary connected si
 
 ### Requirement: Connected Settings shows the viewer's account identifier
 
-Connected Settings SHALL let a signed-in viewer copy their exact Kaname account ID for explicit group assignment. It SHALL NOT use a CCP character ID in its place or show the account ID after sign-out, session invalidation or a server change.
+The account page and the no-access page SHALL let the signed-in pilot copy the exact Kaname account ID for assignment. Never substitute a character ID. Neither the ID nor a fragment SHALL appear visually or in spoken feedback. A viewer or origin change SHALL invalidate the action and dismiss feedback.
 
 #### Scenario: Main and alt share one assignable identifier
 
 - **WHEN** a member uses two independent sign-ins with different linked characters of one account
-- **THEN** Settings shows the same copyable account ID in both sign-ins, distinct from the signing character's ID
+- **THEN** Copy account ID writes the same value to the clipboard in both sign-ins, distinct from the signing character's ID
 
 #### Scenario: The viewer changes while opening Settings
 
 - **WHEN** a connected account reply arrives after sign-out or a server change
-- **THEN** Settings does not show the old account ID
+- **THEN** no action copies the old ID
+
+#### Scenario: The clipboard accepts or refuses the write
+
+- **WHEN** the current pilot presses Copy account ID
+- **THEN** success changes the button for 2.6 seconds and allows copying again, while failure offers retry without an ID or a manual copy fallback
+- **AND** if the session changed during the write its result is not announced to the new pilot
 
 ### Requirement: Connected Settings lists this account's live sessions
 
-Connected Settings SHALL list all live sessions on the pilot's account, across linked characters, after EVE account. This requires no admin capability. It SHALL mark this browser or app first and show its expiry day only there. Other entries SHALL follow in order of most recent use, unknown last. It SHALL show client, system, signer and approximate use when known, never credentials, end references, database IDs or another account's sessions.
+Account and characters SHALL list all live sessions on the pilot's account, across linked characters, after Your access. This requires no admin capability. It SHALL mark this browser or app first and show its expiry day only there. Other entries SHALL follow in order of most recent use, unknown last. It SHALL show client, system, signer and approximate use when known, never credentials, end references, database IDs or another account's sessions.
 
 #### Scenario: An alt inspects the account
 
-- **WHEN** a pilot signs in with an alt and opens Settings with several sessions on both main and alt, including two with identical labels
+- **WHEN** a pilot signs in with an alt and opens Account and characters with several sessions on both main and alt, including two with identical labels
 - **THEN** each live session is a distinct entry, each shows its own signing character, and only the pilot's exact session is current
 
 #### Scenario: The current session predates the longer lifetime
@@ -427,7 +433,7 @@ Connected Settings SHALL list all live sessions on the pilot's account, across l
 
 ### Requirement: The list stays usable while it loads
 
-Settings SHALL remain usable while loading sign-ins. Show more SHALL append entries and focus the first new action. A paging failure SHALL preserve entries and allow retry. Load failures and no-list refusals SHALL make no claim about earlier sign-outs. Unknown details SHALL remain visibly unknown. Matching descriptions SHALL use signer and last use where possible. Buttons SHALL identify their session to screen readers without relying on colour or position.
+Account and characters SHALL remain usable while loading sign-ins. Show more SHALL append entries and focus the first new action. A paging failure SHALL preserve entries and allow retry. Load failures and no-list refusals SHALL make no claim about earlier sign-outs. Unknown details SHALL remain visibly unknown. Matching descriptions SHALL use signer and last use where possible. Buttons SHALL identify their session to screen readers without relying on colour or position.
 
 #### Scenario: Only this session
 
@@ -451,13 +457,13 @@ Settings SHALL remain usable while loading sign-ins. Show more SHALL append entr
 
 #### Scenario: Loading fails after an earlier sign-out
 
-- **WHEN** a single or bulk remote sign-out succeeded or may have committed, the pilot returns to Settings with the same credential and the first page fails
+- **WHEN** a single or bulk remote sign-out succeeded or may have committed, the pilot returns to Account and characters with the same credential and the first page fails
 - **THEN** the app reports the load failure without claiming that nothing was signed out
 
 #### Scenario: An older server has no list
 
 - **WHEN** a connected app asks for sessions and the route returns 404
-- **THEN** Settings explains that the server needs an update and that the pilot can still sign out from the character menu, without a retry button
+- **THEN** Account and characters explains that the server needs an update and that the pilot can still sign out from the character menu, without a retry button
 
 ### Requirement: List traffic leaves room for sign-out
 
@@ -480,7 +486,7 @@ The server SHALL allow at most one active session list read per account across a
 
 ### Requirement: A pilot can sign out one session at a time
 
-Settings SHALL let the pilot sign out this session through normal sign-out or revoke one other session. Remote revocation SHALL require the exact live acting session and a distinct target on its account at admission. It SHALL NOT clear a cookie, alter EVE permissions or affect any other session. The server SHALL confirm success only after commit. No response SHALL tell the caller whether a missing target belongs to another account.
+Account and characters SHALL let the pilot sign out this session through normal sign-out or revoke one other session. Remote revocation SHALL require the exact live acting session and a distinct target on its account at admission. It SHALL NOT clear a cookie, alter EVE permissions or affect any other session. The server SHALL confirm success only after commit. No response SHALL tell the caller whether a missing target belongs to another account.
 
 #### Scenario: End a browser from an app
 
@@ -528,11 +534,11 @@ Settings SHALL let the pilot sign out this session through normal sign-out or re
 
 - **WHEN** the result of removing a character is unknown
 - **THEN** session management neither bypasses recovery nor reveals any signing character until recovery allows a fresh read
-- **AND** this read suspension applies in Settings and follows the controls when they move to the account page
+- **AND** this read suspension applies on the account page
 
 ### Requirement: A pilot can sign out everywhere else
 
-Settings SHALL offer Sign out everywhere else below the other sessions or beside Try again on a busy or unavailable first page, except during result recovery below. It SHALL ask for confirmation. One operation SHALL keep the exact live actor and end all other sessions on its account together, including other characters and unloaded pages. It SHALL affect no other account or EVE grant. The client SHALL NOT send a series of per-entry revocations.
+Account and characters SHALL offer Sign out everywhere else below the other sessions or beside Try again on a busy or unavailable first page, except during result recovery below. It SHALL ask for confirmation. One operation SHALL keep the exact live actor and end all other sessions on its account together, including other characters and unloaded pages. It SHALL affect no other account or EVE grant. The client SHALL NOT send a series of per-entry revocations.
 
 #### Scenario: Confirm with several characters and pages
 
@@ -635,38 +641,38 @@ Bulk sign-out SHALL commit all changes or none. The app SHALL distinguish succes
 
 #### Scenario: Leave during sign-out
 
-- **WHEN** the pilot presses Escape after dispatch, then leaves Settings by Back or another route
+- **WHEN** the pilot presses Escape after dispatch, then leaves Account and characters by Back or another route
 - **THEN** Escape does nothing, navigation closes the question and the app tracks the original request without cancelling or repeating it
 
 #### Scenario: Refusal after leaving the dialog
 
 - **WHEN** the server refuses a dispatched request after the pilot leaves the question
-- **THEN** on return or as soon as the refusal arrives in Settings the app reports it above the list without waiting for the read, in place of any earlier uncertainty message
+- **THEN** on return or as soon as the refusal arrives in Account and characters the app reports it above the list without waiting for the read, in place of any earlier uncertainty message
 - **AND** if no fresh list or confirmed success has resolved an earlier uncertain result, dismissing the refusal shows that uncertainty again with Check again
 - **AND** only the message offers Sign out everywhere else, a failed list below offers only Try again, and the refusal persists across visits and cancellation until dismissal or a new confirmation for that credential
 - **AND** the first return to a waiting refusal focuses its action after ordinary navigation, even over an addressed section, without taking focus again on later visits or when a refusal arrives on screen
 
 #### Scenario: Return to Settings before the result arrives
 
-- **WHEN** the pilot leaves Settings after sending the bulk request and returns with the same credential before it settles
+- **WHEN** the pilot leaves Account and characters after sending the bulk request and returns with the same credential before it settles
 - **THEN** the app shows that sign-out is in progress without reading a list, offering a second bulk action or claiming that nothing was signed out
 - **AND** once the request settles it reads a fresh list and reports the result once
-- **AND** if the operation finished while Settings was closed, the app reports the result once on return, keeping a refusal visible until the pilot acts
+- **AND** if the operation finished while Account and characters was closed, the app reports the result once on return, keeping a refusal visible until the pilot acts
 
 #### Scenario: Return to Settings with an uncertain result
 
-- **WHEN** the pilot leaves Settings and returns with the same credential before a fresh list or later confirmed success resolves the uncertainty
+- **WHEN** the pilot leaves Account and characters and returns with the same credential before a fresh list or later confirmed success resolves the uncertainty
 - **THEN** a failed reload shows both messages and offers Check again and Sign out everywhere else, never claims that nothing was signed out and never replays the operation
 - **AND** no entries from the earlier visit remain, and a later successful explicit check clears both messages
 - **AND** if the returning read succeeds, the app explains the lost reply once above fresh rows when others are present and shows no message when only this session remains
 
 ### Requirement: Settings opens the selected character's EVE details
 
-Every connected roster row SHALL offer Details, including the main and blocked characters. Show only that character's permission, actual controller and available actions in words. The pilot SHALL be able to use the controls with a keyboard and screen reader on wide and narrow layouts. This change adds no automatic Skills read.
+Every connected card SHALL open details from More, including the main and blocked characters. Show only that character's permission, actual controller and available actions in words. The pilot SHALL be able to use the controls with a keyboard and screen reader on wide and narrow layouts. This change adds no automatic Skills read.
 
 #### Scenario: Open and close details
 
-- **WHEN** a pilot opens Details on a linked character
+- **WHEN** a pilot opens More on a linked character or taps its card on a phone
 - **THEN** the app focuses that character's name, shows loading before the current data arrives, and presents details alongside the roster when wide or over it when narrow
 - **AND** closing returns focus to the initiating control or the page heading if it has gone
 
@@ -705,7 +711,7 @@ Every connected roster row SHALL offer Details, including the main and blocked c
 
 ### Requirement: Unlink explains which permissions can be removed
 
-Unlink in Settings SHALL require confirmation for the selected character and offer removal of permissions the pilot can erase there, selected initially. Another computer's permission SHALL NOT be removed or represented as removable. Cancel SHALL leave both permission and membership unchanged.
+Remove from account in character details SHALL require confirmation for the selected character and offer removal of permissions the pilot can erase there, selected initially. Another computer's permission SHALL NOT be removed or represented as removable. Cancel SHALL leave both permission and membership unchanged.
 
 #### Scenario: Check before unlink
 
@@ -786,6 +792,23 @@ Unlink in Settings SHALL require confirmation for the selected character and off
 - **THEN** it explains that all permissions remain, offers no deletion choice and sends only that earlier operation on explicit confirmation
 - **AND** no failed or uncertain permission-aware unlink ever falls back to this operation
 
+#### Scenario: Another call ends the session during local deletion
+
+- **WHEN** deletion on the controlling computer succeeds but the original session ended before the app could send the unlink
+- **THEN** the app sends no unlink and displays and speaks the alert “Your sign-in ended. This computer had already deleted its EVE permission for one character. Sign in again to check your characters.” only for that original loss, without a name, retry or claim about membership
+- **AND** no replacement sign-in, different server, failed local deletion or lost unlink response receives that warning
+
+#### Scenario: Removal feedback depends on what could be erased
+
+- **WHEN** a pilot confirms removal while a computer may still have its own permission, including independent reading or a server still stopping
+- **THEN** success reports account removal without saying all permissions were removed, even when the server also deleted its own grant
+- **AND** only a confirmed deletion covering all known permissions gets the longer notice
+
+#### Scenario: The signer is removed
+
+- **WHEN** the pilot confirms removing the signing alt and the server confirms the change
+- **THEN** the dialog has warned about sign-out, the old account disappears and the sign-in page explains the removal without carrying it into another session
+
 ### Requirement: Unlink leaves independent reading alone
 
 Removing a character SHALL NOT erase a separate local grant. The confirmation and outcome MUST distinguish what the server can delete from what stays on a computer.
@@ -801,3 +824,153 @@ Removing a character SHALL NOT erase a separate local grant. The confirmation an
 - **WHEN** the original computer stopped to join a server but never received a confirmed reply
 - **THEN** the confirmation warns that the server may have taken over without describing a Return
 - **AND** unlink offers no permission choice and retains the journal
+
+### Requirement: Character pages agree across loads
+
+Each ordered read SHALL supply up to 50 distinct linked characters, the total, main, signer and count of EVE rejections known to the server for one live session. List the main once, then those needing server renewal, then the rest. Sort each band by name with a stable tie break. Show more SHALL extend only the same view. A change across the boundary SHALL restart paging, not leave a gap or duplicate. Apply the same admission limits as for prior roster reads.
+
+#### Scenario: Three pages with tied names and a signing alt
+
+- **WHEN** the pilot loads 101 characters with a main needing approval, equal names across the boundary and the signer on the last page
+- **THEN** the responses contain 50, 50 and one character in the defined order, the totals include the main once and all 101 distinct cards appear by the end
+- **AND** each ordinary successful continuation focuses the first new card and announces the addition, with loaded and total counts until the last page reports all loaded
+
+#### Scenario: An unseen character moves forward or a visible one moves back
+
+- **WHEN** a renewal starts or ends, a name changes, a main changes, a character joins or leaves, or a transfer changes the roster between loads
+- **THEN** the app keeps the original cards while rebuilding in pages of 50 from the top to the old count plus the requested 50 or the new end, even if the total did not change
+- **AND** it swaps the prefix in one step and focuses the explanation above the first card, never splicing in late pages or restoring stale actions
+
+#### Scenario: An affiliation sweep refreshes unchanged facts
+
+- **WHEN** an affiliation sweep saves the same corporation and alliance between two page loads, changing only the observation time and lookup order
+- **THEN** the next page appends normally without restarting, moving earlier cards or announcing a change
+
+#### Scenario: An ordinary rebuild fails or the list changes again
+
+- **WHEN** another change interrupts the rebuild
+- **THEN** the app discards staging and starts over just once more, then on a further conflict or failed load labels the old cards, omits the count and focuses Try again for a new read from the top
+- **AND** each old card action rechecks its exact target, and a credential change, known detachment or uncertain unlink immediately clears both runs instead of showing the older cards
+
+#### Scenario: Busy, malformed or foreign continuation
+
+- **WHEN** another session supplies a cursor, the cursor is invalid, or the account already has an active roster read
+- **THEN** the server returns no page, never mixes sessions and admits no second simultaneous read for the same account, even across old and new interfaces
+
+#### Scenario: Load failure and retry
+
+- **WHEN** the first read is pending, fails, or a later page fails without invalidating earlier pages
+- **THEN** the heading stays visible, Add waits on the initial page, loading longer than one second is announced once and retry is available on failure
+- **AND** a later failure keeps valid cards and focus at retry, and session controls load independently, without a claim that nothing changed after an uncertain operation
+
+#### Scenario: Mixed versions
+
+- **WHEN** an earlier app asks a current server for its roster or completes a link
+- **THEN** it receives the prior character-ID order, cursor and completion vocabulary
+- **AND** a current app with a confirmed older server shows the available roles, names and actions, explains missing support and retains Add without Undo, without guessing order, totals, access or grants
+
+#### Scenario: Earlier server reports link success
+
+- **WHEN** an earlier server confirms a link with no distinction between new and existing membership
+- **THEN** the app shows and speaks “The character you chose is on your account.” for 2.6 seconds with no name or Undo, never deduced from differences between pages
+
+#### Scenario: No automatic downgrade
+
+- **WHEN** an ordered request times out, is refused or returns an unusable payload, or a mutation fails
+- **THEN** the app does not infer a legacy server, downgrade a write or replay it
+
+### Requirement: Cards distinguish identity, access and reading
+
+Account and characters SHALL show characters, Your access and Where you're signed in in that order. Cards SHALL show names, roles, membership, Skills permission, who reads and known activity without exposing IDs. Details SHALL retain the existing permission, handover, local recovery and removal checks. Pictures SHALL load directly from EVE, with public organisation names and tickers resolved through the server's ESI scheduler.
+
+#### Scenario: Linked characters have different roles
+
+- **WHEN** a pilot signs in as an alt and opens Account and characters
+- **THEN** the page heading receives focus, Main and Signed in identify the right cards and each card reflects its own access, not the account's highest rank
+- **AND** the one-character version explains adding alts and neither layout reads Skills automatically
+
+#### Scenario: Partial public data or picture failure
+
+- **WHEN** a portrait or logo is pending or unavailable, or a corporation or alliance lookup fails
+- **THEN** the card keeps its space, uses initials for the portrait and a ticker or empty space for the logo, and distinguishes unknown names from no alliance
+- **AND** it never substitutes a number, changes access on a failed name lookup or sends a Kaname credential to the image host
+
+#### Scenario: Blocked or externally controlled character
+
+- **WHEN** the account includes a blocked character or one assigned to another computer
+- **THEN** details remain available, the blocked character has neither Make main nor Allow, and no card promises another computer is reading or discloses an unknown permission
+
+#### Scenario: Limited and interrupted reading
+
+- **WHEN** a card describes a character with no assignment, no current permission, changed rules or an interrupted handoff
+- **THEN** it distinguishes nobody yet from an established controller that cannot read, never counts policy drift as rejection and offers continuation only on the computer with the matching journal
+- **AND** unavailable rules or disabled Skills are explained once without implying a local grant is disabled, and an uncertain move makes no claim that the destination took over
+
+#### Scenario: Some or all reading facts are unavailable
+
+- **WHEN** one character's reading check fails
+- **THEN** the card omits both uncertain facts, preserves its available roles and affiliation and offers retry for just that character, focusing More on success
+- **AND** if all remote reading facts are missing one message replaces the repeated failures without disabling independent actions or bypassing the pre-removal check
+
+#### Scenario: Choosing a main from details
+
+- **WHEN** the pilot chooses Make main on an eligible alt
+- **THEN** it submits once without confirmation and waits for success before promoting the card and changing the chip, keeping the signing character unchanged
+- **AND** a refusal or lost reply never guesses the main, and removal on the only character or the current main stays disabled with the applicable reason
+
+#### Scenario: A reload after Make main
+
+- **WHEN** Make main is refused or loses its reply
+- **THEN** the app reloads before naming a main, distinguishes the original, requested and a different current main, and never names a main after a failed reload
+- **AND** Check again after a failed reload only reads, as it does after an uncertain Add
+
+### Requirement: Adding a character distinguishes a new link from a repeated approval
+
+Add a character SHALL start the same identity-only flow from the menu, page and palette. Explain switching characters at EVE before opening it. Report a new link, repeated approval, refused cross-account link, transfer or uncertainty distinctly for the initiating session. A successful move from an eligible single-character account SHALL explain its irreversible retirement and that permissions stay unchanged without implying control of a device.
+
+#### Scenario: Link a new alt
+
+- **WHEN** the pilot approves an unlinked character for the waiting account
+- **THEN** the account refreshes, the pilot sees the added character's name and Undo, and no new permission was requested
+
+#### Scenario: Existing, ineligible or transferred character
+
+- **WHEN** EVE returns the main or another existing alt, a character on an ineligible account, or a character whose EVE owner changed
+- **THEN** respectively the app explains switching at EVE, says in one sentence that the character belongs elsewhere and nothing changed, or requires that character to sign in separately first
+- **AND** it offers no Undo, reveals no other account details and does not change the main
+
+#### Scenario: An eligible standalone account closes
+
+- **WHEN** the alt's sole previous account has no durable product data and fresh proof permits the link
+- **THEN** the notice explains that Undo cannot restore the retired account and makes no claim to manage a permission held on another computer
+
+#### Scenario: Add outcome unconfirmed
+
+- **WHEN** the app cannot confirm the link
+- **THEN** it requests current account data without replaying the write or inferring an Undo right and claims a reload only if one succeeded
+
+### Requirement: Undo removes only the exact addition
+
+For each confirmed new link the app SHALL offer Undo for eight active seconds, pausing when backgrounded, hovered or focused. The server SHALL require the original live session and exact link proof less than five minutes old, and reject after any intervening main change, detachment or relink. Undo SHALL apply unlink privacy and session recovery without deleting permissions or recreating a retired account.
+
+#### Scenario: Undo before the notice expires
+
+- **WHEN** the pilot focuses or hovers over the notice, then presses Undo within eight active seconds and the server admits it before the absolute deadline
+- **THEN** focus was not stolen, Undo was next in tab order, and the notice remains pending through the single request
+- **AND** the character leaves the account, its sessions end, its permissions remain and any retired account stays closed
+
+#### Scenario: Expired or superseded proof
+
+- **WHEN** the request reaches admission at five minutes or later, from another session, after a main change even if reversed, after unlink and relink, or after a prior successful Undo
+- **THEN** it cannot detach a character or change permissions, and the app does not assume the character is still removable
+- **AND** without a press the notice disappears at eight active seconds even if the server window remains open
+
+#### Scenario: Refused or late Undo against a changed roster
+
+- **WHEN** Undo expires or the server refuses before changing membership
+- **THEN** the app refreshes, makes no claim that the alt is still here or removable and offers the account page only when outside it
+
+#### Scenario: Unconfirmed Undo
+
+- **WHEN** an Undo request may have committed but no trustworthy answer arrives
+- **THEN** the app withholds earlier characters, sessions, results and history, runs the same exact-session recovery as unlink and never retries the mutation or transfers a notice to another viewer

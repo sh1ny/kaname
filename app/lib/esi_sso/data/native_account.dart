@@ -374,7 +374,11 @@ final class NativeAccount implements CharacterDesktop {
     revision: row?.optInRevision ?? 0,
     generation: entry?.authorization.generation,
     canRemove: removable,
-    needsApproval: entry?.status == VaultStatus.dead,
+    needsApproval:
+        phase == LocalPhase.reserved &&
+        entry?.status == VaultStatus.dead &&
+        row != null &&
+        _matchesGrant(row, entry),
   );
 
   static bool _parked(DeviceCharacter row, VaultRecord? entry) => entry == null
@@ -424,14 +428,18 @@ final class NativeAccount implements CharacterDesktop {
     }
   }
 
+  // A rejection is attached to one assignment and opt-in, not the character
+  // number alone. Use the same evidence as an active grant (C3).
+  static bool _matchesGrant(DeviceCharacter row, VaultRecord? entry) =>
+      entry != null &&
+      entry.authorization.generation == row.vaultGeneration &&
+      row.phase == DevicePhase.solo &&
+      row.optInRevision.isOdd &&
+      row.grantRevision == row.optInRevision;
+
   static LocalReading _reading(DeviceCharacter row, VaultRecord? entry) {
     final active =
-        entry != null &&
-        entry.status == VaultStatus.active &&
-        entry.authorization.generation == row.vaultGeneration &&
-        row.phase == DevicePhase.solo &&
-        row.optInRevision.isOdd &&
-        row.grantRevision == row.optInRevision;
+        entry?.status == VaultStatus.active && _matchesGrant(row, entry);
     return _status(
       row.phase == DevicePhase.blocked
           ? LocalPhase.blocked

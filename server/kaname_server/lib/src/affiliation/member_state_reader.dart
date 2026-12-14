@@ -10,7 +10,17 @@ import 'org_tree_config.dart';
 /// This is an internal reader, not a viewer scope. Outbound roster data must
 /// use the own-account roster store, and a failure is not a state of none.
 final class MemberStateReader {
-  const MemberStateReader._(this._policy);
+  const MemberStateReader._(
+    this._policy, [
+    this.treeKind = 'unconfigured',
+    this.treeId,
+  ]);
+
+  /// Declared organisation shape, independent of eligibility.
+  final String treeKind;
+
+  /// Public organisation subject. Coalitions have no single EVE ID.
+  final int? treeId;
 
   static const _setting = 'KANAME_MEMBER_STATE_RULES';
   static const _maxBytes = 16 * 1024;
@@ -41,7 +51,20 @@ final class MemberStateReader {
   static MemberStateReader forPod(Serverpod pod) => _installed[pod] ?? _noRules;
 
   static MemberStateReader _parse(OrgTree tree, String? value) {
-    if (value == null || value.isEmpty) return _noRules;
+    final kind = switch (tree) {
+      CorporationOrgTree() => 'corporation',
+      AllianceOrgTree() => 'alliance',
+      CoalitionOrgTree() => 'coalition',
+      UnconfiguredOrgTree() => 'unconfigured',
+    };
+    final subject = switch (tree) {
+      CorporationOrgTree(:final corporationId) => corporationId,
+      AllianceOrgTree(:final allianceId) => allianceId,
+      _ => null,
+    };
+    if (value == null || value.isEmpty) {
+      return MemberStateReader._(null, kind, subject);
+    }
     // Valid input is all ASCII, so its byte and code-unit counts are equal.
     if (value.length > _maxBytes) throw _invalid;
     final corporations = <String, int>{};
@@ -76,13 +99,17 @@ final class MemberStateReader {
       },
       UnconfiguredOrgTree() || CorporationOrgTree() => const <String, bool>{},
     };
-    return MemberStateReader._({
-      'corporations': jsonEncode(corporations),
-      'alliances': jsonEncode(alliances),
-      'treeCorporation': corporation,
-      'treeAlliances': jsonEncode(treeAlliances),
-      'treeRank': inTree,
-    });
+    return MemberStateReader._(
+      {
+        'corporations': jsonEncode(corporations),
+        'alliances': jsonEncode(alliances),
+        'treeCorporation': corporation,
+        'treeAlliances': jsonEncode(treeAlliances),
+        'treeRank': inTree,
+      },
+      kind,
+      subject,
+    );
   }
 
   static void _add(Map<String, int> rules, String digits, int rank) {
@@ -133,15 +160,27 @@ final class MemberStateReader {
     if (policy == null) return null;
     return (
       sql:
-          '''
-      SELECT COALESCE(MAX(NULLIF(
+          '''SELECT COALESCE(MAX(rank),0) FROM (${_rankRows(accountSql)}) AS ranked''',
+      parameters: policy,
+    );
+  }
+
+  /// Projection for the authenticated roster, including per-character ranks.
+  ({String sql, Map<String, Object?> parameters}) get rosterRanks => (
+    sql: _policy == null
+        ? 'SELECT NULL::bigint AS id, 0 AS rank WHERE false'
+        : _rankRows('@account::bigint'),
+    parameters: _policy ?? const {},
+  );
+
+  static String _rankRows(String accountSql) =>
+      '''
+      SELECT i.id, COALESCE(NULLIF(
         COALESCE(
           (@corporations::jsonb ->> a."corporationId"::text)::int,
           (@alliances::jsonb ->> a."allianceId"::text)::int,
           CASE WHEN inside_tree THEN @treeRank::int END
-        ),
-        CASE WHEN NOT inside_tree THEN 2 END
-      )), 0)
+        ), CASE WHEN NOT inside_tree THEN 2 END),0) AS rank
       FROM esi_identity AS i
       JOIN character_affiliation AS a ON a."identityId" = i.id
       CROSS JOIN LATERAL (
@@ -150,8 +189,41 @@ final class MemberStateReader {
           AS inside_tree
       ) AS tree
       WHERE i."accountId" = $accountSql AND NOT i.blocked
-      ''',
-      parameters: policy,
+      ''';
+
+  /// Computes both sides of the removal warning without exposing other accounts.
+  Future<({MemberState rank, MemberState remaining, String? name})> consequence(
+    Session session,
+    Transaction tx,
+    int account,
+    int identity,
+  ) async {
+    if (_policy == null) {
+      return (rank: MemberState.none, remaining: MemberState.none, name: null);
+    }
+    final projection = rosterRanks;
+    final result = await session.db.unsafeQuery(
+      '''
+      WITH ranks AS (${projection.sql})
+      SELECT COALESCE((SELECT MAX(rank) FROM ranks),0), candidate.rank, candidate."characterName"
+      FROM (VALUES (1)) AS seed(n) LEFT JOIN LATERAL (
+        SELECT rank, i."characterName" FROM ranks r JOIN esi_identity i ON r.id=i.id
+        WHERE r.id<>@target::bigint AND rank>0
+        ORDER BY rank DESC,lower(i."characterName") COLLATE "C",i."characterId" LIMIT 1
+      ) candidate ON true
+    ''',
+      parameters: QueryParameters.named({
+        ...projection.parameters,
+        'account': account,
+        'target': identity,
+      }),
+      transaction: tx,
+    );
+    final row = result.single;
+    return (
+      rank: MemberState.values[row[0] as int],
+      remaining: MemberState.values[(row[1] as int?) ?? 0],
+      name: row[2] as String?,
     );
   }
 }

@@ -12,15 +12,23 @@ import '../../shell/logic/session_actions.dart';
 import '../data/connected_account.dart';
 import '../data/session_credential.dart';
 import '../logic/account.dart';
+import '../logic/member_roster.dart';
 import '../logic/sessions.dart';
 import '../logic/sign_in.dart';
 
 part 'sign_out_others.dart';
 
-/// The connected account's live sessions. Only mount on visible Settings.
+/// The connected account's live sessions. Only mount on the visible account page.
 final class SessionsSection extends ConsumerStatefulWidget {
   /// Uses the device's own clock and time zone, not EVE time.
-  const SessionsSection({super.key, this.now = DateTime.now});
+  const SessionsSection({
+    super.key,
+    this.now = DateTime.now,
+    this.addressed = false,
+  });
+
+  /// A devices link focuses the list unless a waiting refusal takes priority.
+  final bool addressed;
 
   /// Local clock for approximate activity.
   final DateTime Function() now;
@@ -29,6 +37,12 @@ final class SessionsSection extends ConsumerStatefulWidget {
 }
 
 final class _SessionsSectionState extends ConsumerState<SessionsSection> {
+  @override
+  void didUpdateWidget(SessionsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.addressed && widget.addressed) _focus(_heading);
+  }
+
   final _everywhere = FocusNode();
   final _check = FocusNode();
   ModalRoute<BulkOutcome>? _question;
@@ -330,6 +344,7 @@ final class _SessionsSectionState extends ConsumerState<SessionsSection> {
   void initState() {
     super.initState();
     _replacement = ref.read(listReplacementProvider.notifier);
+    if (widget.addressed) _focus(_heading);
   }
 
   @override
@@ -470,6 +485,16 @@ final class _SessionsSectionState extends ConsumerState<SessionsSection> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.addressed) {
+      // A lazy list can displace the initial target after the route opens.
+      // Never take focus back from a waiting refusal or a pilot's next action.
+      ref.listen(memberRosterProvider.select((s) => s is MemberRosterReady), (
+        _,
+        ready,
+      ) {
+        if (ready && _heading.hasFocus) _focus(_heading);
+      });
+    }
     ref.listen(connectedAccountBindingProvider, (_, _) {
       _timer?.cancel();
       if (_notice.isShowing) {

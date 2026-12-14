@@ -14,7 +14,7 @@ import 'package:kaname_app/esi_sso/logic/sign_in.dart';
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_client/kaname_client.dart';
-import 'package:material_ui/material_ui.dart' show FilledButton;
+import 'package:material_ui/material_ui.dart' show ButtonStyleButton;
 
 import '../support/pump_shell.dart';
 import 'support/gate_support.dart';
@@ -63,10 +63,29 @@ final class _Tab {
 Future<_Tab> _open(
   WidgetTester tester, {
   void Function(FakeBrowserServer server)? prepare,
+  bool account = false,
 }) async {
   final rig = GateRig()..server.signIn(_a);
+  if (account) {
+    rig.server.routes['/api/memberRoster/page'] = (_) => json(
+      MemberRosterPage(
+        status: MemberRosterStatus.ok,
+        accountId: '55',
+        characters: [
+          MemberCharacter(
+            characterId: '2112000001',
+            name: 'Aster Vey',
+            blocked: false,
+          ),
+        ],
+      ).toJson(),
+    );
+  }
   prepare?.call(rig.server);
-  final harness = await rig.pump(tester);
+  final harness = await rig.pump(
+    tester,
+    location: account ? '/settings/account' : '/settings',
+  );
   return _Tab(rig, harness);
 }
 
@@ -132,6 +151,30 @@ void main() {
     expect(_words(tab), isNull);
   });
 
+  for (final (kind, refusal) in [
+    (WebAttemptKind.link, 'notLinked'),
+    (WebAttemptKind.permission, 'notGranted'),
+  ]) {
+    testWidgets('Cancel then sign out hides $refusal from the replacement', (
+      tester,
+    ) async {
+      final tab = await _open(tester);
+      await tab.press(kind);
+      tab.flow.cancel();
+      await tab.harness.container.read(accountProvider.notifier).signOut();
+      expect(tab.rig.server.ended, [_a]);
+      tab.rig.server.signIn(_b, name: 'Next pilot');
+      tab.rig.attempts.answerWith(settled(refusal));
+      await tab.focus(tester);
+      expect(
+        tab.harness.container.read(accountProvider).connected?.pilot.name,
+        'Next pilot',
+      );
+      expect(tab.rig.attempts.completes, hasLength(1));
+      expect(tab.state.attempt, isNull);
+      expect(_words(tab), isNull);
+    });
+  }
   testWidgets('Recovery is not a signed-out tab', (tester) async {
     final tab = await _open(tester);
     await tab.press(WebAttemptKind.link);
@@ -989,8 +1032,8 @@ void main() {
   });
 
   testWidgets('a write attempt left under another session is parked: '
-      'Settings keeps its buttons and offers no reopen', (tester) async {
-    final tab = await _open(tester);
+      'Account keeps its buttons and offers no reopen', (tester) async {
+    final tab = await _open(tester, account: true);
     await tester.ensureVisible(find.byKey(SignInKeys.addCharacter));
     await tab.press(WebAttemptKind.permission);
     await tester.pumpAndSettle();
@@ -1008,7 +1051,7 @@ void main() {
     expect(find.byKey(SignInKeys.waiting), findsNothing);
     expect(
       tester
-          .widget<FilledButton>(find.byKey(SignInKeys.addCharacter))
+          .widget<ButtonStyleButton>(find.byKey(SignInKeys.addCharacter))
           .onPressed,
       isNotNull,
     );
@@ -1075,11 +1118,14 @@ void main() {
   });
 
   testWidgets('the add-character button opens the tab first', (tester) async {
-    final tab = await _open(tester);
+    final tab = await _open(tester, account: true);
     tab.rig.opener.log.clear();
 
     await tester.ensureVisible(find.byKey(SignInKeys.addCharacter));
     await tester.tap(find.byKey(SignInKeys.addCharacter));
+    await tester.pumpAndSettle();
+    expect(tab.rig.opener.log, isEmpty);
+    await tester.tap(find.text('Sign in with EVE Online'));
     await tester.pumpAndSettle();
 
     expect(tab.rig.opener.log, ['open', 'begin', 'navigate']);
@@ -1089,7 +1135,7 @@ void main() {
     // The button is off while an attempt waits.
     expect(
       tester
-          .widget<FilledButton>(find.byKey(SignInKeys.addCharacter))
+          .widget<ButtonStyleButton>(find.byKey(SignInKeys.addCharacter))
           .onPressed,
       isNull,
     );
@@ -1098,6 +1144,7 @@ void main() {
   testWidgets('the permission button starts a scoped attempt', (tester) async {
     final tab = await _open(
       tester,
+      account: true,
       prepare: (server) {
         server.routes['/api/memberRoster/page'] = (_) => json(
           MemberRosterPage(

@@ -30,6 +30,8 @@ abstract class SsoIdentityRow
     bool? awaitingSignIn,
     this.transferRuntime,
     this.transferAttempt,
+    this.linkDigest,
+    this.linkExpiresAt,
   }) : wasDetached = wasDetached ?? false,
        ownershipGeneration = ownershipGeneration ?? 0,
        authorityRevision = authorityRevision ?? 0,
@@ -48,6 +50,8 @@ abstract class SsoIdentityRow
     bool? awaitingSignIn,
     String? transferRuntime,
     int? transferAttempt,
+    String? linkDigest,
+    DateTime? linkExpiresAt,
   }) = _SsoIdentityRowImpl;
 
   factory SsoIdentityRow.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -68,6 +72,12 @@ abstract class SsoIdentityRow
           : _is.BoolJsonExtension.fromJson(jsonSerialization['awaitingSignIn']),
       transferRuntime: jsonSerialization['transferRuntime'] as String?,
       transferAttempt: jsonSerialization['transferAttempt'] as int?,
+      linkDigest: jsonSerialization['linkDigest'] as String?,
+      linkExpiresAt: jsonSerialization['linkExpiresAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(
+              jsonSerialization['linkExpiresAt'],
+            ),
     );
   }
 
@@ -104,6 +114,11 @@ abstract class SsoIdentityRow
 
   int? transferAttempt;
 
+  /// Session-bound verifier for the exact link, never its clear proof.
+  String? linkDigest;
+
+  DateTime? linkExpiresAt;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -123,6 +138,8 @@ abstract class SsoIdentityRow
     bool? awaitingSignIn,
     String? transferRuntime,
     int? transferAttempt,
+    String? linkDigest,
+    DateTime? linkExpiresAt = const _is.$UndefinedDateTime(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -140,6 +157,8 @@ abstract class SsoIdentityRow
       'awaitingSignIn': awaitingSignIn,
       if (transferRuntime != null) 'transferRuntime': transferRuntime,
       if (transferAttempt != null) 'transferAttempt': transferAttempt,
+      if (linkDigest != null) 'linkDigest': linkDigest,
+      if (linkExpiresAt != null) 'linkExpiresAt': linkExpiresAt?.toJson(),
     };
   }
 
@@ -192,6 +211,8 @@ class _SsoIdentityRowImpl extends SsoIdentityRow {
     bool? awaitingSignIn,
     String? transferRuntime,
     int? transferAttempt,
+    String? linkDigest,
+    DateTime? linkExpiresAt,
   }) : super._(
          id: id,
          characterId: characterId,
@@ -205,6 +226,8 @@ class _SsoIdentityRowImpl extends SsoIdentityRow {
          awaitingSignIn: awaitingSignIn,
          transferRuntime: transferRuntime,
          transferAttempt: transferAttempt,
+         linkDigest: linkDigest,
+         linkExpiresAt: linkExpiresAt,
        );
 
   /// Returns a shallow copy of this [SsoIdentityRow]
@@ -224,6 +247,8 @@ class _SsoIdentityRowImpl extends SsoIdentityRow {
     bool? awaitingSignIn,
     Object? transferRuntime = _Undefined,
     Object? transferAttempt = _Undefined,
+    Object? linkDigest = _Undefined,
+    DateTime? linkExpiresAt = const _is.$UndefinedDateTime(),
   }) {
     return SsoIdentityRow(
       id: id is int? ? id : this.id,
@@ -242,6 +267,10 @@ class _SsoIdentityRowImpl extends SsoIdentityRow {
       transferAttempt: transferAttempt is int?
           ? transferAttempt
           : this.transferAttempt,
+      linkDigest: linkDigest is String? ? linkDigest : this.linkDigest,
+      linkExpiresAt: linkExpiresAt is _is.UndefinedSentinel
+          ? this.linkExpiresAt
+          : linkExpiresAt,
     );
   }
 }
@@ -281,6 +310,12 @@ class SsoIdentityRowUpdateTable extends _is.UpdateTable<SsoIdentityRowTable> {
 
   _is.ColumnValue<int, int> transferAttempt(int? value) =>
       _is.ColumnValue(table.transferAttempt, value);
+
+  _is.ColumnValue<String, String> linkDigest(String? value) =>
+      _is.ColumnValue(table.linkDigest, value);
+
+  _is.ColumnValue<DateTime, DateTime> linkExpiresAt(DateTime? value) =>
+      _is.ColumnValue(table.linkExpiresAt, value);
 }
 
 class SsoIdentityRowTable extends _is.Table<int?> {
@@ -306,6 +341,8 @@ class SsoIdentityRowTable extends _is.Table<int?> {
     awaitingSignIn = _is.ColumnBool('awaitingSignIn', this, hasDefault: true);
     transferRuntime = _is.ColumnString('transferRuntime', this);
     transferAttempt = _is.ColumnInt('transferAttempt', this);
+    linkDigest = _is.ColumnString('linkDigest', this);
+    linkExpiresAt = _is.ColumnDateTime('linkExpiresAt', this);
   }
 
   late final SsoIdentityRowUpdateTable updateTable;
@@ -336,6 +373,11 @@ class SsoIdentityRowTable extends _is.Table<int?> {
 
   late final _is.ColumnInt transferAttempt;
 
+  /// Session-bound verifier for the exact link, never its clear proof.
+  late final _is.ColumnString linkDigest;
+
+  late final _is.ColumnDateTime linkExpiresAt;
+
   @override
   List<_is.Column> get columns => [
     id,
@@ -350,6 +392,8 @@ class SsoIdentityRowTable extends _is.Table<int?> {
     awaitingSignIn,
     transferRuntime,
     transferAttempt,
+    linkDigest,
+    linkExpiresAt,
   ];
 }
 

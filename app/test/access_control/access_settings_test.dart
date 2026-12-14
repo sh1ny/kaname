@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -16,7 +15,7 @@ import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/data/session_credential.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/session_gate.dart';
-import 'package:kaname_app/esi_sso/ui/esi_account_section.dart';
+import 'package:kaname_app/esi_sso/ui/account_page.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/server/logic/server_status.dart';
@@ -173,6 +172,63 @@ Future<void> _tap(WidgetTester tester, String label) async {
 }
 
 void main() {
+  testWidgets('The exact assignment is removed or refused', (t) async {
+    final session = await _login();
+    final writes = <Object?>[];
+    await http.runWithClient(
+      () async {
+        final c = _container(session, page: true);
+        await _mount(t, c, const AccessManagementPage());
+        await t.pumpAndSettle();
+        await _tap(t, 'Administrators');
+        await t.pumpAndSettle();
+        expect(find.text('You'), findsOneWidget);
+        expect(find.text(_account), findsNothing);
+        await _tap(t, 'Remove');
+        await t.pumpAndSettle();
+        await _tap(t, 'Remove anyway');
+        await t.pumpAndSettle();
+        expect(writes, [_account]);
+        expect(
+          find.text('You cannot remove the last active administrator.'),
+          findsOneWidget,
+        );
+        expect(find.text('You'), findsOneWidget);
+        expect(Focus.of(t.element(find.text('Remove'))).hasFocus, isTrue);
+      },
+      () => MockClient(
+        (request) async => switch (_method(request)) {
+          'summary' => _json(_reply([_admin]).toJson()),
+          'groups' => _json(
+            AccessGroupPage(
+              status: AccessStatus.ok,
+              groups: [
+                AccessGroup(
+                  id: '8',
+                  label: 'Administrators',
+                  isProtected: true,
+                ),
+              ],
+            ).toJson(),
+          ),
+          'assignments' => _json(
+            AccessAssignmentPage(
+              status: AccessStatus.ok,
+              accountIds: [_account],
+            ).toJson(),
+          ),
+          _ => () {
+            writes.add(
+              (jsonDecode(request.body) as Map<String, Object?>)['accountId'],
+            );
+            return _json(
+              AccessMutation(status: AccessStatus.lastAdministrator).toJson(),
+            );
+          }(),
+        },
+      ),
+    );
+  });
   test('A user refreshes access with the same bearer', () async {
     final session = await _login();
     var grants = <String>[];
@@ -693,41 +749,6 @@ void main() {
     );
   });
 
-  testWidgets('Main and alt share one assignable identifier', (tester) async {
-    final main = await _login();
-    final alt = await _login(character: '11', token: 'b' * 43);
-    final container = _container(main);
-    final copied = <Object?>[];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') copied.add(call.arguments);
-        return null;
-      },
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        null,
-      ),
-    );
-    await _mount(
-      tester,
-      container,
-      const SingleChildScrollView(child: EsiAccountSection()),
-    );
-    for (final session in [main, alt]) {
-      container.read(_viewer.notifier).use(session);
-      await tester.pump();
-      expect(find.text(_account), findsOneWidget);
-      await _tap(tester, 'Copy account ID');
-    }
-    expect(copied, [
-      {'text': _account},
-      {'text': _account},
-    ]);
-  });
-
   for (final change in ['sign-out', 'a server change']) {
     testWidgets(
       'A late link reply cannot restore the account ID after $change',
@@ -752,13 +773,13 @@ void main() {
             await _mount(
               tester,
               container,
-              const SingleChildScrollView(child: EsiAccountSection()),
+              const CustomScrollView(slivers: [AccountCharacters()]),
             );
             final account = container.read(accountProvider.notifier);
             await account.start();
             await account.complete(code: 'sign-in');
             await tester.pumpAndSettle();
-            expect(find.text(_account), findsOneWidget);
+            expect(find.text(_account), findsNothing);
             expect(find.text('Copy account ID'), findsOneWidget);
 
             await account.linkCharacter();
@@ -867,9 +888,7 @@ void main() {
     );
   });
 
-  testWidgets('Assignment retry preserves only the current group and role', (
-    tester,
-  ) async {
+  testWidgets('A match appears after another page', (tester) async {
     final session = await _login();
     var busyNext = true;
     final inputs = <(Object?, Object?, Object?)>[];
@@ -880,32 +899,47 @@ void main() {
         await tester.pumpAndSettle();
         await _tap(tester, 'Publishers');
         await tester.pumpAndSettle();
-        await _tap(tester, 'Next page');
+        final field = find.byType(TextField).last;
+        await tester.enterText(field, '102');
+        await _tap(tester, 'Find in this list');
         await tester.pumpAndSettle();
-        expect(find.text('102'), findsOneWidget);
-
-        await _tap(tester, 'Next page');
+        expect(
+          find.textContaining('No account in this list matches.'),
+          findsOneWidget,
+        );
+        await _tap(tester, 'Show more');
+        await tester.pumpAndSettle();
+        await _tap(tester, 'Find in this list');
+        await tester.pumpAndSettle();
+        expect(find.text('102'), findsNothing);
+        expect(find.text('Matches the ID you entered'), findsOneWidget);
+        expect(
+          Focus.of(tester.element(find.text('Remove').first)).hasFocus,
+          isTrue,
+        );
+        await _tap(tester, 'Show more');
         await tester.pumpAndSettle();
         expect(find.text('The server is busy. Try again.'), findsOneWidget);
-        expect(find.text('102'), findsOneWidget);
-        expect(find.text('First page'), findsOneWidget);
-
-        await _tap(tester, 'Next page');
+        expect(find.text('Kaname account'), findsNWidgets(2));
+        await _tap(tester, 'Show more');
         await tester.pumpAndSettle();
-        expect(find.text('103'), findsOneWidget);
+        expect(find.text('Kaname account'), findsNWidgets(3));
         expect(find.text('The server is busy. Try again.'), findsNothing);
+        await tester.enterText(field, '101');
+        await tester.pump();
+        expect(find.text('Matches the ID you entered'), findsNothing);
         await _tap(tester, 'Managers');
         await tester.pumpAndSettle();
-        expect(find.text('103'), findsNothing);
-        expect(find.text('First page'), findsNothing);
+        expect(find.text('Kaname account'), findsNothing);
+        expect(find.byType(TextField), findsNothing);
         await _tap(tester, 'Members');
         await tester.pumpAndSettle();
-        expect(find.text('101'), findsOneWidget);
+        expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+        expect(find.text('Kaname account'), findsOneWidget);
         await _tap(tester, 'Back to groups');
         await _tap(tester, 'Release engineers');
         await tester.pumpAndSettle();
-        expect(find.text('101'), findsNothing);
-        expect(find.text('First page'), findsNothing);
+        expect(find.text('Kaname account'), findsNothing);
         expect(inputs, [
           ('1', 'member', null),
           ('1', 'member', '101'),
@@ -1012,7 +1046,11 @@ void main() {
             await tester.pumpAndSettle();
 
             if (mode == 'allowed') {
-              expect(find.text('921'), findsOneWidget);
+              await tester.enterText(find.byType(TextField).last, '921');
+              await _tap(tester, 'Find in this list');
+              await tester.pumpAndSettle();
+              expect(find.text('Matches the ID you entered'), findsOneWidget);
+              expect(find.text('921'), findsNothing);
               expect(find.text('100'), findsNothing);
               expect(
                 find.textContaining('The server did not confirm the change'),
@@ -1120,7 +1158,7 @@ void main() {
   });
 
   testWidgets(
-    'Admin can archive; a delegate can change members but not archive',
+    'Hidden input throughout the operation; Matched and unidentified removal by a delegate after admin archive',
     (tester) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1;
@@ -1160,16 +1198,59 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('Archive group'), findsNothing);
           expect(find.text('Add manager'), findsNothing);
-          await tester.enterText(find.byType(TextField).last, target);
+          await tester.enterText(find.byType(TextField).last, '0');
+          await _tap(tester, 'Add member');
+          await tester.pumpAndSettle();
+          expect(calls, hasLength(1));
+          for (final v in ['9', target]) {
+            await tester.enterText(find.byType(TextField).last, v);
+            await tester.pump();
+            final field = tester.widget<TextField>(find.byType(TextField).last);
+            expect(field.controller!.text, isNot(contains(v)));
+            expect(
+              tester.getSemantics(find.byType(TextField).last).value,
+              isNot(contains(v)),
+            );
+          }
           await tester.testTextInput.receiveAction(TextInputAction.done);
           await tester.pumpAndSettle();
           await _tap(tester, 'Publishers');
           await tester.pumpAndSettle();
           await _tap(tester, 'Remove');
           await tester.pumpAndSettle();
-          expect(find.text('Remove $target from Publishers?'), findsOneWidget);
+          expect(
+            find.text('Remove this account from Publishers?'),
+            findsOneWidget,
+          );
+          expect(
+            find.textContaining("Kaname can't show whose account"),
+            findsOneWidget,
+          );
+          expect(find.text('Remove anyway'), findsOneWidget);
+          expect(
+            Focus.of(tester.element(find.text('Cancel'))).hasFocus,
+            isTrue,
+          );
+          await _tap(tester, 'Cancel');
+          await tester.pumpAndSettle();
+          expect(calls, hasLength(2));
+          await tester.enterText(find.byType(TextField).last, target);
+          await _tap(tester, 'Find in this list');
+          await tester.pumpAndSettle();
           await _tap(tester, 'Remove');
           await tester.pumpAndSettle();
+          expect(
+            find.textContaining('It matches the ID you entered.'),
+            findsOneWidget,
+          );
+          expect(
+            Focus.of(tester.element(find.text('Cancel'))).hasFocus,
+            isTrue,
+          );
+          await _tap(tester, 'Remove account');
+          await tester.pumpAndSettle();
+          expect(find.text('Account removed from Publishers'), findsOneWidget);
+          expect(find.textContaining(target), findsNothing);
           expect(calls, [
             ('archive', '2', null, null),
             ('setMember', '1', target, true),

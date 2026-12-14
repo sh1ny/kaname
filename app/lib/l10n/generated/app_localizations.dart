@@ -1885,12 +1885,6 @@ abstract class AppLocalizations {
   /// **'Finish on EVE Online in the other tab. Kaname will notice. Approve as {name}.'**
   String characterWeb(String name);
 
-  /// No description provided for @characterWaiting.
-  ///
-  /// In en, this message translates to:
-  /// **'Finish the change that is waiting on EVE Online first.'**
-  String get characterWaiting;
-
   /// No description provided for @characterApproved.
   ///
   /// In en, this message translates to:
@@ -2274,6 +2268,534 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Details for {name}'**
   String accessDetailsFor(String name);
+
+  /// No description provided for @accountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Account and characters'**
+  String get accountTitle;
+
+  /// No description provided for @accountLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Your characters, your access and where you\'re signed in'**
+  String get accountLink;
+
+  /// No description provided for @accountIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'These characters share one Kaname account.'**
+  String get accountIntro;
+
+  /// No description provided for @accountOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your other characters and any of them signs you in here.'**
+  String get accountOne;
+
+  /// No description provided for @accountMoreFor.
+  ///
+  /// In en, this message translates to:
+  /// **'More for {name}'**
+  String accountMoreFor(String name);
+
+  /// No description provided for @accountMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Main'**
+  String get accountMain;
+
+  /// No description provided for @accountBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked'**
+  String get accountBlocked;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the alt on EVE Online. If EVE signs you in as your main, choose Switch character first.'**
+  String get accountAddHint;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname asks for no permissions now. You can allow them later.'**
+  String get accountAddPrivacy;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} added'**
+  String accountAdded(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} added, and its own Kaname account was closed. Any EVE permissions it has stay as they are. Undo takes it off this account but doesn\'t bring that one back.'**
+  String accountAbsorbed(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get accountUndo;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo available for 8 seconds.'**
+  String get accountUndoSpoken;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Taking {name} off your account…'**
+  String accountUndoing(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is off your account again'**
+  String accountUndone(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is off your account again. Its old Kaname account stays closed. Signing in as {name} starts a new one.'**
+  String accountRetired(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s too late to undo adding {name}. Check your characters to see your account as it is now.'**
+  String accountTooLate(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t undo that. The server refused it, so it changed nothing. Check your characters to see your account as it is now.'**
+  String get accountUndoRefused;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get accountOpen;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Account and characters'**
+  String get accountOpenPage;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm that {name} was taken off. Sign in again to see your account as it is now.'**
+  String accountUndoUnknown(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is already on this account. Nothing changed.'**
+  String accountAlready(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'To add another one, choose Switch character on EVE Online.'**
+  String get accountSwitch;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is linked to another Kaname account. Nothing changed.'**
+  String accountElsewhere(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} changed EVE accounts, so it wasn\'t added.'**
+  String accountOwnership(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to Kaname as {name} once, then add it again.'**
+  String accountOwnershipHint(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm the change. Your account has been reloaded.'**
+  String get accountAddUnknown;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your characters before you try again.'**
+  String get accountBeforeRetry;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm the change. Your characters couldn\'t be reloaded either, so Kaname can\'t say whether one was added.'**
+  String get accountAddLost;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Your main is the name {organisation} sees for you. Making {name} your main changes neither your access nor who you are signed in as.'**
+  String accountMainWhy(String organisation, String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Making {name} your main changes neither your access nor who you are signed in as.'**
+  String accountMainEffect(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Making main…'**
+  String get accountMaking;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is your main now'**
+  String accountNewMain(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t change your main. It\'s still {name}.'**
+  String accountMainRefused(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm your new main.'**
+  String get accountMainUncertain;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t make {name} your main.'**
+  String accountMainOther(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Your main is {name} now.'**
+  String accountMainChanged(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Your main is {name}.'**
+  String accountMainStill(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'It is no longer on your account.'**
+  String get accountMainGone;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Your characters couldn\'t be reloaded either, so Kaname can\'t say who your main is.'**
+  String get accountMainUnknown;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'This is your main. Make another character your main first, then you can remove {name}.'**
+  String accountMainBlocked(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is the only character on your account, so it can\'t be removed.'**
+  String accountOnly(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was removed from the account, so you are signed out here. Signing in as {name} would start a new account.'**
+  String accountSelfRemoved(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Only {name} makes you a member of {organisation}. Without it your member status ends.'**
+  String accountOnlyMember(String name, String organisation);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Without it your member status ends.'**
+  String get accountMemberEnds;
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'You stay a guest through {name}.'**
+  String accountStaysGuest(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Only {name} makes you a guest. Without it your guest status ends.'**
+  String accountOnlyGuest(String name);
+
+  /// Account and characters: a membership action.
+  ///
+  /// In en, this message translates to:
+  /// **'Your sign-in ended. This computer had already deleted its EVE permission for one character. Sign in again to check your characters.'**
+  String get accountDeletionInterrupted;
+
+  /// No description provided for @accountAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a character'**
+  String get accountAdd;
+
+  /// No description provided for @accountRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from account'**
+  String get accountRemove;
+
+  /// No description provided for @accountProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing {shown} of {total} characters'**
+  String accountProgress(String shown, String total);
+
+  /// No description provided for @accountComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing all {total} characters'**
+  String accountComplete(String total);
+
+  /// No description provided for @accountLegacyTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing {shown} characters'**
+  String accountLegacyTotal(String shown);
+
+  /// No description provided for @accountAppended.
+  ///
+  /// In en, this message translates to:
+  /// **'More characters loaded. {progress}'**
+  String accountAppended(String progress);
+
+  /// No description provided for @accountLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your characters'**
+  String get accountLoading;
+
+  /// No description provided for @accountPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get accountPending;
+
+  /// No description provided for @accountRestarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your characters again'**
+  String get accountRestarting;
+
+  /// No description provided for @accountPageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load more characters.'**
+  String get accountPageFailed;
+
+  /// No description provided for @accountFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load your characters.'**
+  String get accountFailed;
+
+  /// No description provided for @accountUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing changed on your account.'**
+  String get accountUnchanged;
+
+  /// No description provided for @accountLegacy.
+  ///
+  /// In en, this message translates to:
+  /// **'This Kaname server can\'t show corporations, why you have access or your groups yet. It also has no Undo after you add a character.'**
+  String get accountLegacy;
+
+  /// No description provided for @accountUpgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'It needs an update from whoever runs it.'**
+  String get accountUpgrade;
+
+  /// No description provided for @accountUseDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a character to see what Kaname may read and who reads it.'**
+  String get accountUseDetails;
+
+  /// No description provided for @accountMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Something on your account changed, so the list starts again from the top. A character you saw before may now be further down.'**
+  String get accountMoved;
+
+  /// No description provided for @accountRestartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the changed list. These cards are from before the change.'**
+  String get accountRestartFailed;
+
+  /// No description provided for @accountManaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Managed on that computer'**
+  String get accountManaged;
+
+  /// No description provided for @accountBlockedHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is blocked on this Kaname. Ask an admin about it.'**
+  String accountBlockedHelp(String name);
+
+  /// No description provided for @accountEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing yet'**
+  String get accountEmpty;
+
+  /// No description provided for @accountPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing right now'**
+  String get accountPaused;
+
+  /// No description provided for @accountNeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Kaname server needs your approval on EVE Online before it can read {name}.'**
+  String accountNeeds(String name);
+
+  /// No description provided for @accountDrift.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills needs your approval again, because this Kaname server\'s permission rules have changed.'**
+  String get accountDrift;
+
+  /// No description provided for @accountAllowFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Skills again for {name}'**
+  String accountAllowFor(String name);
+
+  /// No description provided for @accountRules.
+  ///
+  /// In en, this message translates to:
+  /// **'It can\'t allow or read anything until whoever runs it fixes that. You can still remove a saved permission.'**
+  String get accountRules;
+
+  /// No description provided for @accountSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Still saved on your Kaname server'**
+  String get accountSaved;
+
+  /// No description provided for @accountMoving.
+  ///
+  /// In en, this message translates to:
+  /// **'A move to another computer isn\'t finished. Only that computer can continue it.'**
+  String get accountMoving;
+
+  /// No description provided for @accountWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the move'**
+  String get accountWaiting;
+
+  /// No description provided for @accountUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm the move to this computer.'**
+  String get accountUnconfirmed;
+
+  /// No description provided for @accountStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer has stopped reading {name}. Your Kaname server may already have taken over.'**
+  String accountStopped(String name);
+
+  /// No description provided for @accountNoSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is read now, because Skills isn\'t allowed.'**
+  String get accountNoSkills;
+
+  /// No description provided for @accountRetryFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again for {name}'**
+  String accountRetryFor(String name);
+
+  /// No description provided for @accountNoFacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load what it may read, or who reads your characters.'**
+  String get accountNoFacts;
+
+  /// No description provided for @accountRenew.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs signing in again'**
+  String get accountRenew;
+
+  /// No description provided for @accountSignAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again'**
+  String get accountSignAgain;
+
+  /// No description provided for @accountLocalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this computer reads {name}, so no other device shows this.'**
+  String accountLocalOnly(String name);
+
+  /// No description provided for @accountUnknownCorporation.
+  ///
+  /// In en, this message translates to:
+  /// **'Corporation not known yet'**
+  String get accountUnknownCorporation;
+
+  /// No description provided for @accountUnknownAlliance.
+  ///
+  /// In en, this message translates to:
+  /// **'Alliance not known yet'**
+  String get accountUnknownAlliance;
+
+  /// No description provided for @accountNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved on your Kaname server'**
+  String get accountNotSaved;
+
+  /// No description provided for @accountStopFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm that this computer stopped reading {name}.'**
+  String accountStopFailed(String name);
 
   /// No description provided for @esiAccountTitle.
   ///
@@ -2821,18 +3343,6 @@ abstract class AppLocalizations {
   /// **'No membership'**
   String get esiRosterNone;
 
-  /// No description provided for @esiRosterCorporation.
-  ///
-  /// In en, this message translates to:
-  /// **'Corporation ID: {id}'**
-  String esiRosterCorporation(String id);
-
-  /// No description provided for @esiRosterAlliance.
-  ///
-  /// In en, this message translates to:
-  /// **'Alliance ID: {id}'**
-  String esiRosterAlliance(String id);
-
   /// No description provided for @esiRosterNoAlliance.
   ///
   /// In en, this message translates to:
@@ -3178,8 +3688,8 @@ abstract class AppLocalizations {
   /// No description provided for @accessRemoveWarning.
   ///
   /// In en, this message translates to:
-  /// **'Remove {account} from {group}?'**
-  String accessRemoveWarning(String account, String group);
+  /// **'Remove this account from {group}?'**
+  String accessRemoveWarning(String group);
 
   /// No description provided for @accessNextPage.
   ///
@@ -3192,6 +3702,270 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'First page'**
   String get accessFirstPage;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'A group admin needs your account ID to add you to a group. Kaname copies it without showing it.'**
+  String get accessCopyWhy;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'An admin needs your account ID to add you to a group.'**
+  String get accessGateWhy;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get accessCopied;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Send it only to the admin who asked.'**
+  String get accessShared;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Send it only to your Kaname admin.'**
+  String get accessGateShared;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Account ID copied. {notice}'**
+  String accessCopySpoken(String notice);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t copy it. Your browser may be blocking the clipboard for this page. Allow it, then try again.'**
+  String get accessCopyError;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Your access'**
+  String get accessYour;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Your access in {name}'**
+  String accessNamed(String name);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'your coalition'**
+  String get accessCoalition;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'This Kaname has no organisation set up yet, so nobody can be a member.'**
+  String get accessNoTree;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname doesn\'t know the name of its organisation yet.'**
+  String get accessTreeMissing;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a member of {name}.'**
+  String accessOutside(String name);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'If you have a character there, add it and your access updates.'**
+  String get accessAddKnown;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {last}'**
+  String accessJoinNames(String first, String last);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'through {names}.'**
+  String accessThrough(String names);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} in {company}'**
+  String accessInCompany(String names, String company);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'{names}, in {company}'**
+  String accessSole(String names, String company);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'{names}, both in {company}'**
+  String accessBoth(String names, String company);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'{names}, all in {company}'**
+  String accessAll(String names, String company);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more characters'**
+  String accessOtherCharacters(String count);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'1 more character'**
+  String get accessOtherCharacter;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'{names}, in {count} corporations'**
+  String accessOtherCorporations(String names, String count);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Your groups'**
+  String get accessYourGroups;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'and {count} more groups'**
+  String accessOtherGroups(String count);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'and 1 more group'**
+  String get accessOtherGroup;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load your access.'**
+  String get accessCannotLoad;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'The pilot copies it with Copy account ID in Account and characters. It stays hidden here too.'**
+  String get accessIdHint;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in this list'**
+  String get accessFind;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname account'**
+  String get accessAnonymous;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Name not available yet'**
+  String get accessAnonymousHint;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}, {position} of {total}'**
+  String accessPosition(String label, String position, String total);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get accessYou;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches the ID you entered'**
+  String get accessMatched;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'1 account matches the ID you entered.'**
+  String get accessMatchSpoken;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'No account in this list matches. If there are more, choose Show more and look again.'**
+  String get accessMiss;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'It matches the ID you entered.'**
+  String get accessMatches;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'The pilot loses what {group} gives. They stay on Kaname and in their other groups.'**
+  String accessLoss(String group);
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can\'t show whose account this is.'**
+  String get accessWarning;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'To be sure, cancel, enter the pilot\'s account ID and choose Find in this list. A wrong removal can only be undone with that pilot\'s ID.'**
+  String get accessMistake;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove account'**
+  String get accessRemoveMatched;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove anyway'**
+  String get accessRemoveUnmatched;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing…'**
+  String get accessRemoving;
+
+  /// Account access and group assignments.
+  ///
+  /// In en, this message translates to:
+  /// **'Account removed from {group}'**
+  String accessRemoved(String group);
 
   /// No description provided for @accessAccountId.
   ///
@@ -3208,7 +3982,7 @@ abstract class AppLocalizations {
   /// No description provided for @accessInvalidAccountId.
   ///
   /// In en, this message translates to:
-  /// **'Enter the account ID shown in the pilot’s Settings.'**
+  /// **'Enter the account ID the pilot copied.'**
   String get accessInvalidAccountId;
 
   /// No description provided for @accessStaticData.
@@ -3336,6 +4110,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More areas'**
   String get navMoreAreas;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Your characters'**
+  String get menuCharacters;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'All characters'**
+  String get menuAll;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with another character'**
+  String get menuAddHint;
+
+  /// A dismissed web approval can still finish, so no second change can start yet.
+  ///
+  /// In en, this message translates to:
+  /// **'The approval you cancelled can still go through. Wait up to 5 minutes.'**
+  String get accountCancelledApproval;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish the one that is waiting first.'**
+  String get menuAddBusy;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Of this browser only'**
+  String get menuBrowser;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Of this app only'**
+  String get menuApp;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Your characters can\'t be shown right now'**
+  String get menuReadFailed;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, character menu'**
+  String menuLabel(String name);
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, character menu, {count}'**
+  String menuWithCount(String name, String count);
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Need signing in again'**
+  String get menuRenewTitle;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'1 character needs signing in'**
+  String get menuRenewOne;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} characters need signing in'**
+  String menuRenewMany(String count);
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'At least {count} characters need signing in'**
+  String menuRenewSome(String count);
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 1 character needs signing in'**
+  String get menuRenewAtLeastOne;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'at least {count} characters need signing in'**
+  String menuRenewSpoken(String count);
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'at least 1 character needs signing in'**
+  String get menuRenewSpokenOne;
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again: {name}'**
+  String commandSignAgain(String name);
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign {name} in again'**
+  String menuRenewAsk(String name);
+
+  /// The connected character menu, status and search actions.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE Online stopped accepting this character. It will ask you to approve what Kaname had before:'**
+  String get menuRenewExplain;
 
   /// The top bar's character chip while no character is signed in; it opens the account section of Settings.
   ///
@@ -4072,7 +4966,7 @@ abstract class AppLocalizations {
   /// Notice: an add-character attempt linked a character.
   ///
   /// In en, this message translates to:
-  /// **'Character added.'**
+  /// **'The character you chose is on your account.'**
   String get writeAdded;
 
   /// Notice: a permission attempt granted the permission.

@@ -1,3 +1,5 @@
+import 'member_accounts.dart';
+
 /// How a web attempt settled (design D4).
 enum SsoOutcomeKind {
   /// A sign-in succeeded.
@@ -62,7 +64,11 @@ final class SsoHeldOutcome {
     this.characterName,
     this.sessionRef,
     this.mismatch,
+    this.addition,
   });
+
+  /// Kept only in this process and never exposed through generic completion.
+  final ({MemberActor actor, Linked link})? addition;
 
   /// Server-only selectors for the named-session lookup, never in [toJson].
   final ({int session, int target, int revision, int approved})? mismatch;

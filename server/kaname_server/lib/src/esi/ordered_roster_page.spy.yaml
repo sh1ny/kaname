@@ -1,0 +1,12 @@
+class: OrderedRosterPage
+fields:
+  status: OrderedRosterStatus
+  main: OrderedCharacter?
+  signing: OrderedCharacter?
+  characters: List<OrderedCharacter>
+  total: int?
+  renewals: int?
+  next: String?
+  access: RosterAccess?
+  labels: List<OrganisationLabel>?
+  labelRequest: String?

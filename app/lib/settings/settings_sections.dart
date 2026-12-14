@@ -7,6 +7,12 @@ library;
 /// The path of the Settings page.
 const String settingsPath = '/settings';
 
+/// Own characters and sessions, below Settings in the navigation stack.
+const String accountPath = '/settings/account';
+
+/// The session list on the account page, never a different route.
+const String devicesLocation = '$accountPath#devices';
+
 /// Whether [location] is the Settings page itself, whatever its fragment,
 /// and not a page above it such as the licences.
 bool isSettingsPage(Uri location) => location.path == settingsPath;

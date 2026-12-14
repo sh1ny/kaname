@@ -300,6 +300,22 @@ After a permission or add-character outcome, the starting tab SHALL reload, for 
 - **WHEN** an alt's approval or a Skills refresh proves a transfer, or the app cannot tell whether the write committed
 - **THEN** the app reconciles the actor and affected membership, history and permission views without signing out an unaffected signer, replaying the write or disclosing the former target to another session
 
+#### Scenario: An exact link outcome reaches its starting tab
+
+- **WHEN** a new link settles and the original tab presents the attempt proof with its original live session
+- **THEN** only that eligible tab receives the private result needed for Undo, never via the callback document, browser message, URL or a cookie readable by the app
+- **AND** checking the same outcome again cannot grant another lifetime or replay a link
+
+#### Scenario: Another sign-in replaces the cookie before collection
+
+- **WHEN** the starting tab still knows its proof but a different session now holds the cookie, even for the same account
+- **THEN** the server withholds private link details and Undo, and the app checks the viewer without transferring the old notice to the replacement
+
+#### Scenario: Uncertain Undo while the browser changes sessions
+
+- **WHEN** a tab reloads while Undo may have committed and another session has replaced the cookie
+- **THEN** the tab continues recovery against only the former reference before loading a fresh viewer and never revokes the replacement or renders the old roster
+
 ### Requirement: The EVE tab goes to the return address when no tab answers
 
 After a web sign-in succeeds, the callback page SHALL wait for an answer carrying the same notice, which coordinates tabs and does not prove its sender. Without one in time it SHALL open the return address itself, handing the issued session's reference to that tab only. That page SHALL say "Signed in as" the character only for that session, otherwise that another sign-in replaced it. An answer with another notice SHALL NOT stop it. A permission or add-character page SHALL never navigate.
@@ -384,7 +400,7 @@ Signing out on the web SHALL end exactly the session the tab shows, by its refer
 
 ### Requirement: Each sign-in outcome has its own words
 
-The callback page and the starting tab SHALL show each web attempt outcome in fixed words: signed in, as a guest, no access, cancelled, failed after approval, EVE down, ended, not confirmed, already on another account, added, granted, not added, not granted, missing permission, wrong character. No page SHALL show a code, token or internal detail. "Nothing changed" SHALL appear only where the server committed nothing.
+The callback page and the starting tab SHALL show each web attempt outcome in fixed words: signed in, as a guest, no access, cancelled, failed after approval, EVE down, ended, not confirmed, already on this account, already on another account, added, granted, not added, not granted, missing permission, wrong character. No page SHALL show a code, token or internal detail. "Nothing changed" SHALL appear only where the server committed nothing.
 
 #### Scenario: Cancelled on EVE's page
 
@@ -451,9 +467,15 @@ The callback page and the starting tab SHALL show each web attempt outcome in fi
 - **AND** if the check does not confirm membership the app says “another character” without identifying it or its account
 - **AND** neither the callback page nor a read using only the attempt proof reveals the approved name or character number
 
+#### Scenario: Repeating an existing link
+
+- **WHEN** a current client adds an already linked character without changing membership
+- **THEN** the starting tab distinguishes it from a new addition, names the approved character, explains switching at EVE and offers no Undo
+- **AND** the callback page says the character is already on this account, not that it was added, while a tab from before the upgrade still settles as linked
+
 ### Requirement: An account without access sees why
 
-A signed-in account with member state none and no capability SHALL see, in place of the frame, a page saying they are signed in but have no access yet and should ask their Kaname admin, with Sign out, and on a desktop holding a reservation, Return. The callback page SHALL say the same when the server knows the account's standing, and otherwise only "Signed in as" the character. This page SHALL only change what is shown; every call SHALL still be authorized on its own.
+A signed-in account with member state none and no capability SHALL see, in place of the frame, a page saying they are signed in but have no access yet and should ask their Kaname admin, with Copy account ID, Sign out, and on a desktop holding a reservation, Return. The callback page SHALL say the same when the server knows the account's standing, and otherwise only "Signed in as" the character. This page SHALL only change what is shown; every call SHALL still be authorized on its own.
 
 #### Scenario: No access
 
@@ -469,6 +491,12 @@ A signed-in account with member state none and no capability SHALL see, in place
 
 - **WHEN** a desktop app holds a reservation for the signed-in character and the account has no access
 - **THEN** the no-access page offers Return, and Return releases the reservation through the server's usual checks
+
+#### Scenario: An admin needs the pilot's ID before granting access
+
+- **WHEN** the signed-in pilot without access chooses Copy account ID
+- **THEN** only the exact viewer's ID goes to the clipboard, without showing or speaking it, and no Add action, character list, devices or management view opens
+- **AND** the existing desktop Return and sign-out actions remain available under their previous conditions
 
 ### Requirement: The cookie shares the session's fixed expiry
 
@@ -486,7 +514,7 @@ A new web sign-in SHALL set the session cookie for the time remaining until the 
 
 ### Requirement: A connected app explains a lost session without guessing the cause
 
-If a viewer check confirms loss of a previously shown session, the connected app SHALL explain that the pilot has been signed out, keep the destination and offer sign-in. It SHALL NOT infer why the session ended. A fresh visit without a session SHALL omit that explanation. When another tab replaces a session while the list is open, Settings SHALL discard the old view and explain the replacement.
+If a viewer check confirms loss of a previously shown session, the connected app SHALL explain that the pilot has been signed out, keep the destination and offer sign-in. It SHALL NOT infer why the session ended. A fresh visit without a session SHALL omit that explanation. When another tab replaces a session while the list is open, the account page SHALL discard the old view and explain the replacement.
 
 #### Scenario: An open page loses its viewer
 

@@ -612,6 +612,24 @@ final class SsoSessions {
   /// Checks the deadline of a verified identity or a consumed browser attempt.
   bool proofIsFresh(DateTime deadline) => _wallNow().isBefore(deadline);
 
+  /// An actual main change invalidates every earlier Undo, including ABA.
+  /// PostgreSQL refuses the write on bigint overflow rather than wrapping.
+  static Future<void> replaceMain(
+    Session session,
+    Transaction tx,
+    int account,
+    int? main,
+  ) async {
+    await session.db.unsafeExecute(
+      '''
+      UPDATE member_account SET "mainIdentityId"=@main::bigint,"mainGeneration"="mainGeneration"+1
+      WHERE id=@account::bigint AND "mainIdentityId" IS DISTINCT FROM @main::bigint
+    ''',
+      transaction: tx,
+      parameters: QueryParameters.named({'account': account, 'main': main}),
+    );
+  }
+
   /// Creates a session only after the caller proves browser and app possession.
   /// A fresh owner change claims a new account; a stale proof cannot sign in.
   ///
@@ -734,10 +752,18 @@ final class SsoSessions {
         session,
         identity.copyWith(
           accountId: member,
+          linkDigest: null,
+          linkExpiresAt: null,
           awaitingSignIn: false,
           authorityRevision: nextRevision(identity),
         ),
-        columns: (t) => [t.accountId, t.awaitingSignIn, t.authorityRevision],
+        columns: (t) => [
+          t.accountId,
+          t.linkDigest,
+          t.linkExpiresAt,
+          t.awaitingSignIn,
+          t.authorityRevision,
+        ],
         transaction: transaction,
       );
       if (identity.wasDetached &&
@@ -944,6 +970,8 @@ final class SsoSessions {
         characterName: claims.name,
         blocked: false,
         accountId: null,
+        linkDigest: null,
+        linkExpiresAt: null,
         wasDetached: true,
         awaitingSignIn: true,
         ownershipGeneration: identity.ownershipGeneration + 1,
@@ -954,6 +982,8 @@ final class SsoSessions {
         t.characterName,
         t.blocked,
         t.accountId,
+        t.linkDigest,
+        t.linkExpiresAt,
         t.wasDetached,
         t.awaitingSignIn,
         t.ownershipGeneration,
@@ -978,12 +1008,7 @@ final class SsoSessions {
       final main =
           await firstRemaining(unblocked: true) ??
           await firstRemaining(unblocked: false);
-      await MemberAccountRow.db.updateRow(
-        session,
-        MemberAccountRow(id: account, mainIdentityId: main),
-        columns: (t) => [t.mainIdentityId],
-        transaction: tx,
-      );
+      await replaceMain(session, tx, account, main);
     }
     await SsoSessionRow.db.deleteWhere(
       session,
