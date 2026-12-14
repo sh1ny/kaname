@@ -273,30 +273,6 @@ final class _StaticDataAdminSectionState
   }
 }
 
-final class _Group extends StatelessWidget {
-  const _Group({required this.title, required this.children});
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Semantics(
-        header: true,
-        child: Text(
-          title,
-          style: EmberType.uiHeading.copyWith(
-            color: EmberColors.of(context).ink,
-          ),
-        ),
-      ),
-      const SizedBox(height: EmberSpace.xs),
-      ...children,
-    ],
-  );
-}
-
 final class _Action extends StatelessWidget {
   const _Action({required this.label, required this.run});
   final String label;

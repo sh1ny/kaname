@@ -84,8 +84,9 @@ final class _CallLogPanelState extends ConsumerState<CallLogPanel> {
       if (next is CallLogFailed) {
         _retrying = false;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && identical(ref.read(callLogProvider), next))
+          if (mounted && identical(ref.read(callLogProvider), next)) {
             _retryFocus.requestFocus();
+          }
         });
       } else if (next is CallLogOwn) {
         _retrying = false;
@@ -402,8 +403,9 @@ final class _RouteTotalsPageState extends ConsumerState<RouteTotalsPage> {
       _retrying = false;
       if (next is RouteTotalsFailed) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && identical(ref.read(routeTotalsProvider), next))
+          if (mounted && identical(ref.read(routeTotalsProvider), next)) {
             _retryFocus.requestFocus();
+          }
         });
       } else if (next is RouteTotalsReady) {
         ref
@@ -548,8 +550,9 @@ final class _RequestCopy {
     bool on(DateTime day) =>
         (day.year, day.month, day.day) == (local.year, local.month, local.day);
     if (on(today)) return l10n.requestToday(time);
-    if (on(DateTime(today.year, today.month, today.day - 1)))
+    if (on(DateTime(today.year, today.month, today.day - 1))) {
       return l10n.requestYesterday(time);
+    }
     return l10n.requestOnDate(_day.format(local), time);
   }
 }

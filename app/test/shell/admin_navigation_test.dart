@@ -3,13 +3,83 @@ import 'package:kaname_app/access_control/logic/connected_access.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/settings/settings_module.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
+import 'package:kaname_client/kaname_client.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../server/fake_server_health.dart';
 import '../support/admin_pages.dart';
 import '../support/fake_capabilities.dart';
+import '../support/install_admin_harness.dart';
 import '../support/pump_shell.dart';
 
 void main() {
+  testWidgets('An access administrator opens Admin', (tester) async {
+    await withInstallAdmin(
+      tester,
+      location: '/admin',
+      grants: [
+        accessAdminPermission,
+        staticDataAdminPermission,
+        esiRouteTotalsPermission,
+      ],
+      run: (f) async {
+        await tester.pumpAndSettle();
+        expect(f.shell.router.routerDelegate.state.uri.path, '/admin/health');
+        for (final (path, title) in [
+          ('/admin/health', 'Install health'),
+          ('/admin/organisation', 'Organisation tree'),
+          ('/admin/member-states', 'Member-state rules'),
+          ('/admin/static-data', 'Static data'),
+          ('/admin/eve-requests', 'EVE requests'),
+        ]) {
+          expect(
+            find.descendant(
+              of: find.byKey(ValueKey(path)),
+              matching: find.text(title),
+            ),
+            findsOneWidget,
+          );
+        }
+        expect(
+          find.byKey(const ValueKey('/admin/static-data/report')),
+          findsNothing,
+        );
+      },
+    );
+  });
+
+  testWidgets('The access list cannot be checked', (tester) async {
+    const appearance = '/settings/appearance';
+    const note =
+        "Kaname couldn't check what you may open, so a page may be missing here.";
+    await withInstallAdmin(
+      tester,
+      location: appearance,
+      configure: (f) => f.summary = () => adminReply(null, status: 503),
+      run: (f) async {
+        await tester.pumpAndSettle();
+        expect(find.text(note), findsOneWidget);
+        expect(find.byKey(const ValueKey(appearance)), findsOneWidget);
+        expect(find.byKey(const ValueKey('/settings/access')), findsNothing);
+        f.summary = null;
+        final check = find.widgetWithText(TextButton, 'Check again');
+        await tester.ensureVisible(check);
+        await tester.tap(check);
+        await tester.pumpAndSettle();
+        expect(find.text(note), findsNothing);
+        expect(find.byKey(const ValueKey('/settings/access')), findsOneWidget);
+        expect(f.shell.router.routerDelegate.state.uri.path, appearance);
+        expect(
+          tester
+              .widget<TextButton>(find.byKey(const ValueKey(appearance)))
+              .focusNode
+              ?.hasFocus,
+          isTrue,
+        );
+      },
+    );
+  });
+
   testWidgets('A cold Admin landing waits for confirmed access', (
     tester,
   ) async {
@@ -59,6 +129,42 @@ void main() {
     );
     expect(find.text('Try again'), findsNothing);
     expect(find.text('Database tile'), findsNothing);
+  });
+
+  testWidgets('Access becomes unavailable with the drawer open', (
+    tester,
+  ) async {
+    await withInstallAdmin(
+      tester,
+      location: '/admin/health',
+      size: const Size(390, 844),
+      run: (f) async {
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ShellKeys.drawerToggle));
+        await tester.pumpAndSettle();
+        final organisation = find.byKey(const ValueKey('/admin/organisation'));
+        final choose = tester.widget<TextButton>(organisation).onPressed!;
+        f.summary = () => adminReply(
+          AccessSummary(
+            status: AccessStatus.ok,
+            accountId: '901',
+            capabilityIds: [],
+            managesGroups: true,
+            ordinaryCapabilities: [],
+          ),
+        );
+        await f.shell.container
+            .read(connectedAccessProvider.notifier)
+            .refresh();
+        await tester.pumpAndSettle();
+        expect(organisation, findsNothing);
+        expect(find.byKey(ShellKeys.bar('admin')), findsNothing);
+        choose();
+        await tester.pumpAndSettle();
+        expect(f.count('installedPolicy'), 0);
+        expect(find.text('Organisation tree'), findsNothing);
+      },
+    );
   });
 
   testWidgets('A viewer has only one Admin capability', (tester) async {

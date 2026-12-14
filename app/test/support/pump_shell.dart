@@ -85,6 +85,7 @@ Future<ShellHarness> pumpShell(
   Locale? deviceLocale,
   ThemePreferenceStore? store,
   ServerTarget target = const NoServer(),
+  ServerTargetNotifier Function()? targetNotifier,
   ServerHealth? health,
   String version = '0.0.1+1',
   Duration checkTimeout = const Duration(seconds: 10),
@@ -114,7 +115,10 @@ Future<ShellHarness> pumpShell(
         themePreferenceStoreProvider.overrideWithValue(
           store ?? FakeThemePreferenceStore(),
         ),
-        serverTargetProvider.overrideWithBuild((_, _) => target),
+        if (targetNotifier != null)
+          serverTargetProvider.overrideWith(targetNotifier)
+        else
+          serverTargetProvider.overrideWithBuild((_, _) => target),
         serverHealthProvider.overrideWithValue(health ?? FakeServerHealth()),
         serverCheckTimeoutProvider.overrideWithValue(checkTimeout),
         appVersionProvider.overrideWithValue(version),

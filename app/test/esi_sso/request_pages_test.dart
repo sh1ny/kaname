@@ -184,6 +184,26 @@ void main() {
     },
   );
 
+  testWidgets('A late receipt cannot cross a server change', (tester) async {
+    final earlier = Completer<EsiCallLogPage>();
+    await withInstallAdmin(
+      tester,
+      location: _own,
+      configure: (f) =>
+          f.callLog = (_, _) async => adminReply(await earlier.future),
+      run: (f) async {
+        await tester.pumpAndSettle();
+        expect(f.count('ownRows'), 1);
+        f.changeServer(Uri.parse('https://replacement.test/api/'));
+        await tester.pumpAndSettle();
+        earlier.complete(_history([_row('OtherServer')]));
+        await tester.pumpAndSettle();
+        expect(find.text('OtherServer'), findsNothing);
+        expect(f.count('ownRows'), 1);
+      },
+    );
+  });
+
   testWidgets(
     'A totals-only admin gets the released table without private receipts',
     (tester) async {
@@ -192,7 +212,11 @@ void main() {
         location: '/admin',
         grants: [esiRouteTotalsPermission],
         size: const Size(390, 844),
-        configure: (f) => f.callLog = (_, _) => adminReply(_counts(_skills)),
+        configure: (f) => f.callLog = (method, _) => switch (method) {
+          'routeCounts' => adminReply(_counts(_skills)),
+          'ownRows' => adminReply(_history([_row('MyOnlyReceipt')])),
+          _ => fail('Unexpected: $method'),
+        },
         run: (f) async {
           await tester.pumpAndSettle();
           expect(f.shell.router.routerDelegate.state.uri.path, _totals);
@@ -211,8 +235,78 @@ void main() {
             findsOneWidget,
           );
           expect(find.text('Refresh'), findsNothing);
+          f.shell.router.go(_own);
+          await tester.pumpAndSettle();
+          expect(find.text('MyOnlyReceipt'), findsOneWidget);
+          expect(find.text('846 requests'), findsNothing);
+          expect(f.count('ownRows'), 1);
+          expect(f.count('routeCounts'), 1);
         },
       );
+    },
+  );
+
+  testWidgets(
+    'A first history read distinguishes busy, unavailable and empty',
+    (tester) async {
+      final first = Completer<EsiCallLogPage>();
+      final states = ['unavailable', 'ok'].iterator;
+      var request = 0;
+      final semantics = tester.ensureSemantics();
+      try {
+        await withInstallAdmin(
+          tester,
+          location: _own,
+          configure: (f) => f.callLog = (_, _) async {
+            if (request++ == 0) return adminReply(await first.future);
+            states.moveNext();
+            return adminReply(EsiCallLogPage(status: states.current, rows: []));
+          },
+          run: (f) async {
+            await tester.pumpAndSettle();
+            expect(
+              find.bySemanticsLabel('Loading your requests'),
+              findsNothing,
+            );
+            await tester.pump(const Duration(seconds: 1));
+            expect(
+              find.bySemanticsLabel('Loading your requests'),
+              findsOneWidget,
+            );
+            first.complete(EsiCallLogPage(status: 'busy', rows: []));
+            await tester.pumpAndSettle();
+            expect(
+              find.text('Kaname is busy right now. Try again in a moment.'),
+              findsOneWidget,
+            );
+            expect(
+              find.text('No requests in the last seven days'),
+              findsNothing,
+            );
+            await _press(tester, 'Try again');
+            expect(
+              find.text("Kaname couldn't load your requests."),
+              findsOneWidget,
+            );
+            expect(
+              find.text('No requests in the last seven days'),
+              findsNothing,
+            );
+            await _press(tester, 'Try again');
+            expect(
+              find.text('No requests in the last seven days'),
+              findsOneWidget,
+            );
+            expect(
+              find.widgetWithText(OutlinedButton, 'Refresh'),
+              findsOneWidget,
+            );
+            expect(f.count('ownRows'), 3);
+          },
+        );
+      } finally {
+        semantics.dispose();
+      }
     },
   );
 
@@ -257,6 +351,36 @@ void main() {
         );
         expect(find.text('Try again'), findsNothing);
         expect(f.count('routeCounts'), 3);
+      },
+    );
+  });
+
+  testWidgets('A late totals answer cannot cross another authorized viewer', (
+    tester,
+  ) async {
+    final reads = [
+      Completer<EsiRouteCountPage>(),
+      Completer<EsiRouteCountPage>(),
+    ];
+    var next = 0;
+    await withInstallAdmin(
+      tester,
+      location: _totals,
+      grants: [esiRouteTotalsPermission],
+      configure: (f) =>
+          f.callLog = (_, _) async => adminReply(await reads[next++].future),
+      run: (f) async {
+        await tester.pumpAndSettle();
+        expect(next, 1);
+        await f.replaceViewer();
+        await tester.pumpAndSettle();
+        expect(next, 2);
+        reads.first.complete(_counts('EarlierTotals'));
+        await tester.pumpAndSettle();
+        expect(find.text('EarlierTotals'), findsNothing);
+        reads.last.complete(_counts('CurrentTotals'));
+        await tester.pumpAndSettle();
+        expect(find.text('CurrentTotals'), findsOneWidget);
       },
     );
   });

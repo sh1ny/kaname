@@ -32,6 +32,13 @@ http.Response adminReply(Object? body, {int status = 200}) => http.Response(
 
 final _actor = NotifierProvider<_Actor, ConnectedSession?>(_Actor.new);
 
+final class _Target extends ServerTargetNotifier {
+  @override
+  ServerTarget build() => ConfiguredServer(_origin);
+
+  void replace(Uri server) => state = ConfiguredServer(server);
+}
+
 final class _Actor extends Notifier<ConnectedSession?> {
   @override
   ConnectedSession? build() => null;
@@ -91,6 +98,12 @@ final class InstallAdminHarness {
     final fresh = await _login('baaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     shell.container.read(_actor.notifier).set(fresh);
   }
+
+  /// Moves this visit to a different target without signing it in there.
+  void changeServer(Uri server) =>
+      (shell.container.read(serverTargetProvider.notifier) as _Target).replace(
+        server,
+      );
 
   int count(String method) => requests.where((r) => r.method == method).length;
 
@@ -167,7 +180,7 @@ Future<void> withInstallAdmin(
         tester,
         location: location,
         size: size,
-        target: ConfiguredServer(_origin),
+        targetNotifier: _Target.new,
         health: fixture.health,
         statusClient: fixture.status,
         adminClient: admin,

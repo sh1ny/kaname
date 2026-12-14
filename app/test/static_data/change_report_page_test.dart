@@ -336,6 +336,69 @@ void main() {
     );
   }
 
+  testWidgets(
+    'Opened by its address, the report marks Static data as current',
+    (tester) async {
+      final client = _Client([_ready(_file())]);
+      await withInstallAdmin(
+        tester,
+        location: adminStaticDataReportPath,
+        grants: ['static-data.admin'],
+        reportClient: client,
+        run: (f) async {
+          await tester.pumpAndSettle();
+          final parent = find.byKey(const ValueKey(adminStaticDataPath));
+          expect(
+            find.ancestor(
+              of: parent,
+              matching: find.byWidgetPredicate(
+                (w) => w is Semantics && w.properties.selected == true,
+              ),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const ValueKey(adminStaticDataReportPath)),
+            findsNothing,
+          );
+          expect(client.reads, 1);
+          expect(f.status.calls, isEmpty);
+          await tester.tap(parent);
+          await tester.pumpAndSettle();
+          expect(
+            f.shell.router.routerDelegate.state.uri.path,
+            adminStaticDataPath,
+          );
+          expect(f.status.calls, hasLength(1));
+        },
+      );
+    },
+  );
+
+  testWidgets('Back from the report on a phone opens and refreshes builds', (
+    tester,
+  ) async {
+    final client = _Client([_ready(_file())]);
+    await withInstallAdmin(
+      tester,
+      location: adminStaticDataReportPath,
+      grants: ['static-data.admin'],
+      reportClient: client,
+      size: const Size(390, 844),
+      run: (f) async {
+        await tester.pumpAndSettle();
+        expect(f.status.calls, isEmpty);
+        await tester.tap(find.text('Back to Static data'));
+        await tester.pumpAndSettle();
+        expect(
+          f.shell.router.routerDelegate.state.uri.path,
+          adminStaticDataPath,
+        );
+        expect(f.status.calls, hasLength(1));
+      },
+    );
+  });
+
   testWidgets('A previous viewer cannot repopulate the change report', (
     tester,
   ) async {

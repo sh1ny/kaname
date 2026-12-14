@@ -75,6 +75,7 @@ final class InstallHealthPage extends ConsumerWidget {
       description: time,
       maxWidth: 840,
       action: AdminReadButton(
+        primary: noAnswer,
         onPressed: snapshot.checking
             ? null
             : ref.read(installHealthProvider.notifier).check,
@@ -317,8 +318,9 @@ final class _HealthCopy {
   };
 
   _TileCopy gameData(RpcResult<StaticDataStatus>? read, bool checking) {
-    if (read is! RpcAnswered<StaticDataStatus>)
+    if (read is! RpcAnswered<StaticDataStatus>) {
       return _unknown(checking && read == null);
+    }
     final value = read.value;
     if (staticDataIsStuck(value)) {
       return _tile(

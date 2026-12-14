@@ -26,7 +26,7 @@
 // it and the test fires it once the order is set.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -387,6 +387,44 @@ function makeTab(browser, tab) {
   const self = {
     targetId,
     sessionId,
+    async viewport(width, height) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width, height, deviceScaleFactor: 1, mobile: false,
+      }, sessionId);
+      assert.deepEqual(await self.eval('[innerWidth, innerHeight]'), [width, height]);
+    },
+    async scheme(value) {
+      await send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-color-scheme', value }],
+      }, sessionId);
+    },
+    async capture(path) {
+      await self.eval('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
+      const { data } = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
+      writeFileSync(path, Buffer.from(data, 'base64'));
+    },
+    async key(key, windowsVirtualKeyCode) {
+      for (const type of ['keyDown', 'keyUp']) {
+        await send('Input.dispatchKeyEvent', {
+          type, key, code: key, windowsVirtualKeyCode,
+        }, sessionId);
+      }
+    },
+    async gone(text) {
+      await self.eval(`new Promise((done) => {
+        const check = () => {
+          const present = [...document.querySelectorAll('flt-semantics')].some((node) =>
+            (node.getAttribute('aria-label') || node.textContent || '') === ${JSON.stringify(text)});
+          if (!present) {
+            observer.disconnect();
+            done(true);
+          }
+        };
+        const observer = new MutationObserver(check);
+        observer.observe(document, { subtree: true, childList: true, attributes: true });
+        check();
+      })`);
+    },
     /** Index into the browser's event log, to start a wait from. */
     mark: () => log.length,
     async navigate(url) {
@@ -833,6 +871,49 @@ scenario('the old report bookmark stays behind the gate for an account with no a
     assert.equal(await tab.has(arb.sdReportTitle), false);
   }, { character: 412, noAccess: true });
 });
+
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  scenario(`Settings, Install health and interim access at ${width}px`, () => {
+    const appearance = '/settings/appearance';
+    const access = '/settings/access';
+    const pages = [
+      ['appearance', appearance, arb.settingsAppearance],
+      ['install-health', '/admin/health', arb.installDatabase],
+      ['interim-access', access, arb.accessCreate],
+    ];
+    return closedStarter(appearance, appearance, async (tab) => {
+      await tab.viewport(width, height);
+      await tab.label(arb.settingsAppearance);
+      if (width === 390) {
+        await tab.press(arb.settingsPagesOpen);
+        await tab.label(arb.settingsPagesClose);
+        await tab.key('Escape', 27);
+        await tab.gone(arb.settingsPagesClose);
+        // Enter can reopen the drawer only if Escape returned to its opener.
+        await tab.key('Enter', 13);
+        await tab.label(arb.settingsPagesClose);
+        await tab.press(arb.pageAccessManagement);
+        await tab.label(arb.accessCreate);
+        await tab.gone(arb.settingsPagesClose);
+        assert.equal(await tab.location(), `${origin}${access}`);
+      }
+      const evidence = process.env.KANAME_BROWSER_EVIDENCE_DIR;
+      for (const theme of evidence ? ['light', 'dark'] : ['light']) {
+        await tab.scheme(theme);
+        for (const [name, path, label] of pages) {
+          if (await tab.location() !== `${origin}${path}`) {
+            await tab.navigate(`${origin}${path}`);
+          }
+          await tab.label(label);
+          assert.equal(await tab.location(), `${origin}${path}`);
+          if (evidence) {
+            await tab.capture(join(evidence, `${name}-${width}-${theme}.png`));
+          }
+        }
+      }
+    });
+  });
+}
 
 scenario('closed starter lands on / for a rejected return address', () =>
   // Over 1,024 bytes once JSON-encoded: the server stores `/` instead.

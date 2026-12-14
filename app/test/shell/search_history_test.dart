@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/access_control/logic/connected_access.dart';
 import 'package:kaname_app/settings/data/theme_choice.dart';
 import 'package:kaname_app/settings/settings_module.dart';
 import 'package:kaname_app/shell/ui/shell_icon_button.dart';
@@ -10,6 +11,7 @@ import 'package:kaname_app/static_data/ui/quick_search_keys.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/fake_browser_history.dart';
+import '../support/fake_capabilities.dart';
 import '../support/fake_theme_store.dart';
 import '../support/manual_static_data.dart';
 import '../support/pump_shell.dart';
@@ -41,6 +43,7 @@ final class _Browser {
       extraOverrides: [
         manualStaticDataOverride(readyBundle()),
         ...testAccountOverrides,
+        fakeCapabilitiesOverride,
       ],
     );
   }
@@ -213,6 +216,28 @@ void main() {
 
     expect(browser.history.entries, isNot(contains(licencesPath)));
     expect(browser.location, isNot(licencesPath));
+  });
+
+  testWidgets('Capabilities change during a phone search navigation', (
+    tester,
+  ) async {
+    final browser = _Browser(tester);
+    await browser.pump();
+    final grants = browser.harness.container.read(
+      fakeCapabilitiesProvider.notifier,
+    );
+    grants.set({staticDataAdminPermission});
+    await tester.pumpAndSettle();
+    await browser.openAndTypeBeforeRecording('game data changes');
+    final report = find.byKey(QuickSearchKeys.page('static-data-report'));
+    expect(report, findsOneWidget);
+    await tester.tap(report);
+    grants.set(null);
+    await tester.pumpAndSettle();
+    expect(browser.location, '$settingsPath?search');
+    expect(browser.searchOpen, isTrue);
+    expect(report, findsNothing);
+    expect(browser.history.entries, [settingsPath, '$settingsPath?search']);
   });
 
   testWidgets('a Sign in chosen before the entry is recorded is dropped when '

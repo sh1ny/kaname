@@ -43,22 +43,36 @@ class SettingsSection extends StatelessWidget {
           null => heading,
         },
         const SizedBox(height: EmberSpace.sm),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.panel,
-            border: Border.all(color: colors.hairline),
-            borderRadius: BorderRadius.circular(EmberRadius.l),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 14,
-              children: children,
-            ),
+        SettingsPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 14,
+            children: children,
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The bordered panel shared by Settings sections and compact setting rows.
+final class SettingsPanel extends StatelessWidget {
+  /// Wraps [child] in the shared Settings panel.
+  const SettingsPanel({required this.child, super.key});
+
+  /// Contents inside the panel's padding.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = EmberColors.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.panel,
+        border: Border.all(color: colors.hairline),
+        borderRadius: BorderRadius.circular(EmberRadius.l),
+      ),
+      child: Padding(padding: const EdgeInsets.all(18), child: child),
     );
   }
 }

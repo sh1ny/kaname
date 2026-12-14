@@ -45,8 +45,9 @@ final class InstallAdminReads {
   /// Reads the current boot's last full sweep, or reports that it is disabled.
   Future<AffiliationSweepReport> sweep(Session session) async {
     final gate = _gate(session);
-    if (gate == null)
+    if (gate == null) {
       return AffiliationSweepReport(status: AccessStatus.unavailable);
+    }
     return switch (await gate.authorize(
       session,
       session.authenticated,
@@ -90,9 +91,9 @@ final class InstallAdminReads {
     String? after,
   ) {
     permit.require(accessAdminCapability);
-    final policy = MemberStateReader.forPod(pod);
-    final stamp = policy.configurationId;
-    if (stamp == null) return _noPolicy(AccessStatus.unavailable);
+    final policy = InstalledMemberPolicy.forPod(pod);
+    if (policy == null) return _noPolicy(AccessStatus.unavailable);
+    final stamp = policy.boot;
     final coalitionSize = switch (policy.tree) {
       CoalitionOrgTree(:final allianceIds) => allianceIds.length,
       _ => null,
@@ -170,7 +171,7 @@ final class InstallAdminReads {
 
   static InstalledPolicyRow _row(
     _Selector item,
-    MemberStateReader policy,
+    InstalledMemberPolicy policy,
     OrganisationLabels? resolver,
   ) {
     final inTree = item.selector == InstalledPolicySelector.inTree;

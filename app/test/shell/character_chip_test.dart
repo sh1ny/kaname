@@ -1,9 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/logic/member_roster.dart';
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
 import 'package:kaname_app/settings/ui/settings_screen.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
+import 'package:kaname_client/kaname_client.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../esi_sso/support/gate_support.dart';
@@ -59,6 +61,47 @@ void main() {
       isTrue,
     );
   });
+
+  testWidgets(
+    'A name too long for the bar keeps its complete accessible name',
+    (tester) async {
+      const name = 'Aster Vey With a Name Wider than the Phone Header';
+      final session = await testSession();
+      final main = MemberCharacter(
+        characterId: '2112000001',
+        name: name,
+        blocked: false,
+      );
+      final semantics = tester.ensureSemantics();
+      try {
+        final harness = await pumpShell(
+          tester,
+          size: const Size(390, 844),
+          extraOverrides: [
+            ...testAccountOverrides,
+            memberRosterProvider.overrideWithBuild(
+              (_, _) => MemberRosterReady(
+                MemberRosterPage(
+                  status: MemberRosterStatus.ok,
+                  main: main,
+                  signing: main,
+                  characters: [main],
+                ),
+              ),
+            ),
+          ],
+        );
+        _account(harness).use(session);
+        await tester.pumpAndSettle();
+        final title = find.descendant(of: _chip, matching: find.text(name));
+        expect(tester.widget<Text>(title).overflow, TextOverflow.ellipsis);
+        expect(tester.getSize(title).width, lessThan(150));
+        expect(find.bySemanticsLabel('$name, character menu'), findsOneWidget);
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
 
   testWidgets('Sign out is disabled with a reason while the account is busy', (
     tester,
@@ -274,7 +317,7 @@ void main() {
     expect(find.byKey(SignInKeys.page), findsOne);
     expect(_chip, findsNothing);
 
-    // A desktop or phone app with no server keeps its chip reading "Sign in".
+    // A standalone desktop offers its local sign-in page.
     await tester.pumpWidget(const SizedBox());
     final harness = await pumpShell(
       tester,

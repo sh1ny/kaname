@@ -20,6 +20,7 @@ final installAdminModule = ShellModule(
       id: 'install-health',
       path: installHealthPath,
       label: (l10n) => l10n.installHealthTitle,
+      synonyms: (l10n) => [l10n.settingsConnection],
       capability: accessAdminPermission,
       builder: (_) => const InstallHealthPage(),
     ),

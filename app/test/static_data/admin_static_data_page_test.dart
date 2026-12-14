@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:kaname_app/access_control/logic/connected_access.dart';
 import 'package:kaname_app/static_data/logic/server_static_data_status_notifier.dart';
 import 'package:kaname_client/kaname_client.dart';
@@ -316,6 +317,46 @@ void main() {
       },
     );
   });
+
+  testWidgets(
+    'A replacement viewer does not follow the earlier admitted update',
+    (tester) async {
+      final send = Completer<http.Response>();
+      final reads = Completer<http.Response>();
+      await withInstallAdmin(
+        tester,
+        location: _page,
+        grants: ['static-data.admin'],
+        configure: (f) => f.staticOperation = (method, _) => switch (method) {
+          'updateNow' => send.future,
+          'operation' => reads.future,
+          _ => fail('Unexpected: $method'),
+        },
+        run: (f) async {
+          f.status.complete(_status(_newer, _older));
+          await tester.pumpAndSettle();
+          await _press(tester, 'Update now');
+          expect(f.count('updateNow'), 1);
+          await f.replaceViewer();
+          await tester.pumpAndSettle();
+          send.complete(
+            adminReply(AdminAnswer(outcome: AdminAnswerOutcome.started)),
+          );
+          await tester.pumpAndSettle();
+          expect(f.count('operation'), 0);
+          expect(
+            find.text('Updating. This can take a few minutes.'),
+            findsNothing,
+          );
+          reads.complete(
+            adminReply(
+              AdminOperationAnswer(state: AdminOperationReadState.running),
+            ),
+          );
+        },
+      );
+    },
+  );
 
   testWidgets('A replacement viewer closes an open rollback question', (
     tester,

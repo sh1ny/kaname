@@ -386,8 +386,9 @@ void main() {
           expect(find.text('Original receipt'), findsOneWidget);
           expect(find.byKey(SignInKeys.button), findsNothing);
 
-          if (pendingHistory)
+          if (pendingHistory) {
             await _tap(tester, 'Show older requests', settle: false);
+          }
           server.viewerFailure = 401;
           await _tap(tester, 'Refresh characters');
           if (pendingHistory) {

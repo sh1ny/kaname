@@ -30,6 +30,13 @@ Matcher _connected(HealthReport report) =>
 
 final _configured = ConfiguredServer(Uri.parse('http://127.0.0.1:8080/api/'));
 
+final class _ChangingTarget extends ServerTargetNotifier {
+  @override
+  ServerTarget build() => _configured;
+
+  void replace(ServerTarget target) => state = target;
+}
+
 ProviderContainer containerFor(
   FakeServerHealth fake, {
   ServerTarget? target,
@@ -105,6 +112,33 @@ void main() {
     expect(container.read(serverStatusProvider), isA<Checking>());
     expect(fake.calls, 1);
     fake.answer(_up);
+    await pumpEventQueue();
+    expect(container.read(serverStatusProvider), _connected(_up));
+  });
+
+  test('The target changes while checking', () async {
+    final old = FakeServerHealth();
+    final current = FakeServerHealth();
+    final origin = Uri.parse('https://replacement.test/api/');
+    final container = ProviderContainer.test(
+      overrides: [
+        serverTargetProvider.overrideWith(_ChangingTarget.new),
+        serverHealthFactoryProvider.overrideWithValue(
+          (uri) => uri == origin ? current : old,
+        ),
+      ],
+    );
+    container.listen(serverStatusProvider, (_, _) {});
+    expect(old.calls, 1);
+    (container.read(serverTargetProvider.notifier) as _ChangingTarget).replace(
+      ConfiguredServer(origin),
+    );
+    expect(container.read(serverStatusProvider), isA<Checking>());
+    expect(current.calls, 1);
+    current.answer(_up);
+    await pumpEventQueue();
+    expect(container.read(serverStatusProvider), _connected(_up));
+    old.answer(_redisDown);
     await pumpEventQueue();
     expect(container.read(serverStatusProvider), _connected(_up));
   });

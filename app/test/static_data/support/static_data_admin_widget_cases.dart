@@ -401,6 +401,16 @@ void staticDataAdminWidgetCases() {
         await tester.pump();
         expect(find.text(text), findsOneWidget);
         expect(find.text('Update now'), findsOneWidget);
+        expect(find.text('Build 20'), findsOneWidget);
+        if (reason != null) {
+          final l10n = AppLocalizations.of(
+            tester.element(find.byType(StaticDataAdminControls)),
+          );
+          expect(
+            find.text(staticDataPublicReason(l10n, reason)),
+            findsOneWidget,
+          );
+        }
       }
       h.dispose();
     },

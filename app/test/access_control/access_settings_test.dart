@@ -516,46 +516,56 @@ void main() {
     timeout: const Timeout(Duration(minutes: 2)),
   );
 
-  test('A queued busy retry cannot follow a signed-out viewer', () async {
-    final session = await _login();
-    final armed = Completer<void>();
-    final timers = FakeTimers();
-    var reads = 0;
-    await http.runWithClient(
+  for (final timerFired in [false, true]) {
+    test(
+      'A queued busy retry cannot follow a signed-out viewer: timer fired=$timerFired',
       () async {
-        final container = _container(
-          session,
-          extra: [
-            accessSummaryRetryTimerProvider.overrideWithValue((delay, run) {
-              final timer = timers.create(delay, run);
-              armed.complete();
-              return timer;
-            }),
-          ],
+        final session = await _login();
+        final armed = Completer<void>();
+        final timers = FakeTimers();
+        var reads = 0;
+        await http.runWithClient(
+          () async {
+            final container = _container(
+              session,
+              extra: [
+                accessSummaryRetryTimerProvider.overrideWithValue((delay, run) {
+                  final timer = timers.create(delay, run);
+                  armed.complete();
+                  return timer;
+                }),
+              ],
+            );
+            final pending = container
+                .read(connectedAccessProvider.notifier)
+                .refresh();
+            await Future.any([
+              armed.future,
+              pending.then(
+                (_) => fail('The busy answer did not schedule a retry'),
+              ),
+            ]);
+            // Even after the timer's callback, sign-out can win before the
+            // awaiting read sends its retry.
+            if (timerFired) timers.fire();
+            container.read(_viewer.notifier).use(null);
+            expect(
+              container.read(connectedAccessProvider),
+              isA<AccessDisconnected>(),
+            );
+            await pending;
+            expect(timers.waiting, isEmpty);
+            expect(reads, 1);
+          },
+          () => MockClient((request) async {
+            expect(_method(request), 'summary');
+            reads++;
+            return _json({'status': 'busy'}, 429);
+          }),
         );
-        final pending = container
-            .read(connectedAccessProvider.notifier)
-            .refresh();
-        await Future.any([
-          armed.future,
-          pending.then((_) => fail('The busy answer did not schedule a retry')),
-        ]);
-        container.read(_viewer.notifier).use(null);
-        expect(
-          container.read(connectedAccessProvider),
-          isA<AccessDisconnected>(),
-        );
-        await pending;
-        expect(timers.waiting, isEmpty);
-        expect(reads, 1);
       },
-      () => MockClient((request) async {
-        expect(_method(request), 'summary');
-        reads++;
-        return _json({'status': 'busy'}, 429);
-      }),
     );
-  });
+  }
 
   testWidgets('An authority check does not belong to one page', (tester) async {
     final session = await _login();
@@ -743,6 +753,70 @@ void main() {
       expect(container.read(connectedAccessProvider).allows(_admin), isFalse);
       expect(container.read(connectedAccountSessionProvider), same(session));
     }, () => MockClient((_) async => _json({'error': 'legacy endpoint'}, 404)));
+  });
+
+  testWidgets('An assignment read cannot follow a changed group selection', (
+    tester,
+  ) async {
+    final session = await _login();
+    final pending = Completer<http.Response>();
+    final reads = <String>[];
+    final groups = AccessGroupPage(
+      status: AccessStatus.ok,
+      groups: [
+        AccessGroup(id: '1', label: 'First group', isProtected: false),
+        AccessGroup(id: '2', label: 'Second group', isProtected: false),
+      ],
+    );
+    await http.runWithClient(
+      () async {
+        final container = _container(session, page: true);
+        await _mount(tester, container, const AccessManagementPage());
+        await tester.pumpAndSettle();
+        await _tap(tester, 'First group');
+        final back = find.widgetWithText(TextButton, 'Back to groups');
+        expect(tester.widget<TextButton>(back).onPressed, isNull);
+        expect(reads, ['1']);
+        // Refresh replaces the assignment visit even when the grant stays.
+        await _tap(tester, 'Refresh access');
+        await tester.pumpAndSettle();
+        await _tap(tester, 'Second group');
+        await tester.pumpAndSettle();
+        expect(reads, ['1', '2']);
+        expect(find.text('Second group'), findsOneWidget);
+        pending.complete(
+          _json(
+            AccessAssignmentPage(
+              status: AccessStatus.busy,
+              accountIds: [],
+            ).toJson(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Second group'), findsOneWidget);
+        expect(find.text('The server is busy. Try again.'), findsNothing);
+      },
+      () => MockClient(
+        (request) async => switch (_method(request)) {
+          'summary' => _json(_reply([], delegate: true).toJson()),
+          'groups' => _json(groups.toJson()),
+          'assignments' => () async {
+            final body = jsonDecode(request.body) as Map<String, Object?>;
+            final id = body['groupId'] as String;
+            reads.add(id);
+            return id == '1'
+                ? await pending.future
+                : _json(
+                    AccessAssignmentPage(
+                      status: AccessStatus.ok,
+                      accountIds: [],
+                    ).toJson(),
+                  );
+          }(),
+          _ => fail('Unexpected access method: ${_method(request)}'),
+        },
+      ),
+    );
   });
 
   testWidgets('A late group reply cannot restore revoked access', (

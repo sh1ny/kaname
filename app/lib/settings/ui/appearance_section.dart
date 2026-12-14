@@ -20,44 +20,98 @@ class AppearanceSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final choice = ref.watch(themeChoiceProvider);
+    final colors = EmberColors.of(context);
 
-    return SettingsSection(
+    return SettingsPanel(
       key: SettingsKeys.appearance,
-      title: l10n.settingsTheme,
-      children: [
-        Text(l10n.settingsThemeSystemHint),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: EmberSegmentedControl<ThemeChoice>(
-            semanticLabel: l10n.themeChoiceLabel,
-            value: choice,
-            onChanged: ref.read(themeChoiceProvider.notifier).select,
-            segments: [
-              for (final option in ThemeChoice.values)
-                EmberSegment(
-                  value: option,
-                  key: SettingsKeys.themeOption(option),
-                  label: switch (option) {
-                    ThemeChoice.system => l10n.themeSystem,
-                    ThemeChoice.dark => l10n.themeDark,
-                    ThemeChoice.light => l10n.themeLight,
-                  },
-                ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: EmberSpace.md,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: EmberSpace.xl,
+            runSpacing: EmberSpace.md,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(l10n.settingsTheme, style: EmberType.uiHeading),
+                  ),
+                  Text(
+                    l10n.settingsThemeSystemHint,
+                    style: EmberType.label.copyWith(color: colors.inkSecondary),
+                  ),
+                ],
+              ),
+              EmberSegmentedControl<ThemeChoice>(
+                semanticLabel: l10n.themeChoiceLabel,
+                value: choice,
+                onChanged: ref.read(themeChoiceProvider.notifier).select,
+                segments: [
+                  for (final option in ThemeChoice.values)
+                    EmberSegment(
+                      value: option,
+                      key: SettingsKeys.themeOption(option),
+                      label: switch (option) {
+                        ThemeChoice.system => l10n.themeSystem,
+                        ThemeChoice.dark => l10n.themeDark,
+                        ThemeChoice.light => l10n.themeLight,
+                      },
+                    ),
+                ],
+              ),
             ],
           ),
-        ),
-        if (ref.watch(themeSaveFailedProvider))
-          Semantics(
-            liveRegion: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.themeNotSaved),
-                Text(l10n.settingsThemeRunOnly),
-              ],
+          if (ref.watch(themeSaveFailedProvider))
+            Semantics(
+              liveRegion: true,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.warnBg,
+                  border: Border.all(color: colors.warnLine),
+                  borderRadius: BorderRadius.circular(EmberRadius.m),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(EmberSpace.md),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: EmberSpace.sm,
+                    children: [
+                      Icon(
+                        Icons.warning_amber_outlined,
+                        size: 18,
+                        color: colors.warnInk,
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.themeNotSaved,
+                              style: EmberType.uiHeading.copyWith(
+                                color: colors.warnInk,
+                              ),
+                            ),
+                            Text(
+                              l10n.settingsThemeRunOnly,
+                              style: EmberType.body.copyWith(
+                                color: colors.warnInk,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

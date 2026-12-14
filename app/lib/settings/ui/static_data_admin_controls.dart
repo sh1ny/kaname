@@ -163,8 +163,9 @@ class _StaticDataAdminControlsState
     if (confirmed != true) return;
     final current = _current();
     if (current != draft) {
-      if (current?.authority == draft.authority)
+      if (current?.authority == draft.authority) {
         setState(() => _buildsChanged = true);
+      }
       return;
     }
     if (_buildsChanged) setState(() => _buildsChanged = false);
@@ -396,19 +397,21 @@ _Feedback _note(String title, {String? detail, bool alert = false}) =>
 
 _Feedback? _feedback(AppLocalizations l10n, AdminSessionView view) {
   if (view.job case final job?) {
-    if (job.noRecord)
+    if (job.noRecord) {
       return _note(
         l10n.sdAdminNoRecord,
         detail: l10n.sdAdminRetrySafe,
         alert: true,
       );
+    }
     if (!job.following) return _note(l10n.sdAdminSending);
-    if (!job.admitted)
+    if (!job.admitted) {
       return _note(
         l10n.sdAdminWatching,
         detail: l10n.sdAdminWatchDetail,
         alert: true,
       );
+    }
     final progress = switch (job.builds) {
       (from: final from, to: final to) when to > from => l10n.sdAdminSwitching(
         from,

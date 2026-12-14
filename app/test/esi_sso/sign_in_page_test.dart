@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/esi_sso/logic/sign_in.dart';
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
+import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/shell/ui/app_frame.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -39,6 +41,30 @@ void main() {
     // The web app's server is its own origin: no server name, no Change.
     expect(find.byKey(SignInKeys.serverName), findsNothing);
     expect(find.byKey(SignInKeys.change), findsNothing);
+  });
+
+  testWidgets('A connected desktop app names its server and offers Change', (
+    tester,
+  ) async {
+    final server = Uri.parse('https://desktop-fixture.test/api/');
+    await pumpShell(
+      tester,
+      location: '/settings/server',
+      size: const Size(1440, 900),
+      realGate: true,
+      target: ConfiguredServer(server),
+      health: AnsweringHealth(),
+      extraOverrides: [desktopAccountProvider.overrideWith((_) async => null)],
+    );
+    expect(
+      tester.widget<Text>(find.byKey(SignInKeys.serverName)).data,
+      server.toString(),
+    );
+    expect(find.byKey(SignInKeys.change), findsOneWidget);
+    expect(find.byType(AppFrame), findsNothing);
+    await tester.tap(find.byKey(SignInKeys.change));
+    await tester.pumpAndSettle();
+    expect(find.byKey(SignInKeys.changeField), findsOneWidget);
   });
 
   for (final (address, page) in const [

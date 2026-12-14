@@ -67,6 +67,21 @@ void main() {
   });
 
   testWidgets(
+    'A legacy game-data bookmark retains its heading and repeated query values',
+    (tester) async {
+      final harness = await pumpShell(
+        tester,
+        location: '/settings?pane=one&pane=two#game-data',
+      );
+      expect(
+        _location(harness),
+        '$serverSectionLocation?pane=one&pane=two#game-data',
+      );
+      expect(_focus(), 'settings section game-data');
+    },
+  );
+
+  testWidgets(
     'Back and Forward restore game data and About on their own pages',
     (tester) async {
       final history = FakeBrowserHistory(tester);

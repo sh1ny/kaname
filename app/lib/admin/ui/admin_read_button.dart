@@ -7,6 +7,7 @@ final class AdminReadButton extends StatefulWidget {
   const AdminReadButton({
     required this.label,
     required this.onPressed,
+    this.primary = false,
     super.key,
   });
 
@@ -15,6 +16,9 @@ final class AdminReadButton extends StatefulWidget {
 
   /// The action available now, if any.
   final VoidCallback? onPressed;
+
+  /// Gives the recovery action prominence when there was no answer.
+  final bool primary;
 
   @override
   State<AdminReadButton> createState() => _AdminReadButtonState();
@@ -61,11 +65,17 @@ final class _AdminReadButtonState extends State<AdminReadButton> {
         ),
         child: child,
       ),
-      child: OutlinedButton(
-        focusNode: _button,
-        onPressed: widget.onPressed,
-        child: Text(widget.label),
-      ),
+      child: widget.primary
+          ? FilledButton(
+              focusNode: _button,
+              onPressed: widget.onPressed,
+              child: Text(widget.label),
+            )
+          : OutlinedButton(
+              focusNode: _button,
+              onPressed: widget.onPressed,
+              child: Text(widget.label),
+            ),
     ),
   );
 }

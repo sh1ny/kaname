@@ -94,6 +94,14 @@ class ShellSidebar extends StatelessWidget {
                             focusNode: page.selected ? currentFocus : null,
                             style: TextButton.styleFrom(
                               alignment: AlignmentDirectional.centerStart,
+                              backgroundColor: page.selected
+                                  ? colors.hover
+                                  : null,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  EmberRadius.s,
+                                ),
+                              ),
                               foregroundColor: page.selected
                                   ? colors.ink
                                   : colors.inkSecondary,

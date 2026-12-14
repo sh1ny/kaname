@@ -180,13 +180,17 @@ void main() {
     );
     router.go(adminStaticDataPath);
     await tester.pumpAndSettle();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     client.complete(support.snapshot(busy: true));
     await tester.pump();
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await tester.pump(const Duration(seconds: 10));
     expect(client.calls.length, 1);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     expect(client.calls.length, 2);
+    expect(
+      container.read(serverStaticDataStatusProvider),
+      isA<StatusLoading>(),
+    );
     client.complete(support.snapshot());
     await tester.pump();
     router.go('/');
