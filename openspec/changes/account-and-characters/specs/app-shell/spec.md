@@ -56,8 +56,11 @@ The connected menu SHALL offer up to six characters in account order, All charac
 
 #### Scenario: A link or permission is waiting
 
-- **WHEN** the menu opens during an outstanding EVE approval
+- **WHEN** the menu opens while the EVE approval is visible
 - **THEN** Add and Sign out are disabled with reasons, and no second approval starts
+- **WHEN** the pilot presses Cancel on a web link or permission request
+- **THEN** Sign out is available immediately in the menu, search and This session, but Add and competing permission changes stay disabled with a warning that approval can still finish for up to five minutes
+- **AND** if the pilot signs out before EVE answers, the server refuses the late write and the replacement session sees no outcome
 
 #### Scenario: Loading or unavailable characters
 

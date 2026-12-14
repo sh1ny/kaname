@@ -27,7 +27,7 @@ The top bar's search field SHALL offer, as a Pages group above game-data results
 
 ### Requirement: The search field offers commands
 
-Between Pages and game-data results the Commands group SHALL offer only applicable actions: dark, light and system theme, server check for a valid address, Sign in when signed out, Sign out when signed in and idle, Add a character for a connected account and renewal for eligible rejected grants. Choosing one SHALL close search and start the same action as its normal control. Sign in opens the account section.
+Between Pages and game-data results the Commands group SHALL offer only applicable actions: dark, light and system theme, server check for a valid address, Sign in when signed out, Sign out when signed in and idle (including after Cancel hides a pending web approval), Add a character for a connected account and renewal for eligible rejected grants. Choosing one SHALL close search and start the same action as its normal control. Sign in opens the account section.
 
 #### Scenario: The highlighted command changes underneath
 - **WHEN** Sign in is highlighted and a sign-in finishes elsewhere, so Sign out takes its place in the list, and the person presses Enter
@@ -62,3 +62,4 @@ Between Pages and game-data results the Commands group SHALL offer only applicab
 
 - **WHEN** another approval is waiting, a new credential replaces the session or the highlighted character ceases to need renewal
 - **THEN** the unavailable action cannot run and the same Enter press cannot select another character
+- **AND** after Cancel hides a web approval, search offers Sign out for the original session but no second approval until the first settles
