@@ -13,6 +13,8 @@ final class AccessControlIngress {
     'summary',
     'installedPolicy',
     'affiliationSweep',
+    'groupIndex',
+    'groupPeople',
     'groups',
     'assignments',
     'create',

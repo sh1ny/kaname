@@ -26,6 +26,10 @@ import 'package:kaname_server/src/generated/access_control/access_summary.dart'
     as _ik053024;
 import 'package:kaname_server/src/generated/access_control/affiliation_sweep_report.dart'
     as _ik4fphnw;
+import 'package:kaname_server/src/generated/access_control/group_people.dart'
+    as _ibainqaw;
+import 'package:kaname_server/src/generated/access_control/group_role.dart'
+    as _itx84ei4;
 import 'package:kaname_server/src/generated/access_control/install_policy_kind.dart'
     as _ibm954w7;
 import 'package:kaname_server/src/generated/access_control/installed_policy_page.dart'
@@ -326,6 +330,74 @@ class _AccessControlEndpoint {
           _localUniqueSession,
           _localCallContext.arguments,
         ) as _ida.Future<_ik4fphnw.AffiliationSweepReport>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iotf0ncp.AccessGroupPage> groupIndex(
+    _ist.TestSessionBuilder sessionBuilder,
+    String? groupId,
+    String? after,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'accessControl',
+            method: 'groupIndex',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'accessControl',
+          methodName: 'groupIndex',
+          parameters: _ist.testObjectToJson({
+            'groupId': groupId,
+            'after': after,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_iotf0ncp.AccessGroupPage>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_ibainqaw.GroupPeople> groupPeople(
+    _ist.TestSessionBuilder sessionBuilder,
+    String groupId,
+    _itx84ei4.GroupRole role,
+    String? after,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'accessControl',
+            method: 'groupPeople',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'accessControl',
+          methodName: 'groupPeople',
+          parameters: _ist.testObjectToJson({
+            'groupId': groupId,
+            'role': role,
+            'after': after,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_ibainqaw.GroupPeople>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

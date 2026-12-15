@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:http/http.dart' as http;
 import 'package:jose/jose.dart';
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_server/src/access_control/access_control_endpoint.dart';
@@ -164,6 +165,24 @@ final class AccessTestInstall {
       );
       return result is Linked;
     });
+  }
+
+  /// Exercises the actual serialized response, not an already filtered UI.
+  Future<Map<String, Object?>> rpc(
+    AccessPilot who,
+    String method,
+    Map<String, Object?> arguments,
+  ) async {
+    final response = await http.post(
+      Uri.parse('${baseUrl}accessControl/$method'),
+      headers: {
+        'authorization': 'Bearer ${who.bearer}',
+        'content-type': 'application/json',
+      },
+      body: jsonEncode(arguments),
+    );
+    expect(response.statusCode, 200, reason: response.body);
+    return jsonDecode(response.body) as Map<String, Object?>;
   }
 
   Future<AccessSummary> summary(AccessPilot who) =>

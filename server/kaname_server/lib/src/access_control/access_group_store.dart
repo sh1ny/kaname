@@ -64,35 +64,91 @@ final class AccessGroupStore {
   }
 
   /// Reads a bounded page in the same snapshot as its scoped access check.
-  Future<AccessGroupPage> groups(Session session, String? after) => _read(
-    session,
-    (status) => AccessGroupPage(status: status, groups: []),
-    (gate, tx, refs) async {
-      final admin = await gate.authorize(
+  Future<AccessGroupPage> groups(
+    Session session,
+    String? after, {
+    String? groupId,
+  }) {
+    final group = groupId == null ? null : memberWireId(groupId) ?? 0;
+    return _read(
+      session,
+      _noGroups,
+      (gate, tx, refs) => _admit(
         session,
-        session.authenticated,
-        accessAdminCapability,
-        transaction: tx,
-        run: (permit) =>
-            _groupPage(session, tx, permit, accessAdminCapability, after, refs),
-      );
-      if (admin is! CapabilityDenied<AccessGroupPage>) return admin;
-      return gate.authorize(
-        session,
-        session.authenticated,
-        groupMembershipCapability,
-        transaction: tx,
-        run: (permit) => _groupPage(
-          session,
+        gate,
+        tx,
+        group,
+        null,
+        run: (permit, admin) =>
+            _groupPage(session, tx, permit, admin, group, after, refs),
+      ),
+      group: group,
+    );
+  }
+
+  /// A page of members, managers or protected administrators (ADR 0025).
+  Future<GroupPeople> people(
+    Session s,
+    String groupId,
+    GroupRole role,
+    String? after,
+  ) {
+    final group = memberWireId(groupId) ?? 0;
+    return _read(
+      s,
+      _noPeople,
+      (gate, tx, refs) => _admit(
+        s,
+        gate,
+        tx,
+        group,
+        role,
+        run: (permit, admin) => _peoplePage(
+          s,
           tx,
+          gate,
           permit,
-          groupMembershipCapability,
+          admin,
+          group,
+          role,
           after,
           refs,
+          pinned: null,
         ),
-      );
-    },
-  );
+      ),
+      group: group,
+    );
+  }
+
+  Future<CapabilityResult<T>> _admit<T>(
+    Session s,
+    CapabilityGate gate,
+    Transaction tx,
+    int? group,
+    GroupRole? role, {
+    required Future<T> Function(CapabilityAdmission, bool) run,
+  }) async {
+    final result = await gate.authorize(
+      s,
+      s.authenticated,
+      accessAdminCapability,
+      groupId: group,
+      transaction: tx,
+      run: (permit) => run(permit, true),
+    );
+    if (result is! CapabilityDenied<T> ||
+        (role != null && role != GroupRole.member)) {
+      return result;
+    }
+    return gate.authorize(
+      s,
+      s.authenticated,
+      groupMembershipCapability,
+      groupId: group,
+      transaction: tx,
+      run: (permit) => run(permit, false),
+    );
+  }
 
   /// Pages only the group and assignment role this session may inspect.
   Future<AccessAssignmentPage> assignments(
@@ -297,14 +353,19 @@ final class AccessGroupStore {
       Transaction,
       GroupReferences,
     )
-    query,
-  ) async {
+    query, {
+    int? group,
+  }) async {
     final gate = CapabilityGate.forPod(session.serverpod);
     if (gate == null || SsoSessions.authenticationUnavailable(session)) {
       return failed(AccessStatus.unavailable);
     }
     try {
-      final prepared = await GroupReferences.prepare(session, gate);
+      final prepared = await GroupReferences.prepare(
+        session,
+        gate,
+        group: group,
+      );
       if (prepared is! CapabilityAllowed<GroupReferences>) {
         return failed(
           prepared is CapabilityDenied<GroupReferences>
@@ -327,52 +388,184 @@ final class AccessGroupStore {
     }
   }
 
+  static AccessGroupPage _noGroups(AccessStatus status) =>
+      AccessGroupPage(status: status, groups: []);
+  static GroupPeople _noPeople(AccessStatus status) =>
+      GroupPeople(status: status, people: []);
+
   Future<AccessGroupPage> _groupPage(
-    Session session,
+    Session s,
     Transaction tx,
     CapabilityAdmission permit,
-    Capability capability,
+    bool admin,
+    int? group,
     String? after,
     GroupReferences refs,
   ) async {
-    permit.require(capability);
+    permit.require(
+      admin ? accessAdminCapability : groupMembershipCapability,
+      groupId: group,
+    );
+    final scope = 'index:$admin';
     final cursor = after == null
         ? 0
-        : memberWireId(await refs.open('index:${capability.id}', after) ?? '');
-    if (cursor == null) {
-      return AccessGroupPage(status: AccessStatus.invalid, groups: []);
+        : memberWireId(await refs.open(scope, after) ?? '');
+    if (cursor == null || (group != null && after != null)) {
+      return _noGroups(AccessStatus.invalid);
     }
-    final admin = capability == accessAdminCapability;
-    final rows = await session.db.unsafeQuery(
+    final rows = await s.db.unsafeQuery(
       '''
-      SELECT g.id, g.label, g."systemKey" IS NOT NULL
-      ${admin ? ', ARRAY(SELECT "capabilityId" FROM access_group_grant WHERE "groupId" = g.id ORDER BY "capabilityId")' : ''}
-      FROM access_group g
-      ${admin ? '' : 'JOIN access_group_manager m ON m."groupId" = g.id AND m."accountId" = @account::bigint'}
-      WHERE g.id > @cursor::bigint AND g."archivedAt" IS NULL
-        ${admin ? '' : 'AND g."systemKey" IS NULL'}
-      ORDER BY g.id LIMIT ${_pageSize + 1}
-      ''',
+      WITH visible AS (
+        SELECT g.id,g.label,g."systemKey" IS NOT NULL AS protected,
+          row_number() OVER (ORDER BY g."systemKey" IS NULL,lower(g.label) COLLATE "C",g.id) AS pos
+        FROM access_group g
+        ${admin ? '' : 'JOIN access_group_manager d ON d."groupId"=g.id AND d."accountId"=@viewer'}
+        WHERE g."archivedAt" IS NULL AND (@group::bigint IS NULL OR g.id=@group)
+          ${admin ? '' : 'AND g."systemKey" IS NULL'}
+      )
+      SELECT v.id,v.label,v.protected,
+        (SELECT count(*) FROM access_group_member m WHERE m."groupId"=v.id)
+        ${admin ? ''',
+        ARRAY(SELECT "capabilityId" FROM access_group_grant WHERE "groupId"=v.id ORDER BY "capabilityId"),
+        CASE WHEN NOT v.protected THEN (SELECT count(*) FROM access_group_manager WHERE "groupId"=v.id) END,
+        CASE WHEN v.protected THEN (SELECT count(*) FROM access_group_member m WHERE m."groupId"=v.id
+          AND EXISTS (SELECT 1 FROM esi_identity i WHERE i."accountId"=m."accountId" AND NOT i.blocked)) END''' : ''}
+      FROM visible v WHERE @cursor::bigint=0 OR v.pos>(SELECT pos FROM visible WHERE id=@cursor)
+      ORDER BY v.pos LIMIT ${_pageSize + 1}
+    ''',
       parameters: QueryParameters.named({
         'cursor': cursor,
-        if (!admin) 'account': permit.accountId,
+        'group': group,
+        if (!admin) 'viewer': permit.accountId,
       }),
       transaction: tx,
     );
+    if (group != null && rows.isEmpty) {
+      return _noGroups(admin ? AccessStatus.notFound : AccessStatus.denied);
+    }
     final groups = [
-      for (final row in rows.take(_pageSize))
+      for (final r in rows.take(_pageSize))
         AccessGroup(
-          id: '${row[0]}',
-          label: row[1] as String,
-          isProtected: row[2] as bool,
-          grants: admin ? (row[3] as List<Object?>).cast<String>() : null,
+          id: '${r[0]}',
+          label: r[1] as String,
+          isProtected: r[2] as bool,
+          memberCount: r[3] as int,
+          grants: admin ? (r[4] as List<Object?>).cast<String>() : null,
+          managerCount: admin ? r[5] as int? : null,
+          activeAdmins: admin ? r[6] as int? : null,
         ),
     ];
     return AccessGroupPage(
       status: AccessStatus.ok,
       groups: groups,
+      revision: await refs.revision(s, tx),
       next: rows.length > _pageSize
-          ? await refs.seal('index:${capability.id}', groups.last.id)
+          ? await refs.seal(scope, groups.last.id)
+          : null,
+    );
+  }
+
+  static String _roleTable(GroupRole role) => role == GroupRole.manager
+      ? 'access_group_manager'
+      : 'access_group_member';
+
+  static Future<AccessStatus?> _checkRole(
+    Session s,
+    Transaction tx,
+    int group,
+    GroupRole role,
+  ) async {
+    final row = await AccessGroupRow.db.findById(s, group, transaction: tx);
+    if (row == null || row.archivedAt != null) return AccessStatus.notFound;
+    if ((row.systemKey == administratorsGroupKey) !=
+        (role == GroupRole.administrator)) {
+      return AccessStatus.invalid;
+    }
+    return null;
+  }
+
+  Future<GroupPeople> _peoplePage(
+    Session s,
+    Transaction tx,
+    CapabilityGate gate,
+    CapabilityAdmission permit,
+    bool admin,
+    int group,
+    GroupRole role,
+    String? after,
+    GroupReferences refs, {
+    required int? pinned,
+  }) async {
+    permit.require(
+      admin ? accessAdminCapability : groupMembershipCapability,
+      groupId: group,
+    );
+    final error = await _checkRole(s, tx, group, role);
+    if (error != null) return _noPeople(error);
+    final scope = '$admin:$group:${role.name}';
+    final cursor = after == null
+        ? 0
+        : memberWireId(await refs.open('people:$scope', after) ?? '');
+    if (cursor == null) return _noPeople(AccessStatus.invalid);
+    final rank = admin ? gate.assignmentRank(permit, group) : null;
+    final rows = await s.db.unsafeQuery(
+      '''
+      WITH permitted AS (
+        SELECT m.id,m."accountId" AS account,i."characterName" AS name,i."characterId" AS portrait
+        FROM ${_roleTable(role)} m
+        ${admin ? 'JOIN member_account a ON a.id=m."accountId"' : ''}
+        LEFT JOIN esi_identity i ON i.id=${admin ? 'a."mainIdentityId"' : 'm."addedIdentityId"'}
+          AND i."accountId"=m."accountId"
+        WHERE m."groupId"=@group
+      ), numbered AS (
+        SELECT *,row_number() OVER (ORDER BY lower(name) COLLATE "C" NULLS LAST,id) AS pos,
+          count(*) OVER (PARTITION BY lower(name)) AS total,
+          row_number() OVER (PARTITION BY lower(name) ORDER BY id) AS ordinal
+        FROM permitted
+      )
+      SELECT id,account,name,portrait,total,ordinal
+        ${admin ? ''',(${rank?.sql ?? 'SELECT 0'}),
+          EXISTS(SELECT 1 FROM esi_identity e WHERE e."accountId"=displayed.account AND NOT e.blocked)''' : ''}
+      FROM numbered displayed
+      WHERE (@cursor::bigint=0 OR pos>(SELECT pos FROM numbered WHERE id=@cursor))
+        AND (@pinned::bigint IS NULL OR account=@pinned)
+      ORDER BY pos LIMIT ${_pageSize + 1}
+    ''',
+      parameters: QueryParameters.named({
+        'cursor': cursor,
+        'group': group,
+        'pinned': pinned,
+        ...?rank?.parameters,
+      }),
+      transaction: tx,
+    );
+    final people = <GroupPerson>[];
+    for (final r in rows.take(_pageSize)) {
+      final duplicate = r[2] != null && (r[4] as int) > 1;
+      people.add(
+        GroupPerson(
+          key: refs.digest('row:$scope:${r[0]}'),
+          own: r[1] == permit.accountId,
+          name: r[2] as String?,
+          portrait: r[3]?.toString(),
+          position: duplicate ? r[5] as int : null,
+          equalNames: duplicate ? r[4] as int : null,
+          account: admin
+              ? GroupAccount(
+                  state: MemberState.values[r[6] as int],
+                  eligible: r[7] as bool,
+                )
+              : null,
+          remove: await refs.seal('remove:$scope', '${r[0]}:${r[1]}'),
+        ),
+      );
+    }
+    return GroupPeople(
+      status: AccessStatus.ok,
+      people: people,
+      revision: await refs.revision(s, tx),
+      next: rows.length > _pageSize
+          ? await refs.seal('people:$scope', '${rows[_pageSize - 1][0]}')
           : null,
     );
   }

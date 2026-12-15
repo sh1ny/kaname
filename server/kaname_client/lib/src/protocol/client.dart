@@ -25,6 +25,10 @@ import 'package:kaname_client/src/protocol/access_control/access_summary.dart'
     as _i5kkr105;
 import 'package:kaname_client/src/protocol/access_control/affiliation_sweep_report.dart'
     as _ift50voi;
+import 'package:kaname_client/src/protocol/access_control/group_people.dart'
+    as _ibhqeqf6;
+import 'package:kaname_client/src/protocol/access_control/group_role.dart'
+    as _i9vn33k1;
 import 'package:kaname_client/src/protocol/access_control/install_policy_kind.dart'
     as _i0q4sfm2;
 import 'package:kaname_client/src/protocol/access_control/installed_policy_page.dart'
@@ -92,6 +96,27 @@ class EndpointAccessControl extends _isc.EndpointRef {
         'affiliationSweep',
         {},
       );
+
+  /// Returns a page of manageable groups or the selected group's detail.
+  _ida.Future<_iriy5mwa.AccessGroupPage> groupIndex(
+    String? groupId,
+    String? after,
+  ) => caller.callServerEndpoint<_iriy5mwa.AccessGroupPage>(
+    'accessControl',
+    'groupIndex',
+    {'groupId': groupId, 'after': after},
+  );
+
+  /// Returns only the permitted identities in the selected assignment list.
+  _ida.Future<_ibhqeqf6.GroupPeople> groupPeople(
+    String groupId,
+    _i9vn33k1.GroupRole role,
+    String? after,
+  ) => caller.callServerEndpoint<_ibhqeqf6.GroupPeople>(
+    'accessControl',
+    'groupPeople',
+    {'groupId': groupId, 'role': role, 'after': after},
+  );
 
   /// Reads one page of groups the current account may manage.
   _ida.Future<_iriy5mwa.AccessGroupPage> groups(String? after) =>

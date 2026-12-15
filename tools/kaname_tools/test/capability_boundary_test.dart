@@ -25,6 +25,7 @@ const _admissionEffects = {
   '_protectedSettingWrite': _setting,
   '_admittedTotals': _totals,
   '_groupPage': _groups,
+  '_peoplePage': _groups,
   '_assignmentPage': _groups,
   '_admittedPolicy': _install,
   '_admittedSweep': _install,
@@ -191,6 +192,15 @@ void main() {
     expect(_check(_jobSettler, 'Future<void> bypass() async { $recovery }'), [
       '$_jobSettler: job insert outside its admitted effect or settlement',
     ]);
+  });
+
+  test('a saved permit does not authorize an assignment page', () {
+    expect(
+      _check(_groups, '''
+        void copy() => _peoplePage(s, tx, gate, saved, true, group, role, null, refs);
+      '''),
+      ['$_groups: _peoplePage without its live admission'],
+    );
   });
 
   test('Group owners cannot write around the admitted mutation callback', () {
@@ -502,7 +512,10 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     final method = node.methodName.name;
     final admittedOwner = _admissionEffects[method];
     if (admittedOwner != null &&
-        (path != admittedOwner || !_usesAdmission(node))) {
+        (path != admittedOwner ||
+            !(method == '_groupPage' || method == '_peoplePage'
+                ? _usesAdmission(node, gateMethod: '_admit', arity: 2)
+                : _usesAdmission(node)))) {
       _report('$method without its live admission');
     }
     final owner = _ownedCalls[method];
@@ -523,6 +536,12 @@ final class _Boundary extends RecursiveAstVisitor<void> {
               permitIndex: 2,
             ))) {
       _report('_setEdge without its live admission');
+    }
+    if (path == _groups &&
+        method == 'run' &&
+        _member(node) == '_admit' &&
+        !_usesAdmission(node)) {
+      _report('group read callback without its live admission');
     }
     if (path == _groups &&
         method == 'run' &&

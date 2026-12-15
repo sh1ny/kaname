@@ -1,0 +1,7 @@
+### One page in a single authorized role.
+class: GroupPeople
+fields:
+  status: AccessStatus
+  people: List<GroupPerson>
+  next: String?
+  revision: String?

@@ -19,12 +19,18 @@ import '../access_control/access_status.dart' as _ik7kta6b;
 /// An ordered page of groups the current viewer may manage.
 abstract class AccessGroupPage
     implements _isc.SerializableModel, _isc.ProtocolSerialization {
-  AccessGroupPage._({required this.status, required this.groups, this.next});
+  AccessGroupPage._({
+    required this.status,
+    required this.groups,
+    this.next,
+    this.revision,
+  });
 
   factory AccessGroupPage({
     required _ik7kta6b.AccessStatus status,
     required List<_iz5chbxm.AccessGroup> groups,
     String? next,
+    String? revision,
   }) = _AccessGroupPageImpl;
 
   factory AccessGroupPage.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -36,6 +42,7 @@ abstract class AccessGroupPage
         jsonSerialization['groups'],
       ),
       next: jsonSerialization['next'] as String?,
+      revision: jsonSerialization['revision'] as String?,
     );
   }
 
@@ -45,6 +52,8 @@ abstract class AccessGroupPage
 
   String? next;
 
+  String? revision;
+
   /// Returns a shallow copy of this [AccessGroupPage]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
@@ -52,6 +61,7 @@ abstract class AccessGroupPage
     _ik7kta6b.AccessStatus? status,
     List<_iz5chbxm.AccessGroup>? groups,
     String? next,
+    String? revision,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -60,6 +70,7 @@ abstract class AccessGroupPage
       'status': status.toJson(),
       'groups': groups.toJson(valueToJson: (v) => v.toJson()),
       if (next != null) 'next': next,
+      if (revision != null) 'revision': revision,
     };
   }
 
@@ -70,6 +81,7 @@ abstract class AccessGroupPage
       'status': status.toJson(),
       'groups': groups.toJson(valueToJson: (v) => v.toJsonForProtocol()),
       if (next != null) 'next': next,
+      if (revision != null) 'revision': revision,
     };
   }
 
@@ -86,7 +98,8 @@ class _AccessGroupPageImpl extends AccessGroupPage {
     required _ik7kta6b.AccessStatus status,
     required List<_iz5chbxm.AccessGroup> groups,
     String? next,
-  }) : super._(status: status, groups: groups, next: next);
+    String? revision,
+  }) : super._(status: status, groups: groups, next: next, revision: revision);
 
   /// Returns a shallow copy of this [AccessGroupPage]
   /// with some or all fields replaced by the given arguments.
@@ -96,11 +109,13 @@ class _AccessGroupPageImpl extends AccessGroupPage {
     _ik7kta6b.AccessStatus? status,
     List<_iz5chbxm.AccessGroup>? groups,
     Object? next = _Undefined,
+    Object? revision = _Undefined,
   }) {
     return AccessGroupPage(
       status: status ?? this.status,
       groups: groups ?? this.groups.map((e0) => e0.copyWith()).toList(),
       next: next is String? ? next : this.next,
+      revision: revision is String? ? revision : this.revision,
     );
   }
 }

@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:cryptography/cryptography.dart';
+import 'package:crypto/crypto.dart';
+import 'package:cryptography/cryptography.dart' hide Hmac;
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
@@ -13,7 +14,29 @@ import 'capability_gate.dart';
 /// The result snapshot must admit the operation again after [prepare].
 final class GroupReferences {
   GroupReferences._(this._session, ByteData bytes)
-    : _key = SecretKey(Uint8List.sublistView(bytes));
+    : _key = SecretKey(Uint8List.sublistView(bytes)),
+      _digest = Hmac(
+        sha256,
+        Hmac(
+          sha256,
+          Uint8List.sublistView(bytes),
+        ).convert(utf8.encode('group-digest-v1')).bytes,
+      );
+
+  final Hmac _digest;
+
+  /// A stable, session-private identifier. Never accepted as a command.
+  String digest(String purpose) => _digest.convert(_scope(purpose)).toString();
+
+  /// Reads the command revision from the same snapshot as the displayed data.
+  Future<String> revision(Session s, Transaction tx) async {
+    final row = await s.db.unsafeQuery(
+      'SELECT revision FROM access_group_session WHERE "sessionId"=@session',
+      parameters: QueryParameters.named({'session': _session}),
+      transaction: tx,
+    );
+    return row.single.single.toString();
+  }
 
   static final _cipher = AesGcm.with256bits();
   final int _session;

@@ -4,3 +4,4 @@ fields:
   status: AccessStatus
   groups: List<AccessGroup>
   next: String?
+  revision: String?

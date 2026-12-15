@@ -357,7 +357,11 @@ void main() {
       (s) => install.endpoint.groups(s, first.next),
     );
     expect(first.groups, hasLength(50));
-    expect(second.groups.first.id, '9007199254741041');
+    expect(second.groups.map((g) => g.id), [
+      '9007199254741042',
+      '9007199254741043',
+      group,
+    ]);
     expect(second.next, isNull);
     await install.db(
       (s) => s.db.unsafeExecute('''

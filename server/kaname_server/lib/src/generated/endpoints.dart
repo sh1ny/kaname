@@ -12,6 +12,8 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:kaname_server/src/generated/access_control/access_assignment_kind.dart'
     as _i9bh764f;
+import 'package:kaname_server/src/generated/access_control/group_role.dart'
+    as _itx84ei4;
 import 'package:kaname_server/src/generated/access_control/install_policy_kind.dart'
     as _ibm954w7;
 import 'package:kaname_server/src/generated/esi/esi_call_log_cursor.dart'
@@ -88,6 +90,52 @@ class Endpoints extends _is.EndpointDispatch {
           call: (_is.Session session, Map<String, dynamic> params) async =>
               (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
                   .affiliationSweep(session),
+        ),
+        'groupIndex': _is.MethodConnector(
+          name: 'groupIndex',
+          params: {
+            'groupId': _is.ParameterDescription(
+              name: 'groupId',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'after': _is.ParameterDescription(
+              name: 'after',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .groupIndex(session, params['groupId'], params['after']),
+        ),
+        'groupPeople': _is.MethodConnector(
+          name: 'groupPeople',
+          params: {
+            'groupId': _is.ParameterDescription(
+              name: 'groupId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'role': _is.ParameterDescription(
+              name: 'role',
+              type: _is.getType<_itx84ei4.GroupRole>(),
+              nullable: false,
+            ),
+            'after': _is.ParameterDescription(
+              name: 'after',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .groupPeople(
+                    session,
+                    params['groupId'],
+                    params['role'],
+                    params['after'],
+                  ),
         ),
         'groups': _is.MethodConnector(
           name: 'groups',

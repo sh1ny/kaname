@@ -27,6 +27,21 @@ final class AccessControlEndpoint extends Endpoint {
   Future<AffiliationSweepReport> affiliationSweep(Session session) =>
       _install.sweep(session);
 
+  /// Returns a page of manageable groups or the selected group's detail.
+  Future<AccessGroupPage> groupIndex(
+    Session session,
+    String? groupId,
+    String? after,
+  ) => _store.groups(session, after, groupId: groupId);
+
+  /// Returns only the permitted identities in the selected assignment list.
+  Future<GroupPeople> groupPeople(
+    Session session,
+    String groupId,
+    GroupRole role,
+    String? after,
+  ) => _store.people(session, groupId, role, after);
+
   /// Reads one page of groups the current account may manage.
   Future<AccessGroupPage> groups(Session session, String? after) =>
       _store.groups(session, after);

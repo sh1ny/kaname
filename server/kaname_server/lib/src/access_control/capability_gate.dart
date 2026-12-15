@@ -141,6 +141,15 @@ final class CapabilityGate {
     };
   }
 
+  /// Account state only, for the admitted admin projection (ADR 0025).
+  ({String sql, Map<String, Object?> parameters})? assignmentRank(
+    CapabilityAdmission permit,
+    int group,
+  ) {
+    permit.require(accessAdminCapability, groupId: group);
+    return _states.boundRankFor('displayed.account');
+  }
+
   /// Reads this exact viewer's live capabilities and delegation indicator.
   ///
   /// This is presentation data, not a permit to perform protected work. The

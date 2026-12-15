@@ -1,0 +1,5 @@
+### Additional information visible only to an access administrator.
+class: GroupAccount
+fields:
+  state: MemberState
+  eligible: bool

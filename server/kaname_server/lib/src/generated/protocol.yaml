@@ -2,6 +2,8 @@ accessControl:
   - summary:
   - installedPolicy:
   - affiliationSweep:
+  - groupIndex:
+  - groupPeople:
   - groups:
   - assignments:
   - create:

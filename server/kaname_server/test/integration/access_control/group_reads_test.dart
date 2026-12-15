@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:kaname_server/src/generated/protocol.dart';
+import 'package:serverpod/serverpod.dart' show QueryParameters;
 import 'package:test/test.dart';
 
 import '../support/observed_database_session.dart';
@@ -22,6 +23,210 @@ void main() {
     await install.stop();
     await install.database.drop();
   });
+
+  Future<void> seed() => install.db((s) async {
+    await s.db.unsafeExecute('''
+      INSERT INTO access_group (id,label) VALUES
+        (10,'Zulu'),(11,'Alpha'),(12,'ALPHA');
+      INSERT INTO member_account (id) SELECT i FROM generate_series(100,151) i;
+      INSERT INTO esi_identity (id,"accountId","characterId",owner,"characterName",blocked)
+        SELECT i,i,i+1000,'fixture','Same',false FROM generate_series(100,150) i;
+      UPDATE member_account SET "mainIdentityId"=id WHERE id BETWEEN 100 AND 150;
+      INSERT INTO access_group_member ("groupId","accountId","addedIdentityId")
+        SELECT 10,i,i FROM generate_series(100,150) i ORDER BY i;
+      INSERT INTO access_group_member ("groupId","accountId") VALUES (10,151),(11,100);
+      INSERT INTO access_group_manager ("groupId","accountId") VALUES (10,100);
+    ''');
+  });
+
+  Future<Map<String, Object?>> index(AccessPilot who, {String? group}) =>
+      install.rpc(who, 'groupIndex', {'groupId': group, 'after': null});
+  Future<Map<String, Object?>> people(
+    AccessPilot who, {
+    String group = '10',
+    String role = 'member',
+    String? after,
+  }) => install.rpc(who, 'groupPeople', {
+    'groupId': group,
+    'role': role,
+    'after': after,
+  });
+  List<Map<String, Object?>> items(
+    Map<String, Object?> reply, [
+    String key = 'people',
+  ]) => (reply[key]! as List<Object?>).cast<Map<String, Object?>>();
+
+  test(
+    'stable cursors cover protected ordinary named and unnamed rows once',
+    () async {
+      await seed();
+      final list = items(await index(admin), 'groups');
+      expect(list.map((g) => g['id']), ['1', '11', '12', '10']);
+      expect(list.map((g) => g['memberCount']), [1, 1, 0, 52]);
+      final first = await people(admin);
+      expect(items(first), hasLength(50));
+      final last = await people(admin, after: first['next']! as String);
+      expect(items(last).map((p) => p['name']), ['Same', null]);
+      expect(items(last).first['portrait'], '1150');
+      expect(last['next'], isNull);
+    },
+  );
+
+  test('admin replies contain only the selected role and permitted account details', () async {
+    await seed();
+    await install.signIn(11);
+    final protected = items(await index(admin, group: '1'), 'groups').single;
+    expect(protected['activeAdmins'], 1);
+    final me = items(await people(admin, group: '1', role: 'administrator'))
+        .single;
+    expect(me['own'], true);
+    expect(me['name'], 'Pilot 11');
+    final managers = items(await people(admin, role: 'manager'));
+    expect(managers.single['name'], 'Same');
+    expect(managers.single['account'], containsPair('eligible', true));
+    expect((await people(admin, group: '1'))['status'], 'invalid');
+  });
+
+  test(
+    'assignment state never widens the viewer roster or returns affiliations',
+    () async {
+      await install.start(
+        environment: {
+          'KANAME_ORG_TREE': 'corporation:40',
+          'KANAME_MEMBER_STATE_RULES': 'tree=member',
+        },
+      );
+      await seed();
+      await install.db(
+        (s) => s.db.unsafeExecute('''
+        INSERT INTO character_affiliation
+          ("identityId","corporationId","observedAt","lookupOrder")
+          VALUES (100,40,@now,1)
+      ''', parameters: QueryParameters.named({'now': install.now})),
+      );
+      final list = items(await people(admin));
+      final person = list.first;
+      expect(person['account'], {
+        '__className__': 'GroupAccount',
+        'state': MemberState.member.name,
+        'eligible': true,
+      });
+      expect(list[1]['account'], containsPair('state', MemberState.none.name));
+      expect(
+        person.keys,
+        unorderedEquals([
+          '__className__',
+          'key',
+          'own',
+          'name',
+          'portrait',
+          'account',
+          'position',
+          'equalNames',
+          'remove',
+        ]),
+      );
+      expect(person['remove'], isA<String>());
+    },
+  );
+
+  test(
+    'manager projection never substitutes a main or explains a missing name',
+    () async {
+      final delegate = await install.signIn(12);
+      final target = await install.signIn(13);
+      expect(await install.link(target, 14), isTrue);
+      await install.db(
+        (s) => s.db.unsafeExecute('''
+      INSERT INTO access_group (id,label) VALUES (10,'Visible'),(11,'Hidden');
+      INSERT INTO access_group_manager ("groupId","accountId") VALUES (10,${delegate.account});
+      INSERT INTO access_group_member ("groupId","accountId","addedIdentityId")
+        SELECT 10,"accountId",id FROM esi_identity WHERE "characterId"=14;
+    '''),
+      );
+      final visible = items(await index(delegate), 'groups').single;
+      expect(visible['label'], 'Visible');
+      expect(visible['memberCount'], 1);
+      expect(
+        visible.keys,
+        isNot(contains(anyOf('grants', 'managerCount', 'activeAdmins'))),
+      );
+      final person = items(await people(delegate)).single;
+      expect(person['name'], 'Pilot 14');
+      expect(person['portrait'], '14');
+      expect(
+        person.keys,
+        unorderedEquals([
+          '__className__',
+          'key',
+          'name',
+          'portrait',
+          'own',
+          'remove',
+        ]),
+      );
+      await install.signIn(14, owner: 'moved');
+      final missing = items(await people(delegate)).single;
+      expect(
+        missing.keys,
+        unorderedEquals(['__className__', 'key', 'own', 'remove']),
+      );
+      expect(missing['key'], person['key']);
+      expect(items(await people(admin)).single['name'], 'Pilot 13');
+    },
+  );
+
+  test(
+    'same-name positions count only the authorized list before paging',
+    () async {
+      await seed();
+      final first = await people(admin);
+      expect(items(first).first['position'], 1);
+      expect(items(first).first['equalNames'], 51);
+      final last = items(await people(admin, after: first['next']! as String));
+      expect(last.first['position'], 51);
+      expect(last.last['equalNames'], isNull);
+      expect(
+        items(await people(admin, group: '11')).single['equalNames'],
+        isNull,
+      );
+    },
+  );
+
+  test(
+    'cross-group and stale reads reveal nothing even with a valid old cursor',
+    () async {
+      final delegate = await install.signIn(12);
+      await seed();
+      await install.db(
+        (s) => s.db.unsafeExecute('''
+      INSERT INTO access_group_manager ("groupId","accountId") VALUES (10,${delegate.account});
+    '''),
+      );
+      final cursor = (await people(delegate))['next']! as String;
+      expect((await people(admin, after: cursor))['status'], 'invalid');
+      final own = (await people(admin))['next']! as String;
+      expect(
+        (await people(admin, after: own, group: '11'))['status'],
+        'invalid',
+      );
+      expect(
+        (await people(admin, after: own, role: 'manager'))['status'],
+        'invalid',
+      );
+      await install.db(
+        (s) => s.db.unsafeExecute(
+          'UPDATE access_group SET "archivedAt"=@now WHERE id=10',
+          parameters: QueryParameters.named({'now': install.now}),
+        ),
+      );
+      for (final group in ['10', '11', '99']) {
+        final reply = await people(delegate, group: group, after: cursor);
+        expect(reply['status'], 'denied');
+        expect(items(reply), isEmpty);
+      }
+    },
+  );
 
   test('two first reads share one usable session context across concurrent commits', () async {
     await install.db(
