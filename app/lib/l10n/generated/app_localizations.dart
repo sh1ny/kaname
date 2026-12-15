@@ -4952,48 +4952,6 @@ abstract class AppLocalizations {
   /// Account access and group assignments.
   ///
   /// In en, this message translates to:
-  /// **'A group admin needs your account ID to add you to a group. Kaname copies it without showing it.'**
-  String get accessCopyWhy;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'An admin needs your account ID to add you to a group.'**
-  String get accessGateWhy;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Copied'**
-  String get accessCopied;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Send it only to the admin who asked.'**
-  String get accessShared;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Send it only to your Kaname admin.'**
-  String get accessGateShared;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Account ID copied. {notice}'**
-  String accessCopySpoken(String notice);
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Kaname couldn\'t copy it. Your browser may be blocking the clipboard for this page. Allow it, then try again.'**
-  String get accessCopyError;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
   /// **'Your access'**
   String get accessYour;
 
@@ -5218,12 +5176,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Account ID'**
   String get accessAccountId;
-
-  /// No description provided for @accessCopyId.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy account ID'**
-  String get accessCopyId;
 
   /// No description provided for @accessInvalidAccountId.
   ///
@@ -6833,17 +6785,35 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get gateTryAgain;
 
+  /// Announced once while the signed-in pilot checks for a new grant.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking your access'**
+  String get gateCheckingAccess;
+
+  /// The local time when the viewer check completed.
+  ///
+  /// In en, this message translates to:
+  /// **'You still have no access. Checked today at {time}.'**
+  String gateChecked(String time);
+
+  /// A failed check says nothing about current rights.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t check your access. You may have it by now. Check again in a moment.'**
+  String get gateCheckFailed;
+
   /// Heading of the page shown to an account with no access.
   ///
   /// In en, this message translates to:
   /// **'You\'re signed in, but have no access yet'**
   String get gateNoAccessTitle;
 
-  /// Body of the no-access page.
+  /// Name of the character that signed in, not necessarily the main.
   ///
   /// In en, this message translates to:
-  /// **'Ask your Kaname admin to give you access.'**
-  String get gateNoAccessBody;
+  /// **'Ask your Kaname admin to give you access. They can find you by the name {name}.'**
+  String gateNoAccessBody(String name);
 
   /// Heading of the page shown while a sign-out is not confirmed.
   ///

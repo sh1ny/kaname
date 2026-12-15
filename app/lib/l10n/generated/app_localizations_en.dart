@@ -3037,32 +3037,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accessFirstPage => 'First page';
 
   @override
-  String get accessCopyWhy =>
-      'A group admin needs your account ID to add you to a group. Kaname copies it without showing it.';
-
-  @override
-  String get accessGateWhy =>
-      'An admin needs your account ID to add you to a group.';
-
-  @override
-  String get accessCopied => 'Copied';
-
-  @override
-  String get accessShared => 'Send it only to the admin who asked.';
-
-  @override
-  String get accessGateShared => 'Send it only to your Kaname admin.';
-
-  @override
-  String accessCopySpoken(String notice) {
-    return 'Account ID copied. $notice';
-  }
-
-  @override
-  String get accessCopyError =>
-      'Kaname couldn\'t copy it. Your browser may be blocking the clipboard for this page. Allow it, then try again.';
-
-  @override
   String get accessYour => 'Your access';
 
   @override
@@ -3209,9 +3183,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accessAccountId => 'Account ID';
-
-  @override
-  String get accessCopyId => 'Copy account ID';
 
   @override
   String get accessInvalidAccountId => 'Enter the account ID the pilot copied.';
@@ -4213,10 +4184,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gateTryAgain => 'Try again';
 
   @override
+  String get gateCheckingAccess => 'Checking your access';
+
+  @override
+  String gateChecked(String time) {
+    return 'You still have no access. Checked today at $time.';
+  }
+
+  @override
+  String get gateCheckFailed =>
+      'Kaname couldn\'t check your access. You may have it by now. Check again in a moment.';
+
+  @override
   String get gateNoAccessTitle => 'You\'re signed in, but have no access yet';
 
   @override
-  String get gateNoAccessBody => 'Ask your Kaname admin to give you access.';
+  String gateNoAccessBody(String name) {
+    return 'Ask your Kaname admin to give you access. They can find you by the name $name.';
+  }
 
   @override
   String get gateSignOutUnconfirmedTitle => 'Sign-out not confirmed';

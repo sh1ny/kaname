@@ -122,7 +122,7 @@ abstract final class ClosingPage {
         'Signed in as ${_escape.convert(name ?? '')} as a guest.',
       SsoOutcomeKind.noAccess =>
         'Signed in as ${_escape.convert(name ?? '')}. '
-            'This account has no access yet. Ask an admin.',
+            'This account has no access yet. Ask your Kaname admin to give you access.',
       SsoOutcomeKind.cancelled => 'Sign-in cancelled. Nothing changed.',
       SsoOutcomeKind.failed =>
         "Kaname couldn't finish signing you in. Nothing was saved.",

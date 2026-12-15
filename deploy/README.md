@@ -161,7 +161,7 @@ eligible ordinary sign-in creates the group and its first membership together.
 Later changes to the list do not change who is an administrator. A character
 known to have transferred cannot claim first-administrator access.
 
-Use **Settings → Groups and access → Administrators** to appoint
+Use **Corp → Groups and access → Administrators** to appoint
 a second active account.
 Keep a second administrator: removing the last active administrator is
 refused, but a verified CCP transfer can still leave the installation with
@@ -288,19 +288,15 @@ in the EVE application registration.
    affiliation, reload the page. Check that the roster
    marks the main and lists the alt, that the main's saved affiliation is
    inside the tree, and that the account state is **Member**.
-   Choose **Copy account ID**, then sign in as the alt in another browser
-   profile. Confirm that both sign-ins have the same roster, access and
-   group assignments. Kaname never displays the ID.
-3. Use a separate profile to sign in as a different in-tree account. Copy
-   its account ID. Confirm the Admin area is absent and the **Static data**
-   bookmark does not show build controls. In the administrator's profile,
-   choose **Settings → Groups and access → Create group**.
-   Give the group **Manage static data**, save it, open it and add the
-   target account ID under **Members**. Only share the copied ID with the
-   admin who asked for it. To find an assignment later, paste the ID and
-   choose **Find in this list**. A miss covers only loaded rows. Choose
-   **Show more** and look again. Without a match, check with the pilot
-   before removing an account: adding it back requires the pilot’s ID.
+   Sign in as the alt in another browser profile. Confirm that both sign-ins
+   have the same roster, access and group assignments.
+3. In a separate profile, sign in with a different in-tree account. Confirm
+   that the Admin area is absent and the **Static data** bookmark shows no
+   build controls. In the administrator's profile, open **Corp → Groups and
+   access → New group**. Name the group and choose **Create group**. Turn
+   on **Manage static data**. Under **Members**, search for the signing
+   character by name. Check the portrait and main before adding the pilot.
+   Membership covers every character on that account.
 4. In the target profile, reload Kaname while signed in. Open
    **Admin → Static data**, toggle **Auto-update**, wait for the confirmed
    value, then restore it. In the administrator's profile, remove that
@@ -327,10 +323,9 @@ character's account read as a member.
    [Member states](#member-states). Recreate the server container.
 3. Sign in in the browser. The server reads the character's affiliation
    after the first sign-in, so the first page can be the no-access page.
-   Wait a moment, then switch away from the tab and back, or reload it: the
-   web app checks the session again when its tab regains focus, and opens
-   once the account reads as a member. In a desktop or phone app, sign out
-   and sign in again.
+   Choose **Check again** after the affiliation check finishes. If you
+   still have no access, give your Kaname admin the character name on that
+   page. Once they grant access, choose **Check again** without signing out.
 
 A character outside the tree, or one that no rule matches, has no state and
 sees the no-access page.

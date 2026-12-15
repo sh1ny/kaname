@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -126,6 +127,92 @@ void main() {
     expect(second.container.read(accountProvider).connected, isNull);
   });
 
+  for (final change in ['grant', 'replacement', 'origin', 'missing standing']) {
+    testWidgets('native no-access check: $change', (t) async {
+      final held = Completer<http.Response>();
+      var checking = false;
+      var token = 'b' * 43;
+      const pilot = {
+        'memberId': '42',
+        'characterId': '31',
+        'characterName': 'Native',
+      };
+      const blocked = {...pilot, 'standing': 'noAccess'};
+      final client = MockClient((request) async {
+        switch (request.url.pathSegments.last) {
+          case 'begin':
+            return json({
+              'attemptId': 'a' * 43,
+              'authorizationUrl': 'https://login.eveonline.com/oauth',
+            });
+          case 'complete':
+            return json({...blocked, 'session': token});
+          case 'viewer':
+            if (!checking) return json(blocked);
+            expect(request.headers['authorization'], 'Bearer $token');
+            return held.future;
+          case 'sign-out':
+            return json({'status': 'signedOut'});
+          default:
+            return json({});
+        }
+      });
+      addTearDown(client.close);
+      await http.runWithClient(() async {
+        final health = FakeServerHealth();
+        final app = await _pump(
+          t,
+          target: ConfiguredServer(_server),
+          health: health,
+        );
+        await t.pump();
+        _answerHealth(health);
+        await t.pumpAndSettle();
+        final account = app.container.read(accountProvider.notifier);
+        await account.start();
+        await account.complete();
+        await t.pumpAndSettle();
+        checking = true;
+        await t.tap(find.text('Check again'));
+        await t.pump();
+        expect(find.text('Checking…'), findsOneWidget);
+        if (change == 'origin') {
+          await app.container
+              .read(serverTargetProvider.notifier)
+              .change('https://other.test');
+          await t.pump();
+          _answerHealth(health);
+        } else if (change == 'replacement') {
+          checking = false;
+          token = 'c' * 43;
+          await account.signOut();
+          await account.start();
+          await account.complete();
+        }
+        held.complete(
+          json({
+            ...pilot,
+            if (change != 'missing standing') 'standing': 'member',
+          }),
+        );
+        await t.pumpAndSettle();
+        final gate = app.container.read(gateProvider);
+        if (change == 'origin') {
+          expect(gate, isA<GateSignIn>());
+        } else if (change == 'grant') {
+          expect(gate, isA<GateOpen>());
+        } else {
+          expect(gate, isA<GateNoAccess>());
+          if (change == 'missing standing') {
+            expect(
+              find.textContaining("Kaname couldn't check your access."),
+              findsOneWidget,
+            );
+          }
+        }
+      }, () => client);
+    });
+  }
   testWidgets('The native app loses the shown credential', (tester) async {
     final former = await testSession();
     final health = FakeServerHealth();
@@ -373,6 +460,7 @@ void main() {
         late String proof;
         final releases = <Map<String, Object?>>[];
         var lostAccess = false;
+        Completer<http.Response>? duringCheck;
         http.Response reserved() => json({
           'sourceEpoch': '11',
           'generation': '5',
@@ -389,6 +477,10 @@ void main() {
             case 'complete':
               return json({...viewer, 'session': 'b' * 43});
             case 'viewer':
+              if (duringCheck case final held?) {
+                duringCheck = null;
+                return held.future;
+              }
               return json(viewer);
             case 'character-move':
               final body = jsonDecode(request.body) as Map<String, Object?>;
@@ -455,8 +547,15 @@ void main() {
         expect(find.byKey(SignInKeys.noAccessSignOut), findsOne);
         expect(find.byKey(SignInKeys.noAccessReturn), findsOne);
         expect(find.byType(AppFrame), findsNothing);
+        final lateCheck = duringCheck = Completer<http.Response>();
+        await tester.tap(find.text('Check again'));
+        await tester.pump();
+        expect(find.text('Checking…'), findsOneWidget);
         await tester.tap(find.byKey(SignInKeys.noAccessReturn));
         await tester.pumpAndSettle();
+        lateCheck.complete(json({...signIn, 'standing': 'member'}));
+        await tester.pumpAndSettle();
+        expect(harness.container.read(gateProvider), isA<GateNoAccess>());
         expect(releases.single, {'proof': proof, 'generation': '5'});
         expect(store.character(123)!.phase, DevicePhase.returned);
         expect(desktop.pilot?.characterId, selected);

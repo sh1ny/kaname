@@ -1184,7 +1184,11 @@ void main() {
             await account.complete(code: 'sign-in');
             await tester.pumpAndSettle();
             expect(find.text(_account), findsNothing);
-            expect(find.text('Copy account ID'), findsOneWidget);
+            expect(
+              container.read(accountProvider).connected!.pilot.memberId,
+              _account,
+            );
+            expect(find.text('Copy account ID'), findsNothing);
 
             await account.linkCharacter();
             final completing = account.complete(code: 'link-alt');
@@ -1203,6 +1207,7 @@ void main() {
             link.complete(_json({'status': 'linked'}));
             await completing;
             await tester.pumpAndSettle();
+            expect(container.read(accountProvider).connected, isNull);
             expect(find.text(_account), findsNothing);
             expect(find.text('Copy account ID'), findsNothing);
           },
