@@ -436,6 +436,69 @@ void main() {
       },
     );
   }
+  testWidgets(
+    'a vanished row after a cursor restart keeps the original Check reachable',
+    (t) async {
+      final r = CorpRig(t);
+      var removed = false;
+      r.replies['groupPeople'] = (q) {
+        if (q['role'] == 'manager') return peopleOf([]);
+        if (q['after'] != null) {
+          return reply({'status': 'invalid', 'people': <Fields>[]});
+        }
+        return removed
+            ? peopleOf([person('Remaining')])
+            : peopleOf([person('Pilot')], next: 'old');
+      };
+      r.replies[_write] = (_) => failure();
+      r.replies[_check] = (_) => changed();
+      await r.open(detail, () async {
+        await r.tap('Remove');
+        await r.tap('Remove');
+        await r.tap('Close');
+        removed = true;
+        await r.tap('Show more');
+        expect(find.text('Remaining'), findsOneWidget);
+        expect(find.text('Check'), findsOneWidget);
+        await r.tap('Check');
+        expect(r.sent(_check).single, r.sent(_write).single);
+        expect(find.text('Pilot was removed from Data team.'), findsOneWidget);
+        await r.tap('Remove');
+        expect(find.text('Remove Remaining from Data team?'), findsOneWidget);
+      });
+    },
+  );
+  for (final role in ['member', 'manager']) {
+    testWidgets(
+      'self-removal announces once only on the confirmed group: $role',
+      (t) async {
+        final r = CorpRig(t);
+        r.web();
+        final rows = [person('Solo', own: true)];
+        _rows(r, rows, role: role);
+        r.replies[_write] = (_) {
+          rows.clear();
+          return changed();
+        };
+        final text = role == 'manager'
+            ? 'Solo no longer manages Data team.'
+            : 'Solo was removed from Data team.';
+        await r.open(detail, () async {
+          await r.tap('Remove');
+          await r.tap('Remove myself');
+          expect(find.text(text), findsOneWidget);
+          expect(find.text('Remove'), findsNothing);
+          r.router.go(corp);
+          await t.pumpAndSettle();
+          r.router.go(detail);
+          await t.pumpAndSettle();
+          expect(find.text(text), findsNothing);
+          await r.tap('Rename');
+          expect(find.text('Save name'), findsOneWidget);
+        });
+      },
+    );
+  }
   for (final destination in ['delegate', 'other', 'blocked', 'ended']) {
     testWidgets(
       'self-removal routes by fresh standing and remaining delegation: $destination',

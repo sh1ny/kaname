@@ -350,7 +350,7 @@ final class Corp extends Notifier<CorpView> {
     bool check = false,
     bool assignment = false,
     bool archive = false,
-    bool removingSelf = false,
+    SelfRemoval? removingSelf,
   }) async {
     if (!_current || state.missing || _sending) return null;
     final scope = _scope;
@@ -365,12 +365,12 @@ final class Corp extends Notifier<CorpView> {
       }
       if (!active()) return null;
       result ??= AccessMutation(status: AccessStatus.notConfirmed);
-      if (removingSelf &&
+      if (removingSelf != null &&
           result.status == AccessStatus.ok &&
           result.person == null) {
         await ref
             .read(connectedAccessProvider.notifier)
-            .afterSelfRemoval(_currentGrant);
+            .afterSelfRemoval(_currentGrant, removingSelf);
         return null;
       }
       if (!_accept(result.status, _admin)) return null;
@@ -401,19 +401,13 @@ final class Corp extends Notifier<CorpView> {
         return null;
       }
       final sameRights = listEquals(granted.capabilityIds, old.capabilityIds);
-      final joined =
-          assignment &&
-          result.inserted == true &&
-          result.person?.own == true &&
-          !_admin &&
-          !granted.capabilityIds.contains(accessAdminPermission);
       if (!granted.managesGroups ||
           granted.groupProtocol != 1 ||
-          !sameRights && !joined) {
+          granted.capabilityIds.contains(accessAdminPermission) != _admin) {
         await frame.refresh();
         return null;
       }
-      if (!sameRights) frame.joinedGroup(granted);
+      if (!sameRights) frame.updateCorpRights(granted);
       offersStatic = granted.ordinaryCapabilities.contains(
         staticDataAdminPermission,
       );

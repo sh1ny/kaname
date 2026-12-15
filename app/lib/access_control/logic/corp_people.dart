@@ -33,6 +33,7 @@ final class Assignment {
     this.undo = false,
     this.dialog = false,
     this.closed = false,
+    this.removedName,
   });
   final GroupRole role;
   final AssignmentStage stage;
@@ -41,9 +42,11 @@ final class Assignment {
   final String? revision;
   final bool undo;
   final bool dialog, closed;
+  final String? removedName;
   bool get add => match != null;
   bool get busy =>
       stage == AssignmentStage.sending || stage == AssignmentStage.checking;
+  bool get blocksChanges => busy || uncertain;
   bool get uncertain =>
       stage == AssignmentStage.uncertain || stage == AssignmentStage.checking;
   String get reference => match?.selection ?? row!.remove;
@@ -71,13 +74,19 @@ final class CorpAssignments extends Notifier<Assignment?> {
   Timer? _undo;
   @override
   Assignment? build() {
-    ref.watch(corpScopeProvider);
+    final scope = ref.watch(corpScopeProvider);
     ref.onDispose(() => _undo?.cancel());
-    return null;
+    final receipt = scope?.access.removed;
+    if (receipt == null || scope?.group != receipt.group) return null;
+    return Assignment(
+      receipt.role,
+      AssignmentStage.removed,
+      removedName: receipt.name,
+    );
   }
 
   void dismiss() {
-    if (state?.busy != true && state?.uncertain != true) {
+    if (state?.blocksChanges != true) {
       _undo?.cancel();
       state = null;
     }
@@ -88,8 +97,7 @@ final class CorpAssignments extends Notifier<Assignment?> {
     if (lookup?.role != role ||
         !lookup!.rows.contains(match) ||
         match.assigned ||
-        state?.busy == true ||
-        state?.uncertain == true) {
+        state?.blocksChanges == true) {
       return;
     }
     if (role == GroupRole.administrator) {
@@ -107,8 +115,7 @@ final class CorpAssignments extends Notifier<Assignment?> {
 
   void askRemove(GroupRole role, GroupPerson row) {
     final view = ref.read(corpProvider);
-    if (state?.busy == true ||
-        state?.uncertain == true ||
+    if (state?.blocksChanges == true ||
         !view.people[role]!.rows.contains(row)) {
       return;
     }
@@ -146,6 +153,7 @@ final class CorpAssignments extends Notifier<Assignment?> {
 
   Future<void> undo(Assignment offer) async {
     if (!offer.undo || state != offer) return;
+    ref.read(corpLookupProvider.notifier).clear();
     await _submit(
       Assignment(offer.role, AssignmentStage.sending, row: offer.row),
     );
@@ -197,7 +205,9 @@ final class CorpAssignments extends Notifier<Assignment?> {
             ),
       assignment: true,
       check: check,
-      removingSelf: !action.add && action.row!.own,
+      removingSelf: !action.add && action.row!.own
+          ? (group: group, role: role, name: action.row!.name)
+          : null,
     );
     if (!ref.mounted ||
         state != pending ||
@@ -216,7 +226,7 @@ final class CorpAssignments extends Notifier<Assignment?> {
     }
     if (result.issue == GroupIssue.ambiguous) {
       state = null;
-      lookup.ambiguous();
+      lookup.ambiguous(role, action.match!.name);
       return;
     }
     if (result.issue == GroupIssue.moved) {
@@ -244,7 +254,11 @@ final class CorpAssignments extends Notifier<Assignment?> {
         );
         return;
       }
-      lookup.clear();
+      if (role == GroupRole.manager) {
+        lookup.typed(role, '');
+      } else {
+        lookup.clear();
+      }
       final undo =
           !check && result.inserted == true && role != GroupRole.administrator;
       final offer = state = Assignment(

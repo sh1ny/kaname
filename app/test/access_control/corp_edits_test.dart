@@ -236,6 +236,36 @@ void main() {
       );
     }
   }
+  for (final archive in [false, true]) {
+    testWidgets(
+      'a change to another right does not lose a confirmed ${archive ? 'archive' : 'rename'}',
+      (t) async {
+        final r = CorpRig(t);
+        await r.open(detail, () async {
+          await r.tap(archive ? _archive : 'Rename');
+          if (!archive) await name(t, 'Maps');
+          r.replies['summary'] = (_) => reply({
+            'status': 'ok',
+            'accountId': viewerId,
+            'capabilityIds': ['access.admin', _grant],
+            'ordinaryCapabilities': [_grant],
+            'groupProtocol': 1,
+            'managesGroups': true,
+          });
+          r.replies[archive ? 'groupArchive' : 'groupRename'] = (_) => _ok();
+          r.replies['groupIndex'] = (_) => archive
+              ? failure()
+              : pageOf([groupRow('8', 'Maps')], revision: 'r2');
+          await r.tap(archive ? _archive : 'Save name');
+          expect(
+            find.text(archive ? 'Data team was archived.' : 'Renamed to Maps.'),
+            findsOneWidget,
+          );
+          if (archive) expect(find.text('Try again'), findsOneWidget);
+        });
+      },
+    );
+  }
   testWidgets('archive focuses Cancel and leaves the group intact on refusal', (
     t,
   ) async {

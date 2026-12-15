@@ -69,6 +69,87 @@ void main() {
     },
   );
 
+  for (final rightFirst in [true, false]) {
+    testWidgets(
+      'a retry cannot overtake the other pending Check: right first=$rightFirst',
+      (t) async {
+        final r = CorpRig(t);
+        r.replies['groupSearch'] = (_) => found([hit('Pilot')]);
+        r.replies['groupAssignment'] = (_) =>
+            rightFirst ? failure() : failure(429);
+        r.replies['groupRight'] = (_) => rightFirst ? failure(429) : failure();
+        Future<void> add() async {
+          await r.typeName('Pil');
+          await r.tap('Add');
+        }
+
+        Future<void> right() => r.tap('Manage static data');
+        await r.open(detail, () async {
+          await (rightFirst ? right() : add());
+          await (rightFirst ? add() : right());
+          expect(find.text('Check'), findsOneWidget);
+          await r.tap('Try again');
+          final retry = rightFirst ? 'groupRight' : 'groupAssignment';
+          expect(r.sent(retry), hasLength(1));
+          r.replies['groupAssignmentCheck'] = (_) =>
+              changed(row: person('Pilot'));
+          r.replies['groupCheck'] = (_) => changed();
+          r.replies['groupIndex'] = (_) => pageOf([
+            groupRow('8', 'Data team', grants: [staticDataAdminPermission]),
+          ], revision: 'r2');
+          await r.tap('Check');
+          expect(find.text('Check'), findsNothing);
+          await r.tap('Try again');
+          expect(r.sent(retry), hasLength(2));
+        });
+      },
+    );
+  }
+  for (final command in ['Add', 'Remove', 'Undo', 'Rename', 'Archive group']) {
+    testWidgets(
+      'leaving an uncertain $command reloads the same group without replay or stale locks',
+      (t) async {
+        final r = CorpRig(t);
+        final method = switch (command) {
+          'Rename' => 'groupRename',
+          'Archive group' => 'groupArchive',
+          _ => 'groupAssignment',
+        };
+        r.replies['groupSearch'] = (_) => found([hit('Pilot')]);
+        r.replies[method] = (q) => command == 'Undo' && q['add'] == true
+            ? changed(row: person('Pilot'), inserted: true)
+            : failure();
+        await r.open(detail, () async {
+          switch (command) {
+            case 'Add' || 'Undo':
+              await r.typeName('Pil');
+              await r.tap('Add');
+              if (command == 'Undo') await r.tap('Undo');
+            case 'Remove' || 'Archive group':
+              await r.tap(command);
+              await r.tap(command);
+            case 'Rename':
+              await r.tap(command);
+              await t.enterText(find.byType(EditableText).last, 'Fleet');
+              await r.tap('Save name');
+          }
+          expect(find.text('Check'), findsOneWidget);
+          final count = r.sent(method).length;
+          r.router.go(corp);
+          await t.pumpAndSettle();
+          r.replies['groupIndex'] = (_) =>
+              pageOf([groupRow('8', 'Latest')], revision: 'r6');
+          r.router.go(detail);
+          await t.pumpAndSettle();
+          expect(find.text('Check'), findsNothing);
+          expect(find.text('Latest'), findsOneWidget);
+          expect(r.sent(method), hasLength(count));
+          await r.tap('Rename');
+          expect(find.text('Save name'), findsOneWidget);
+        });
+      },
+    );
+  }
   for (final change in ['session', 'group', 'role']) {
     for (final at in [
       'groupAssignment',

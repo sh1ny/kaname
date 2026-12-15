@@ -137,10 +137,7 @@ class _CorpListsState extends ConsumerState<CorpLists> {
     });
     final assignment = ref.watch(corpAssignmentProvider);
     final locked =
-        edit?.busy == true ||
-        edit?.uncertain == true ||
-        assignment?.busy == true ||
-        assignment?.uncertain == true;
+        edit?.blocksChanges == true || assignment?.blocksChanges == true;
     ref.listen(corpEditProvider, (old, next) {
       if (next?.dialog == true) ref.read(corpLookupProvider.notifier).clear();
     });
@@ -596,10 +593,7 @@ class _SectionState extends ConsumerState<_Section> {
     final assignment = ref.watch(corpAssignmentProvider);
     final edit = ref.watch(corpEditProvider);
     final locked =
-        assignment?.busy == true ||
-        assignment?.uncertain == true ||
-        edit?.busy == true ||
-        edit?.uncertain == true;
+        assignment?.blocksChanges == true || edit?.blocksChanges == true;
     ref.listen(corpAssignmentProvider, (old, next) {
       if (!mounted ||
           old?.role != role ||
@@ -659,7 +653,19 @@ class _SectionState extends ConsumerState<_Section> {
         : widget.group.memberCount;
     final owner = ref.read(corpProvider.notifier);
     final manager = role == GroupRole.manager;
-    final search = CorpSearch(role, widget.group, admin: _admin);
+    // A restart can replace the page that held the only Check button.
+    final checkOnRow =
+        assignment != null &&
+        assignment.role == role &&
+        assignment.closed &&
+        assignment.uncertain &&
+        list.rows.take(list.shown).any((row) => row.key == assignment.row!.key);
+    final search = CorpSearch(
+      role,
+      widget.group,
+      admin: _admin,
+      checkOnRow: checkOnRow,
+    );
     final rows = SliverMainAxisGroup(
       slivers: [
         if (!manager)

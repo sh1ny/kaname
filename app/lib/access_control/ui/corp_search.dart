@@ -32,7 +32,14 @@ String matchDetail(AppLocalizations l, GroupMatch item, {bool spoken = false}) {
 
 /// The field is independent of its list's loading, failure and paging state.
 final class CorpSearch extends ConsumerStatefulWidget {
-  const CorpSearch(this.role, this.group, {required this.admin, super.key});
+  const CorpSearch(
+    this.role,
+    this.group, {
+    required this.admin,
+    required this.checkOnRow,
+    super.key,
+  });
+  final bool checkOnRow;
   final GroupRole role;
   final AccessGroup group;
   final bool admin;
@@ -107,10 +114,7 @@ class _SearchState extends ConsumerState<CorpSearch> {
     final action = current?.role == role ? current : null;
     final edit = ref.watch(corpEditProvider);
     final locked =
-        current?.busy == true ||
-        current?.uncertain == true ||
-        edit?.busy == true ||
-        edit?.uncertain == true;
+        current?.blocksChanges == true || edit?.blocksChanges == true;
     final prompt = switch (role) {
       GroupRole.member => l.corpAddMember,
       GroupRole.manager => l.corpAddManager,
@@ -119,6 +123,9 @@ class _SearchState extends ConsumerState<CorpSearch> {
     final hint = admin ? l.corpAdminHint : l.corpManagerHint;
     ref.listen(corpLookupProvider, (old, next) {
       if (old?.role == role && next?.role != role) _text.clear();
+      if (next != null && next.role == role && _text.text != next.text) {
+        _text.text = next.text;
+      }
       if (next?.role != role || admin) return;
       switch (next!.stage) {
         case LookupStage.short || LookupStage.ambiguous:
@@ -152,8 +159,7 @@ class _SearchState extends ConsumerState<CorpSearch> {
           break;
       }
     });
-    final managerClosed =
-        _manager && active == null && action?.stage != AssignmentStage.added;
+    final managerClosed = _manager && active == null;
     final panel =
         active != null &&
         action?.dialog != true &&
@@ -246,8 +252,8 @@ class _SearchState extends ConsumerState<CorpSearch> {
         if (action != null &&
             !action.dialog &&
             (!action.busy || action.stage == AssignmentStage.checking) &&
-            !(action.closed && action.uncertain))
-          _notice(l, action),
+            !widget.checkOnRow)
+          _notice(l, action, edit?.blocksChanges == true),
         if (managerClosed && widget.group.managerCount! > 0)
           Text(
             l.corpManagerHelp,
@@ -451,14 +457,18 @@ class _SearchState extends ConsumerState<CorpSearch> {
 
   Widget _live(String text) =>
       Semantics(liveRegion: true, container: true, child: Text(text));
-  Widget _notice(AppLocalizations l, Assignment change) {
+  Widget _notice(AppLocalizations l, Assignment change, bool editPending) {
     final name =
         change.match?.name ??
         change.row?.name ??
+        change.removedName ??
         (widget.admin ? l.corpThisAccountUpper : l.corpThisMemberUpper);
     final group = widget.group.label;
-    Widget button(String text, VoidCallback? run) =>
-        TextButton(focusNode: _action, onPressed: run, child: Text(text));
+    Widget button(String text, VoidCallback? run) => TextButton(
+      focusNode: _action,
+      onPressed: editPending ? null : run,
+      child: Text(text),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: switch (change.stage) {
@@ -475,7 +485,7 @@ class _SearchState extends ConsumerState<CorpSearch> {
           Text(l.corpMovedDetail(name)),
           button(widget.admin ? l.corpSearchAgain : l.corpFindAgain, () {
             actions.dismiss();
-            lookup.find();
+            lookup.find(restart: Lookup(role, name));
             _focus(_field);
           }),
         ],

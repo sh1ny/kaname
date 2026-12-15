@@ -41,6 +41,7 @@ final class GroupEdit {
   final bool enabled;
   final String? revision, request;
   bool get busy => stage == EditStage.sending || stage == EditStage.checking;
+  bool get blocksChanges => busy || uncertain;
   bool get uncertain =>
       stage == EditStage.unknown || stage == EditStage.checking;
   bool get dialog => kind != EditKind.right && stage != EditStage.saved;
@@ -68,9 +69,7 @@ final class CorpEditor extends Notifier<GroupEdit?> {
   }
 
   bool get _blocked =>
-      state?.busy == true ||
-      state?.uncertain == true ||
-      ref.read(corpProvider.notifier).sending;
+      state?.blocksChanges == true || ref.read(corpProvider.notifier).sending;
   void open(EditKind kind) {
     if (!_blocked) state = GroupEdit(kind);
   }

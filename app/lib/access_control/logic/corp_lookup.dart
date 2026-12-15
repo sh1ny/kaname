@@ -68,12 +68,13 @@ final class CorpLookup extends Notifier<Lookup?> {
     );
   }
 
-  void ambiguous() {
-    state = state?.at(LookupStage.ambiguous);
+  void ambiguous(GroupRole role, String name) {
+    _stop();
+    state = Lookup(role, name, stage: LookupStage.ambiguous);
   }
 
-  Future<void> find() async {
-    final current = state;
+  Future<void> find({Lookup? restart}) async {
+    final current = restart ?? state;
     if (current == null || current.stage == LookupStage.finding) return;
     _stop();
     if (current.query.runes.length < 3) {

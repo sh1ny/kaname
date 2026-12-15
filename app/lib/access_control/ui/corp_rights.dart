@@ -44,10 +44,7 @@ class _CorpRightsState extends ConsumerState<CorpRights> {
     final owner = ref.read(corpEditProvider.notifier);
     final assignment = ref.watch(corpAssignmentProvider);
     final disabled =
-        unknown ||
-        edit?.busy == true ||
-        assignment?.busy == true ||
-        assignment?.uncertain == true;
+        edit?.blocksChanges == true || assignment?.blocksChanges == true;
     void toggle() {
       if (!disabled) owner.save(enabled: !active);
     }
@@ -194,7 +191,9 @@ class _CorpRightsState extends ConsumerState<CorpRights> {
                   ),
                 if (stage == EditStage.failed || stage == EditStage.unchanged)
                   TextButton(
-                    onPressed: () => owner.save(enabled: edit!.enabled),
+                    onPressed: disabled
+                        ? null
+                        : () => owner.save(enabled: edit!.enabled),
                     child: Text(l.requestTryAgain),
                   ),
               ],

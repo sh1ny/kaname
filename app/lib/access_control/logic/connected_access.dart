@@ -82,6 +82,9 @@ final class AccessUnavailable extends ConnectedAccessState {
   final bool refused;
 }
 
+/// Display-only confirmation, never a row or a reusable assignment reference.
+typedef SelfRemoval = ({String group, GroupRole role, String? name});
+
 /// Identity (not value equality) is the fence for one set of protected replies.
 final class AccessReady extends ConnectedAccessState {
   /// Holds the confirmed result of one exact-session read.
@@ -90,19 +93,24 @@ final class AccessReady extends ConnectedAccessState {
     this.refusedGroup,
     this.selectedName,
     this.archivedName,
-  }) : _delegate = null;
+    this.removed,
+  }) : _original = null;
 
-  AccessReady._joined(this.summary, AccessReady from)
-    : _delegate = from.corpProof,
+  AccessReady._sameRole(this.summary, AccessReady from)
+    : _original = from.corpProof,
+      removed = null,
       selectedName = from.selectedName,
       archivedName = null,
       refusedGroup = null;
 
-  final AccessReady? _delegate;
+  final AccessReady? _original;
 
-  /// A delegate's existing Corp role survives joining their own group.
+  /// Retain the Corp visit across unrelated changes to ordinary rights.
   /// Only Corp may use this identity. Other areas check the new summary.
-  AccessReady get corpProof => _delegate ?? this;
+  AccessReady get corpProof => _original ?? this;
+
+  /// A confirmed self-removal on the same visit and with the same role.
+  final SelfRemoval? removed;
 
   /// Present only on the first authorized read after a click in this list.
   final String? selectedName;
@@ -149,12 +157,27 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
   bool? _refusedAdmin;
   (String, String, bool)? _opening;
   String? _archived;
+  ({
+    SelfRemoval receipt,
+    String origin,
+    SessionCredential credential,
+    String account,
+    bool admin,
+  })?
+  _removed;
   bool _requested = false;
 
   @override
   ConnectedAccessState build() {
     final client = ref.watch(connectedAccessClientProvider);
     final viewer = ref.watch(connectedAccountSessionProvider);
+    // The viewer reload can rebuild this notifier even for the same session.
+    if (viewer == null ||
+        _removed?.origin != viewer.origin ||
+        _removed?.credential != viewer.credential ||
+        _removed?.account != viewer.pilot.memberId) {
+      _removed = null;
+    }
     final generation = ++_read;
     _summaryGeneration = null;
     _requested = false;
@@ -165,6 +188,7 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     ref.onDispose(() => _pending?.cancel());
     if (client == null || viewer == null) return const AccessDisconnected._();
     ref.listen(connectedAccessVisibilityProvider, (before, path) {
+      _removed = null;
       if (path != corpPath ||
           before == null ||
           !before.startsWith('$corpPath?group=')) {
@@ -202,9 +226,9 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     return _requestRead();
   }
 
-  /// Publishes an ordinary right gained by the manager without losing Undo.
-  void joinedGroup(AccessSummary summary) {
-    state = AccessReady._joined(summary, state as AccessReady);
+  /// Updates the frame without dropping the pending result of the same role.
+  void updateCorpRights(AccessSummary summary) {
+    state = AccessReady._sameRole(summary, state as AccessReady);
   }
 
   /// Discards evidence contradicted by a protected read for this viewer only.
@@ -230,12 +254,23 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
 
   /// Retain the acknowledged name only for the next authorized list visit.
   void archived(AccessReady from, String name) {
-    if (identical(state, from)) _archived = name;
+    if (state case AccessReady(:final corpProof)
+        when identical(corpProof, from)) {
+      _archived = name;
+    }
   }
 
   /// No protected controls between a self-removal and the new standing.
-  Future<void> afterSelfRemoval(AccessReady from) async {
+  Future<void> afterSelfRemoval(AccessReady from, SelfRemoval receipt) async {
     if (!identical(state, from)) return;
+    final viewer = ref.read(connectedAccountSessionProvider)!;
+    _removed = (
+      receipt: receipt,
+      origin: viewer.origin,
+      credential: viewer.credential,
+      account: from.summary.accountId!,
+      admin: from.allows(accessAdminPermission),
+    );
     _invalidate();
     _loading();
     final generation = _read;
@@ -244,6 +279,7 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
         .reloadViewer(checkingAccess: true);
     if (!ref.mounted || _read != generation) return;
     if (!known) {
+      _removed = null;
       state = const AccessUnavailable._();
       return;
     }
@@ -353,6 +389,8 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     _opening = null;
     final archived = _archived;
     _archived = null;
+    final removed = _removed;
+    _removed = null;
     state = switch (result) {
       // The summary still claims the refused role. Don't retry a protected
       // read in a loop or show stale controls. A manual check starts fresh.
@@ -366,6 +404,16 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
         AccessReady(
           reply,
           refusedGroup: _refusedGroup,
+          removed:
+              removed != null &&
+                  reply.managesGroups &&
+                  reply.groupProtocol == 1 &&
+                  removed.admin ==
+                      reply.capabilityIds.contains(accessAdminPermission) &&
+                  ref.read(connectedAccessVisibilityProvider) ==
+                      '$corpPath?group=${removed.receipt.group}'
+              ? removed.receipt
+              : null,
           archivedName: reply.capabilityIds.contains(accessAdminPermission)
               ? archived
               : null,

@@ -167,6 +167,82 @@ void main() {
       },
     );
   }
+  for (final result in ['moved', 'ambiguous', 'manager']) {
+    testWidgets('a closed search recovers from a changed match: $result', (
+      t,
+    ) async {
+      final r = CorpRig(t)..admin = result != 'ambiguous';
+      final manager = result == 'manager';
+      r.replies['groupSearch'] = (_) => found([hit('Pilot', admin: r.admin)]);
+      r.replies[_write] = (_) =>
+          manager ? reply({'status': 'invalid', 'issue': 'moved'}) : failure();
+      r.replies[_check] = (_) => reply({
+        'status': 'ok',
+        'groupId': '8',
+        'revision': 'r2',
+        'issue': result,
+      });
+      await r.open(detail, () async {
+        if (manager) await r.tap('Add a manager');
+        await r.typeName(r.admin ? 'Pil' : 'Pilot');
+        if (!r.admin) await r.tap('Find');
+        await r.tap('Add');
+        if (manager) {
+          await r.tap('Cancel');
+        } else {
+          await t.sendKeyEvent(LogicalKeyboardKey.escape);
+          await t.pumpAndSettle();
+          expect(find.text(r.admin ? 'Pil' : 'Pilot'), findsNothing);
+          await r.tap('Check');
+        }
+        if (r.admin) {
+          await r.tap('Search again');
+          expect(r.sent('groupSearch').last['query'], 'Pilot');
+          expect(
+            r.sent('groupSearch').last['role'],
+            manager ? 'manager' : 'member',
+          );
+          expect(find.text('Add'), findsOneWidget);
+        } else {
+          expect(
+            find.text('Kaname can\'t tell which "Pilot" you mean.'),
+            findsOneWidget,
+          );
+          expect(r.sent('groupSearch'), hasLength(1));
+        }
+        expect(
+          t
+              .widget<EditableText>(find.byType(EditableText).last)
+              .controller
+              .text,
+          'Pilot',
+        );
+        expect(r.sent(_write), hasLength(1));
+      });
+    });
+  }
+  testWidgets(
+    'Cancel on the next manager field preserves a confirmed Undo and closes the field',
+    (t) async {
+      final r = CorpRig(t);
+      r.replies['groupSearch'] = (_) => found([hit('Pilot')]);
+      r.replies[_write] = (q) => q['add'] == true
+          ? changed(row: person('Pilot'), inserted: true)
+          : failure();
+      await r.open(detail, () async {
+        await r.tap('Add a manager');
+        await r.typeName('Pil');
+        await r.tap('Add');
+        await r.tap('Cancel');
+        expect(find.byType(EditableText), findsOneWidget);
+        await r.tap('Undo');
+        expect(find.text('Check'), findsOneWidget);
+        r.replies[_check] = (_) => changed(revision: 'r3');
+        await r.tap('Check');
+        expect(find.text('Pilot no longer manages Data team.'), findsOneWidget);
+      });
+    },
+  );
   for (final reason in ['moved', 'ambiguous']) {
     testWidgets(
       'Add refuses a changed match and requires a fresh selection: $reason',
