@@ -24,6 +24,7 @@ abstract class AccessSummary
     required this.capabilityIds,
     required this.managesGroups,
     required this.ordinaryCapabilities,
+    this.groupProtocol,
   });
 
   factory AccessSummary({
@@ -32,6 +33,7 @@ abstract class AccessSummary
     required List<String> capabilityIds,
     required bool managesGroups,
     required List<String> ordinaryCapabilities,
+    int? groupProtocol,
   }) = _AccessSummaryImpl;
 
   factory AccessSummary.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -49,6 +51,7 @@ abstract class AccessSummary
       ordinaryCapabilities: _iwxagaxh.Protocol().deserialize<List<String>>(
         jsonSerialization['ordinaryCapabilities'],
       ),
+      groupProtocol: jsonSerialization['groupProtocol'] as int?,
     );
   }
 
@@ -62,6 +65,8 @@ abstract class AccessSummary
 
   List<String> ordinaryCapabilities;
 
+  int? groupProtocol;
+
   /// Returns a shallow copy of this [AccessSummary]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -71,6 +76,7 @@ abstract class AccessSummary
     List<String>? capabilityIds,
     bool? managesGroups,
     List<String>? ordinaryCapabilities,
+    int? groupProtocol,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -81,6 +87,7 @@ abstract class AccessSummary
       'capabilityIds': capabilityIds.toJson(),
       'managesGroups': managesGroups,
       'ordinaryCapabilities': ordinaryCapabilities.toJson(),
+      if (groupProtocol != null) 'groupProtocol': groupProtocol,
     };
   }
 
@@ -93,6 +100,7 @@ abstract class AccessSummary
       'capabilityIds': capabilityIds.toJson(),
       'managesGroups': managesGroups,
       'ordinaryCapabilities': ordinaryCapabilities.toJson(),
+      if (groupProtocol != null) 'groupProtocol': groupProtocol,
     };
   }
 
@@ -111,12 +119,14 @@ class _AccessSummaryImpl extends AccessSummary {
     required List<String> capabilityIds,
     required bool managesGroups,
     required List<String> ordinaryCapabilities,
+    int? groupProtocol,
   }) : super._(
          status: status,
          accountId: accountId,
          capabilityIds: capabilityIds,
          managesGroups: managesGroups,
          ordinaryCapabilities: ordinaryCapabilities,
+         groupProtocol: groupProtocol,
        );
 
   /// Returns a shallow copy of this [AccessSummary]
@@ -129,6 +139,7 @@ class _AccessSummaryImpl extends AccessSummary {
     List<String>? capabilityIds,
     bool? managesGroups,
     List<String>? ordinaryCapabilities,
+    Object? groupProtocol = _Undefined,
   }) {
     return AccessSummary(
       status: status ?? this.status,
@@ -139,6 +150,7 @@ class _AccessSummaryImpl extends AccessSummary {
       ordinaryCapabilities:
           ordinaryCapabilities ??
           this.ordinaryCapabilities.map((e0) => e0).toList(),
+      groupProtocol: groupProtocol is int? ? groupProtocol : this.groupProtocol,
     );
   }
 }

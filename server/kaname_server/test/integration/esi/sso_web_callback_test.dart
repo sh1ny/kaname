@@ -694,6 +694,15 @@ void main() {
     expect(jsonDecode(reply.body), {'status': 'unknown'});
   });
 
+  test('callback directs a known blocked pilot to the administrator', () async {
+    bindTestAccess(pod.pod);
+    final page = await callback(await begin());
+    expect(_pageData(page.body)['outcome'], 'noAccess');
+    expect(page.body, contains('Signed in as Synthetic &lt;Pilot&gt;.'));
+    expect(page.body, contains('Ask your Kaname admin to give you access.'));
+    expect(page.body, isNot(contains('account ID')));
+  });
+
   test('the standing read fails after the sign-in committed', () async {
     final start = await begin();
     var calls = 0;
@@ -709,6 +718,8 @@ void main() {
     expect(_sessionValue(page), isNotNull);
     expect(_pageData(page.body)['outcome'], 'signedIn');
     expect(await sessionCount(), 1);
+    expect(page.body, contains('Signed in as Synthetic &lt;Pilot&gt;.'));
+    expect(page.body, isNot(contains('Ask your Kaname admin')));
     final settled = jsonDecode((await complete(start)).body) as Map;
     expect(settled['outcome'], 'signedIn');
   });

@@ -16,8 +16,6 @@ import 'package:kaname_client/src/protocol/esi/organisation_label.dart'
 import 'package:kaname_core/kaname_core.dart' as _idp9h2tz;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
-import 'access_control/access_assignment_kind.dart' as _icjjadk9;
-import 'access_control/access_assignment_page.dart' as _iz3ylovr;
 import 'access_control/access_group.dart' as _ikbotfaf;
 import 'access_control/access_group_page.dart' as _iip08w1f;
 import 'access_control/access_mutation.dart' as _i78tv8xp;
@@ -25,6 +23,13 @@ import 'access_control/access_status.dart' as _ibx5r530;
 import 'access_control/access_summary.dart' as _is7ocexd;
 import 'access_control/affiliation_sweep_phase.dart' as _i2nhbfac;
 import 'access_control/affiliation_sweep_report.dart' as _ip5mzj1b;
+import 'access_control/group_account.dart' as _iszpfbxw;
+import 'access_control/group_issue.dart' as _ija2029b;
+import 'access_control/group_match.dart' as _iqyf05dr;
+import 'access_control/group_people.dart' as _i4vz47vb;
+import 'access_control/group_person.dart' as _iktvle3r;
+import 'access_control/group_role.dart' as _ixupbf8f;
+import 'access_control/group_search.dart' as _i0hcgnlz;
 import 'access_control/install_name_state.dart' as _ihre4y6x;
 import 'access_control/install_policy_kind.dart' as _i6plhi8v;
 import 'access_control/installed_policy_page.dart' as _ihow3ceo;
@@ -81,8 +86,6 @@ import 'static_data/static_data_report_outcome.dart' as _iixf2rnc;
 import 'static_data/static_data_status.dart' as _i4ollqgk;
 import 'static_data/static_data_status_unavailable.dart' as _ixbsr0c1;
 import 'static_data/static_data_switch_status.dart' as _iidkva5e;
-export 'access_control/access_assignment_kind.dart';
-export 'access_control/access_assignment_page.dart';
 export 'access_control/access_group.dart';
 export 'access_control/access_group_page.dart';
 export 'access_control/access_mutation.dart';
@@ -90,6 +93,13 @@ export 'access_control/access_status.dart';
 export 'access_control/access_summary.dart';
 export 'access_control/affiliation_sweep_phase.dart';
 export 'access_control/affiliation_sweep_report.dart';
+export 'access_control/group_account.dart';
+export 'access_control/group_issue.dart';
+export 'access_control/group_match.dart';
+export 'access_control/group_people.dart';
+export 'access_control/group_person.dart';
+export 'access_control/group_role.dart';
+export 'access_control/group_search.dart';
 export 'access_control/install_name_state.dart';
 export 'access_control/install_policy_kind.dart';
 export 'access_control/installed_policy_page.dart';
@@ -161,8 +171,6 @@ class Protocol extends _isc.SerializationManager
       _isc.ProtocolDeserialization.cached(
         this,
         types: const [
-          _isc.getType<_icjjadk9.AccessAssignmentKind>,
-          _isc.getType<_iz3ylovr.AccessAssignmentPage>,
           _isc.getType<_ikbotfaf.AccessGroup>,
           _isc.getType<_iip08w1f.AccessGroupPage>,
           _isc.getType<_i78tv8xp.AccessMutation>,
@@ -170,6 +178,13 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_is7ocexd.AccessSummary>,
           _isc.getType<_i2nhbfac.AffiliationSweepPhase>,
           _isc.getType<_ip5mzj1b.AffiliationSweepReport>,
+          _isc.getType<_iszpfbxw.GroupAccount>,
+          _isc.getType<_ija2029b.GroupIssue>,
+          _isc.getType<_iqyf05dr.GroupMatch>,
+          _isc.getType<_i4vz47vb.GroupPeople>,
+          _isc.getType<_iktvle3r.GroupPerson>,
+          _isc.getType<_ixupbf8f.GroupRole>,
+          _isc.getType<_i0hcgnlz.GroupSearch>,
           _isc.getType<_ihre4y6x.InstallNameState>,
           _isc.getType<_i6plhi8v.InstallPolicyKind>,
           _isc.getType<_ihow3ceo.InstalledPolicyPage>,
@@ -228,8 +243,6 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_i4ollqgk.StaticDataStatus>,
           _isc.getType<_ixbsr0c1.StaticDataStatusUnavailable>,
           _isc.getType<_iidkva5e.StaticDataSwitchStatus>,
-          _isc.getType<_icjjadk9.AccessAssignmentKind?>,
-          _isc.getType<_iz3ylovr.AccessAssignmentPage?>,
           _isc.getType<_ikbotfaf.AccessGroup?>,
           _isc.getType<_iip08w1f.AccessGroupPage?>,
           _isc.getType<_i78tv8xp.AccessMutation?>,
@@ -237,6 +250,13 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_is7ocexd.AccessSummary?>,
           _isc.getType<_i2nhbfac.AffiliationSweepPhase?>,
           _isc.getType<_ip5mzj1b.AffiliationSweepReport?>,
+          _isc.getType<_iszpfbxw.GroupAccount?>,
+          _isc.getType<_ija2029b.GroupIssue?>,
+          _isc.getType<_iqyf05dr.GroupMatch?>,
+          _isc.getType<_i4vz47vb.GroupPeople?>,
+          _isc.getType<_iktvle3r.GroupPerson?>,
+          _isc.getType<_ixupbf8f.GroupRole?>,
+          _isc.getType<_i0hcgnlz.GroupSearch?>,
           _isc.getType<_ihre4y6x.InstallNameState?>,
           _isc.getType<_i6plhi8v.InstallPolicyKind?>,
           _isc.getType<_ihow3ceo.InstalledPolicyPage?>,
@@ -298,6 +318,8 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<String>>,
           _isc.getType<List<String>?>,
           _isc.getType<List<_ikbotfaf.AccessGroup>>,
+          _isc.getType<List<_iktvle3r.GroupPerson>>,
+          _isc.getType<List<_iqyf05dr.GroupMatch>>,
           _isc.getType<List<_iy5qnugu.InstalledPolicyRow>>,
           _isc.getType<List<_iuknwcy9.EsiCallLogReceipt>>,
           _isc.getType<List<_iy73o4xt.EsiRouteCount>>,
@@ -309,7 +331,6 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<_iacxd2dw.StaticDataReportFile>?>,
           _isc.getType<Map<String, int>>,
           _isc.getType<Map<String, int>?>,
-          _isc.getType<List<String>>,
           _isc.getType<List<_izxpklwy.OrganisationLabel>>,
           _isc.getType<_idp9h2tz.SdeJson>,
           _isc.getType<_idp9h2tz.SdeJson?>,
@@ -317,8 +338,6 @@ class Protocol extends _isc.SerializationManager
         modules: const [],
         classNames: const [
           'SdeJson',
-          'AccessAssignmentKind',
-          'AccessAssignmentPage',
           'AccessGroup',
           'AccessGroupPage',
           'AccessMutation',
@@ -326,6 +345,13 @@ class Protocol extends _isc.SerializationManager
           'AccessSummary',
           'AffiliationSweepPhase',
           'AffiliationSweepReport',
+          'GroupAccount',
+          'GroupIssue',
+          'GroupMatch',
+          'GroupPeople',
+          'GroupPerson',
+          'GroupRole',
+          'GroupSearch',
           'InstallNameState',
           'InstallPolicyKind',
           'InstalledPolicyPage',
@@ -408,12 +434,6 @@ class Protocol extends _isc.SerializationManager
       }
     }
 
-    if (t == _icjjadk9.AccessAssignmentKind) {
-      return _icjjadk9.AccessAssignmentKind.fromJson(data) as T;
-    }
-    if (t == _iz3ylovr.AccessAssignmentPage) {
-      return _iz3ylovr.AccessAssignmentPage.fromJson(data) as T;
-    }
     if (t == _ikbotfaf.AccessGroup) {
       return _ikbotfaf.AccessGroup.fromJson(data) as T;
     }
@@ -434,6 +454,27 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _ip5mzj1b.AffiliationSweepReport) {
       return _ip5mzj1b.AffiliationSweepReport.fromJson(data) as T;
+    }
+    if (t == _iszpfbxw.GroupAccount) {
+      return _iszpfbxw.GroupAccount.fromJson(data) as T;
+    }
+    if (t == _ija2029b.GroupIssue) {
+      return _ija2029b.GroupIssue.fromJson(data) as T;
+    }
+    if (t == _iqyf05dr.GroupMatch) {
+      return _iqyf05dr.GroupMatch.fromJson(data) as T;
+    }
+    if (t == _i4vz47vb.GroupPeople) {
+      return _i4vz47vb.GroupPeople.fromJson(data) as T;
+    }
+    if (t == _iktvle3r.GroupPerson) {
+      return _iktvle3r.GroupPerson.fromJson(data) as T;
+    }
+    if (t == _ixupbf8f.GroupRole) {
+      return _ixupbf8f.GroupRole.fromJson(data) as T;
+    }
+    if (t == _i0hcgnlz.GroupSearch) {
+      return _i0hcgnlz.GroupSearch.fromJson(data) as T;
     }
     if (t == _ihre4y6x.InstallNameState) {
       return _ihre4y6x.InstallNameState.fromJson(data) as T;
@@ -609,18 +650,6 @@ class Protocol extends _isc.SerializationManager
     if (t == _iidkva5e.StaticDataSwitchStatus) {
       return _iidkva5e.StaticDataSwitchStatus.fromJson(data) as T;
     }
-    if (t == _isc.getType<_icjjadk9.AccessAssignmentKind?>()) {
-      return (data != null
-              ? _icjjadk9.AccessAssignmentKind.fromJson(data)
-              : null)
-          as T;
-    }
-    if (t == _isc.getType<_iz3ylovr.AccessAssignmentPage?>()) {
-      return (data != null
-              ? _iz3ylovr.AccessAssignmentPage.fromJson(data)
-              : null)
-          as T;
-    }
     if (t == _isc.getType<_ikbotfaf.AccessGroup?>()) {
       return (data != null ? _ikbotfaf.AccessGroup.fromJson(data) : null) as T;
     }
@@ -650,6 +679,27 @@ class Protocol extends _isc.SerializationManager
               ? _ip5mzj1b.AffiliationSweepReport.fromJson(data)
               : null)
           as T;
+    }
+    if (t == _isc.getType<_iszpfbxw.GroupAccount?>()) {
+      return (data != null ? _iszpfbxw.GroupAccount.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ija2029b.GroupIssue?>()) {
+      return (data != null ? _ija2029b.GroupIssue.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_iqyf05dr.GroupMatch?>()) {
+      return (data != null ? _iqyf05dr.GroupMatch.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i4vz47vb.GroupPeople?>()) {
+      return (data != null ? _i4vz47vb.GroupPeople.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_iktvle3r.GroupPerson?>()) {
+      return (data != null ? _iktvle3r.GroupPerson.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ixupbf8f.GroupRole?>()) {
+      return (data != null ? _ixupbf8f.GroupRole.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i0hcgnlz.GroupSearch?>()) {
+      return (data != null ? _i0hcgnlz.GroupSearch.fromJson(data) : null) as T;
     }
     if (t == _isc.getType<_ihre4y6x.InstallNameState?>()) {
       return (data != null ? _ihre4y6x.InstallNameState.fromJson(data) : null)
@@ -938,6 +988,18 @@ class Protocol extends _isc.SerializationManager
               .toList()
           as T;
     }
+    if (t == List<_iktvle3r.GroupPerson>) {
+      return (data as List)
+              .map((e) => deserialize<_iktvle3r.GroupPerson>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_iqyf05dr.GroupMatch>) {
+      return (data as List)
+              .map((e) => deserialize<_iqyf05dr.GroupMatch>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_iy5qnugu.InstalledPolicyRow>) {
       return (data as List)
               .map((e) => deserialize<_iy5qnugu.InstalledPolicyRow>(e))
@@ -1010,9 +1072,6 @@ class Protocol extends _isc.SerializationManager
               : null)
           as T;
     }
-    if (t == List<String>) {
-      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
-    }
     if (t == List<_izxpklwy.OrganisationLabel>) {
       return (data as List)
               .map((e) => deserialize<_izxpklwy.OrganisationLabel>(e))
@@ -1031,8 +1090,6 @@ class Protocol extends _isc.SerializationManager
   static String? getClassNameForType(Type type) {
     return switch (type) {
       _idp9h2tz.SdeJson => 'SdeJson',
-      _icjjadk9.AccessAssignmentKind => 'AccessAssignmentKind',
-      _iz3ylovr.AccessAssignmentPage => 'AccessAssignmentPage',
       _ikbotfaf.AccessGroup => 'AccessGroup',
       _iip08w1f.AccessGroupPage => 'AccessGroupPage',
       _i78tv8xp.AccessMutation => 'AccessMutation',
@@ -1040,6 +1097,13 @@ class Protocol extends _isc.SerializationManager
       _is7ocexd.AccessSummary => 'AccessSummary',
       _i2nhbfac.AffiliationSweepPhase => 'AffiliationSweepPhase',
       _ip5mzj1b.AffiliationSweepReport => 'AffiliationSweepReport',
+      _iszpfbxw.GroupAccount => 'GroupAccount',
+      _ija2029b.GroupIssue => 'GroupIssue',
+      _iqyf05dr.GroupMatch => 'GroupMatch',
+      _i4vz47vb.GroupPeople => 'GroupPeople',
+      _iktvle3r.GroupPerson => 'GroupPerson',
+      _ixupbf8f.GroupRole => 'GroupRole',
+      _i0hcgnlz.GroupSearch => 'GroupSearch',
       _ihre4y6x.InstallNameState => 'InstallNameState',
       _i6plhi8v.InstallPolicyKind => 'InstallPolicyKind',
       _ihow3ceo.InstalledPolicyPage => 'InstalledPolicyPage',
@@ -1114,10 +1178,6 @@ class Protocol extends _isc.SerializationManager
     switch (data) {
       case _idp9h2tz.SdeJson():
         return 'SdeJson';
-      case _icjjadk9.AccessAssignmentKind():
-        return 'AccessAssignmentKind';
-      case _iz3ylovr.AccessAssignmentPage():
-        return 'AccessAssignmentPage';
       case _ikbotfaf.AccessGroup():
         return 'AccessGroup';
       case _iip08w1f.AccessGroupPage():
@@ -1132,6 +1192,20 @@ class Protocol extends _isc.SerializationManager
         return 'AffiliationSweepPhase';
       case _ip5mzj1b.AffiliationSweepReport():
         return 'AffiliationSweepReport';
+      case _iszpfbxw.GroupAccount():
+        return 'GroupAccount';
+      case _ija2029b.GroupIssue():
+        return 'GroupIssue';
+      case _iqyf05dr.GroupMatch():
+        return 'GroupMatch';
+      case _i4vz47vb.GroupPeople():
+        return 'GroupPeople';
+      case _iktvle3r.GroupPerson():
+        return 'GroupPerson';
+      case _ixupbf8f.GroupRole():
+        return 'GroupRole';
+      case _i0hcgnlz.GroupSearch():
+        return 'GroupSearch';
       case _ihre4y6x.InstallNameState():
         return 'InstallNameState';
       case _i6plhi8v.InstallPolicyKind():
@@ -1261,12 +1335,6 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'SdeJson') {
       return deserialize<_idp9h2tz.SdeJson>(data['data']);
     }
-    if (dataClassName == 'AccessAssignmentKind') {
-      return deserialize<_icjjadk9.AccessAssignmentKind>(data['data']);
-    }
-    if (dataClassName == 'AccessAssignmentPage') {
-      return deserialize<_iz3ylovr.AccessAssignmentPage>(data['data']);
-    }
     if (dataClassName == 'AccessGroup') {
       return deserialize<_ikbotfaf.AccessGroup>(data['data']);
     }
@@ -1287,6 +1355,27 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'AffiliationSweepReport') {
       return deserialize<_ip5mzj1b.AffiliationSweepReport>(data['data']);
+    }
+    if (dataClassName == 'GroupAccount') {
+      return deserialize<_iszpfbxw.GroupAccount>(data['data']);
+    }
+    if (dataClassName == 'GroupIssue') {
+      return deserialize<_ija2029b.GroupIssue>(data['data']);
+    }
+    if (dataClassName == 'GroupMatch') {
+      return deserialize<_iqyf05dr.GroupMatch>(data['data']);
+    }
+    if (dataClassName == 'GroupPeople') {
+      return deserialize<_i4vz47vb.GroupPeople>(data['data']);
+    }
+    if (dataClassName == 'GroupPerson') {
+      return deserialize<_iktvle3r.GroupPerson>(data['data']);
+    }
+    if (dataClassName == 'GroupRole') {
+      return deserialize<_ixupbf8f.GroupRole>(data['data']);
+    }
+    if (dataClassName == 'GroupSearch') {
+      return deserialize<_i0hcgnlz.GroupSearch>(data['data']);
     }
     if (dataClassName == 'InstallNameState') {
       return deserialize<_ihre4y6x.InstallNameState>(data['data']);

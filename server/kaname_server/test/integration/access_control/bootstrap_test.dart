@@ -14,15 +14,6 @@ const _admin = 'access.admin';
 void main() {
   late AccessTestInstall install;
 
-  Future<AccessStatus> setAdmin(
-    AccessPilot actor,
-    AccessPilot target,
-    bool assigned,
-  ) async => (await install.asPilot(
-    actor,
-    (s) => install.endpoint.setAdministrator(s, target.account, assigned),
-  )).status;
-
   Future<void> expectAdministrator(AccessPilot expected) async {
     final actual = await install.db((s) async {
       final groups = await AccessGroupRow.db.find(
@@ -152,12 +143,103 @@ void main() {
     await expectAdministrator(winner);
   });
 
+  test(
+    'an appointment needs an unblocked signer but not an active session',
+    () async {
+      final first = await install.signIn(11);
+      final second = await install.signIn(12);
+      const role = GroupRole.administrator;
+      final ref = await install.selection(first, 12, group: '1', role: role);
+      await install.db(
+        (s) => s.db.unsafeExecute(
+          'UPDATE esi_identity SET blocked=true WHERE "characterId"=12',
+        ),
+      );
+      expect(
+        (await install.assignment(first, ref, group: '1', role: role))['issue'],
+        'ineligible',
+      );
+      await expectAdministrator(first);
+      await install.db(
+        (s) => s.db.unsafeExecute('''
+      UPDATE esi_identity SET blocked=false WHERE "characterId"=12;
+      DELETE FROM esi_session WHERE "accountId"=${second.account};
+    '''),
+      );
+      expect(
+        (await install.assignment(
+          first,
+          ref,
+          group: '1',
+          role: role,
+        ))['status'],
+        'ok',
+      );
+      final removal = await install.removal(first, 11, group: '1', role: role);
+      await install.db(
+        (s) => s.db.unsafeExecute(
+          'UPDATE esi_identity SET blocked=true WHERE "characterId"=12',
+        ),
+      );
+      expect(
+        (await install.assignment(
+          first,
+          removal,
+          group: '1',
+          role: role,
+          add: false,
+        ))['status'],
+        'lastAdministrator',
+      );
+      await install.db(
+        (s) => s.db.unsafeExecute(
+          'UPDATE esi_identity SET blocked=false WHERE "characterId"=12',
+        ),
+      );
+      expect(
+        (await install.assignment(
+          first,
+          removal,
+          group: '1',
+          role: role,
+          add: false,
+        ))['status'],
+        'ok',
+      );
+      await expectAdministrator(second);
+      expect((await install.summary(first)).managesGroups, false);
+    },
+  );
+
+  test('a revoked session cannot appoint an administrator', () async {
+    final first = await install.signIn(11);
+    await install.signIn(12);
+    const role = GroupRole.administrator;
+    final ref = await install.selection(first, 12, group: '1', role: role);
+    await install.db(
+      (s) => s.db.unsafeExecute(
+        'DELETE FROM esi_session WHERE id=${first.auth.authId}',
+      ),
+    );
+    final refused = await install.assignment(
+      first,
+      ref,
+      group: '1',
+      role: role,
+      version: '0',
+    );
+    expect(refused['status'], 'denied');
+    await expectAdministrator(first);
+  });
   test('Another administrator takes over', () async {
     final first = await install.signIn(11);
     final replacement = await install.signIn(12);
-    expect(await setAdmin(first, first, false), AccessStatus.lastAdministrator);
-    expect(await setAdmin(first, replacement, true), AccessStatus.ok);
-    expect(await setAdmin(first, first, false), AccessStatus.ok);
+    expect(
+      await install.assign(first, 11, add: false),
+      AccessStatus.lastAdministrator,
+    );
+    expect(await install.assign(first, 12), AccessStatus.ok);
+    expect(await install.assign(first, 11, add: false), AccessStatus.ok);
     expect(
       (await install.summary(replacement)).capabilityIds,
       contains(_admin),
@@ -179,7 +261,22 @@ void main() {
   test('Two administrators try to remove themselves', () async {
     final first = await install.signIn(11);
     final second = await install.signIn(12);
-    expect(await setAdmin(first, second, true), AccessStatus.ok);
+    expect(await install.assign(first, 12), AccessStatus.ok);
+    const role = GroupRole.administrator;
+    final removeFirst = await install.removal(
+      first,
+      11,
+      group: '1',
+      role: role,
+    );
+    final removeSecond = await install.removal(
+      second,
+      12,
+      group: '1',
+      role: role,
+    );
+    final firstRevision = await install.revision(first);
+    final secondRevision = await install.revision(second);
     final locked = Completer<int>();
     final release = Completer<void>();
     final removing = install.asPilot(first, (s) async {
@@ -200,7 +297,15 @@ void main() {
         },
       );
       addTearDown(observed.close);
-      return install.endpoint.setAdministrator(observed, first.account, false);
+      return install.endpoint.groupAssignment(
+        observed,
+        '1',
+        role,
+        true,
+        false,
+        removeFirst,
+        firstRevision,
+      );
     });
     late final Future<AccessMutation> pending;
     try {
@@ -225,10 +330,14 @@ void main() {
             },
           );
           addTearDown(observed.close);
-          return install.endpoint.setAdministrator(
+          return install.endpoint.groupAssignment(
             observed,
-            second.account,
+            '1',
+            role,
+            true,
             false,
+            removeSecond,
+            secondRevision,
           );
         }),
       );
@@ -246,10 +355,10 @@ void main() {
     () async {
       final first = await install.signIn(11);
       final second = await install.signIn(12);
-      expect(await setAdmin(first, second, true), AccessStatus.ok);
+      expect(await install.assign(first, 12), AccessStatus.ok);
       await install.signIn(12, owner: 'new-owner');
       expect(
-        await setAdmin(first, first, false),
+        await install.assign(first, 11, add: false),
         AccessStatus.lastAdministrator,
       );
       expect((await install.summary(first)).capabilityIds, contains(_admin));

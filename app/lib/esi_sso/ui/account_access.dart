@@ -1,102 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kaname_client/kaname_client.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
-import '../logic/account.dart';
 import '../logic/member_roster.dart';
-
-/// The viewer's own clipboard action. No account identifier enters a label.
-final class AccountCopy extends ConsumerStatefulWidget {
-  const AccountCopy({this.gate = false, super.key});
-
-  /// Only the sign-out and Return gate can copy without opening the account.
-  final bool gate;
-  @override
-  ConsumerState<AccountCopy> createState() => _CopyState();
-}
-
-class _CopyState extends ConsumerState<AccountCopy> {
-  Timer? _timer;
-  int _generation = 0;
-  bool? _copied;
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  void _clear() {
-    _timer?.cancel();
-    ++_generation;
-    _copied = null;
-  }
-
-  Future<void> _copy() async {
-    final session = ref.read(connectedAccountSessionProvider);
-    final id = session?.pilot.memberId;
-    if (id == null) return;
-    final turn = ++_generation;
-    _timer?.cancel();
-    bool success;
-    try {
-      await Clipboard.setData(ClipboardData(text: id));
-      success = true;
-    } on PlatformException {
-      success = false;
-    } on MissingPluginException {
-      success = false;
-    }
-    if (!mounted ||
-        turn != _generation ||
-        !identical(session, ref.read(connectedAccountSessionProvider))) {
-      return;
-    }
-    setState(() => _copied = success);
-    if (success) {
-      _timer = Timer(
-        const Duration(milliseconds: 2600),
-        () => setState(_clear),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final session = ref.watch(connectedAccountSessionProvider);
-    ref.listen(connectedAccountSessionProvider, (_, _) => _clear());
-    if (session?.pilot.memberId == null) return const SizedBox.shrink();
-    final hint = widget.gate ? l.accessGateShared : l.accessShared;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: EmberSpace.sm,
-      children: [
-        Text(widget.gate ? l.accessGateWhy : l.accessCopyWhy),
-        OutlinedButton.icon(
-          onPressed: _copy,
-          icon: Icon(_copied == true ? Icons.check : Icons.copy),
-          label: Text(switch (_copied) {
-            null => l.accessCopyId,
-            true => l.accessCopied,
-            false => l.sessionsTry,
-          }),
-        ),
-        if (_copied != null)
-          Semantics(
-            liveRegion: true,
-            excludeSemantics: true,
-            label: _copied! ? l.accessCopySpoken(hint) : l.accessCopyError,
-            child: Text(_copied! ? hint : l.accessCopyError),
-          ),
-      ],
-    );
-  }
-}
 
 /// Member or guest evidence is account-wide, independent of visible cards.
 final class AccountAccess extends ConsumerStatefulWidget {
@@ -217,7 +127,6 @@ class _AccountAccessState extends ConsumerState<AccountAccess> {
             ],
           ],
         ],
-        const AccountCopy(),
       ],
     );
   }

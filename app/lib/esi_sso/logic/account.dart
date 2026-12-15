@@ -1227,14 +1227,27 @@ final class AccountNotifier extends Notifier<AccountState> {
   /// (design D12). Returns false when the reload did not complete, because the
   /// account was busy or the server could not be reached, so the caller can
   /// try again.
-  Future<bool> reloadViewer() async {
+  ///
+  /// [checkingAccess] bounds a manual check even when transport cancellation
+  /// is delayed. Only an in-time reply may update the captured account.
+  Future<bool> reloadViewer({bool checkingAccess = false}) async {
     final captured = state.connected;
     final current = state;
     if (captured == null) return true;
     if (current is! AccountIdle) return false;
     final target = _target;
-    final result = await captured.refresh();
+    final epoch = _epoch;
+    final ViewerRefresh result;
+    try {
+      final read = captured.refresh();
+      result = await (checkingAccess
+          ? read.timeout(const Duration(seconds: 10))
+          : read);
+    } on TimeoutException {
+      return false;
+    }
     if (!ref.mounted ||
+        (checkingAccess && (epoch != _epoch || !identical(current, state))) ||
         !identical(state.connected, captured) ||
         !identical(target, ref.read(serverTargetProvider))) {
       return true;

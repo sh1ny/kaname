@@ -192,6 +192,8 @@ jobs:
             docker compose logs --no-color redis
             exit 1
           }
+      - name: Check Corp portrait requests in Chrome
+        run: mise exec -C app -- flutter test --platform chrome --no-pub test/access_control/corp_portrait_web_test.dart
       - name: Run the browser check
         env:
           KANAME_CHROME: google-chrome

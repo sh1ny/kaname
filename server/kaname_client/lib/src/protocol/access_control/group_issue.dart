@@ -12,20 +12,32 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
-/// Which edges of an access group the viewer is paging through.
-enum AccessAssignmentKind implements _isc.SerializableModel {
-  member,
-  manager;
+/// A definite group refusal requiring a specific recovery.
+enum GroupIssue implements _isc.SerializableModel {
+  taken,
+  stale,
+  moved,
+  ambiguous,
+  ineligible,
+  replaced;
 
-  static AccessAssignmentKind fromJson(String name) {
+  static GroupIssue fromJson(String name) {
     switch (name) {
-      case 'member':
-        return AccessAssignmentKind.member;
-      case 'manager':
-        return AccessAssignmentKind.manager;
+      case 'taken':
+        return GroupIssue.taken;
+      case 'stale':
+        return GroupIssue.stale;
+      case 'moved':
+        return GroupIssue.moved;
+      case 'ambiguous':
+        return GroupIssue.ambiguous;
+      case 'ineligible':
+        return GroupIssue.ineligible;
+      case 'replaced':
+        return GroupIssue.replaced;
       default:
         throw ArgumentError(
-          'Value "$name" cannot be converted to "AccessAssignmentKind"',
+          'Value "$name" cannot be converted to "GroupIssue"',
         );
     }
   }

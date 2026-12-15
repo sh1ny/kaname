@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:http/http.dart' as http;
 import 'package:jose/jose.dart';
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_server/src/access_control/access_control_endpoint.dart';
@@ -27,7 +28,7 @@ final class AccessTestInstall {
 
   final ScratchDatabase database;
   final endpoint = AccessControlEndpoint();
-  final now = DateTime.utc(2026, 12, 1, 10);
+  var now = DateTime.utc(2026, 12, 1, 10);
   final key = JsonWebKey.generate('RS256', keyBitLength: 2048);
   KanameServerpod? _pod;
   late SsoSessions sso;
@@ -50,6 +51,7 @@ final class AccessTestInstall {
   Future<void> start({
     Set<int> bootstrap = const {11},
     Map<String, String> environment = const {},
+    bool logSessions = false,
   }) async {
     await stop();
     sso = SsoSessions(now: () => now, bootstrapCharacters: bootstrap);
@@ -63,11 +65,25 @@ final class AccessTestInstall {
         ),
         redis: RedisConfig(enabled: false, host: 'localhost', port: 8091),
         futureCallExecutionEnabled: false,
+        sessionLogs: config.sessionLogs.copyWith(
+          persistentEnabled: logSessions,
+        ),
       ),
     );
     sso.bind(current);
     current.server.addMiddleware(AccessControlIngress().middleware);
     await current.start(runInGuardedZone: false);
+    if (logSessions) {
+      final settings = current.runtimeSettings;
+      await current.updateRuntimeSettings(
+        settings.copyWith(
+          logSettings: settings.logSettings.copyWith(
+            logAllSessions: true,
+            logAllQueries: true,
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> reset() async {
@@ -165,6 +181,137 @@ final class AccessTestInstall {
       return result is Linked;
     });
   }
+
+  /// Exercises the actual serialized response, not an already filtered UI.
+  Future<Map<String, Object?>> rpc(
+    AccessPilot who,
+    String method,
+    Map<String, Object?> arguments,
+  ) async {
+    final response = await http.post(
+      Uri.parse('${baseUrl}accessControl/$method'),
+      headers: {
+        'authorization': 'Bearer ${who.bearer}',
+        'content-type': 'application/json',
+      },
+      body: jsonEncode(arguments),
+    );
+    expect(response.statusCode, 200, reason: response.body);
+    return jsonDecode(response.body) as Map<String, Object?>;
+  }
+
+  Future<Map<String, Object?>> search(
+    AccessPilot who,
+    String name, {
+    bool admin = true,
+    String group = '10',
+    String role = 'member',
+  }) => rpc(who, 'groupSearch', {
+    'groupId': group,
+    'role': role,
+    'admin': admin,
+    'query': name,
+  });
+
+  Future<String> selection(
+    AccessPilot who,
+    int character, {
+    String group = '10',
+    GroupRole role = GroupRole.member,
+    bool admin = true,
+  }) async {
+    final answer = await asPilot(
+      who,
+      (s) => endpoint.groupSearch(s, group, role, admin, 'Pilot $character'),
+    );
+    expect(answer.status, AccessStatus.ok);
+    return answer.matches
+        .singleWhere((m) => m.portrait == '$character')
+        .selection!;
+  }
+
+  Future<String> removal(
+    AccessPilot who,
+    int character, {
+    String group = '10',
+    GroupRole role = GroupRole.member,
+  }) async {
+    final list = await asPilot(
+      who,
+      (s) => endpoint.groupPeople(s, group, role, null),
+    );
+    return list.people.singleWhere((m) => m.portrait == '$character').remove;
+  }
+
+  Future<Map<String, Object?>> assignment(
+    AccessPilot who,
+    String reference, {
+    String group = '10',
+    GroupRole role = GroupRole.member,
+    bool admin = true,
+    bool add = true,
+    bool check = false,
+    String? version,
+  }) async => rpc(who, check ? 'groupAssignmentCheck' : 'groupAssignment', {
+    'groupId': group,
+    'role': role.name,
+    'admin': admin,
+    'add': add,
+    'reference': reference,
+    'revision': version ?? await revision(who),
+  });
+  Future<String> publishers(
+    AccessPilot actor, {
+    String label = 'Publishers',
+  }) async {
+    final old = await revision(actor);
+    final created = await asPilot(
+      actor,
+      (s) => endpoint.groupCreate(s, label, '1' * 32, old),
+    );
+    expect(created.status, AccessStatus.ok);
+    final group = created.groupId!;
+    final granted = await asPilot(
+      actor,
+      (s) => endpoint.groupRight(
+        s,
+        group,
+        'static-data.admin',
+        true,
+        created.revision!,
+      ),
+    );
+    expect(granted.status, AccessStatus.ok);
+    return group;
+  }
+
+  Future<AccessStatus> assign(
+    AccessPilot actor,
+    int character, {
+    String group = '1',
+    GroupRole role = GroupRole.administrator,
+    bool add = true,
+    bool admin = true,
+  }) async {
+    final reference = add
+        ? await selection(
+            actor,
+            character,
+            group: group,
+            role: role,
+            admin: admin,
+          )
+        : await removal(actor, character, group: group, role: role);
+    final old = await revision(actor);
+    return (await asPilot(
+      actor,
+      (s) =>
+          endpoint.groupAssignment(s, group, role, admin, add, reference, old),
+    )).status;
+  }
+
+  Future<String> revision(AccessPilot who) async =>
+      (await asPilot(who, (s) => endpoint.groupIndex(s, null, null))).revision!;
 
   Future<AccessSummary> summary(AccessPilot who) =>
       asPilot(who, endpoint.summary);

@@ -19,7 +19,6 @@ class ShellSidebar extends StatelessWidget {
     this.pages = const [],
     this.onSelected,
     this.currentFocus,
-    this.footer,
     super.key,
   });
 
@@ -34,9 +33,6 @@ class ShellSidebar extends StatelessWidget {
 
   /// Focus for the current drawer entry when the drawer opens.
   final FocusNode? currentFocus;
-
-  /// A message or retry action after the last group.
-  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -111,7 +107,6 @@ class ShellSidebar extends StatelessWidget {
                           ),
                         ),
                       ],
-                      ?footer,
                     ],
                   ),
                 ),

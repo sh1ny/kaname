@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -18,7 +19,6 @@ import '../logic/account.dart';
 import '../logic/session_gate.dart';
 import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
-import 'account_access.dart';
 import 'account_actions.dart';
 import 'character_unlink_dialog.dart';
 import 'sign_in_keys.dart';
@@ -282,13 +282,13 @@ class _NoAccess extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final account = ref.read(accountProvider.notifier);
+    final check = ref.watch(gateCheckProvider);
+    final pending = check is AccessPending;
+    final viewer = ref.watch(accountProvider);
     final desktop = hasDesktopHolder
         ? ref.watch(desktopAccountProvider).value
         : null;
-    final mayReturn = desktopMayReturn(
-      desktop,
-      ref.watch(accountProvider).connected,
-    );
+    final mayReturn = desktopMayReturn(desktop, viewer.connected);
     // Only the replacement is said here: this tab's own sign-in notice is not
     // offered to an account that cannot open the frame.
     final notice = ref.watch(
@@ -304,17 +304,50 @@ class _NoAccess extends ConsumerWidget {
           GateNoticeBar(key: SignInKeys.noticeBar, notice: notice),
           const SizedBox(height: EmberSpace.md),
         ],
-        _Heading(l10n.gateNoAccessTitle),
+        Focus(
+          autofocus: true,
+          skipTraversal: true,
+          child: _Heading(l10n.gateNoAccessTitle),
+        ),
         const SizedBox(height: EmberSpace.sm),
-        _Body(l10n.gateNoAccessBody),
-        const SizedBox(height: EmberSpace.sm),
-        const AccountCopy(gate: true),
+        _Body(l10n.gateNoAccessBody(viewer.connected!.pilot.name)),
+        if (check case AccessDenied(:final checkedAt?)) ...[
+          const SizedBox(height: EmberSpace.sm),
+          Semantics(
+            liveRegion: true,
+            child: _Body(
+              l10n.gateChecked(
+                DateFormat.Hm(l10n.localeName).format(checkedAt),
+              ),
+            ),
+          ),
+        ],
+        if (check is AccessUnknown) ...[
+          const SizedBox(height: EmberSpace.sm),
+          Semantics(liveRegion: true, child: _Body(l10n.gateCheckFailed)),
+        ],
         const SizedBox(height: EmberSpace.lg),
         Wrap(
           spacing: EmberSpace.sm,
           runSpacing: EmberSpace.sm,
           children: [
-            FilledButton(
+            Semantics(
+              liveRegion: pending,
+              enabled: !pending && viewer is AccountIdle,
+              label: pending ? l10n.gateCheckingAccess : null,
+              excludeSemantics: pending,
+              child: FilledButton(
+                onPressed: viewer is AccountIdle
+                    ? () => unawaited(
+                        ref.read(gateCheckProvider.notifier).check(),
+                      )
+                    : null,
+                child: Text(
+                  pending ? l10n.serverChecking : l10n.serverCheckAgain,
+                ),
+              ),
+            ),
+            TextButton(
               key: SignInKeys.noAccessSignOut,
               onPressed: () => unawaited(account.signOut()),
               child: Text(l10n.chipSignOut),
@@ -421,6 +454,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     }
     final canonical = canonicalSettingsLocation(location, standalone: false);
     final destination = canonical?.path ?? path;
+    if (destination == corpPath) return l10n.areaCorp;
     if (destination == adminLandingPath || path == legacyStaticDataReportPath) {
       return l10n.areaAdmin;
     }

@@ -19,6 +19,15 @@ enum AccountPicture {
   final String _variant;
   final int _size;
 
+  /// Bound both native and browser transfers before decoding.
+  static const maxBytes = 256 * 1024;
+  static const deadline = Duration(seconds: 15);
+
+  /// Fixed public source shared with uncached assignment portraits.
+  Uri url(int id) => Uri.https('images.evetech.net', '/$_group/$id/$_variant', {
+    'size': '$_size',
+  });
+
   /// Request a fixed public variant without credentials or redirects.
   ///
   /// The optional client is for fixture transport, never an account client.
@@ -26,16 +35,8 @@ enum AccountPicture {
   Future<Uint8List> read(int id, [http.Client? client]) async {
     final transport = client ?? http.Client();
     try {
-      final request = http.Request(
-        'GET',
-        Uri.https('images.evetech.net', '/$_group/$id/$_variant', {
-          'size': '$_size',
-        }),
-      )..followRedirects = false;
-      return await _bytes(
-        transport,
-        request,
-      ).timeout(const Duration(seconds: 15));
+      final request = http.Request('GET', url(id))..followRedirects = false;
+      return await _bytes(transport, request).timeout(deadline);
     } finally {
       if (client == null) transport.close();
     }
@@ -52,7 +53,7 @@ enum AccountPicture {
     }
     final bytes = BytesBuilder(copy: false);
     await for (final chunk in response.stream) {
-      if (bytes.length + chunk.length > 256 * 1024) {
+      if (bytes.length + chunk.length > maxBytes) {
         throw http.ClientException('Picture exceeds the public variant limit');
       }
       bytes.add(chunk);

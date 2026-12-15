@@ -425,7 +425,12 @@ final class ConnectedSession implements HolderRemote {
               when body.length == 1 && body['status'] == 'signInRequired':
             return const ViewerRefreshInvalid._();
           case (code: 200, body: final Map<String, Object?> body):
-            final current = AccountPilot.parse(body);
+            // Missing standing is compatible with older native installations,
+            // but cannot establish a grant after an explicit denial.
+            final current = AccountPilot.parse(
+              body,
+              strictStanding: pilot.standing == AccountStanding.noAccess,
+            );
             if (current != null &&
                 current.characterId == pilot.characterId &&
                 current.memberId == pilot.memberId &&

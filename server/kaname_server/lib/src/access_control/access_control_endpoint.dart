@@ -27,69 +27,107 @@ final class AccessControlEndpoint extends Endpoint {
   Future<AffiliationSweepReport> affiliationSweep(Session session) =>
       _install.sweep(session);
 
-  /// Reads one page of groups the current account may manage.
-  Future<AccessGroupPage> groups(Session session, String? after) =>
-      _store.groups(session, after);
-
-  /// Reads one page of exact account IDs assigned to [groupId] in [kind].
-  Future<AccessAssignmentPage> assignments(
+  /// Returns a page of manageable groups or the selected group's detail.
+  Future<AccessGroupPage> groupIndex(
     Session session,
-    String groupId,
-    AccessAssignmentKind kind,
+    String? groupId,
     String? after,
-  ) => _store.assignments(session, groupId, kind, after);
+  ) => _store.groups(session, after, groupId: groupId);
 
-  /// Creates an ordinary group with its initial grants in one commit.
-  Future<AccessMutation> create(
-    Session session,
-    String label,
-    List<String> grants,
-  ) => _store.definition(session, null, label, grants);
-
-  /// Replaces the label and ordinary grants of an active manual group.
-  Future<AccessMutation> edit(
+  /// Returns only the permitted identities in the selected assignment list.
+  Future<GroupPeople> groupPeople(
     Session session,
     String groupId,
-    String label,
-    List<String> grants,
-  ) => _store.definition(session, groupId, label, grants);
+    GroupRole role,
+    String? after,
+  ) => _store.people(session, groupId, role, after);
 
-  /// Archives a manual group and removes all its grants and assignments.
-  Future<AccessMutation> archive(Session session, String groupId) =>
-      _store.archive(session, groupId);
-
-  /// Changes only the requested ordinary member assignment.
-  Future<AccessMutation> setMember(
+  /// Finds a character only in the context of an authorized assignment.
+  Future<GroupSearch> groupSearch(
     Session session,
     String groupId,
-    String accountId,
-    bool assigned,
-  ) => _store.setAssignment(
-    session,
+    GroupRole role,
+    bool admin,
+    String query,
+  ) => _store.search(session, groupId, role, admin, query);
+
+  /// Creates an empty group with a request key for recovery.
+  Future<AccessMutation> groupCreate(
+    Session s,
+    String label,
+    String request,
+    String revision,
+  ) => _store.nameGroup(s, null, label, request, revision);
+
+  /// Changes only the selected ordinary group's name.
+  Future<AccessMutation> groupRename(
+    Session s,
+    String groupId,
+    String label,
+    String revision,
+  ) => _store.nameGroup(s, groupId, label, null, revision);
+
+  /// Changes one ordinary grant without replacing its siblings.
+  Future<AccessMutation> groupRight(
+    Session s,
+    String groupId,
+    String right,
+    bool enabled,
+    String revision,
+  ) => _store.right(s, groupId, right, enabled, revision);
+
+  /// Retires an ordinary group with its grants and assignments.
+  Future<AccessMutation> groupArchive(
+    Session s,
+    String groupId,
+    String revision,
+  ) => _store.retire(s, groupId, revision);
+
+  /// Closes a submission and locates its active group, without replay.
+  Future<AccessMutation> groupCheck(
+    Session s,
+    String? groupId,
+    String? request,
+    String revision,
+  ) => _store.check(s, groupId, request, revision);
+
+  /// Adds by selected character or removes one exact assignment.
+  Future<AccessMutation> groupAssignment(
+    Session s,
+    String groupId,
+    GroupRole role,
+    bool admin,
+    bool add,
+    String reference,
+    String revision,
+  ) => _store.assignment(
+    s,
     groupId,
-    accountId,
-    AccessAssignmentKind.member,
-    assigned,
+    role,
+    admin,
+    add,
+    reference,
+    revision,
+    checking: false,
   );
 
-  /// Changes the delegation for this ordinary group, not its member grants.
-  Future<AccessMutation> setManager(
-    Session session,
+  /// Closes a submitted revision and reads that account's current row.
+  Future<AccessMutation> groupAssignmentCheck(
+    Session s,
     String groupId,
-    String accountId,
-    bool assigned,
-  ) => _store.setAssignment(
-    session,
+    GroupRole role,
+    bool admin,
+    bool add,
+    String reference,
+    String revision,
+  ) => _store.assignment(
+    s,
     groupId,
-    accountId,
-    AccessAssignmentKind.manager,
-    assigned,
+    role,
+    admin,
+    add,
+    reference,
+    revision,
+    checking: true,
   );
-
-  /// Changes a protected assignment without removing the last active admin.
-  Future<AccessMutation> setAdministrator(
-    Session session,
-    String accountId,
-    bool assigned,
-  ) => _store.setAdministrator(session, accountId, assigned);
 }

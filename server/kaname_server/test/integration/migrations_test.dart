@@ -582,6 +582,56 @@ FOR EACH STATEMENT EXECUTE FUNCTION fail_report_upgrade();
     });
   }, rollbackDatabase: RollbackDatabase.disabled);
 
+  withServerpod('Upgrading group assignments', (sessions, _) {
+    test('preserves old grants and sessions without inferring names', () async {
+      final db = await _connectScratch(sessions.build());
+      const previous = '20261213232447963-account-undo';
+      await db.execute(
+        await _migrationSql(previous, 'definition.sql'),
+        queryMode: pg.QueryMode.simple,
+      );
+      await db.execute('''
+        INSERT INTO member_account (id) VALUES (10), (20);
+        INSERT INTO esi_identity (id,"accountId","characterId",owner,"characterName",blocked)
+          VALUES (5,10,42,'owner','Known',false);
+        UPDATE member_account SET "mainIdentityId"=5 WHERE id=10;
+        INSERT INTO esi_session (digest,"identityId","accountId","expiresAt")
+          VALUES ('kept',5,10,'2100-01-01');
+        INSERT INTO access_group (id,label,"systemKey")
+          VALUES (1,'Administrators','administrators'),(2,'Logistics',NULL),(3,'LOGISTICS',NULL);
+        INSERT INTO access_group_grant ("groupId","capabilityId") VALUES (2,'static-data.admin');
+        INSERT INTO access_group_member ("groupId","accountId") VALUES (1,10),(2,20);
+        INSERT INTO access_group_manager ("groupId","accountId") VALUES (3,10);
+      ''', queryMode: pg.QueryMode.simple);
+      final steps = _registeredMigrations();
+      for (final step in steps.skip(steps.indexOf(previous) + 1)) {
+        await db.execute(
+          await _migrationSql(step, 'migration.sql'),
+          queryMode: pg.QueryMode.simple,
+        );
+        if (step.endsWith('-corp-groups-access')) break;
+      }
+      final rows = await db.execute('''
+        SELECT g.label, g."systemKey", a."accountId",
+          a."addedIdentityId", p."capabilityId"
+        FROM access_group g JOIN (
+          SELECT "groupId","accountId","addedIdentityId" FROM access_group_member
+          UNION ALL
+          SELECT "groupId","accountId","addedIdentityId" FROM access_group_manager
+        ) a ON a."groupId"=g.id
+        LEFT JOIN access_group_grant p ON p."groupId"=g.id ORDER BY g.id
+      ''');
+      expect(rows, [
+        ['Administrators', 'administrators', 10, null, null],
+        ['Logistics', null, 20, null, 'static-data.admin'],
+        ['LOGISTICS', null, 10, null, null],
+      ]);
+      expect(await db.execute('SELECT digest FROM esi_session'), [
+        ['kept'],
+      ]);
+    });
+  });
+
   withServerpod('Upgrading account capabilities', (sessions, _) {
     test('preserves existing sessions without granting authority', () async {
       final session = sessions.build();

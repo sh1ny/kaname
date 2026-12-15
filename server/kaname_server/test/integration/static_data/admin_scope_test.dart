@@ -94,21 +94,14 @@ void main() {
         (await write(recipient)).outcome,
         AdminAnswerOutcome.notAuthorized,
       );
-      final group = await install.asPilot(
+      final group = await install.publishers(admin);
+      Future<AccessStatus> setGrant(bool assigned) => install.assign(
         admin,
-        (s) => install.endpoint.create(s, 'Publishers', ['static-data.admin']),
+        12,
+        group: group,
+        role: GroupRole.member,
+        add: assigned,
       );
-      expect(group.status, AccessStatus.ok);
-      Future<AccessStatus> setGrant(bool assigned) async =>
-          (await install.asPilot(
-            admin,
-            (s) => install.endpoint.setMember(
-              s,
-              group.groupId!,
-              recipient.account,
-              assigned,
-            ),
-          )).status;
       expect(await setGrant(true), AccessStatus.ok);
       expect(
         (await write(recipient)).outcome,
@@ -123,13 +116,8 @@ void main() {
     });
 
     test('An existing session loses static-data authority', () async {
-      Future<AccessStatus> assign(AccessPilot who, bool allowed) async =>
-          (await install.asPilot(
-            admin,
-            (s) => install.endpoint.setAdministrator(s, who.account, allowed),
-          )).status;
-      expect(await assign(recipient, true), AccessStatus.ok);
-      expect(await assign(admin, false), AccessStatus.ok);
+      expect(await install.assign(admin, 12), AccessStatus.ok);
+      expect(await install.assign(admin, 11, add: false), AccessStatus.ok);
       expect((await write(admin)).outcome, AdminAnswerOutcome.notAuthorized);
       expect(
         (await write(recipient)).outcome,

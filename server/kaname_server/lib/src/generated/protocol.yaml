@@ -2,14 +2,16 @@ accessControl:
   - summary:
   - installedPolicy:
   - affiliationSweep:
-  - groups:
-  - assignments:
-  - create:
-  - edit:
-  - archive:
-  - setMember:
-  - setManager:
-  - setAdministrator:
+  - groupIndex:
+  - groupPeople:
+  - groupSearch:
+  - groupCreate:
+  - groupRename:
+  - groupRight:
+  - groupArchive:
+  - groupCheck:
+  - groupAssignment:
+  - groupAssignmentCheck:
 esiCallLog:
   - ownRows:
   - routeCounts:

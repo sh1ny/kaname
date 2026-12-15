@@ -13,10 +13,6 @@
 import 'dart:async' as _ida;
 
 import 'package:http/http.dart' as _i85jenna;
-import 'package:kaname_client/src/protocol/access_control/access_assignment_kind.dart'
-    as _ix7kziht;
-import 'package:kaname_client/src/protocol/access_control/access_assignment_page.dart'
-    as _ih844u6g;
 import 'package:kaname_client/src/protocol/access_control/access_group_page.dart'
     as _iriy5mwa;
 import 'package:kaname_client/src/protocol/access_control/access_mutation.dart'
@@ -25,6 +21,12 @@ import 'package:kaname_client/src/protocol/access_control/access_summary.dart'
     as _i5kkr105;
 import 'package:kaname_client/src/protocol/access_control/affiliation_sweep_report.dart'
     as _ift50voi;
+import 'package:kaname_client/src/protocol/access_control/group_people.dart'
+    as _ibhqeqf6;
+import 'package:kaname_client/src/protocol/access_control/group_role.dart'
+    as _i9vn33k1;
+import 'package:kaname_client/src/protocol/access_control/group_search.dart'
+    as _ir3e0dw4;
 import 'package:kaname_client/src/protocol/access_control/install_policy_kind.dart'
     as _i0q4sfm2;
 import 'package:kaname_client/src/protocol/access_control/installed_policy_page.dart'
@@ -93,84 +95,139 @@ class EndpointAccessControl extends _isc.EndpointRef {
         {},
       );
 
-  /// Reads one page of groups the current account may manage.
-  _ida.Future<_iriy5mwa.AccessGroupPage> groups(String? after) =>
-      caller.callServerEndpoint<_iriy5mwa.AccessGroupPage>(
-        'accessControl',
-        'groups',
-        {'after': after},
-      );
-
-  /// Reads one page of exact account IDs assigned to [groupId] in [kind].
-  _ida.Future<_ih844u6g.AccessAssignmentPage> assignments(
-    String groupId,
-    _ix7kziht.AccessAssignmentKind kind,
+  /// Returns a page of manageable groups or the selected group's detail.
+  _ida.Future<_iriy5mwa.AccessGroupPage> groupIndex(
+    String? groupId,
     String? after,
-  ) => caller.callServerEndpoint<_ih844u6g.AccessAssignmentPage>(
+  ) => caller.callServerEndpoint<_iriy5mwa.AccessGroupPage>(
     'accessControl',
-    'assignments',
-    {'groupId': groupId, 'kind': kind, 'after': after},
+    'groupIndex',
+    {'groupId': groupId, 'after': after},
   );
 
-  /// Creates an ordinary group with its initial grants in one commit.
-  _ida.Future<_iyz0vyup.AccessMutation> create(
+  /// Returns only the permitted identities in the selected assignment list.
+  _ida.Future<_ibhqeqf6.GroupPeople> groupPeople(
+    String groupId,
+    _i9vn33k1.GroupRole role,
+    String? after,
+  ) => caller.callServerEndpoint<_ibhqeqf6.GroupPeople>(
+    'accessControl',
+    'groupPeople',
+    {'groupId': groupId, 'role': role, 'after': after},
+  );
+
+  /// Finds a character only in the context of an authorized assignment.
+  _ida.Future<_ir3e0dw4.GroupSearch> groupSearch(
+    String groupId,
+    _i9vn33k1.GroupRole role,
+    bool admin,
+    String query,
+  ) => caller.callServerEndpoint<_ir3e0dw4.GroupSearch>(
+    'accessControl',
+    'groupSearch',
+    {'groupId': groupId, 'role': role, 'admin': admin, 'query': query},
+  );
+
+  /// Creates an empty group with a request key for recovery.
+  _ida.Future<_iyz0vyup.AccessMutation> groupCreate(
     String label,
-    List<String> grants,
+    String request,
+    String revision,
   ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
     'accessControl',
-    'create',
-    {'label': label, 'grants': grants},
+    'groupCreate',
+    {'label': label, 'request': request, 'revision': revision},
   );
 
-  /// Replaces the label and ordinary grants of an active manual group.
-  _ida.Future<_iyz0vyup.AccessMutation> edit(
+  /// Changes only the selected ordinary group's name.
+  _ida.Future<_iyz0vyup.AccessMutation> groupRename(
     String groupId,
     String label,
-    List<String> grants,
+    String revision,
   ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
     'accessControl',
-    'edit',
-    {'groupId': groupId, 'label': label, 'grants': grants},
+    'groupRename',
+    {'groupId': groupId, 'label': label, 'revision': revision},
   );
 
-  /// Archives a manual group and removes all its grants and assignments.
-  _ida.Future<_iyz0vyup.AccessMutation> archive(String groupId) =>
-      caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
-        'accessControl',
-        'archive',
-        {'groupId': groupId},
-      );
-
-  /// Changes only the requested ordinary member assignment.
-  _ida.Future<_iyz0vyup.AccessMutation> setMember(
+  /// Changes one ordinary grant without replacing its siblings.
+  _ida.Future<_iyz0vyup.AccessMutation> groupRight(
     String groupId,
-    String accountId,
-    bool assigned,
+    String right,
+    bool enabled,
+    String revision,
   ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
     'accessControl',
-    'setMember',
-    {'groupId': groupId, 'accountId': accountId, 'assigned': assigned},
+    'groupRight',
+    {
+      'groupId': groupId,
+      'right': right,
+      'enabled': enabled,
+      'revision': revision,
+    },
   );
 
-  /// Changes the delegation for this ordinary group, not its member grants.
-  _ida.Future<_iyz0vyup.AccessMutation> setManager(
+  /// Retires an ordinary group with its grants and assignments.
+  _ida.Future<_iyz0vyup.AccessMutation> groupArchive(
     String groupId,
-    String accountId,
-    bool assigned,
+    String revision,
   ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
     'accessControl',
-    'setManager',
-    {'groupId': groupId, 'accountId': accountId, 'assigned': assigned},
+    'groupArchive',
+    {'groupId': groupId, 'revision': revision},
   );
 
-  /// Changes a protected assignment without removing the last active admin.
-  _ida.Future<_iyz0vyup.AccessMutation> setAdministrator(
-    String accountId,
-    bool assigned,
+  /// Closes a submission and locates its active group, without replay.
+  _ida.Future<_iyz0vyup.AccessMutation> groupCheck(
+    String? groupId,
+    String? request,
+    String revision,
   ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
     'accessControl',
-    'setAdministrator',
-    {'accountId': accountId, 'assigned': assigned},
+    'groupCheck',
+    {'groupId': groupId, 'request': request, 'revision': revision},
+  );
+
+  /// Adds by selected character or removes one exact assignment.
+  _ida.Future<_iyz0vyup.AccessMutation> groupAssignment(
+    String groupId,
+    _i9vn33k1.GroupRole role,
+    bool admin,
+    bool add,
+    String reference,
+    String revision,
+  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
+    'accessControl',
+    'groupAssignment',
+    {
+      'groupId': groupId,
+      'role': role,
+      'admin': admin,
+      'add': add,
+      'reference': reference,
+      'revision': revision,
+    },
+  );
+
+  /// Closes a submitted revision and reads that account's current row.
+  _ida.Future<_iyz0vyup.AccessMutation> groupAssignmentCheck(
+    String groupId,
+    _i9vn33k1.GroupRole role,
+    bool admin,
+    bool add,
+    String reference,
+    String revision,
+  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
+    'accessControl',
+    'groupAssignmentCheck',
+    {
+      'groupId': groupId,
+      'role': role,
+      'admin': admin,
+      'add': add,
+      'reference': reference,
+      'revision': revision,
+    },
   );
 }
 

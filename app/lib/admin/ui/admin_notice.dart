@@ -9,7 +9,17 @@ final class AdminNotice extends StatelessWidget {
     this.detail,
     this.alert = false,
     super.key,
-  });
+  }) : _warning = false;
+
+  /// A risk read in place, not a failed operation or a live alert.
+  const AdminNotice.warning({
+    required this.title,
+    required this.detail,
+    super.key,
+  }) : _warning = true,
+       alert = false;
+
+  final bool _warning;
 
   /// Short notice heading.
   final String title;
@@ -23,13 +33,17 @@ final class AdminNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = EmberColors.of(context);
-    final ink = alert ? colors.errInk : colors.inkSecondary;
+    final (ink, background, line) = switch ((alert, _warning)) {
+      (true, _) => (colors.errInk, colors.errBg, colors.errLine),
+      (_, true) => (colors.warnInk, colors.warnBg, colors.warnLine),
+      _ => (colors.inkSecondary, colors.panel, colors.hairline),
+    };
     return Semantics(
       liveRegion: alert,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: alert ? colors.errBg : colors.panel,
-          border: Border.all(color: alert ? colors.errLine : colors.hairline),
+          color: background,
+          border: Border.all(color: line),
           borderRadius: BorderRadius.circular(EmberRadius.m),
         ),
         child: Padding(
@@ -39,7 +53,9 @@ final class AdminNotice extends StatelessWidget {
             spacing: EmberSpace.sm,
             children: [
               Icon(
-                alert ? Icons.warning_amber_outlined : Icons.info_outline,
+                alert || _warning
+                    ? Icons.warning_amber_outlined
+                    : Icons.info_outline,
                 color: ink,
                 size: 18,
               ),
@@ -51,7 +67,7 @@ final class AdminNotice extends StatelessWidget {
                     Text(
                       title,
                       style: EmberType.uiHeading.copyWith(
-                        color: alert ? ink : colors.ink,
+                        color: alert || _warning ? ink : colors.ink,
                       ),
                     ),
                     if (detail case final text?)

@@ -14,6 +14,8 @@ import 'package:kaname_app/static_data/data/report_client.dart';
 import 'package:kaname_client/kaname_client.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../access_control/corp_support.dart'
+    show Fields, groupRow, pageOf, peopleOf, person;
 import '../server/fake_server_health.dart';
 import '../static_data/server_static_data_status_notifier_test.dart'
     show FakeStatusClient;
@@ -58,6 +60,17 @@ final class InstallAdminHarness {
   late final ShellHarness shell;
 
   FutureOr<http.Response> Function()? summary;
+  FutureOr<http.Response> Function(String, Fields)? group;
+  http.Response accessAnswer({bool manages = true}) => adminReply(
+    AccessSummary(
+      status: AccessStatus.ok,
+      accountId: _account,
+      capabilityIds: manages ? grants : [],
+      managesGroups: manages,
+      ordinaryCapabilities: const [],
+      groupProtocol: 1,
+    ),
+  );
   FutureOr<http.Response> Function()? sweep;
   FutureOr<http.Response> Function(Map<String, Object?>)? policy;
   FutureOr<http.Response> Function(String, Map<String, Object?>)?
@@ -123,17 +136,23 @@ final class InstallAdminHarness {
         : const <String, Object?>{};
     requests.add((method: method, body: raw));
     return switch (method) {
-      'summary' =>
-        summary?.call() ??
-            adminReply(
-              AccessSummary(
-                status: AccessStatus.ok,
-                accountId: _account,
-                capabilityIds: grants,
-                managesGroups: true,
-                ordinaryCapabilities: const [],
+      'summary' => summary?.call() ?? accessAnswer(),
+      'groupIndex' =>
+        group?.call(method, raw) ??
+            pageOf([
+              groupRow(
+                '8',
+                'Data team',
+                count: 1,
+                admin: grants.contains('access.admin'),
               ),
-            ),
+            ], admin: grants.contains('access.admin')),
+      'groupPeople' =>
+        group?.call(method, raw) ??
+            peopleOf([
+              if (raw['role'] == 'member')
+                person('First member', admin: grants.contains('access.admin')),
+            ], admin: grants.contains('access.admin')),
       'affiliationSweep' =>
         sweep?.call() ??
             adminReply(

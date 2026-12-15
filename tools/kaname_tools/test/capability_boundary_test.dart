@@ -25,7 +25,8 @@ const _admissionEffects = {
   '_protectedSettingWrite': _setting,
   '_admittedTotals': _totals,
   '_groupPage': _groups,
-  '_assignmentPage': _groups,
+  '_peoplePage': _groups,
+  '_assignmentMatches': _groups,
   '_admittedPolicy': _install,
   '_admittedSweep': _install,
 };
@@ -98,21 +99,21 @@ void main() {
     );
     expect(
       _check(_groups, '''
-      void work() => _setEdge(s, tx, oldPermit, group, account, kind, assigned);
+      void work() => _peoplePage(s, tx, oldPermit, group, role);
       '''),
-      ['$_groups: _setEdge without its live admission'],
+      ['$_groups: _peoplePage without its live admission'],
     );
     expect(
       _check(_groups, '''
-      void work() => _write(session, capability,
-        run: (tx, gate, permit, group, account) =>
-          _setEdge(session, tx, permit, group, account, kind, assigned));
+      void work() => _command(session, capability,
+        run: (tx, gate, permit, group, refs, choice) =>
+          _peoplePage(session, tx, permit, group, role));
       '''),
       isEmpty,
     );
     expect(
       _check(_groups, '''
-      void _write() => run(tx, gate, oldPermit, group, account);
+      void _command() => run(tx, gate, oldPermit, group, refs, choice);
       '''),
       ['$_groups: group mutation callback without its live admission'],
     );
@@ -193,6 +194,15 @@ void main() {
     ]);
   });
 
+  test('a saved permit does not authorize an assignment page', () {
+    expect(
+      _check(_groups, '''
+        void copy() => _peoplePage(s, tx, gate, saved, true, group, role, null, refs);
+      '''),
+      ['$_groups: _peoplePage without its live admission'],
+    );
+  });
+
   test('Group owners cannot write around the admitted mutation callback', () {
     for (final source in [
       '''
@@ -212,21 +222,21 @@ void main() {
       ''',
       r"""
       Future<void> bypass(kind) async {
-        final table = _table(kind);
+        final table = _roleTable(kind);
         await session.db.unsafeExecute('DELETE FROM $table');
       }
       """,
       '''
-      void bypass() => _write(session, capability,
-        run: (tx, gate, permit, group, account) async {
+      void bypass() => _command(session, capability,
+        run: (tx, gate, permit, group, refs, choice) async {
           await AccessGroupRow.db.updateRow(session, group, transaction: tx);
           await session.db.unsafeExecute('DELETE FROM access_group_grant',
             transaction: tx);
         });
       ''',
       '''
-      void bypass() => _write(session, capability,
-        run: (tx, gate, permit, group, account) async {
+      void bypass() => _command(session, capability,
+        run: (tx, gate, permit, group, refs, choice) async {
           if (verify) permit.require(capability);
           await session.db.unsafeExecute('DELETE FROM access_group_grant',
             transaction: tx);
@@ -246,8 +256,8 @@ void main() {
     );
     expect(
       _check(_groups, '''
-      void edit() => _write(session, capability,
-        run: (tx, gate, permit, group, account) async {
+      void edit() => _command(session, capability,
+        run: (tx, gate, permit, group, refs, choice) async {
           permit.require(capability, groupId: group.id);
           await AccessGroupRow.db.updateRow(session, group, transaction: tx);
           await session.db.unsafeExecute('DELETE FROM access_group_grant',
@@ -347,14 +357,12 @@ final class _Boundary extends RecursiveAstVisitor<void> {
   bool _groupWriter(AstNode node) {
     if (path == _bootstrap) return _member(node) == 'claimInitialAdministrator';
     if (path != _groups) return false;
-    final permit = _member(node) == '_setEdge'
-        ? 'permit'
-        : _admissionParameter(
-            node,
-            gateMethod: '_write',
-            arity: 5,
-            permitIndex: 2,
-          );
+    final permit = _admissionParameter(
+      node,
+      gateMethod: '_command',
+      arity: 6,
+      permitIndex: 2,
+    );
     return permit != null && _checkedBeforeEffect(node, permit);
   }
 
@@ -502,7 +510,19 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     final method = node.methodName.name;
     final admittedOwner = _admissionEffects[method];
     if (admittedOwner != null &&
-        (path != admittedOwner || !_usesAdmission(node))) {
+        (path != admittedOwner ||
+            !(method == '_peoplePage' &&
+                    _usesAdmission(
+                      node,
+                      gateMethod: '_command',
+                      arity: 6,
+                      permitIndex: 2,
+                    ) ||
+                (method == '_groupPage' ||
+                        method == '_peoplePage' ||
+                        method == '_assignmentMatches'
+                    ? _usesAdmission(node, gateMethod: '_admit', arity: 2)
+                    : _usesAdmission(node))))) {
       _report('$method without its live admission');
     }
     final owner = _ownedCalls[method];
@@ -514,20 +534,16 @@ final class _Boundary extends RecursiveAstVisitor<void> {
         _member(node) != '_signIn') {
       _report('bootstrap claim outside ordinary sign-in');
     }
-    if (method == '_setEdge' &&
-        (path != _groups ||
-            !_usesAdmission(
-              node,
-              gateMethod: '_write',
-              arity: 5,
-              permitIndex: 2,
-            ))) {
-      _report('_setEdge without its live admission');
+    if (path == _groups &&
+        method == 'run' &&
+        _member(node) == '_admit' &&
+        !_usesAdmission(node)) {
+      _report('group read callback without its live admission');
     }
     if (path == _groups &&
         method == 'run' &&
-        _member(node) == '_write' &&
-        !_usesAdmission(node)) {
+        _member(node) == '_command' &&
+        !_usesAdmission(node, gateMethod: '_admit', arity: 2)) {
       _report('group mutation callback without its live admission');
     }
     super.visitMethodInvocation(node);

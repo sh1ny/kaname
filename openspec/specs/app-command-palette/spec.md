@@ -19,7 +19,7 @@ The Pages group SHALL list matching canonical pages the current viewer may open,
 
 #### Scenario: A delegated group manager
 - **WHEN** a delegated manager searches for `access`, `management` or the old name `access management`
-- **THEN** Groups and access is listed under Settings and opens the existing page
+- **THEN** Groups and access appears once under Corp and opens the Corp page
 - **AND** delegation does not list any Admin page
 
 #### Scenario: A moved page matches the old wording
@@ -38,6 +38,14 @@ The Pages group SHALL list matching canonical pages the current viewer may open,
 #### Scenario: The account page is connected only
 - **WHEN** a pilot uses the frame to find Account and characters
 - **THEN** a connected pilot opens the same account page as the character menu and a standalone app does not list that connected destination
+
+#### Scenario: An admin searches for access
+- **WHEN** an access administrator searches for Groups and access, Corp or the former access management terms
+- **THEN** the only group management result is the Corp page, without group names, people or a second Settings link
+
+#### Scenario: The Corp result becomes stale
+- **WHEN** the person loses group access before activating the highlighted result
+- **THEN** the result disappears and activation cannot open the page or start a character search
 
 ### Requirement: The search field offers commands
 

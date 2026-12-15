@@ -1,6 +1,8 @@
 /// Canonical Settings destinations and the bookmarked addresses they replace.
 library;
 
+import '../access_control/logic/access_visibility.dart';
+
 /// The Settings landing page.
 const String settingsPath = '/settings/appearance';
 
@@ -48,6 +50,7 @@ const String ownRequestsPath = '/settings/eve-requests';
 /// Every query value is preserved. Only the game-data heading still uses a
 /// fragment; account and server bookmarks become their own pages.
 Uri? canonicalSettingsLocation(Uri uri, {required bool standalone}) {
+  if (uri.path == accessManagementPath) return uri.replace(path: corpPath);
   if (uri.path == legacyStaticDataReportPath) {
     return uri.replace(path: adminStaticDataReportPath);
   }

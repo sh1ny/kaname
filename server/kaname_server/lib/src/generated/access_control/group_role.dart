@@ -12,21 +12,22 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod/serverpod.dart' as _is;
 
-/// Which edges of an access group the viewer is paging through.
-enum AccessAssignmentKind implements _is.SerializableModel {
+/// Assignment kind in the character-based group protocol.
+enum GroupRole implements _is.SerializableModel {
   member,
-  manager;
+  manager,
+  administrator;
 
-  static AccessAssignmentKind fromJson(String name) {
+  static GroupRole fromJson(String name) {
     switch (name) {
       case 'member':
-        return AccessAssignmentKind.member;
+        return GroupRole.member;
       case 'manager':
-        return AccessAssignmentKind.manager;
+        return GroupRole.manager;
+      case 'administrator':
+        return GroupRole.administrator;
       default:
-        throw ArgumentError(
-          'Value "$name" cannot be converted to "AccessAssignmentKind"',
-        );
+        throw ArgumentError('Value "$name" cannot be converted to "GroupRole"');
     }
   }
 

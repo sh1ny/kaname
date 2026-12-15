@@ -385,18 +385,6 @@ abstract class AppLocalizations {
   /// **'This app'**
   String get settingsGroupApp;
 
-  /// No description provided for @settingsGroupCorp.
-  ///
-  /// In en, this message translates to:
-  /// **'Corp'**
-  String get settingsGroupCorp;
-
-  /// No description provided for @settingsAccessFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Kaname couldn\'t check what you may open, so a page may be missing here.'**
-  String get settingsAccessFailed;
-
   /// No description provided for @settingsBuildOnServer.
   ///
   /// In en, this message translates to:
@@ -4769,48 +4757,6 @@ abstract class AppLocalizations {
   /// **'Access'**
   String get accessTitle;
 
-  /// No description provided for @accessRefresh.
-  ///
-  /// In en, this message translates to:
-  /// **'Refresh access'**
-  String get accessRefresh;
-
-  /// No description provided for @accessChecking.
-  ///
-  /// In en, this message translates to:
-  /// **'Checking access…'**
-  String get accessChecking;
-
-  /// No description provided for @accessNoSession.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in to a secure server to check access.'**
-  String get accessNoSession;
-
-  /// No description provided for @accessUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'The server could not confirm your access. Refresh access to try again.'**
-  String get accessUnavailable;
-
-  /// No description provided for @accessNoGroups.
-  ///
-  /// In en, this message translates to:
-  /// **'You do not manage any access groups.'**
-  String get accessNoGroups;
-
-  /// No description provided for @accessEmptyGroupPage.
-  ///
-  /// In en, this message translates to:
-  /// **'No groups on this page.'**
-  String get accessEmptyGroupPage;
-
-  /// No description provided for @accessNoPermissions.
-  ///
-  /// In en, this message translates to:
-  /// **'No access permissions.'**
-  String get accessNoPermissions;
-
   /// No description provided for @accessManage.
   ///
   /// In en, this message translates to:
@@ -4823,29 +4769,11 @@ abstract class AppLocalizations {
   /// **'Access management'**
   String get accessLegacySearch;
 
-  /// No description provided for @accessGroups.
-  ///
-  /// In en, this message translates to:
-  /// **'Groups'**
-  String get accessGroups;
-
-  /// No description provided for @accessBackToGroups.
-  ///
-  /// In en, this message translates to:
-  /// **'Back to groups'**
-  String get accessBackToGroups;
-
   /// No description provided for @accessAdministrators.
   ///
   /// In en, this message translates to:
   /// **'Administrators'**
   String get accessAdministrators;
-
-  /// No description provided for @accessKeepSecondAdmin.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep a second administrator on a separate account. You cannot remove the last active administrator.'**
-  String get accessKeepSecondAdmin;
 
   /// No description provided for @accessCreate.
   ///
@@ -4853,11 +4781,11 @@ abstract class AppLocalizations {
   /// **'Create group'**
   String get accessCreate;
 
-  /// No description provided for @accessEdit.
+  /// No description provided for @accessNoSession.
   ///
   /// In en, this message translates to:
-  /// **'Edit group'**
-  String get accessEdit;
+  /// **'Sign in to a secure server to check access.'**
+  String get accessNoSession;
 
   /// No description provided for @accessGroupName.
   ///
@@ -4865,29 +4793,11 @@ abstract class AppLocalizations {
   /// **'Group name'**
   String get accessGroupName;
 
-  /// No description provided for @accessRequiredName.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a group name.'**
-  String get accessRequiredName;
-
-  /// No description provided for @accessSave.
-  ///
-  /// In en, this message translates to:
-  /// **'Save group'**
-  String get accessSave;
-
   /// No description provided for @accessArchive.
   ///
   /// In en, this message translates to:
   /// **'Archive group'**
   String get accessArchive;
-
-  /// No description provided for @accessArchiveWarning.
-  ///
-  /// In en, this message translates to:
-  /// **'Archive {group}? This removes its permissions, members and managers. You cannot undo this.'**
-  String accessArchiveWarning(String group);
 
   /// No description provided for @accessMembers.
   ///
@@ -4901,95 +4811,11 @@ abstract class AppLocalizations {
   /// **'Managers'**
   String get accessManagers;
 
-  /// No description provided for @accessNoAssignments.
-  ///
-  /// In en, this message translates to:
-  /// **'No accounts assigned.'**
-  String get accessNoAssignments;
-
-  /// No description provided for @accessAddMember.
-  ///
-  /// In en, this message translates to:
-  /// **'Add member'**
-  String get accessAddMember;
-
-  /// No description provided for @accessAddManager.
-  ///
-  /// In en, this message translates to:
-  /// **'Add manager'**
-  String get accessAddManager;
-
-  /// No description provided for @accessAppoint.
-  ///
-  /// In en, this message translates to:
-  /// **'Appoint administrator'**
-  String get accessAppoint;
-
   /// No description provided for @accessRemove.
   ///
   /// In en, this message translates to:
   /// **'Remove'**
   String get accessRemove;
-
-  /// No description provided for @accessRemoveWarning.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove this account from {group}?'**
-  String accessRemoveWarning(String group);
-
-  /// No description provided for @accessNextPage.
-  ///
-  /// In en, this message translates to:
-  /// **'Next page'**
-  String get accessNextPage;
-
-  /// No description provided for @accessFirstPage.
-  ///
-  /// In en, this message translates to:
-  /// **'First page'**
-  String get accessFirstPage;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'A group admin needs your account ID to add you to a group. Kaname copies it without showing it.'**
-  String get accessCopyWhy;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'An admin needs your account ID to add you to a group.'**
-  String get accessGateWhy;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Copied'**
-  String get accessCopied;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Send it only to the admin who asked.'**
-  String get accessShared;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Send it only to your Kaname admin.'**
-  String get accessGateShared;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Account ID copied. {notice}'**
-  String accessCopySpoken(String notice);
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Kaname couldn\'t copy it. Your browser may be blocking the clipboard for this page. Allow it, then try again.'**
-  String get accessCopyError;
 
   /// Account access and group assignments.
   ///
@@ -5114,86 +4940,8 @@ abstract class AppLocalizations {
   /// Account access and group assignments.
   ///
   /// In en, this message translates to:
-  /// **'The pilot copies it with Copy account ID in Account and characters. It stays hidden here too.'**
-  String get accessIdHint;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Find in this list'**
-  String get accessFind;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Kaname account'**
-  String get accessAnonymous;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Name not available yet'**
-  String get accessAnonymousHint;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'{label}, {position} of {total}'**
-  String accessPosition(String label, String position, String total);
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
   /// **'You'**
   String get accessYou;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Matches the ID you entered'**
-  String get accessMatched;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'1 account matches the ID you entered.'**
-  String get accessMatchSpoken;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'No account in this list matches. If there are more, choose Show more and look again.'**
-  String get accessMiss;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'It matches the ID you entered.'**
-  String get accessMatches;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'The pilot loses what {group} gives. They stay on Kaname and in their other groups.'**
-  String accessLoss(String group);
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Kaname can\'t show whose account this is.'**
-  String get accessWarning;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'To be sure, cancel, enter the pilot\'s account ID and choose Find in this list. A wrong removal can only be undone with that pilot\'s ID.'**
-  String get accessMistake;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove account'**
-  String get accessRemoveMatched;
 
   /// Account access and group assignments.
   ///
@@ -5207,71 +4955,11 @@ abstract class AppLocalizations {
   /// **'Removing…'**
   String get accessRemoving;
 
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Account removed from {group}'**
-  String accessRemoved(String group);
-
-  /// No description provided for @accessAccountId.
-  ///
-  /// In en, this message translates to:
-  /// **'Account ID'**
-  String get accessAccountId;
-
-  /// No description provided for @accessCopyId.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy account ID'**
-  String get accessCopyId;
-
-  /// No description provided for @accessInvalidAccountId.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the account ID the pilot copied.'**
-  String get accessInvalidAccountId;
-
   /// No description provided for @accessStaticData.
   ///
   /// In en, this message translates to:
   /// **'Manage static data'**
   String get accessStaticData;
-
-  /// No description provided for @accessSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Changes saved.'**
-  String get accessSaved;
-
-  /// No description provided for @accessBusy.
-  ///
-  /// In en, this message translates to:
-  /// **'The server is busy. Try again.'**
-  String get accessBusy;
-
-  /// No description provided for @accessInvalid.
-  ///
-  /// In en, this message translates to:
-  /// **'The server rejected these values. Check the group name, permissions or account ID.'**
-  String get accessInvalid;
-
-  /// No description provided for @accessNotFound.
-  ///
-  /// In en, this message translates to:
-  /// **'This group or account is no longer available.'**
-  String get accessNotFound;
-
-  /// No description provided for @accessLastAdmin.
-  ///
-  /// In en, this message translates to:
-  /// **'You cannot remove the last active administrator.'**
-  String get accessLastAdmin;
-
-  /// No description provided for @accessUnconfirmed.
-  ///
-  /// In en, this message translates to:
-  /// **'The server did not confirm the change. Check the current assignments before trying again.'**
-  String get accessUnconfirmed;
 
   /// Rail label of the Today area.
   ///
@@ -6023,17 +5711,1325 @@ abstract class AppLocalizations {
   /// **'Game data changes'**
   String get pageChangeReport;
 
-  /// No description provided for @accessBackToSettings.
+  /// No description provided for @corpCheckingDetail.
   ///
   /// In en, this message translates to:
-  /// **'Back to Settings'**
-  String get accessBackToSettings;
+  /// **'One moment.'**
+  String get corpCheckingDetail;
 
-  /// Name of the access management page under Settings.
+  /// No description provided for @corpUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t check your access'**
+  String get corpUnavailable;
+
+  /// No description provided for @corpUnavailableDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'This page opens when the server has confirmed that you may see it.'**
+  String get corpUnavailableDetail;
+
+  /// No description provided for @corpOldServer.
+  ///
+  /// In en, this message translates to:
+  /// **'This Kaname server can\'t manage groups from this app yet.'**
+  String get corpOldServer;
+
+  /// No description provided for @corpOldServerDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'It needs an update from whoever runs it. The groups and what they give stay as they are.'**
+  String get corpOldServerDetail;
+
+  /// No description provided for @corpGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This group isn\'t here'**
+  String get corpGone;
+
+  /// No description provided for @corpGoneDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone archived it, or the address is wrong. An archived group gives nobody rights.'**
+  String get corpGoneDetail;
+
+  /// No description provided for @corpNotManaged.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t open this group'**
+  String get corpNotManaged;
+
+  /// No description provided for @corpNotManagedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s gone, or you don\'t manage it.'**
+  String get corpNotManagedDetail;
+
+  /// No description provided for @corpReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Groups and access'**
+  String get corpReturn;
+
+  /// No description provided for @corpLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading groups'**
+  String get corpLoading;
+
+  /// No description provided for @corpLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the groups.'**
+  String get corpLoadFailed;
+
+  /// No description provided for @corpAdminIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'A group gives its members rights in Kaname, on top of what every member has.'**
+  String get corpAdminIntro;
+
+  /// No description provided for @corpDelegateIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The groups you manage. You can add and remove their members.'**
+  String get corpDelegateIntro;
+
+  /// No description provided for @corpAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Every right on this Kaname'**
+  String get corpAll;
+
+  /// No description provided for @corpNoRights.
+  ///
+  /// In en, this message translates to:
+  /// **'No rights yet'**
+  String get corpNoRights;
+
+  /// No description provided for @corpNoGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'No groups yet'**
+  String get corpNoGroups;
+
+  /// No description provided for @corpNoGroupsDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Make one for each job you want to hand over, such as looking after static data.'**
+  String get corpNoGroupsDetail;
+
+  /// No description provided for @corpLoadMoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load more groups.'**
+  String get corpLoadMoreFailed;
+
+  /// No description provided for @corpMoreGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} more groups shown.'**
+  String corpMoreGroups(String n);
+
+  /// No description provided for @corpMorePeople.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} more people shown.'**
+  String corpMorePeople(String n);
+
+  /// No description provided for @corpGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get corpGroup;
+
+  /// No description provided for @corpLoadingGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the group'**
+  String get corpLoadingGroup;
+
+  /// No description provided for @corpFailedGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load this group.'**
+  String get corpFailedGroup;
+
+  /// No description provided for @corpBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Groups and access'**
+  String get corpBack;
+
+  /// No description provided for @corpShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all {n}'**
+  String corpShowAll(String n);
+
+  /// No description provided for @corpNeither.
+  ///
+  /// In en, this message translates to:
+  /// **'Neither member nor guest'**
+  String get corpNeither;
+
+  /// No description provided for @corpAdminIntroDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrators have every right on this Kaname.'**
+  String get corpAdminIntroDetail;
+
+  /// No description provided for @corpYouManage.
+  ///
+  /// In en, this message translates to:
+  /// **'You manage this group'**
+  String get corpYouManage;
+
+  /// No description provided for @corpAdminDecides.
+  ///
+  /// In en, this message translates to:
+  /// **'An admin decides what this group may do.'**
+  String get corpAdminDecides;
+
+  /// No description provided for @corpNoMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'No members'**
+  String get corpNoMembers;
+
+  /// No description provided for @corpOneMember.
+  ///
+  /// In en, this message translates to:
+  /// **'1 member'**
+  String get corpOneMember;
+
+  /// No description provided for @corpMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} members'**
+  String corpMembers(String n);
+
+  /// No description provided for @corpNoManagers.
+  ///
+  /// In en, this message translates to:
+  /// **'No managers'**
+  String get corpNoManagers;
+
+  /// No description provided for @corpOneManager.
+  ///
+  /// In en, this message translates to:
+  /// **'1 manager'**
+  String get corpOneManager;
+
+  /// No description provided for @corpManagers.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} managers'**
+  String corpManagers(String n);
+
+  /// No description provided for @corpEmptyMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody is in this group yet.'**
+  String get corpEmptyMembers;
+
+  /// No description provided for @corpEmptyRights.
+  ///
+  /// In en, this message translates to:
+  /// **'This group gives nothing yet. Tick what its members may do.'**
+  String get corpEmptyRights;
+
+  /// No description provided for @corpEmptyManagers.
+  ///
+  /// In en, this message translates to:
+  /// **'No managers. Only access admins can change the members.'**
+  String get corpEmptyManagers;
+
+  /// No description provided for @corpPeopleFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load more people.'**
+  String get corpPeopleFailed;
+
+  /// No description provided for @corpUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'No character name'**
+  String get corpUnknown;
+
+  /// No description provided for @corpUnknownDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname knows no character of this account'**
+  String get corpUnknownDetail;
+
+  /// No description provided for @corpUnknownSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Account without a character name'**
+  String get corpUnknownSpoken;
+
+  /// No description provided for @corpHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'No name to show'**
+  String get corpHidden;
+
+  /// No description provided for @corpHiddenDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'An admin may be able to see who this is.'**
+  String get corpHiddenDetail;
+
+  /// No description provided for @corpHiddenSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Member without a name to show'**
+  String get corpHiddenSpoken;
+
+  /// No description provided for @corpDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'{i} of {n} with this name'**
+  String corpDuplicate(String i, String n);
+
+  /// No description provided for @corpPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'{i} of {n}'**
+  String corpPosition(String i, String n);
+
+  /// No description provided for @corpRights.
+  ///
+  /// In en, this message translates to:
+  /// **'What this group may do'**
+  String get corpRights;
+
+  /// No description provided for @corpAdminRights.
+  ///
+  /// In en, this message translates to:
+  /// **'What administrators may do'**
+  String get corpAdminRights;
+
+  /// No description provided for @corpStaticDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'update it, roll it back and set updates to run by themselves'**
+  String get corpStaticDetail;
+
+  /// No description provided for @corpOnTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Members get this on top of what every member has.'**
+  String get corpOnTop;
+
+  /// No description provided for @corpManagerHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Managers can add and remove members. They see nothing else of this group, and managing it doesn\'t make them members.'**
+  String get corpManagerHelp;
+
+  /// No description provided for @corpNoSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t sign in to Kaname now'**
+  String get corpNoSignIn;
+
+  /// No description provided for @corpLoadingMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading members'**
+  String get corpLoadingMembers;
+
+  /// No description provided for @corpFailedMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the members.'**
+  String get corpFailedMembers;
+
+  /// No description provided for @corpLoadingManagers.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading managers'**
+  String get corpLoadingManagers;
+
+  /// No description provided for @corpFailedManagers.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the managers.'**
+  String get corpFailedManagers;
+
+  /// No description provided for @corpLoadingAdministrators.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading administrators'**
+  String get corpLoadingAdministrators;
+
+  /// No description provided for @corpFailedAdministrators.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the administrators.'**
+  String get corpFailedAdministrators;
+
+  /// No description provided for @corpNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get corpNew;
+
+  /// No description provided for @corpRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get corpRename;
+
+  /// No description provided for @corpRenameWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename {name}'**
+  String corpRenameWhat(String name);
+
+  /// No description provided for @corpSaveName.
+  ///
+  /// In en, this message translates to:
+  /// **'Save name'**
+  String get corpSaveName;
+
+  /// No description provided for @corpRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Renamed to {name}.'**
+  String corpRenamed(String name);
+
+  /// No description provided for @corpBlank.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name.'**
+  String get corpBlank;
+
+  /// No description provided for @corpLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at most 80 characters.'**
+  String get corpLong;
+
+  /// No description provided for @corpTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Another group has this name.'**
+  String get corpTaken;
+
+  /// No description provided for @corpCreating.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating…'**
+  String get corpCreating;
+
+  /// No description provided for @corpCreatingSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating the group.'**
+  String get corpCreatingSpoken;
+
+  /// No description provided for @corpNotCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'The group wasn\'t created.'**
+  String get corpNotCreated;
+
+  /// No description provided for @corpNotRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'The name wasn\'t changed.'**
+  String get corpNotRenamed;
+
+  /// No description provided for @corpCouldNot.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t do it right now.'**
+  String get corpCouldNot;
+
+  /// No description provided for @corpCreateUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname didn\'t answer, so it isn\'t clear whether {name} was created.'**
+  String corpCreateUnknown(String name);
+
+  /// No description provided for @corpNameUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname didn\'t answer, so it isn\'t clear whether the new name was saved.'**
+  String get corpNameUnknown;
+
+  /// No description provided for @corpArchiveWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive {name}?'**
+  String corpArchiveWhat(String name);
+
+  /// No description provided for @corpLoseRight.
+  ///
+  /// In en, this message translates to:
+  /// **'The group lets its {n} members manage static data. That ends, but something else, such as another group, may still give them the same.'**
+  String corpLoseRight(String n);
+
+  /// No description provided for @corpLoseOne.
+  ///
+  /// In en, this message translates to:
+  /// **'The group lets its 1 member manage static data. That ends, but something else, such as another group, may still give them the same.'**
+  String get corpLoseOne;
+
+  /// No description provided for @corpLoseManagers.
+  ///
+  /// In en, this message translates to:
+  /// **'Its {n} managers lose the group.'**
+  String corpLoseManagers(String n);
+
+  /// No description provided for @corpLoseManager.
+  ///
+  /// In en, this message translates to:
+  /// **'Its 1 manager loses the group.'**
+  String get corpLoseManager;
+
+  /// No description provided for @corpPermanent.
+  ///
+  /// In en, this message translates to:
+  /// **'The lists of members and managers are deleted. You can\'t undo this, and the group can\'t be opened again.'**
+  String get corpPermanent;
+
+  /// No description provided for @corpArchiving.
+  ///
+  /// In en, this message translates to:
+  /// **'Archiving…'**
+  String get corpArchiving;
+
+  /// No description provided for @corpArchivingSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Archiving the group.'**
+  String get corpArchivingSpoken;
+
+  /// No description provided for @corpNotArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wasn\'t archived.'**
+  String corpNotArchived(String name);
+
+  /// No description provided for @corpArchiveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t do it right now. The group and its members are as before.'**
+  String get corpArchiveFailed;
+
+  /// No description provided for @corpArchiveUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname didn\'t answer, so it isn\'t clear whether {name} was archived.'**
+  String corpArchiveUnknown(String name);
+
+  /// No description provided for @corpNoRightsMaybe.
+  ///
+  /// In en, this message translates to:
+  /// **'It may already give nobody rights.'**
+  String get corpNoRightsMaybe;
+
+  /// No description provided for @corpArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was archived.'**
+  String corpArchived(String name);
+
+  /// No description provided for @corpRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The server refused this change.'**
+  String get corpRefused;
+
+  /// No description provided for @corpCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'The boxes show what {name} may do now.'**
+  String corpCurrent(String name);
+
+  /// No description provided for @corpFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t save this.'**
+  String get corpFailed;
+
+  /// No description provided for @corpEffective.
+  ///
+  /// In en, this message translates to:
+  /// **'The box shows what is in force.'**
+  String get corpEffective;
+
+  /// No description provided for @corpSaveUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname didn\'t answer, so it isn\'t clear whether this was saved.'**
+  String get corpSaveUnknown;
+
+  /// No description provided for @corpGrantUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} may or may not be able to manage static data now.'**
+  String corpGrantUnknown(String name);
+
+  /// No description provided for @corpNotKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage static data, not known'**
+  String get corpNotKnown;
+
+  /// No description provided for @corpCheckedSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked. The change was saved.'**
+  String get corpCheckedSaved;
+
+  /// No description provided for @corpNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked. The change wasn\'t saved.'**
+  String get corpNotSaved;
+
+  /// No description provided for @corpCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get corpCheck;
+
+  /// No description provided for @corpClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get corpClose;
+
+  /// No description provided for @corpCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get corpCancel;
+
+  /// No description provided for @corpSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get corpSaved;
+
+  /// No description provided for @corpSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get corpSaving;
+
+  /// No description provided for @corpAddMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a member'**
+  String get corpAddMember;
+
+  /// No description provided for @corpAddManager.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a manager'**
+  String get corpAddManager;
+
+  /// No description provided for @corpAddAdministrator.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an administrator'**
+  String get corpAddAdministrator;
+
+  /// No description provided for @corpFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get corpFind;
+
+  /// No description provided for @corpFindAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Find again'**
+  String get corpFindAgain;
+
+  /// No description provided for @corpSearchAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Search again'**
+  String get corpSearchAgain;
+
+  /// No description provided for @corpAdminHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add people by any of their characters\' names. Kaname adds their whole account, and they keep access whichever character they sign in with.'**
+  String get corpAdminHint;
+
+  /// No description provided for @corpManagerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a character\'s full name. Capitals don\'t matter. Kaname adds the person\'s whole account, and they keep access whichever character they sign in with.'**
+  String get corpManagerHint;
+
+  /// No description provided for @corpShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Type at least three letters.'**
+  String get corpShort;
+
+  /// No description provided for @corpFullName.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the character\'s full name.'**
+  String get corpFullName;
+
+  /// No description provided for @corpSearching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching…'**
+  String get corpSearching;
+
+  /// No description provided for @corpFinding.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding…'**
+  String get corpFinding;
+
+  /// No description provided for @corpSearchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t search.'**
+  String get corpSearchFailed;
+
+  /// No description provided for @corpLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many searches in a short time.'**
+  String get corpLimit;
+
+  /// No description provided for @corpWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait a minute, then try again.'**
+  String get corpWait;
+
+  /// No description provided for @corpMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Main'**
+  String get corpMain;
+
+  /// No description provided for @corpAlt.
+  ///
+  /// In en, this message translates to:
+  /// **'Alt of {name}'**
+  String corpAlt(String name);
+
+  /// No description provided for @corpFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} people found.'**
+  String corpFound(String n);
+
+  /// No description provided for @corpOneFound.
+  ///
+  /// In en, this message translates to:
+  /// **'1 person found.'**
+  String get corpOneFound;
+
+  /// No description provided for @corpExact.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} found.'**
+  String corpExact(String name);
+
+  /// No description provided for @corpMoreShown.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} shown, more people match. Type more letters.'**
+  String corpMoreShown(String n);
+
+  /// No description provided for @corpSameSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Some have the same name.'**
+  String get corpSameSpoken;
+
+  /// No description provided for @corpSame.
+  ///
+  /// In en, this message translates to:
+  /// **'More than one character here is called {name}. Not sure who is who? Search for another character of the same person.'**
+  String corpSame(String name);
+
+  /// No description provided for @corpNarrow.
+  ///
+  /// In en, this message translates to:
+  /// **'More people match. Type more letters to narrow it down.'**
+  String get corpNarrow;
+
+  /// No description provided for @corpNoResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody on this Kaname matches \"{query}\".'**
+  String corpNoResult(String query);
+
+  /// No description provided for @corpNoExact.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody on this Kaname is called \"{query}\".'**
+  String corpNoExact(String query);
+
+  /// No description provided for @corpNoResultDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a name from the start of a word. The person has to sign in to this Kaname once before you can find them.'**
+  String get corpNoResultDetail;
+
+  /// No description provided for @corpNoExactDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the spelling and type the whole name. The person has to sign in to this Kaname once before you can find them.'**
+  String get corpNoExactDetail;
+
+  /// No description provided for @corpAmbiguous.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can\'t tell which \"{query}\" you mean.'**
+  String corpAmbiguous(String query);
+
+  /// No description provided for @corpAmbiguousDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'More than one character here has this name, so nobody was added. Type the name of another of their characters, or ask an admin to add them.'**
+  String get corpAmbiguousDetail;
+
+  /// No description provided for @corpAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'In this group'**
+  String get corpAssigned;
+
+  /// No description provided for @corpManages.
+  ///
+  /// In en, this message translates to:
+  /// **'Manages this group'**
+  String get corpManages;
+
+  /// No description provided for @corpIsAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'An administrator'**
+  String get corpIsAdmin;
+
+  /// No description provided for @corpAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get corpAdd;
+
+  /// No description provided for @corpAddWho.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {name}'**
+  String corpAddWho(String name);
+
+  /// No description provided for @corpAdding.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding…'**
+  String get corpAdding;
+
+  /// No description provided for @corpAddingWho.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding {name}.'**
+  String corpAddingWho(String name);
+
+  /// No description provided for @corpUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get corpUndo;
+
+  /// No description provided for @corpAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was added to {group}.'**
+  String corpAdded(String name, String group);
+
+  /// No description provided for @corpNowManages.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} now manages {group}.'**
+  String corpNowManages(String name, String group);
+
+  /// No description provided for @corpNowAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is now an administrator.'**
+  String corpNowAdmin(String name);
+
+  /// No description provided for @corpMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody was added.'**
+  String get corpMoved;
+
+  /// No description provided for @corpMovedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} changed on this Kaname after you searched. Search again and check who it is now.'**
+  String corpMovedDetail(String name);
+
+  /// No description provided for @corpNotAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wasn\'t added.'**
+  String corpNotAdded(String name);
+
+  /// No description provided for @corpAddUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname didn\'t answer, so it isn\'t clear whether {name} was added.'**
+  String corpAddUnknown(String name);
+
+  /// No description provided for @corpAbsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked. {name} isn\'t in {group}.'**
+  String corpAbsent(String name, String group);
+
+  /// No description provided for @corpRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was removed from {group}.'**
+  String corpRemoved(String name, String group);
+
+  /// No description provided for @corpNoLonger.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} no longer manages {group}.'**
+  String corpNoLonger(String name, String group);
+
+  /// No description provided for @corpRemoveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wasn\'t removed.'**
+  String corpRemoveFailed(String name);
+
+  /// No description provided for @corpStill.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t do it right now. They still have what {group} gives.'**
+  String corpStill(String group);
+
+  /// No description provided for @corpRemoveUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname didn\'t answer, so it isn\'t clear whether {name} was removed.'**
+  String corpRemoveUnknown(String name);
+
+  /// No description provided for @corpMayStill.
+  ///
+  /// In en, this message translates to:
+  /// **'They may still have what {group} gives.'**
+  String corpMayStill(String group);
+
+  /// No description provided for @corpPresent.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked. {name} is still in {group}.'**
+  String corpPresent(String name, String group);
+
+  /// No description provided for @corpAltSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'alt of {name}'**
+  String corpAltSpoken(String name);
+
+  /// No description provided for @corpKeepSecond.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep a second administrator on a separate account. The last active one can\'t be removed.'**
+  String get corpKeepSecond;
+
+  /// No description provided for @corpAdminAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage groups and access'**
+  String get corpAdminAction;
+
+  /// No description provided for @corpAdminGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'every group, and who is an administrator'**
+  String get corpAdminGroups;
+
+  /// No description provided for @corpHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'See the health of this install'**
+  String get corpHealth;
+
+  /// No description provided for @corpHealthDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'with the organisation tree and the member-state rules'**
+  String get corpHealthDetail;
+
+  /// No description provided for @corpTotals.
+  ///
+  /// In en, this message translates to:
+  /// **'See EVE request totals'**
+  String get corpTotals;
+
+  /// No description provided for @corpTotalsDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'for the whole server, without names'**
+  String get corpTotalsDetail;
+
+  /// No description provided for @corpAdminFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'These rights belong to administrators and can\'t be changed here.'**
+  String get corpAdminFixed;
+
+  /// No description provided for @corpOnlyOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Only one administrator can sign in.'**
+  String get corpOnlyOne;
+
+  /// No description provided for @corpOnlyOneDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'If they lose access, nobody can manage this Kaname. Add a second one on a separate account.'**
+  String get corpOnlyOneDetail;
+
+  /// No description provided for @corpAppoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Make {name} an administrator?'**
+  String corpAppoint(String name);
+
+  /// No description provided for @corpWhole.
+  ///
+  /// In en, this message translates to:
+  /// **'Their whole account gets every right on this Kaname. They can manage all groups and remove other administrators, you too.'**
+  String get corpWhole;
+
+  /// No description provided for @corpMakeAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Make administrator'**
+  String get corpMakeAdmin;
+
+  /// No description provided for @corpChose.
+  ///
+  /// In en, this message translates to:
+  /// **'More than one character here has this name. You chose:'**
+  String get corpChose;
+
+  /// No description provided for @corpChoseRow.
+  ///
+  /// In en, this message translates to:
+  /// **'More than one row in this list has this name. You chose:'**
+  String get corpChoseRow;
+
+  /// No description provided for @corpIneligible.
+  ///
+  /// In en, this message translates to:
+  /// **'None of their characters can sign in to Kaname now, and an administrator must be able to.'**
+  String get corpIneligible;
+
+  /// No description provided for @corpConfirmRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name} from {group}?'**
+  String corpConfirmRemove(String name, String group);
+
+  /// No description provided for @corpConfirmManager.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name} as a manager of {group}?'**
+  String corpConfirmManager(String name, String group);
+
+  /// No description provided for @corpMayManage.
+  ///
+  /// In en, this message translates to:
+  /// **'{group} lets its members manage static data.'**
+  String corpMayManage(String group);
+
+  /// No description provided for @corpWholeLeaves.
+  ///
+  /// In en, this message translates to:
+  /// **'The whole account leaves the group. Something else, such as another group, may still give them the same.'**
+  String get corpWholeLeaves;
+
+  /// No description provided for @corpYouLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Your whole account leaves the group. Something else, such as another group, may still give you the same.'**
+  String get corpYouLeave;
+
+  /// No description provided for @corpNoGrant.
+  ///
+  /// In en, this message translates to:
+  /// **'The group gives no rights yet. The whole account leaves it.'**
+  String get corpNoGrant;
+
+  /// No description provided for @corpNoGrantYou.
+  ///
+  /// In en, this message translates to:
+  /// **'The group gives no rights yet. Your whole account leaves it.'**
+  String get corpNoGrantYou;
+
+  /// No description provided for @corpOnlyAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'They are neither a member nor a guest. If this group is their only way into Kaname, they can\'t open it any more.'**
+  String get corpOnlyAccess;
+
+  /// No description provided for @corpDelegateWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The whole account leaves the group and gets nothing through it any more. Something else, such as another group, may still give them the same.'**
+  String get corpDelegateWarning;
+
+  /// No description provided for @corpDelegateSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'Your whole account leaves the group and gets nothing through it any more. Something else, such as another group, may still give you the same.'**
+  String get corpDelegateSelf;
+
+  /// No description provided for @corpIfOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'If this group is their only way into Kaname, they can\'t open it any more.'**
+  String get corpIfOnly;
+
+  /// No description provided for @corpYouOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'If this group is your only way into Kaname, you can\'t open it any more.'**
+  String get corpYouOnly;
+
+  /// No description provided for @corpLoseDelegation.
+  ///
+  /// In en, this message translates to:
+  /// **'They can no longer add or remove its members, unless they are also an administrator. If they are also a member, they stay one.'**
+  String get corpLoseDelegation;
+
+  /// No description provided for @corpLoseYourDelegation.
+  ///
+  /// In en, this message translates to:
+  /// **'You can no longer add or remove its members, unless you are also an administrator. If you are also a member, you stay one.'**
+  String get corpLoseYourDelegation;
+
+  /// No description provided for @corpIfDelegation.
+  ///
+  /// In en, this message translates to:
+  /// **'If managing this group is their only way into Kaname, they can\'t open it any more.'**
+  String get corpIfDelegation;
+
+  /// No description provided for @corpIfYourDelegation.
+  ///
+  /// In en, this message translates to:
+  /// **'If managing this group is your only way into Kaname, you can\'t open it any more.'**
+  String get corpIfYourDelegation;
+
+  /// No description provided for @corpRemoveManager.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove as manager'**
+  String get corpRemoveManager;
+
+  /// No description provided for @corpAdminCan.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrators can:'**
+  String get corpAdminCan;
+
+  /// No description provided for @corpManageAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'manage groups and access'**
+  String get corpManageAccess;
+
+  /// No description provided for @corpManageStatic.
+  ///
+  /// In en, this message translates to:
+  /// **'manage static data'**
+  String get corpManageStatic;
+
+  /// No description provided for @corpOpenAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'open the Admin pages'**
+  String get corpOpenAdmin;
+
+  /// No description provided for @corpAdminLeaves.
+  ///
+  /// In en, this message translates to:
+  /// **'The whole account leaves the group. Something else, such as another group, may still give them some of this.'**
+  String get corpAdminLeaves;
+
+  /// No description provided for @corpYourself.
+  ///
+  /// In en, this message translates to:
+  /// **'yourself'**
+  String get corpYourself;
+
+  /// No description provided for @corpSelfWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrators have every right on this Kaname. You leave the group at once, but something else, such as another group, may still give you some of its rights. This page closes, and you can\'t add yourself back.'**
+  String get corpSelfWarning;
+
+  /// No description provided for @corpRemoveSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove myself'**
+  String get corpRemoveSelf;
+
+  /// No description provided for @corpRemoving.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing {name}.'**
+  String corpRemoving(String name);
+
+  /// No description provided for @corpNotResolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname doesn\'t know yet whether this person was removed.'**
+  String get corpNotResolved;
+
+  /// No description provided for @corpNoAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can\'t show whose account this is.'**
+  String get corpNoAccount;
+
+  /// No description provided for @corpNoCharacter.
+  ///
+  /// In en, this message translates to:
+  /// **'It knows no character of it.'**
+  String get corpNoCharacter;
+
+  /// No description provided for @corpGivesNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'The group gives no rights yet.'**
+  String get corpGivesNothing;
+
+  /// No description provided for @corpOtherGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Something else, such as another group, may still give this account the same.'**
+  String get corpOtherGroup;
+
+  /// No description provided for @corpCannotReAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t find it by name, so you can\'t add it back.'**
+  String get corpCannotReAdd;
+
+  /// No description provided for @corpUnknownToYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can\'t show you who this is.'**
+  String get corpUnknownToYou;
+
+  /// No description provided for @corpMayKnow.
+  ///
+  /// In en, this message translates to:
+  /// **'An admin may be able to see it. Ask one first if you aren\'t sure.'**
+  String get corpMayKnow;
+
+  /// No description provided for @corpFullToAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'To add them back, you need the full name of one of their characters.'**
+  String get corpFullToAdd;
+
+  /// No description provided for @corpThisMember.
+  ///
+  /// In en, this message translates to:
+  /// **'this member'**
+  String get corpThisMember;
+
+  /// No description provided for @corpThisMemberUpper.
+  ///
+  /// In en, this message translates to:
+  /// **'This member'**
+  String get corpThisMemberUpper;
+
+  /// No description provided for @corpThisAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'this account'**
+  String get corpThisAccount;
+
+  /// No description provided for @corpThisAccountUpper.
+  ///
+  /// In en, this message translates to:
+  /// **'This account'**
+  String get corpThisAccountUpper;
+
+  /// No description provided for @corpRemoveHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the member without a name to show'**
+  String get corpRemoveHidden;
+
+  /// No description provided for @corpRemoveUnknownAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the account without a character name'**
+  String get corpRemoveUnknownAccount;
+
+  /// No description provided for @corpRemoveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String corpRemoveLabel(String name);
+
+  /// No description provided for @corpLast.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is the last active administrator.'**
+  String corpLast(String name);
+
+  /// No description provided for @corpNeedAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Without one, nobody could manage this Kaname.'**
+  String get corpNeedAdmin;
+
+  /// No description provided for @corpOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'The others on the list can\'t sign in.'**
+  String get corpOthers;
+
+  /// No description provided for @corpAppointFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Add another administrator first.'**
+  String get corpAppointFirst;
+
+  /// Name of the group management page under Corp.
   ///
   /// In en, this message translates to:
   /// **'Groups and access'**
   String get pageAccessManagement;
+
+  /// No description provided for @corpPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get corpPeople;
 
   /// Label of the phone bottom bar's last item, which opens a sheet listing the areas that do not fit in the bar.
   ///
@@ -6833,17 +7829,35 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get gateTryAgain;
 
+  /// Announced once while the signed-in pilot checks for a new grant.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking your access'**
+  String get gateCheckingAccess;
+
+  /// The local time when the viewer check completed.
+  ///
+  /// In en, this message translates to:
+  /// **'You still have no access. Checked today at {time}.'**
+  String gateChecked(String time);
+
+  /// A failed check says nothing about current rights.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t check your access. You may have it by now. Check again in a moment.'**
+  String get gateCheckFailed;
+
   /// Heading of the page shown to an account with no access.
   ///
   /// In en, this message translates to:
   /// **'You\'re signed in, but have no access yet'**
   String get gateNoAccessTitle;
 
-  /// Body of the no-access page.
+  /// Name of the character that signed in, not necessarily the main.
   ///
   /// In en, this message translates to:
-  /// **'Ask your Kaname admin to give you access.'**
-  String get gateNoAccessBody;
+  /// **'Ask your Kaname admin to give you access. They can find you by the name {name}.'**
+  String gateNoAccessBody(String name);
 
   /// Heading of the page shown while a sign-out is not confirmed.
   ///

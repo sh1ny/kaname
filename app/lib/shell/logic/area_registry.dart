@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../access_control/logic/connected_access.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 /// Resolves a localised label.
@@ -9,9 +8,6 @@ typedef ShellLabel = String Function(AppLocalizations l10n);
 
 /// Resolves a list of localised synonyms the search also matches.
 typedef ShellSynonyms = List<String> Function(AppLocalizations l10n);
-
-/// Whether a page is listed in the search, given the confirmed access.
-typedef PageVisibility = bool Function(ConnectedAccessState access);
 
 /// Where a module registers: a [BuiltInArea], a [DeclaredArea] it declares,
 /// or an [AreaById] another module declared.
@@ -122,9 +118,7 @@ final class AreaById extends AreaRef {
 
 /// One page a module brings: an address inside its area.
 ///
-/// [capability] governs the Admin route and its navigation. [visibleWhen]
-/// separately filters search, without blocking an ordinary page such as
-/// the interim access management destination.
+/// [capability] governs the Admin route and its navigation.
 final class ShellPage {
   /// Creates a page.
   const ShellPage({
@@ -135,7 +129,6 @@ final class ShellPage {
     this.capability,
     this.inSidebar = true,
     this.headingInTopBar = false,
-    this.visibleWhen,
     this.listedWhen,
     this.synonyms,
   });
@@ -163,9 +156,6 @@ final class ShellPage {
 
   /// Makes the top bar the page heading at phone widths.
   final bool headingInTopBar;
-
-  /// A confirmed access condition for offering this page in lists.
-  final PageVisibility? visibleWhen;
 
   /// A runtime condition for offering this page in lists, not for routing.
   final Provider<bool>? listedWhen;

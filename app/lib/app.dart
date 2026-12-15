@@ -57,11 +57,15 @@ class _KanameAppState extends ConsumerState<KanameApp> {
 
   late final GoRouter _router = buildRouter(
     registry: ref.read(areaRegistryProvider),
-    // Admin is never the app's home.
+    // Protected areas are never the app's home.
     rootLocation: () =>
         ref
             .read(visibleAreasProvider)
-            .where((area) => area.id != BuiltInArea.admin.id)
+            .where(
+              (area) =>
+                  area.id != BuiltInArea.admin.id &&
+                  area.id != BuiltInArea.corp.id,
+            )
             .firstOrNull
             ?.landing
             .path ??

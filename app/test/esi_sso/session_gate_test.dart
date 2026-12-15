@@ -7,11 +7,14 @@ import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/esi_sso/logic/sign_in.dart';
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
+import 'package:kaname_app/server/data/server_address.dart';
+import 'package:kaname_app/server/logic/server_status.dart';
 import 'package:kaname_app/settings/ui/settings_screen.dart';
 import 'package:kaname_app/shell/logic/router.dart' show notFoundPath;
 import 'package:kaname_app/shell/ui/app_frame.dart';
 import 'package:kaname_app/shell/ui/not_found_screen.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
+import 'package:material_ui/material_ui.dart' show Focus;
 
 import '../support/pump_shell.dart';
 import 'support/gate_support.dart';
@@ -580,32 +583,25 @@ void main() {
     expect(find.byKey(SignInKeys.noticeBar), findsOne);
   });
 
-  testWidgets("An admin needs the pilot's ID before granting access", (
+  testWidgets('no access offers Check again without the account ID', (
     tester,
   ) async {
-    final rig = GateRig()..server.signIn(_a);
+    final rig = GateRig()..server.signIn(_a, name: 'The Signer');
     rig.server.standings[_a] = 'noAccess';
-    final messenger = tester.binding.defaultBinaryMessenger;
-    final copied = <Object?>[];
-    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'Clipboard.setData') {
-        copied.add(call.arguments);
-        if (copied.length == 1) throw PlatformException(code: 'denied');
-      }
-      return null;
-    });
-    addTearDown(
-      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
-    );
     await rig.pump(tester, location: '/settings/account');
-    await tester.tap(find.text('Copy account ID'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining("Kaname couldn't copy it."), findsOneWidget);
-    await tester.tap(find.text('Try again'));
-    await tester.pumpAndSettle();
-    expect(copied.last, {'text': '9007199254740993'});
-    expect(find.text('Send it only to your Kaname admin.'), findsOneWidget);
-    expect(find.textContaining('9007199254740993'), findsNothing);
+    expect(
+      find.text(
+        'Ask your Kaname admin to give you access. They can find you by the name The Signer.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel(RegExp('The Signer')), findsWidgets);
+    expect(
+      find.bySemanticsLabel(RegExp('account ID|9007199254740993')),
+      findsNothing,
+    );
+    expect(find.text('Copy account ID'), findsNothing);
+    expect(find.text('Check again'), findsOneWidget);
     expect(find.text('Add a character'), findsNothing);
     _expectNoFrame();
   });
@@ -623,6 +619,134 @@ void main() {
     expect(_address(harness).path, '/settings');
   });
 
+  const viewerPath = '/auth/esi/viewer';
+  final check = find.text('Check again');
+  GateRig denied() {
+    final rig = GateRig()..server.signIn(_a);
+    rig.server.standings[_a] = 'noAccess';
+    return rig;
+  }
+
+  testWidgets(
+    'Check again opens the retained gated destination or sign-in on expiry',
+    (t) async {
+      final rig = denied();
+      final app = await rig.pump(t, location: '/settings/server');
+      rig.server.standings[_a] = 'guest';
+      await t.tap(check);
+      await t.pumpAndSettle();
+      expect(_gate(app), isA<GateOpen>());
+      expect(_address(app).path, '/settings/server');
+      expect(rig.opener.windows, isEmpty);
+      rig.server.standings[_a] = 'noAccess';
+      await app.container.read(accountProvider.notifier).checkViewer();
+      await t.pumpAndSettle();
+      rig.server.cookie = null;
+      await t.tap(check);
+      await t.pumpAndSettle();
+      expect(_gate(app), isA<GateSignIn>());
+      expect(_address(app).path, '/settings/server');
+    },
+  );
+  testWidgets(
+    'a negative check announces local completion time while Sign out and Return remain usable',
+    (t) async {
+      final rig = denied();
+      var now = DateTime(2026, 12, 15, 18, 23);
+      final app = await pumpShell(
+        t,
+        realGate: true,
+        target: ConfiguredServer(webServerBase),
+        health: rig.health,
+        extraOverrides: [
+          ...rig.overrides,
+          serverCheckClockProvider.overrideWithValue(() => now),
+        ],
+      );
+      final previous = rig.server.to(viewerPath).length;
+      final hold = rig.server.holdViewer = Completer<void>();
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await t.pumpAndSettle();
+      expect(Focus.of(t.element(check)).hasFocus, isTrue);
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pump();
+      expect(find.bySemanticsLabel('Checking your access'), findsOneWidget);
+      await t.tap(find.text('Checking…'));
+      await t.pump();
+      expect(rig.server.to(viewerPath), hasLength(previous + 1));
+      now = now.add(const Duration(minutes: 1));
+      hold.complete();
+      await t.pumpAndSettle();
+      const words = 'You still have no access. Checked today at 18:24.';
+      expect(find.text(words), findsOneWidget);
+      expect(find.bySemanticsLabel(words), findsOneWidget);
+      expect(Focus.of(t.element(check)).hasFocus, isTrue);
+      final older = rig.server.holdViewer = Completer<void>();
+      rig.server.standings[_a] = 'member';
+      await t.tap(check);
+      await t.pump();
+      expect(find.text(words), findsNothing);
+      await t.tap(find.byKey(SignInKeys.noAccessSignOut));
+      await t.pump();
+      older.complete();
+      await t.pumpAndSettle();
+      expect(_gate(app), isA<GateSignIn>());
+      _expectNoFrame();
+    },
+  );
+  testWidgets(
+    'failed and expired checks keep the previous no-access page retryable',
+    (t) async {
+      final rig = denied();
+      final app = await rig.pump(t);
+      rig.server.viewerDown = true;
+      await t.tap(check);
+      await t.pumpAndSettle();
+      final warning = find.textContaining("Kaname couldn't check your access.");
+      expect(warning, findsOneWidget);
+      rig.server.viewerDown = false;
+      final old = rig.server.holdViewer = Completer<void>();
+      rig.server.standings[_a] = 'member';
+      await t.tap(check);
+      await t.pump();
+      expect(warning, findsNothing);
+      await t.pump(const Duration(seconds: 10));
+      await t.pumpAndSettle();
+      expect(warning, findsOneWidget);
+      _expectNoFrame();
+      rig.server.holdViewer = null;
+      rig.server.standings[_a] = 'noAccess';
+      await t.tap(check);
+      await t.pumpAndSettle();
+      old.complete();
+      await t.pumpAndSettle();
+      expect(_gate(app), isA<GateNoAccess>());
+      expect(find.textContaining('You still have no access.'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'an obsolete reply cannot authorize a different viewer or erase a newer check',
+    (t) async {
+      final rig = denied();
+      final app = await rig.pump(t);
+      rig.server.standings[_a] = 'member';
+      final old = rig.server.holdViewer = Completer<void>();
+      await t.tap(check);
+      await t.pump();
+      rig.server.holdViewer = null;
+      rig.server.signIn(_b, name: 'Other Signer');
+      rig.server.standings[_b] = 'noAccess';
+      await app.container.read(accountProvider.notifier).checkViewer();
+      await t.pumpAndSettle();
+      await t.tap(check);
+      await t.pumpAndSettle();
+      old.complete();
+      await t.pumpAndSettle();
+      expect(find.textContaining('Other Signer'), findsOneWidget);
+      expect(find.textContaining('You still have no access.'), findsOneWidget);
+      _expectNoFrame();
+    },
+  );
   testWidgets('access is granted later', (tester) async {
     final rig = GateRig()..server.signIn(_a);
     rig.server.standings[_a] = 'noAccess';

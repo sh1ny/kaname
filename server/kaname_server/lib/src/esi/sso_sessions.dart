@@ -826,7 +826,7 @@ final class SsoSessions {
     }
     if (!admit()) throw const SsoProofExpired();
     if (bootstrapEligible) {
-      await claimInitialAdministrator(session, transaction, member);
+      await claimInitialAdministrator(session, transaction, member, signer);
       if (!admit()) throw const SsoProofExpired();
     }
     return (
@@ -1047,9 +1047,30 @@ final class SsoSessions {
     if (!admit()) throw const SsoProofExpired();
   }
 
+  /// Samples this pod's session clock after a caller has acquired its locks.
+  Future<DateTime> admissionTime(Session session, Transaction tx) async {
+    final time = await session.db.unsafeQuery(
+      'SELECT $_databaseUtc',
+      parameters: QueryParameters.named({'clock': _now?.call().toUtc()}),
+      transaction: tx,
+    );
+    return (time.single.single as DateTime).toUtc();
+  }
+
   /// Removes a bounded batch of expired session verifiers.
   Future<void> prune(Session session) => session.db.transaction((tx) async {
     await _boundIdentityWrite(session, tx);
+    await session.db.unsafeExecute(
+      '''
+      DELETE FROM access_group_search_window WHERE id IN (
+        SELECT id FROM access_group_search_window
+        WHERE "lastSearch" <= (SELECT $_databaseUtc) - interval '60 seconds'
+        ORDER BY "lastSearch",id LIMIT 128 FOR UPDATE SKIP LOCKED
+      )
+      ''',
+      parameters: QueryParameters.named({'clock': _now?.call().toUtc()}),
+      transaction: tx,
+    );
     await session.db.unsafeExecute(
       '''
       DELETE FROM esi_session WHERE id IN (

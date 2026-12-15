@@ -1,0 +1,7 @@
+### Assignment kind in the character-based group protocol.
+enum: GroupRole
+serialized: byName
+values:
+  - member
+  - manager
+  - administrator

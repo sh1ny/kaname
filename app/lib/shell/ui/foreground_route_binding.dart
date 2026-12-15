@@ -84,7 +84,7 @@ class _ForegroundRouteBindingState extends ConsumerState<ForegroundRouteBinding>
     final path =
         !_foreground || !widget.active || delegate.currentConfiguration.isEmpty
         ? null
-        : delegate.state.uri.path;
+        : accessDestination(delegate.state.uri);
     ref.read(connectedAccessVisibilityProvider.notifier).show(path);
   }
 

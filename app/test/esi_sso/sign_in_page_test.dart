@@ -69,21 +69,31 @@ void main() {
 
   for (final (address, page) in const [
     ('/settings?pane=one#server', 'Server connection'),
-    ('/settings/access', 'Groups and access'),
+    ('/settings/access?group=8#members', 'Corp'),
+    ('/corp/access', 'Corp'),
+    ('/corp/access?group=42', 'Corp'),
     ('/admin/health', 'Admin'),
     ('/settings/static-data/report', 'Admin'),
   ]) {
-    testWidgets('a signed-out bookmark to $address names only $page', (
-      tester,
-    ) async {
-      final rig = GateRig();
-      final app = await rig.pump(tester, location: address);
-      expect(tester.widget<Text>(find.byKey(SignInKeys.pageName)).data, page);
-      expect(app.router.routeInformationProvider.value.uri, Uri.parse(address));
-    });
+    testWidgets(
+      'old and current Corp destinations say only Corp and retain the original URI: a signed-out bookmark to $address names only $page',
+      (tester) async {
+        final rig = GateRig();
+        final app = await rig.pump(tester, location: address);
+        expect(tester.widget<Text>(find.byKey(SignInKeys.pageName)).data, page);
+        expect(
+          app.router.routeInformationProvider.value.uri,
+          Uri.parse(address),
+        );
+      },
+    );
   }
 
-  for (final path in ['/no-such-area', '/admin/no-such-page']) {
+  for (final path in [
+    '/no-such-area',
+    '/admin/no-such-page',
+    '/corp/unknown',
+  ]) {
     testWidgets('an unknown address $path', (tester) async {
       final rig = GateRig();
       final app = await rig.pump(tester, location: path);

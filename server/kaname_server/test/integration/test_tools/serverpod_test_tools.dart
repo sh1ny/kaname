@@ -14,10 +14,6 @@
 import 'dart:async' as _ida;
 import 'dart:io' as _idi;
 
-import 'package:kaname_server/src/generated/access_control/access_assignment_kind.dart'
-    as _i9bh764f;
-import 'package:kaname_server/src/generated/access_control/access_assignment_page.dart'
-    as _i6gknome;
 import 'package:kaname_server/src/generated/access_control/access_group_page.dart'
     as _iotf0ncp;
 import 'package:kaname_server/src/generated/access_control/access_mutation.dart'
@@ -26,6 +22,12 @@ import 'package:kaname_server/src/generated/access_control/access_summary.dart'
     as _ik053024;
 import 'package:kaname_server/src/generated/access_control/affiliation_sweep_report.dart'
     as _ik4fphnw;
+import 'package:kaname_server/src/generated/access_control/group_people.dart'
+    as _ibainqaw;
+import 'package:kaname_server/src/generated/access_control/group_role.dart'
+    as _itx84ei4;
+import 'package:kaname_server/src/generated/access_control/group_search.dart'
+    as _ie4cidtj;
 import 'package:kaname_server/src/generated/access_control/install_policy_kind.dart'
     as _ibm954w7;
 import 'package:kaname_server/src/generated/access_control/installed_policy_page.dart'
@@ -333,22 +335,26 @@ class _AccessControlEndpoint {
     });
   }
 
-  _ida.Future<_iotf0ncp.AccessGroupPage> groups(
+  _ida.Future<_iotf0ncp.AccessGroupPage> groupIndex(
     _ist.TestSessionBuilder sessionBuilder,
+    String? groupId,
     String? after,
   ) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'accessControl',
-            method: 'groups',
+            method: 'groupIndex',
           );
       try {
         var _localCallContext = await _endpointDispatch.getMethodCallContext(
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'accessControl',
-          methodName: 'groups',
-          parameters: _ist.testObjectToJson({'after': after}),
+          methodName: 'groupIndex',
+          parameters: _ist.testObjectToJson({
+            'groupId': groupId,
+            'after': after,
+          }),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
@@ -362,26 +368,26 @@ class _AccessControlEndpoint {
     });
   }
 
-  _ida.Future<_i6gknome.AccessAssignmentPage> assignments(
+  _ida.Future<_ibainqaw.GroupPeople> groupPeople(
     _ist.TestSessionBuilder sessionBuilder,
     String groupId,
-    _i9bh764f.AccessAssignmentKind kind,
+    _itx84ei4.GroupRole role,
     String? after,
   ) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'accessControl',
-            method: 'assignments',
+            method: 'groupPeople',
           );
       try {
         var _localCallContext = await _endpointDispatch.getMethodCallContext(
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'accessControl',
-          methodName: 'assignments',
+          methodName: 'groupPeople',
           parameters: _ist.testObjectToJson({
             'groupId': groupId,
-            'kind': kind,
+            'role': role,
             'after': after,
           }),
           serializationManager: _serializationManager,
@@ -389,7 +395,7 @@ class _AccessControlEndpoint {
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _ida.Future<_i6gknome.AccessAssignmentPage>);
+        ) as _ida.Future<_ibainqaw.GroupPeople>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -397,23 +403,65 @@ class _AccessControlEndpoint {
     });
   }
 
-  _ida.Future<_ipl9f95f.AccessMutation> create(
+  _ida.Future<_ie4cidtj.GroupSearch> groupSearch(
     _ist.TestSessionBuilder sessionBuilder,
-    String label,
-    List<String> grants,
+    String groupId,
+    _itx84ei4.GroupRole role,
+    bool admin,
+    String query,
   ) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'accessControl',
-            method: 'create',
+            method: 'groupSearch',
           );
       try {
         var _localCallContext = await _endpointDispatch.getMethodCallContext(
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'accessControl',
-          methodName: 'create',
-          parameters: _ist.testObjectToJson({'label': label, 'grants': grants}),
+          methodName: 'groupSearch',
+          parameters: _ist.testObjectToJson({
+            'groupId': groupId,
+            'role': role,
+            'admin': admin,
+            'query': query,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_ie4cidtj.GroupSearch>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_ipl9f95f.AccessMutation> groupCreate(
+    _ist.TestSessionBuilder sessionBuilder,
+    String label,
+    String request,
+    String revision,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'accessControl',
+            method: 'groupCreate',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'accessControl',
+          methodName: 'groupCreate',
+          parameters: _ist.testObjectToJson({
+            'label': label,
+            'request': request,
+            'revision': revision,
+          }),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
@@ -427,27 +475,27 @@ class _AccessControlEndpoint {
     });
   }
 
-  _ida.Future<_ipl9f95f.AccessMutation> edit(
+  _ida.Future<_ipl9f95f.AccessMutation> groupRename(
     _ist.TestSessionBuilder sessionBuilder,
     String groupId,
     String label,
-    List<String> grants,
+    String revision,
   ) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'accessControl',
-            method: 'edit',
+            method: 'groupRename',
           );
       try {
         var _localCallContext = await _endpointDispatch.getMethodCallContext(
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'accessControl',
-          methodName: 'edit',
+          methodName: 'groupRename',
           parameters: _ist.testObjectToJson({
             'groupId': groupId,
             'label': label,
-            'grants': grants,
+            'revision': revision,
           }),
           serializationManager: _serializationManager,
         );
@@ -462,56 +510,29 @@ class _AccessControlEndpoint {
     });
   }
 
-  _ida.Future<_ipl9f95f.AccessMutation> archive(
+  _ida.Future<_ipl9f95f.AccessMutation> groupRight(
     _ist.TestSessionBuilder sessionBuilder,
     String groupId,
+    String right,
+    bool enabled,
+    String revision,
   ) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'accessControl',
-            method: 'archive',
+            method: 'groupRight',
           );
       try {
         var _localCallContext = await _endpointDispatch.getMethodCallContext(
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'accessControl',
-          methodName: 'archive',
-          parameters: _ist.testObjectToJson({'groupId': groupId}),
-          serializationManager: _serializationManager,
-        );
-        var _localReturnValue = await (_localCallContext.method.call(
-          _localUniqueSession,
-          _localCallContext.arguments,
-        ) as _ida.Future<_ipl9f95f.AccessMutation>);
-        return _localReturnValue;
-      } finally {
-        await _localUniqueSession.close();
-      }
-    });
-  }
-
-  _ida.Future<_ipl9f95f.AccessMutation> setMember(
-    _ist.TestSessionBuilder sessionBuilder,
-    String groupId,
-    String accountId,
-    bool assigned,
-  ) async {
-    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
-      var _localUniqueSession =
-          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
-            endpoint: 'accessControl',
-            method: 'setMember',
-          );
-      try {
-        var _localCallContext = await _endpointDispatch.getMethodCallContext(
-          createSessionCallback: (_) => _localUniqueSession,
-          endpointPath: 'accessControl',
-          methodName: 'setMember',
+          methodName: 'groupRight',
           parameters: _ist.testObjectToJson({
             'groupId': groupId,
-            'accountId': accountId,
-            'assigned': assigned,
+            'right': right,
+            'enabled': enabled,
+            'revision': revision,
           }),
           serializationManager: _serializationManager,
         );
@@ -526,27 +547,25 @@ class _AccessControlEndpoint {
     });
   }
 
-  _ida.Future<_ipl9f95f.AccessMutation> setManager(
+  _ida.Future<_ipl9f95f.AccessMutation> groupArchive(
     _ist.TestSessionBuilder sessionBuilder,
     String groupId,
-    String accountId,
-    bool assigned,
+    String revision,
   ) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'accessControl',
-            method: 'setManager',
+            method: 'groupArchive',
           );
       try {
         var _localCallContext = await _endpointDispatch.getMethodCallContext(
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'accessControl',
-          methodName: 'setManager',
+          methodName: 'groupArchive',
           parameters: _ist.testObjectToJson({
             'groupId': groupId,
-            'accountId': accountId,
-            'assigned': assigned,
+            'revision': revision,
           }),
           serializationManager: _serializationManager,
         );
@@ -561,25 +580,109 @@ class _AccessControlEndpoint {
     });
   }
 
-  _ida.Future<_ipl9f95f.AccessMutation> setAdministrator(
+  _ida.Future<_ipl9f95f.AccessMutation> groupCheck(
     _ist.TestSessionBuilder sessionBuilder,
-    String accountId,
-    bool assigned,
+    String? groupId,
+    String? request,
+    String revision,
   ) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'accessControl',
-            method: 'setAdministrator',
+            method: 'groupCheck',
           );
       try {
         var _localCallContext = await _endpointDispatch.getMethodCallContext(
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'accessControl',
-          methodName: 'setAdministrator',
+          methodName: 'groupCheck',
           parameters: _ist.testObjectToJson({
-            'accountId': accountId,
-            'assigned': assigned,
+            'groupId': groupId,
+            'request': request,
+            'revision': revision,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_ipl9f95f.AccessMutation>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_ipl9f95f.AccessMutation> groupAssignment(
+    _ist.TestSessionBuilder sessionBuilder,
+    String groupId,
+    _itx84ei4.GroupRole role,
+    bool admin,
+    bool add,
+    String reference,
+    String revision,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'accessControl',
+            method: 'groupAssignment',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'accessControl',
+          methodName: 'groupAssignment',
+          parameters: _ist.testObjectToJson({
+            'groupId': groupId,
+            'role': role,
+            'admin': admin,
+            'add': add,
+            'reference': reference,
+            'revision': revision,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_ipl9f95f.AccessMutation>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_ipl9f95f.AccessMutation> groupAssignmentCheck(
+    _ist.TestSessionBuilder sessionBuilder,
+    String groupId,
+    _itx84ei4.GroupRole role,
+    bool admin,
+    bool add,
+    String reference,
+    String revision,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'accessControl',
+            method: 'groupAssignmentCheck',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'accessControl',
+          methodName: 'groupAssignmentCheck',
+          parameters: _ist.testObjectToJson({
+            'groupId': groupId,
+            'role': role,
+            'admin': admin,
+            'add': add,
+            'reference': reference,
+            'revision': revision,
           }),
           serializationManager: _serializationManager,
         );

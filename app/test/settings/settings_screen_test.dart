@@ -6,9 +6,41 @@ import 'package:kaname_app/settings/ui/settings_keys.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/install_admin_harness.dart';
 import '../support/pump_shell.dart';
 
 void main() {
+  for (final phone in [false, true]) {
+    testWidgets(
+      'an admin sees personal pages only in Settings on wide and narrow screens: phone=$phone',
+      (t) async {
+        await withInstallAdmin(
+          t,
+          location: '/settings',
+          size: phone ? const Size(390, 844) : const Size(1440, 900),
+          run: (f) async {
+            await t.pumpAndSettle();
+            if (phone) {
+              await t.tap(find.byKey(ShellKeys.drawerToggle));
+              await t.pumpAndSettle();
+            }
+            expect(find.text('Keyboard'), findsOneWidget);
+            expect(find.text('Groups and access'), findsNothing);
+            expect(
+              find.byKey(const ValueKey('/settings/access')),
+              findsNothing,
+            );
+            expect(
+              find.byKey(
+                phone ? ShellKeys.bar('corp') : ShellKeys.rail('corp'),
+              ),
+              findsOneWidget,
+            );
+          },
+        );
+      },
+    );
+  }
   testWidgets('Settings opens Appearance without mounting other pages', (
     tester,
   ) async {

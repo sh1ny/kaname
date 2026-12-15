@@ -48,37 +48,36 @@ void main() {
     );
   });
 
-  testWidgets('The access list cannot be checked', (tester) async {
-    const appearance = '/settings/appearance';
-    const note =
-        "Kaname couldn't check what you may open, so a page may be missing here.";
-    await withInstallAdmin(
-      tester,
-      location: appearance,
-      configure: (f) => f.summary = () => adminReply(null, status: 503),
-      run: (f) async {
-        await tester.pumpAndSettle();
-        expect(find.text(note), findsOneWidget);
-        expect(find.byKey(const ValueKey(appearance)), findsOneWidget);
-        expect(find.byKey(const ValueKey('/settings/access')), findsNothing);
-        f.summary = null;
-        final check = find.widgetWithText(TextButton, 'Check again');
-        await tester.ensureVisible(check);
-        await tester.tap(check);
-        await tester.pumpAndSettle();
-        expect(find.text(note), findsNothing);
-        expect(find.byKey(const ValueKey('/settings/access')), findsOneWidget);
-        expect(f.shell.router.routerDelegate.state.uri.path, appearance);
-        expect(
-          tester
-              .widget<TextButton>(find.byKey(const ValueKey(appearance)))
-              .focusNode
-              ?.hasFocus,
-          isTrue,
-        );
-      },
-    );
-  });
+  testWidgets(
+    'failed and restored checks do not insert a Settings notice or move focus',
+    (tester) async {
+      const appearance = '/settings/appearance';
+      const note =
+          "Kaname couldn't check what you may open, so a page may be missing here.";
+      await withInstallAdmin(
+        tester,
+        location: appearance,
+        configure: (f) => f.summary = () => adminReply(null, status: 503),
+        run: (f) async {
+          await tester.pumpAndSettle();
+          expect(find.text(note), findsNothing);
+          expect(find.widgetWithText(TextButton, 'Check again'), findsNothing);
+          expect(find.byKey(ShellKeys.rail('corp')), findsNothing);
+          final focus = FocusManager.instance.primaryFocus;
+          f.summary = null;
+          await f.shell.container
+              .read(connectedAccessProvider.notifier)
+              .refresh();
+          await tester.pumpAndSettle();
+          expect(find.byKey(ShellKeys.rail('corp')), findsOneWidget);
+          expect(find.text(note), findsNothing);
+          expect(find.byKey(const ValueKey('/settings/access')), findsNothing);
+          expect(f.shell.router.routerDelegate.state.uri.path, appearance);
+          expect(FocusManager.instance.primaryFocus, same(focus));
+        },
+      );
+    },
+  );
 
   testWidgets('A cold Admin landing waits for confirmed access', (
     tester,

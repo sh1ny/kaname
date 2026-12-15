@@ -79,58 +79,65 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('9007199254740993')), findsNothing);
   }
 
-  testWidgets('Main and alt share one assignable identifier', (t) async {
-    final copies = clipboard(t);
-    await start(t);
-    for (final signer in [1, 2]) {
-      if (signer == 2) {
-        first = accountBatch(1, total: 2, signer: 2);
-        server.signIn(refOf('b'), characterId: '2', name: 'Pilot 2');
-        await app.container.read(accountProvider.notifier).checkViewer();
+  testWidgets(
+    'the signer and main remain distinct without an ID or clipboard control',
+    (t) async {
+      final copies = clipboard(
+        t,
+        send: () async => throw PlatformException(code: 'denied'),
+      );
+      first.access!
+        ..groups = ['Science']
+        ..groupCount = 1;
+      await start(t);
+      for (final signer in [1, 2]) {
+        if (signer == 2) {
+          first = accountBatch(1, total: 2, signer: 2);
+          first.access!
+            ..groups = ['Science']
+            ..groupCount = 1;
+          server.signIn(refOf('b'), characterId: '2', name: 'Pilot 2');
+          await app.container.read(accountProvider.notifier).checkViewer();
+          await t.pumpAndSettle();
+        }
+        expect(
+          app.container.read(accountProvider).connected!.pilot.characterId,
+          '$signer',
+        );
+        expect(find.text('Aster Vey'), findsWidgets);
+        expect(find.text('Pilot 2'), findsWidgets);
+        expect(find.text('Science'), findsOneWidget);
+        hidden();
+        expect(find.text(_copy, skipOffstage: false), findsNothing);
+        expect(
+          find.bySemanticsLabel(RegExp('account ID', caseSensitive: false)),
+          findsNothing,
+        );
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
         await t.pumpAndSettle();
+        expect(find.byIcon(Icons.copy), findsNothing);
       }
+      expect(copies, isEmpty);
+    },
+  );
+  testWidgets(
+    'failed explanation cannot reuse the previous viewer or offer identifier exchange',
+    (t) async {
+      first.access!
+        ..groups = ['Former team']
+        ..groupCount = 1;
+      await start(t, phone: true);
+      expect(find.text('Former team'), findsOneWidget);
+      server.signIn(refOf('b'), characterId: '1', memberId: '424242');
+      first.access = null;
+      await app.container.read(accountProvider.notifier).checkViewer();
+      await t.pumpAndSettle();
+      expect(find.text('Former team'), findsNothing);
+      expect(find.textContaining('424242'), findsNothing);
+      expect(find.text(_copy), findsNothing);
       hidden();
-      await _press(t, find.text(_copy));
-      expect(find.text('Copied'), findsOneWidget);
-      hidden();
-    }
-    expect(copies, [
-      for (var i = 0; i < 2; i++) {'text': '9007199254740993'},
-    ]);
-  });
-  testWidgets('The clipboard accepts or refuses the write', (t) async {
-    var fail = true;
-    final calls = clipboard(
-      t,
-      send: () async {
-        if (fail) throw PlatformException(code: 'denied');
-      },
-    );
-    await start(t, phone: true);
-    await _press(t, find.text(_copy));
-    expect(find.textContaining("Kaname couldn't copy it."), findsOneWidget);
-    hidden();
-    fail = false;
-    await _press(t, find.text('Try again'));
-    expect(calls, hasLength(2));
-    expect(find.text('Copied'), findsOneWidget);
-    await t.pump(const Duration(milliseconds: 2600));
-    expect(find.text(_copy), findsOneWidget);
-  });
-  testWidgets('The viewer changes while opening Settings', (t) async {
-    final pending = Completer<void>();
-    final calls = clipboard(t, send: () => pending.future);
-    await start(t);
-    await _press(t, find.text(_copy));
-    server.signIn(refOf('b'), characterId: '1', memberId: '424242');
-    await app.container.read(accountProvider.notifier).checkViewer();
-    await t.pumpAndSettle();
-    pending.complete();
-    await t.pumpAndSettle();
-    expect(find.text('Copied'), findsNothing);
-    await _press(t, find.text(_copy));
-    expect(calls.last, {'text': '424242'});
-  });
+    },
+  );
   Future<void> scrollToAccess(WidgetTester t) async {
     final heading = find.textContaining('Your access', skipOffstage: false);
     await t.ensureVisible(heading);
@@ -198,11 +205,13 @@ void main() {
       findsOneWidget,
     );
   });
-  testWidgets('Missing access explanation', (t) async {
+  testWidgets('retry restores focus to Your access without a copy action', (
+    t,
+  ) async {
     first.access = null;
     await start(t);
     expect(find.text("Kaname couldn't load your access."), findsOneWidget);
-    expect(find.text(_copy), findsOneWidget);
+    expect(find.text(_copy), findsNothing);
     first = accountBatch(1, total: 2);
     await _press(t, find.text('Try again'));
     _focused(t, find.text('Your access'));

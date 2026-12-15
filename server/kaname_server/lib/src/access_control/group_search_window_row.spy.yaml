@@ -1,0 +1,11 @@
+### Admission instants only, shared by every session on one account.
+class: GroupSearchWindowRow
+table: access_group_search_window
+serverOnly: true
+fields:
+  accountId: int, relation(parent=member_account, onDelete=Cascade), unique
+  admitted: List<int>
+  lastSearch: DateTime
+indexes:
+  access_group_search_expiry_idx:
+    fields: lastSearch

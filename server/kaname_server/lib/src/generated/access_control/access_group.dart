@@ -21,13 +21,19 @@ abstract class AccessGroup
     required this.label,
     required this.isProtected,
     this.grants,
-  });
+    int? memberCount,
+    this.managerCount,
+    this.activeAdmins,
+  }) : memberCount = memberCount ?? 0;
 
   factory AccessGroup({
     required String id,
     required String label,
     required bool isProtected,
     List<String>? grants,
+    int? memberCount,
+    int? managerCount,
+    int? activeAdmins,
   }) = _AccessGroupImpl;
 
   factory AccessGroup.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -42,6 +48,9 @@ abstract class AccessGroup
           : _iwxagaxh.Protocol().deserialize<List<String>>(
               jsonSerialization['grants'],
             ),
+      memberCount: jsonSerialization['memberCount'] as int?,
+      managerCount: jsonSerialization['managerCount'] as int?,
+      activeAdmins: jsonSerialization['activeAdmins'] as int?,
     );
   }
 
@@ -53,6 +62,12 @@ abstract class AccessGroup
 
   List<String>? grants;
 
+  int memberCount;
+
+  int? managerCount;
+
+  int? activeAdmins;
+
   /// Returns a shallow copy of this [AccessGroup]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -61,6 +76,9 @@ abstract class AccessGroup
     String? label,
     bool? isProtected,
     List<String>? grants = const _is.$UndefinedList<String>(),
+    int? memberCount,
+    int? managerCount,
+    int? activeAdmins,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -70,6 +88,9 @@ abstract class AccessGroup
       'label': label,
       'isProtected': isProtected,
       if (grants != null) 'grants': grants?.toJson(),
+      'memberCount': memberCount,
+      if (managerCount != null) 'managerCount': managerCount,
+      if (activeAdmins != null) 'activeAdmins': activeAdmins,
     };
   }
 
@@ -81,6 +102,9 @@ abstract class AccessGroup
       'label': label,
       'isProtected': isProtected,
       if (grants != null) 'grants': grants?.toJson(),
+      'memberCount': memberCount,
+      if (managerCount != null) 'managerCount': managerCount,
+      if (activeAdmins != null) 'activeAdmins': activeAdmins,
     };
   }
 
@@ -90,13 +114,26 @@ abstract class AccessGroup
   }
 }
 
+class _Undefined {}
+
 class _AccessGroupImpl extends AccessGroup {
   _AccessGroupImpl({
     required String id,
     required String label,
     required bool isProtected,
     List<String>? grants,
-  }) : super._(id: id, label: label, isProtected: isProtected, grants: grants);
+    int? memberCount,
+    int? managerCount,
+    int? activeAdmins,
+  }) : super._(
+         id: id,
+         label: label,
+         isProtected: isProtected,
+         grants: grants,
+         memberCount: memberCount,
+         managerCount: managerCount,
+         activeAdmins: activeAdmins,
+       );
 
   /// Returns a shallow copy of this [AccessGroup]
   /// with some or all fields replaced by the given arguments.
@@ -107,6 +144,9 @@ class _AccessGroupImpl extends AccessGroup {
     String? label,
     bool? isProtected,
     List<String>? grants = const _is.$UndefinedList<String>(),
+    int? memberCount,
+    Object? managerCount = _Undefined,
+    Object? activeAdmins = _Undefined,
   }) {
     return AccessGroup(
       id: id ?? this.id,
@@ -115,6 +155,9 @@ class _AccessGroupImpl extends AccessGroup {
       grants: grants is _is.UndefinedSentinel
           ? this.grants?.map((e0) => e0).toList()
           : grants,
+      memberCount: memberCount ?? this.memberCount,
+      managerCount: managerCount is int? ? managerCount : this.managerCount,
+      activeAdmins: activeAdmins is int? ? activeAdmins : this.activeAdmins,
     );
   }
 }

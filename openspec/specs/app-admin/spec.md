@@ -21,7 +21,7 @@ Admin SHALL require the exact viewer's confirmed capability. `access.admin` allo
 #### Scenario: A manager has no Admin capability
 - **WHEN** a viewer only manages a delegated group or has no Admin capability
 - **THEN** Admin is absent from the rail and bottom bar and a direct visit shows no protected page or data
-- **AND** a delegated manager still reaches their existing access-management page under Settings
+- **AND** a delegated manager still reaches Groups and access under Corp for their own groups
 
 #### Scenario: A direct Admin address survives uncertain or lost access
 - **WHEN** a protected address is opened before access is confirmed or the current viewer's access is later unavailable or revoked

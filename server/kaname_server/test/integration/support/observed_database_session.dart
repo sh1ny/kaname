@@ -42,7 +42,7 @@ final class ObservedDatabaseSession extends Session {
   final Future<void> Function(Transaction)? afterAccountLock;
   var _accountLockObserved = false;
 
-  /// Runs the initial SQL lock request without wall-clock deadlines.
+  /// Removes SQL deadlines before the first query of [transactionNumber].
   ///
   /// In this test session only, the preceding transaction-local settings
   /// disable both SQL deadlines. The test must supply its own hang guard.
@@ -60,8 +60,12 @@ final class ObservedDatabaseSession extends Session {
         _transactionsStarted < transactionNumber &&
         (beforeTransaction != null ||
             afterBegin != null ||
-            beforeCommit != null);
-    final unbounded = unboundedFirstLock && !_firstQuerySent;
+            beforeCommit != null ||
+            unboundedFirstLock);
+    final unbounded =
+        unboundedFirstLock &&
+        _transactionsStarted == transactionNumber &&
+        !_firstQuerySent;
     final find = _firstFindStarted ? null : beforeFirstFind;
     final accountLock = _accountLockObserved ? null : afterAccountLock;
     final read = _firstReadObserved ? null : afterFirstRead;
@@ -145,6 +149,21 @@ final class _ObservedTransaction implements Database {
       settings: settings,
     );
   }
+
+  @override
+  Future<T?> findById<T extends TableRow<dynamic>>(
+    Object id, {
+    Transaction? transaction,
+    Include? include,
+    LockMode? lockMode,
+    LockBehavior? lockBehavior,
+  }) => _real.findById<T>(
+    id,
+    transaction: transaction,
+    include: include,
+    lockMode: lockMode,
+    lockBehavior: lockBehavior,
+  );
 
   @override
   Future<T?> findFirstRow<T extends TableRow<dynamic>>({
