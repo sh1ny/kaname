@@ -112,6 +112,7 @@ class _Harness {
 
   Future<void> accept(WidgetTester tester) async {
     container.read(testBearerProvider.notifier).set('synthetic-admin-bearer');
+    container.read(staticDataAdminAuthorityProvider);
     await tester.pump();
   }
 

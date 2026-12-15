@@ -10,6 +10,7 @@ import '../../access_control/logic/connected_access.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../settings/logic/section_requests.dart';
 import '../../settings/settings_sections.dart';
+import '../../settings/ui/settings_screen.dart';
 import '../logic/area_registry.dart';
 import '../logic/area_visibility.dart';
 import '../logic/breakpoint.dart';
@@ -250,7 +251,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
       });
     }
     final admin = currentArea?.id == BuiltInArea.admin.id ? currentArea : null;
-    final currentPage = admin == null ? null : widget.registry.pageAt(path);
+    final currentPage = widget.registry.pageAt(path);
     final showAdminTitle =
         admin != null &&
         currentPage != null &&
@@ -345,6 +346,11 @@ class _AppFrameState extends ConsumerState<AppFrame> {
         destinations: destinations,
         crumbs: crumbs,
         title: title,
+        headingPath:
+            currentPage?.headingInTopBar == true &&
+                (admin == null || showAdminTitle)
+            ? path
+            : null,
         pages: pages,
         isSettings: settings != null,
         closeInspector: closeInspector,
@@ -361,6 +367,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     required List<ShellDestination> destinations,
     required List<Crumb> crumbs,
     required String title,
+    required String? headingPath,
     required List<SidebarPage>? pages,
     required bool isSettings,
     required VoidCallback closeInspector,
@@ -376,6 +383,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
             _breakpoint = breakpoint;
           }
           final narrow = breakpoint == ShellBreakpoint.narrow;
+          final headingInBar = narrow && headingPath != null;
           final sidebar = ShellSidebar(
             title: pages != null && !isSettings
                 ? l10n.areaAdmin
@@ -406,6 +414,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
                   title: title,
                   searchRequests: _searchRequests,
                   onPageOpened: _mainFocus.requestFocus,
+                  headingPath: headingInBar ? headingPath : null,
                   inlineSearch: !narrow,
                   inspectorOpen: inspectorOpen,
                   onInspectorToggle: _toggleInspector,
@@ -473,7 +482,9 @@ class _AppFrameState extends ConsumerState<AppFrame> {
                             builder: (context, progress) => ShellDrawer(
                               progress: progress,
                               onClose: () => _closeDrawer(restoreFocus: true),
-                              child: sidebar,
+                              child: pages == null
+                                  ? sidebar
+                                  : SettingsPhoneControls(child: sidebar),
                             ),
                           ),
                         ),

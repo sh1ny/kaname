@@ -162,8 +162,17 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
       if (_connectedAuthority == next) return;
       _connectedAuthority = next;
       _credential = next?.credential;
-      _authorityEpoch++;
-      _publish();
+      final epoch = ++_authorityEpoch;
+      // The grant may be recomputed by the page while it mounts. Publish
+      // after that build, and advance whether the grant or visibility won
+      // the race back to the page. A changed viewer owns a new lifetime.
+      scheduleMicrotask(() {
+        if (!_built || lifetime != _lifetime || epoch != _authorityEpoch) {
+          return;
+        }
+        if (_credential != null && _pollTimer == null) _advanceFollow();
+        _publish();
+      });
     });
     ref.listen(staticDataAdminVisibleProvider, (_, shown) {
       _visible = shown;

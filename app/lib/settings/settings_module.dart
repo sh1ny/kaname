@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../access_control/logic/access_visibility.dart';
@@ -36,6 +37,7 @@ final settingsModule = ShellModule(
       id: 'settings',
       path: settingsPath,
       label: (l) => l.settingsAppearance,
+      headingInTopBar: true,
       synonyms: (l) => [l.navSettings, l.commandSynonymsTheme],
       builder: (context) => SettingsScreen(
         title: AppLocalizations.of(context).settingsAppearance,
@@ -47,12 +49,14 @@ final settingsModule = ShellModule(
       id: 'keyboard',
       path: keyboardPath,
       label: (l) => l.settingsKeyboard,
+      headingInTopBar: true,
       builder: (_) => const _KeyboardPage(),
     ),
     ShellPage(
       id: 'server-connection',
       path: serverSectionLocation,
       label: (l) => l.settingsConnection,
+      headingInTopBar: true,
       synonyms: (l) => [
         l.commandSynonymsServer,
         l.settingsDeviceGameData,
@@ -68,6 +72,7 @@ final settingsModule = ShellModule(
       id: 'about',
       path: aboutPath,
       label: (l) => l.settingsAbout,
+      headingInTopBar: true,
       builder: (context) => SettingsScreen(
         title: AppLocalizations.of(context).settingsAbout,
         children: const [AboutSection()],
@@ -84,6 +89,7 @@ final settingsModule = ShellModule(
       id: 'eve-requests',
       path: ownRequestsPath,
       label: (l) => l.settingsOwnRequests,
+      headingInTopBar: true,
       builder: (_) => const OwnRequestsPage(),
       listedWhen: _connected,
     ),
@@ -91,6 +97,7 @@ final settingsModule = ShellModule(
       id: 'this-computer',
       path: thisComputerPath,
       label: (l) => l.settingsThisComputer,
+      headingInTopBar: true,
       builder: (_) => const _ThisComputerPage(),
       listedWhen: desktopHolderSupportedProvider,
     ),
@@ -105,7 +112,7 @@ final settingsModule = ShellModule(
       id: 'access-management',
       path: accessManagementPath,
       label: (l) => l.pageAccessManagement,
-      synonyms: (l) => [l.accessTitle, l.accessManage],
+      synonyms: (l) => [l.accessTitle, l.accessManage, l.accessLegacySearch],
       builder: (context) => PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
@@ -130,19 +137,22 @@ class _ThisComputerPage extends ConsumerWidget {
     final desktop = ref.watch(desktopHolderSupportedProvider);
     final connected = ref.watch(_connected);
     return SettingsScreen(
-      title: desktop ? l.settingsThisComputer : l.settingsDesktopOnly,
+      title: l.settingsThisComputer,
       description: desktop ? l.settingsDesktopIntro : l.settingsDesktopOnlyBody,
       children: [
         if (desktop)
           const EsiAccountSection()
-        else if (connected)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: OutlinedButton(
-              onPressed: () => context.go(accountPath),
-              child: Text(l.accountOpenPage),
+        else ...[
+          Text(l.settingsDesktopOnly, style: EmberType.uiHeading),
+          if (connected)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton(
+                onPressed: () => context.go(accountPath),
+                child: Text(l.accountOpenPage),
+              ),
             ),
-          ),
+        ],
       ],
     );
   }

@@ -134,6 +134,7 @@ final class ShellPage {
     required this.builder,
     this.capability,
     this.inSidebar = true,
+    this.headingInTopBar = false,
     this.visibleWhen,
     this.listedWhen,
     this.synonyms,
@@ -159,6 +160,9 @@ final class ShellPage {
 
   /// Whether this page is an area landing candidate and an item in its list.
   final bool inSidebar;
+
+  /// Makes the top bar the page heading at phone widths.
+  final bool headingInTopBar;
 
   /// A confirmed access condition for offering this page in lists.
   final PageVisibility? visibleWhen;

@@ -192,15 +192,25 @@ void main() {
   testWidgets('access management is not listed for unconfirmed or no-groups '
       'access', (tester) async {
     await _pump(tester);
-    await _type(tester, 'access');
-    expect(find.byKey(QuickSearchKeys.page('access-management')), findsNothing);
+    for (final query in ['access', 'management']) {
+      await _type(tester, query);
+      expect(
+        find.byKey(QuickSearchKeys.page('access-management')),
+        findsNothing,
+      );
+    }
   });
 
   testWidgets('access management is not listed for confirmed access that '
       'manages no groups', (tester) async {
     await _pump(tester, overrides: [_access(_ready(managesGroups: false))]);
-    await _type(tester, 'access');
-    expect(find.byKey(QuickSearchKeys.page('access-management')), findsNothing);
+    for (final query in ['access', 'management']) {
+      await _type(tester, query);
+      expect(
+        find.byKey(QuickSearchKeys.page('access-management')),
+        findsNothing,
+      );
+    }
   });
 
   for (final (label, grants) in [
@@ -265,10 +275,11 @@ void main() {
       tester,
       overrides: [_access(_ready(managesGroups: true))],
     );
-    await _type(tester, 'access');
-
     final row = find.byKey(QuickSearchKeys.page('access-management'));
-    expect(_inPanel(row), findsOne);
+    for (final query in ['access', 'management', 'access management']) {
+      await _type(tester, query);
+      expect(_inPanel(row), findsOne, reason: 'query: $query');
+    }
     expect(find.byKey(QuickSearchKeys.page('install-health')), findsNothing);
     expect(find.byKey(ShellKeys.rail('admin')), findsNothing);
     await tester.tap(row);

@@ -208,7 +208,9 @@ final class _Fixture {
 
   Future<void> accept(String key) async {
     container.read(testBearerProvider.notifier).set(key);
-    await _flush();
+    // Resolve the new grant before waiting for its queued publication.
+    container.read(staticDataAdminAuthorityProvider);
+    await Future<void>.value();
     expect(state, isA<Admin>());
   }
 
@@ -688,8 +690,13 @@ void main() {
       await f.record(AdminOperationReadState.running);
       await f.clock.elapse(const Duration(seconds: 5));
       expect(f.api.reads, hasLength(1));
-      await f.accept('key A');
       f.setVisible(true);
+      expect(
+        f.api.reads,
+        hasLength(1),
+        reason: 'visibility returned before the grant',
+      );
+      await f.accept('key A');
       expect(f.api.reads, hasLength(2));
       expect(f.api.reads.last.id, id);
     },

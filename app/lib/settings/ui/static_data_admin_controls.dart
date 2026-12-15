@@ -12,6 +12,7 @@ import '../../static_data/logic/admin_session_state.dart';
 import '../../static_data/logic/server_static_data_status_notifier.dart';
 import '../logic/section_requests.dart';
 import '../settings_sections.dart';
+import 'settings_screen.dart';
 import 'static_data_public_reason.dart';
 
 typedef _Draft = ({
@@ -107,6 +108,10 @@ class _StaticDataAdminControlsState
     final newer = to > from;
     final route = DialogRoute<bool>(
       context: context,
+      themes: InheritedTheme.capture(
+        from: context,
+        to: Navigator.of(context, rootNavigator: true).context,
+      ),
       builder: (context) => AlertDialog(
         title: Text(
           newer
@@ -258,28 +263,37 @@ class _StaticDataAdminControlsState
             !status.busy &&
             job == null &&
             message is! AdminJobUnknown)
-          Wrap(
-            spacing: EmberSpace.sm,
-            runSpacing: EmberSpace.sm,
-            children: [
-              FilledButton(
-                onPressed: () {
-                  if (_buildsChanged) setState(() => _buildsChanged = false);
-                  controller.updateNow();
-                },
-                child: Text(l10n.sdAdminUpdate),
+          _updateActions(context, [
+            FilledButton(
+              onPressed: () {
+                if (_buildsChanged) setState(() => _buildsChanged = false);
+                controller.updateNow();
+              },
+              child: Text(l10n.sdAdminUpdate),
+            ),
+            if (status.activeBuild != null && status.previousBuild != null)
+              OutlinedButton(
+                onPressed: _confirmRollback,
+                child: Text(l10n.sdAdminRollback),
               ),
-              if (status.activeBuild != null && status.previousBuild != null)
-                OutlinedButton(
-                  onPressed: _confirmRollback,
-                  child: Text(l10n.sdAdminRollback),
-                ),
-            ],
-          ),
+          ]),
       ],
     );
   }
 }
+
+Widget _updateActions(BuildContext context, List<Widget> buttons) =>
+    SettingsPhoneControls.active(context)
+    ? Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: EmberSpace.sm,
+        children: buttons,
+      )
+    : Wrap(
+        spacing: EmberSpace.sm,
+        runSpacing: EmberSpace.sm,
+        children: buttons,
+      );
 
 /// Auto-update is independent of the current update or rollback job.
 final class StaticDataAutoUpdate extends ConsumerWidget {

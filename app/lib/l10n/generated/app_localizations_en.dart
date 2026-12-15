@@ -2962,6 +2962,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accessManage => 'Manage access groups';
 
   @override
+  String get accessLegacySearch => 'Access management';
+
+  @override
   String get accessGroups => 'Groups';
 
   @override

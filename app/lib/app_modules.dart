@@ -25,6 +25,7 @@ final _routeTotalsModule = ShellModule(
       path: routeTotalsPath,
       label: (l10n) => l10n.requestTotalsTitle,
       capability: esiRouteTotalsPermission,
+      headingInTopBar: true,
       builder: (_) => const RouteTotalsPage(),
     ),
   ],
@@ -39,6 +40,7 @@ final _adminStaticDataModule = ShellModule(
       path: adminStaticDataPath,
       label: (l) => l.sdTitle,
       capability: staticDataAdminPermission,
+      headingInTopBar: true,
       builder: (context) => const StaticDataAdminSection(),
     ),
     ShellPage(
@@ -47,6 +49,7 @@ final _adminStaticDataModule = ShellModule(
       label: (l) => l.sdReportTitle,
       synonyms: (l) => [l.pageChangeReport],
       capability: staticDataAdminPermission,
+      headingInTopBar: true,
       inSidebar: false,
       builder: (_) => const ChangeReportPage(),
     ),

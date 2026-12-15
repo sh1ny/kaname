@@ -69,6 +69,7 @@ void main() {
 
   for (final (address, page) in const [
     ('/settings?pane=one#server', 'Server connection'),
+    ('/settings/access', 'Groups and access'),
     ('/admin/health', 'Admin'),
     ('/settings/static-data/report', 'Admin'),
   ]) {
@@ -82,15 +83,18 @@ void main() {
     });
   }
 
-  testWidgets('an unknown address', (tester) async {
-    final rig = GateRig();
-    await rig.pump(tester, location: '/no-such-area');
+  for (final path in ['/no-such-area', '/admin/no-such-page']) {
+    testWidgets('an unknown address $path', (tester) async {
+      final rig = GateRig();
+      final app = await rig.pump(tester, location: path);
 
-    expect(find.byKey(SignInKeys.headingGeneric), findsOne);
-    expect(find.byKey(SignInKeys.headingPage), findsNothing);
-    expect(find.byKey(SignInKeys.pageName), findsNothing);
-    expect(find.textContaining('no-such-area'), findsNothing);
-  });
+      expect(find.byKey(SignInKeys.headingGeneric), findsOne);
+      expect(find.byKey(SignInKeys.headingPage), findsNothing);
+      expect(find.byKey(SignInKeys.pageName), findsNothing);
+      expect(find.textContaining(path), findsNothing);
+      expect(app.router.routeInformationProvider.value.uri.path, path);
+    });
+  }
 
   testWidgets('the pilot presses the button', (tester) async {
     final rig = GateRig();

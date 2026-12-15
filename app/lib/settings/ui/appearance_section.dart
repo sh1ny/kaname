@@ -6,6 +6,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../data/theme_choice.dart';
 import '../logic/theme_choice_notifier.dart';
 import 'settings_keys.dart';
+import 'settings_screen.dart';
 import 'settings_section.dart';
 
 /// The Appearance section: the System, Dark or Light choice.
@@ -21,6 +22,41 @@ class AppearanceSection extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final choice = ref.watch(themeChoiceProvider);
     final colors = EmberColors.of(context);
+    final phone = SettingsPhoneControls.active(context);
+    final label = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(l10n.settingsTheme, style: EmberType.uiHeading),
+        ),
+        Text(
+          l10n.settingsThemeSystemHint,
+          style: EmberType.label.copyWith(color: colors.inkSecondary),
+        ),
+      ],
+    );
+    final control = EmberSegmentedControl<ThemeChoice>(
+      semanticLabel: l10n.themeChoiceLabel,
+      value: choice,
+      onChanged: ref.read(themeChoiceProvider.notifier).select,
+      fillWidth: phone,
+      optionHeight: phone
+          ? SettingsPhoneControls.touchHeight
+          : EmberSize.segment,
+      segments: [
+        for (final option in ThemeChoice.values)
+          EmberSegment(
+            value: option,
+            key: SettingsKeys.themeOption(option),
+            label: switch (option) {
+              ThemeChoice.system => l10n.themeSystem,
+              ThemeChoice.dark => l10n.themeDark,
+              ThemeChoice.light => l10n.themeLight,
+            },
+          ),
+      ],
+    );
 
     return SettingsPanel(
       key: SettingsKeys.appearance,
@@ -28,44 +64,17 @@ class AppearanceSection extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: EmberSpace.md,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: EmberSpace.xl,
-            runSpacing: EmberSpace.md,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(l10n.settingsTheme, style: EmberType.uiHeading),
-                  ),
-                  Text(
-                    l10n.settingsThemeSystemHint,
-                    style: EmberType.label.copyWith(color: colors.inkSecondary),
-                  ),
-                ],
-              ),
-              EmberSegmentedControl<ThemeChoice>(
-                semanticLabel: l10n.themeChoiceLabel,
-                value: choice,
-                onChanged: ref.read(themeChoiceProvider.notifier).select,
-                segments: [
-                  for (final option in ThemeChoice.values)
-                    EmberSegment(
-                      value: option,
-                      key: SettingsKeys.themeOption(option),
-                      label: switch (option) {
-                        ThemeChoice.system => l10n.themeSystem,
-                        ThemeChoice.dark => l10n.themeDark,
-                        ThemeChoice.light => l10n.themeLight,
-                      },
-                    ),
-                ],
-              ),
-            ],
-          ),
+          if (phone) ...[
+            label,
+            control,
+          ] else
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: EmberSpace.xl,
+              runSpacing: EmberSpace.md,
+              children: [label, control],
+            ),
           if (ref.watch(themeSaveFailedProvider))
             Semantics(
               liveRegion: true,

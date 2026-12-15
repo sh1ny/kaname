@@ -3,7 +3,62 @@ import 'package:go_router/go_router.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../shell/logic/breakpoint.dart';
 import '../logic/section_requests.dart';
+
+/// Gives Settings and Admin controls a 48px target at phone widths.
+final class SettingsPhoneControls extends StatelessWidget {
+  /// Applies the touch sizing to [child] without changing the app theme.
+  const SettingsPhoneControls({required this.child, super.key});
+
+  /// Page, dialog or drawer contents.
+  final Widget child;
+
+  /// The minimum phone target for a control outside the button themes.
+  static const double touchHeight = 48;
+
+  /// Whether the frame uses its phone layout, including the top-bar heading.
+  static bool active(BuildContext context) =>
+      ShellBreakpoint.of(MediaQuery.sizeOf(context).width) ==
+      ShellBreakpoint.narrow;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    ButtonStyle size(ButtonStyle? style) =>
+        (style ?? const ButtonStyle()).copyWith(
+          minimumSize: const WidgetStatePropertyAll(Size.square(touchHeight)),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        );
+    return Theme(
+      data: active(context)
+          ? theme.copyWith(
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              filledButtonTheme: FilledButtonThemeData(
+                style: size(theme.filledButtonTheme.style),
+              ),
+              outlinedButtonTheme: OutlinedButtonThemeData(
+                style: size(theme.outlinedButtonTheme.style),
+              ),
+              textButtonTheme: TextButtonThemeData(
+                style: size(theme.textButtonTheme.style),
+              ),
+              iconButtonTheme: IconButtonThemeData(
+                style: size(theme.iconButtonTheme.style).copyWith(
+                  maximumSize: const WidgetStatePropertyAll(
+                    Size.square(touchHeight),
+                  ),
+                ),
+              ),
+              inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+                constraints: const BoxConstraints(minHeight: touchHeight),
+              ),
+            )
+          : theme,
+      child: child,
+    );
+  }
+}
 
 /// The layout and keyboard heading of a Settings or Admin page.
 class SettingsScreen extends StatelessWidget {
@@ -33,63 +88,70 @@ class SettingsScreen extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final narrow = constraints.maxWidth < 600;
-      final side = narrow ? EmberSpace.lg : EmberSpace.xxl;
-      final colors = EmberColors.of(context);
-      final heading = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: EmberSpace.xs,
-        children: [
-          SettingsHeading(
-            child: Text(
-              title,
-              style: EmberType.headline.copyWith(color: colors.ink),
-            ),
-          ),
-          if (description case final text?)
-            Text(
-              text,
-              style: EmberType.body.copyWith(color: colors.inkSecondary),
-            ),
-        ],
-      );
-      final primary = action;
-      return SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(side, 44, side, EmberSpace.xxl),
-        child: Align(
-          alignment: AlignmentDirectional.topStart,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: EmberSpace.lg,
-              children: [
-                if (primary == null)
-                  heading
-                else if (narrow)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: EmberSpace.sm,
-                    children: [heading, primary],
-                  )
-                else
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: EmberSpace.md,
-                    children: [
-                      Expanded(child: heading),
-                      primary,
-                    ],
+  Widget build(BuildContext context) => SettingsPhoneControls(
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final inBar = SettingsPhoneControls.active(context);
+        final narrow = constraints.maxWidth < 600 || inBar;
+        final side = narrow ? EmberSpace.lg : EmberSpace.xxl;
+        final colors = EmberColors.of(context);
+        final intro = description == null
+            ? null
+            : Text(
+                description!,
+                style: EmberType.body.copyWith(color: colors.inkSecondary),
+              );
+        final heading = inBar
+            ? intro
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: EmberSpace.xs,
+                children: [
+                  SettingsHeading(
+                    child: Text(
+                      title,
+                      style: EmberType.headline.copyWith(color: colors.ink),
+                    ),
                   ),
-                ...children,
-              ],
+                  ?intro,
+                ],
+              );
+        final primary = action;
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            side,
+            inBar ? EmberSpace.lg : 44,
+            side,
+            EmberSpace.xxl,
+          ),
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxWidth),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: EmberSpace.lg,
+                children: [
+                  if (primary == null || narrow) ...[
+                    ?heading,
+                    ?primary,
+                  ] else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: EmberSpace.md,
+                      children: [
+                        Expanded(child: heading!),
+                        primary,
+                      ],
+                    ),
+                  ...children,
+                ],
+              ),
             ),
           ),
-        ),
-      );
-    },
+        );
+      },
+    ),
   );
 }
 
@@ -170,20 +232,7 @@ class _SettingsHeadingState extends ConsumerState<SettingsHeading> {
     });
     return Focus(
       focusNode: _focus,
-      child: ListenableBuilder(
-        listenable: _focus,
-        builder: (context, child) => DecoratedBox(
-          decoration: ShapeDecoration(
-            shape: EmberFocusBorder(
-              radius: EmberRadius.s,
-              focus: EmberColors.of(context).focus,
-              ring: _focus.hasFocus ? 1 : 0,
-            ),
-          ),
-          child: child,
-        ),
-        child: Semantics(header: true, child: widget.child),
-      ),
+      child: Semantics(header: true, child: widget.child),
     );
   }
 }

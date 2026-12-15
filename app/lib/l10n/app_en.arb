@@ -1699,6 +1699,8 @@
   "accessEmptyGroupPage": "No groups on this page.",
   "accessNoPermissions": "No access permissions.",
   "accessManage": "Manage access groups",
+  "accessLegacySearch": "Access management",
+  "@accessLegacySearch": {"description": "Former page name, accepted only as a search term."},
   "accessGroups": "Groups",
   "accessBackToGroups": "Back to groups",
   "accessAdministrators": "Administrators",

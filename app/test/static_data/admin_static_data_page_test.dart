@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kaname_app/access_control/logic/connected_access.dart';
+import 'package:kaname_app/settings/settings_sections.dart';
 import 'package:kaname_app/static_data/logic/server_static_data_status_notifier.dart';
 import 'package:kaname_client/kaname_client.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,6 +35,41 @@ Future<void> _press(WidgetTester tester, String label) async {
 }
 
 void main() {
+  testWidgets('Static data has one focused phone heading and tall controls', (
+    tester,
+  ) async {
+    await withInstallAdmin(
+      tester,
+      location: _page,
+      size: const Size(390, 844),
+      grants: ['static-data.admin'],
+      configure: (f) =>
+          f.staticOperation = (method, _) => fail('Unexpected: $method'),
+      run: (f) async {
+        f.status.complete(_status(_newer, _older));
+        await tester.pumpAndSettle();
+        final title = find.text('Static data');
+        expect(title, findsOneWidget);
+        expect(Focus.of(tester.element(title)).hasPrimaryFocus, isTrue);
+        final update = tester.getSize(
+          find.widgetWithText(FilledButton, 'Update now'),
+        );
+        expect(update.height, greaterThanOrEqualTo(48));
+        expect(update.width, greaterThan(350));
+        expect(
+          tester
+              .getSize(find.widgetWithText(OutlinedButton, 'Roll back'))
+              .height,
+          greaterThanOrEqualTo(48),
+        );
+        expect(
+          tester.getSize(find.byType(Switch)).height,
+          greaterThanOrEqualTo(48),
+        );
+      },
+    );
+  });
+
   for (final (outcome, message) in [
     (
       SdeAdminOperationOutcome.staged,
@@ -317,6 +353,62 @@ void main() {
       },
     );
   });
+
+  testWidgets(
+    'An admitted update resumes after the report and a fresh access check',
+    (tester) async {
+      final resumed = Completer<http.Response>();
+      final checked = Completer<http.Response>();
+      await withInstallAdmin(
+        tester,
+        location: _page,
+        grants: ['static-data.admin'],
+        configure: (f) =>
+            f.staticOperation = (method, _) async => switch (method) {
+              'updateNow' => adminReply(
+                AdminAnswer(outcome: AdminAnswerOutcome.started),
+              ),
+              'operation' when f.count('operation') == 1 => adminReply(
+                AdminOperationAnswer(state: AdminOperationReadState.running),
+              ),
+              'operation' => resumed.future,
+              _ => fail('Unexpected: $method'),
+            },
+        run: (f) async {
+          f.status.complete(_status(_newer, _older));
+          await tester.pumpAndSettle();
+          await _press(tester, 'Update now');
+          expect(f.count('operation'), 1);
+          f.shell.router.go(adminStaticDataReportPath);
+          await tester.pumpAndSettle();
+          f.summary = () => checked.future;
+          f.shell.router.go(_page);
+          await tester.pumpAndSettle();
+          expect(f.count('operation'), 1);
+          checked.complete(
+            adminReply(
+              AccessSummary(
+                status: AccessStatus.ok,
+                accountId: '901',
+                capabilityIds: ['static-data.admin'],
+                managesGroups: false,
+                ordinaryCapabilities: [],
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(f.count('operation'), 2);
+          f.status.complete(_status(_newer, _older));
+          resumed.complete(
+            adminReply(
+              AdminOperationAnswer(state: AdminOperationReadState.running),
+            ),
+          );
+          await tester.pumpAndSettle();
+        },
+      );
+    },
+  );
 
   testWidgets(
     'A replacement viewer does not follow the earlier admitted update',

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/settings/data/theme_choice.dart';
 import 'package:kaname_app/settings/ui/settings_keys.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,6 +24,32 @@ void main() {
     expect(find.text('Server connection'), findsOneWidget);
     expect(find.text('Keyboard'), findsOneWidget);
   });
+
+  testWidgets(
+    'Appearance has one focused phone heading and full-width theme choices',
+    (tester) async {
+      await pumpShell(tester, size: const Size(390, 844));
+      final title = find.byKey(ShellKeys.pageTitle);
+      expect(find.text('Appearance'), findsOneWidget);
+      expect(Focus.of(tester.element(title)).hasPrimaryFocus, isTrue);
+      final system = tester.getRect(
+        find.byKey(SettingsKeys.themeOption(ThemeChoice.system)),
+      );
+      final dark = tester.getRect(
+        find.byKey(SettingsKeys.themeOption(ThemeChoice.dark)),
+      );
+      final light = tester.getRect(
+        find.byKey(SettingsKeys.themeOption(ThemeChoice.light)),
+      );
+      expect(system.top, dark.top);
+      expect(system.top, light.top);
+      expect(
+        [system, dark, light].map((r) => r.height),
+        everyElement(greaterThanOrEqualTo(48)),
+      );
+      expect(light.right - system.left, greaterThan(290));
+    },
+  );
 
   testWidgets('A 390px Settings drawer opens Server connection', (
     tester,

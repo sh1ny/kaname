@@ -4811,6 +4811,12 @@ abstract class AppLocalizations {
   /// **'Manage access groups'**
   String get accessManage;
 
+  /// Former page name, accepted only as a search term.
+  ///
+  /// In en, this message translates to:
+  /// **'Access management'**
+  String get accessLegacySearch;
+
   /// No description provided for @accessGroups.
   ///
   /// In en, this message translates to:

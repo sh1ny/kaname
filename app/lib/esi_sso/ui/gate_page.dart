@@ -421,11 +421,14 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     }
     final canonical = canonicalSettingsLocation(location, standalone: false);
     final destination = canonical?.path ?? path;
-    if (destination == adminLandingPath ||
-        destination.startsWith('$adminLandingPath/')) {
+    if (destination == adminLandingPath || path == legacyStaticDataReportPath) {
       return l10n.areaAdmin;
     }
-    return ref.read(areaRegistryProvider).pageAt(destination)?.label(l10n);
+    final page = ref.read(areaRegistryProvider).pageAt(destination);
+    if (page == null) return null;
+    return destination.startsWith('$adminLandingPath/')
+        ? l10n.areaAdmin
+        : page.label(l10n);
   }
 
   String get _returnTo {

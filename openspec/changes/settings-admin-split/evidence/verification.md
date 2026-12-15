@@ -11,12 +11,15 @@ Chrome for Testing 156.0.8078.80 ran the WebAssembly build behind the shipped Ca
 | View | Address | What the browser showed or did |
 |---|---|---|
 | Appearance | `/settings/appearance` | A signed-in bookmark focused the page heading. System mode followed both light and dark browser preferences. Settings listed Groups and access for an authorized viewer. |
-| Install health | `/admin/health` | The page opened for an authorized viewer and ran a check. The fixture showed Postgres and Redis up, without an imported build or an affiliation schedule. |
+| Install health | `/admin/health` | The page opened for an authorized viewer and ran a check. The fixture showed Postgres and Redis up, without an imported build or an affiliation schedule. Good results have check marks and tinted labels. Cards in each desktop row have equal height. |
+| Static data and What changed | `/admin/static-data` and `/admin/static-data/report` | The fixture has no builds. Static data reports that nothing has been imported, and What changed reports that there is no previous build. The browser test advances the report clock after reading each result so the next visit does not run into the database work limit. |
 | Groups and access | `/settings/access` | At 390 px, Escape closed the drawer and Enter reopened it from the restored focus. Choosing Groups and access closed the drawer and opened the existing group page. At 1440 px, the contextual sidebar listed the entry. |
 | Old Settings bookmarks | `/settings?pane=one#server` and the game-data bookmark | The sign-in return opened the canonical address. The game-data return preserved repeated query values and focused Game data on this device. Back did not add an alias entry. |
 | Old report bookmark | `/settings/static-data/report` | The bookmark opened the canonical report for an authorized viewer. An account without Admin access could not open it. |
 
-The 1440 × 900 and 390 × 844 captures show both light and dark. Appearance places the theme control beside its label in a wide window and beneath it on phone. The current row is highlighted. The interim drawer matches the existing Groups and access entry; the assignment page is unchanged. The app shows only shipped areas allowed by the viewer's grants.
+The 1440 × 900 and 390 × 844 captures show both light and dark. Appearance puts the theme control beside its label in a wide window. On phone, the control sits below the label and fills the card width. The interim drawer shows the existing Groups and access entry. The assignment page is unchanged. The app shows only shipped areas allowed by the viewer's grants.
+
+Widget tests check that Appearance, Install health, Static data and What changed have one focusable title on phone. The tests also check 48-pixel targets for the theme choices, Install health actions, Static data controls and report rows. The headings have no control ring. Install health keeps the heading type used on other Settings pages and uses the available desktop column width.
 
 ## In-flight checks
 
@@ -74,12 +77,14 @@ The named tests failed with each temporary change below. The source was restored
 | M25 | Accept a protected report reply after its page belonged to another viewer | A previous viewer cannot repopulate the change report |
 | M26 | Remove confirmed labels while the same viewer changes Admin pages | Going between Admin pages rechecks access |
 | M27 | Allow an already-fired busy retry to dispatch after sign-out | A queued busy retry cannot follow a signed-out viewer: timer fired=true |
+| M28 | Do not resume a pending follow when the grant returns after the page becomes visible | a denied setting write pauses reads without replacing the admitted job |
 
 ## Test runs
 
 | Check | Result |
 |---|---|
-| Complete app suite (`test/`) | 1,262 passed; 10 skipped |
+| Complete app suite (`test/`) | 1,269 passed; 10 skipped |
+| Complete Ember UI suite (`test/`) | 27 passed |
 | Affected server suites: access, affiliation, member-state and roster reads, call-log ingestion and release, Redis scheduling, public report, and health probes | 213 passed |
 | `mise run test:server:client` | 1 passed |
 | `mise run test:server:web` | 10 passed |

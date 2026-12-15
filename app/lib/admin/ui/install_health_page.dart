@@ -73,7 +73,7 @@ final class InstallHealthPage extends ConsumerWidget {
     return SettingsScreen(
       title: l10n.installHealthTitle,
       description: time,
-      maxWidth: 840,
+      maxWidth: 1116,
       action: AdminReadButton(
         primary: noAnswer,
         onPressed: snapshot.checking
@@ -97,54 +97,24 @@ final class InstallHealthPage extends ConsumerWidget {
             detail: l10n.installNoAnswerDetail,
             alert: true,
           ),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final singleColumn = constraints.maxWidth < 560;
-            final width = singleColumn
-                ? constraints.maxWidth
-                : (constraints.maxWidth - EmberSpace.md) / 2;
-            return Wrap(
-              spacing: EmberSpace.md,
-              runSpacing: EmberSpace.md,
-              children: [
-                SizedBox(
-                  width: width,
-                  child: _HealthTile(
-                    title: l10n.installDatabase,
-                    tile: database,
-                  ),
-                ),
-                SizedBox(
-                  width: width,
-                  child: _HealthTile(title: l10n.installCache, tile: cache),
-                ),
-                SizedBox(
-                  width: width,
-                  child: _HealthTile(
-                    title: l10n.sdTitle,
-                    tile: gameData,
-                    foot: switch ((staticGrant, snapshot.staticData)) {
-                      (true, RpcAnswered()) => OutlinedButton(
-                        onPressed: () => context.go(adminStaticDataPath),
-                        child: Text(l10n.installStaticOpen),
-                      ),
-                      (false, RpcAnswered()) when gameData.problem => Text(
-                        l10n.installAskStaticAdmin,
-                      ),
-                      _ => null,
-                    },
-                  ),
-                ),
-                SizedBox(
-                  width: width,
-                  child: _HealthTile(
-                    title: l10n.installSweepTitle,
-                    tile: sweep,
-                  ),
-                ),
-              ],
-            );
-          },
+        _HealthGrid(
+          database: _HealthTile(title: l10n.installDatabase, tile: database),
+          cache: _HealthTile(title: l10n.installCache, tile: cache),
+          gameData: _HealthTile(
+            title: l10n.sdTitle,
+            tile: gameData,
+            foot: switch ((staticGrant, snapshot.staticData)) {
+              (true, RpcAnswered()) => OutlinedButton(
+                onPressed: () => context.go(adminStaticDataPath),
+                child: Text(l10n.installStaticOpen),
+              ),
+              (false, RpcAnswered()) when gameData.problem => Text(
+                l10n.installAskStaticAdmin,
+              ),
+              _ => null,
+            },
+          ),
+          affiliation: _HealthTile(title: l10n.installSweepTitle, tile: sweep),
         ),
         if (grants?.contains(esiRouteTotalsPermission) == true)
           ListTile(
@@ -163,7 +133,43 @@ final class InstallHealthPage extends ConsumerWidget {
   }
 }
 
-enum _Tone { plain, good, warning, error }
+final class _HealthGrid extends StatelessWidget {
+  const _HealthGrid({
+    required this.database,
+    required this.cache,
+    required this.gameData,
+    required this.affiliation,
+  });
+
+  final Widget database;
+  final Widget cache;
+  final Widget gameData;
+  final Widget affiliation;
+
+  Widget _pair(Widget left, Widget right) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: EmberSpace.md,
+      children: [
+        Expanded(child: left),
+        Expanded(child: right),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: EmberSpace.md,
+      children: constraints.maxWidth < 560
+          ? [database, cache, gameData, affiliation]
+          : [_pair(database, cache), _pair(gameData, affiliation)],
+    ),
+  );
+}
+
+enum _Tone { plain, uncertain, good, warning, error }
 
 typedef _TileCopy = ({
   String tag,
@@ -183,12 +189,6 @@ final class _HealthTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = EmberColors.of(context);
-    final (ink, background, line) = switch (tile.tone) {
-      _Tone.plain => (colors.inkSecondary, colors.raised, colors.hairline),
-      _Tone.good => (colors.ok, colors.panel, colors.hairlineStrong),
-      _Tone.warning => (colors.warnInk, colors.warnBg, colors.warnLine),
-      _Tone.error => (colors.errInk, colors.errBg, colors.errLine),
-    };
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.panel,
@@ -211,25 +211,7 @@ final class _HealthTile extends StatelessWidget {
                     child: Text(title, style: EmberType.uiHeading),
                   ),
                 ),
-                Flexible(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: background,
-                      border: Border.all(color: line),
-                      borderRadius: BorderRadius.circular(EmberRadius.m),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: EmberSpace.sm,
-                        vertical: EmberSpace.xs,
-                      ),
-                      child: Text(
-                        tile.tag,
-                        style: EmberType.body.copyWith(color: ink),
-                      ),
-                    ),
-                  ),
-                ),
+                Flexible(child: _HealthBadge(tile.tag, tile.tone)),
               ],
             ),
             if (tile.detail case final detail?)
@@ -256,6 +238,105 @@ final class _HealthTile extends StatelessWidget {
       ),
     );
   }
+}
+
+final class _HealthBadge extends StatelessWidget {
+  const _HealthBadge(this.label, this.tone);
+  final String label;
+  final _Tone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = EmberColors.of(context);
+    final (ink, background, line, icon, iconColor) = switch (tone) {
+      _Tone.plain => (
+        colors.inkSecondary,
+        colors.raised,
+        colors.hairlineStrong,
+        null,
+        null,
+      ),
+      _Tone.uncertain => (
+        colors.inkTertiary,
+        null,
+        colors.hairlineStrong,
+        null,
+        null,
+      ),
+      _Tone.good => (
+        colors.ink,
+        colors.ok.withValues(alpha: .10),
+        colors.ok.withValues(alpha: .38),
+        Icons.check,
+        colors.ok,
+      ),
+      _Tone.warning => (
+        colors.warnInk,
+        colors.warnBg,
+        colors.warnLine,
+        Icons.warning_amber_outlined,
+        colors.warnInk,
+      ),
+      _Tone.error => (
+        colors.errInk,
+        colors.errBg,
+        colors.errLine,
+        Icons.warning_amber_outlined,
+        colors.errInk,
+      ),
+    };
+    final badge = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 5,
+        children: [
+          if (icon != null)
+            ExcludeSemantics(child: Icon(icon, size: 12, color: iconColor)),
+          Flexible(
+            child: Text(label, style: EmberType.label.copyWith(color: ink)),
+          ),
+        ],
+      ),
+    );
+    if (tone == _Tone.uncertain) {
+      return CustomPaint(painter: _DashedBadge(line), child: badge);
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: background,
+        border: Border.all(color: line),
+        borderRadius: BorderRadius.circular(EmberRadius.s),
+      ),
+      child: badge,
+    );
+  }
+}
+
+final class _DashedBadge extends CustomPainter {
+  const _DashedBadge(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outline = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          (Offset.zero & size).deflate(.5),
+          const Radius.circular(EmberRadius.s),
+        ),
+      );
+    final edge = outline.computeMetrics().single;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke;
+    for (var start = 0.0; start < edge.length; start += 5) {
+      canvas.drawPath(edge.extractPath(start, start + 3), stroke);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBadge oldDelegate) => oldDelegate.color != color;
 }
 
 final class _HealthCopy {
@@ -294,7 +375,7 @@ final class _HealthCopy {
       : _tile(
           l10n.installNotKnown,
           l10n.installTileMissing,
-          _Tone.plain,
+          _Tone.uncertain,
           problem: true,
         );
 
@@ -413,7 +494,7 @@ final class _HealthCopy {
           _tile(
             l10n.installSweepNotRun,
             l10n.installSweepNotRunDetail,
-            _Tone.plain,
+            _Tone.uncertain,
           ),
         RpcAnswered(
           value: AffiliationSweepReport(

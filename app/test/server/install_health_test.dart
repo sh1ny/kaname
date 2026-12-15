@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/shell/ui/shell_keys.dart';
 import 'package:kaname_client/kaname_client.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -91,6 +92,35 @@ void main() {
       },
     );
   });
+
+  testWidgets(
+    'Phone Install health focuses its only heading and uses tall actions',
+    (tester) async {
+      await withInstallAdmin(
+        tester,
+        location: _health,
+        size: const Size(390, 844),
+        grants: ['access.admin', 'static-data.admin'],
+        run: (f) async {
+          f.health.answer(f.healthy());
+          f.status.complete(snapshot(build: 3766037));
+          await tester.pumpAndSettle();
+          final title = find.byKey(ShellKeys.pageTitle);
+          expect(find.text('Install health'), findsOneWidget);
+          expect(Focus.of(tester.element(title)).hasPrimaryFocus, isTrue);
+          final check = tester.getSize(
+            find.widgetWithText(OutlinedButton, 'Check now'),
+          );
+          final builds = tester.getSize(
+            find.widgetWithText(OutlinedButton, 'Open Static data'),
+          );
+          expect(check.height, greaterThanOrEqualTo(48));
+          expect(check.width, greaterThan(350));
+          expect(builds.height, greaterThanOrEqualTo(48));
+        },
+      );
+    },
+  );
 
   testWidgets('Install health without static-data control', (tester) async {
     await withInstallAdmin(

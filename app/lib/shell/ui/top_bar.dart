@@ -78,6 +78,7 @@ class ShellTopBar extends ConsumerStatefulWidget {
     this.drawerToggleLabel,
     this.searchRequests,
     this.onPageOpened,
+    this.headingPath,
     super.key,
   });
 
@@ -122,6 +123,9 @@ class ShellTopBar extends ConsumerStatefulWidget {
   /// Called after a page chosen in the search opens, to move focus to it.
   final VoidCallback? onPageOpened;
 
+  /// The current phone page, when its visible heading takes focus here.
+  final String? headingPath;
+
   /// The inline search field's width when the bar has room.
   static const double inlineSearchWidth = 360;
 
@@ -149,6 +153,10 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
   /// The widget the search panel hangs from, measured for the panel's room.
   final _searchTarget = GlobalKey(debugLabel: 'search anchor');
   final _searchButtonFocus = FocusNode(debugLabel: 'search button');
+  final _headingFocus = FocusNode(
+    debugLabel: 'settings section ',
+    skipTraversal: true,
+  );
 
   /// The search field's focus, inline or full width: one exists at a time.
   final _fieldFocus = FocusNode(debugLabel: 'quick search field');
@@ -192,6 +200,7 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     // The browser history reads the tag of the entry the page loaded on when
     // it is created, which must come before the router's first report.
     ref.read(browserHistoryProvider);
+    _focusNewHeading();
   }
 
   @override
@@ -236,6 +245,7 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
       oldWidget.searchRequests?.removeListener(_onSearchRequest);
       widget.searchRequests?.addListener(_onSearchRequest);
     }
+    if (oldWidget.headingPath != widget.headingPath) _focusNewHeading();
     if (oldWidget.inlineSearch == widget.inlineSearch) return;
     // The other kind of field replaces the one that held the text, so the
     // query and its results end together with it. A narrow search that was
@@ -261,6 +271,7 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     _searchArea.dispose();
     _locations?.removeListener(_onLocation);
     _searchButtonFocus.dispose();
+    _headingFocus.dispose();
     super.dispose();
   }
 
@@ -272,6 +283,32 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
         if (mounted) run();
       });
     binding.scheduleFrame();
+  }
+
+  // Replacing the search with the bar must not refocus an unchanged page.
+  void _focusNewHeading() {
+    final path = widget.headingPath;
+    if (path == null) return;
+    _afterFrame(() {
+      final current = GoRouter.of(context)
+          .routerDelegate
+          .currentConfiguration
+          .uri;
+      if (!_searchOpen &&
+          widget.headingPath == path &&
+          current.path == path &&
+          current.fragment.isEmpty) {
+        _headingFocus.requestFocus();
+      }
+    });
+  }
+
+  void _focusOpenedPage() {
+    if (widget.headingPath == null) {
+      widget.onPageOpened?.call();
+    } else {
+      _headingFocus.requestFocus();
+    }
   }
 
   /// What the bar waits for from the browser's history. Every change to it
@@ -554,7 +591,7 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     if (widget.inlineSearch) {
       final section = _requestSection(location);
       GoRouter.of(context).go(location);
-      if (!section) _afterFrame(() => widget.onPageOpened?.call());
+      if (!section) _afterFrame(_focusOpenedPage);
       return;
     }
     if (!_searchOpen) return;
@@ -564,7 +601,7 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     if (withoutSearchMarker(_location) == location) {
       _closeSearch();
       if (!_requestSection(location)) {
-        _afterFrame(() => widget.onPageOpened?.call());
+        _afterFrame(_focusOpenedPage);
       }
       return;
     }
@@ -595,7 +632,7 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     final router = GoRouter.of(context);
     final section = _requestSection(location);
     Router.neglect(context, () => router.go(location));
-    if (!section) _afterFrame(() => widget.onPageOpened?.call());
+    if (!section) _afterFrame(_focusOpenedPage);
   }
 
   /// A Settings section shows itself again even when it is shown now, and
@@ -608,6 +645,13 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = EmberColors.of(context);
+    ref.listen(settingsSectionRequestProvider, (_, next) {
+      if (next != null &&
+          next.path == widget.headingPath &&
+          next.fragment.isEmpty) {
+        _focusNewHeading();
+      }
+    });
     // Keeps the static data running for as long as the app is.
     ref.watch(quickSearchProvider.select((_) => null));
     final fullWidthSearch = !widget.inlineSearch && _searchOpen;
@@ -690,6 +734,23 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
     ),
   );
 
+  Widget _phoneTitle(EmberColors colors) {
+    final title = Text(
+      widget.title,
+      key: ShellKeys.pageTitle,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      style: EmberType.uiHeading.copyWith(color: colors.ink),
+    );
+    return widget.headingPath == null
+        ? title
+        : Focus(
+            focusNode: _headingFocus,
+            child: Semantics(header: true, child: title),
+          );
+  }
+
   Widget _bar(
     AppLocalizations l10n,
     EmberColors colors,
@@ -712,14 +773,7 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
             ? ShellBreadcrumbs(crumbs: widget.crumbs)
             : Padding(
                 padding: const EdgeInsets.symmetric(horizontal: EmberSpace.sm),
-                child: Text(
-                  widget.title,
-                  key: ShellKeys.pageTitle,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: EmberType.uiHeading.copyWith(color: colors.ink),
-                ),
+                child: _phoneTitle(colors),
               ),
       ),
       if (widget.inlineSearch)

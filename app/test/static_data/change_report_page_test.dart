@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/settings/settings_sections.dart';
 import 'package:kaname_app/settings/ui/change_report_page.dart';
+import 'package:kaname_app/shell/ui/shell_keys.dart';
 import 'package:kaname_app/static_data/data/report_client.dart';
 import 'package:kaname_client/kaname_client.dart';
 import 'package:material_ui/material_ui.dart';
@@ -372,6 +373,25 @@ void main() {
           expect(f.status.calls, hasLength(1));
         },
       );
+    },
+  );
+
+  testWidgets(
+    'Phone report has one focused title and a full-size file target',
+    (tester) async {
+      await _pump(
+        tester,
+        _Client([_ready(_file())]),
+        size: const Size(390, 844),
+      );
+      expect(find.text('What changed'), findsOneWidget);
+      final title = find.byKey(ShellKeys.pageTitle);
+      expect(Focus.of(tester.element(title)).hasPrimaryFocus, isTrue);
+      final file = find.byKey(const ValueKey('types'));
+      expect(tester.getSize(file).height, greaterThanOrEqualTo(48));
+      await _open(tester, 'types');
+      final close = find.byTooltip('Close');
+      expect(tester.getSize(close).height, greaterThanOrEqualTo(48));
     },
   );
 

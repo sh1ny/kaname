@@ -157,7 +157,9 @@ class _ChangeReportPageState extends ConsumerState<ChangeReportPage> {
             ],
           );
         }
-        return _table(l10n, files, compared, compact: compact);
+        return SettingsPhoneControls(
+          child: _table(l10n, files, compared, compact: compact),
+        );
       }
       return SettingsScreen(
         title: l10n.sdReportTitle,
@@ -214,6 +216,7 @@ class _ChangeReportPageState extends ConsumerState<ChangeReportPage> {
   }) {
     final colors = EmberColors.of(context);
     final side = compact ? EmberSpace.lg : EmberSpace.xxl;
+    final inBar = SettingsPhoneControls.active(context);
     final selected = _selected;
     final covered = compact && selected != null;
     final format = NumberFormat.decimalPattern(l10n.localeName);
@@ -226,7 +229,12 @@ class _ChangeReportPageState extends ConsumerState<ChangeReportPage> {
             format: format,
           );
     return Padding(
-      padding: EdgeInsets.fromLTRB(side, 40, side, EmberSpace.xl),
+      padding: EdgeInsets.fromLTRB(
+        side,
+        inBar ? EmberSpace.lg : 40,
+        side,
+        EmberSpace.xl,
+      ),
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -239,9 +247,13 @@ class _ChangeReportPageState extends ConsumerState<ChangeReportPage> {
                 spacing: EmberSpace.md,
                 children: [
                   if (compact) _back(l10n),
-                  SettingsHeading(
-                    child: Text(l10n.sdReportTitle, style: EmberType.headline),
-                  ),
+                  if (!inBar)
+                    SettingsHeading(
+                      child: Text(
+                        l10n.sdReportTitle,
+                        style: EmberType.headline,
+                      ),
+                    ),
                   Text(
                     compared,
                     style: EmberType.body.copyWith(color: colors.inkSecondary),
@@ -396,11 +408,22 @@ final class _ReportFileRowState extends State<_ReportFileRow> {
         onTap: open,
         child: ColoredBox(
           color: widget.selected ? colors.accentSoft : Colors.transparent,
-          child: _FileColumns(
-            name: name,
-            added: added,
-            removed: removed,
-            changed: changed,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: SettingsPhoneControls.active(context)
+                  ? SettingsPhoneControls.touchHeight
+                  : 0,
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              heightFactor: 1,
+              child: _FileColumns(
+                name: name,
+                added: added,
+                removed: removed,
+                changed: changed,
+              ),
+            ),
           ),
         ),
       ),
@@ -451,24 +474,11 @@ final class _ReportFileDetails extends StatelessWidget {
                   child: Focus(
                     focusNode: heading,
                     skipTraversal: true,
-                    child: ListenableBuilder(
-                      listenable: heading,
-                      builder: (context, child) => DecoratedBox(
-                        decoration: ShapeDecoration(
-                          shape: EmberFocusBorder(
-                            radius: EmberRadius.s,
-                            focus: EmberColors.of(context).focus,
-                            ring: heading.hasPrimaryFocus ? 1 : 0,
-                          ),
-                        ),
-                        child: child,
-                      ),
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                          _fileLabel(file.file),
-                          style: EmberType.uiHeading,
-                        ),
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        _fileLabel(file.file),
+                        style: EmberType.uiHeading,
                       ),
                     ),
                   ),

@@ -11,6 +11,7 @@ import '../../server/data/secure_for_admin.dart';
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
 import '../../settings/settings_sections.dart';
+import '../../settings/ui/settings_screen.dart';
 import '../../static_data/logic/admin_session_notifier.dart';
 import '../logic/area_registry.dart';
 import '../logic/area_visibility.dart';
@@ -144,34 +145,36 @@ class _AdminPageGateState extends ConsumerState<AdminPageGate> {
         : _opened
         ? l10n.adminAccessRevokedDetail
         : l10n.adminAccessDeniedDetail;
-    return Padding(
-      padding: const EdgeInsets.all(EmberSpace.xl),
-      child: Focus(
-        key: ValueKey(heading),
-        focusNode: _messageFocus,
-        autofocus: true,
-        child: Semantics(
-          liveRegion: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(heading, style: EmberType.headline),
-              ),
-              const SizedBox(height: EmberSpace.sm),
-              Text(detail),
-              if (workContinues) Text(l10n.adminAccessWorkContinues),
-              if (!waiting && !insecure)
-                TextButton(
-                  onPressed: unavailable
-                      ? ref.read(connectedAccessProvider.notifier).refresh
-                      : () => context.go(shellRootPath),
-                  child: Text(
-                    unavailable ? l10n.adminAccessRetry : l10n.notFoundHome,
-                  ),
+    return SettingsPhoneControls(
+      child: Padding(
+        padding: const EdgeInsets.all(EmberSpace.xl),
+        child: Focus(
+          key: ValueKey(heading),
+          focusNode: _messageFocus,
+          autofocus: true,
+          child: Semantics(
+            liveRegion: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(heading, style: EmberType.headline),
                 ),
-            ],
+                const SizedBox(height: EmberSpace.sm),
+                Text(detail),
+                if (workContinues) Text(l10n.adminAccessWorkContinues),
+                if (!waiting && !insecure)
+                  TextButton(
+                    onPressed: unavailable
+                        ? ref.read(connectedAccessProvider.notifier).refresh
+                        : () => context.go(shellRootPath),
+                    child: Text(
+                      unavailable ? l10n.adminAccessRetry : l10n.notFoundHome,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

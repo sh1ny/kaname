@@ -22,6 +22,7 @@ final installAdminModule = ShellModule(
       label: (l10n) => l10n.installHealthTitle,
       synonyms: (l10n) => [l10n.settingsConnection],
       capability: accessAdminPermission,
+      headingInTopBar: true,
       builder: (_) => const InstallHealthPage(),
     ),
     ShellPage(
@@ -29,6 +30,7 @@ final installAdminModule = ShellModule(
       path: organisationTreePath,
       label: (l10n) => l10n.installTreeTitle,
       capability: accessAdminPermission,
+      headingInTopBar: true,
       builder: (_) => const InstallPolicyPage(kind: InstallPolicyKind.tree),
     ),
     ShellPage(
@@ -36,6 +38,7 @@ final installAdminModule = ShellModule(
       path: memberStateRulesPath,
       label: (l10n) => l10n.installRulesTitle,
       capability: accessAdminPermission,
+      headingInTopBar: true,
       builder: (_) => const InstallPolicyPage(kind: InstallPolicyKind.rules),
     ),
   ],
