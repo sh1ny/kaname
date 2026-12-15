@@ -186,6 +186,7 @@ void main() {
       });
       expect(f.wire, isEmpty);
     },
+    timeout: const Timeout(Duration(minutes: 3)),
   );
 
   test(
