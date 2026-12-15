@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -333,11 +335,21 @@ void main() {
           expect(_inPanel(find.text('Groups and access')), findsOneWidget);
           await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
           await t.pumpAndSettle();
-          f.summary = () => f.accessAnswer(manages: false);
-          await f.shell.container
+          final waiting = Completer<void>();
+          f.summary = () async {
+            await waiting.future;
+            return f.accessAnswer(manages: false);
+          };
+          final check = f.shell.container
               .read(connectedAccessProvider.notifier)
               .refresh();
+          await t.pumpAndSettle();
+          expect(find.byKey(ShellKeys.rail('corp')), findsOneWidget);
+          expect(_inPanel(find.text('Groups and access')), findsNothing);
           await t.sendKeyEvent(LogicalKeyboardKey.enter);
+          expect(_uri(f.shell).path, settingsPath);
+          waiting.complete();
+          await check;
           await t.pumpAndSettle();
           expect(_uri(f.shell).path, settingsPath);
           expect(_inPanel(find.text('Groups and access')), findsNothing);

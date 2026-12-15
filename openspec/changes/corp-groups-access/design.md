@@ -152,6 +152,8 @@ Every committed mutation and every Check returns the current revision. Use it im
 | D6 | Races | Ordered locks, compare exact row | Global uniqueness or account-only delete | medium | yes | agent |
 | D7 | Lost reply | Close pending revision, read and return current revision | Replay or infer from a name | medium | yes | agent |
 
+A delegated manager can add their own account as a member. If the confirmed insertion grants an ordinary right, publish the new grants to the shell. Keep the existing Corp view for Undo only while the same session still manages the selected group as a delegate. A role change, a new target or a recheck still discards that view.
+
 ## Assumptions
 
 None.

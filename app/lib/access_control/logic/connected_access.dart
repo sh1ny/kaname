@@ -90,7 +90,19 @@ final class AccessReady extends ConnectedAccessState {
     this.refusedGroup,
     this.selectedName,
     this.archivedName,
-  });
+  }) : _delegate = null;
+
+  AccessReady._joined(this.summary, AccessReady from)
+    : _delegate = from.corpProof,
+      selectedName = from.selectedName,
+      archivedName = null,
+      refusedGroup = null;
+
+  final AccessReady? _delegate;
+
+  /// A delegate's existing Corp role survives joining their own group.
+  /// Only Corp may use this identity. Other areas check the new summary.
+  AccessReady get corpProof => _delegate ?? this;
 
   /// Present only on the first authorized read after a click in this list.
   final String? selectedName;
@@ -134,6 +146,7 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
   int? _summaryGeneration;
   AccessRead<AccessSummary>? _pending;
   String? _refusedGroup;
+  bool? _refusedAdmin;
   (String, String, bool)? _opening;
   String? _archived;
   bool _requested = false;
@@ -146,6 +159,7 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     _summaryGeneration = null;
     _requested = false;
     _refusedGroup = null;
+    _refusedAdmin = null;
     _opening = null;
     _archived = null;
     ref.onDispose(() => _pending?.cancel());
@@ -186,6 +200,11 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
   Future<void> refresh() {
     if (_requested || _summaryGeneration != null) return Future.value();
     return _requestRead();
+  }
+
+  /// Publishes an ordinary right gained by the manager without losing Undo.
+  void joinedGroup(AccessSummary summary) {
+    state = AccessReady._joined(summary, state as AccessReady);
   }
 
   /// Discards evidence contradicted by a protected read for this viewer only.
@@ -234,14 +253,22 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
   /// A delegate may have lost just this group, or the whole area.
   void recheckGroup(AccessReady issuedUnder, String? group) {
     if (identical(state, issuedUnder)) {
-      unawaited(_requestRead(refusedGroup: group));
+      unawaited(
+        _requestRead(
+          refusedGroup: group,
+          refusedAdmin: group == null
+              ? issuedUnder.allows(accessAdminPermission)
+              : null,
+        ),
+      );
     }
   }
 
-  Future<void> _requestRead({String? refusedGroup}) {
+  Future<void> _requestRead({String? refusedGroup, bool? refusedAdmin}) {
     if (ref.read(connectedAccessClientProvider) == null) return Future.value();
     _invalidate();
     _refusedGroup = refusedGroup;
+    _refusedAdmin = refusedAdmin;
     _requested = true;
     _loading();
     return _drain();
@@ -327,6 +354,13 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     final archived = _archived;
     _archived = null;
     state = switch (result) {
+      // The summary still claims the refused role. Don't retry a protected
+      // read in a loop or show stale controls. A manual check starts fresh.
+      final reply?
+          when reply.managesGroups &&
+              _refusedAdmin ==
+                  reply.capabilityIds.contains(accessAdminPermission) =>
+        const AccessUnavailable._(),
       final reply?
           when reply.status == AccessStatus.ok && reply.accountId == account =>
         AccessReady(

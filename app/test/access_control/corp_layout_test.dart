@@ -93,21 +93,31 @@ void main() {
         expect(find.text('Back to Groups and access'), findsOneWidget);
         expect(find.text('Data team'), findsNothing);
         final scroll = find.byType(Scrollable).first;
-        for (final (a, b) in [
-          ('Members', 'What this group may do'),
-          ('What this group may do', 'Managers'),
-          ('Managers', 'Rename'),
-          ('Rename', 'Archive group'),
+        var previous = double.negativeInfinity;
+        for (final label in [
+          'Members',
+          'What this group may do',
+          'Managers',
+          'Rename',
+          'Archive group',
         ]) {
-          await t.scrollUntilVisible(find.text(b), 100, scrollable: scroll);
+          final item = find.text(label);
+          await t.scrollUntilVisible(item, 100, scrollable: scroll);
           await t.pumpAndSettle();
-          final top = t.getTopLeft(find.text(a)),
-              next = t.getTopLeft(find.text(b));
-          expect(top.dy, lessThanOrEqualTo(next.dy));
-          if (top.dy == next.dy) expect(top.dx, lessThan(next.dx));
+          // The preceding section can be outside the sliver viewport now.
+          final y =
+              t.state<ScrollableState>(scroll).position.pixels +
+              t.getTopLeft(item).dy;
+          expect(y, greaterThan(previous), reason: label);
+          previous = y;
         }
         await r.tap('Archive group');
         expect(find.text('Archive Data team?'), findsOneWidget);
+        final submit = find.widgetWithText(FilledButton, 'Archive group');
+        final cancel = find.widgetWithText(OutlinedButton, 'Cancel');
+        expect(t.getSize(submit).height, greaterThanOrEqualTo(48));
+        expect(t.getBottomLeft(cancel).dy, lessThan(t.getTopLeft(submit).dy));
+        expect(submit.hitTestable(), findsOneWidget);
         await t.sendKeyEvent(LogicalKeyboardKey.escape);
         await t.pumpAndSettle();
         expect(

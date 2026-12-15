@@ -53,6 +53,14 @@ class _SearchState extends ConsumerState<CorpSearch> {
   CorpLookup get lookup => ref.read(corpLookupProvider.notifier);
   CorpAssignments get actions => ref.read(corpAssignmentProvider.notifier);
   @override
+  void initState() {
+    super.initState();
+    // Changing column count rebuilds the field, not the protected lookup.
+    final active = ref.read(corpLookupProvider);
+    if (active != null && active.role == role) _text.text = active.text;
+  }
+
+  @override
   void dispose() {
     for (final f in [_field, _open, _find, _first, _action]) {
       f.dispose();
@@ -173,10 +181,7 @@ class _SearchState extends ConsumerState<CorpSearch> {
       enableSuggestions: false,
       autocorrect: false,
       enableIMEPersonalizedLearning: false,
-      decoration: InputDecoration(
-        labelText: prompt,
-        prefixIcon: const Icon(Icons.search),
-      ),
+      decoration: const InputDecoration(isDense: true),
       onChanged: _type,
       onSubmitted: admin || locked ? null : (_) => _submit(),
     );
@@ -185,7 +190,8 @@ class _SearchState extends ConsumerState<CorpSearch> {
       spacing: EmberSpace.sm,
       children: [
         if (managerClosed)
-          OutlinedButton(
+          OutlinedButton.icon(
+            icon: const Icon(Icons.add, size: 16),
             focusNode: _open,
             onPressed: locked
                 ? null
@@ -193,9 +199,10 @@ class _SearchState extends ConsumerState<CorpSearch> {
                     _type('');
                     _focus(_field);
                   },
-            child: Text(prompt),
+            label: Text(prompt),
           )
         else ...[
+          ExcludeSemantics(child: Text(prompt, style: EmberType.control)),
           Row(
             children: [
               Expanded(
@@ -207,7 +214,7 @@ class _SearchState extends ConsumerState<CorpSearch> {
                       const SingleActivator(LogicalKeyboardKey.tab):
                           _first.requestFocus,
                   },
-                  child: field,
+                  child: Semantics(label: prompt, child: field),
                 ),
               ),
               if (!admin)
@@ -227,6 +234,8 @@ class _SearchState extends ConsumerState<CorpSearch> {
                 ),
             ],
           ),
+          if (panel && !floating)
+            _choices(context, _results(l, active, action, locked)),
           Text(
             hint,
             style: EmberType.label.copyWith(
@@ -239,7 +248,13 @@ class _SearchState extends ConsumerState<CorpSearch> {
             (!action.busy || action.stage == AssignmentStage.checking) &&
             !(action.closed && action.uncertain))
           _notice(l, action),
-        if (panel && !floating) _results(l, active, action, locked),
+        if (managerClosed && widget.group.managerCount! > 0)
+          Text(
+            l.corpManagerHelp,
+            style: EmberType.label.copyWith(
+              color: EmberColors.of(context).inkSecondary,
+            ),
+          ),
       ],
     );
     return Padding(
@@ -266,12 +281,9 @@ class _SearchState extends ConsumerState<CorpSearch> {
               bottom: up ? info.overlaySize.height - offset.dy : null,
               width: info.childSize.width,
               child: TextFieldTapRegion(
-                child: Material(
-                  color: EmberColors.of(context).panel,
-                  elevation: 6,
-                  borderRadius: BorderRadius.circular(EmberRadius.l),
-                  clipBehavior: Clip.antiAlias,
-                  child: ConstrainedBox(
+                child: _choices(
+                  context,
+                  ConstrainedBox(
                     constraints: BoxConstraints(
                       maxHeight: max(0, up ? offset.dy : below),
                     ),
@@ -289,6 +301,14 @@ class _SearchState extends ConsumerState<CorpSearch> {
       ),
     );
   }
+
+  Widget _choices(BuildContext context, Widget child) => Material(
+    color: EmberColors.of(context).raised,
+    elevation: 6,
+    borderRadius: BorderRadius.circular(EmberRadius.l),
+    clipBehavior: Clip.antiAlias,
+    child: child,
+  );
 
   Widget _results(
     AppLocalizations l,
@@ -413,7 +433,7 @@ class _SearchState extends ConsumerState<CorpSearch> {
           ),
         ),
         if (!hit.assigned)
-          TextButton(
+          OutlinedButton(
             focusNode: first ? _first : null,
             onPressed: locked ? null : () => actions.add(role, hit),
             child: Semantics(

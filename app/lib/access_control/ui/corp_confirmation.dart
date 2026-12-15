@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../logic/connected_access.dart';
 import '../logic/corp_people.dart';
+import 'corp_edit.dart';
 import 'corp_lists.dart';
 import 'corp_portrait.dart';
 import 'corp_search.dart';
@@ -92,9 +93,14 @@ final class CorpConfirmation extends ConsumerWidget {
     };
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): owner.close},
-      child: AlertDialog(
-        scrollable: true,
-        title: Text(title),
+      child: CorpSheet(
+        title: Row(
+          spacing: EmberSpace.md,
+          children: [
+            CorpPortrait(match?.portrait ?? row?.portrait),
+            Expanded(child: Text(title)),
+          ],
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -118,7 +124,7 @@ final class CorpConfirmation extends ConsumerWidget {
           ],
         ),
         actions: [
-          TextButton(
+          OutlinedButton(
             key: ValueKey(closeOnly),
             autofocus: closeOnly || action.stage == AssignmentStage.asking,
             onPressed: action.busy ? null : owner.close,
@@ -131,11 +137,6 @@ final class CorpConfirmation extends ConsumerWidget {
               key: ValueKey(action.stage),
               autofocus: message.isNotEmpty,
               onPressed: run,
-              style: !adding && !action.uncertain
-                  ? FilledButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.error,
-                    )
-                  : null,
               child: Semantics(
                 liveRegion: action.busy,
                 excludeSemantics: action.stage == AssignmentStage.sending,
@@ -170,13 +171,7 @@ final class CorpConfirmation extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(chose),
-          Row(
-            spacing: EmberSpace.md,
-            children: [
-              CorpPortrait(match?.portrait ?? row?.portrait),
-              Expanded(child: Text(text)),
-            ],
-          ),
+          Text(text, style: EmberType.uiHeading),
         ],
       ),
     );
@@ -241,14 +236,25 @@ final class AdministratorRights extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    Widget right(String label) => Semantics(
+    final muted = EmberType.label.copyWith(
+      color: EmberColors.of(context).inkSecondary,
+    );
+    Widget right(String label, String detail) => Semantics(
       container: true,
       checked: true,
       enabled: false,
       child: Row(
         children: [
-          const Checkbox(value: true, onChanged: null),
-          Expanded(child: Text(label, style: EmberType.control)),
+          const ExcludeSemantics(child: Checkbox(value: true, onChanged: null)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: EmberType.control),
+                Text(detail, style: muted),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -258,20 +264,13 @@ final class AdministratorRights extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: EmberSpace.sm,
         children: [
-          Semantics(
-            header: true,
-            child: Text(l.corpAdminRights, style: EmberType.title),
-          ),
-          Text(l.areaCorp, style: EmberType.label),
-          right(l.corpAdminAction),
-          Text(l.corpAdminGroups),
-          Text(l.areaAdmin, style: EmberType.label),
-          right(l.accessStaticData),
-          right(l.corpHealth),
-          Text(l.corpHealthDetail),
-          right(l.corpTotals),
-          Text(l.corpTotalsDetail),
-          Text(l.corpAdminFixed),
+          Text(l.areaCorp, style: muted),
+          right(l.corpAdminAction, l.corpAdminGroups),
+          Text(l.areaAdmin, style: muted),
+          right(l.accessStaticData, l.corpStaticDetail),
+          right(l.corpHealth, l.corpHealthDetail),
+          right(l.corpTotals, l.corpTotalsDetail),
+          Text(l.corpAdminFixed, style: muted),
         ],
       ),
     );

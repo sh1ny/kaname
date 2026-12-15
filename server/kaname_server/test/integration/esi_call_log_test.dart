@@ -63,6 +63,7 @@ void main() {
       addTearDown(session.close);
       await session.db.unsafeExecute(
         'TRUNCATE esi_call_log_entry, esi_call_log_seal, esi_session, '
+        'access_group_session, access_group_search_window, '
         'character_affiliation, esi_identity, member_account, access_group, '
         'access_group_member, access_group_manager, access_group_grant',
       );

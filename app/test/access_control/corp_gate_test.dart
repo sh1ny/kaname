@@ -217,6 +217,43 @@ void main() {
       });
     },
   );
+  for (final method in ['groupIndex', 'groupPeople']) {
+    testWidgets('a denied $method rechecks remaining access before return', (
+      t,
+    ) async {
+      final r = CorpRig(t);
+      final browser = r.web();
+      r.replies[method] = (_) {
+        r.allowed = false;
+        browser.server.standings[browser.server.cookie!] = 'noAccess';
+        return reply({
+          'status': 'denied',
+          (method == 'groupIndex' ? 'groups' : 'people'): <Fields>[],
+        });
+      };
+      await r.open(detail, () async {
+        closed();
+        expect(r.container.read(gateProvider), isA<GateNoAccess>());
+        expect(find.text('First member'), findsNothing);
+      });
+    });
+  }
+
+  testWidgets('a contradictory summary cannot keep retrying a refused list', (
+    t,
+  ) async {
+    final r = CorpRig(t);
+    r.replies['groupIndex'] = (_) =>
+        reply({'status': 'denied', 'groups': <Fields>[]});
+    await r.open(corp, () async {
+      expect(find.text(unavailable), findsOneWidget);
+      expect(r.methods, ['summary', 'groupIndex', 'summary']);
+      r.replies.remove('groupIndex');
+      await r.tap('Try again');
+      expect(find.text('Data team'), findsOneWidget);
+    });
+  });
+
   for (final block in [true, false]) {
     testWidgets(
       'losing authority dismisses the active question and refreshes standing: no access=$block',

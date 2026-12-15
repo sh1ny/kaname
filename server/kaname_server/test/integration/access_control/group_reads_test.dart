@@ -237,6 +237,21 @@ void main() {
     '''),
       );
       final cursor = (await people(delegate))['next']! as String;
+      // The delegate still has a live grant, just not for either target.
+      for (final group in ['11', '99']) {
+        final page = await people(delegate, group: group);
+        expect(page['status'], 'denied');
+        expect(items(page), isEmpty);
+        final matches = await install.search(
+          delegate,
+          'Same',
+          group: group,
+          admin: false,
+        );
+        expect(matches['status'], 'denied');
+        expect(matches['matches'], isEmpty);
+        expect(matches['ambiguous'], isNot(true));
+      }
       expect((await people(admin, after: cursor))['status'], 'invalid');
       final own = (await people(admin))['next']! as String;
       expect(

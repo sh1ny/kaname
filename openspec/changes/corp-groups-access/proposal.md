@@ -35,6 +35,10 @@ The change affects the Flutter shell, access and account pages, the Serverpod ac
 
 Branch gate: the workspace already had `feat/corp-groups-access`. Before creating this change, the manual check found a clean tree, no active or archived change of this name, and HEAD, main and freshly fetched origin/main at `e6bc565`. The workspace-local Specwright binary matched the published checksum for 0.39.1 and reported interface 3.
 
+### Review scope
+
+The review covers the behavior this change adds or changes for real users and callers. That includes capabilities, who can search, which people each role can see, session changes, revoked access and data from EVE. Extra safeguards against hypothetical misuse of internal APIs by our own code are advisory.
+
 ## Decision Making
 
 DECISION_MAKING: all

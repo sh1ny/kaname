@@ -127,7 +127,13 @@ void main() {
     expect(second.container.read(accountProvider).connected, isNull);
   });
 
-  for (final change in ['grant', 'replacement', 'origin', 'missing standing']) {
+  for (final change in [
+    'grant',
+    'unchanged',
+    'replacement',
+    'origin',
+    'missing standing',
+  ]) {
     testWidgets('native no-access check: $change', (t) async {
       final held = Completer<http.Response>();
       var checking = false;
@@ -192,7 +198,8 @@ void main() {
         held.complete(
           json({
             ...pilot,
-            if (change != 'missing standing') 'standing': 'member',
+            if (change != 'missing standing')
+              'standing': change == 'unchanged' ? 'noAccess' : 'member',
           }),
         );
         await t.pumpAndSettle();
@@ -203,7 +210,13 @@ void main() {
           expect(gate, isA<GateOpen>());
         } else {
           expect(gate, isA<GateNoAccess>());
-          if (change == 'missing standing') {
+          if (change == 'unchanged') {
+            expect(
+              find.textContaining('You still have no access. Checked today at'),
+              findsOneWidget,
+            );
+            expect(find.text('Check again'), findsOneWidget);
+          } else if (change == 'missing standing') {
             expect(
               find.textContaining("Kaname couldn't check your access."),
               findsOneWidget,

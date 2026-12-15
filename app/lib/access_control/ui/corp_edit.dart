@@ -5,6 +5,7 @@ import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../settings/ui/settings_screen.dart';
 import '../logic/access_visibility.dart';
 import '../logic/connected_access.dart';
 import '../logic/corp.dart';
@@ -26,7 +27,7 @@ final class CorpModal extends StatelessWidget {
       ),
       if (dialog != null) ...[
         const ModalBarrier(dismissible: false, color: Colors.black54),
-        _DialogFocus(dialog!),
+        SettingsPhoneControls(child: _DialogFocus(dialog!)),
       ],
     ],
   );
@@ -52,6 +53,58 @@ class _DialogFocusState extends State<_DialogFocus> {
   @override
   Widget build(BuildContext context) =>
       FocusScope(node: node, autofocus: true, child: widget.child);
+}
+
+/// Dialogs stay in the protected page, with stacked actions on a phone.
+final class CorpSheet extends StatelessWidget {
+  const CorpSheet({
+    required this.title,
+    required this.content,
+    required this.actions,
+    super.key,
+  });
+  final Widget title;
+  final Widget content;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = SettingsPhoneControls.active(context);
+    final colors = EmberColors.of(context);
+    return AlertDialog(
+      alignment: phone ? Alignment.bottomCenter : Alignment.center,
+      insetPadding: phone
+          ? EdgeInsets.zero
+          : const EdgeInsets.all(EmberSpace.lg),
+      constraints: phone
+          ? const BoxConstraints(minWidth: double.infinity)
+          : const BoxConstraints(maxWidth: 440),
+      backgroundColor: colors.panel,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: colors.hairlineStrong),
+        borderRadius: phone
+            ? const BorderRadius.vertical(top: Radius.circular(16))
+            : BorderRadius.circular(EmberRadius.l),
+      ),
+      scrollable: true,
+      title: title,
+      titleTextStyle: EmberType.title.copyWith(color: colors.ink),
+      titlePadding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+      content: content,
+      contentPadding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      actions: phone
+          ? [
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: EmberSpace.sm,
+                children: actions,
+              ),
+            ]
+          : actions,
+    );
+  }
 }
 
 /// Name and archive questions share an exact submission and recovery path.
@@ -169,8 +222,7 @@ class _EditDialogState extends ConsumerState<CorpEditDialog> {
 
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): cancel},
-      child: AlertDialog(
-        scrollable: true,
+      child: CorpSheet(
         title: Text(title),
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -222,7 +274,7 @@ class _EditDialogState extends ConsumerState<CorpEditDialog> {
           ],
         ),
         actions: [
-          TextButton(
+          OutlinedButton(
             autofocus: _archive,
             onPressed: edit.busy ? null : cancel,
             child: Text(edit.uncertain ? l.corpClose : l.corpCancel),
@@ -230,11 +282,6 @@ class _EditDialogState extends ConsumerState<CorpEditDialog> {
           FilledButton(
             focusNode: _primary,
             onPressed: edit.busy ? null : save,
-            style: _archive && !edit.uncertain
-                ? FilledButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.error,
-                  )
-                : null,
             child: Semantics(
               liveRegion: edit.busy,
               excludeSemantics: edit.stage == EditStage.sending,

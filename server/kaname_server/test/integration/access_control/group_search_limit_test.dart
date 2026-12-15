@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:test/test.dart';
 
+import '../support/observe_postgres_lock.dart';
 import '../support/observed_database_session.dart';
 import '../support/scratch_database.dart';
 import 'access_test_install.dart';
@@ -61,21 +62,60 @@ void main() {
     for (var i = 1; i < 29; i++) {
       expect((await search(other, 'absent'))['status'], 'ok');
     }
+    final charged = Completer<int>();
     final release = Completer<void>();
-    Future<String> race(AccessPilot who, String group) async {
-      await release.future;
-      final reply = await search(who, 'Pilot', group: group);
-      if (reply['limited'] == true) {
-        expect(reply['matches'], isEmpty);
-        return 'limited';
-      }
-      expect(reply['matches'], isNotEmpty);
-      return reply['status']! as String;
-    }
+    Future<GroupSearch> race(AccessPilot who, String group) =>
+        install.asPilot(who, (s) async {
+          late int pid;
+          final first = group == '10';
+          final observed = ObservedDatabaseSession(
+            s,
+            transactionNumber: 2, // After preparing the session references.
+            afterBegin: first
+                ? (tx) async {
+                    final rows = await s.db.unsafeQuery(
+                      'SELECT pg_backend_pid()',
+                      transaction: tx,
+                    );
+                    pid = rows.single.single as int;
+                  }
+                : null,
+            beforeCommit: first
+                ? () {
+                    charged.complete(pid);
+                    return release.future;
+                  }
+                : null,
+            unboundedFirstLock: !first,
+          );
+          try {
+            return await install.endpoint.groupSearch(
+              observed,
+              group,
+              GroupRole.member,
+              true,
+              'Pilot',
+            );
+          } finally {
+            await observed.close();
+          }
+        });
 
-    final pair = [race(admin, '10'), race(other, '20')];
-    release.complete();
-    expect(await Future.wait(pair), unorderedEquals(['ok', 'limited']));
+    final first = race(admin, '10');
+    late Future<GroupSearch> second;
+    try {
+      final holder = await Future.any([
+        charged.future,
+        first.then((_) => fail('First lookup settled before charging')),
+      ]);
+      second = withPostgresWaitBarrier(() => race(other, '20'));
+      await install.db((s) => observePostgresLock(s, holder, second));
+    } finally {
+      release.complete();
+      expect((await first).matches, isNotEmpty);
+    }
+    expect((await second).limited, true);
+    expect((await second).matches, isEmpty);
     expect((await search(manager, 'Pilot 11', admin: false))['status'], 'ok');
     expect(await charges(admin), [
       start.microsecondsSinceEpoch,
@@ -123,6 +163,10 @@ void main() {
       final reply = await install.search(manager, 'Twins', admin: false);
       expect(reply['ambiguous'], true);
     }
+    final denied = await install.search(manager, 'Twins', admin: false);
+    expect(denied['limited'], true);
+    expect(denied['matches'], isEmpty);
+    expect(denied['ambiguous'], isNot(true));
     await install.db(
       (s) => s.db.unsafeExecute(
         'INSERT INTO access_group_member ("groupId","accountId") VALUES (1,${manager.account})',

@@ -75,95 +75,133 @@ class _CorpRightsState extends ConsumerState<CorpRights> {
       EditStage.unchanged => [l.corpNotSaved],
       _ => const <String>[],
     };
-    return Padding(
-      padding: const EdgeInsets.all(EmberSpace.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: EmberSpace.sm,
-        children: [
-          Wrap(
-            spacing: EmberSpace.md,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Focus(
-                focusNode: _heading,
-                child: Semantics(
-                  header: true,
-                  child: Text(l.corpRights, style: EmberType.title),
-                ),
+    final colors = EmberColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        Wrap(
+          spacing: EmberSpace.md,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Focus(
+              focusNode: _heading,
+              child: Semantics(
+                header: true,
+                child: Text(l.corpRights, style: EmberType.uiHeading),
               ),
-              if (stage == EditStage.sending || stage == EditStage.saved)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    stage == EditStage.saved ? l.corpSaved : l.corpSaving,
-                  ),
-                ),
-            ],
-          ),
-          if (offered) ...[
-            Text(l.areaAdmin, style: EmberType.label),
-            Semantics(
-              container: true,
-              excludeSemantics: true,
-              label: unknown ? l.corpNotKnown : l.accessStaticData,
-              enabled: !disabled,
-              checked: unknown ? null : active,
-              onTap: disabled ? null : toggle,
-              child: InkWell(
-                focusNode: _box,
-                onTap: toggle,
+            ),
+            if (stage == EditStage.sending || stage == EditStage.saved)
+              Semantics(
+                liveRegion: true,
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: EmberSpace.sm,
                   children: [
-                    ExcludeFocus(
-                      child: unknown
-                          ? const SizedBox.square(
-                              dimension: 48,
-                              child: Center(child: Text('?')),
-                            )
-                          : IgnorePointer(
-                              child: Checkbox(
-                                value: active,
-                                onChanged: (_) => toggle(),
-                              ),
-                            ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: stage == EditStage.saved
+                            ? colors.ok
+                            : Theme.of(context).colorScheme.primary,
+                      ),
+                      child: const SizedBox.square(dimension: 6),
                     ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(l.accessStaticData, style: EmberType.control),
-                          Text(l.corpStaticDetail),
-                        ],
+                    Flexible(
+                      child: Text(
+                        stage == EditStage.saved ? l.corpSaved : l.corpSaving,
+                        style: EmberType.label.copyWith(
+                          color: colors.inkSecondary,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-            if (!unknown) Text(active ? l.corpOnTop : l.corpEmptyRights),
           ],
-          if (feedback.isNotEmpty)
-            Semantics(
-              liveRegion: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [for (final line in feedback) Text(line)],
-              ),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.panel,
+            borderRadius: BorderRadius.circular(EmberRadius.l),
+            border: Border.all(color: colors.hairline),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(EmberSpace.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: EmberSpace.sm,
+              children: [
+                if (offered) ...[
+                  Text(l.areaAdmin, style: EmberType.label),
+                  Semantics(
+                    container: true,
+                    excludeSemantics: true,
+                    label: unknown ? l.corpNotKnown : l.accessStaticData,
+                    enabled: !disabled,
+                    checked: unknown ? null : active,
+                    onTap: disabled ? null : toggle,
+                    child: InkWell(
+                      focusNode: _box,
+                      onTap: toggle,
+                      child: Row(
+                        children: [
+                          ExcludeFocus(
+                            child: unknown
+                                ? const SizedBox.square(
+                                    dimension: 48,
+                                    child: Center(child: Text('?')),
+                                  )
+                                : IgnorePointer(
+                                    child: Checkbox(
+                                      value: active,
+                                      onChanged: (_) => toggle(),
+                                    ),
+                                  ),
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l.accessStaticData,
+                                  style: EmberType.control,
+                                ),
+                                Text(l.corpStaticDetail),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (!unknown) Text(active ? l.corpOnTop : l.corpEmptyRights),
+                ],
+                if (feedback.isNotEmpty)
+                  Semantics(
+                    liveRegion: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [for (final line in feedback) Text(line)],
+                    ),
+                  ),
+                if (unknown)
+                  TextButton(
+                    focusNode: _check,
+                    onPressed: edit!.busy ? null : owner.check,
+                    child: Text(l.corpCheck),
+                  ),
+                if (stage == EditStage.failed || stage == EditStage.unchanged)
+                  TextButton(
+                    onPressed: () => owner.save(enabled: edit!.enabled),
+                    child: Text(l.requestTryAgain),
+                  ),
+              ],
             ),
-          if (unknown)
-            TextButton(
-              focusNode: _check,
-              onPressed: edit!.busy ? null : owner.check,
-              child: Text(l.corpCheck),
-            ),
-          if (stage == EditStage.failed || stage == EditStage.unchanged)
-            TextButton(
-              onPressed: () => owner.save(enabled: edit!.enabled),
-              child: Text(l.requestTryAgain),
-            ),
-        ],
-      ),
+          ),
+        ),
+      ],
     );
   }
 }

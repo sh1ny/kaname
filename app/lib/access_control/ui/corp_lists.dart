@@ -144,22 +144,57 @@ class _CorpListsState extends ConsumerState<CorpLists> {
     ref.listen(corpEditProvider, (old, next) {
       if (next?.dialog == true) ref.read(corpLookupProvider.notifier).clear();
     });
-    final actions = Wrap(
-      spacing: EmberSpace.md,
-      children: [
-        OutlinedButton(
-          focusNode: _rename,
-          onPressed: locked ? null : () => owner.open(EditKind.rename),
-          child: Text(l.corpRename),
-        ),
-        TextButton(
-          focusNode: _archive,
-          onPressed: locked ? null : () => owner.open(EditKind.archive),
-          child: Text(l.accessArchive),
-        ),
-      ],
+    final buttons = [
+      OutlinedButton(
+        focusNode: _rename,
+        onPressed: locked ? null : () => owner.open(EditKind.rename),
+        child: Text(l.corpRename),
+      ),
+      OutlinedButton(
+        focusNode: _archive,
+        onPressed: locked ? null : () => owner.open(EditKind.archive),
+        child: Text(l.accessArchive),
+      ),
+    ];
+    final empty =
+        _index &&
+        list.rows.length == 1 &&
+        list.rows.first.isProtected &&
+        list.next == null;
+    final create = FilledButton.icon(
+      focusNode: _new,
+      onPressed: () => owner.open(EditKind.create),
+      icon: const Icon(Icons.add, size: 16),
+      label: Text(l.corpNew),
     );
     final editable = _admin && group != null && !group.isProtected;
+    final action = _admin && _index && !empty && widget.view.revision != null
+        ? create
+        : editable && !phone
+        ? Wrap(spacing: EmberSpace.sm, children: buttons)
+        : null;
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Focus(
+          focusNode: _heading,
+          autofocus: true,
+          child: Semantics(
+            header: true,
+            label: phone ? name : null,
+            child: phone
+                ? const SizedBox.shrink()
+                : Text(name, style: EmberType.display),
+          ),
+        ),
+        if (_index)
+          Text(
+            _admin ? l.corpAdminIntro : l.corpDelegateIntro,
+            style: EmberType.body.copyWith(color: tone.inkSecondary),
+          ),
+        if (group != null) _summary(l, group),
+      ],
+    );
     final body = <Widget>[
       SliverToBoxAdapter(
         child: Column(
@@ -171,30 +206,22 @@ class _CorpListsState extends ConsumerState<CorpLists> {
                 icon: const Icon(Icons.arrow_back),
                 label: Text(l.corpBack),
               ),
-            Focus(
-              focusNode: _heading,
-              autofocus: true,
-              child: Semantics(
-                header: true,
-                label: phone ? name : null,
-                child: phone
-                    ? const SizedBox.shrink()
-                    : Text(name, style: EmberType.display),
-              ),
-            ),
-            if (_index)
-              Text(
-                _admin ? l.corpAdminIntro : l.corpDelegateIntro,
-                style: EmberType.body.copyWith(color: tone.inkSecondary),
-              ),
-            if (group != null) _summary(l, group),
-            if (_admin && _index && widget.view.revision != null)
-              FilledButton(
-                focusNode: _new,
-                onPressed: () => owner.open(EditKind.create),
-                child: Text(l.corpNew),
-              ),
-            if (editable && !phone) actions,
+            if (action == null)
+              title
+            else if (!phone && MediaQuery.textScalerOf(context).scale(14) <= 18)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: EmberSpace.md,
+                children: [
+                  Expanded(child: title),
+                  action,
+                ],
+              )
+            else ...[
+              title,
+              const SizedBox(height: EmberSpace.md),
+              action,
+            ],
             if (edit?.kind == EditKind.rename &&
                 edit?.stage == EditStage.saved &&
                 group != null)
@@ -216,7 +243,13 @@ class _CorpListsState extends ConsumerState<CorpLists> {
             itemCount: list.rows.length,
             itemBuilder: (_, i) {
               final first = i == _firstNew;
-              final row = _row(l, list.rows[i], tone, first ? _newRows : null);
+              final row = _row(
+                l,
+                list.rows[i],
+                tone,
+                first ? _newRows : null,
+                i > 0,
+              );
               return first
                   ? Semantics(
                       liveRegion: true,
@@ -227,15 +260,24 @@ class _CorpListsState extends ConsumerState<CorpLists> {
             },
           ),
         ),
-        if (list.rows.length == 1 &&
-            list.rows.first.isProtected &&
-            list.next == null)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(top: EmberSpace.lg),
-              child: AdminNotice(
-                title: l.corpNoGroups,
-                detail: l.corpNoGroupsDetail,
+        if (empty)
+          SliverPadding(
+            padding: const EdgeInsets.only(top: EmberSpace.lg),
+            sliver: _panel(
+              context,
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(EmberSpace.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: EmberSpace.sm,
+                    children: [
+                      Text(l.corpNoGroups, style: EmberType.uiHeading),
+                      Text(l.corpNoGroupsDetail),
+                      create,
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -280,7 +322,17 @@ class _CorpListsState extends ConsumerState<CorpLists> {
                     slivers: [
                       ...body,
                       if (group != null) ..._detail(group, l, twoColumns),
-                      if (editable && phone) SliverToBoxAdapter(child: actions),
+                      if (editable && phone)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: EmberSpace.lg),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: EmberSpace.sm,
+                              children: buttons,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -319,6 +371,7 @@ class _CorpListsState extends ConsumerState<CorpLists> {
     AccessGroup group,
     EmberColors colors,
     FocusNode? focus,
+    bool divider,
   ) {
     final right = !_admin
         ? null
@@ -354,9 +407,11 @@ class _CorpListsState extends ConsumerState<CorpLists> {
           child: Container(
             constraints: const BoxConstraints(minHeight: 56),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: colors.hairline)),
-            ),
+            decoration: divider
+                ? BoxDecoration(
+                    border: Border(top: BorderSide(color: colors.hairline)),
+                  )
+                : null,
             child: Row(
               spacing: 14,
               children: [
@@ -392,10 +447,19 @@ class _CorpListsState extends ConsumerState<CorpLists> {
     );
     if (!_admin) return [left];
     final right = [
-      if (group.isProtected)
-        _panel(context, const SliverToBoxAdapter(child: AdministratorRights()))
-      else ...[
-        _panel(context, SliverToBoxAdapter(child: CorpRights(group))),
+      if (group.isProtected) ...[
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Semantics(
+              header: true,
+              child: Text(l.corpAdminRights, style: EmberType.uiHeading),
+            ),
+          ),
+        ),
+        _panel(context, const SliverToBoxAdapter(child: AdministratorRights())),
+      ] else ...[
+        SliverToBoxAdapter(child: CorpRights(group)),
         const SliverToBoxAdapter(child: SizedBox(height: EmberSpace.xl)),
         section(GroupRole.manager),
       ],
@@ -594,8 +658,61 @@ class _SectionState extends ConsumerState<_Section> {
         ? widget.group.managerCount!
         : widget.group.memberCount;
     final owner = ref.read(corpProvider.notifier);
+    final manager = role == GroupRole.manager;
+    final search = CorpSearch(role, widget.group, admin: _admin);
+    final rows = SliverMainAxisGroup(
+      slivers: [
+        if (!manager)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 0),
+              child: search,
+            ),
+          ),
+        if (list.rows.isNotEmpty)
+          SliverList.builder(
+            itemCount: list.shown,
+            itemBuilder: (_, i) {
+              final p = list.rows[i];
+              final row = _person(l, p, i, count, locked, assignment);
+              return i == _firstNew
+                  ? Focus(
+                      focusNode: _newRows,
+                      child: Semantics(
+                        liveRegion: true,
+                        label: l.corpMorePeople('${list.shown - i}'),
+                        child: row,
+                      ),
+                    )
+                  : row;
+            },
+          ),
+        if (role == GroupRole.administrator)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 16),
+              child: Text(
+                l.corpKeepSecond,
+                style: EmberType.label.copyWith(
+                  color: EmberColors.of(context).inkSecondary,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
     return SliverMainAxisGroup(
       slivers: [
+        if (role == GroupRole.administrator && widget.group.activeAdmins == 1)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: EmberSpace.lg),
+              child: AdminNotice.warning(
+                title: l.corpOnlyOne,
+                detail: l.corpOnlyOneDetail,
+              ),
+            ),
+          ),
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -604,9 +721,10 @@ class _SectionState extends ConsumerState<_Section> {
               child: Semantics(
                 header: true,
                 child: Wrap(
-                  spacing: EmberSpace.md,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: EmberSpace.sm,
                   children: [
-                    Text(label, style: EmberType.title),
+                    Text(label, style: EmberType.uiHeading),
                     if (list.received) Text('$count', style: EmberType.label),
                   ],
                 ),
@@ -614,53 +732,14 @@ class _SectionState extends ConsumerState<_Section> {
             ),
           ),
         ),
-        SliverToBoxAdapter(
-          child: CorpSearch(role, widget.group, admin: _admin),
-        ),
-        if (role == GroupRole.administrator)
+        if (!manager || list.rows.isNotEmpty) _panel(context, rows),
+        if (list.received &&
+            list.rows.isEmpty &&
+            role != GroupRole.administrator)
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.only(bottom: EmberSpace.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l.corpKeepSecond),
-                  if (widget.group.activeAdmins == 1)
-                    AdminNotice(
-                      title: l.corpOnlyOne,
-                      detail: l.corpOnlyOneDetail,
-                    ),
-                ],
-              ),
-            ),
-          ),
-        if (list.rows.isNotEmpty)
-          _panel(
-            context,
-            SliverList.builder(
-              itemCount: list.shown,
-              itemBuilder: (_, i) {
-                final p = list.rows[i];
-                final row = _person(l, p, i, count, locked, assignment);
-                return i == _firstNew
-                    ? Focus(
-                        focusNode: _newRows,
-                        child: Semantics(
-                          liveRegion: true,
-                          label: l.corpMorePeople('${list.shown - i}'),
-                          child: row,
-                        ),
-                      )
-                    : row;
-              },
-            ),
-          )
-        else if (list.received && role != GroupRole.administrator)
-          SliverToBoxAdapter(
-            child: Text(
-              role == GroupRole.member
-                  ? l.corpEmptyMembers
-                  : l.corpEmptyManagers,
+              padding: EdgeInsets.only(top: manager ? 0 : EmberSpace.md),
+              child: Text(manager ? l.corpEmptyManagers : l.corpEmptyMembers),
             ),
           ),
         if (list.shown < list.rows.length)
@@ -681,6 +760,13 @@ class _SectionState extends ConsumerState<_Section> {
             failure: list.rows.isEmpty ? failure : l.corpPeopleFailed,
             button: _retry,
             retry: () => owner.people(role),
+          ),
+        if (manager)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: EmberSpace.md),
+              child: search,
+            ),
           ),
       ],
     );
@@ -725,9 +811,11 @@ class _SectionState extends ConsumerState<_Section> {
     return Container(
       key: ValueKey(p.key),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.hairline)),
-      ),
+      decoration: widget.role == GroupRole.manager && index == 0
+          ? null
+          : BoxDecoration(
+              border: Border(top: BorderSide(color: colors.hairline)),
+            ),
       child: Row(
         spacing: EmberSpace.md,
         children: [
@@ -744,7 +832,18 @@ class _SectionState extends ConsumerState<_Section> {
                     spacing: EmberSpace.sm,
                     children: [
                       Text(title, style: EmberType.control),
-                      if (p.own) Text(l.accessYou),
+                      if (p.own)
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.raised,
+                            borderRadius: BorderRadius.circular(EmberRadius.m),
+                            border: Border.all(color: colors.hairline),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Text(l.accessYou, style: EmberType.label),
+                          ),
+                        ),
                       if (widget.role == GroupRole.administrator &&
                           p.account?.eligible == false)
                         Text(l.corpNoSignIn),

@@ -27,7 +27,11 @@ final corpScopeProvider = Provider<CorpScope?>((ref) {
       client == null) {
     return null;
   }
-  return (client: client, access: access, group: corpGroup(Uri.parse(path)));
+  return (
+    client: client,
+    access: access.corpProof,
+    group: corpGroup(Uri.parse(path)),
+  );
 });
 
 /// A section keeps its own cursor and never borrows rows from another view.
@@ -100,6 +104,8 @@ final class Corp extends Notifier<CorpView> {
   bool get sending => _sending;
   late bool offersStatic;
   bool get _admin => _scope.access.allows(accessAdminPermission);
+  AccessReady get _currentGrant =>
+      ref.read(connectedAccessProvider) as AccessReady;
   bool get _current => ref.mounted && ref.read(corpScopeProvider) == _scope;
 
   @override
@@ -146,7 +152,7 @@ final class Corp extends Notifier<CorpView> {
         if (refusal != null) {
           ref
               .read(connectedAccessProvider.notifier)
-              .refuseRead(scope.access, refusal: refusal);
+              .refuseRead(_currentGrant, refusal: refusal);
         }
       }
       return null;
@@ -161,16 +167,13 @@ final class Corp extends Notifier<CorpView> {
         state = const CorpView(missing: true);
         return false;
       case AccessStatus.denied:
-        if (_admin || _scope.group == null) {
-          ref.read(connectedAccessProvider.notifier).refuse(_scope.access);
-        } else {
-          ref
-              .read(connectedAccessProvider.notifier)
-              .recheckGroup(_scope.access, _scope.group);
-        }
-        return false;
       case AccessStatus.ok when admin != _admin:
-        ref.read(connectedAccessProvider.notifier).refuseRead(_scope.access);
+        ref
+            .read(connectedAccessProvider.notifier)
+            .recheckGroup(
+              _currentGrant,
+              status == AccessStatus.denied && !_admin ? _scope.group : null,
+            );
         return false;
       default:
         return true;
@@ -317,16 +320,10 @@ final class Corp extends Notifier<CorpView> {
       if (refusal != null && _current && scope == _scope) {
         ref
             .read(connectedAccessProvider.notifier)
-            .refuseRead(scope.access, refusal: refusal);
+            .refuseRead(_currentGrant, refusal: refusal);
       }
     }
     if (!_current || scope != _scope) return null;
-    if (result?.status == AccessStatus.denied) {
-      ref
-          .read(connectedAccessProvider.notifier)
-          .recheckGroup(scope.access, _admin ? null : scope.group);
-      return null;
-    }
     return _accept(result?.status, _admin) ? result : null;
   }
 
@@ -357,13 +354,7 @@ final class Corp extends Notifier<CorpView> {
           result.person == null) {
         await ref
             .read(connectedAccessProvider.notifier)
-            .afterSelfRemoval(scope.access);
-        return null;
-      }
-      if (result.status == AccessStatus.denied) {
-        ref
-            .read(connectedAccessProvider.notifier)
-            .recheckGroup(scope.access, _admin ? null : scope.group);
+            .afterSelfRemoval(_currentGrant);
         return null;
       }
       if (!_accept(result.status, _admin)) return null;
@@ -385,20 +376,28 @@ final class Corp extends Notifier<CorpView> {
       }
       final granted = await _read((api) => api.summary());
       if (!active()) return null;
-      final old = scope.access.summary;
+      final old = _currentGrant.summary;
       final frame = ref.read(connectedAccessProvider.notifier);
       if (granted == null ||
           granted.status != AccessStatus.ok ||
           granted.accountId != old.accountId) {
-        frame.refuseRead(scope.access);
+        frame.refuseRead(_currentGrant);
         return null;
       }
+      final sameRights = listEquals(granted.capabilityIds, old.capabilityIds);
+      final joined =
+          assignment &&
+          result.inserted == true &&
+          result.person?.own == true &&
+          !_admin &&
+          !granted.capabilityIds.contains(accessAdminPermission);
       if (!granted.managesGroups ||
           granted.groupProtocol != 1 ||
-          !listEquals(granted.capabilityIds, old.capabilityIds)) {
+          !sameRights && !joined) {
         await frame.refresh();
         return null;
       }
+      if (!sameRights) frame.joinedGroup(granted);
       offersStatic = granted.ordinaryCapabilities.contains(
         staticDataAdminPermission,
       );
@@ -433,7 +432,7 @@ final class Corp extends Notifier<CorpView> {
               (snapshot.groups.length != 1 ||
                   snapshot.groups.single.id != id)) {
         if (result.status == AccessStatus.invalid) {
-          frame.refuseRead(scope.access);
+          frame.refuseRead(_currentGrant);
           return null;
         }
         return AccessMutation(status: AccessStatus.notConfirmed);
