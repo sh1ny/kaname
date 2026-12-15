@@ -13,11 +13,16 @@ const _settings = ['fsync', 'full_page_writes'];
 
 /// Runs the server tests or browser check on a new, test-only Postgres cluster.
 Future<void> main(List<String> args) async {
-  final (executable, arguments) = switch (args) {
-    ['test', ...] => ('dart', args),
+  final serverDirectory = File.fromUri(Platform.script).parent.parent.path;
+  final (executable, arguments, workingDirectory) = switch (args) {
+    ['test', ...] => ('dart', args, serverDirectory),
     ['browser', ...final rest] => (
       'node',
-      ['test/browser/sign_in_browser_test.mjs', ...rest],
+      [
+        p.join(serverDirectory, 'test', 'browser', 'sign_in_browser_test.mjs'),
+        ...rest,
+      ],
+      Directory.current.path,
     ),
     _ => throw ArgumentError(
       'Expected test or browser followed by its arguments.',
@@ -26,7 +31,6 @@ Future<void> main(List<String> args) async {
   if (!Platform.isLinux) {
     throw UnsupportedError('Server tests require Linux.');
   }
-  final serverDirectory = File.fromUri(Platform.script).parent.parent.path;
   final config = EphemeralTestDatabase.resolveProjectDatabaseConfig(
     runMode: 'test',
     serverDirectory: serverDirectory,
@@ -100,7 +104,7 @@ Future<void> main(List<String> args) async {
         final process = child = await Process.start(
           executable,
           arguments,
-          workingDirectory: serverDirectory,
+          workingDirectory: workingDirectory,
           environment: {_dataPathEnv: data.path},
           mode: ProcessStartMode.inheritStdio,
         );

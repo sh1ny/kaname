@@ -4,10 +4,10 @@
 
 | Requirement | Scenario | Check | Test name | State |
 |---|---|---|---|---|
-| `server-runtime` → Each run mode uses its defined Postgres | Test run needs no external database | `mise run test:server:server -- test/integration/test_database_durability_test.dart` | Uses Postgres with the expected durability | green (existing embedded startup confirmed by the baseline receipt run) |
+| `server-runtime` → Each run mode uses its defined Postgres | Test run needs no external database | `test/integration/test_database_durability_test.dart` | The default command uses one fresh postmaster for parallel test files | green |
 | `server-runtime` → Each run mode uses its defined Postgres | Embedded data is not tracked | Inspect the live child path and `git check-ignore` for the durable default | Data stays outside tracked paths | green (durable default ignored) |
-| `server-runtime` → The test command uses a disposable Postgres cluster | Tests in one invocation share a disposable cluster | `test/integration/test_database_durability_test.dart` and parallel child probe | Uses Postgres with the expected durability; concurrent children share a postmaster | green |
-| `server-runtime` → The test command uses a disposable Postgres cluster | The next invocation ignores an interrupted run's data | Launcher process check with an interrupted cluster | A new invocation does not open damaged PGDATA | green |
+| `server-runtime` → The test command uses a disposable Postgres cluster | Tests in one invocation share a disposable cluster | `test/integration/test_database_durability_test.dart` | The default command uses one fresh postmaster for parallel test files | green |
+| `server-runtime` → The test command uses a disposable Postgres cluster | The next invocation ignores an interrupted run's data | `test/integration/test_database_durability_test.dart` | The default command uses one fresh postmaster for parallel test files | green |
 | `server-runtime` → The test command uses a disposable Postgres cluster | A different database is configured | `test/integration/test_database_durability_test.dart` | Rejects an overridden database before starting tests | green |
 
 ## 1. Isolate Postgres and drain receipts
