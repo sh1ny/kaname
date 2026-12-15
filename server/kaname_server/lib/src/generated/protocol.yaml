@@ -5,6 +5,11 @@ accessControl:
   - groupIndex:
   - groupPeople:
   - groupSearch:
+  - groupCreate:
+  - groupRename:
+  - groupRight:
+  - groupArchive:
+  - groupCheck:
   - groups:
   - assignments:
   - create:

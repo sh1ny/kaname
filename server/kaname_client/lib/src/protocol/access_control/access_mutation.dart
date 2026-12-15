@@ -13,15 +13,23 @@
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
 import '../access_control/access_status.dart' as _ik7kta6b;
+import '../access_control/group_issue.dart' as _ictjyct2;
 
 /// A committed access edit, a known refusal or an unconfirmed outcome.
 abstract class AccessMutation
     implements _isc.SerializableModel, _isc.ProtocolSerialization {
-  AccessMutation._({required this.status, this.groupId});
+  AccessMutation._({
+    required this.status,
+    this.groupId,
+    this.revision,
+    this.issue,
+  });
 
   factory AccessMutation({
     required _ik7kta6b.AccessStatus status,
     String? groupId,
+    String? revision,
+    _ictjyct2.GroupIssue? issue,
   }) = _AccessMutationImpl;
 
   factory AccessMutation.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -30,6 +38,12 @@ abstract class AccessMutation
         (jsonSerialization['status'] as String),
       ),
       groupId: jsonSerialization['groupId'] as String?,
+      revision: jsonSerialization['revision'] as String?,
+      issue: jsonSerialization['issue'] == null
+          ? null
+          : _ictjyct2.GroupIssue.fromJson(
+              (jsonSerialization['issue'] as String),
+            ),
     );
   }
 
@@ -37,16 +51,27 @@ abstract class AccessMutation
 
   String? groupId;
 
+  String? revision;
+
+  _ictjyct2.GroupIssue? issue;
+
   /// Returns a shallow copy of this [AccessMutation]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
-  AccessMutation copyWith({_ik7kta6b.AccessStatus? status, String? groupId});
+  AccessMutation copyWith({
+    _ik7kta6b.AccessStatus? status,
+    String? groupId,
+    String? revision,
+    _ictjyct2.GroupIssue? issue,
+  });
   @override
   Map<String, dynamic> toJson() {
     return {
       '__className__': 'AccessMutation',
       'status': status.toJson(),
       if (groupId != null) 'groupId': groupId,
+      if (revision != null) 'revision': revision,
+      if (issue != null) 'issue': issue?.toJson(),
     };
   }
 
@@ -56,6 +81,8 @@ abstract class AccessMutation
       '__className__': 'AccessMutation',
       'status': status.toJson(),
       if (groupId != null) 'groupId': groupId,
+      if (revision != null) 'revision': revision,
+      if (issue != null) 'issue': issue?.toJson(),
     };
   }
 
@@ -68,8 +95,17 @@ abstract class AccessMutation
 class _Undefined {}
 
 class _AccessMutationImpl extends AccessMutation {
-  _AccessMutationImpl({required _ik7kta6b.AccessStatus status, String? groupId})
-    : super._(status: status, groupId: groupId);
+  _AccessMutationImpl({
+    required _ik7kta6b.AccessStatus status,
+    String? groupId,
+    String? revision,
+    _ictjyct2.GroupIssue? issue,
+  }) : super._(
+         status: status,
+         groupId: groupId,
+         revision: revision,
+         issue: issue,
+       );
 
   /// Returns a shallow copy of this [AccessMutation]
   /// with some or all fields replaced by the given arguments.
@@ -78,10 +114,14 @@ class _AccessMutationImpl extends AccessMutation {
   AccessMutation copyWith({
     _ik7kta6b.AccessStatus? status,
     Object? groupId = _Undefined,
+    Object? revision = _Undefined,
+    Object? issue = _Undefined,
   }) {
     return AccessMutation(
       status: status ?? this.status,
       groupId: groupId is String? ? groupId : this.groupId,
+      revision: revision is String? ? revision : this.revision,
+      issue: issue is _ictjyct2.GroupIssue? ? issue : this.issue,
     );
   }
 }

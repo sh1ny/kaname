@@ -31,6 +31,7 @@ import 'access_control/access_summary.dart' as _is7ocexd;
 import 'access_control/affiliation_sweep_phase.dart' as _i2nhbfac;
 import 'access_control/affiliation_sweep_report.dart' as _ip5mzj1b;
 import 'access_control/group_account.dart' as _iszpfbxw;
+import 'access_control/group_issue.dart' as _ija2029b;
 import 'access_control/group_match.dart' as _iqyf05dr;
 import 'access_control/group_people.dart' as _i4vz47vb;
 import 'access_control/group_person.dart' as _iktvle3r;
@@ -146,6 +147,7 @@ export 'access_control/access_summary.dart';
 export 'access_control/affiliation_sweep_phase.dart';
 export 'access_control/affiliation_sweep_report.dart';
 export 'access_control/group_account.dart';
+export 'access_control/group_issue.dart';
 export 'access_control/group_match.dart';
 export 'access_control/group_people.dart';
 export 'access_control/group_person.dart';
@@ -275,6 +277,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i2nhbfac.AffiliationSweepPhase>,
           _is.getType<_ip5mzj1b.AffiliationSweepReport>,
           _is.getType<_iszpfbxw.GroupAccount>,
+          _is.getType<_ija2029b.GroupIssue>,
           _is.getType<_iqyf05dr.GroupMatch>,
           _is.getType<_i4vz47vb.GroupPeople>,
           _is.getType<_iktvle3r.GroupPerson>,
@@ -392,6 +395,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i2nhbfac.AffiliationSweepPhase?>,
           _is.getType<_ip5mzj1b.AffiliationSweepReport?>,
           _is.getType<_iszpfbxw.GroupAccount?>,
+          _is.getType<_ija2029b.GroupIssue?>,
           _is.getType<_iqyf05dr.GroupMatch?>,
           _is.getType<_i4vz47vb.GroupPeople?>,
           _is.getType<_iktvle3r.GroupPerson?>,
@@ -535,6 +539,7 @@ class Protocol extends _is.DatabaseSerializationManager
           'AffiliationSweepPhase',
           'AffiliationSweepReport',
           'GroupAccount',
+          'GroupIssue',
           'GroupMatch',
           'GroupPeople',
           'GroupPerson',
@@ -3831,6 +3836,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _iszpfbxw.GroupAccount) {
       return _iszpfbxw.GroupAccount.fromJson(data) as T;
     }
+    if (t == _ija2029b.GroupIssue) {
+      return _ija2029b.GroupIssue.fromJson(data) as T;
+    }
     if (t == _iqyf05dr.GroupMatch) {
       return _iqyf05dr.GroupMatch.fromJson(data) as T;
     }
@@ -4206,6 +4214,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _is.getType<_iszpfbxw.GroupAccount?>()) {
       return (data != null ? _iszpfbxw.GroupAccount.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ija2029b.GroupIssue?>()) {
+      return (data != null ? _ija2029b.GroupIssue.fromJson(data) : null) as T;
     }
     if (t == _is.getType<_iqyf05dr.GroupMatch?>()) {
       return (data != null ? _iqyf05dr.GroupMatch.fromJson(data) : null) as T;
@@ -4802,6 +4813,7 @@ class Protocol extends _is.DatabaseSerializationManager
       _i2nhbfac.AffiliationSweepPhase => 'AffiliationSweepPhase',
       _ip5mzj1b.AffiliationSweepReport => 'AffiliationSweepReport',
       _iszpfbxw.GroupAccount => 'GroupAccount',
+      _ija2029b.GroupIssue => 'GroupIssue',
       _iqyf05dr.GroupMatch => 'GroupMatch',
       _i4vz47vb.GroupPeople => 'GroupPeople',
       _iktvle3r.GroupPerson => 'GroupPerson',
@@ -4949,6 +4961,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'AffiliationSweepReport';
       case _iszpfbxw.GroupAccount():
         return 'GroupAccount';
+      case _ija2029b.GroupIssue():
+        return 'GroupIssue';
       case _iqyf05dr.GroupMatch():
         return 'GroupMatch';
       case _i4vz47vb.GroupPeople():
@@ -5213,6 +5227,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'GroupAccount') {
       return deserialize<_iszpfbxw.GroupAccount>(data['data']);
+    }
+    if (dataClassName == 'GroupIssue') {
+      return deserialize<_ija2029b.GroupIssue>(data['data']);
     }
     if (dataClassName == 'GroupMatch') {
       return deserialize<_iqyf05dr.GroupMatch>(data['data']);

@@ -132,6 +132,66 @@ class EndpointAccessControl extends _isc.EndpointRef {
     {'groupId': groupId, 'role': role, 'admin': admin, 'query': query},
   );
 
+  /// Creates an empty group with a request key for recovery.
+  _ida.Future<_iyz0vyup.AccessMutation> groupCreate(
+    String label,
+    String request,
+    String revision,
+  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
+    'accessControl',
+    'groupCreate',
+    {'label': label, 'request': request, 'revision': revision},
+  );
+
+  /// Changes only the selected ordinary group's name.
+  _ida.Future<_iyz0vyup.AccessMutation> groupRename(
+    String groupId,
+    String label,
+    String revision,
+  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
+    'accessControl',
+    'groupRename',
+    {'groupId': groupId, 'label': label, 'revision': revision},
+  );
+
+  /// Changes one ordinary grant without replacing its siblings.
+  _ida.Future<_iyz0vyup.AccessMutation> groupRight(
+    String groupId,
+    String right,
+    bool enabled,
+    String revision,
+  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
+    'accessControl',
+    'groupRight',
+    {
+      'groupId': groupId,
+      'right': right,
+      'enabled': enabled,
+      'revision': revision,
+    },
+  );
+
+  /// Retires an ordinary group with its grants and assignments.
+  _ida.Future<_iyz0vyup.AccessMutation> groupArchive(
+    String groupId,
+    String revision,
+  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
+    'accessControl',
+    'groupArchive',
+    {'groupId': groupId, 'revision': revision},
+  );
+
+  /// Closes a submission and locates its active group, without replay.
+  _ida.Future<_iyz0vyup.AccessMutation> groupCheck(
+    String? groupId,
+    String? request,
+    String revision,
+  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
+    'accessControl',
+    'groupCheck',
+    {'groupId': groupId, 'request': request, 'revision': revision},
+  );
+
   /// Reads one page of groups the current account may manage.
   _ida.Future<_iriy5mwa.AccessGroupPage> groups(String? after) =>
       caller.callServerEndpoint<_iriy5mwa.AccessGroupPage>(

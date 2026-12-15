@@ -397,6 +397,278 @@ final class AccessGroupStore {
     },
   );
 
+  static final _requestKey = RegExp(r'^[a-f0-9]{32}$');
+
+  /// Creates or renames under the install's name-claim lock, never rewriting grants.
+  Future<AccessMutation> nameGroup(
+    Session s,
+    String? groupId,
+    String label,
+    String? request,
+    String revision,
+  ) => _command(
+    s,
+    groupId,
+    revision,
+    naming: true,
+    run: (tx, gate, permit, group, refs) async {
+      final id = group?.id;
+      permit.require(accessAdminCapability, groupId: id);
+      final name = label.trim();
+      if (name.isEmpty ||
+          name.runes.take(81).length > 80 ||
+          name.contains('\u0000') ||
+          (request != null && !_requestKey.hasMatch(request))) {
+        return _mutation(AccessStatus.invalid);
+      }
+      final taken = await s.db.unsafeQuery(
+        '''
+        SELECT lower(@name)='administrators' OR EXISTS (
+          SELECT 1 FROM access_group WHERE "archivedAt" IS NULL
+            AND id IS DISTINCT FROM @id::bigint AND lower(label)=lower(@name)
+        )
+      ''',
+        parameters: QueryParameters.named({'name': name, 'id': id}),
+        transaction: tx,
+      );
+      if (taken.single.single == true) return _refusal(GroupIssue.taken);
+      final saved = group == null
+          ? await AccessGroupRow.db.insertRow(
+              s,
+              AccessGroupRow(
+                label: name,
+                creationDigest: refs.digest('create:$revision:$request'),
+              ),
+              transaction: tx,
+            )
+          : await AccessGroupRow.db.updateRow(
+              s,
+              group.copyWith(label: name),
+              columns: (t) => [t.label],
+              transaction: tx,
+            );
+      return _mutation(AccessStatus.ok, saved.id);
+    },
+  );
+
+  /// Sets just one ordinary right on an active ordinary group.
+  Future<AccessMutation> right(
+    Session s,
+    String groupId,
+    String right,
+    bool enabled,
+    String revision,
+  ) => _command(
+    s,
+    groupId,
+    revision,
+    run: (tx, gate, permit, group, refs) async {
+      final id = group!.id!;
+      permit.require(accessAdminCapability, groupId: id);
+      if (gate.catalogue.lookup(right)?.kind != CapabilityKind.ordinary) {
+        return _mutation(AccessStatus.invalid);
+      }
+      await s.db.unsafeExecute(
+        enabled
+            ? 'INSERT INTO access_group_grant ("groupId","capabilityId") VALUES (@group,@right) ON CONFLICT DO NOTHING'
+            : 'DELETE FROM access_group_grant WHERE "groupId"=@group AND "capabilityId"=@right',
+        parameters: QueryParameters.named({'group': id, 'right': right}),
+        transaction: tx,
+      );
+      return _mutation(AccessStatus.ok, id);
+    },
+  );
+
+  /// Releases the name only when retirement and all deletions commit.
+  Future<AccessMutation> retire(Session s, String groupId, String revision) =>
+      _command(
+        s,
+        groupId,
+        revision,
+        run: (tx, gate, permit, group, refs) async {
+          final id = group!.id!;
+          permit.require(accessAdminCapability, groupId: id);
+          for (final table in [
+            'access_group_grant',
+            'access_group_member',
+            'access_group_manager',
+          ]) {
+            await s.db.unsafeExecute(
+              'DELETE FROM $table WHERE "groupId"=@id',
+              parameters: QueryParameters.named({'id': id}),
+              transaction: tx,
+            );
+          }
+          final at = await SsoSessions.forPod(s.serverpod)!
+              .admissionTime(s, tx);
+          await AccessGroupRow.db.updateRow(
+            s,
+            group.copyWith(archivedAt: at),
+            columns: (t) => [t.archivedAt],
+            transaction: tx,
+          );
+          return _mutation(AccessStatus.ok, id);
+        },
+      );
+
+  /// Returns the active group to reload. Null means absent, not a failed read.
+  Future<AccessMutation> check(
+    Session s,
+    String? groupId,
+    String? request,
+    String revision,
+  ) => _command(
+    s,
+    groupId,
+    revision,
+    checking: true,
+    run: (tx, gate, permit, group, refs) async {
+      permit.require(
+        accessAdminCapability,
+        groupId: groupId == null ? null : memberWireId(groupId),
+      );
+      if ((request == null) == (groupId == null)) {
+        return _mutation(AccessStatus.invalid);
+      }
+      if (request == null) {
+        return _mutation(
+          AccessStatus.ok,
+          group?.archivedAt == null ? group?.id : null,
+        );
+      }
+      if (!_requestKey.hasMatch(request)) {
+        return _mutation(AccessStatus.invalid);
+      }
+      final digest = refs.digest('create:$revision:$request');
+      final found = await AccessGroupRow.db.findFirstRow(
+        s,
+        transaction: tx,
+        where: (t) => t.creationDigest.equals(digest),
+      );
+      return _mutation(
+        AccessStatus.ok,
+        found?.archivedAt == null ? found?.id : null,
+      );
+    },
+  );
+
+  static AccessMutation _refusal(GroupIssue issue) =>
+      AccessMutation(status: AccessStatus.invalid, issue: issue);
+
+  // Session serialization covers all tabs. A Check closes an open revision
+  // even when a delayed write has not reached the server yet.
+  Future<AccessMutation> _command(
+    Session s,
+    String? groupId,
+    String revision, {
+    bool checking = false,
+    bool naming = false,
+    required Future<AccessMutation> Function(
+      Transaction,
+      CapabilityGate,
+      CapabilityAdmission,
+      AccessGroupRow?,
+      GroupReferences,
+    )
+    run,
+  }) async {
+    final gate = CapabilityGate.forPod(s.serverpod);
+    if (gate == null || SsoSessions.authenticationUnavailable(s)) {
+      return _mutation(AccessStatus.unavailable);
+    }
+    final group = groupId == null ? null : memberWireId(groupId) ?? 0;
+    final expected = int.tryParse(revision, radix: 10);
+    if (group == 0 ||
+        expected == null ||
+        expected < 0 ||
+        '$expected' != revision) {
+      return _mutation(AccessStatus.invalid);
+    }
+    var started = false;
+    try {
+      final preflight = await GroupReferences.prepare(
+        s,
+        gate,
+        group: group,
+        adminOnly: true,
+      );
+      if (preflight is! CapabilityAllowed<GroupReferences>) {
+        return _mutation(
+          preflight is CapabilityDenied<GroupReferences>
+              ? AccessStatus.denied
+              : AccessStatus.unavailable,
+        );
+      }
+      final refs = preflight.value;
+      final auth = s.authenticated!;
+      final result = await s.db.transaction((tx) async {
+        await CapabilityGate.bound(s, tx);
+        await SsoSessions.lockAccountMains(
+          s,
+          tx,
+          int.parse(auth.userIdentifier),
+        );
+        final session = int.parse(auth.authId);
+        if (!await SsoSessions.lockSession(s, tx, session)) {
+          return _mutation(AccessStatus.denied);
+        }
+        if (naming) {
+          // Separate from the two-int character lock space.
+          await s.db.unsafeQuery(
+            'SELECT pg_advisory_xact_lock(5422701468707014482::bigint)',
+            transaction: tx,
+          );
+        }
+        final row = group == null
+            ? null
+            : await AccessGroupRow.db.findById(
+                s,
+                group,
+                transaction: tx,
+                lockMode: LockMode.forUpdate,
+              );
+        final admitted = await gate.authorize(
+          s,
+          auth,
+          accessAdminCapability,
+          groupId: group,
+          transaction: tx,
+          run: (permit) async {
+            if (group != null &&
+                !checking &&
+                (row == null || row.archivedAt != null)) {
+              return _mutation(AccessStatus.notFound);
+            }
+            if (row?.systemKey != null) return _mutation(AccessStatus.invalid);
+            final current = int.parse(await refs.revision(s, tx));
+            if (expected > current || (!checking && expected != current)) {
+              return _refusal(GroupIssue.stale);
+            }
+            started = true;
+            final answer = await run(tx, gate, permit, row, refs);
+            if (answer.status != AccessStatus.ok) return answer;
+            if (expected == current) {
+              await s.db.unsafeExecute(
+                'UPDATE access_group_session SET revision=revision+1 WHERE "sessionId"=@id',
+                parameters: QueryParameters.named({'id': session}),
+                transaction: tx,
+              );
+            }
+            return answer.copyWith(
+              revision: '${expected == current ? current + 1 : current}',
+            );
+          },
+        );
+        return _project<AccessMutation>(admitted, _mutation);
+      });
+      return result;
+    } on Exception {
+      return _mutation(
+        started ? AccessStatus.notConfirmed : AccessStatus.unavailable,
+      );
+    }
+  }
+
   /// Creates or replaces one ordinary group definition and its grants.
   Future<AccessMutation> definition(
     Session session,

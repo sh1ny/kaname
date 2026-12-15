@@ -51,6 +51,46 @@ final class AccessControlEndpoint extends Endpoint {
     String query,
   ) => _store.search(session, groupId, role, admin, query);
 
+  /// Creates an empty group with a request key for recovery.
+  Future<AccessMutation> groupCreate(
+    Session s,
+    String label,
+    String request,
+    String revision,
+  ) => _store.nameGroup(s, null, label, request, revision);
+
+  /// Changes only the selected ordinary group's name.
+  Future<AccessMutation> groupRename(
+    Session s,
+    String groupId,
+    String label,
+    String revision,
+  ) => _store.nameGroup(s, groupId, label, null, revision);
+
+  /// Changes one ordinary grant without replacing its siblings.
+  Future<AccessMutation> groupRight(
+    Session s,
+    String groupId,
+    String right,
+    bool enabled,
+    String revision,
+  ) => _store.right(s, groupId, right, enabled, revision);
+
+  /// Retires an ordinary group with its grants and assignments.
+  Future<AccessMutation> groupArchive(
+    Session s,
+    String groupId,
+    String revision,
+  ) => _store.retire(s, groupId, revision);
+
+  /// Closes a submission and locates its active group, without replay.
+  Future<AccessMutation> groupCheck(
+    Session s,
+    String? groupId,
+    String? request,
+    String revision,
+  ) => _store.check(s, groupId, request, revision);
+
   /// Reads one page of groups the current account may manage.
   Future<AccessGroupPage> groups(Session session, String? after) =>
       _store.groups(session, after);

@@ -48,16 +48,20 @@ final class GroupReferences {
     Session s,
     CapabilityGate gate, {
     int? group,
+    bool adminOnly = false,
   }) => s.db.transaction((tx) async {
     await CapabilityGate.bound(s, tx);
+    final capability = adminOnly
+        ? accessAdminCapability
+        : groupMembershipCapability;
     return gate.authorize(
       s,
       s.authenticated,
-      groupMembershipCapability,
+      capability,
       groupId: group,
       transaction: tx,
       run: (permit) async {
-        permit.require(groupMembershipCapability, groupId: group);
+        permit.require(capability, groupId: group);
         final id = int.parse(s.authenticated!.authId);
         Future<GroupSessionRow?> read() => GroupSessionRow.db.findFirstRow(
           s,

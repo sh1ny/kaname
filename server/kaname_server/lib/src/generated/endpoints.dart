@@ -171,6 +171,142 @@ class Endpoints extends _is.EndpointDispatch {
                     params['query'],
                   ),
         ),
+        'groupCreate': _is.MethodConnector(
+          name: 'groupCreate',
+          params: {
+            'label': _is.ParameterDescription(
+              name: 'label',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'revision': _is.ParameterDescription(
+              name: 'revision',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .groupCreate(
+                    session,
+                    params['label'],
+                    params['request'],
+                    params['revision'],
+                  ),
+        ),
+        'groupRename': _is.MethodConnector(
+          name: 'groupRename',
+          params: {
+            'groupId': _is.ParameterDescription(
+              name: 'groupId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'label': _is.ParameterDescription(
+              name: 'label',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'revision': _is.ParameterDescription(
+              name: 'revision',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .groupRename(
+                    session,
+                    params['groupId'],
+                    params['label'],
+                    params['revision'],
+                  ),
+        ),
+        'groupRight': _is.MethodConnector(
+          name: 'groupRight',
+          params: {
+            'groupId': _is.ParameterDescription(
+              name: 'groupId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'right': _is.ParameterDescription(
+              name: 'right',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'enabled': _is.ParameterDescription(
+              name: 'enabled',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+            'revision': _is.ParameterDescription(
+              name: 'revision',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .groupRight(
+                    session,
+                    params['groupId'],
+                    params['right'],
+                    params['enabled'],
+                    params['revision'],
+                  ),
+        ),
+        'groupArchive': _is.MethodConnector(
+          name: 'groupArchive',
+          params: {
+            'groupId': _is.ParameterDescription(
+              name: 'groupId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'revision': _is.ParameterDescription(
+              name: 'revision',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .groupArchive(session, params['groupId'], params['revision']),
+        ),
+        'groupCheck': _is.MethodConnector(
+          name: 'groupCheck',
+          params: {
+            'groupId': _is.ParameterDescription(
+              name: 'groupId',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'request': _is.ParameterDescription(
+              name: 'request',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'revision': _is.ParameterDescription(
+              name: 'revision',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .groupCheck(
+                    session,
+                    params['groupId'],
+                    params['request'],
+                    params['revision'],
+                  ),
+        ),
         'groups': _is.MethodConnector(
           name: 'groups',
           params: {

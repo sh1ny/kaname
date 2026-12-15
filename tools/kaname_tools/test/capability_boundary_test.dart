@@ -361,11 +361,17 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     final permit = _member(node) == '_setEdge'
         ? 'permit'
         : _admissionParameter(
-            node,
-            gateMethod: '_write',
-            arity: 5,
-            permitIndex: 2,
-          );
+                node,
+                gateMethod: '_write',
+                arity: 5,
+                permitIndex: 2,
+              ) ??
+              _admissionParameter(
+                node,
+                gateMethod: '_command',
+                arity: 5,
+                permitIndex: 2,
+              );
     return permit != null && _checkedBeforeEffect(node, permit);
   }
 
@@ -548,7 +554,7 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     }
     if (path == _groups &&
         method == 'run' &&
-        _member(node) == '_write' &&
+        (_member(node) == '_write' || _member(node) == '_command') &&
         !_usesAdmission(node)) {
       _report('group mutation callback without its live admission');
     }

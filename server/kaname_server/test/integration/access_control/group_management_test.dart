@@ -57,7 +57,8 @@ void main() {
 
   Future<AccessStatus> archive() async => (await install.asPilot(
     admin,
-    (s) => install.endpoint.archive(s, group),
+    (s) async =>
+        install.endpoint.groupArchive(s, group, await install.revision(admin)),
   )).status;
 
   test('A disabled group grants nothing', () async {
@@ -156,7 +157,17 @@ void main() {
     )).groups.singleWhere((g) => g.isProtected).id;
     await install.asPilot(manager, (s) async {
       expect(
-        (await install.endpoint.edit(s, group, 'Changed', [])).status,
+        (await install.endpoint.groupRename(s, group, 'Changed', '0')).status,
+        AccessStatus.denied,
+      );
+      expect(
+        (await install.endpoint.groupRight(
+          s,
+          group,
+          _grant,
+          false,
+          '0',
+        )).status,
         AccessStatus.denied,
       );
       expect(
@@ -169,7 +180,7 @@ void main() {
         AccessStatus.denied,
       );
       expect(
-        (await install.endpoint.archive(s, group)).status,
+        (await install.endpoint.groupArchive(s, group, '0')).status,
         AccessStatus.denied,
       );
       expect(

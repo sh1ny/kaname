@@ -213,6 +213,9 @@ final class AccessTestInstall {
     'query': name,
   });
 
+  Future<String> revision(AccessPilot who) async =>
+      (await asPilot(who, (s) => endpoint.groupIndex(s, null, null))).revision!;
+
   Future<AccessSummary> summary(AccessPilot who) =>
       asPilot(who, endpoint.summary);
 
