@@ -12,7 +12,10 @@ import '../../settings/ui/settings_screen.dart';
 import '../logic/access_visibility.dart';
 import '../logic/connected_access.dart';
 import '../logic/corp.dart';
+import '../logic/corp_edit.dart';
+import 'corp_edit.dart';
 import 'corp_portrait.dart';
+import 'corp_rights.dart';
 
 String _members(AppLocalizations l, int n) => switch (n) {
   0 => l.corpNoMembers,
@@ -56,11 +59,15 @@ class _CorpListsState extends ConsumerState<CorpLists> {
   final _heading = FocusNode(skipTraversal: true);
   final _retry = FocusNode();
   final _newRows = FocusNode(skipTraversal: true);
+  final _rename = FocusNode(), _archive = FocusNode(), _new = FocusNode();
   int? _firstNew;
   bool get _admin => widget.scope.access.allows(accessAdminPermission);
   bool get _index => widget.scope.group == null;
   @override
   void dispose() {
+    _rename.dispose();
+    _archive.dispose();
+    _new.dispose();
     _heading.dispose();
     _retry.dispose();
     _newRows.dispose();
@@ -106,6 +113,41 @@ class _CorpListsState extends ConsumerState<CorpLists> {
     final side = phone ? EmberSpace.lg : EmberSpace.xxl;
     final maxWidth = _index || !_admin ? 640.0 : 1120.0;
     final tone = EmberColors.of(context);
+    final edit = ref.watch(corpEditProvider);
+    final owner = ref.read(corpEditProvider.notifier);
+    ref.listen(corpEditProvider, (old, next) {
+      if (old?.dialog != true || next?.dialog == true) return;
+      if (next?.stage == EditStage.saved && next!.kind != EditKind.rename) {
+        context.go(
+          next.kind == EditKind.create
+              ? '$corpPath?group=${next.name}'
+              : corpPath,
+        );
+      } else {
+        _focus(switch (old!.kind) {
+          EditKind.create => _new,
+          EditKind.archive => _archive,
+          _ => _rename,
+        });
+      }
+    });
+    final locked = edit?.busy == true || edit?.uncertain == true;
+    final actions = Wrap(
+      spacing: EmberSpace.md,
+      children: [
+        OutlinedButton(
+          focusNode: _rename,
+          onPressed: locked ? null : () => owner.open(EditKind.rename),
+          child: Text(l.corpRename),
+        ),
+        TextButton(
+          focusNode: _archive,
+          onPressed: locked ? null : () => owner.open(EditKind.archive),
+          child: Text(l.accessArchive),
+        ),
+      ],
+    );
+    final editable = _admin && group != null && !group.isProtected;
     final body = <Widget>[
       SliverToBoxAdapter(
         child: Column(
@@ -134,6 +176,23 @@ class _CorpListsState extends ConsumerState<CorpLists> {
                 style: EmberType.body.copyWith(color: tone.inkSecondary),
               ),
             if (group != null) _summary(l, group),
+            if (_admin && _index && widget.view.revision != null)
+              FilledButton(
+                focusNode: _new,
+                onPressed: () => owner.open(EditKind.create),
+                child: Text(l.corpNew),
+              ),
+            if (editable && !phone) actions,
+            if (edit?.kind == EditKind.rename &&
+                edit?.stage == EditStage.saved &&
+                group != null)
+              Semantics(
+                liveRegion: true,
+                child: Text(l.corpRenamed(group.label)),
+              ),
+            if (_index)
+              if (widget.scope.access.archivedName case final String name)
+                Semantics(liveRegion: true, child: Text(l.corpArchived(name))),
             const SizedBox(height: EmberSpace.lg),
           ],
         ),
@@ -183,31 +242,36 @@ class _CorpListsState extends ConsumerState<CorpLists> {
           retry: ref.read(corpProvider.notifier).groups,
         ),
     ];
-    return SettingsPhoneControls(
-      child: LayoutBuilder(
-        builder: (_, box) {
-          final width = box.maxWidth - side * 2;
-          final twoColumns =
-              width >= 800 && MediaQuery.textScalerOf(context).scale(14) <= 18;
-          return CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: EdgeInsetsDirectional.fromSTEB(
-                  side,
-                  phone ? 12 : 28,
-                  max(side, box.maxWidth - side - maxWidth),
-                  48,
+    return CorpModal(
+      dialog: edit?.dialog == true ? CorpEditDialog(edit!) : null,
+      child: SettingsPhoneControls(
+        child: LayoutBuilder(
+          builder: (_, box) {
+            final width = box.maxWidth - side * 2;
+            final twoColumns =
+                width >= 800 &&
+                MediaQuery.textScalerOf(context).scale(14) <= 18;
+            return CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    side,
+                    phone ? 12 : 28,
+                    max(side, box.maxWidth - side - maxWidth),
+                    48,
+                  ),
+                  sliver: SliverMainAxisGroup(
+                    slivers: [
+                      ...body,
+                      if (group != null) ..._detail(group, l, twoColumns),
+                      if (editable && phone) SliverToBoxAdapter(child: actions),
+                    ],
+                  ),
                 ),
-                sliver: SliverMainAxisGroup(
-                  slivers: [
-                    ...body,
-                    if (group != null) ..._detail(group, l, twoColumns),
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -313,15 +377,7 @@ class _CorpListsState extends ConsumerState<CorpLists> {
     if (!_admin) return [left];
     final right = [
       if (!group.isProtected) ...[
-        SliverToBoxAdapter(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(l.corpRights, style: EmberType.title),
-              if (group.grants!.isEmpty) Text(l.corpEmptyRights),
-            ],
-          ),
-        ),
+        _panel(context, SliverToBoxAdapter(child: CorpRights(group))),
         const SliverToBoxAdapter(child: SizedBox(height: EmberSpace.xl)),
         section(GroupRole.manager),
       ],

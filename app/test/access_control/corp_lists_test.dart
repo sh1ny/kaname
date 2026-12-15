@@ -286,8 +286,11 @@ void main() {
       expect(r.sent('groupPeople'), hasLength(2));
       await t.scrollUntilVisible(find.text('Show more'), 400);
       await r.tap('Show more');
-      expect(find.text('Pilot 50'), findsOneWidget);
       expect(find.text("Kaname couldn't load more people."), findsOneWidget);
+      expect(Focus.of(t.element(find.text('Try again'))).hasFocus, isTrue);
+      // The next panel can now fill the viewport below the retry button.
+      await t.scrollUntilVisible(find.text('Pilot 50'), -100);
+      expect(find.text('Pilot 50'), findsOneWidget);
       failed = false;
       await r.tap('Try again');
       expect(find.text('Pilot 51'), findsOneWidget);

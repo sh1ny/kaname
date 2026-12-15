@@ -6341,6 +6341,258 @@ abstract class AppLocalizations {
   /// **'Kaname couldn\'t load the administrators.'**
   String get corpFailedAdministrators;
 
+  /// No description provided for @corpNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get corpNew;
+
+  /// No description provided for @corpRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get corpRename;
+
+  /// No description provided for @corpRenameWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename {name}'**
+  String corpRenameWhat(String name);
+
+  /// No description provided for @corpSaveName.
+  ///
+  /// In en, this message translates to:
+  /// **'Save name'**
+  String get corpSaveName;
+
+  /// No description provided for @corpRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Renamed to {name}.'**
+  String corpRenamed(String name);
+
+  /// No description provided for @corpBlank.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name.'**
+  String get corpBlank;
+
+  /// No description provided for @corpLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at most 80 characters.'**
+  String get corpLong;
+
+  /// No description provided for @corpTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Another group has this name.'**
+  String get corpTaken;
+
+  /// No description provided for @corpCreating.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating…'**
+  String get corpCreating;
+
+  /// No description provided for @corpCreatingSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating the group.'**
+  String get corpCreatingSpoken;
+
+  /// No description provided for @corpNotCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'The group wasn\'t created.'**
+  String get corpNotCreated;
+
+  /// No description provided for @corpNotRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'The name wasn\'t changed.'**
+  String get corpNotRenamed;
+
+  /// No description provided for @corpCouldNot.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t do it right now.'**
+  String get corpCouldNot;
+
+  /// No description provided for @corpCreateUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname didn\'t answer, so it isn\'t clear whether {name} was created.'**
+  String corpCreateUnknown(String name);
+
+  /// No description provided for @corpNameUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname didn\'t answer, so it isn\'t clear whether the new name was saved.'**
+  String get corpNameUnknown;
+
+  /// No description provided for @corpArchiveWhat.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive {name}?'**
+  String corpArchiveWhat(String name);
+
+  /// No description provided for @corpLoseRight.
+  ///
+  /// In en, this message translates to:
+  /// **'The group lets its {n} members manage static data. That ends, but something else, such as another group, may still give them the same.'**
+  String corpLoseRight(String n);
+
+  /// No description provided for @corpLoseOne.
+  ///
+  /// In en, this message translates to:
+  /// **'The group lets its 1 member manage static data. That ends, but something else, such as another group, may still give them the same.'**
+  String get corpLoseOne;
+
+  /// No description provided for @corpLoseManagers.
+  ///
+  /// In en, this message translates to:
+  /// **'Its {n} managers lose the group.'**
+  String corpLoseManagers(String n);
+
+  /// No description provided for @corpLoseManager.
+  ///
+  /// In en, this message translates to:
+  /// **'Its 1 manager loses the group.'**
+  String get corpLoseManager;
+
+  /// No description provided for @corpPermanent.
+  ///
+  /// In en, this message translates to:
+  /// **'The lists of members and managers are deleted. You can\'t undo this, and the group can\'t be opened again.'**
+  String get corpPermanent;
+
+  /// No description provided for @corpArchiving.
+  ///
+  /// In en, this message translates to:
+  /// **'Archiving…'**
+  String get corpArchiving;
+
+  /// No description provided for @corpArchivingSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Archiving the group.'**
+  String get corpArchivingSpoken;
+
+  /// No description provided for @corpNotArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wasn\'t archived.'**
+  String corpNotArchived(String name);
+
+  /// No description provided for @corpArchiveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t do it right now. The group and its members are as before.'**
+  String get corpArchiveFailed;
+
+  /// No description provided for @corpArchiveUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname didn\'t answer, so it isn\'t clear whether {name} was archived.'**
+  String corpArchiveUnknown(String name);
+
+  /// No description provided for @corpNoRightsMaybe.
+  ///
+  /// In en, this message translates to:
+  /// **'It may already give nobody rights.'**
+  String get corpNoRightsMaybe;
+
+  /// No description provided for @corpArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was archived.'**
+  String corpArchived(String name);
+
+  /// No description provided for @corpRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The server refused this change.'**
+  String get corpRefused;
+
+  /// No description provided for @corpCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'The boxes show what {name} may do now.'**
+  String corpCurrent(String name);
+
+  /// No description provided for @corpFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t save this.'**
+  String get corpFailed;
+
+  /// No description provided for @corpEffective.
+  ///
+  /// In en, this message translates to:
+  /// **'The box shows what is in force.'**
+  String get corpEffective;
+
+  /// No description provided for @corpSaveUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname didn\'t answer, so it isn\'t clear whether this was saved.'**
+  String get corpSaveUnknown;
+
+  /// No description provided for @corpGrantUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} may or may not be able to manage static data now.'**
+  String corpGrantUnknown(String name);
+
+  /// No description provided for @corpNotKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage static data, not known'**
+  String get corpNotKnown;
+
+  /// No description provided for @corpCheckedSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked. The change was saved.'**
+  String get corpCheckedSaved;
+
+  /// No description provided for @corpNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked. The change wasn\'t saved.'**
+  String get corpNotSaved;
+
+  /// No description provided for @corpCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get corpCheck;
+
+  /// No description provided for @corpClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get corpClose;
+
+  /// No description provided for @corpCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get corpCancel;
+
+  /// No description provided for @corpSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get corpSaved;
+
+  /// No description provided for @corpSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get corpSaving;
+
   /// Name of the access management page under Settings.
   ///
   /// In en, this message translates to:

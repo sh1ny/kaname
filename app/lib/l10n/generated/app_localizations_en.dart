@@ -3877,6 +3877,159 @@ class AppLocalizationsEn extends AppLocalizations {
       'Kaname couldn\'t load the administrators.';
 
   @override
+  String get corpNew => 'New group';
+
+  @override
+  String get corpRename => 'Rename';
+
+  @override
+  String corpRenameWhat(String name) {
+    return 'Rename $name';
+  }
+
+  @override
+  String get corpSaveName => 'Save name';
+
+  @override
+  String corpRenamed(String name) {
+    return 'Renamed to $name.';
+  }
+
+  @override
+  String get corpBlank => 'Enter a name.';
+
+  @override
+  String get corpLong => 'Use at most 80 characters.';
+
+  @override
+  String get corpTaken => 'Another group has this name.';
+
+  @override
+  String get corpCreating => 'Creating…';
+
+  @override
+  String get corpCreatingSpoken => 'Creating the group.';
+
+  @override
+  String get corpNotCreated => 'The group wasn\'t created.';
+
+  @override
+  String get corpNotRenamed => 'The name wasn\'t changed.';
+
+  @override
+  String get corpCouldNot => 'Kaname couldn\'t do it right now.';
+
+  @override
+  String corpCreateUnknown(String name) {
+    return 'Kaname didn\'t answer, so it isn\'t clear whether $name was created.';
+  }
+
+  @override
+  String get corpNameUnknown =>
+      'Kaname didn\'t answer, so it isn\'t clear whether the new name was saved.';
+
+  @override
+  String corpArchiveWhat(String name) {
+    return 'Archive $name?';
+  }
+
+  @override
+  String corpLoseRight(String n) {
+    return 'The group lets its $n members manage static data. That ends, but something else, such as another group, may still give them the same.';
+  }
+
+  @override
+  String get corpLoseOne =>
+      'The group lets its 1 member manage static data. That ends, but something else, such as another group, may still give them the same.';
+
+  @override
+  String corpLoseManagers(String n) {
+    return 'Its $n managers lose the group.';
+  }
+
+  @override
+  String get corpLoseManager => 'Its 1 manager loses the group.';
+
+  @override
+  String get corpPermanent =>
+      'The lists of members and managers are deleted. You can\'t undo this, and the group can\'t be opened again.';
+
+  @override
+  String get corpArchiving => 'Archiving…';
+
+  @override
+  String get corpArchivingSpoken => 'Archiving the group.';
+
+  @override
+  String corpNotArchived(String name) {
+    return '$name wasn\'t archived.';
+  }
+
+  @override
+  String get corpArchiveFailed =>
+      'Kaname couldn\'t do it right now. The group and its members are as before.';
+
+  @override
+  String corpArchiveUnknown(String name) {
+    return 'Kaname didn\'t answer, so it isn\'t clear whether $name was archived.';
+  }
+
+  @override
+  String get corpNoRightsMaybe => 'It may already give nobody rights.';
+
+  @override
+  String corpArchived(String name) {
+    return '$name was archived.';
+  }
+
+  @override
+  String get corpRefused => 'The server refused this change.';
+
+  @override
+  String corpCurrent(String name) {
+    return 'The boxes show what $name may do now.';
+  }
+
+  @override
+  String get corpFailed => 'Kaname couldn\'t save this.';
+
+  @override
+  String get corpEffective => 'The box shows what is in force.';
+
+  @override
+  String get corpSaveUnknown =>
+      'Kaname didn\'t answer, so it isn\'t clear whether this was saved.';
+
+  @override
+  String corpGrantUnknown(String name) {
+    return '$name may or may not be able to manage static data now.';
+  }
+
+  @override
+  String get corpNotKnown => 'Manage static data, not known';
+
+  @override
+  String get corpCheckedSaved => 'Checked. The change was saved.';
+
+  @override
+  String get corpNotSaved => 'Checked. The change wasn\'t saved.';
+
+  @override
+  String get corpCheck => 'Check';
+
+  @override
+  String get corpClose => 'Close';
+
+  @override
+  String get corpCancel => 'Cancel';
+
+  @override
+  String get corpSaved => 'Saved';
+
+  @override
+  String get corpSaving => 'Saving…';
+
+  @override
   String get pageAccessManagement => 'Groups and access';
 
   @override

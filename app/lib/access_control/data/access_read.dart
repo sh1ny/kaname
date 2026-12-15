@@ -15,9 +15,12 @@ final class AccessRead<T> {
   Timer? _deadline, _retry;
 
   /// Null means no current answer. HTTP refusals retain their status.
-  Future<T?> run(Future<T> Function(EndpointAccessControl) read) {
+  Future<T?> run(
+    Future<T> Function(EndpointAccessControl) read, {
+    bool retryBusy = true,
+  }) {
     _deadline = _timer(AccessClient.budget, cancel);
-    unawaited(_attempt(read, true));
+    unawaited(_attempt(read, retryBusy));
     return _answer.future;
   }
 

@@ -37,15 +37,15 @@ Rows use the scenario number within each capability in this table, starting at 0
 | app-corp → Group lists and panels follow the viewer's role | Page members and managers independently | `app/test/access_control/corp_lists_test.dart` | members and managers expand from five and page independently | green |
 | app-corp → Group lists and panels follow the viewer's role | Admins see accounts and managers see only available names | `app/test/access_control/corp_lists_test.dart` | admin and delegate handle departed and unrecorded names differently; an admin sees neither member nor guest without a name lookup | green |
 | app-corp → Group lists and panels follow the viewer's role | Two rows in a list have the same displayed name | `app/test/access_control/corp_lists_test.dart` | pinned duplicate labels and spoken actions follow the whole list | green |
-| app-corp → Each group edit changes only what the admin chose | Create a group | `app/test/access_control/corp_edits_test.dart` | trim and create once then open the returned empty group | red |
-| app-corp → Each group edit changes only what the admin chose | Invalid, unchanged or taken name | `app/test/access_control/corp_edits_test.dart` | invalid unchanged or taken names stay editable without blind submission | red |
-| app-corp → Each group edit changes only what the admin chose | Rename without changing rights | `app/test/access_control/corp_edits_test.dart` | rename never resubmits old grants | red |
-| app-corp → Each group edit changes only what the admin chose | Create or rename did not finish visibly | `app/test/access_control/corp_edits_test.dart` | Check identifies the submitted creation or rename even after another edit | red |
-| app-corp → Each group edit changes only what the admin chose | Archive a group | `app/test/access_control/corp_edits_test.dart` | archive focuses Cancel and leaves the group intact on refusal | red |
-| app-corp → Each group edit changes only what the admin chose | Archive reply is lost | `app/test/access_control/corp_edits_test.dart` | an uncertain archive allows only Check until its outcome is known | red |
-| app-corp → Each group edit changes only what the admin chose | Change a right | `app/test/access_control/corp_edits_test.dart` | one right changes at a time with confirmed saved or restored state | red |
-| app-corp → Each group edit changes only what the admin chose | The server no longer accepts a right | `app/test/access_control/corp_edits_test.dart` | a retired right is not offered again after refresh | red |
-| app-corp → Each group edit changes only what the admin chose | The right might have changed | `app/test/access_control/corp_edits_test.dart` | an uncertain grant remains disabled through a failed Check | red |
+| app-corp → Each group edit changes only what the admin chose | Create a group | `app/test/access_control/corp_edits_test.dart` | trim and create once then open the returned empty group | green |
+| app-corp → Each group edit changes only what the admin chose | Invalid, unchanged or taken name | `app/test/access_control/corp_edits_test.dart` | invalid unchanged or taken names stay editable without blind submission | green |
+| app-corp → Each group edit changes only what the admin chose | Rename without changing rights | `app/test/access_control/corp_edits_test.dart` | rename never resubmits old grants | green |
+| app-corp → Each group edit changes only what the admin chose | Create or rename did not finish visibly | `app/test/access_control/corp_edits_test.dart` | Check identifies the submitted creation or rename even after another edit | green |
+| app-corp → Each group edit changes only what the admin chose | Archive a group | `app/test/access_control/corp_edits_test.dart` | archive focuses Cancel and leaves the group intact on refusal | green |
+| app-corp → Each group edit changes only what the admin chose | Archive reply is lost | `app/test/access_control/corp_edits_test.dart` | an uncertain archive allows only Check until its outcome is known | green |
+| app-corp → Each group edit changes only what the admin chose | Change a right | `app/test/access_control/corp_edits_test.dart` | one right changes at a time with confirmed saved or restored state | green |
+| app-corp → Each group edit changes only what the admin chose | The server no longer accepts a right | `app/test/access_control/corp_edits_test.dart` | a retired right is not offered again after refresh | green |
+| app-corp → Each group edit changes only what the admin chose | The right might have changed | `app/test/access_control/corp_edits_test.dart` | an uncertain grant remains disabled through a failed Check | green |
 | app-corp → Search belongs to one assignment | Admin starts a search | `app/test/access_control/corp_search_test.dart` | only a paused three-character admin query may publish current results | red |
 | app-corp → Search belongs to one assignment | Admin sees a main and an alt | `app/test/access_control/corp_search_test.dart` | main and alt rows reflect account-wide assignment to this role; search results use the same outside-state label as group rows | red |
 | app-corp → Search belongs to one assignment | A character name matches two accounts | `app/test/access_control/corp_search_test.dart` | admin can select a numbered duplicate but a manager cannot act on ambiguity | red |
@@ -236,8 +236,8 @@ Use self-contained fixtures and shipped inputs only. No tests read prose. Use fa
 
 ## 9. Create, rename, archive and change one right
 
-- [ ] 9.1 Write failing C17–C25 against the authorized admin detail and index. Exercise invalid and unchanged names, duplicate errors, loss of a right, Cancel, repeated confirmation, definite failure, lost reply, failed Check and a second tab's newer revision. Check the requests and visible results, including order and focus.
-- [ ] 9.2 Implement name editing, empty creation, action-word rights and confirmed archive. Keep independent request bodies, field errors and safe recovery for each action. Run C17–C25. Check that Check cannot create another group, repeat an archive or restore a grant from an old response. Verify delegates and protected rows have no ordinary edit path.
+- [x] 9.1 Write failing C17–C25 against the authorized admin detail and index. Exercise invalid and unchanged names, duplicate errors, loss of a right, Cancel, repeated confirmation, definite failure, lost reply, failed Check and a second tab's newer revision. Check the requests and visible results, including order and focus.
+- [x] 9.2 Implement name editing, empty creation, action-word rights and confirmed archive. Keep independent request bodies, field errors and safe recovery for each action. Run C17–C25. Check that Check cannot create another group, repeat an archive or restore a grant from an old response. Verify delegates and protected rows have no ordinary edit path.
 
 ## 10. Find and add members and managers
 

@@ -101,10 +101,14 @@ final class AccessReady extends ConnectedAccessState {
     this.assignmentReview,
     this.refusedGroup,
     this.selectedName,
+    this.archivedName,
   });
 
   /// Present only on the first authorized read after a click in this list.
   final String? selectedName;
+
+  /// One-shot confirmation for a return to the same admin's group index.
+  final String? archivedName;
 
   /// A confirmed delegate may still be unable to open this one group.
   final String? refusedGroup;
@@ -146,6 +150,7 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
   AccessRead<AccessSummary>? _pending;
   String? _refusedGroup;
   (String, String, bool)? _opening;
+  String? _archived;
   bool _requested = false;
   AccessClient? _writing;
   ({AccessStatus status, AccessAssignmentReview? assignment})? _writeOutcome;
@@ -161,9 +166,15 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     _writeOutcome = null;
     _refusedGroup = null;
     _opening = null;
+    _archived = null;
     ref.onDispose(() => _pending?.cancel());
     if (client == null || viewer == null) return const AccessDisconnected._();
     ref.listen(connectedAccessVisibilityProvider, (before, path) {
+      if (path != corpPath ||
+          before == null ||
+          !before.startsWith('$corpPath?group=')) {
+        _archived = null;
+      }
       if (before != corpPath || path != '$corpPath?group=${_opening?.$1}') {
         _opening = null;
       }
@@ -216,6 +227,11 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     if (identical(state, from)) {
       _opening = (group.id, group.label, from.allows(accessAdminPermission));
     }
+  }
+
+  /// Retain the acknowledged name only for the next authorized list visit.
+  void archived(AccessReady from, String name) {
+    if (identical(state, from)) _archived = name;
   }
 
   /// A delegate may have lost just this group, or the whole area.
@@ -292,6 +308,8 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     final account = viewer.pilot.memberId;
     final opening = _opening;
     _opening = null;
+    final archived = _archived;
+    _archived = null;
     final afterWrite = _writeOutcome;
     _writeOutcome = null;
     state = switch (result) {
@@ -302,6 +320,9 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
           afterWrite: afterWrite?.status,
           assignmentReview: afterWrite?.assignment,
           refusedGroup: _refusedGroup,
+          archivedName: reply.capabilityIds.contains(accessAdminPermission)
+              ? archived
+              : null,
           selectedName:
               opening != null &&
                   reply.managesGroups &&

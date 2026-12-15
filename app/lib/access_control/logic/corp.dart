@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kaname_client/kaname_client.dart';
 
@@ -89,10 +90,14 @@ final class CorpView {
 /// The only owner of the selected group's data.
 final corpProvider = NotifierProvider.autoDispose<Corp, CorpView>(Corp.new);
 
-/// Serializes group reads and drops every response on scope invalidation.
+/// One write at a time. Independent sections own independent read budgets.
 final class Corp extends Notifier<CorpView> {
   late CorpScope _scope;
-  void Function()? _cancel;
+  final _reads = <void Function()>{};
+  bool _sending = false;
+  int _changes = 0;
+  bool get sending => _sending;
+  late bool offersStatic;
   bool get _admin => _scope.access.allows(accessAdminPermission);
   bool get _current => ref.mounted && ref.read(corpScopeProvider) == _scope;
 
@@ -101,6 +106,9 @@ final class Corp extends Notifier<CorpView> {
     final scope = ref.watch(corpScopeProvider);
     if (scope == null) return const CorpView();
     _scope = scope;
+    offersStatic = scope.access.summary.ordinaryCapabilities.contains(
+      staticDataAdminPermission,
+    );
     if (scope.group == '' ||
         scope.group != null &&
             scope.access.refusedGroup == scope.group &&
@@ -108,8 +116,11 @@ final class Corp extends Notifier<CorpView> {
       return const CorpView(missing: true);
     }
     ref.onDispose(() {
-      _cancel?.call();
-      _cancel = null;
+      for (final cancel in _reads) {
+        cancel();
+      }
+      _reads.clear();
+      _sending = false;
     });
     scheduleMicrotask(() {
       if (_current && _scope == scope) unawaited(groups());
@@ -117,13 +128,17 @@ final class Corp extends Notifier<CorpView> {
     return const CorpView();
   }
 
-  Future<T?> _read<T>(Future<T> Function(EndpointAccessControl) request) async {
+  Future<T?> _read<T>(
+    Future<T> Function(EndpointAccessControl) request, {
+    bool once = false,
+  }) async {
     final scope = _scope;
     final read = accessRead<T>(ref, scope.client);
-    _cancel = read.cancel;
+    _reads.add(read.cancel);
     try {
-      return await read.run(request);
+      return await read.run(request, retryBusy: !once);
     } on ServerpodClientHttpException catch (e) {
+      if (once && e.statusCode == 429) rethrow;
       if (_current && scope == _scope) {
         final refusal = sessionRefusalOf(e.statusCode);
         if (refusal != null) {
@@ -134,7 +149,7 @@ final class Corp extends Notifier<CorpView> {
       }
       return null;
     } finally {
-      if (scope == _scope) _cancel = null;
+      _reads.remove(read.cancel);
     }
   }
 
@@ -162,7 +177,7 @@ final class Corp extends Notifier<CorpView> {
 
   /// Loads the index or a single selected detail before reading people.
   Future<void> groups() async {
-    if (!_current || _cancel != null) return;
+    if (!_current || _reads.isNotEmpty) return;
     final scope = _scope;
     final id = scope.group;
     final current = state.groups;
@@ -206,13 +221,16 @@ final class Corp extends Notifier<CorpView> {
 
   /// Reads only one authorized section.
   Future<void> people(GroupRole role) async {
-    if (!_current || _cancel != null) return;
+    if (!_current || state.people[role]?.loading == true) return;
     final scope = _scope;
+    final changes = _changes;
     void update(CorpList<GroupPerson> list, [String? revision]) {
       state = CorpView(
         groups: state.groups,
         people: {...state.people, role: list},
-        revision: revision ?? state.revision,
+        revision: changes == _changes
+            ? revision ?? state.revision
+            : state.revision,
       );
     }
 
@@ -231,5 +249,116 @@ final class Corp extends Notifier<CorpView> {
       return;
     }
     update(current.append(page.people, page.next, (p) => p.key), page.revision);
+  }
+
+  /// A Check uses the submitted revision, never a later list's revision.
+  /// Unknown outcomes have no automatic retry, including HTTP rate limits.
+  Future<AccessMutation?> send(
+    Future<AccessMutation> Function(EndpointAccessControl) request, {
+    bool check = false,
+    bool assignment = false,
+    bool archive = false,
+  }) async {
+    if (!_current || state.missing || _sending) return null;
+    final scope = _scope;
+    bool active() => _current && scope == _scope && !state.missing;
+    _sending = true;
+    try {
+      AccessMutation? result;
+      try {
+        result = await _read(request, once: true);
+      } on ServerpodClientHttpException {
+        result = AccessMutation(status: AccessStatus.busy);
+      }
+      if (!active()) return null;
+      result ??= AccessMutation(status: AccessStatus.notConfirmed);
+      if (result.status == AccessStatus.denied) {
+        ref
+            .read(connectedAccessProvider.notifier)
+            .recheckGroup(scope.access, _admin ? null : scope.group);
+        return null;
+      }
+      if (!_accept(result.status, _admin)) return null;
+      if (result.status == AccessStatus.ok && result.revision == null) {
+        result = AccessMutation(status: AccessStatus.notConfirmed);
+      }
+      if (check && result.status != AccessStatus.ok) {
+        return AccessMutation(status: AccessStatus.notConfirmed);
+      }
+      if (result.status != AccessStatus.ok &&
+          result.status != AccessStatus.notConfirmed &&
+          result.status != AccessStatus.invalid) {
+        return result;
+      }
+      if (result.status == AccessStatus.invalid &&
+          result.issue != null &&
+          result.issue != GroupIssue.stale) {
+        return result;
+      }
+      final granted = await _read((api) => api.summary());
+      if (!active()) return null;
+      final old = scope.access.summary;
+      final frame = ref.read(connectedAccessProvider.notifier);
+      if (granted == null ||
+          granted.status != AccessStatus.ok ||
+          granted.accountId != old.accountId) {
+        frame.refuseRead(scope.access);
+        return null;
+      }
+      if (!granted.managesGroups ||
+          granted.groupProtocol != 1 ||
+          !listEquals(granted.capabilityIds, old.capabilityIds)) {
+        await frame.refresh();
+        return null;
+      }
+      offersStatic = granted.ordinaryCapabilities.contains(
+        staticDataAdminPermission,
+      );
+      if (result.status == AccessStatus.ok) {
+        _changes++;
+        state = CorpView(
+          groups: state.groups,
+          people: state.people,
+          revision: result.revision,
+        );
+      }
+      final id = scope.group;
+      // A confirmed absence after archive or a creation will change routes.
+      if (!assignment) {
+        if (archive && !check && result.status != AccessStatus.invalid) {
+          return result;
+        }
+        if (result.status == AccessStatus.ok) {
+          if (id == null || archive && result.groupId == null) return result;
+          if (result.groupId == null) {
+            state = const CorpView(missing: true);
+            return null;
+          }
+        }
+      }
+      final snapshot = await _read((api) => api.groupIndex(id, null));
+      if (!active() || !_accept(snapshot?.status, snapshot?.admin)) return null;
+      if (snapshot == null ||
+          snapshot.status != AccessStatus.ok ||
+          snapshot.revision == null ||
+          id != null &&
+              (snapshot.groups.length != 1 ||
+                  snapshot.groups.single.id != id)) {
+        if (result.status == AccessStatus.invalid) {
+          frame.refuseRead(scope.access);
+          return null;
+        }
+        return AccessMutation(status: AccessStatus.notConfirmed);
+      }
+      _changes++;
+      state = CorpView(
+        groups: CorpList(rows: snapshot.groups, next: snapshot.next),
+        people: state.people,
+        revision: snapshot.revision,
+      );
+      return result;
+    } finally {
+      if (scope == _scope) _sending = false;
+    }
   }
 }
