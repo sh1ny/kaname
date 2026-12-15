@@ -592,28 +592,8 @@ final class AccessGroupStore {
         final parameters = QueryParameters.named({'id': id, 'target': target});
         bool? inserted;
         if (!checking && add) {
-          final identity = await SsoIdentityRow.db.findById(
-            s,
-            choice.row,
-            transaction: tx,
-          );
-          if (identity == null ||
-              identity.accountId != target ||
-              identity.characterId != choice.character ||
-              '${identity.ownershipGeneration}:${identity.authorityRevision}:${ssoDigest(identity.characterName)}' !=
-                  choice.proof) {
-            return _refusal(GroupIssue.moved);
-          }
-          if (!admin) {
-            final exact = await s.db.unsafeQuery(
-              _exactQuery,
-              parameters: QueryParameters.named({
-                'name': identity.characterName,
-              }),
-              transaction: tx,
-            );
-            if (exact.length != 1) return _refusal(GroupIssue.ambiguous);
-          }
+          final issue = await _selectionIssue(s, tx, choice, admin);
+          if (issue != null) return _refusal(issue);
           if (role == GroupRole.administrator) {
             final eligible = await s.db.unsafeQuery(
               'SELECT EXISTS(SELECT 1 FROM esi_identity WHERE "accountId"=@target AND NOT blocked)',
@@ -684,9 +664,43 @@ final class AccessGroupStore {
           groupId: groupId,
           person: page.people.singleOrNull,
           inserted: inserted,
+          // A Check must close this revision even if the match moved. An
+          // absent row alone is not permission to offer the old choice again.
+          issue: checking && add && page.people.isEmpty
+              ? await _selectionIssue(s, tx, choice, admin)
+              : null,
         );
       },
     );
+  }
+
+  static Future<GroupIssue?> _selectionIssue(
+    Session s,
+    Transaction tx,
+    _Choice choice,
+    bool admin,
+  ) async {
+    final identity = await SsoIdentityRow.db.findById(
+      s,
+      choice.row,
+      transaction: tx,
+    );
+    if (identity == null ||
+        identity.accountId != choice.account ||
+        identity.characterId != choice.character ||
+        '${identity.ownershipGeneration}:${identity.authorityRevision}:${ssoDigest(identity.characterName)}' !=
+            choice.proof) {
+      return GroupIssue.moved;
+    }
+    if (!admin) {
+      final exact = await s.db.unsafeQuery(
+        _exactQuery,
+        parameters: QueryParameters.named({'name': identity.characterName}),
+        transaction: tx,
+      );
+      if (exact.length != 1) return GroupIssue.ambiguous;
+    }
+    return null;
   }
 
   static Future<_Choice?> _decode(

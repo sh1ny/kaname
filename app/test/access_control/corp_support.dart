@@ -83,6 +83,46 @@ http.Response peopleOf(
   String? next,
   String revision = 'r1',
 }) => pageOf(rows, admin: admin, next: next, people: true, revision: revision);
+Fields hit(
+  String name, {
+  String? main,
+  int? number,
+  int count = 2,
+  bool admin = true,
+  bool assigned = false,
+  String status = 'member',
+  String? selection,
+}) => {
+  'name': name,
+  'portrait': '111',
+  'assigned': assigned,
+  if (!assigned) 'selection': selection ?? 'choice-$name',
+  if (admin) ...{
+    'isMain': main == null,
+    'main': main ?? name,
+    'state': status,
+    if (number != null) ...{'position': number, 'equalNames': count},
+  },
+};
+http.Response found(
+  List<Fields> matches, {
+  bool more = false,
+  bool ambiguous = false,
+}) => reply({
+  'status': 'ok',
+  'matches': matches,
+  'more': more,
+  'ambiguous': ambiguous,
+});
+http.Response changed({Fields? row, bool? inserted, String revision = 'r2'}) =>
+    reply({
+      'status': 'ok',
+      'groupId': '8',
+      'person': ?row,
+      'inserted': ?inserted,
+      'revision': revision,
+    });
+
 final _viewer = NotifierProvider<_Viewer, ConnectedSession?>(_Viewer.new);
 
 final class _Viewer extends Notifier<ConnectedSession?> {
@@ -98,6 +138,17 @@ final class CorpRig {
   late final ProviderContainer container;
   late final GoRouter router;
   bool admin = true, allowed = true, modern = true;
+  Uri server = origin;
+  Size surface = const Size(1280, 920);
+  Future<void> typeName(String value, {bool pause = true}) async {
+    await t.enterText(find.byType(EditableText).last, value);
+    await t.pump();
+    if (pause) {
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pumpAndSettle();
+    }
+  }
+
   final replies = <String, Respond>{};
   final calls = <(String, Fields)>[];
   final pictures = <http.Request>[];
@@ -146,13 +197,17 @@ final class CorpRig {
       container.read(_viewer.notifier).use(next);
   Future<void> tap(String label) async {
     final item = find.text(label).last;
-    await t.ensureVisible(item);
+    if (item.hitTestable().evaluate().isEmpty) {
+      await t.ensureVisible(item);
+    }
     await t.pumpAndSettle();
     await t.tap(item);
     await t.pumpAndSettle();
   }
 
   Future<void> open(String path, Future<void> Function() inspect) async {
+    await t.binding.setSurfaceSize(surface);
+    addTearDown(() => t.binding.setSurfaceSize(null));
     final session = await testSession();
     container = ProviderContainer.test(
       overrides: [
@@ -160,7 +215,7 @@ final class CorpRig {
           (ref) => ref.watch(_viewer),
         ),
         serverTargetProvider.overrideWithBuild(
-          (_, _) => ConfiguredServer(origin),
+          (_, _) => ConfiguredServer(server),
         ),
         accessSummaryRetryDelayProvider.overrideWithValue(
           () => const Duration(seconds: 2),

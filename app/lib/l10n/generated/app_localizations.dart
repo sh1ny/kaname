@@ -6593,6 +6593,330 @@ abstract class AppLocalizations {
   /// **'Saving…'**
   String get corpSaving;
 
+  /// No description provided for @corpAddMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a member'**
+  String get corpAddMember;
+
+  /// No description provided for @corpAddManager.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a manager'**
+  String get corpAddManager;
+
+  /// No description provided for @corpAddAdministrator.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an administrator'**
+  String get corpAddAdministrator;
+
+  /// No description provided for @corpFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get corpFind;
+
+  /// No description provided for @corpFindAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Find again'**
+  String get corpFindAgain;
+
+  /// No description provided for @corpSearchAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Search again'**
+  String get corpSearchAgain;
+
+  /// No description provided for @corpAdminHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add people by any of their characters\' names. Kaname adds their whole account, and they keep access whichever character they sign in with.'**
+  String get corpAdminHint;
+
+  /// No description provided for @corpManagerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a character\'s full name. Capitals don\'t matter. Kaname adds the person\'s whole account, and they keep access whichever character they sign in with.'**
+  String get corpManagerHint;
+
+  /// No description provided for @corpShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Type at least three letters.'**
+  String get corpShort;
+
+  /// No description provided for @corpFullName.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the character\'s full name.'**
+  String get corpFullName;
+
+  /// No description provided for @corpSearching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching…'**
+  String get corpSearching;
+
+  /// No description provided for @corpFinding.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding…'**
+  String get corpFinding;
+
+  /// No description provided for @corpSearchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t search.'**
+  String get corpSearchFailed;
+
+  /// No description provided for @corpLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many searches in a short time.'**
+  String get corpLimit;
+
+  /// No description provided for @corpWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait a minute, then try again.'**
+  String get corpWait;
+
+  /// No description provided for @corpMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Main'**
+  String get corpMain;
+
+  /// No description provided for @corpAlt.
+  ///
+  /// In en, this message translates to:
+  /// **'Alt of {name}'**
+  String corpAlt(String name);
+
+  /// No description provided for @corpFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} people found.'**
+  String corpFound(String n);
+
+  /// No description provided for @corpOneFound.
+  ///
+  /// In en, this message translates to:
+  /// **'1 person found.'**
+  String get corpOneFound;
+
+  /// No description provided for @corpExact.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} found.'**
+  String corpExact(String name);
+
+  /// No description provided for @corpMoreShown.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} shown, more people match. Type more letters.'**
+  String corpMoreShown(String n);
+
+  /// No description provided for @corpSameSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Some have the same name.'**
+  String get corpSameSpoken;
+
+  /// No description provided for @corpSame.
+  ///
+  /// In en, this message translates to:
+  /// **'More than one character here is called {name}. Not sure who is who? Search for another character of the same person.'**
+  String corpSame(String name);
+
+  /// No description provided for @corpNarrow.
+  ///
+  /// In en, this message translates to:
+  /// **'More people match. Type more letters to narrow it down.'**
+  String get corpNarrow;
+
+  /// No description provided for @corpNoResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody on this Kaname matches \"{query}\".'**
+  String corpNoResult(String query);
+
+  /// No description provided for @corpNoExact.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody on this Kaname is called \"{query}\".'**
+  String corpNoExact(String query);
+
+  /// No description provided for @corpNoResultDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a name from the start of a word. The person has to sign in to this Kaname once before you can find them.'**
+  String get corpNoResultDetail;
+
+  /// No description provided for @corpNoExactDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the spelling and type the whole name. The person has to sign in to this Kaname once before you can find them.'**
+  String get corpNoExactDetail;
+
+  /// No description provided for @corpAmbiguous.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can\'t tell which \"{query}\" you mean.'**
+  String corpAmbiguous(String query);
+
+  /// No description provided for @corpAmbiguousDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'More than one character here has this name, so nobody was added. Type the name of another of their characters, or ask an admin to add them.'**
+  String get corpAmbiguousDetail;
+
+  /// No description provided for @corpAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'In this group'**
+  String get corpAssigned;
+
+  /// No description provided for @corpManages.
+  ///
+  /// In en, this message translates to:
+  /// **'Manages this group'**
+  String get corpManages;
+
+  /// No description provided for @corpIsAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'An administrator'**
+  String get corpIsAdmin;
+
+  /// No description provided for @corpAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get corpAdd;
+
+  /// No description provided for @corpAddWho.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {name}'**
+  String corpAddWho(String name);
+
+  /// No description provided for @corpAdding.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding…'**
+  String get corpAdding;
+
+  /// No description provided for @corpAddingWho.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding {name}.'**
+  String corpAddingWho(String name);
+
+  /// No description provided for @corpUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get corpUndo;
+
+  /// No description provided for @corpAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was added to {group}.'**
+  String corpAdded(String name, String group);
+
+  /// No description provided for @corpNowManages.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} now manages {group}.'**
+  String corpNowManages(String name, String group);
+
+  /// No description provided for @corpNowAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is now an administrator.'**
+  String corpNowAdmin(String name);
+
+  /// No description provided for @corpMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody was added.'**
+  String get corpMoved;
+
+  /// No description provided for @corpMovedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} changed on this Kaname after you searched. Search again and check who it is now.'**
+  String corpMovedDetail(String name);
+
+  /// No description provided for @corpNotAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wasn\'t added.'**
+  String corpNotAdded(String name);
+
+  /// No description provided for @corpAddUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname didn\'t answer, so it isn\'t clear whether {name} was added.'**
+  String corpAddUnknown(String name);
+
+  /// No description provided for @corpAbsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked. {name} isn\'t in {group}.'**
+  String corpAbsent(String name, String group);
+
+  /// No description provided for @corpRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was removed from {group}.'**
+  String corpRemoved(String name, String group);
+
+  /// No description provided for @corpNoLonger.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} no longer manages {group}.'**
+  String corpNoLonger(String name, String group);
+
+  /// No description provided for @corpRemoveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wasn\'t removed.'**
+  String corpRemoveFailed(String name);
+
+  /// No description provided for @corpStill.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t do it right now. They still have what {group} gives.'**
+  String corpStill(String group);
+
+  /// No description provided for @corpRemoveUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname didn\'t answer, so it isn\'t clear whether {name} was removed.'**
+  String corpRemoveUnknown(String name);
+
+  /// No description provided for @corpMayStill.
+  ///
+  /// In en, this message translates to:
+  /// **'They may still have what {group} gives.'**
+  String corpMayStill(String group);
+
+  /// No description provided for @corpPresent.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked. {name} is still in {group}.'**
+  String corpPresent(String name, String group);
+
+  /// No description provided for @corpAltSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'alt of {name}'**
+  String corpAltSpoken(String name);
+
   /// Name of the access management page under Settings.
   ///
   /// In en, this message translates to:

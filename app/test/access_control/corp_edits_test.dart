@@ -13,7 +13,10 @@ const _grant = 'static-data.admin',
 http.Response _ok([String? id = '8', String revision = 'r2']) =>
     reply({'status': 'ok', 'groupId': ?id, 'revision': revision});
 void main() {
-  final field = find.byType(EditableText);
+  final field = find.descendant(
+    of: find.byType(AlertDialog),
+    matching: find.byType(EditableText),
+  );
   Future<void> name(WidgetTester t, String value) async {
     await t.enterText(field, value);
     await t.pumpAndSettle();

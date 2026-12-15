@@ -4030,6 +4030,224 @@ class AppLocalizationsEn extends AppLocalizations {
   String get corpSaving => 'Saving…';
 
   @override
+  String get corpAddMember => 'Add a member';
+
+  @override
+  String get corpAddManager => 'Add a manager';
+
+  @override
+  String get corpAddAdministrator => 'Add an administrator';
+
+  @override
+  String get corpFind => 'Find';
+
+  @override
+  String get corpFindAgain => 'Find again';
+
+  @override
+  String get corpSearchAgain => 'Search again';
+
+  @override
+  String get corpAdminHint =>
+      'Add people by any of their characters\' names. Kaname adds their whole account, and they keep access whichever character they sign in with.';
+
+  @override
+  String get corpManagerHint =>
+      'Type a character\'s full name. Capitals don\'t matter. Kaname adds the person\'s whole account, and they keep access whichever character they sign in with.';
+
+  @override
+  String get corpShort => 'Type at least three letters.';
+
+  @override
+  String get corpFullName => 'Type the character\'s full name.';
+
+  @override
+  String get corpSearching => 'Searching…';
+
+  @override
+  String get corpFinding => 'Finding…';
+
+  @override
+  String get corpSearchFailed => 'Kaname couldn\'t search.';
+
+  @override
+  String get corpLimit => 'Too many searches in a short time.';
+
+  @override
+  String get corpWait => 'Wait a minute, then try again.';
+
+  @override
+  String get corpMain => 'Main';
+
+  @override
+  String corpAlt(String name) {
+    return 'Alt of $name';
+  }
+
+  @override
+  String corpFound(String n) {
+    return '$n people found.';
+  }
+
+  @override
+  String get corpOneFound => '1 person found.';
+
+  @override
+  String corpExact(String name) {
+    return '$name found.';
+  }
+
+  @override
+  String corpMoreShown(String n) {
+    return '$n shown, more people match. Type more letters.';
+  }
+
+  @override
+  String get corpSameSpoken => 'Some have the same name.';
+
+  @override
+  String corpSame(String name) {
+    return 'More than one character here is called $name. Not sure who is who? Search for another character of the same person.';
+  }
+
+  @override
+  String get corpNarrow =>
+      'More people match. Type more letters to narrow it down.';
+
+  @override
+  String corpNoResult(String query) {
+    return 'Nobody on this Kaname matches \"$query\".';
+  }
+
+  @override
+  String corpNoExact(String query) {
+    return 'Nobody on this Kaname is called \"$query\".';
+  }
+
+  @override
+  String get corpNoResultDetail =>
+      'Type a name from the start of a word. The person has to sign in to this Kaname once before you can find them.';
+
+  @override
+  String get corpNoExactDetail =>
+      'Check the spelling and type the whole name. The person has to sign in to this Kaname once before you can find them.';
+
+  @override
+  String corpAmbiguous(String query) {
+    return 'Kaname can\'t tell which \"$query\" you mean.';
+  }
+
+  @override
+  String get corpAmbiguousDetail =>
+      'More than one character here has this name, so nobody was added. Type the name of another of their characters, or ask an admin to add them.';
+
+  @override
+  String get corpAssigned => 'In this group';
+
+  @override
+  String get corpManages => 'Manages this group';
+
+  @override
+  String get corpIsAdmin => 'An administrator';
+
+  @override
+  String get corpAdd => 'Add';
+
+  @override
+  String corpAddWho(String name) {
+    return 'Add $name';
+  }
+
+  @override
+  String get corpAdding => 'Adding…';
+
+  @override
+  String corpAddingWho(String name) {
+    return 'Adding $name.';
+  }
+
+  @override
+  String get corpUndo => 'Undo';
+
+  @override
+  String corpAdded(String name, String group) {
+    return '$name was added to $group.';
+  }
+
+  @override
+  String corpNowManages(String name, String group) {
+    return '$name now manages $group.';
+  }
+
+  @override
+  String corpNowAdmin(String name) {
+    return '$name is now an administrator.';
+  }
+
+  @override
+  String get corpMoved => 'Nobody was added.';
+
+  @override
+  String corpMovedDetail(String name) {
+    return '$name changed on this Kaname after you searched. Search again and check who it is now.';
+  }
+
+  @override
+  String corpNotAdded(String name) {
+    return '$name wasn\'t added.';
+  }
+
+  @override
+  String corpAddUnknown(String name) {
+    return 'Kaname didn\'t answer, so it isn\'t clear whether $name was added.';
+  }
+
+  @override
+  String corpAbsent(String name, String group) {
+    return 'Checked. $name isn\'t in $group.';
+  }
+
+  @override
+  String corpRemoved(String name, String group) {
+    return '$name was removed from $group.';
+  }
+
+  @override
+  String corpNoLonger(String name, String group) {
+    return '$name no longer manages $group.';
+  }
+
+  @override
+  String corpRemoveFailed(String name) {
+    return '$name wasn\'t removed.';
+  }
+
+  @override
+  String corpStill(String group) {
+    return 'Kaname couldn\'t do it right now. They still have what $group gives.';
+  }
+
+  @override
+  String corpRemoveUnknown(String name) {
+    return 'Kaname didn\'t answer, so it isn\'t clear whether $name was removed.';
+  }
+
+  @override
+  String corpMayStill(String group) {
+    return 'They may still have what $group gives.';
+  }
+
+  @override
+  String corpPresent(String name, String group) {
+    return 'Checked. $name is still in $group.';
+  }
+
+  @override
+  String corpAltSpoken(String name) {
+    return 'alt of $name';
+  }
+
+  @override
   String get pageAccessManagement => 'Groups and access';
 
   @override

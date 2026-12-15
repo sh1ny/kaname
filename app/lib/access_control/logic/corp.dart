@@ -96,6 +96,7 @@ final class Corp extends Notifier<CorpView> {
   final _reads = <void Function()>{};
   bool _sending = false;
   int _changes = 0;
+  final _pages = <GroupRole, Object>{};
   bool get sending => _sending;
   late bool offersStatic;
   bool get _admin => _scope.access.allows(accessAdminPermission);
@@ -120,6 +121,7 @@ final class Corp extends Notifier<CorpView> {
         cancel();
       }
       _reads.clear();
+      _pages.clear();
       _sending = false;
     });
     scheduleMicrotask(() {
@@ -220,9 +222,15 @@ final class Corp extends Notifier<CorpView> {
   }
 
   /// Reads only one authorized section.
-  Future<void> people(GroupRole role) async {
-    if (!_current || state.people[role]?.loading == true) return;
+  Future<void> people(
+    GroupRole role, {
+    GroupPerson? pin,
+    String? remove,
+    bool reload = false,
+  }) async {
+    if (!_current || !reload && state.people[role]?.loading == true) return;
     final scope = _scope;
+    final pageKey = _pages[role] = Object();
     final changes = _changes;
     void update(CorpList<GroupPerson> list, [String? revision]) {
       state = CorpView(
@@ -234,12 +242,25 @@ final class Corp extends Notifier<CorpView> {
       );
     }
 
-    final current = state.people[role] ?? const CorpList<GroupPerson>();
+    final previous = state.people[role] ?? const CorpList<GroupPerson>();
+    final current = reload
+        ? CorpList<GroupPerson>(
+            rows: [
+              ?pin,
+              for (final row in previous.rows)
+                if (row.key != pin?.key && row.key != remove) row,
+            ],
+            expanded: previous.expanded,
+          )
+        : previous;
     update(current.pending());
     final page = await _read(
       (api) => api.groupPeople(scope.group!, role, current.next),
     );
-    if (!_current || scope != _scope || !_accept(page?.status, page?.admin)) {
+    if (!_current ||
+        scope != _scope ||
+        _pages[role] != pageKey ||
+        !_accept(page?.status, page?.admin)) {
       return;
     }
     if (page == null ||
@@ -248,7 +269,65 @@ final class Corp extends Notifier<CorpView> {
       update(current.rejected());
       return;
     }
-    update(current.append(page.people, page.next, (p) => p.key), page.revision);
+    if (reload) {
+      final loaded = page.people;
+      final pinned = pin == null
+          ? null
+          : loaded.where((row) => row.key == pin.key).firstOrNull ??
+                (page.next != null ? pin : null);
+      update(
+        CorpList(
+          rows: pinned == null
+              ? loaded
+              : [
+                  pinned,
+                  for (final row in loaded)
+                    if (row.key != pinned.key) row,
+                ],
+          next: page.next,
+          expanded: current.expanded,
+        ),
+        page.revision,
+      );
+    } else {
+      update(
+        current.append(page.people, page.next, (p) => p.key),
+        page.revision,
+      );
+    }
+  }
+
+  /// No retry for a search: even a failed match can consume a slot.
+  Future<GroupSearch?> search(
+    GroupRole role,
+    String query,
+    void Function(void Function()) register,
+  ) async {
+    final scope = _scope;
+    final read = accessRead<GroupSearch>(ref, scope.client);
+    register(read.cancel);
+    GroupSearch? result;
+    try {
+      result = await read.run(
+        (api) => api.groupSearch(scope.group!, role, _admin, query),
+        retryBusy: false,
+      );
+    } on ServerpodClientHttpException catch (e) {
+      final refusal = sessionRefusalOf(e.statusCode);
+      if (refusal != null && _current && scope == _scope) {
+        ref
+            .read(connectedAccessProvider.notifier)
+            .refuseRead(scope.access, refusal: refusal);
+      }
+    }
+    if (!_current || scope != _scope) return null;
+    if (result?.status == AccessStatus.denied) {
+      ref
+          .read(connectedAccessProvider.notifier)
+          .recheckGroup(scope.access, _admin ? null : scope.group);
+      return null;
+    }
+    return _accept(result?.status, _admin) ? result : null;
   }
 
   /// A Check uses the submitted revision, never a later list's revision.

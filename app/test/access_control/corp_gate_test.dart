@@ -187,6 +187,9 @@ void main() {
               r.router.go('$corp?group=9');
             case 'foreground':
               t.binding.handleAppLifecycleStateChanged(
+                AppLifecycleState.inactive,
+              );
+              t.binding.handleAppLifecycleStateChanged(
                 AppLifecycleState.hidden,
               );
               // A hidden app cannot paint. Check authority now and the
@@ -194,6 +197,9 @@ void main() {
               expect(r.container.read(corpScopeProvider), isNull);
               final recheck = Completer<http.Response>();
               r.replies['summary'] = (_) => recheck.future;
+              t.binding.handleAppLifecycleStateChanged(
+                AppLifecycleState.inactive,
+              );
               t.binding.handleAppLifecycleStateChanged(
                 AppLifecycleState.resumed,
               );

@@ -133,6 +133,42 @@ void main() {
     expect(refused['person'], isNull);
     expect((await members(admin)).single.name, 'PILOT 13');
   });
+  for (final issue in ['moved', 'ambiguous']) {
+    test(
+      'Check closes a lost Add without offering an invalid choice: $issue',
+      () async {
+        final choice = await install.selection(manager, 13, admin: false);
+        final revision = await install.revision(manager);
+        if (issue == 'moved') {
+          await install.signIn(13, owner: 'transfer');
+        } else {
+          await sql(
+            'UPDATE esi_identity SET "characterName"=\'Pilot 13\' WHERE "characterId"=12',
+          );
+        }
+        final answer = await install.assignment(
+          manager,
+          choice,
+          admin: false,
+          check: true,
+          version: revision,
+        );
+        expect(answer['issue'], issue);
+        expect(answer['person'], isNull);
+        expect(answer['revision'], isNot(revision));
+        expect(
+          (await install.assignment(
+            manager,
+            choice,
+            admin: false,
+            version: revision,
+          ))['issue'],
+          'stale',
+        );
+        expect(await members(manager), isEmpty);
+      },
+    );
+  }
   for (final change in [
     'transfer',
     'unlink',

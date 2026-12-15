@@ -7,6 +7,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../logic/connected_access.dart';
 import '../logic/corp.dart';
 import '../logic/corp_edit.dart';
+import '../logic/corp_people.dart';
 
 /// Only advertised ordinary actions get a control. A lost reply is neither on nor off.
 final class CorpRights extends ConsumerStatefulWidget {
@@ -41,7 +42,12 @@ class _CorpRightsState extends ConsumerState<CorpRights> {
         ? edit!.enabled
         : group.grants!.contains(staticDataAdminPermission);
     final owner = ref.read(corpEditProvider.notifier);
-    final disabled = unknown || edit?.busy == true;
+    final assignment = ref.watch(corpAssignmentProvider);
+    final disabled =
+        unknown ||
+        edit?.busy == true ||
+        assignment?.busy == true ||
+        assignment?.uncertain == true;
     void toggle() {
       if (!disabled) owner.save(enabled: !active);
     }

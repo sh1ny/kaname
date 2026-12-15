@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:material_ui/material_ui.dart' show Focus;
+import 'package:material_ui/material_ui.dart' show Focus, Scrollable;
 
 import 'corp_support.dart';
 
@@ -278,18 +278,34 @@ void main() {
     await r.open(detail, () async {
       expect(find.text('Pilot 6'), findsNothing);
       expect(find.text('Delegate 6'), findsNothing);
-      await t.scrollUntilVisible(find.text('Show all 6'), 250);
+      await t.scrollUntilVisible(
+        find.text('Show all 6'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
       await r.tap('Show all 6');
       expect(find.text('Delegate 6'), findsOneWidget);
-      await t.scrollUntilVisible(find.text('Show all 51'), -250);
+      await t.scrollUntilVisible(
+        find.text('Show all 51'),
+        -250,
+        scrollable: find.byType(Scrollable).first,
+      );
       await r.tap('Show all 51');
       expect(r.sent('groupPeople'), hasLength(2));
-      await t.scrollUntilVisible(find.text('Show more'), 400);
+      await t.scrollUntilVisible(
+        find.text('Show more'),
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
       await r.tap('Show more');
       expect(find.text("Kaname couldn't load more people."), findsOneWidget);
       expect(Focus.of(t.element(find.text('Try again'))).hasFocus, isTrue);
       // The next panel can now fill the viewport below the retry button.
-      await t.scrollUntilVisible(find.text('Pilot 50'), -100);
+      await t.scrollUntilVisible(
+        find.text('Pilot 50'),
+        -100,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Pilot 50'), findsOneWidget);
       failed = false;
       await r.tap('Try again');

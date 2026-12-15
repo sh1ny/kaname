@@ -13,9 +13,12 @@ import '../logic/access_visibility.dart';
 import '../logic/connected_access.dart';
 import '../logic/corp.dart';
 import '../logic/corp_edit.dart';
+import '../logic/corp_lookup.dart';
+import '../logic/corp_people.dart';
 import 'corp_edit.dart';
 import 'corp_portrait.dart';
 import 'corp_rights.dart';
+import 'corp_search.dart';
 
 String _members(AppLocalizations l, int n) => switch (n) {
   0 => l.corpNoMembers,
@@ -131,7 +134,15 @@ class _CorpListsState extends ConsumerState<CorpLists> {
         });
       }
     });
-    final locked = edit?.busy == true || edit?.uncertain == true;
+    final assignment = ref.watch(corpAssignmentProvider);
+    final locked =
+        edit?.busy == true ||
+        edit?.uncertain == true ||
+        assignment?.busy == true ||
+        assignment?.uncertain == true;
+    ref.listen(corpEditProvider, (old, next) {
+      if (next?.dialog == true) ref.read(corpLookupProvider.notifier).clear();
+    });
     final actions = Wrap(
       spacing: EmberSpace.md,
       children: [
@@ -550,6 +561,10 @@ class _SectionState extends ConsumerState<_Section> {
             ),
           ),
         ),
+        if (role != GroupRole.administrator)
+          SliverToBoxAdapter(
+            child: CorpSearch(role, widget.group, admin: _admin),
+          ),
         if (list.rows.isNotEmpty)
           _panel(
             context,
