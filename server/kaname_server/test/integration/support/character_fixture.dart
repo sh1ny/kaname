@@ -44,6 +44,7 @@ final class CharacterFixture {
   late final ServerEsiVault vault;
   late final SsoSessions sessions;
   late final ServerSsoGrants grants;
+  late final EsiScheduler _scheduler;
   late final int account;
   DateTime now = DateTime.utc(2026, 12, 12);
   Future<void> Function()? beforeSession;
@@ -64,6 +65,12 @@ final class CharacterFixture {
     'characterId': '$id',
     'revision': revision,
   }, bearer: bearer);
+
+  /// Waits for admitted receipt writes and their hooks to finish.
+  ///
+  /// Call this before reading receipts or starting work that depends on a
+  /// previous append. The HTTP response does not wait for the receipt.
+  Future<void> drainReceipts() => _scheduler.drainCallLog();
 
   Future<List<int>> visible(String credential) => use((s) async {
     final viewer = (await sessions.viewerForRefresh(s, credential))!;
@@ -278,7 +285,7 @@ final class CharacterFixture {
       verifier: verifier,
       registration: registration,
     );
-    final scheduler = EsiScheduler(
+    _scheduler = EsiScheduler(
       state: MemorySchedulerState(),
       key: List.filled(32, 11),
       now: () => now,
@@ -314,7 +321,7 @@ final class CharacterFixture {
         vault: vault.vault,
         clientId: 'server',
         client: (principal) =>
-            scheduler.client(EsiPriority.interactive, principal: principal),
+            _scheduler.client(EsiPriority.interactive, principal: principal),
       ),
       registration: registration,
       allowLocalHttp: false,
