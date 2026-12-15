@@ -13,11 +13,8 @@ void main() {
     final control = File(p.join(old, 'pgdata', 'global', 'pg_control'));
     await control.parent.create(recursive: true);
     await control.writeAsString('damaged cluster');
-    final fixture = File(
-      p.join('test', 'integration', 'support', 'test_database_probe.dart'),
-    );
-    final a = await fixture.copy(p.join(root, 'probe_a_test.dart'));
-    final b = await fixture.copy(p.join(root, 'probe_b_test.dart'));
+    final a = await _probe(root, 'probe_a_test.dart', '');
+    final b = await _probe(root, 'probe_b_test.dart', 'failAfterReading: true');
 
     final result = await Process.run(
       'mise',
@@ -32,11 +29,11 @@ void main() {
       ],
       workingDirectory: p.normalize(p.join(Directory.current.path, '..', '..')),
       includeParentEnvironment: false,
-      environment: {...Platform.environment, 'TMPDIR': root}
-        ..remove('SERVERPOD_DATABASE_DATA_PATH'),
+      environment: _probeEnvironment(root),
     );
     final stdout = result.stdout as String;
-    expect(result.exitCode, 0, reason: '$stdout\n${result.stderr}');
+    expect(result.exitCode, isNot(0), reason: 'One child test failed.');
+    expect(stdout, contains('Deliberate failure from the Postgres probe.'));
     const prefix = 'POSTGRES_PROBE ';
     final rows = [
       for (final line in const LineSplitter().convert(stdout))
@@ -74,6 +71,50 @@ void main() {
     expect(await control.readAsString(), 'damaged cluster');
   }, timeout: const Timeout(Duration(minutes: 3)));
 
+  test('SIGTERM stops the running test and cleans up its postmaster', () async {
+    final scratch = await Directory.systemTemp.createTemp('kt-');
+    addTearDown(() => scratch.delete(recursive: true));
+    final root = await scratch.resolveSymbolicLinks();
+    final ready = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(ready.close);
+    final fixture = await _probe(
+      root,
+      'probe_signal_test.dart',
+      'readyPort: ${ready.port}',
+    );
+    final process = await Process.start(
+      'dart',
+      ['run', 'tool/test_database.dart', 'test', fixture.path],
+      includeParentEnvironment: false,
+      environment: _probeEnvironment(root),
+    );
+    final stdout = process.stdout.transform(utf8.decoder).join();
+    final stderr = process.stderr.transform(utf8.decoder).join();
+    final exit = process.exitCode;
+    final socket = await Future.any([
+      ready.first,
+      exit.then(
+        (code) async => fail(
+          'Child exited before reporting its data path ($code):\n${await stdout}\n${await stderr}',
+        ),
+      ),
+    ]);
+    final dataPath = await socket
+        .cast<List<int>>()
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .first;
+    socket.destroy();
+    expect(process.kill(ProcessSignal.sigterm), isTrue);
+    expect(
+      await exit,
+      128 + ProcessSignal.sigterm.signalNumber,
+      reason: await stderr,
+    );
+    expect(p.dirname(p.dirname(dataPath)), root);
+    expect(await Directory(p.dirname(dataPath)).exists(), isFalse);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
   for (final (label, overrides) in [
     (
       'development',
@@ -87,7 +128,7 @@ void main() {
       },
     ),
   ]) {
-    test('rejects a $label database override before running tests', () async {
+    test('rejects the $label database override before running tests', () async {
       final result = await Process.run('dart', [
         'run',
         'tool/test_database.dart',
@@ -103,3 +144,13 @@ void main() {
     }, timeout: const Timeout(Duration(minutes: 3)));
   }
 }
+
+Map<String, String> _probeEnvironment(String root) =>
+    {...Platform.environment, 'TMPDIR': root}
+      ..remove('SERVERPOD_DATABASE_DATA_PATH');
+
+Future<File> _probe(String root, String name, String arguments) =>
+    File(p.join(root, name)).writeAsString('''
+import '${File(p.join('test', 'integration', 'support', 'test_database_probe.dart')).absolute.uri}';
+void main() => probePostgres($arguments);
+''');
