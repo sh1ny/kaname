@@ -470,6 +470,7 @@ final class AccessGroupStore {
         s,
         groupId,
         revision,
+        retiring: true,
         run: (tx, gate, permit, group, refs, _) async {
           final id = group!.id!;
           permit.require(accessAdminCapability, groupId: id);
@@ -727,6 +728,7 @@ final class AccessGroupStore {
     String revision, {
     bool checking = false,
     bool naming = false,
+    bool retiring = false,
     _Assignment? assignment,
     required Future<AccessMutation> Function(
       Transaction,
@@ -836,9 +838,24 @@ final class AccessGroupStore {
                 transaction: tx,
               );
             }
-            return answer.copyWith(
-              revision: '${expected == current ? current + 1 : current}',
-            );
+            final revision = '${expected == current ? current + 1 : current}';
+            // Keep the committed counts and grants if the subsequent read
+            // fails. A self-removal must recheck standing before any display.
+            final leaving =
+                assignment?.add == false && choice?.account == permit.accountId;
+            final receipt = group == null || checking || retiring || leaving
+                ? null
+                : (await _groupPage(
+                    s,
+                    tx,
+                    permit,
+                    admin,
+                    group,
+                    null,
+                    refs,
+                    revision: revision,
+                  )).groups.single;
+            return answer.copyWith(revision: revision, group: receipt);
           },
         );
         return _project<AccessMutation>(admitted, _mutation);
@@ -911,8 +928,9 @@ final class AccessGroupStore {
     bool admin,
     int? group,
     String? after,
-    GroupReferences refs,
-  ) async {
+    GroupReferences refs, {
+    String? revision,
+  }) async {
     permit.require(
       admin ? accessAdminCapability : groupMembershipCapability,
       groupId: group,
@@ -970,7 +988,7 @@ final class AccessGroupStore {
       status: AccessStatus.ok,
       admin: admin,
       groups: groups,
-      revision: await refs.revision(s, tx),
+      revision: revision ?? await refs.revision(s, tx),
       next: rows.length > _pageSize
           ? await refs.seal(scope, groups.last.id)
           : null,

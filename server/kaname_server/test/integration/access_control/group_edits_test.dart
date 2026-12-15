@@ -57,6 +57,16 @@ void main() {
     'right': right,
     'enabled': value,
   });
+  test(
+    'the write receipt carries the authorized name and rights as committed',
+    () async {
+      final renamed = (await rename('Maps'))['group'] as Map<String, Object?>?;
+      expect(renamed?['label'], 'Maps');
+      final granted = (await grant(true))['group'] as Map<String, Object?>?;
+      expect(granted?['grants'], unorderedEquals(['older.right', _grant]));
+      expect(granted?['label'], 'Maps');
+    },
+  );
   for (final renameFirst in [true, false]) {
     test(
       'a waiting edit observes the committed ${renameFirst ? 'name' : 'right'}',

@@ -29,6 +29,7 @@ final class GroupEdit {
     this.kind, {
     this.stage = EditStage.ready,
     this.name = '',
+    this.originalName,
     this.enabled = false,
     this.revision,
     this.request,
@@ -36,6 +37,7 @@ final class GroupEdit {
   final EditKind kind;
   final EditStage stage;
   final String name;
+  final String? originalName;
   final bool enabled;
   final String? revision, request;
   bool get busy => stage == EditStage.sending || stage == EditStage.checking;
@@ -46,6 +48,7 @@ final class GroupEdit {
     kind,
     stage: next,
     name: name,
+    originalName: originalName,
     enabled: enabled,
     revision: revision,
     request: request,
@@ -106,6 +109,9 @@ final class CorpEditor extends Notifier<GroupEdit?> {
       GroupEdit(
         kind,
         name: name,
+        originalName: kind == EditKind.rename
+            ? view.groups.rows.single.label
+            : null,
         enabled: enabled ?? false,
         revision: view.revision!,
         stage: EditStage.sending,
@@ -178,7 +184,7 @@ final class CorpEditor extends Notifier<GroupEdit?> {
       AccessStatus.ok
           when checking &&
               kind == EditKind.rename &&
-              current?.label == before?.label =>
+              current?.label == command.originalName =>
         EditStage.unchanged,
       AccessStatus.ok when checking && kind == EditKind.right =>
         current!.grants!.contains(staticDataAdminPermission) == command.enabled

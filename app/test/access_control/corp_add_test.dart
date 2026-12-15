@@ -9,6 +9,41 @@ import 'corp_support.dart';
 
 const _write = 'groupAssignment', _check = 'groupAssignmentCheck';
 void main() {
+  testWidgets(
+    'a failed detail refresh cannot erase a confirmed insertion or its Undo',
+    (t) async {
+      final r = CorpRig(t);
+      var added = false;
+      final row = person('Pilot');
+      r.replies['groupSearch'] = (_) => found([hit('Pilot')]);
+      r.replies[_write] = (body) {
+        added = body['add'] == true;
+        return reply({
+          'status': 'ok',
+          'groupId': '8',
+          'revision': added ? 'r2' : 'r3',
+          'group': groupRow('8', 'Data team', count: added ? 2 : 1),
+          if (added) ...{'person': row, 'inserted': true},
+        });
+      };
+      await r.open(detail, () async {
+        r.replies['groupIndex'] = (_) => failure();
+        r.replies['groupPeople'] = (_) => peopleOf([
+          person('First member'),
+          if (added) row,
+        ], revision: added ? 'r2' : 'r3');
+        await r.typeName('Pil');
+        await r.tap('Add');
+        expect(find.text('Pilot was added to Data team.'), findsOneWidget);
+        expect(find.text('No managers · 2 members'), findsOneWidget);
+        await r.tap('Undo');
+        expect(r.sent(_write).last['revision'], 'r2');
+        expect(find.text('Pilot was removed from Data team.'), findsOneWidget);
+        expect(find.text('No managers · 1 member'), findsOneWidget);
+        expect(find.text('Check'), findsNothing);
+      });
+    },
+  );
   for (final manager in [false, true]) {
     for (final inserted in [false, true]) {
       testWidgets(

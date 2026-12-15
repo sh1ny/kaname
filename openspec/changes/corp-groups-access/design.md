@@ -134,6 +134,8 @@ A stale revision causes no write. Reload before permitting another submission. S
 
 Every committed mutation and every Check returns the current revision. Use it immediately for Undo without waiting for a list reload. Start the eight seconds when the notice appears, using the injected clock. A later submission in a second tab using an earlier revision must reload before retrying. Do not combine a new revision with an older queued command.
 
+Check compares the current label with the label at submission, even if an intervening read already saw the rename. A confirmed edit carries the selected group's counts and rights at commit, limited to the caller's role. If the next read fails, that receipt preserves the confirmed outcome and any Undo. A denial, lost session, changed role or missing group still takes precedence. A self-removal returns no group details.
+
 ### Decision summary
 
 | # | Decision | Choice | Rejected | Reversal cost | Important | Chosen by |

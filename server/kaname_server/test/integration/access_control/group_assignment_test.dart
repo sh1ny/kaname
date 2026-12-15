@@ -71,6 +71,11 @@ void main() {
     );
     final added = await install.assignment(manager, ref, admin: false);
     expect(added['inserted'], true);
+    final summary = added['group'] as Map<String, Object?>?;
+    expect(summary?['memberCount'], 1);
+    expect(summary, isNot(contains('grants')));
+    expect(summary, isNot(contains('managerCount')));
+    expect(summary, isNot(contains('activeAdmins')));
     expect((await members(manager)).single.name, 'Pilot 14');
     expect((await members(admin)).single.name, 'Pilot 13');
     for (final who in [target, alt]) {

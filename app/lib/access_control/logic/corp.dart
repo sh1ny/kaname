@@ -435,6 +435,19 @@ final class Corp extends Notifier<CorpView> {
           frame.refuseRead(_currentGrant);
           return null;
         }
+        final receipt = result.group;
+        if (result.status == AccessStatus.ok &&
+            !check &&
+            receipt != null &&
+            receipt.id == id &&
+            (receipt.grants != null) == _admin) {
+          state = CorpView(
+            groups: CorpList(rows: [receipt]),
+            people: state.people,
+            revision: result.revision,
+          );
+          return result;
+        }
         return AccessMutation(status: AccessStatus.notConfirmed);
       }
       _changes++;

@@ -13,6 +13,7 @@
 import 'package:kaname_server/src/generated/protocol.dart' as _iwxagaxh;
 import 'package:serverpod/serverpod.dart' as _is;
 
+import '../access_control/access_group.dart' as _iz5chbxm;
 import '../access_control/access_status.dart' as _ik7kta6b;
 import '../access_control/group_issue.dart' as _ictjyct2;
 import '../access_control/group_person.dart' as _i9cld6bx;
@@ -23,6 +24,7 @@ abstract class AccessMutation
   AccessMutation._({
     required this.status,
     this.groupId,
+    this.group,
     this.revision,
     this.issue,
     this.person,
@@ -32,6 +34,7 @@ abstract class AccessMutation
   factory AccessMutation({
     required _ik7kta6b.AccessStatus status,
     String? groupId,
+    _iz5chbxm.AccessGroup? group,
     String? revision,
     _ictjyct2.GroupIssue? issue,
     _i9cld6bx.GroupPerson? person,
@@ -44,6 +47,11 @@ abstract class AccessMutation
         (jsonSerialization['status'] as String),
       ),
       groupId: jsonSerialization['groupId'] as String?,
+      group: jsonSerialization['group'] == null
+          ? null
+          : _iwxagaxh.Protocol().deserialize<_iz5chbxm.AccessGroup>(
+              jsonSerialization['group'],
+            ),
       revision: jsonSerialization['revision'] as String?,
       issue: jsonSerialization['issue'] == null
           ? null
@@ -65,6 +73,9 @@ abstract class AccessMutation
 
   String? groupId;
 
+  /// Selected group at commit, projected for the acting role.
+  _iz5chbxm.AccessGroup? group;
+
   String? revision;
 
   _ictjyct2.GroupIssue? issue;
@@ -79,6 +90,7 @@ abstract class AccessMutation
   AccessMutation copyWith({
     _ik7kta6b.AccessStatus? status,
     String? groupId,
+    _iz5chbxm.AccessGroup? group = const _UndefinedAccessMutation$group(),
     String? revision,
     _ictjyct2.GroupIssue? issue,
     _i9cld6bx.GroupPerson? person = const _UndefinedAccessMutation$person(),
@@ -90,6 +102,7 @@ abstract class AccessMutation
       '__className__': 'AccessMutation',
       'status': status.toJson(),
       if (groupId != null) 'groupId': groupId,
+      if (group != null) 'group': group?.toJson(),
       if (revision != null) 'revision': revision,
       if (issue != null) 'issue': issue?.toJson(),
       if (person != null) 'person': person?.toJson(),
@@ -103,6 +116,7 @@ abstract class AccessMutation
       '__className__': 'AccessMutation',
       'status': status.toJson(),
       if (groupId != null) 'groupId': groupId,
+      if (group != null) 'group': group?.toJsonForProtocol(),
       if (revision != null) 'revision': revision,
       if (issue != null) 'issue': issue?.toJson(),
       if (person != null) 'person': person?.toJsonForProtocol(),
@@ -118,6 +132,11 @@ abstract class AccessMutation
 
 class _Undefined {}
 
+class _UndefinedAccessMutation$group extends _is.UndefinedSentinel
+    implements _iz5chbxm.AccessGroup {
+  const _UndefinedAccessMutation$group();
+}
+
 class _UndefinedAccessMutation$person extends _is.UndefinedSentinel
     implements _i9cld6bx.GroupPerson {
   const _UndefinedAccessMutation$person();
@@ -127,6 +146,7 @@ class _AccessMutationImpl extends AccessMutation {
   _AccessMutationImpl({
     required _ik7kta6b.AccessStatus status,
     String? groupId,
+    _iz5chbxm.AccessGroup? group,
     String? revision,
     _ictjyct2.GroupIssue? issue,
     _i9cld6bx.GroupPerson? person,
@@ -134,6 +154,7 @@ class _AccessMutationImpl extends AccessMutation {
   }) : super._(
          status: status,
          groupId: groupId,
+         group: group,
          revision: revision,
          issue: issue,
          person: person,
@@ -147,6 +168,7 @@ class _AccessMutationImpl extends AccessMutation {
   AccessMutation copyWith({
     _ik7kta6b.AccessStatus? status,
     Object? groupId = _Undefined,
+    _iz5chbxm.AccessGroup? group = const _UndefinedAccessMutation$group(),
     Object? revision = _Undefined,
     Object? issue = _Undefined,
     _i9cld6bx.GroupPerson? person = const _UndefinedAccessMutation$person(),
@@ -155,6 +177,7 @@ class _AccessMutationImpl extends AccessMutation {
     return AccessMutation(
       status: status ?? this.status,
       groupId: groupId is String? ? groupId : this.groupId,
+      group: group is _is.UndefinedSentinel ? this.group?.copyWith() : group,
       revision: revision is String? ? revision : this.revision,
       issue: issue is _ictjyct2.GroupIssue? ? issue : this.issue,
       person: person is _is.UndefinedSentinel

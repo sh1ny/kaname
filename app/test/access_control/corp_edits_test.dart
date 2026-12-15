@@ -98,6 +98,56 @@ void main() {
       },
     );
   }
+  testWidgets(
+    'Check compares a lost rename with the original name even when the first reload saw it',
+    (t) async {
+      final r = CorpRig(t);
+      r.replies['groupRename'] = (_) => failure();
+      r.replies['groupCheck'] = (_) => _ok();
+      await r.open(detail, () async {
+        await r.tap('Rename');
+        await name(t, 'Maps');
+        r.replies['groupIndex'] = (_) =>
+            pageOf([groupRow('8', 'Maps')], revision: 'r2');
+        await r.tap('Save name');
+        await r.tap('Check');
+        expect(find.text('Renamed to Maps.'), findsOneWidget);
+        expect(find.text("The name wasn't changed."), findsNothing);
+        expect(field, findsNothing);
+        expect(r.sent('groupRename'), hasLength(1));
+      });
+    },
+  );
+  testWidgets(
+    'confirmed edits retain the saved name and right when the detail refresh fails',
+    (t) async {
+      final r = CorpRig(t);
+      await r.open(detail, () async {
+        r.replies['groupIndex'] = (_) => failure();
+        r.replies['groupRename'] = (_) => reply({
+          'status': 'ok',
+          'groupId': '8',
+          'revision': 'r2',
+          'group': groupRow('8', 'Maps'),
+        });
+        r.replies['groupRight'] = (_) => reply({
+          'status': 'ok',
+          'groupId': '8',
+          'revision': 'r3',
+          'group': groupRow('8', 'Maps', grants: [_grant]),
+        });
+        await r.tap('Rename');
+        await name(t, 'Maps');
+        await r.tap('Save name');
+        expect(find.text('Renamed to Maps.'), findsOneWidget);
+        await r.tap(_right);
+        expect(find.text('Saved'), findsOneWidget);
+        expect(t.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+        expect(r.sent('groupRight').single['revision'], 'r2');
+        expect(find.text('Check'), findsNothing);
+      });
+    },
+  );
   testWidgets('rename never resubmits old grants', (t) async {
     final r = CorpRig(t);
     var title = 'Data team';

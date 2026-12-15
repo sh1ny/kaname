@@ -3,6 +3,8 @@ class: AccessMutation
 fields:
   status: AccessStatus
   groupId: String?
+  ### Selected group at commit, projected for the acting role.
+  group: AccessGroup?
   revision: String?
   issue: GroupIssue?
   person: GroupPerson?
