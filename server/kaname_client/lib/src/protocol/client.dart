@@ -13,10 +13,6 @@
 import 'dart:async' as _ida;
 
 import 'package:http/http.dart' as _i85jenna;
-import 'package:kaname_client/src/protocol/access_control/access_assignment_kind.dart'
-    as _ix7kziht;
-import 'package:kaname_client/src/protocol/access_control/access_assignment_page.dart'
-    as _ih844u6g;
 import 'package:kaname_client/src/protocol/access_control/access_group_page.dart'
     as _iriy5mwa;
 import 'package:kaname_client/src/protocol/access_control/access_mutation.dart'
@@ -232,86 +228,6 @@ class EndpointAccessControl extends _isc.EndpointRef {
       'reference': reference,
       'revision': revision,
     },
-  );
-
-  /// Reads one page of groups the current account may manage.
-  _ida.Future<_iriy5mwa.AccessGroupPage> groups(String? after) =>
-      caller.callServerEndpoint<_iriy5mwa.AccessGroupPage>(
-        'accessControl',
-        'groups',
-        {'after': after},
-      );
-
-  /// Reads one page of exact account IDs assigned to [groupId] in [kind].
-  _ida.Future<_ih844u6g.AccessAssignmentPage> assignments(
-    String groupId,
-    _ix7kziht.AccessAssignmentKind kind,
-    String? after,
-  ) => caller.callServerEndpoint<_ih844u6g.AccessAssignmentPage>(
-    'accessControl',
-    'assignments',
-    {'groupId': groupId, 'kind': kind, 'after': after},
-  );
-
-  /// Creates an ordinary group with its initial grants in one commit.
-  _ida.Future<_iyz0vyup.AccessMutation> create(
-    String label,
-    List<String> grants,
-  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
-    'accessControl',
-    'create',
-    {'label': label, 'grants': grants},
-  );
-
-  /// Replaces the label and ordinary grants of an active manual group.
-  _ida.Future<_iyz0vyup.AccessMutation> edit(
-    String groupId,
-    String label,
-    List<String> grants,
-  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
-    'accessControl',
-    'edit',
-    {'groupId': groupId, 'label': label, 'grants': grants},
-  );
-
-  /// Archives a manual group and removes all its grants and assignments.
-  _ida.Future<_iyz0vyup.AccessMutation> archive(String groupId) =>
-      caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
-        'accessControl',
-        'archive',
-        {'groupId': groupId},
-      );
-
-  /// Changes only the requested ordinary member assignment.
-  _ida.Future<_iyz0vyup.AccessMutation> setMember(
-    String groupId,
-    String accountId,
-    bool assigned,
-  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
-    'accessControl',
-    'setMember',
-    {'groupId': groupId, 'accountId': accountId, 'assigned': assigned},
-  );
-
-  /// Changes the delegation for this ordinary group, not its member grants.
-  _ida.Future<_iyz0vyup.AccessMutation> setManager(
-    String groupId,
-    String accountId,
-    bool assigned,
-  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
-    'accessControl',
-    'setManager',
-    {'groupId': groupId, 'accountId': accountId, 'assigned': assigned},
-  );
-
-  /// Changes a protected assignment without removing the last active admin.
-  _ida.Future<_iyz0vyup.AccessMutation> setAdministrator(
-    String accountId,
-    bool assigned,
-  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
-    'accessControl',
-    'setAdministrator',
-    {'accountId': accountId, 'assigned': assigned},
   );
 }
 

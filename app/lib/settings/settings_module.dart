@@ -4,9 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../access_control/logic/access_visibility.dart';
-import '../access_control/logic/connected_access.dart';
-import '../access_control/ui/access_management_page.dart';
 import '../esi_sso/logic/account.dart';
 import '../esi_sso/ui/account_page.dart';
 import '../esi_sso/ui/call_log_panel.dart';
@@ -28,7 +25,7 @@ final _connected = Provider<bool>(
   (ref) => ref.watch(connectedAccountSessionProvider) != null,
 );
 
-/// The pilot's own Settings pages and the interim access management page.
+/// The pilot's own Settings pages.
 final settingsModule = ShellModule(
   id: 'settings',
   area: BuiltInArea.settings,
@@ -107,23 +104,6 @@ final settingsModule = ShellModule(
       label: (l) => l.pageLicences,
       builder: (_) => const _LicencesPage(),
       inSidebar: false,
-    ),
-    ShellPage(
-      id: 'access-management',
-      path: accessManagementPath,
-      label: (l) => l.pageAccessManagement,
-      synonyms: (l) => [l.accessTitle, l.accessManage, l.accessLegacySearch],
-      builder: (context) => PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) context.go(settingsPath);
-        },
-        child: const AccessManagementPage(),
-      ),
-      visibleWhen: (access) => switch (access) {
-        AccessReady(:final summary) => summary.managesGroups,
-        _ => false,
-      },
     ),
   ],
 );

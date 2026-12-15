@@ -161,12 +161,13 @@ eligible ordinary sign-in creates the group and its first membership together.
 Later changes to the list do not change who is an administrator. A character
 known to have transferred cannot claim first-administrator access.
 
-Use **Corp → Groups and access → Administrators** to appoint
-a second active account.
-Keep a second administrator: removing the last active administrator is
-refused, but a verified CCP transfer can still leave the installation with
-no administrator who can sign in. The server does not re-open first-time
-setup, and assignments never follow a character through transfer.
+Open **Corp → Groups and access → Administrators**. Search for a character
+on a second account, check the main and portrait, then choose **Add** and
+**Make administrator**. The account needs a character that can sign in.
+Adding or removing an administrator requires confirmation. Neither has Undo.
+Keep two active administrators. Kaname refuses to remove the last one, but
+a verified CCP transfer can still leave nobody able to administer the install.
+First-time setup stays closed. Assignments never follow a transferred character.
 
 ESI permissions come from `KANAME_ESI_SCOPE_POLICY`; a missing or invalid
 policy permits identity sign-in but does not grant a skills scope.
@@ -196,9 +197,9 @@ stops new reads. It does not erase those records.
 ### Upgrading account actions
 
 Upgrade the database and all servers that can change an account before
-serving the new app. Do not mix server versions. Older apps still work,
-but they lack Undo and may display account IDs. A new app on an older
-server can add a character without Undo.
+serving the new app. Do not mix server versions. Older apps may lack Undo
+and display account IDs. A new app on an older server can add a character
+without Undo. Group management requires matching builds.
 
 Only the session that added a character can undo it. Undo keeps the
 character's permissions. It cannot restore a retired account. The app
@@ -327,8 +328,44 @@ character's account read as a member.
    still have no access, give your Kaname admin the character name on that
    page. Once they grant access, choose **Check again** without signing out.
 
-A character outside the tree, or one that no rule matches, has no state and
-sees the no-access page.
+A character outside the tree or without a matching rule gives the account
+no state. Other characters, group rights or delegation may still allow access.
+
+### Managing groups
+
+Open **Corp → Groups and access**. The old `/settings/access` bookmark
+opens the same page. Settings no longer lists it. Only access administrators
+and group managers see Corp.
+
+- **Access administrators** can create, rename and archive groups. Use a
+  distinct name. Capitalization alone doesn't distinguish two names.
+  Each change to a right saves separately. Archiving clears the group's
+  rights, members and managers. You can't undo it.
+- **Managers** can add and remove members of their own groups. To delegate,
+  open a group as an administrator and choose **Add a manager**. Managing a
+  group doesn't make you a member or grant you its rights.
+- **Both roles** add the whole account, even when they search for an alt.
+  Check the name and portrait first. Undo is available for eight seconds
+  after adding a new member or manager. If a change has an uncertain result,
+  choose **Check** before trying it again.
+
+Administrators can search from three letters at the start of any word.
+They see up to five matches with the main and member state. If names match,
+compare the mains and portraits. The numbers distinguish characters, including
+matches outside the five shown. In a membership list, numbers count only
+rows in that list. When in doubt, search for another character on the account.
+
+Managers need the full name, ignoring capitals. They see only the matching
+name and portrait. Two matches mean nobody can be added by that name. Ask
+for another character name. Managers see the character used to add the member,
+not a replacement main. An old membership or a character that has left the
+account may show **No name to show**. Ask an administrator before removing
+an unidentified member.
+
+An administrator can discover who has registered by trying prefixes.
+A manager who knows two names may infer that they belong to the same account
+from an existing membership. Kaname allows each searching account 30 searches
+in any 60 seconds across all devices, groups and roles.
 
 ### Upgrading Groups and access
 

@@ -6,7 +6,7 @@ import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../access_control/logic/access_visibility.dart';
-import '../../access_control/logic/connected_access.dart';
+import '../../access_control/logic/corp.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../settings/logic/section_requests.dart';
 import '../../settings/settings_sections.dart';
@@ -203,6 +203,10 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     final shell = widget.navigationShell;
     _closeDrawer(restoreFocus: false);
     final area = widget.registry.areas[index];
+    if (area.id == BuiltInArea.corp.id &&
+        !ref.read(corpAdmissionProvider).confirmed) {
+      return;
+    }
     var reset = index == shell.currentIndex;
     if (area.id == BuiltInArea.admin.id) {
       final last = _lastAdminPath;
@@ -238,7 +242,8 @@ class _AppFrameState extends ConsumerState<AppFrame> {
         ShellDestination(area: area, branch: areas.indexOf(area)),
     ];
     void closeInspector() => ref.read(inspectorProvider.notifier).close();
-    final path = GoRouterState.of(context).uri.path;
+    final uri = GoRouterState.of(context).uri;
+    final path = uri.path;
     final returnToLicences = _previousPath == licencesPath && path == aboutPath;
     _previousPath = path;
     if (returnToLicences) {
@@ -258,7 +263,32 @@ class _AppFrameState extends ConsumerState<AppFrame> {
         ref.watch(connectedAccessVisibilityProvider) == path &&
         admin.allows(currentPage, ref.watch(shellCapabilitiesProvider));
     if (showAdminTitle) _lastAdminPath = path;
-    final crumbs = admin == null
+    final isCorp = currentArea?.id == BuiltInArea.corp.id;
+    final showCorp =
+        isCorp &&
+        ref.watch(corpAdmissionProvider).confirmed &&
+        ref.watch(connectedAccessVisibilityProvider) == accessDestination(uri);
+    final key = showCorp ? corpGroup(uri) : null;
+    final group = key == null
+        ? null
+        : ref.watch(
+                corpProvider.select(
+                  (view) => view.groups.rows.firstOrNull?.label,
+                ),
+              ) ??
+              ref.watch(corpScopeProvider)?.access.selectedName ??
+              l10n.corpGroup;
+    final crumbs = isCorp
+        ? <Crumb>[
+            (label: l10n.areaCorp, location: showCorp ? corpPath : null),
+            if (showCorp)
+              (
+                label: l10n.pageAccessManagement,
+                location: key == null ? null : corpPath,
+              ),
+            if (group != null) (label: group, location: null),
+          ]
+        : admin == null
         ? crumbsFor(
             l10n: l10n,
             registry: widget.registry,
@@ -273,7 +303,9 @@ class _AppFrameState extends ConsumerState<AppFrame> {
             if (showAdminTitle)
               (label: currentPage.label(l10n), location: null),
           ];
-    final title = admin == null
+    final title = isCorp
+        ? (showCorp ? group ?? l10n.pageAccessManagement : l10n.areaCorp)
+        : admin == null
         ? pageTitleFor(
             l10n: l10n,
             registry: widget.registry,
@@ -289,10 +321,8 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     final settings = currentArea?.id == BuiltInArea.settings.id
         ? currentArea
         : null;
-    final pageListArea = admin ?? settings;
-    final settingsAccess = settings == null
-        ? null
-        : ref.watch(connectedAccessProvider);
+    final pageListArea = showCorp ? currentArea : admin ?? settings;
+    if (isCorp && !showCorp) _drawerOpen = false;
     final pages = pageListArea == null
         ? null
         : [
@@ -304,19 +334,11 @@ class _AppFrameState extends ConsumerState<AppFrame> {
                           (page) => _personalSetting(page.path),
                         ),
                         ...settings.pages.where(
-                          (page) =>
-                              !_personalSetting(page.path) &&
-                              page.path != accessManagementPath,
-                        ),
-                        ...settings.pages.where(
-                          (page) => page.path == accessManagementPath,
+                          (page) => !_personalSetting(page.path),
                         ),
                       ])
               if (page.inSidebar &&
                   (admin == null || admin.allows(page, adminLabels)) &&
-                  (page.visibleWhen == null ||
-                      (settingsAccess != null &&
-                          page.visibleWhen!(settingsAccess))) &&
                   (page.listedWhen == null || ref.watch(page.listedWhen!)))
                 (
                   name: page.label(l10n),
@@ -324,10 +346,11 @@ class _AppFrameState extends ConsumerState<AppFrame> {
                   selected:
                       path == page.path ||
                       (admin != null && path.startsWith('${page.path}/')),
-                  group: settings == null
+                  group: isCorp
+                      ? l10n.corpPeople
+                      : settings == null
                       ? null
                       : switch (page.path) {
-                          accessManagementPath => l10n.settingsGroupCorp,
                           final path when _personalSetting(path) =>
                             l10n.settingsGroupYou,
                           _ => l10n.settingsGroupApp,
@@ -346,13 +369,15 @@ class _AppFrameState extends ConsumerState<AppFrame> {
         destinations: destinations,
         crumbs: crumbs,
         title: title,
-        headingPath:
-            currentPage?.headingInTopBar == true &&
-                (admin == null || showAdminTitle)
+        headingPath: isCorp
+            ? (showCorp ? accessDestination(uri) : null)
+            : currentPage?.headingInTopBar == true &&
+                  (admin == null || showAdminTitle)
             ? path
             : null,
         pages: pages,
         isSettings: settings != null,
+        isCorp: isCorp,
         closeInspector: closeInspector,
       ),
     );
@@ -370,6 +395,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     required String? headingPath,
     required List<SidebarPage>? pages,
     required bool isSettings,
+    required bool isCorp,
     required VoidCallback closeInspector,
   }) {
     return Scaffold(
@@ -385,21 +411,21 @@ class _AppFrameState extends ConsumerState<AppFrame> {
           final narrow = breakpoint == ShellBreakpoint.narrow;
           final headingInBar = narrow && headingPath != null;
           final sidebar = ShellSidebar(
-            title: pages != null && !isSettings
+            title: isCorp
+                ? l10n.areaCorp
+                : pages != null && !isSettings
                 ? l10n.areaAdmin
                 : selected == null
                 ? l10n.appTitle
                 : selected.label(l10n),
             pages: pages ?? const [],
             currentFocus: _drawerCurrentFocus,
-            footer: isSettings
-                ? _SettingsAccessNotice(
-                    onConfirmed: _drawerCurrentFocus.requestFocus,
-                  )
-                : null,
             onSelected: pages == null
                 ? null
                 : (path) {
+                    if (isCorp && !ref.read(corpAdmissionProvider).confirmed) {
+                      return;
+                    }
                     _closeDrawer(restoreFocus: false);
                     context.go(path);
                   },
@@ -420,9 +446,11 @@ class _AppFrameState extends ConsumerState<AppFrame> {
                   onInspectorToggle: _toggleInspector,
                   inspectorToggleFocus: _toggleFocus,
                   drawerOpen: _drawerOpen,
-                  onDrawerToggle: narrow ? _toggleDrawer : null,
+                  onDrawerToggle: narrow && (!isCorp || pages != null)
+                      ? _toggleDrawer
+                      : null,
                   drawerToggleFocus: _drawerToggleFocus,
-                  drawerToggleLabel: pages == null
+                  drawerToggleLabel: isCorp || pages == null
                       ? null
                       : isSettings
                       ? (_drawerOpen
@@ -444,7 +472,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
                                 selected: selected,
                                 onSelected: _select,
                               ),
-                            if (!narrow) sidebar,
+                            if (!narrow && (!isCorp || pages != null)) sidebar,
                             Expanded(
                               child: ShellMain(
                                 key: _mainKey,
@@ -512,52 +540,6 @@ class _AppFrameState extends ConsumerState<AppFrame> {
 
 bool _personalSetting(String path) =>
     path == accountPath || path == ownRequestsPath || path == thisComputerPath;
-
-class _SettingsAccessNotice extends ConsumerStatefulWidget {
-  const _SettingsAccessNotice({required this.onConfirmed});
-  final VoidCallback onConfirmed;
-
-  @override
-  ConsumerState<_SettingsAccessNotice> createState() =>
-      _SettingsAccessNoticeState();
-}
-
-class _SettingsAccessNoticeState extends ConsumerState<_SettingsAccessNotice> {
-  bool _checking = false;
-
-  Future<void> _retry() async {
-    setState(() => _checking = true);
-    await ref.read(connectedAccessProvider.notifier).refresh();
-    if (!mounted) return;
-    setState(() => _checking = false);
-    if (ref.read(connectedAccessProvider) is AccessReady) widget.onConfirmed();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final access = ref.watch(connectedAccessProvider);
-    if (access is AccessDisconnected ||
-        (!_checking && access is! AccessUnavailable)) {
-      return const SizedBox.shrink();
-    }
-    final l10n = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: EmberSpace.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(liveRegion: true, child: Text(l10n.settingsAccessFailed)),
-          TextButton(
-            onPressed: _checking ? null : _retry,
-            child: Text(
-              _checking ? l10n.serverChecking : l10n.serverCheckAgain,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 /// Ctrl K presses, for the top bar to answer.
 final class _SearchRequests extends ChangeNotifier {

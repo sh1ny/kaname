@@ -454,6 +454,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     }
     final canonical = canonicalSettingsLocation(location, standalone: false);
     final destination = canonical?.path ?? path;
+    if (destination == corpPath) return l10n.areaCorp;
     if (destination == adminLandingPath || path == legacyStaticDataReportPath) {
       return l10n.areaAdmin;
     }

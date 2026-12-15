@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kaname_app/access_control/logic/access_visibility.dart';
 import 'package:kaname_app/access_control/logic/connected_access.dart';
+import 'package:kaname_app/access_control/logic/corp.dart';
 import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/data/credential_client.dart';
 import 'package:kaname_app/esi_sso/data/session_credential.dart';
@@ -22,7 +24,7 @@ const _roster = '/api/memberRoster/page';
 const _main = '/api/memberAccount/makeMain';
 const _history = '/api/esiCallLog/ownRows';
 const _summary = '/api/accessControl/summary';
-const _archive = '/api/accessControl/archive';
+const _archive = '/api/accessControl/groupArchive';
 
 /// Answers with [status] and the body a refused generated call carries.
 http.Response _refusal(int status) =>
@@ -46,8 +48,9 @@ void _protect(
 AccessSummary _summaryFor(String memberId) => AccessSummary(
   status: AccessStatus.ok,
   accountId: memberId,
-  capabilityIds: [],
-  managesGroups: false,
+  capabilityIds: [accessAdminPermission],
+  managesGroups: true,
+  groupProtocol: 1,
   ordinaryCapabilities: [],
 );
 
@@ -118,12 +121,24 @@ final _callers = <_Caller>[
     label: 'access write',
     path: _archive,
     run: (tab) async {
-      final access = tab.container.read(connectedAccessProvider.notifier);
-      await access.refresh();
-      final snapshot = tab.container.read(connectedAccessProvider);
-      if (snapshot is! AccessReady) fail('no access snapshot: $snapshot');
-      final client = tab.container.read(connectedAccessClientProvider)!;
-      await access.write(snapshot, () => client.archive('group-1'));
+      final container = tab.container;
+      container
+          .read(connectedAccessVisibilityProvider.notifier)
+          .show('/corp/access?group=8');
+      await container.read(connectedAccessProvider.notifier).refresh();
+      final loaded = Completer<CorpView>();
+      final sub = container.listen(corpProvider, (_, view) {
+        if (!loaded.isCompleted && !view.groups.loading) loaded.complete(view);
+      });
+      try {
+        final version = (await loaded.future).revision;
+        expect(version, '0');
+        await container
+            .read(corpProvider.notifier)
+            .send((api) => api.groupArchive('8', version!), archive: true);
+      } finally {
+        sub.close();
+      }
     },
     showsRefusal: (tab) =>
         tab.container.read(connectedAccessProvider) is AccessUnavailable,
@@ -138,6 +153,35 @@ Future<WebTab> _open() async {
     server,
     _summary,
     (ref) => _summaryFor(server.live[ref]!.memberId).toJson(),
+  );
+  _protect(
+    server,
+    '/api/accessControl/groupIndex',
+    (_) => {
+      'status': 'ok',
+      'admin': true,
+      'revision': '0',
+      'groups': [
+        {
+          'id': '8',
+          'label': 'Test',
+          'memberCount': 0,
+          'managerCount': 0,
+          'isProtected': false,
+          'grants': <String>[],
+        },
+      ],
+    },
+  );
+  _protect(
+    server,
+    '/api/accessControl/groupPeople',
+    (_) => {
+      'status': 'ok',
+      'admin': true,
+      'revision': '0',
+      'people': <Object?>[],
+    },
   );
   final tab = await WebTab.open(server);
   expect(tab.shownRef, _a);
@@ -263,16 +307,20 @@ void main() {
           final tab = await _open();
           final reply = Completer<void>();
           // Only the first call, made for the old session, is held.
-          var held = false;
-          tab.server.routes[caller.path] = (_) async {
-            if (held) return json(const <String, Object?>{});
-            held = true;
+          final held = Completer<void>();
+          tab.server.routes[caller.path] = (request) async {
+            if (held.isCompleted) return json(const <String, Object?>{});
+            expect(request.headers[sessionRefHeader], _a);
+            held.complete();
             await reply.future;
             return _refusal(401);
           };
 
           final call = caller.run(tab);
-          await settle();
+          await Future.any([
+            held.future,
+            call.then((_) => fail('The request never reached ${caller.path}')),
+          ]);
           tab.server.signIn(_b, name: 'Other Pilot', memberId: '77');
           await tab.notifier.checkSession(tab.session!);
           expect(tab.shownRef, _b);

@@ -164,13 +164,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsGroupApp => 'This app';
 
   @override
-  String get settingsGroupCorp => 'Corp';
-
-  @override
-  String get settingsAccessFailed =>
-      'Kaname couldn\'t check what you may open, so a page may be missing here.';
-
-  @override
   String get settingsBuildOnServer => 'On the server';
 
   @override
@@ -2941,68 +2934,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accessTitle => 'Access';
 
   @override
-  String get accessRefresh => 'Refresh access';
-
-  @override
-  String get accessChecking => 'Checking access…';
-
-  @override
-  String get accessNoSession => 'Sign in to a secure server to check access.';
-
-  @override
-  String get accessUnavailable =>
-      'The server could not confirm your access. Refresh access to try again.';
-
-  @override
-  String get accessNoGroups => 'You do not manage any access groups.';
-
-  @override
-  String get accessEmptyGroupPage => 'No groups on this page.';
-
-  @override
-  String get accessNoPermissions => 'No access permissions.';
-
-  @override
   String get accessManage => 'Manage access groups';
 
   @override
   String get accessLegacySearch => 'Access management';
 
   @override
-  String get accessGroups => 'Groups';
-
-  @override
-  String get accessBackToGroups => 'Back to groups';
-
-  @override
   String get accessAdministrators => 'Administrators';
-
-  @override
-  String get accessKeepSecondAdmin =>
-      'Keep a second administrator on a separate account. You cannot remove the last active administrator.';
 
   @override
   String get accessCreate => 'Create group';
 
   @override
-  String get accessEdit => 'Edit group';
-
-  @override
   String get accessGroupName => 'Group name';
 
   @override
-  String get accessRequiredName => 'Enter a group name.';
-
-  @override
-  String get accessSave => 'Save group';
-
-  @override
   String get accessArchive => 'Archive group';
-
-  @override
-  String accessArchiveWarning(String group) {
-    return 'Archive $group? This removes its permissions, members and managers. You cannot undo this.';
-  }
 
   @override
   String get accessMembers => 'Members';
@@ -3011,30 +2958,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accessManagers => 'Managers';
 
   @override
-  String get accessNoAssignments => 'No accounts assigned.';
-
-  @override
-  String get accessAddMember => 'Add member';
-
-  @override
-  String get accessAddManager => 'Add manager';
-
-  @override
-  String get accessAppoint => 'Appoint administrator';
-
-  @override
   String get accessRemove => 'Remove';
-
-  @override
-  String accessRemoveWarning(String group) {
-    return 'Remove this account from $group?';
-  }
-
-  @override
-  String get accessNextPage => 'Next page';
-
-  @override
-  String get accessFirstPage => 'First page';
 
   @override
   String get accessYour => 'Your access';
@@ -3122,53 +3046,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accessCannotLoad => 'Kaname couldn\'t load your access.';
 
   @override
-  String get accessIdHint =>
-      'The pilot copies it with Copy account ID in Account and characters. It stays hidden here too.';
-
-  @override
-  String get accessFind => 'Find in this list';
-
-  @override
-  String get accessAnonymous => 'Kaname account';
-
-  @override
-  String get accessAnonymousHint => 'Name not available yet';
-
-  @override
-  String accessPosition(String label, String position, String total) {
-    return '$label, $position of $total';
-  }
-
-  @override
   String get accessYou => 'You';
-
-  @override
-  String get accessMatched => 'Matches the ID you entered';
-
-  @override
-  String get accessMatchSpoken => '1 account matches the ID you entered.';
-
-  @override
-  String get accessMiss =>
-      'No account in this list matches. If there are more, choose Show more and look again.';
-
-  @override
-  String get accessMatches => 'It matches the ID you entered.';
-
-  @override
-  String accessLoss(String group) {
-    return 'The pilot loses what $group gives. They stay on Kaname and in their other groups.';
-  }
-
-  @override
-  String get accessWarning => 'Kaname can\'t show whose account this is.';
-
-  @override
-  String get accessMistake =>
-      'To be sure, cancel, enter the pilot\'s account ID and choose Find in this list. A wrong removal can only be undone with that pilot\'s ID.';
-
-  @override
-  String get accessRemoveMatched => 'Remove account';
 
   @override
   String get accessRemoveUnmatched => 'Remove anyway';
@@ -3177,39 +3055,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accessRemoving => 'Removing…';
 
   @override
-  String accessRemoved(String group) {
-    return 'Account removed from $group';
-  }
-
-  @override
-  String get accessAccountId => 'Account ID';
-
-  @override
-  String get accessInvalidAccountId => 'Enter the account ID the pilot copied.';
-
-  @override
   String get accessStaticData => 'Manage static data';
-
-  @override
-  String get accessSaved => 'Changes saved.';
-
-  @override
-  String get accessBusy => 'The server is busy. Try again.';
-
-  @override
-  String get accessInvalid =>
-      'The server rejected these values. Check the group name, permissions or account ID.';
-
-  @override
-  String get accessNotFound => 'This group or account is no longer available.';
-
-  @override
-  String get accessLastAdmin =>
-      'You cannot remove the last active administrator.';
-
-  @override
-  String get accessUnconfirmed =>
-      'The server did not confirm the change. Check the current assignments before trying again.';
 
   @override
   String get areaToday => 'Today';
@@ -3665,9 +3511,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pageChangeReport => 'Game data changes';
-
-  @override
-  String get accessBackToSettings => 'Back to Settings';
 
   @override
   String get corpCheckingDetail => 'One moment.';
@@ -4478,6 +4321,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pageAccessManagement => 'Groups and access';
+
+  @override
+  String get corpPeople => 'People';
 
   @override
   String get navMore => 'More';

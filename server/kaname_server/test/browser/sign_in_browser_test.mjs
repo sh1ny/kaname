@@ -881,15 +881,15 @@ scenario('the old report bookmark stays behind the gate for an account with no a
 });
 
 for (const [width, height] of [[1440, 900], [390, 844]]) {
-  scenario(`Settings, Install health and interim access at ${width}px`, () => {
+  scenario(`signed-in legacy access retains query and fragment without a Back loop at ${width}px`, () => {
     const appearance = '/settings/appearance';
-    const access = '/settings/access';
+    const access = '/corp/access';
     const pages = [
       ['appearance', appearance, arb.settingsAppearance],
       ['install-health', '/admin/health', arb.installDatabase],
       ['static-data', '/admin/static-data', arb.sdInstallEmpty],
       ['change-report', '/admin/static-data/report', arb.sdReportNoPrevious],
-      ['interim-access', access, arb.accessCreate],
+      ['corp-access', access, arb.corpNew],
     ];
     return closedStarter(appearance, appearance, async (tab) => {
       await tab.viewport(width, height);
@@ -902,11 +902,17 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
         // Enter can reopen the drawer only if Escape returned to its opener.
         await tab.key('Enter', 13);
         await tab.label(arb.settingsPagesClose);
-        await tab.press(arb.pageAccessManagement);
-        await tab.label(arb.accessCreate);
+        assert.equal(await tab.has(arb.pageAccessManagement), false);
+        await tab.key('Escape', 27);
         await tab.gone(arb.settingsPagesClose);
-        assert.equal(await tab.location(), `${origin}${access}`);
       }
+      const tail = '?via=old&via=bookmark#members';
+      await tab.navigate(`${origin}/settings/access${tail}`);
+      await tab.label(arb.corpNew);
+      assert.equal(await tab.location(), `${origin}${access}${tail}`);
+      await tab.back();
+      await tab.label(arb.settingsAppearance);
+      assert.equal(await tab.location(), `${origin}${appearance}`);
       const evidence = process.env.KANAME_BROWSER_EVIDENCE_DIR;
       for (const theme of evidence ? ['light', 'dark'] : ['light']) {
         await tab.scheme(theme);

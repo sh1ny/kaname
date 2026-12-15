@@ -16,8 +16,6 @@ import 'package:kaname_client/src/protocol/esi/organisation_label.dart'
 import 'package:kaname_core/kaname_core.dart' as _idp9h2tz;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
-import 'access_control/access_assignment_kind.dart' as _icjjadk9;
-import 'access_control/access_assignment_page.dart' as _iz3ylovr;
 import 'access_control/access_group.dart' as _ikbotfaf;
 import 'access_control/access_group_page.dart' as _iip08w1f;
 import 'access_control/access_mutation.dart' as _i78tv8xp;
@@ -88,8 +86,6 @@ import 'static_data/static_data_report_outcome.dart' as _iixf2rnc;
 import 'static_data/static_data_status.dart' as _i4ollqgk;
 import 'static_data/static_data_status_unavailable.dart' as _ixbsr0c1;
 import 'static_data/static_data_switch_status.dart' as _iidkva5e;
-export 'access_control/access_assignment_kind.dart';
-export 'access_control/access_assignment_page.dart';
 export 'access_control/access_group.dart';
 export 'access_control/access_group_page.dart';
 export 'access_control/access_mutation.dart';
@@ -175,8 +171,6 @@ class Protocol extends _isc.SerializationManager
       _isc.ProtocolDeserialization.cached(
         this,
         types: const [
-          _isc.getType<_icjjadk9.AccessAssignmentKind>,
-          _isc.getType<_iz3ylovr.AccessAssignmentPage>,
           _isc.getType<_ikbotfaf.AccessGroup>,
           _isc.getType<_iip08w1f.AccessGroupPage>,
           _isc.getType<_i78tv8xp.AccessMutation>,
@@ -249,8 +243,6 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_i4ollqgk.StaticDataStatus>,
           _isc.getType<_ixbsr0c1.StaticDataStatusUnavailable>,
           _isc.getType<_iidkva5e.StaticDataSwitchStatus>,
-          _isc.getType<_icjjadk9.AccessAssignmentKind?>,
-          _isc.getType<_iz3ylovr.AccessAssignmentPage?>,
           _isc.getType<_ikbotfaf.AccessGroup?>,
           _isc.getType<_iip08w1f.AccessGroupPage?>,
           _isc.getType<_i78tv8xp.AccessMutation?>,
@@ -339,7 +331,6 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<_iacxd2dw.StaticDataReportFile>?>,
           _isc.getType<Map<String, int>>,
           _isc.getType<Map<String, int>?>,
-          _isc.getType<List<String>>,
           _isc.getType<List<_izxpklwy.OrganisationLabel>>,
           _isc.getType<_idp9h2tz.SdeJson>,
           _isc.getType<_idp9h2tz.SdeJson?>,
@@ -347,8 +338,6 @@ class Protocol extends _isc.SerializationManager
         modules: const [],
         classNames: const [
           'SdeJson',
-          'AccessAssignmentKind',
-          'AccessAssignmentPage',
           'AccessGroup',
           'AccessGroupPage',
           'AccessMutation',
@@ -445,12 +434,6 @@ class Protocol extends _isc.SerializationManager
       }
     }
 
-    if (t == _icjjadk9.AccessAssignmentKind) {
-      return _icjjadk9.AccessAssignmentKind.fromJson(data) as T;
-    }
-    if (t == _iz3ylovr.AccessAssignmentPage) {
-      return _iz3ylovr.AccessAssignmentPage.fromJson(data) as T;
-    }
     if (t == _ikbotfaf.AccessGroup) {
       return _ikbotfaf.AccessGroup.fromJson(data) as T;
     }
@@ -666,18 +649,6 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _iidkva5e.StaticDataSwitchStatus) {
       return _iidkva5e.StaticDataSwitchStatus.fromJson(data) as T;
-    }
-    if (t == _isc.getType<_icjjadk9.AccessAssignmentKind?>()) {
-      return (data != null
-              ? _icjjadk9.AccessAssignmentKind.fromJson(data)
-              : null)
-          as T;
-    }
-    if (t == _isc.getType<_iz3ylovr.AccessAssignmentPage?>()) {
-      return (data != null
-              ? _iz3ylovr.AccessAssignmentPage.fromJson(data)
-              : null)
-          as T;
     }
     if (t == _isc.getType<_ikbotfaf.AccessGroup?>()) {
       return (data != null ? _ikbotfaf.AccessGroup.fromJson(data) : null) as T;
@@ -1101,9 +1072,6 @@ class Protocol extends _isc.SerializationManager
               : null)
           as T;
     }
-    if (t == List<String>) {
-      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
-    }
     if (t == List<_izxpklwy.OrganisationLabel>) {
       return (data as List)
               .map((e) => deserialize<_izxpklwy.OrganisationLabel>(e))
@@ -1122,8 +1090,6 @@ class Protocol extends _isc.SerializationManager
   static String? getClassNameForType(Type type) {
     return switch (type) {
       _idp9h2tz.SdeJson => 'SdeJson',
-      _icjjadk9.AccessAssignmentKind => 'AccessAssignmentKind',
-      _iz3ylovr.AccessAssignmentPage => 'AccessAssignmentPage',
       _ikbotfaf.AccessGroup => 'AccessGroup',
       _iip08w1f.AccessGroupPage => 'AccessGroupPage',
       _i78tv8xp.AccessMutation => 'AccessMutation',
@@ -1212,10 +1178,6 @@ class Protocol extends _isc.SerializationManager
     switch (data) {
       case _idp9h2tz.SdeJson():
         return 'SdeJson';
-      case _icjjadk9.AccessAssignmentKind():
-        return 'AccessAssignmentKind';
-      case _iz3ylovr.AccessAssignmentPage():
-        return 'AccessAssignmentPage';
       case _ikbotfaf.AccessGroup():
         return 'AccessGroup';
       case _iip08w1f.AccessGroupPage():
@@ -1372,12 +1334,6 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'SdeJson') {
       return deserialize<_idp9h2tz.SdeJson>(data['data']);
-    }
-    if (dataClassName == 'AccessAssignmentKind') {
-      return deserialize<_icjjadk9.AccessAssignmentKind>(data['data']);
-    }
-    if (dataClassName == 'AccessAssignmentPage') {
-      return deserialize<_iz3ylovr.AccessAssignmentPage>(data['data']);
     }
     if (dataClassName == 'AccessGroup') {
       return deserialize<_ikbotfaf.AccessGroup>(data['data']);

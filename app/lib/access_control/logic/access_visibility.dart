@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// The access administration page under Settings.
+/// The original bookmark, resolved only once the sign-in gate opens.
 const accessManagementPath = '/settings/access';
 
 /// The only shipped Corp destination.
@@ -36,7 +36,6 @@ const adminLandingPath = '/admin';
 
 /// Whether visiting [path] requires fresh access confirmation.
 bool isAccessDestination(String path) =>
-    path == accessManagementPath ||
     path == corpPath ||
     path.startsWith('$corpPath?group=') ||
     path == adminLandingPath ||

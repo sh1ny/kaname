@@ -34,12 +34,24 @@ final adminNavigationGrantsProvider = Provider<Set<String>?>((ref) {
   };
 });
 
+/// Navigation alone may keep its position during a same-viewer check.
+final corpAdmissionProvider = Provider<({bool listed, bool confirmed})>((ref) {
+  final access = ref.watch(connectedAccessProvider);
+  final confirmed = access is AccessReady && access.summary.managesGroups;
+  return (
+    listed: confirmed || access is AccessLoading && access.previousManagement,
+    confirmed: confirmed,
+  );
+});
+
 /// The areas the frame shows now, in rail order.
 final visibleAreasProvider = Provider<List<RegisteredArea>>((ref) {
   final registry = ref.watch(areaRegistryProvider);
   return [
     for (final area in registry.areas)
-      if (area.id == BuiltInArea.admin.id
+      if (area.id == BuiltInArea.corp.id
+          ? ref.watch(corpAdmissionProvider).listed
+          : area.id == BuiltInArea.admin.id
           ? area.firstAllowed(ref.watch(adminNavigationGrantsProvider)) != null
           : area.capability == null ||
                 area.firstAllowed(ref.watch(shellCapabilitiesProvider)) != null)

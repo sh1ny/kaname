@@ -5,12 +5,59 @@ import 'package:http/http.dart' as http;
 import 'package:kaname_app/access_control/logic/connected_access.dart';
 import 'package:kaname_app/access_control/logic/corp.dart';
 import 'package:kaname_app/esi_sso/logic/session_gate.dart';
+import 'package:kaname_app/shell/ui/shell_keys.dart';
+import 'package:kaname_app/static_data/ui/quick_search_keys.dart';
 import 'package:material_ui/material_ui.dart' show AppLifecycleState;
 
+import '../support/install_admin_harness.dart';
 import '../support/test_sessions.dart';
 import 'corp_support.dart';
 
 void main() {
+  testWidgets(
+    'a delegate reaches only their groups from rail palette and old address',
+    (t) async {
+      await withInstallAdmin(
+        t,
+        grants: [],
+        location: '/settings/access',
+        run: (f) async {
+          await t.pumpAndSettle();
+          expect(f.shell.router.routerDelegate.state.uri.path, corp);
+          for (final palette in [false, true]) {
+            await t.tap(find.text('Data team'));
+            await t.pumpAndSettle();
+            expect(find.text('First member'), findsOneWidget);
+            expect(find.text('Managers'), findsNothing);
+            expect(find.text('Rename'), findsNothing);
+            if (palette) {
+              await t.tap(find.byKey(QuickSearchKeys.field));
+              await t.pump();
+              await t.enterText(
+                find.byKey(QuickSearchKeys.field),
+                'management',
+              );
+              await t.pumpAndSettle();
+              await t.tap(
+                find.byKey(QuickSearchKeys.page('access-management')),
+              );
+            } else {
+              await t.tap(find.byKey(ShellKeys.rail('corp')));
+            }
+            await t.pumpAndSettle();
+            expect(f.shell.router.routerDelegate.state.uri.toString(), corp);
+            expect(find.text('Data team'), findsOneWidget);
+          }
+          expect(
+            f.requests
+                .where((r) => r.method == 'groupPeople')
+                .map((r) => r.body['role']),
+            ['member', 'member'],
+          );
+        },
+      );
+    },
+  );
   const title = 'Groups and access';
   const checking = 'Checking your access';
   const unavailable = "Kaname couldn't check your access";

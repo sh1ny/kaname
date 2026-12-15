@@ -385,18 +385,6 @@ abstract class AppLocalizations {
   /// **'This app'**
   String get settingsGroupApp;
 
-  /// No description provided for @settingsGroupCorp.
-  ///
-  /// In en, this message translates to:
-  /// **'Corp'**
-  String get settingsGroupCorp;
-
-  /// No description provided for @settingsAccessFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Kaname couldn\'t check what you may open, so a page may be missing here.'**
-  String get settingsAccessFailed;
-
   /// No description provided for @settingsBuildOnServer.
   ///
   /// In en, this message translates to:
@@ -4769,48 +4757,6 @@ abstract class AppLocalizations {
   /// **'Access'**
   String get accessTitle;
 
-  /// No description provided for @accessRefresh.
-  ///
-  /// In en, this message translates to:
-  /// **'Refresh access'**
-  String get accessRefresh;
-
-  /// No description provided for @accessChecking.
-  ///
-  /// In en, this message translates to:
-  /// **'Checking access…'**
-  String get accessChecking;
-
-  /// No description provided for @accessNoSession.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in to a secure server to check access.'**
-  String get accessNoSession;
-
-  /// No description provided for @accessUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'The server could not confirm your access. Refresh access to try again.'**
-  String get accessUnavailable;
-
-  /// No description provided for @accessNoGroups.
-  ///
-  /// In en, this message translates to:
-  /// **'You do not manage any access groups.'**
-  String get accessNoGroups;
-
-  /// No description provided for @accessEmptyGroupPage.
-  ///
-  /// In en, this message translates to:
-  /// **'No groups on this page.'**
-  String get accessEmptyGroupPage;
-
-  /// No description provided for @accessNoPermissions.
-  ///
-  /// In en, this message translates to:
-  /// **'No access permissions.'**
-  String get accessNoPermissions;
-
   /// No description provided for @accessManage.
   ///
   /// In en, this message translates to:
@@ -4823,29 +4769,11 @@ abstract class AppLocalizations {
   /// **'Access management'**
   String get accessLegacySearch;
 
-  /// No description provided for @accessGroups.
-  ///
-  /// In en, this message translates to:
-  /// **'Groups'**
-  String get accessGroups;
-
-  /// No description provided for @accessBackToGroups.
-  ///
-  /// In en, this message translates to:
-  /// **'Back to groups'**
-  String get accessBackToGroups;
-
   /// No description provided for @accessAdministrators.
   ///
   /// In en, this message translates to:
   /// **'Administrators'**
   String get accessAdministrators;
-
-  /// No description provided for @accessKeepSecondAdmin.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep a second administrator on a separate account. You cannot remove the last active administrator.'**
-  String get accessKeepSecondAdmin;
 
   /// No description provided for @accessCreate.
   ///
@@ -4853,41 +4781,17 @@ abstract class AppLocalizations {
   /// **'Create group'**
   String get accessCreate;
 
-  /// No description provided for @accessEdit.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit group'**
-  String get accessEdit;
-
   /// No description provided for @accessGroupName.
   ///
   /// In en, this message translates to:
   /// **'Group name'**
   String get accessGroupName;
 
-  /// No description provided for @accessRequiredName.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a group name.'**
-  String get accessRequiredName;
-
-  /// No description provided for @accessSave.
-  ///
-  /// In en, this message translates to:
-  /// **'Save group'**
-  String get accessSave;
-
   /// No description provided for @accessArchive.
   ///
   /// In en, this message translates to:
   /// **'Archive group'**
   String get accessArchive;
-
-  /// No description provided for @accessArchiveWarning.
-  ///
-  /// In en, this message translates to:
-  /// **'Archive {group}? This removes its permissions, members and managers. You cannot undo this.'**
-  String accessArchiveWarning(String group);
 
   /// No description provided for @accessMembers.
   ///
@@ -4901,53 +4805,11 @@ abstract class AppLocalizations {
   /// **'Managers'**
   String get accessManagers;
 
-  /// No description provided for @accessNoAssignments.
-  ///
-  /// In en, this message translates to:
-  /// **'No accounts assigned.'**
-  String get accessNoAssignments;
-
-  /// No description provided for @accessAddMember.
-  ///
-  /// In en, this message translates to:
-  /// **'Add member'**
-  String get accessAddMember;
-
-  /// No description provided for @accessAddManager.
-  ///
-  /// In en, this message translates to:
-  /// **'Add manager'**
-  String get accessAddManager;
-
-  /// No description provided for @accessAppoint.
-  ///
-  /// In en, this message translates to:
-  /// **'Appoint administrator'**
-  String get accessAppoint;
-
   /// No description provided for @accessRemove.
   ///
   /// In en, this message translates to:
   /// **'Remove'**
   String get accessRemove;
-
-  /// No description provided for @accessRemoveWarning.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove this account from {group}?'**
-  String accessRemoveWarning(String group);
-
-  /// No description provided for @accessNextPage.
-  ///
-  /// In en, this message translates to:
-  /// **'Next page'**
-  String get accessNextPage;
-
-  /// No description provided for @accessFirstPage.
-  ///
-  /// In en, this message translates to:
-  /// **'First page'**
-  String get accessFirstPage;
 
   /// Account access and group assignments.
   ///
@@ -5072,86 +4934,8 @@ abstract class AppLocalizations {
   /// Account access and group assignments.
   ///
   /// In en, this message translates to:
-  /// **'The pilot copies it with Copy account ID in Account and characters. It stays hidden here too.'**
-  String get accessIdHint;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Find in this list'**
-  String get accessFind;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Kaname account'**
-  String get accessAnonymous;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Name not available yet'**
-  String get accessAnonymousHint;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'{label}, {position} of {total}'**
-  String accessPosition(String label, String position, String total);
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
   /// **'You'**
   String get accessYou;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Matches the ID you entered'**
-  String get accessMatched;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'1 account matches the ID you entered.'**
-  String get accessMatchSpoken;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'No account in this list matches. If there are more, choose Show more and look again.'**
-  String get accessMiss;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'It matches the ID you entered.'**
-  String get accessMatches;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'The pilot loses what {group} gives. They stay on Kaname and in their other groups.'**
-  String accessLoss(String group);
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Kaname can\'t show whose account this is.'**
-  String get accessWarning;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'To be sure, cancel, enter the pilot\'s account ID and choose Find in this list. A wrong removal can only be undone with that pilot\'s ID.'**
-  String get accessMistake;
-
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove account'**
-  String get accessRemoveMatched;
 
   /// Account access and group assignments.
   ///
@@ -5165,65 +4949,11 @@ abstract class AppLocalizations {
   /// **'Removing…'**
   String get accessRemoving;
 
-  /// Account access and group assignments.
-  ///
-  /// In en, this message translates to:
-  /// **'Account removed from {group}'**
-  String accessRemoved(String group);
-
-  /// No description provided for @accessAccountId.
-  ///
-  /// In en, this message translates to:
-  /// **'Account ID'**
-  String get accessAccountId;
-
-  /// No description provided for @accessInvalidAccountId.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the account ID the pilot copied.'**
-  String get accessInvalidAccountId;
-
   /// No description provided for @accessStaticData.
   ///
   /// In en, this message translates to:
   /// **'Manage static data'**
   String get accessStaticData;
-
-  /// No description provided for @accessSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Changes saved.'**
-  String get accessSaved;
-
-  /// No description provided for @accessBusy.
-  ///
-  /// In en, this message translates to:
-  /// **'The server is busy. Try again.'**
-  String get accessBusy;
-
-  /// No description provided for @accessInvalid.
-  ///
-  /// In en, this message translates to:
-  /// **'The server rejected these values. Check the group name, permissions or account ID.'**
-  String get accessInvalid;
-
-  /// No description provided for @accessNotFound.
-  ///
-  /// In en, this message translates to:
-  /// **'This group or account is no longer available.'**
-  String get accessNotFound;
-
-  /// No description provided for @accessLastAdmin.
-  ///
-  /// In en, this message translates to:
-  /// **'You cannot remove the last active administrator.'**
-  String get accessLastAdmin;
-
-  /// No description provided for @accessUnconfirmed.
-  ///
-  /// In en, this message translates to:
-  /// **'The server did not confirm the change. Check the current assignments before trying again.'**
-  String get accessUnconfirmed;
 
   /// Rail label of the Today area.
   ///
@@ -5974,12 +5704,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Game data changes'**
   String get pageChangeReport;
-
-  /// No description provided for @accessBackToSettings.
-  ///
-  /// In en, this message translates to:
-  /// **'Back to Settings'**
-  String get accessBackToSettings;
 
   /// No description provided for @corpCheckingDetail.
   ///
@@ -7289,11 +7013,17 @@ abstract class AppLocalizations {
   /// **'Add another administrator first.'**
   String get corpAppointFirst;
 
-  /// Name of the access management page under Settings.
+  /// Name of the group management page under Corp.
   ///
   /// In en, this message translates to:
   /// **'Groups and access'**
   String get pageAccessManagement;
+
+  /// No description provided for @corpPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get corpPeople;
 
   /// Label of the phone bottom bar's last item, which opens a sheet listing the areas that do not fit in the bar.
   ///

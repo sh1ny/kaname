@@ -3,7 +3,6 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../access_control/logic/connected_access.dart';
 import '../../esi_sso/logic/member_roster.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'area_registry.dart';
@@ -154,22 +153,19 @@ final class PaletteOffer {
 /// What the search offers now: it follows the visible areas, the confirmed
 /// access and each command's state.
 ///
-/// A retained Admin label is not an offer. Check confirmed grants separately
-/// from the rail and apply any extra [ShellPage.visibleWhen] filter.
+/// A retained Admin or Corp label is not an offer. Check live grants.
 final paletteOfferProvider = Provider<PaletteOffer>((ref) {
   final visible = ref.watch(visibleAreasProvider);
   final capabilities = visible.any((area) => area.id == BuiltInArea.admin.id)
       ? ref.watch(shellCapabilitiesProvider)
       : null;
+  final corp = ref.watch(corpAdmissionProvider).confirmed;
   final areas = visible.where(
-    (area) =>
-        area.id != BuiltInArea.admin.id ||
-        area.firstAllowed(capabilities) != null,
+    (area) => area.id == BuiltInArea.corp.id
+        ? corp
+        : area.id != BuiltInArea.admin.id ||
+              area.firstAllowed(capabilities) != null,
   );
-  final checked = areas.any(
-    (area) => area.pages.any((page) => page.visibleWhen != null),
-  );
-  final access = checked ? ref.watch(connectedAccessProvider) : null;
   // The shell's own commands, then those of the visible areas' modules: a
   // hidden area's commands leave the search with its pages.
   final commands = <(ShellCommand, RegisteredArea?)>[
@@ -205,8 +201,6 @@ final paletteOfferProvider = Provider<PaletteOffer>((ref) {
         for (final page in area.pages)
           if ((area.id != BuiltInArea.admin.id ||
                   area.allows(page, capabilities)) &&
-              (page.visibleWhen == null ||
-                  (access != null && page.visibleWhen!(access))) &&
               (page.listedWhen == null || ref.watch(page.listedWhen!)))
             PalettePage(area, page),
     ],
