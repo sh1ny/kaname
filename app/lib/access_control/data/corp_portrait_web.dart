@@ -23,7 +23,7 @@ final class PortraitRequest {
         redirect: 'error',
       ),
     );
-    final reply = await web.window.fetch(request).toDart;
+    final reply = await _receive(web.window.fetch(request));
     if (reply.status != 200 || reply.body == null) {
       throw http.ClientException('Picture unavailable');
     }
@@ -31,7 +31,7 @@ final class PortraitRequest {
     final bytes = BytesBuilder(copy: false);
     try {
       while (true) {
-        final next = await reader.read().toDart;
+        final next = await _receive(reader.read());
         if (next.done) return bytes.takeBytes();
         final chunk = (next.value! as JSUint8Array).toDart;
         if (chunk.length + bytes.length > AccountPicture.maxBytes) {
@@ -43,6 +43,16 @@ final class PortraitRequest {
       }
     } finally {
       reader.releaseLock();
+    }
+  }
+
+  // JS promises can reject with a DOMException or TypeError rather than
+  // a Dart Exception. Normalize only rejections at the browser boundary.
+  static Future<T> _receive<T extends JSAny?>(JSPromise<T> promise) async {
+    try {
+      return await promise.toDart;
+    } on Object {
+      throw http.ClientException('Picture unavailable');
     }
   }
 }

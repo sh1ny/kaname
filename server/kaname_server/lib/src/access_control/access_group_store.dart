@@ -969,6 +969,9 @@ final class AccessGroupStore {
       }),
       transaction: tx,
     );
+    // We issue a cursor only after seeing another row. If the boundary
+    // or the rest of the page disappeared, restart from a fresh first page.
+    if (cursor != 0 && rows.isEmpty) return _noGroups(AccessStatus.invalid);
     if (group != null && rows.isEmpty) {
       return _noGroups(admin ? AccessStatus.notFound : AccessStatus.denied);
     }
@@ -1069,6 +1072,7 @@ final class AccessGroupStore {
       }),
       transaction: tx,
     );
+    if (cursor != 0 && rows.isEmpty) return _noPeople(AccessStatus.invalid);
     final people = <GroupPerson>[];
     for (final r in rows.take(_pageSize)) {
       final duplicate = r[2] != null && (r[4] as int) > 1;

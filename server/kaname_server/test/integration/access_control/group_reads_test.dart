@@ -78,6 +78,34 @@ void main() {
     },
   );
 
+  test(
+    'a removed assignment or archived group cannot silently end a continuation',
+    () async {
+      await seed();
+      await install.db(
+        (s) => s.db.unsafeExecute('''
+      INSERT INTO access_group (id,label) SELECT i,'Test ' || i FROM generate_series(100,151) i;
+    '''),
+      );
+      final groups = await index(admin);
+      final afterGroup = items(groups, 'groups').last['id']! as String;
+      final afterPerson = (await people(admin))['next']! as String;
+      await install.db(
+        (s) => s.db.unsafeExecute('''
+      DELETE FROM access_group_member WHERE "groupId"=10 AND "accountId"=149;
+      UPDATE access_group SET "archivedAt"=now() WHERE id=$afterGroup;
+    '''),
+      );
+      expect((await people(admin, after: afterPerson))['status'], 'invalid');
+      final more = await install.rpc(admin, 'groupIndex', {
+        'groupId': null,
+        'after': groups['next'],
+      });
+      expect(more['status'], 'invalid');
+      expect((await people(admin))['next'], isNotNull);
+      expect((await index(admin))['next'], isNotNull);
+    },
+  );
   test('admin replies contain only the selected role and permitted account details', () async {
     await seed();
     await install.signIn(11);

@@ -259,6 +259,90 @@ void main() {
       },
     );
   }
+  for (final groups in [true, false]) {
+    testWidgets(
+      'an invalid cursor replaces obsolete rows from page one: groups=$groups',
+      (t) async {
+        final r = CorpRig(t);
+        final method = groups ? 'groupIndex' : 'groupPeople';
+        var invalidated = false;
+        r.replies[method] = (q) {
+          if (q['role'] == 'manager') return peopleOf([]);
+          if (q['after'] != null) {
+            invalidated = true;
+            return reply({
+              'status': 'invalid',
+              (groups ? 'groups' : 'people'): <Fields>[],
+            });
+          }
+          final label = invalidated ? 'Still here' : 'Deleted';
+          return pageOf(
+            [groups ? groupRow('7', label) : person(label)],
+            people: !groups,
+            next: invalidated ? null : 'old',
+          );
+        };
+        await r.open(groups ? corp : detail, () async {
+          await r.tap('Show more');
+          expect(find.text('Still here'), findsOneWidget);
+          expect(find.text('Deleted'), findsNothing);
+          expect(
+            r
+                .sent(method)
+                .where((q) => q['role'] != 'manager')
+                .map((q) => q['after']),
+            [null, 'old', null],
+          );
+        });
+      },
+    );
+  }
+  for (final pending in [false, true]) {
+    testWidgets(
+      'expansion keeps the list retry and remains open across reloads: pending=$pending',
+      (t) async {
+        final r = CorpRig(t);
+        final hold = Completer<http.Response>();
+        final rows = [for (var i = 1; i <= 6; i++) person('Pilot $i')];
+        final added = person('New pilot');
+        r.replies['groupIndex'] = (_) =>
+            pageOf([groupRow('8', 'Fleet', count: 8)]);
+        r.replies['groupPeople'] = (q) =>
+            peopleOf(q['role'] == 'member' ? rows : []);
+        r.replies['groupSearch'] = (_) => found([hit('New pilot')]);
+        r.replies['groupAssignment'] = (_) =>
+            changed(row: added, inserted: true);
+        await r.open(detail, () async {
+          r.replies['groupPeople'] = (_) => hold.future;
+          await r.typeName('New');
+          await r.tap('Add');
+          if (!pending) {
+            hold.complete(failure());
+            await t.pumpAndSettle();
+            expect(
+              find.text("Kaname couldn't load the members."),
+              findsOneWidget,
+            );
+          }
+          await r.tap('Show all 8');
+          final fresh = peopleOf([added, ...rows], next: 'next');
+          if (pending) {
+            hold.complete(fresh);
+            await t.pumpAndSettle();
+          } else {
+            r.replies['groupPeople'] = (_) => fresh;
+            await r.tap('Try again');
+          }
+          expect(find.text('Show all 8'), findsNothing);
+          expect(find.text('Pilot 6'), findsOneWidget);
+          r.replies['groupPeople'] = (_) => peopleOf([person('Remaining')]);
+          await r.tap('Show more');
+          expect(r.sent('groupPeople').last['after'], 'next');
+          expect(find.text('Remaining'), findsOneWidget);
+        });
+      },
+    );
+  }
   testWidgets('members and managers expand from five and page independently', (
     t,
   ) async {

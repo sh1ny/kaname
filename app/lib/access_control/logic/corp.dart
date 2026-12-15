@@ -191,6 +191,10 @@ final class Corp extends Notifier<CorpView> {
     if (!_current || scope != _scope || !_accept(page?.status, page?.admin)) {
       return;
     }
+    if (page?.status == AccessStatus.invalid && current.next != null) {
+      state = const CorpView();
+      return groups();
+    }
     if (page == null ||
         page.status != AccessStatus.ok ||
         page.revision == null ||
@@ -219,7 +223,13 @@ final class Corp extends Notifier<CorpView> {
       revision: state.revision,
       people: {
         ...state.people,
-        role: CorpList(rows: list.rows, next: list.next, expanded: true),
+        role: CorpList(
+          rows: list.rows,
+          next: list.next,
+          expanded: true,
+          loading: list.loading,
+          failed: list.failed,
+        ),
       },
     );
   }
@@ -263,16 +273,22 @@ final class Corp extends Notifier<CorpView> {
     if (!_current ||
         scope != _scope ||
         _pages[role] != pageKey ||
+        state.missing ||
         !_accept(page?.status, page?.admin)) {
       return;
     }
+    if (page?.status == AccessStatus.invalid && current.next != null) {
+      return people(role, reload: true);
+    }
+    // Show all may have expanded the section while this read was in flight.
+    final latest = state.people[role]!;
     if (page == null ||
         page.status != AccessStatus.ok ||
         page.revision == null) {
-      update(current.rejected());
+      update(latest.rejected());
       return;
     }
-    if (reload) {
+    if (current.next == null) {
       final loaded = page.people;
       final pinned = pin == null
           ? null
@@ -288,13 +304,13 @@ final class Corp extends Notifier<CorpView> {
                     if (row.key != pinned.key) row,
                 ],
           next: page.next,
-          expanded: current.expanded,
+          expanded: latest.expanded,
         ),
         page.revision,
       );
     } else {
       update(
-        current.append(page.people, page.next, (p) => p.key),
+        latest.append(page.people, page.next, (p) => p.key),
         page.revision,
       );
     }

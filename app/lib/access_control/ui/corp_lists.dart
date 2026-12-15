@@ -751,13 +751,13 @@ class _SectionState extends ConsumerState<_Section> {
                 child: Text(l.corpShowAll('$count')),
               ),
             ),
-          )
-        else
+          ),
+        if (list.shown == list.rows.length || list.failed || list.loading)
           _progress(
             l,
             list,
             loading: loading,
-            failure: list.rows.isEmpty ? failure : l.corpPeopleFailed,
+            failure: list.next == null ? failure : l.corpPeopleFailed,
             button: _retry,
             retry: () => owner.people(role),
           ),
