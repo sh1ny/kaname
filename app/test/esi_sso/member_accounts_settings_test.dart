@@ -1407,6 +1407,7 @@ final class _Solo implements DesktopAccount {
     characterId: '999',
     name: 'Solo Pilot',
     holder: 'solo',
+    desktopSkills: DesktopSkills.authorized,
   );
 
   @override

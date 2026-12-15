@@ -13,6 +13,18 @@ enum AccountStanding {
   noAccess,
 }
 
+/// The selected desktop pilot's saved solo skills permission.
+enum DesktopSkills {
+  /// No current opt-in to read skills on this computer.
+  notAllowed,
+
+  /// The app has an opted-in grant that EVE has not rejected.
+  authorized,
+
+  /// EVE rejected the grant. The pilot can authorize again or disable it.
+  reauthorize,
+}
+
 /// A viewer from a verified Kaname or native authorization. No CCP secret.
 final class AccountPilot {
   /// Public projection used by app state.
@@ -21,6 +33,7 @@ final class AccountPilot {
     required this.name,
     this.memberId,
     this.holder,
+    this.desktopSkills = DesktopSkills.notAllowed,
     this.standing = AccountStanding.member,
     this.orderedAccount = false,
   });
@@ -36,6 +49,9 @@ final class AccountPilot {
 
   /// Fixed server or native holder state; never an upstream diagnostic.
   final String? holder;
+
+  /// The local solo permission, independent of the stored holder phase.
+  final DesktopSkills desktopSkills;
 
   /// What the account may use, as the server reported it.
   final AccountStanding standing;
@@ -401,7 +417,11 @@ extension SoloSelection on DesktopAccount {
   bool canDisableSoloFor(String character) =>
       clientId != null &&
       switch (pilot) {
-        AccountPilot(characterId: final id, holder: 'solo') => id == character,
+        AccountPilot(
+          characterId: final id,
+          desktopSkills: DesktopSkills.authorized || DesktopSkills.reauthorize,
+        ) =>
+          id == character,
         _ => false,
       };
 }

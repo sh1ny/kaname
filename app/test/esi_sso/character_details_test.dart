@@ -916,6 +916,7 @@ void main() {
             characterId: selected,
             name: 'Pilot',
             holder: 'solo',
+            desktopSkills: DesktopSkills.authorized,
           );
         await s.open(t, (c) async {
           expect(

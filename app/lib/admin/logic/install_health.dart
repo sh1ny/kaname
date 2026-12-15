@@ -76,24 +76,25 @@ final class InstallHealth extends Notifier<InstallHealthSnapshot> {
     }
     final access = ref.read(installAccessProvider);
     if (access == null) return;
-    final run = _inFlight = _HealthCheck(access);
+    var run = _inFlight = _HealthCheck(access);
     state = (
       checking: true,
       connection: state.connection,
       staticData: state.staticData,
       sweep: state.sweep,
     );
-    final statusRead = ref.read(staticDataStatusClientProvider)?.read();
-    final sweepRead = startRpc(
-      access.client.affiliationSweep,
-      answerTimeout: ref.read(serverCheckTimeoutProvider),
-    );
-    await Future.wait([
-      _readDependencies(run),
-      _readStaticData(run, statusRead),
-      _readSweep(run, sweepRead),
-    ]);
+    await Future.wait([_readDependencies(run), _readTiles(run)]);
     if (!_sameVisit(run)) return;
+    final renewed = run.recheckingAccess
+        ? ref.read(installAccessProvider)
+        : null;
+    if (renewed != null) {
+      // The old reads have settled. Never carry their results or refusals
+      // across the grant refresh; keep only the public dependency answer.
+      run = _inFlight = _HealthCheck(renewed);
+      await _readTiles(run);
+      if (!_sameVisit(run)) return;
+    }
     _inFlight = null;
     if (ref.read(installAccessProvider) != null) {
       state = (
@@ -103,6 +104,18 @@ final class InstallHealth extends Notifier<InstallHealthSnapshot> {
         sweep: state.sweep,
       );
     }
+  }
+
+  Future<void> _readTiles(_HealthCheck run) async {
+    final statusRead = ref.read(staticDataStatusClientProvider)?.read();
+    final sweepRead = startRpc(
+      run.access.client.affiliationSweep,
+      answerTimeout: ref.read(serverCheckTimeoutProvider),
+    );
+    await Future.wait([
+      _readStaticData(run, statusRead),
+      _readSweep(run, sweepRead),
+    ]);
   }
 
   bool _sameVisit(_HealthCheck run) =>

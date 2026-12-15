@@ -13,9 +13,19 @@ final class _Holder implements DesktopAccount {
   @override
   String? clientId;
   @override
-  AccountPilot? pilot;
+  AccountPilot? get pilot => _skills == null
+      ? null
+      : AccountPilot(
+          characterId: '4',
+          name: 'Local Pilot',
+          holder: 'solo',
+          desktopSkills: _skills!,
+        );
+  DesktopSkills? _skills;
   var result = DesktopRegistrationResult.saved;
   var cancellations = 0;
+  var authorizations = 0;
+  var disabled = false;
   final browser = Completer<AccountNotice>();
   final reading = Completer<SkillsRead>();
 
@@ -35,7 +45,27 @@ final class _Holder implements DesktopAccount {
   Future<AccountNotice> identify() => browser.future;
 
   @override
-  Future<SkillsRead> skills() => reading.future;
+  Future<AccountNotice> authorizeSkills({SavedTakeSource? source}) async {
+    authorizations++;
+    _skills = DesktopSkills.authorized;
+    return AccountNotice.none;
+  }
+
+  @override
+  Future<AccountNotice> disableSkills() async {
+    disabled = true;
+    _skills = DesktopSkills.notAllowed;
+    return AccountNotice.none;
+  }
+
+  @override
+  Future<SkillsRead> skills() async {
+    final answer = await reading.future;
+    if (answer.$1 == AccountNotice.reauthorize) {
+      _skills = DesktopSkills.reauthorize;
+    }
+    return answer;
+  }
 
   @override
   Never noSuchMethod(Invocation invocation) =>
@@ -70,6 +100,58 @@ Future<void> _press(WidgetTester tester, String label) async {
 }
 
 void main() {
+  testWidgets('A disabled solo pilot can authorize skills again', (
+    tester,
+  ) async {
+    final holder = _Holder()
+      ..clientId = 'installed-id'
+      .._skills = DesktopSkills.authorized;
+    await _open(tester, holder);
+    expect(find.text('Allow and authorize solo skills'), findsNothing);
+    await _press(tester, 'Disable solo skills');
+    await tester.pumpAndSettle();
+    expect(holder.disabled, isTrue);
+    expect(find.text('Read skills in solo mode'), findsNothing);
+    expect(find.text('Disable solo skills'), findsNothing);
+    await _press(tester, 'Allow and authorize solo skills');
+    expect(holder.authorizations, 1);
+  });
+
+  for (final reopened in [false, true]) {
+    testWidgets(
+      'A ${reopened ? 'reopened' : 'running'} desktop can recover from EVE rejecting its grant',
+      (tester) async {
+        final holder = _Holder()
+          ..clientId = 'installed-id'
+          .._skills = DesktopSkills.authorized;
+        await _open(tester, holder);
+        if (reopened) {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await _open(tester, holder);
+        }
+        await _press(tester, 'Read skills in solo mode');
+        holder.reading.complete((AccountNotice.reauthorize, null, null));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Authorize skills access again before reading skills.'),
+          findsOne,
+        );
+        expect(find.textContaining("Skills aren't allowed yet"), findsNothing);
+        expect(find.text('Read skills in solo mode'), findsNothing);
+        expect(find.text('Disable solo skills'), findsOne);
+        if (reopened) {
+          await _press(tester, 'Disable solo skills');
+          await tester.pumpAndSettle();
+          expect(holder.disabled, isTrue);
+        }
+        await _press(tester, 'Allow and authorize solo skills');
+        await tester.pumpAndSettle();
+        expect(holder.authorizations, 1);
+        expect(find.text('Read skills in solo mode'), findsOne);
+      },
+    );
+  }
+
   testWidgets('A standalone desktop pilot opens their old account bookmark', (
     tester,
   ) async {
@@ -85,11 +167,7 @@ void main() {
   testWidgets('An approval or a solo skills read is pending', (tester) async {
     final holder = _Holder()
       ..clientId = 'installed-id'
-      ..pilot = const AccountPilot(
-        characterId: '4',
-        name: 'Local Pilot',
-        holder: 'solo',
-      );
+      .._skills = DesktopSkills.authorized;
     await _open(tester, holder);
     await _press(tester, 'Sign in on this device');
     expect(find.text('Approve in your browser, then return here.'), findsOne);

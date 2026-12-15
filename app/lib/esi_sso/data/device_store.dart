@@ -533,6 +533,12 @@ FROM take_recovery WHERE character=?
   static String _proofKey(int character, String digest) =>
       'kaname/esi-proof/$character/$digest';
 
+  /// Whether this generation needs fresh approval, without loading credentials.
+  bool needsSkillsApproval(int character, int generation) => _db.select(
+    "SELECT 1 FROM vault WHERE character=? AND generation=? AND status='dead'",
+    [character, generation],
+  ).isNotEmpty;
+
   @override
   Future<VaultRecord?> read(int character) async => _read(character);
 

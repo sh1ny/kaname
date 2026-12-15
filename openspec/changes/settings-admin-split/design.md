@@ -214,6 +214,7 @@ Verify the representative pages at desktop width and 390 pixels in light and dar
 | U14 | HTTP on this machine | Keep existing loopback exceptions and require HTTPS for remote access | Require HTTPS for loopback as well | medium | yes | Ormy |
 | U15 | Build numbers in ADM28 | Say "A build was imported and waits for Update now." or "A build is held back after a rollback." The operation reply does not identify the affected build. A later status read may describe someone else's work. | Add the affected build number to the operation reply | low | yes | Ormy |
 | U16 | Interim navigation label | Use "Groups and access" in Settings, search results, breadcrumbs, the page heading and the sign-in caption. Keep "Access management" as a search term. Keep `/settings/access` and the existing assignment controls. | Keep the old navigation label | low | yes | Label approved by the owner with the drawings on 2026-12-14 (item 438); spec correction confirmed by Ormy |
+| U17 | Recover solo skills access | After Disable or a rejected grant, offer Allow and authorize solo skills instead of Read skills in solo mode. After a rejection, keep the existing reauthorization message and keep Disable available while the local opt-in remains. Leave the healthy state as drawn. | Always offer Allow, even with a usable grant | low | no | Ormy, confirming SET34 during pre-ship review |
 
 ## Assumptions
 

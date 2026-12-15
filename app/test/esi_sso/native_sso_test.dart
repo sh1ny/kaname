@@ -38,6 +38,7 @@ void main() {
   late DateTime grantTime;
   var approved = 123;
   var omitSkills = false;
+  var rejectRefresh = false;
   Future<void> Function()? beforeRefresh;
   late http.Client upstream;
 
@@ -46,6 +47,7 @@ void main() {
     authorizedScopes = {};
     approved = 123;
     omitSkills = false;
+    rejectRefresh = false;
     beforeRefresh = null;
     posts = [];
     owner = 'VEVTVCBPTkxZ';
@@ -85,6 +87,9 @@ void main() {
           posts.add(request);
           if (request.bodyFields['grant_type'] == 'refresh_token') {
             await beforeRefresh?.call();
+            if (rejectRefresh) {
+              return http.Response('{"error":"invalid_grant"}', 400);
+            }
           }
           final builder = JsonWebSignatureBuilder()
             ..stringContent = jsonEncode({
@@ -267,6 +272,44 @@ void main() {
     await runtime.close();
     keyring.values.clear();
     await expectLater(DeviceStore.open(directory, keyring), throwsStateError);
+  });
+
+  test('A reopened solo grant shows the rejection and can be disabled or reauthorized', () async {
+    var clock = _now;
+    final directory = await Directory.systemTemp.createTemp('kaname-native-');
+    addTearDown(() => directory.delete(recursive: true));
+    final keyring = _MemoryKeyring();
+    Future<NativeAccount> open() async => NativeAccount(
+      store: await DeviceStore.open(directory, keyring),
+      httpClient: upstream,
+      testPort: 0,
+      now: () => clock,
+      launch: approve,
+    );
+    var runtime = await open();
+    addTearDown(() => runtime.close());
+    expect(runtime.configure(_clientId), DesktopRegistrationResult.saved);
+    expect(await runtime.identify(), AccountNotice.none);
+    expect(await runtime.authorizeSkills(), AccountNotice.none);
+    await runtime.close();
+
+    runtime = await open();
+    expect(runtime.pilot?.desktopSkills, DesktopSkills.authorized);
+    clock = grantTime = _now.add(const Duration(minutes: 16));
+    rejectRefresh = true;
+    expect((await runtime.skills()).$1, AccountNotice.reauthorize);
+    expect(runtime.pilot?.desktopSkills, DesktopSkills.reauthorize);
+    expect(runtime.canDisableSoloFor('123'), isTrue);
+    await runtime.close();
+
+    runtime = await open();
+    expect(runtime.pilot?.desktopSkills, DesktopSkills.reauthorize);
+    expect(await runtime.disableSkills(), AccountNotice.none);
+    expect(runtime.pilot?.desktopSkills, DesktopSkills.notAllowed);
+    expect(runtime.canDisableSoloFor('123'), isFalse);
+    expect((await runtime.skills()).$1, AccountNotice.blocked);
+    expect(await runtime.authorizeSkills(), AccountNotice.none);
+    expect(runtime.pilot?.desktopSkills, DesktopSkills.authorized);
   });
 
   test('A definitive refusal restores the desktop state', () async {

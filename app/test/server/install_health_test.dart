@@ -233,6 +233,69 @@ void main() {
     );
   });
 
+  testWidgets('Recovered access reads both tiles under its fresh grant', (
+    tester,
+  ) async {
+    final renewed = Completer<AccessSummary>();
+    final supersededSweep = Completer<AffiliationSweepReport>();
+    final currentSweep = Completer<AffiliationSweepReport>();
+    await withInstallAdmin(
+      tester,
+      location: _health,
+      configure: (f) =>
+          f.sweep = () async => adminReply(await supersededSweep.future),
+      run: (f) async {
+        f.summary = () async => adminReply(await renewed.future);
+        f.health.answer(
+          HealthReport(
+            version: '0.2.0',
+            postgres: DependencyStatus.down,
+            redis: DependencyStatus.up,
+          ),
+        );
+        await tester.pumpAndSettle();
+        f.status.complete(snapshot(build: 3766037));
+        supersededSweep.complete(
+          AffiliationSweepReport(status: AccessStatus.denied),
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Build 3766037 is active.'), findsNothing);
+        expect(find.text('Check now'), findsNothing);
+
+        f.sweep = () async => adminReply(await currentSweep.future);
+        renewed.complete(
+          AccessSummary(
+            status: AccessStatus.ok,
+            accountId: '901',
+            capabilityIds: ['access.admin'],
+            managesGroups: true,
+            ordinaryCapabilities: [],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(f.health.calls, 1);
+        expect(f.status.calls, hasLength(2));
+        expect(f.count('affiliationSweep'), 2);
+        expect(find.textContaining('Build 3766037 is active.'), findsNothing);
+        f.status.complete(snapshot(build: 3771204));
+        currentSweep.complete(
+          AffiliationSweepReport(
+            status: AccessStatus.ok,
+            phase: AffiliationSweepPhase.completed,
+            finishedAt: f.now.subtract(const Duration(minutes: 12)),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Build 3771204 is active. Auto-update is on.'),
+          findsOneWidget,
+        );
+        expect(find.text('Finished'), findsOneWidget);
+        expect(find.textContaining("can't reach Postgres"), findsOneWidget);
+      },
+    );
+  });
+
   testWidgets('The sweep read is missing after access was confirmed', (
     tester,
   ) async {

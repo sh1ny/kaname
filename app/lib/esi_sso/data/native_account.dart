@@ -150,7 +150,19 @@ final class NativeAccount implements CharacterDesktop {
       characterId: row.characterId.toString(),
       name: row.name,
       holder: row.phase.name,
+      desktopSkills: _desktopSkills(row),
     );
+  }
+
+  DesktopSkills _desktopSkills(DeviceCharacter row) {
+    if (row.phase != DevicePhase.solo || row.optInRevision.isEven) {
+      return DesktopSkills.notAllowed;
+    }
+    final generation = row.vaultGeneration;
+    return generation != null &&
+            _store.needsSkillsApproval(row.characterId, generation)
+        ? DesktopSkills.reauthorize
+        : DesktopSkills.authorized;
   }
 
   @override

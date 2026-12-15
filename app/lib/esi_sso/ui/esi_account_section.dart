@@ -108,7 +108,7 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
     final connected = state.connected != null;
     final action = state is AccountUnlinkRecovery ? state.desktopAction : state;
     final idle = action is AccountIdle;
-    final solo = local?.holder == 'solo';
+    final skills = local?.desktopSkills ?? DesktopSkills.notAllowed;
     final error = switch (_result) {
       DesktopRegistrationResult.invalid => l10n.settingsRegistrationInvalid,
       DesktopRegistrationResult.inUse => l10n.settingsRegistrationInUse,
@@ -181,12 +181,18 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
                 Text(l10n.settingsReadingNoPilot),
               if (local != null) ...[
                 Text(local.name),
-                Text(switch (local.holder) {
-                  'solo' => l10n.esiDeviceHolder,
-                  'taking' || 'returning' || 'joining' => l10n.esiHolderPending,
-                  'deviceReserved' => l10n.esiHolderReserved,
-                  _ => l10n.settingsReadingNoSkills,
-                }),
+                if (skills == DesktopSkills.reauthorize)
+                  AccountNoticeLine(AccountNotice.reauthorize, browser: false)
+                else
+                  Text(switch (local.holder) {
+                    'solo' when skills == DesktopSkills.authorized =>
+                      l10n.esiDeviceHolder,
+                    'taking' ||
+                    'returning' ||
+                    'joining' => l10n.esiHolderPending,
+                    'deviceReserved' => l10n.esiHolderReserved,
+                    _ => l10n.settingsReadingNoSkills,
+                  }),
               ],
               if (action case AccountWorking(
                 :final native,
@@ -230,7 +236,7 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
                           : null,
                       child: Text(l10n.esiNativeIdentify),
                     ),
-                    if (local != null && !solo)
+                    if (local != null && skills != DesktopSkills.authorized)
                       FilledButton.tonal(
                         onPressed: idle
                             ? () => _act(
@@ -240,7 +246,7 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
                             : null,
                         child: Text(l10n.esiNativeAuthorize),
                       ),
-                    if (solo) ...[
+                    if (skills == DesktopSkills.authorized)
                       OutlinedButton(
                         onPressed: idle
                             ? () => _act(
@@ -250,16 +256,18 @@ final class _EsiAccountSectionState extends ConsumerState<EsiAccountSection> {
                             : null,
                         child: Text(l10n.esiReadNativeSkills),
                       ),
+                    if (skills != DesktopSkills.notAllowed)
                       TextButton(
                         onPressed: idle
                             ? () => _act(account.disableDesktopSkills)
                             : null,
                         child: Text(l10n.esiNativeDisable),
                       ),
-                    ],
                   ],
                 ),
-              if (notice != AccountNotice.none)
+              if (notice != AccountNotice.none &&
+                  !(notice == AccountNotice.reauthorize &&
+                      skills == DesktopSkills.reauthorize))
                 AccountNoticeLine(notice, browser: false),
               if (action case AccountIdle(solo: true, refusal: final refusal?))
                 SkillsRefusalView(refusal, now: widget.now()),
