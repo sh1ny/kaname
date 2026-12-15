@@ -108,10 +108,10 @@ Every rail item, bottom-bar item (More included), breadcrumb link, the character
 
 ### Requirement: Areas show only once a module ships and the person may use them
 
-The shell SHALL build areas from built-in and declared module areas, in the existing order with Admin and Settings at the foot. A registered area SHALL appear while its visibility condition is met. Admin needs at least one authorized page. A same-viewer recheck may keep Admin navigation labels visible, but SHALL clear protected content and actions while access is pending. An absent, loading or unavailable grant is not authority. Invalid registrations SHALL fail at startup.
+The shell SHALL show built-in and declared areas in order, Admin and Settings at the foot, only while their visibility conditions hold. Corp needs access administration or active delegation. Admin needs an authorized page. A same-viewer recheck SHALL keep confirmed Admin and Corp navigation labels visible but clear protected content and actions. Missing, pending or unavailable grants confer no authority. Invalid registrations SHALL fail at startup.
 
 #### Scenario: Only Settings has a module
-- **WHEN** a standalone app or ordinary pilot has no access to Admin
+- **WHEN** the registry contains only Settings and a standalone app or ordinary pilot opens the frame
 - **THEN** the rail and bottom bar show Settings only
 
 #### Scenario: An area without a module
@@ -147,6 +147,20 @@ The shell SHALL build areas from built-in and declared module areas, in the exis
 - **WHEN** a module names an unknown area
 - **THEN** the app names the module and unknown area and refuses the registration
 
+#### Scenario: Corp ships with its first page
+- **WHEN** the server confirms the viewer may administer access or manage an ordinary group
+- **THEN** Corp appears in its built-in position on the rail and in the phone navigation, with Groups and access as its landing page
+- **AND** delegation alone does not show Admin and no area without a shipped page appears
+
+#### Scenario: A group opens during a same-viewer recheck
+- **WHEN** a viewer with confirmed Corp access opens a group and the recheck is pending
+- **THEN** Corp stays selected in navigation without group content or actions, and it disappears if the check is denied or unavailable
+- **AND** a different viewer or server never inherits these labels
+
+#### Scenario: The Corp right goes away
+- **WHEN** the active viewer loses both administration and delegation or the server cannot confirm either
+- **THEN** no Corp entry remains on the rail, in More or in an open drawer, and prior detail actions are unavailable
+
 ### Requirement: The rail is labelled
 On windows wider than 760 logical pixels, the rail SHALL be 68 logical pixels wide and SHALL show each visible area as an icon with its short label beneath it, in rail order, with Admin and Settings at its foot. A label that does not fit SHALL be cut with an ellipsis and stay available in full to assistive technology.
 
@@ -160,7 +174,7 @@ On windows wider than 760 logical pixels, the rail SHALL be 68 logical pixels wi
 
 ### Requirement: The top bar names where the person is
 
-Above 760 logical pixels the top bar SHALL show the current area and, when distinct, the page. The area link SHALL open its available landing page. At narrower widths it SHALL show the page name, with the inspector toggle between search and the chip. The app name SHALL NOT replace the breadcrumbs or page name. An unavailable Admin page SHALL NOT have a live breadcrumb.
+Above 760 logical pixels the top bar SHALL show the current area and, when distinct, the page. The area link SHALL open its available landing page. At narrower widths it SHALL show the page name, with the inspector toggle between search and the chip. The app name SHALL NOT replace the breadcrumbs or page name. An unavailable Admin or Corp page SHALL NOT have a live breadcrumb.
 
 #### Scenario: A page under Settings
 - **WHEN** the person opens Licences at desktop width
@@ -176,7 +190,11 @@ Above 760 logical pixels the top bar SHALL show the current area and, when disti
 
 #### Scenario: A page that is not listed in the search
 - **WHEN** the person opens `/settings/access` directly without confirmed group access
-- **THEN** its existing access refusal still applies and breadcrumbs read Settings, then Groups and access
+- **THEN** the Corp gate applies without a live breadcrumb, page title or group name
+
+#### Scenario: A confirmed Corp page
+- **WHEN** an authorized viewer opens Groups and access
+- **THEN** the desktop breadcrumbs show Corp and Groups and access, and the phone names the page once
 
 ### Requirement: The character chip is on every screen
 
@@ -237,35 +255,6 @@ The status bar SHALL show at its left the number of problems the app knows about
 #### Scenario: A problem clears while its list is open
 - **WHEN** the list is open and the server answers again with every dependency up
 - **THEN** that entry leaves the list; when no problem is left, the list closes, the count goes, and keyboard focus moves to the main column
-
-### Requirement: Settings sections have their own addresses
-
-Settings SHALL use separate paths for its pages. `/settings` and unknown fragments on it open Appearance; `#server` opens Server connection; `#game-data` opens the device bundle there; `#account` opens Account and characters when connected and the local EVE Settings page when standalone. The old report path opens the gated Admin report. Licences and Devices retain their addresses.
-
-#### Scenario: A link to a section
-- **WHEN** a viewer opens `/settings#server` or `/settings#game-data`
-- **THEN** Server connection opens at its heading or at the bundle heading respectively, independent of Admin access
-
-#### Scenario: The same fix chosen again
-- **WHEN** a viewer activates the same Server connection or bundle problem from the status bar twice
-- **THEN** each activation moves focus to the relevant heading without adding adjacent duplicate history entries
-
-#### Scenario: An unknown section
-- **WHEN** a viewer opens `/settings#nothing`
-- **THEN** Appearance opens, without an error
-
-#### Scenario: Back from a section
-- **WHEN** a viewer follows a status problem from Licences to Server connection and presses browser Back, then Forward
-- **THEN** Back returns to Licences and Forward opens the same fix destination
-
-#### Scenario: The old report address goes through the Admin gate
-- **WHEN** a viewer follows `/settings/static-data/report`
-- **THEN** it opens the same report destination and applies the same admission as `/admin/static-data/report`
-- **AND** an unauthorized viewer sees no report or report actions
-
-#### Scenario: Groups and access stays in Settings
-- **WHEN** an administrator or delegated manager follows `/settings/access` or the corresponding Settings link
-- **THEN** it opens the existing access management page under Settings with its existing groups, actions and masked assignment controls
 
 ### Requirement: The phone bottom bar overflows into More
 On narrow windows the bottom bar SHALL show every visible area when there are five or fewer. With more, it SHALL show the first four in rail order and a More item that opens a sheet listing the rest, Settings included. The item of the current area, or More when the current area is behind it, SHALL be shown as selected.
@@ -390,3 +379,32 @@ The current area's sidebar and phone drawer SHALL list its available main pages 
 #### Scenario: Losing access during an Admin recheck
 - **WHEN** the same-viewer check fails or the viewer is replaced before it succeeds
 - **THEN** the old labels also disappear, and their data and actions do not return on a late reply
+
+### Requirement: Settings addresses preserve personal pages and moved destinations
+
+Settings SHALL use separate paths for its pages. `/settings` and unknown fragments on it open Appearance; `#server` opens Server connection; `#game-data` opens the device bundle there; `#account` opens Account and characters when connected and the local EVE Settings page when standalone. The old report path opens the gated Admin report. `/settings/access` opens the gated Corp page. Licences and Devices retain their addresses.
+
+#### Scenario: A link to a section
+- **WHEN** a viewer opens `/settings#server` or `/settings#game-data`
+- **THEN** Server connection opens at its heading or at the bundle heading respectively, independent of Admin access
+
+#### Scenario: The same fix chosen again
+- **WHEN** a viewer activates the same Server connection or bundle problem from the status bar twice
+- **THEN** each activation moves focus to the relevant heading without adding adjacent duplicate history entries
+
+#### Scenario: An unknown section
+- **WHEN** a viewer opens `/settings#nothing`
+- **THEN** Appearance opens, without an error
+
+#### Scenario: Back from a section
+- **WHEN** a viewer follows a status problem from Licences to Server connection and presses browser Back, then Forward
+- **THEN** Back returns to Licences and Forward opens the same fix destination
+
+#### Scenario: The old report address goes through the Admin gate
+- **WHEN** a viewer follows `/settings/static-data/report`
+- **THEN** it opens the same report destination and applies the same admission as `/admin/static-data/report`
+- **AND** an unauthorized viewer sees no report or report actions
+
+#### Scenario: The old access address goes through the Corp gate
+- **WHEN** an administrator or delegated manager follows `/settings/access` with a query or fragment
+- **THEN** it opens the same destination as `/corp/access` with the query and fragment intact, without a second Settings page or a Back loop

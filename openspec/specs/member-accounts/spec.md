@@ -233,7 +233,7 @@ Connected Settings SHALL open Account and characters on web and native instead o
 
 ### Requirement: Own account state and affiliation share a roster snapshot
 
-The server SHALL deliver account state and observed affiliation as one own-roster data class through a single exact live-session read. Both SHALL come from the same snapshot and only from the viewer's account, even for an admin. An architecture check SHALL reject production consumers bypassing the scoped read. Account and characters SHALL show the new data when available and preserve the original roster when an older server omits it.
+The server SHALL deliver state and observed affiliation together in one exact live-session roster read. Both SHALL come from the same snapshot and, in the roster, only from the viewer's account, even for an admin. Only the access admin assignment view in groups-and-capabilities may show another account's state, never its affiliation. An architecture check SHALL reject bypasses. Older servers omitting these fields SHALL leave the original roster usable.
 
 #### Scenario: A concurrent refresh commits during a roster read
 - **GIVEN** the read has just rechecked the exact live session and is held at an event barrier before either new field is queried
@@ -255,6 +255,10 @@ The server SHALL deliver account state and observed affiliation as one own-roste
 #### Scenario: An outbound reader bypasses the own-account scope
 - **WHEN** production code outside the owning modules reads raw affiliation storage or calls the unscoped account-state reader
 - **THEN** the architecture check fails and identifies the access
+
+#### Scenario: An administrator reads another person's assignment
+- **WHEN** an access admin inspects another account in a group or searches to assign it
+- **THEN** the assignment view can show that account's state but no affiliation, and the account roster still contains only the viewer's data
 
 ### Requirement: An ambiguous unlink requires session recovery
 
@@ -371,26 +375,6 @@ A transferred character SHALL have no new membership until ordinary connected si
 
 - **WHEN** a connected scoped authorization or a server refresh is the first operation to verify a fresh owner change
 - **THEN** no new account or grant is created until the new owner completes ordinary connected sign-in, and they need a separate scoped authorization to enable server ESI under the existing policy and holder rules
-
-### Requirement: Connected Settings shows the viewer's account identifier
-
-The account page and the no-access page SHALL let the signed-in pilot copy the exact Kaname account ID for assignment. Never substitute a character ID. Neither the ID nor a fragment SHALL appear visually or in spoken feedback. A viewer or origin change SHALL invalidate the action and dismiss feedback.
-
-#### Scenario: Main and alt share one assignable identifier
-
-- **WHEN** a member uses two independent sign-ins with different linked characters of one account
-- **THEN** Copy account ID writes the same value to the clipboard in both sign-ins, distinct from the signing character's ID
-
-#### Scenario: The viewer changes while opening Settings
-
-- **WHEN** a connected account reply arrives after sign-out or a server change
-- **THEN** no action copies the old ID
-
-#### Scenario: The clipboard accepts or refuses the write
-
-- **WHEN** the current pilot presses Copy account ID
-- **THEN** success changes the button for 2.6 seconds and allows copying again, while failure offers retry without an ID or a manual copy fallback
-- **AND** if the session changed during the write its result is not announced to the new pilot
 
 ### Requirement: Connected Settings lists this account's live sessions
 
@@ -974,3 +958,15 @@ For each confirmed new link the app SHALL offer Undo for eight active seconds, p
 
 - **WHEN** an Undo request may have committed but no trustworthy answer arrives
 - **THEN** the app withholds earlier characters, sessions, results and history, runs the same exact-session recovery as unlink and never retries the mutation or transfers a notice to another viewer
+
+### Requirement: The account page needs no ID exchange
+
+The account page SHALL keep the pilot's access explanation and own groups without a control to copy, display or share an account number. It SHALL NOT substitute a character, corporation or alliance ID.
+
+#### Scenario: Signed in through an alt
+- **WHEN** a connected pilot opens the account page after signing in through an alt
+- **THEN** the pilot sees their own account access and memberships with no identifier or copy control in text, semantics or keyboard navigation
+
+#### Scenario: An explanation fails to load
+- **WHEN** a viewer cannot load the current account's access explanation
+- **THEN** the page does not fall back to an identifier, clipboard action or prior viewer's data

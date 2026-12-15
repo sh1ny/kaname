@@ -117,7 +117,7 @@ Your access SHALL explain the current account state using a bounded summary of a
 #### Scenario: Missing access explanation
 
 - **WHEN** the server cannot provide reasons
-- **THEN** copy and retry remain available, missing ranks do not become labels and successful retry returns focus to Your access
+- **THEN** retry remains available without a copy action, missing ranks do not become labels and successful retry returns focus to Your access
 
 #### Scenario: An explicit guest without an organisation
 

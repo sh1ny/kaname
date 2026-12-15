@@ -7,7 +7,7 @@ Defines the app's Settings screen: the user's theme choice and how it is kept ac
 
 ### Requirement: Settings has Appearance, Server and About sections
 
-Settings SHALL open Appearance and give Appearance, Keyboard, Server connection, About and the pilot's EVE request history separate pages. It SHALL open the existing Account and characters page for connected pilots. It SHALL NOT list unshipped pages or install upkeep. Existing access management stays available under Settings until it moves to Corp.
+Settings SHALL open Appearance and give Appearance, Keyboard, Server connection, About and the pilot's EVE request history separate pages. It SHALL open the existing Account and characters page for connected pilots. It SHALL NOT list unshipped pages or install upkeep. Settings SHALL NOT list Corp or Groups and access, even for an administrator.
 
 #### Scenario: Open Settings
 - **WHEN** a signed-in pilot opens Settings
@@ -24,9 +24,8 @@ Settings SHALL open Appearance and give Appearance, Keyboard, Server connection,
 - **THEN** focus moves to the current page entry when the drawer opens, then back to the control that opened it
 
 #### Scenario: The access list cannot be checked
-- **WHEN** a connected Settings access check fails after the initial loading state
-- **THEN** Settings does not list Groups and access and offers Check again without hiding personal pages
-- **AND** a later confirmation removes the note and restores focus to the current page entry without sending the pilot elsewhere
+- **WHEN** a connected pilot opens Settings while a capability check fails or later succeeds
+- **THEN** personal pages remain usable without a Corp section, group link, access-check notice or change of focus
 
 #### Scenario: The device cannot save the theme
 - **WHEN** a pilot changes theme and the device cannot store that choice

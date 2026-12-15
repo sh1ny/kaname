@@ -31,7 +31,7 @@ An app connected to a server SHALL show only the sign-in page while no session i
 
 ### Requirement: The sign-in page names where the address leads
 
-The sign-in page SHALL have one "Sign in with EVE Online" button. It SHALL say "Sign in to open" followed by the public page name, Settings for bare `/settings`, or Admin for a protected Admin address. For `/` or an unknown address it SHALL say only "Sign in to Kaname". Native apps SHALL name the target server and offer Change; web SHALL NOT offer Change.
+The sign-in page SHALL have one "Sign in with EVE Online" button. It SHALL say "Sign in to open" followed by the public page name, Settings for bare `/settings`, Admin for a protected Admin address or Corp for a protected Corp address. For `/` or an unknown address it SHALL say only "Sign in to Kaname". Native apps SHALL name the target server and offer Change; web SHALL NOT offer Change.
 
 #### Scenario: A known page
 - **WHEN** the signed-out address is `/settings`
@@ -53,6 +53,11 @@ The sign-in page SHALL have one "Sign in with EVE Online" button. It SHALL say "
 - **WHEN** the signed-out address is a known Admin address or `/settings/static-data/report`
 - **THEN** the page says "Sign in to open Admin" and keeps the original address through sign-in
 - **AND** neither address builds the Admin page until the current viewer confirms the required capability
+
+#### Scenario: An old or new Corp link
+- **WHEN** a signed-out pilot follows `/settings/access`, `/corp/access` or a group detail link
+- **THEN** the page says "Sign in to open Corp" without naming a page or group and retains the original address through sign-in
+- **AND** signing in does not bypass the Corp access check
 
 ### Requirement: A desktop or phone app can change its server on the sign-in page
 
@@ -474,31 +479,6 @@ The callback page and the starting tab SHALL show each web attempt outcome in fi
 - **THEN** the starting tab distinguishes it from a new addition, names the approved character, explains switching at EVE and offers no Undo
 - **AND** the callback page says the character is already on this account, not that it was added, while a tab from before the upgrade still settles as linked
 
-### Requirement: An account without access sees why
-
-A signed-in account with member state none and no capability SHALL see, in place of the frame, a page saying they are signed in but have no access yet and should ask their Kaname admin, with Copy account ID, Sign out, and on a desktop holding a reservation, Return. The callback page SHALL say the same when the server knows the account's standing, and otherwise only "Signed in as" the character. This page SHALL only change what is shown; every call SHALL still be authorized on its own.
-
-#### Scenario: No access
-
-- **WHEN** an account with member state none and no capability signs in
-- **THEN** the callback page and the no-access page say to ask their Kaname admin, the page offers Sign out, and no area is reachable
-
-#### Scenario: Access is granted later
-
-- **WHEN** the same account gains a capability through a group and the pilot reloads
-- **THEN** the frame is shown at the address
-
-#### Scenario: A desktop with a reservation has no access
-
-- **WHEN** a desktop app holds a reservation for the signed-in character and the account has no access
-- **THEN** the no-access page offers Return, and Return releases the reservation through the server's usual checks
-
-#### Scenario: An admin needs the pilot's ID before granting access
-
-- **WHEN** the signed-in pilot without access chooses Copy account ID
-- **THEN** only the exact viewer's ID goes to the clipboard, without showing or speaking it, and no Add action, character list, devices or management view opens
-- **AND** the existing desktop Return and sign-out actions remain available under their previous conditions
-
 ### Requirement: The cookie shares the session's fixed expiry
 
 A new web sign-in SHALL set the session cookie for the time remaining until the server's fixed 30-day expiry, rounded down to whole seconds. A viewer check, an account change or a page reload SHALL NOT extend the session or reset the cookie lifetime.
@@ -594,3 +574,40 @@ A web session list or remote sign-out SHALL require the same origin, cookie-mode
 
 - **WHEN** a request relies on a session reference or a list entry alone, or uses cookie mode without the marker or the exact install origin
 - **THEN** it cannot list or revoke any session
+
+### Requirement: A signed-in pilot without access can check again
+
+A signed-in account with member state none and no capability SHALL see, in place of the frame, a page saying they are signed in but have no access yet and should ask their Kaname admin, with Check again, Sign out and, on a desktop holding a reservation, Return. The callback page SHALL say the same when the server knows the account's standing, and otherwise only "Signed in as" the character. This page SHALL only change what is shown; every call SHALL still be authorized on its own.
+
+#### Scenario: No access
+
+- **WHEN** an account with member state none and no capability signs in
+- **THEN** the callback page and the no-access page say to ask their Kaname admin, the app names the signing character, offers Check again and Sign out, and exposes neither Copy account ID nor an area
+
+#### Scenario: Access is granted later
+
+- **WHEN** the same account gains a capability through a group and the pilot reloads
+- **THEN** the frame is shown at the address
+
+#### Scenario: A desktop with a reservation has no access
+
+- **WHEN** a desktop app holds a reservation for the signed-in character and the account has no access
+- **THEN** the no-access page offers Return, and Return releases the reservation through the server's usual checks
+
+#### Scenario: Check again on an existing session
+- **WHEN** the server confirms newly gained access after a connected pilot presses Check again
+- **THEN** the original destination opens subject to its own rights, or the start page opens when none was requested, without another EVE sign-in
+- **AND** an ended session returns to sign-in instead
+
+#### Scenario: The viewer still has no access
+- **WHEN** a check confirms that the current viewer still lacks access
+- **THEN** the app announces that result with the device-local time of the check and keeps focus on Check again
+- **AND** the next press clears that result while waiting and leaves Sign out and any eligible Return action available
+
+#### Scenario: A check fails or times out
+- **WHEN** the server cannot answer within ten seconds or the check fails
+- **THEN** the app keeps the previous no-access page, states that current access is unknown and permits another check without exposing any protected screen
+
+#### Scenario: An earlier check arrives late
+- **WHEN** an earlier answer arrives after a newer check, sign-out, server change or session replacement
+- **THEN** it cannot open an area, erase the new session or replace the current result
