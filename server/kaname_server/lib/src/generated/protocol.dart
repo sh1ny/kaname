@@ -30,6 +30,8 @@ import 'access_control/access_status.dart' as _ibx5r530;
 import 'access_control/access_summary.dart' as _is7ocexd;
 import 'access_control/affiliation_sweep_phase.dart' as _i2nhbfac;
 import 'access_control/affiliation_sweep_report.dart' as _ip5mzj1b;
+import 'access_control/group_search_window_row.dart' as _ifvyshdx;
+import 'access_control/group_session_row.dart' as _igvsm1mv;
 import 'access_control/install_name_state.dart' as _ihre4y6x;
 import 'access_control/install_policy_kind.dart' as _i6plhi8v;
 import 'access_control/installed_policy_page.dart' as _ihow3ceo;
@@ -137,6 +139,8 @@ export 'access_control/access_status.dart';
 export 'access_control/access_summary.dart';
 export 'access_control/affiliation_sweep_phase.dart';
 export 'access_control/affiliation_sweep_report.dart';
+export 'access_control/group_search_window_row.dart';
+export 'access_control/group_session_row.dart';
 export 'access_control/install_name_state.dart';
 export 'access_control/install_policy_kind.dart';
 export 'access_control/installed_policy_page.dart';
@@ -258,6 +262,8 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_is7ocexd.AccessSummary>,
           _is.getType<_i2nhbfac.AffiliationSweepPhase>,
           _is.getType<_ip5mzj1b.AffiliationSweepReport>,
+          _is.getType<_ifvyshdx.GroupSearchWindowRow>,
+          _is.getType<_igvsm1mv.GroupSessionRow>,
           _is.getType<_ihre4y6x.InstallNameState>,
           _is.getType<_i6plhi8v.InstallPolicyKind>,
           _is.getType<_ihow3ceo.InstalledPolicyPage>,
@@ -367,6 +373,8 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_is7ocexd.AccessSummary?>,
           _is.getType<_i2nhbfac.AffiliationSweepPhase?>,
           _is.getType<_ip5mzj1b.AffiliationSweepReport?>,
+          _is.getType<_ifvyshdx.GroupSearchWindowRow?>,
+          _is.getType<_igvsm1mv.GroupSessionRow?>,
           _is.getType<_ihre4y6x.InstallNameState?>,
           _is.getType<_i6plhi8v.InstallPolicyKind?>,
           _is.getType<_ihow3ceo.InstalledPolicyPage?>,
@@ -466,6 +474,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<String>>,
           _is.getType<List<String>?>,
           _is.getType<List<_ikbotfaf.AccessGroup>>,
+          _is.getType<List<int>>,
           _is.getType<List<_iy5qnugu.InstalledPolicyRow>>,
           _is.getType<List<_iuknwcy9.EsiCallLogReceipt>>,
           _is.getType<List<_iy73o4xt.EsiRouteCount>>,
@@ -499,6 +508,8 @@ class Protocol extends _is.DatabaseSerializationManager
           'AccessSummary',
           'AffiliationSweepPhase',
           'AffiliationSweepReport',
+          'GroupSearchWindowRow',
+          'GroupSessionRow',
           'InstallNameState',
           'InstallPolicyKind',
           'InstalledPolicyPage',
@@ -635,6 +646,12 @@ class Protocol extends _is.DatabaseSerializationManager
           isNullable: true,
           dartType: 'DateTime?',
         ),
+        _isp.ColumnDefinition(
+          name: 'creationDigest',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
       ],
       foreignKeys: [],
       indexes: [
@@ -645,6 +662,19 @@ class Protocol extends _is.DatabaseSerializationManager
             _isp.IndexElementDefinition(
               type: _isp.IndexElementDefinitionType.column,
               definition: 'systemKey',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'access_group__creationDigest__unique_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'creationDigest',
             ),
           ],
           type: 'btree',
@@ -738,6 +768,12 @@ class Protocol extends _is.DatabaseSerializationManager
           isNullable: false,
           dartType: 'int',
         ),
+        _isp.ColumnDefinition(
+          name: 'addedIdentityId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
       ],
       foreignKeys: [
         _isp.ForeignKeyDefinition(
@@ -758,6 +794,16 @@ class Protocol extends _is.DatabaseSerializationManager
           referenceColumns: ['id'],
           onUpdate: _isp.ForeignKeyAction.noAction,
           onDelete: _isp.ForeignKeyAction.restrict,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'access_group_manager_fk_2',
+          columns: ['addedIdentityId'],
+          referenceTable: 'esi_identity',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.setNull,
           matchType: null,
         ),
       ],
@@ -824,6 +870,12 @@ class Protocol extends _is.DatabaseSerializationManager
           isNullable: false,
           dartType: 'int',
         ),
+        _isp.ColumnDefinition(
+          name: 'addedIdentityId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
       ],
       foreignKeys: [
         _isp.ForeignKeyDefinition(
@@ -844,6 +896,16 @@ class Protocol extends _is.DatabaseSerializationManager
           referenceColumns: ['id'],
           onUpdate: _isp.ForeignKeyAction.noAction,
           onDelete: _isp.ForeignKeyAction.restrict,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'access_group_member_fk_2',
+          columns: ['addedIdentityId'],
+          referenceTable: 'esi_identity',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.setNull,
           matchType: null,
         ),
       ],
@@ -880,6 +942,142 @@ class Protocol extends _is.DatabaseSerializationManager
           ],
           type: 'btree',
           isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'access_group_search_window',
+      dartName: 'GroupSearchWindowRow',
+      schema: 'public',
+      module: 'kaname',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'accountId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'admitted',
+          columnType: _isp.ColumnType.json,
+          isNullable: false,
+          dartType: 'List<int>',
+        ),
+        _isp.ColumnDefinition(
+          name: 'lastSearch',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'access_group_search_window_fk_0',
+          columns: ['accountId'],
+          referenceTable: 'member_account',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'access_group_search_window__accountId__unique_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'accountId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'access_group_search_expiry_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'lastSearch',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'access_group_session',
+      dartName: 'GroupSessionRow',
+      schema: 'public',
+      module: 'kaname',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'sessionId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'secret',
+          columnType: _isp.ColumnType.bytea,
+          isNullable: false,
+          dartType: 'dart:typed_data:ByteData',
+        ),
+        _isp.ColumnDefinition(
+          name: 'revision',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'access_group_session_fk_0',
+          columns: ['sessionId'],
+          referenceTable: 'esi_session',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'access_group_session__sessionId__unique_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'sessionId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
           isPrimary: false,
         ),
       ],
@@ -3598,6 +3796,12 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _ip5mzj1b.AffiliationSweepReport) {
       return _ip5mzj1b.AffiliationSweepReport.fromJson(data) as T;
     }
+    if (t == _ifvyshdx.GroupSearchWindowRow) {
+      return _ifvyshdx.GroupSearchWindowRow.fromJson(data) as T;
+    }
+    if (t == _igvsm1mv.GroupSessionRow) {
+      return _igvsm1mv.GroupSessionRow.fromJson(data) as T;
+    }
     if (t == _ihre4y6x.InstallNameState) {
       return _ihre4y6x.InstallNameState.fromJson(data) as T;
     }
@@ -3948,6 +4152,16 @@ class Protocol extends _is.DatabaseSerializationManager
       return (data != null
               ? _ip5mzj1b.AffiliationSweepReport.fromJson(data)
               : null)
+          as T;
+    }
+    if (t == _is.getType<_ifvyshdx.GroupSearchWindowRow?>()) {
+      return (data != null
+              ? _ifvyshdx.GroupSearchWindowRow.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_igvsm1mv.GroupSessionRow?>()) {
+      return (data != null ? _igvsm1mv.GroupSessionRow.fromJson(data) : null)
           as T;
     }
     if (t == _is.getType<_ihre4y6x.InstallNameState?>()) {
@@ -4385,6 +4599,9 @@ class Protocol extends _is.DatabaseSerializationManager
               .toList()
           as T;
     }
+    if (t == List<int>) {
+      return (data as List).map((e) => deserialize<int>(e)).toList() as T;
+    }
     if (t == List<_iy5qnugu.InstalledPolicyRow>) {
       return (data as List)
               .map((e) => deserialize<_iy5qnugu.InstalledPolicyRow>(e))
@@ -4504,6 +4721,8 @@ class Protocol extends _is.DatabaseSerializationManager
       _is7ocexd.AccessSummary => 'AccessSummary',
       _i2nhbfac.AffiliationSweepPhase => 'AffiliationSweepPhase',
       _ip5mzj1b.AffiliationSweepReport => 'AffiliationSweepReport',
+      _ifvyshdx.GroupSearchWindowRow => 'GroupSearchWindowRow',
+      _igvsm1mv.GroupSessionRow => 'GroupSessionRow',
       _ihre4y6x.InstallNameState => 'InstallNameState',
       _i6plhi8v.InstallPolicyKind => 'InstallPolicyKind',
       _ihow3ceo.InstalledPolicyPage => 'InstalledPolicyPage',
@@ -4642,6 +4861,10 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'AffiliationSweepPhase';
       case _ip5mzj1b.AffiliationSweepReport():
         return 'AffiliationSweepReport';
+      case _ifvyshdx.GroupSearchWindowRow():
+        return 'GroupSearchWindowRow';
+      case _igvsm1mv.GroupSessionRow():
+        return 'GroupSessionRow';
       case _ihre4y6x.InstallNameState():
         return 'InstallNameState';
       case _i6plhi8v.InstallPolicyKind():
@@ -4889,6 +5112,12 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'AffiliationSweepReport') {
       return deserialize<_ip5mzj1b.AffiliationSweepReport>(data['data']);
+    }
+    if (dataClassName == 'GroupSearchWindowRow') {
+      return deserialize<_ifvyshdx.GroupSearchWindowRow>(data['data']);
+    }
+    if (dataClassName == 'GroupSessionRow') {
+      return deserialize<_igvsm1mv.GroupSessionRow>(data['data']);
     }
     if (dataClassName == 'InstallNameState') {
       return deserialize<_ihre4y6x.InstallNameState>(data['data']);
@@ -5204,6 +5433,10 @@ class Protocol extends _is.DatabaseSerializationManager
         return _ifdezmml.AccessGroupMemberRow.t;
       case _icr094ng.AccessGroupRow:
         return _icr094ng.AccessGroupRow.t;
+      case _ifvyshdx.GroupSearchWindowRow:
+        return _ifvyshdx.GroupSearchWindowRow.t;
+      case _igvsm1mv.GroupSessionRow:
+        return _igvsm1mv.GroupSessionRow.t;
       case _ir16nlj1.CharacterAffiliationRow:
         return _ir16nlj1.CharacterAffiliationRow.t;
       case _ifsmg7bk.EsiCallLogRow:

@@ -6,6 +6,7 @@ import '../generated/protocol.dart';
 import 'access_capabilities.dart';
 import 'capability_catalogue.dart';
 import 'capability_gate.dart';
+import 'group_references.dart';
 
 /// Owns reads and writes of access assignments (ADR 0022).
 final class AccessGroupStore {
@@ -66,14 +67,14 @@ final class AccessGroupStore {
   Future<AccessGroupPage> groups(Session session, String? after) => _read(
     session,
     (status) => AccessGroupPage(status: status, groups: []),
-    (gate, tx) async {
+    (gate, tx, refs) async {
       final admin = await gate.authorize(
         session,
         session.authenticated,
         accessAdminCapability,
         transaction: tx,
         run: (permit) =>
-            _groupPage(session, tx, permit, accessAdminCapability, after),
+            _groupPage(session, tx, permit, accessAdminCapability, after, refs),
       );
       if (admin is! CapabilityDenied<AccessGroupPage>) return admin;
       return gate.authorize(
@@ -81,8 +82,14 @@ final class AccessGroupStore {
         session.authenticated,
         groupMembershipCapability,
         transaction: tx,
-        run: (permit) =>
-            _groupPage(session, tx, permit, groupMembershipCapability, after),
+        run: (permit) => _groupPage(
+          session,
+          tx,
+          permit,
+          groupMembershipCapability,
+          after,
+          refs,
+        ),
       );
     },
   );
@@ -96,7 +103,7 @@ final class AccessGroupStore {
   ) => _read(
     session,
     (status) => AccessAssignmentPage(status: status, accountIds: []),
-    (gate, tx) {
+    (gate, tx, _) {
       final group = memberWireId(groupId) ?? 0;
       final capability = _assignmentCapability(kind);
       return gate.authorize(
@@ -285,17 +292,30 @@ final class AccessGroupStore {
   Future<T> _read<T>(
     Session session,
     T Function(AccessStatus) failed,
-    Future<CapabilityResult<T>> Function(CapabilityGate, Transaction) query,
+    Future<CapabilityResult<T>> Function(
+      CapabilityGate,
+      Transaction,
+      GroupReferences,
+    )
+    query,
   ) async {
     final gate = CapabilityGate.forPod(session.serverpod);
     if (gate == null || SsoSessions.authenticationUnavailable(session)) {
       return failed(AccessStatus.unavailable);
     }
     try {
+      final prepared = await GroupReferences.prepare(session, gate);
+      if (prepared is! CapabilityAllowed<GroupReferences>) {
+        return failed(
+          prepared is CapabilityDenied<GroupReferences>
+              ? AccessStatus.denied
+              : AccessStatus.unavailable,
+        );
+      }
       final result = await session.db.transaction(
         (tx) async {
           await CapabilityGate.bound(session, tx);
-          return query(gate, tx);
+          return query(gate, tx, prepared.value);
         },
         settings: const TransactionSettings(
           isolationLevel: IsolationLevel.repeatableRead,
@@ -313,9 +333,12 @@ final class AccessGroupStore {
     CapabilityAdmission permit,
     Capability capability,
     String? after,
+    GroupReferences refs,
   ) async {
     permit.require(capability);
-    final cursor = after == null ? 0 : memberWireId(after);
+    final cursor = after == null
+        ? 0
+        : memberWireId(await refs.open('index:${capability.id}', after) ?? '');
     if (cursor == null) {
       return AccessGroupPage(status: AccessStatus.invalid, groups: []);
     }
@@ -348,7 +371,9 @@ final class AccessGroupStore {
     return AccessGroupPage(
       status: AccessStatus.ok,
       groups: groups,
-      next: rows.length > _pageSize ? groups.last.id : null,
+      next: rows.length > _pageSize
+          ? await refs.seal('index:${capability.id}', groups.last.id)
+          : null,
     );
   }
 

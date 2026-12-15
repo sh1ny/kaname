@@ -11,6 +11,7 @@ Future<void> claimInitialAdministrator(
   Session session,
   Transaction transaction,
   int account,
+  int signer,
 ) async {
   final inserted = await session.db.unsafeQuery(
     '''
@@ -28,6 +29,7 @@ Future<void> claimInitialAdministrator(
     AccessGroupMemberRow(
       groupId: inserted.single.single as int,
       accountId: account,
+      addedIdentityId: signer,
     ),
     transaction: transaction,
   );

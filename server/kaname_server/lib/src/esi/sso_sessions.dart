@@ -826,7 +826,7 @@ final class SsoSessions {
     }
     if (!admit()) throw const SsoProofExpired();
     if (bootstrapEligible) {
-      await claimInitialAdministrator(session, transaction, member);
+      await claimInitialAdministrator(session, transaction, member, signer);
       if (!admit()) throw const SsoProofExpired();
     }
     return (
