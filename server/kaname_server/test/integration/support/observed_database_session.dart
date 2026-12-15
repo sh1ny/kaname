@@ -147,6 +147,21 @@ final class _ObservedTransaction implements Database {
   }
 
   @override
+  Future<T?> findById<T extends TableRow<dynamic>>(
+    Object id, {
+    Transaction? transaction,
+    Include? include,
+    LockMode? lockMode,
+    LockBehavior? lockBehavior,
+  }) => _real.findById<T>(
+    id,
+    transaction: transaction,
+    include: include,
+    lockMode: lockMode,
+    lockBehavior: lockBehavior,
+  );
+
+  @override
   Future<T?> findFirstRow<T extends TableRow<dynamic>>({
     Expression<dynamic>? where,
     int? offset,

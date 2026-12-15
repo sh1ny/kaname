@@ -28,7 +28,7 @@ final class AccessTestInstall {
 
   final ScratchDatabase database;
   final endpoint = AccessControlEndpoint();
-  final now = DateTime.utc(2026, 12, 1, 10);
+  var now = DateTime.utc(2026, 12, 1, 10);
   final key = JsonWebKey.generate('RS256', keyBitLength: 2048);
   KanameServerpod? _pod;
   late SsoSessions sso;
@@ -51,6 +51,7 @@ final class AccessTestInstall {
   Future<void> start({
     Set<int> bootstrap = const {11},
     Map<String, String> environment = const {},
+    bool logSessions = false,
   }) async {
     await stop();
     sso = SsoSessions(now: () => now, bootstrapCharacters: bootstrap);
@@ -64,11 +65,25 @@ final class AccessTestInstall {
         ),
         redis: RedisConfig(enabled: false, host: 'localhost', port: 8091),
         futureCallExecutionEnabled: false,
+        sessionLogs: config.sessionLogs.copyWith(
+          persistentEnabled: logSessions,
+        ),
       ),
     );
     sso.bind(current);
     current.server.addMiddleware(AccessControlIngress().middleware);
     await current.start(runInGuardedZone: false);
+    if (logSessions) {
+      final settings = current.runtimeSettings;
+      await current.updateRuntimeSettings(
+        settings.copyWith(
+          logSettings: settings.logSettings.copyWith(
+            logAllSessions: true,
+            logAllQueries: true,
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> reset() async {
@@ -184,6 +199,19 @@ final class AccessTestInstall {
     expect(response.statusCode, 200, reason: response.body);
     return jsonDecode(response.body) as Map<String, Object?>;
   }
+
+  Future<Map<String, Object?>> search(
+    AccessPilot who,
+    String name, {
+    bool admin = true,
+    String group = '10',
+    String role = 'member',
+  }) => rpc(who, 'groupSearch', {
+    'groupId': group,
+    'role': role,
+    'admin': admin,
+    'query': name,
+  });
 
   Future<AccessSummary> summary(AccessPilot who) =>
       asPilot(who, endpoint.summary);

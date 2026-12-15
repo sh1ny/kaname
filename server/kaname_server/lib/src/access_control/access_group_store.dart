@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:serverpod/serverpod.dart';
 
 import '../esi/member_account_endpoint.dart' show memberWireId;
@@ -147,6 +149,227 @@ final class AccessGroupStore {
       groupId: group,
       transaction: tx,
       run: (permit) => run(permit, false),
+    );
+  }
+
+  // Commit a slot before looking up any name. The account row also covers
+  // first use, concurrent expiry cleanup and account retirement.
+  Future<AccessStatus> _chargeSearch(
+    Session s,
+    CapabilityGate gate,
+    int group,
+    GroupRole role,
+    bool admin,
+  ) => s.db.transaction((tx) async {
+    await CapabilityGate.bound(s, tx);
+    final charged = await _admit(
+      s,
+      gate,
+      tx,
+      group,
+      role,
+      run: (permit, privileged) async {
+        if (admin != privileged) return AccessStatus.denied;
+        permit.require(
+          admin ? accessAdminCapability : groupMembershipCapability,
+          groupId: group,
+        );
+        final error = await _checkRole(s, tx, group, role);
+        if (error != null) return error;
+        final account = permit.accountId;
+        final locked = await s.db.unsafeQuery(
+          'SELECT id FROM member_account WHERE id=@account FOR UPDATE',
+          parameters: QueryParameters.named({'account': account}),
+          transaction: tx,
+        );
+        if (locked.isEmpty) return AccessStatus.denied;
+        final now = await SsoSessions.forPod(s.serverpod)!.admissionTime(s, tx);
+        final existing = await GroupSearchWindowRow.db.findFirstRow(
+          s,
+          where: (t) => t.accountId.equals(account),
+          transaction: tx,
+        );
+        final since = now
+            .subtract(const Duration(minutes: 1))
+            .microsecondsSinceEpoch;
+        final charges = existing?.admitted ?? <int>[];
+        charges.removeWhere((instant) => instant <= since);
+        if (charges.length >= 30) return AccessStatus.busy;
+        charges.add(now.microsecondsSinceEpoch);
+        await s.db.unsafeExecute(
+          '''
+        INSERT INTO access_group_search_window ("accountId",admitted,"lastSearch")
+          VALUES (@account,@charges::json,@now)
+        ON CONFLICT ("accountId") DO UPDATE SET
+          admitted=EXCLUDED.admitted,"lastSearch"=EXCLUDED."lastSearch"
+      ''',
+          parameters: QueryParameters.named({
+            'account': account,
+            'charges': jsonEncode(charges),
+            'now': now,
+          }),
+          transaction: tx,
+        );
+        return AccessStatus.ok;
+      },
+    );
+    return _project(charged, (status) => status);
+  });
+
+  /// Looks up linked characters after charging the viewer's shared window.
+  Future<GroupSearch> search(
+    Session s,
+    String groupId,
+    GroupRole role,
+    bool admin,
+    String query,
+  ) async {
+    final group = memberWireId(groupId) ?? 0;
+    final name = query.trim();
+    if (name.length > 128 || name.runes.length < 3 || name.contains('\x00')) {
+      return _noSearch(AccessStatus.invalid);
+    }
+    return _read(
+      s,
+      _noSearch,
+      (gate, tx, refs) => _admit(
+        s,
+        gate,
+        tx,
+        group,
+        role,
+        run: (permit, privileged) async {
+          if (privileged != admin) return _noSearch(AccessStatus.denied);
+          final error = await _checkRole(s, tx, group, role);
+          if (error != null) return _noSearch(error);
+          return _assignmentMatches(
+            s,
+            tx,
+            gate,
+            permit,
+            admin,
+            group,
+            role,
+            name,
+            refs,
+          );
+        },
+      ),
+      group: group,
+      beforeSnapshot: (gate) => _chargeSearch(s, gate, group, role, admin),
+    );
+  }
+
+  static GroupSearch _noSearch(AccessStatus status) => GroupSearch(
+    status: status,
+    matches: [],
+    limited: status == AccessStatus.busy,
+  );
+
+  // The delegate query stops at the second identity. It may check membership
+  // only after it has established that the exact name is unambiguous.
+  static const _exactQuery = '''
+    SELECT id,"accountId","characterName","characterId","ownershipGeneration","authorityRevision"
+    FROM esi_identity
+    WHERE "accountId" IS NOT NULL AND lower("characterName")=lower(@name)
+    LIMIT 2
+  ''';
+
+  Future<GroupSearch> _assignmentMatches(
+    Session s,
+    Transaction tx,
+    CapabilityGate gate,
+    CapabilityAdmission permit,
+    bool admin,
+    int group,
+    GroupRole role,
+    String name,
+    GroupReferences refs,
+  ) async {
+    permit.require(
+      admin ? accessAdminCapability : groupMembershipCapability,
+      groupId: group,
+    );
+    final rank = admin ? gate.assignmentRank(permit, group) : null;
+    final membership =
+        'EXISTS(SELECT 1 FROM ${_roleTable(role)} WHERE "groupId"=@group AND "accountId"=';
+    final rows = await s.db.unsafeQuery(
+      admin
+          ? '''
+      WITH names AS (
+        SELECT id,"accountId" AS account,"characterName" AS name,"characterId" AS portrait,
+          "ownershipGeneration" AS generation,"authorityRevision" AS revision,lower("characterName") AS folded
+        FROM esi_identity WHERE "accountId" IS NOT NULL
+      ), displayed AS (
+        SELECT *, count(*) OVER (PARTITION BY folded) AS total,
+          row_number() OVER (PARTITION BY folded ORDER BY portrait) AS ordinal
+        FROM names
+        WHERE starts_with(folded,lower(@name)) OR EXISTS (
+          SELECT 1 FROM generate_series(1,length(folded)-1) AS n
+          WHERE substr(folded,n,1) ~ '[[:space:]]' AND starts_with(substr(folded,n+1),lower(@name))
+        )
+        ORDER BY folded=lower(@name) DESC,folded COLLATE "C",portrait LIMIT 6
+      )
+      SELECT displayed.id,account,name,portrait,generation,revision,
+        $membership displayed.account),main."characterName",main.id=displayed.id,
+        (${rank?.sql ?? 'SELECT 0'}),total,ordinal
+      FROM displayed JOIN member_account a ON a.id=displayed.account
+      LEFT JOIN esi_identity main ON main.id=a."mainIdentityId" AND main."accountId"=displayed.account
+      ORDER BY folded=lower(@name) DESC,folded COLLATE "C",portrait
+    '''
+          : _exactQuery,
+      parameters: QueryParameters.named({
+        'name': name,
+        if (admin) 'group': group,
+        ...?rank?.parameters,
+      }),
+      transaction: tx,
+    );
+    if (!admin && rows.length > 1) {
+      return GroupSearch(
+        status: AccessStatus.invalid,
+        matches: [],
+        ambiguous: true,
+      );
+    }
+    final hits = <GroupMatch>[];
+    for (final r in rows.take(5)) {
+      final assigned = admin
+          ? r[6] as bool
+          : (await s.db.unsafeQuery(
+                  'SELECT $membership @account)',
+                  parameters: QueryParameters.named({
+                    'group': group,
+                    'account': r[1],
+                  }),
+                  transaction: tx,
+                )).single.single
+                as bool;
+      final duplicate = admin && (r[10] as int) > 1;
+      final character = r[2] as String;
+      hits.add(
+        GroupMatch(
+          name: character,
+          portrait: '${r[3]}',
+          assigned: assigned,
+          selection: assigned
+              ? null
+              : await refs.seal(
+                  'add:$admin:$group:${role.name}',
+                  '${r[0]}:${r[1]}:${r[4]}:${r[5]}:${ssoDigest(character)}',
+                ),
+          main: admin ? r[7] as String? : null,
+          isMain: admin ? r[8] as bool? : null,
+          state: admin ? MemberState.values[r[9] as int] : null,
+          position: duplicate ? r[11] as int : null,
+          equalNames: duplicate ? r[10] as int : null,
+        ),
+      );
+    }
+    return GroupSearch(
+      status: AccessStatus.ok,
+      matches: hits,
+      more: rows.length > 5,
     );
   }
 
@@ -355,6 +578,7 @@ final class AccessGroupStore {
     )
     query, {
     int? group,
+    Future<AccessStatus> Function(CapabilityGate)? beforeSnapshot,
   }) async {
     final gate = CapabilityGate.forPod(session.serverpod);
     if (gate == null || SsoSessions.authenticationUnavailable(session)) {
@@ -372,6 +596,10 @@ final class AccessGroupStore {
               ? AccessStatus.denied
               : AccessStatus.unavailable,
         );
+      }
+      if (beforeSnapshot != null) {
+        final status = await beforeSnapshot(gate);
+        if (status != AccessStatus.ok) return failed(status);
       }
       final result = await session.db.transaction(
         (tx) async {

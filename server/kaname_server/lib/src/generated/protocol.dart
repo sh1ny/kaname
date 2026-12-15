@@ -31,9 +31,11 @@ import 'access_control/access_summary.dart' as _is7ocexd;
 import 'access_control/affiliation_sweep_phase.dart' as _i2nhbfac;
 import 'access_control/affiliation_sweep_report.dart' as _ip5mzj1b;
 import 'access_control/group_account.dart' as _iszpfbxw;
+import 'access_control/group_match.dart' as _iqyf05dr;
 import 'access_control/group_people.dart' as _i4vz47vb;
 import 'access_control/group_person.dart' as _iktvle3r;
 import 'access_control/group_role.dart' as _ixupbf8f;
+import 'access_control/group_search.dart' as _i0hcgnlz;
 import 'access_control/group_search_window_row.dart' as _ifvyshdx;
 import 'access_control/group_session_row.dart' as _igvsm1mv;
 import 'access_control/install_name_state.dart' as _ihre4y6x;
@@ -144,9 +146,11 @@ export 'access_control/access_summary.dart';
 export 'access_control/affiliation_sweep_phase.dart';
 export 'access_control/affiliation_sweep_report.dart';
 export 'access_control/group_account.dart';
+export 'access_control/group_match.dart';
 export 'access_control/group_people.dart';
 export 'access_control/group_person.dart';
 export 'access_control/group_role.dart';
+export 'access_control/group_search.dart';
 export 'access_control/group_search_window_row.dart';
 export 'access_control/group_session_row.dart';
 export 'access_control/install_name_state.dart';
@@ -271,9 +275,11 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i2nhbfac.AffiliationSweepPhase>,
           _is.getType<_ip5mzj1b.AffiliationSweepReport>,
           _is.getType<_iszpfbxw.GroupAccount>,
+          _is.getType<_iqyf05dr.GroupMatch>,
           _is.getType<_i4vz47vb.GroupPeople>,
           _is.getType<_iktvle3r.GroupPerson>,
           _is.getType<_ixupbf8f.GroupRole>,
+          _is.getType<_i0hcgnlz.GroupSearch>,
           _is.getType<_ifvyshdx.GroupSearchWindowRow>,
           _is.getType<_igvsm1mv.GroupSessionRow>,
           _is.getType<_ihre4y6x.InstallNameState>,
@@ -386,9 +392,11 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i2nhbfac.AffiliationSweepPhase?>,
           _is.getType<_ip5mzj1b.AffiliationSweepReport?>,
           _is.getType<_iszpfbxw.GroupAccount?>,
+          _is.getType<_iqyf05dr.GroupMatch?>,
           _is.getType<_i4vz47vb.GroupPeople?>,
           _is.getType<_iktvle3r.GroupPerson?>,
           _is.getType<_ixupbf8f.GroupRole?>,
+          _is.getType<_i0hcgnlz.GroupSearch?>,
           _is.getType<_ifvyshdx.GroupSearchWindowRow?>,
           _is.getType<_igvsm1mv.GroupSessionRow?>,
           _is.getType<_ihre4y6x.InstallNameState?>,
@@ -491,6 +499,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<String>?>,
           _is.getType<List<_ikbotfaf.AccessGroup>>,
           _is.getType<List<_iktvle3r.GroupPerson>>,
+          _is.getType<List<_iqyf05dr.GroupMatch>>,
           _is.getType<List<int>>,
           _is.getType<List<_iy5qnugu.InstalledPolicyRow>>,
           _is.getType<List<_iuknwcy9.EsiCallLogReceipt>>,
@@ -526,9 +535,11 @@ class Protocol extends _is.DatabaseSerializationManager
           'AffiliationSweepPhase',
           'AffiliationSweepReport',
           'GroupAccount',
+          'GroupMatch',
           'GroupPeople',
           'GroupPerson',
           'GroupRole',
+          'GroupSearch',
           'GroupSearchWindowRow',
           'GroupSessionRow',
           'InstallNameState',
@@ -3820,6 +3831,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _iszpfbxw.GroupAccount) {
       return _iszpfbxw.GroupAccount.fromJson(data) as T;
     }
+    if (t == _iqyf05dr.GroupMatch) {
+      return _iqyf05dr.GroupMatch.fromJson(data) as T;
+    }
     if (t == _i4vz47vb.GroupPeople) {
       return _i4vz47vb.GroupPeople.fromJson(data) as T;
     }
@@ -3828,6 +3842,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _ixupbf8f.GroupRole) {
       return _ixupbf8f.GroupRole.fromJson(data) as T;
+    }
+    if (t == _i0hcgnlz.GroupSearch) {
+      return _i0hcgnlz.GroupSearch.fromJson(data) as T;
     }
     if (t == _ifvyshdx.GroupSearchWindowRow) {
       return _ifvyshdx.GroupSearchWindowRow.fromJson(data) as T;
@@ -4190,6 +4207,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _is.getType<_iszpfbxw.GroupAccount?>()) {
       return (data != null ? _iszpfbxw.GroupAccount.fromJson(data) : null) as T;
     }
+    if (t == _is.getType<_iqyf05dr.GroupMatch?>()) {
+      return (data != null ? _iqyf05dr.GroupMatch.fromJson(data) : null) as T;
+    }
     if (t == _is.getType<_i4vz47vb.GroupPeople?>()) {
       return (data != null ? _i4vz47vb.GroupPeople.fromJson(data) : null) as T;
     }
@@ -4198,6 +4218,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _is.getType<_ixupbf8f.GroupRole?>()) {
       return (data != null ? _ixupbf8f.GroupRole.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i0hcgnlz.GroupSearch?>()) {
+      return (data != null ? _i0hcgnlz.GroupSearch.fromJson(data) : null) as T;
     }
     if (t == _is.getType<_ifvyshdx.GroupSearchWindowRow?>()) {
       return (data != null
@@ -4650,6 +4673,12 @@ class Protocol extends _is.DatabaseSerializationManager
               .toList()
           as T;
     }
+    if (t == List<_iqyf05dr.GroupMatch>) {
+      return (data as List)
+              .map((e) => deserialize<_iqyf05dr.GroupMatch>(e))
+              .toList()
+          as T;
+    }
     if (t == List<int>) {
       return (data as List).map((e) => deserialize<int>(e)).toList() as T;
     }
@@ -4773,9 +4802,11 @@ class Protocol extends _is.DatabaseSerializationManager
       _i2nhbfac.AffiliationSweepPhase => 'AffiliationSweepPhase',
       _ip5mzj1b.AffiliationSweepReport => 'AffiliationSweepReport',
       _iszpfbxw.GroupAccount => 'GroupAccount',
+      _iqyf05dr.GroupMatch => 'GroupMatch',
       _i4vz47vb.GroupPeople => 'GroupPeople',
       _iktvle3r.GroupPerson => 'GroupPerson',
       _ixupbf8f.GroupRole => 'GroupRole',
+      _i0hcgnlz.GroupSearch => 'GroupSearch',
       _ifvyshdx.GroupSearchWindowRow => 'GroupSearchWindowRow',
       _igvsm1mv.GroupSessionRow => 'GroupSessionRow',
       _ihre4y6x.InstallNameState => 'InstallNameState',
@@ -4918,12 +4949,16 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'AffiliationSweepReport';
       case _iszpfbxw.GroupAccount():
         return 'GroupAccount';
+      case _iqyf05dr.GroupMatch():
+        return 'GroupMatch';
       case _i4vz47vb.GroupPeople():
         return 'GroupPeople';
       case _iktvle3r.GroupPerson():
         return 'GroupPerson';
       case _ixupbf8f.GroupRole():
         return 'GroupRole';
+      case _i0hcgnlz.GroupSearch():
+        return 'GroupSearch';
       case _ifvyshdx.GroupSearchWindowRow():
         return 'GroupSearchWindowRow';
       case _igvsm1mv.GroupSessionRow():
@@ -5179,6 +5214,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'GroupAccount') {
       return deserialize<_iszpfbxw.GroupAccount>(data['data']);
     }
+    if (dataClassName == 'GroupMatch') {
+      return deserialize<_iqyf05dr.GroupMatch>(data['data']);
+    }
     if (dataClassName == 'GroupPeople') {
       return deserialize<_i4vz47vb.GroupPeople>(data['data']);
     }
@@ -5187,6 +5225,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'GroupRole') {
       return deserialize<_ixupbf8f.GroupRole>(data['data']);
+    }
+    if (dataClassName == 'GroupSearch') {
+      return deserialize<_i0hcgnlz.GroupSearch>(data['data']);
     }
     if (dataClassName == 'GroupSearchWindowRow') {
       return deserialize<_ifvyshdx.GroupSearchWindowRow>(data['data']);

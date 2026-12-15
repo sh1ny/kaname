@@ -42,6 +42,15 @@ final class AccessControlEndpoint extends Endpoint {
     String? after,
   ) => _store.people(session, groupId, role, after);
 
+  /// Finds a character only in the context of an authorized assignment.
+  Future<GroupSearch> groupSearch(
+    Session session,
+    String groupId,
+    GroupRole role,
+    bool admin,
+    String query,
+  ) => _store.search(session, groupId, role, admin, query);
+
   /// Reads one page of groups the current account may manage.
   Future<AccessGroupPage> groups(Session session, String? after) =>
       _store.groups(session, after);

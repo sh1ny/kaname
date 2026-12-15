@@ -137,6 +137,40 @@ class Endpoints extends _is.EndpointDispatch {
                     params['after'],
                   ),
         ),
+        'groupSearch': _is.MethodConnector(
+          name: 'groupSearch',
+          params: {
+            'groupId': _is.ParameterDescription(
+              name: 'groupId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'role': _is.ParameterDescription(
+              name: 'role',
+              type: _is.getType<_itx84ei4.GroupRole>(),
+              nullable: false,
+            ),
+            'admin': _is.ParameterDescription(
+              name: 'admin',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+            'query': _is.ParameterDescription(
+              name: 'query',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .groupSearch(
+                    session,
+                    params['groupId'],
+                    params['role'],
+                    params['admin'],
+                    params['query'],
+                  ),
+        ),
         'groups': _is.MethodConnector(
           name: 'groups',
           params: {

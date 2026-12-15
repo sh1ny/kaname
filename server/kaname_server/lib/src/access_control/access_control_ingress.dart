@@ -15,6 +15,7 @@ final class AccessControlIngress {
     'affiliationSweep',
     'groupIndex',
     'groupPeople',
+    'groupSearch',
     'groups',
     'assignments',
     'create',

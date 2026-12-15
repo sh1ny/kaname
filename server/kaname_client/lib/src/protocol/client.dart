@@ -29,6 +29,8 @@ import 'package:kaname_client/src/protocol/access_control/group_people.dart'
     as _ibhqeqf6;
 import 'package:kaname_client/src/protocol/access_control/group_role.dart'
     as _i9vn33k1;
+import 'package:kaname_client/src/protocol/access_control/group_search.dart'
+    as _ir3e0dw4;
 import 'package:kaname_client/src/protocol/access_control/install_policy_kind.dart'
     as _i0q4sfm2;
 import 'package:kaname_client/src/protocol/access_control/installed_policy_page.dart'
@@ -116,6 +118,18 @@ class EndpointAccessControl extends _isc.EndpointRef {
     'accessControl',
     'groupPeople',
     {'groupId': groupId, 'role': role, 'after': after},
+  );
+
+  /// Finds a character only in the context of an authorized assignment.
+  _ida.Future<_ir3e0dw4.GroupSearch> groupSearch(
+    String groupId,
+    _i9vn33k1.GroupRole role,
+    bool admin,
+    String query,
+  ) => caller.callServerEndpoint<_ir3e0dw4.GroupSearch>(
+    'accessControl',
+    'groupSearch',
+    {'groupId': groupId, 'role': role, 'admin': admin, 'query': query},
   );
 
   /// Reads one page of groups the current account may manage.

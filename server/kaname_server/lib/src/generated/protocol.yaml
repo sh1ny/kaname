@@ -4,6 +4,7 @@ accessControl:
   - affiliationSweep:
   - groupIndex:
   - groupPeople:
+  - groupSearch:
   - groups:
   - assignments:
   - create:

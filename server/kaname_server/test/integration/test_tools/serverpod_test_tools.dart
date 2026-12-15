@@ -30,6 +30,8 @@ import 'package:kaname_server/src/generated/access_control/group_people.dart'
     as _ibainqaw;
 import 'package:kaname_server/src/generated/access_control/group_role.dart'
     as _itx84ei4;
+import 'package:kaname_server/src/generated/access_control/group_search.dart'
+    as _ie4cidtj;
 import 'package:kaname_server/src/generated/access_control/install_policy_kind.dart'
     as _ibm954w7;
 import 'package:kaname_server/src/generated/access_control/installed_policy_page.dart'
@@ -398,6 +400,43 @@ class _AccessControlEndpoint {
           _localUniqueSession,
           _localCallContext.arguments,
         ) as _ida.Future<_ibainqaw.GroupPeople>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_ie4cidtj.GroupSearch> groupSearch(
+    _ist.TestSessionBuilder sessionBuilder,
+    String groupId,
+    _itx84ei4.GroupRole role,
+    bool admin,
+    String query,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'accessControl',
+            method: 'groupSearch',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'accessControl',
+          methodName: 'groupSearch',
+          parameters: _ist.testObjectToJson({
+            'groupId': groupId,
+            'role': role,
+            'admin': admin,
+            'query': query,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_ie4cidtj.GroupSearch>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

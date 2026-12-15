@@ -26,6 +26,7 @@ const _admissionEffects = {
   '_admittedTotals': _totals,
   '_groupPage': _groups,
   '_peoplePage': _groups,
+  '_assignmentMatches': _groups,
   '_assignmentPage': _groups,
   '_admittedPolicy': _install,
   '_admittedSweep': _install,
@@ -513,7 +514,9 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     final admittedOwner = _admissionEffects[method];
     if (admittedOwner != null &&
         (path != admittedOwner ||
-            !(method == '_groupPage' || method == '_peoplePage'
+            !(method == '_groupPage' ||
+                    method == '_peoplePage' ||
+                    method == '_assignmentMatches'
                 ? _usesAdmission(node, gateMethod: '_admit', arity: 2)
                 : _usesAdmission(node)))) {
       _report('$method without its live admission');
