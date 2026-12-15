@@ -179,8 +179,8 @@ Use self-contained fixtures and shipped inputs only. No tests read prose. Use fa
 
 ## 1. Record the assignment-only privacy exception
 
-- [ ] 1.1 Write ADR 0025 and link it from the architecture index. Carry constraint C1: only assignment reads cross accounts, only in the approved projections, until `privacy-scope` takes over. Check against ADRs 0006, 0021 and 0022 for admin discovery, inferred account links, memory-only images, no affiliations, no lookup logs and the view audit deferred to `member-consent`.
-- [ ] 1.2 Record the one-cutover recovery procedure in `deploy/README.md`. Walk it against D4: stop old writers, migrate, deploy matching builds and keep management closed during recovery rather than restoring the ID protocol. Check constraint C9 in the selection requirement covering retired calls. Verify the guide by inspection, not a prose test.
+- [x] 1.1 Write ADR 0025 and link it from the architecture index. Carry constraint C1: only assignment reads cross accounts, only in the approved projections, until `privacy-scope` takes over. Check against ADRs 0006, 0021 and 0022 for admin discovery, inferred account links, memory-only images, no affiliations, no lookup logs and the view audit deferred to `member-consent`.
+- [x] 1.2 Record the one-cutover recovery procedure in `deploy/README.md`. Walk it against D4: stop old writers, migrate, deploy matching builds and keep management closed during recovery rather than restoring the ID protocol. Check constraint C9 in the selection requirement covering retired calls. Verify the guide by inspection, not a prose test.
 
 ## 2. Preserve assignments and isolate session references
 

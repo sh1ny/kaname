@@ -335,6 +335,22 @@ character's account read as a member.
 A character outside the tree, or one that no rule matches, has no state and
 sees the no-access page.
 
+### Upgrading Groups and access
+
+Back up Postgres and stop all servers that can change groups. Run the stack's
+`migrate` service, then deploy the matching server and app builds together.
+Existing memberships and manager assignments keep their rights. A manager may
+see an unnamed member if the original assignment did not record a character.
+
+Check that an administrator can open **Corp → Groups and access** and that a
+delegated manager sees only their own groups. An older app cannot manage groups
+on the new server. If the app asks for a server update, check both builds.
+
+If the upgrade fails, keep group management offline. Restore the backup if
+needed, apply the migration and start matching builds before reopening access.
+Do not bring back a server that accepts assignments by account number, even
+temporarily. It would let callers bypass the character and account checks.
+
 ### Upgrading M2 sign-ins to member accounts
 
 Back up Postgres and stop the app server before running the stack's `migrate`
