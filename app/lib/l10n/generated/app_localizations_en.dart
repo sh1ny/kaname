@@ -2946,6 +2946,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accessCreate => 'Create group';
 
   @override
+  String get accessNoSession => 'Sign in to a secure server to check access.';
+
+  @override
   String get accessGroupName => 'Group name';
 
   @override

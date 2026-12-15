@@ -122,8 +122,11 @@ class _EditDialogState extends ConsumerState<CorpEditDialog> {
   @override
   void initState() {
     super.initState();
-    if (widget.edit.kind == EditKind.rename) {
-      final text = ref.read(corpProvider).groups.rows.single.label;
+    if (widget.edit.kind == EditKind.rename ||
+        widget.edit.kind == EditKind.create && widget.edit.name.isNotEmpty) {
+      final text = widget.edit.name.isNotEmpty
+          ? widget.edit.name
+          : ref.read(corpProvider).groups.rows.single.label;
       _name.value = TextEditingValue(
         text: text,
         selection: TextSelection(baseOffset: 0, extentOffset: text.length),

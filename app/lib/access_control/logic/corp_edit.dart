@@ -108,7 +108,7 @@ final class CorpEditor extends Notifier<GroupEdit?> {
       GroupEdit(
         kind,
         name: name,
-        originalName: kind == EditKind.rename
+        originalName: kind == EditKind.rename || kind == EditKind.archive
             ? view.groups.rows.single.label
             : null,
         enabled: enabled ?? false,
@@ -132,7 +132,6 @@ final class CorpEditor extends Notifier<GroupEdit?> {
 
   Future<void> _submit(GroupEdit command) async {
     final scope = ref.read(corpScopeProvider)!;
-    final before = ref.read(corpProvider).groups.rows.firstOrNull;
     final id = scope.group, revision = command.revision!, kind = command.kind;
     final checking = command.stage == EditStage.checking;
     state = command;
@@ -160,6 +159,7 @@ final class CorpEditor extends Notifier<GroupEdit?> {
                     revision,
                   ),
                 },
+          resume: _resume(command),
           check: checking,
           archive: kind == EditKind.archive,
         );
@@ -169,6 +169,17 @@ final class CorpEditor extends Notifier<GroupEdit?> {
         result == null) {
       return;
     }
+    _finish(command, result);
+  }
+
+  static CorpCompletion _resume(GroupEdit command) => (page, result) {
+    final editor = page.read(corpEditProvider.notifier);
+    editor.state = command;
+    editor._finish(command, result);
+  };
+
+  void _finish(GroupEdit command, AccessMutation result) {
+    final kind = command.kind, checking = command.stage == EditStage.checking;
     final current = ref.read(corpProvider).groups.rows.firstOrNull;
     final next = switch (result.status) {
       AccessStatus.notConfirmed => EditStage.unknown,
@@ -195,7 +206,7 @@ final class CorpEditor extends Notifier<GroupEdit?> {
     if (next == EditStage.saved && kind == EditKind.archive) {
       ref
           .read(connectedAccessProvider.notifier)
-          .archived(scope.access, before!.label);
+          .archived(ref.read(corpScopeProvider)!.access, command.originalName!);
     }
     state = next == EditStage.saved && kind == EditKind.create
         ? GroupEdit(kind, stage: next, name: result.groupId!)

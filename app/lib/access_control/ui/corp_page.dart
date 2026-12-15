@@ -5,6 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../esi_sso/logic/account.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../server/data/secure_for_admin.dart';
+import '../../server/data/server_address.dart';
+import '../../server/logic/server_status.dart';
 import '../../settings/ui/settings_screen.dart';
 import '../logic/access_visibility.dart';
 import '../logic/connected_access.dart';
@@ -43,6 +46,15 @@ class _CorpPageState extends ConsumerState<CorpPage> {
         l.gateCheckingAccess,
         l.corpCheckingDetail,
         announce: true,
+      );
+    }
+    if (access is AccessDisconnected) {
+      final target = ref.watch(serverTargetProvider);
+      return _notice(
+        l.corpUnavailable,
+        target is ConfiguredServer && !isSecureForAdmin(target.uri)
+            ? l.gateAddressInsecure
+            : l.accessNoSession,
       );
     }
     if (access is AccessReady && access.summary.managesGroups) {

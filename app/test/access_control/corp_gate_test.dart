@@ -108,6 +108,27 @@ void main() {
       });
     },
   );
+  for (final standalone in [false, true]) {
+    testWidgets(
+      'a disconnected address has an actionable explanation, not a dead retry: standalone=$standalone',
+      (t) async {
+        final r = CorpRig(t)
+          ..standalone = standalone
+          ..server = Uri.parse('http://remote.test/api/');
+        await r.open(detail, () async {
+          closed();
+          expect(
+            find.text(
+              standalone ? 'Sign in to a secure server to check access.' : 'Sign-in needs a secure address (https). Change the server to sign in.',
+            ),
+            findsOneWidget,
+          );
+          expect(find.text('Try again'), findsNothing);
+          expect(r.methods, isEmpty);
+        });
+      },
+    );
+  }
   for (final at in ['delay', 'retry', 'twice']) {
     testWidgets(
       'the shared deadline expires across busy and retry and drops late replies: $at',

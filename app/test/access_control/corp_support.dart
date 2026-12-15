@@ -140,6 +140,7 @@ final class CorpRig {
   late final ProviderContainer container;
   late final GoRouter router;
   bool admin = true, allowed = true, modern = true;
+  bool standalone = false;
   Uri server = origin;
   Size surface = const Size(1280, 920);
   bool dark = false;
@@ -241,7 +242,7 @@ final class CorpRig {
             (ref) => ref.watch(_viewer),
           ),
         serverTargetProvider.overrideWithBuild(
-          (_, _) => ConfiguredServer(server),
+          (_, _) => standalone ? const NoServer() : ConfiguredServer(server),
         ),
         accessSummaryRetryDelayProvider.overrideWithValue(
           () => const Duration(seconds: 2),

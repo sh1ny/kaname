@@ -4781,6 +4781,12 @@ abstract class AppLocalizations {
   /// **'Create group'**
   String get accessCreate;
 
+  /// No description provided for @accessNoSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to a secure server to check access.'**
+  String get accessNoSession;
+
   /// No description provided for @accessGroupName.
   ///
   /// In en, this message translates to:

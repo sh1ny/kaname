@@ -203,7 +203,8 @@ final class CorpAssignments extends Notifier<Assignment?> {
               action.reference,
               revision,
             ),
-      assignment: true,
+      resume: _resume(pending),
+      assignment: role,
       check: check,
       removingSelf: !action.add && action.row!.own
           ? (group: group, role: role, name: action.row!.name)
@@ -215,6 +216,23 @@ final class CorpAssignments extends Notifier<Assignment?> {
         result == null) {
       return;
     }
+    _finish(pending, result);
+  }
+
+  static CorpCompletion _resume(Assignment pending) =>
+      (page, result) => page
+          .read(corpAssignmentProvider.notifier)
+          ._finish(pending, result, restoring: true);
+
+  void _finish(
+    Assignment pending,
+    AccessMutation result, {
+    bool restoring = false,
+  }) {
+    final role = pending.role;
+    final check = pending.stage == AssignmentStage.checking;
+    final action = pending;
+    final owner = ref.read(corpProvider.notifier);
     final lookup = ref.read(corpLookupProvider.notifier);
     if (result.status == AccessStatus.lastAdministrator) {
       state = pending.at(AssignmentStage.last);
@@ -283,6 +301,8 @@ final class CorpAssignments extends Notifier<Assignment?> {
           ? pending.at(AssignmentStage.removed)
           : Assignment(role, AssignmentStage.present, row: row);
     }
+    // A resumed page reads both sections in order and pins the same receipt.
+    if (restoring) return;
     unawaited(
       owner.people(
         role,

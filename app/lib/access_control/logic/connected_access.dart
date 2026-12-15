@@ -85,6 +85,19 @@ final class AccessUnavailable extends ConnectedAccessState {
 /// Display-only confirmation, never a row or a reusable assignment reference.
 typedef SelfRemoval = ({String group, GroupRole role, String? name});
 
+/// Completes a submitted command against the newly authorized page, never
+/// against its discarded notifier. This must not issue another write.
+typedef CorpCompletion = void Function(Ref page, AccessMutation result);
+
+/// Only the submitted operation survives an unavailable post-write summary.
+typedef InterruptedChange = ({
+  bool admin,
+  GroupRole? role,
+  bool archived,
+  AccessMutation result,
+  CorpCompletion complete,
+});
+
 /// Identity (not value equality) is the fence for one set of protected replies.
 final class AccessReady extends ConnectedAccessState {
   /// Holds the confirmed result of one exact-session read.
@@ -157,6 +170,7 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
   bool? _refusedAdmin;
   (String, String, bool)? _opening;
   String? _archived;
+  InterruptedChange? _interrupted;
   ({
     SelfRemoval receipt,
     String origin,
@@ -185,9 +199,11 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     _refusedAdmin = null;
     _opening = null;
     _archived = null;
+    _interrupted = null;
     ref.onDispose(() => _pending?.cancel());
     if (client == null || viewer == null) return const AccessDisconnected._();
     ref.listen(connectedAccessVisibilityProvider, (before, path) {
+      _interrupted = null;
       _removed = null;
       if (path != corpPath ||
           before == null ||
@@ -234,8 +250,13 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
   /// Discards evidence contradicted by a protected read for this viewer only.
   ///
   /// The next explicit or foreground check may confirm access again.
-  void refuseRead(AccessReady issuedUnder, {SessionRefusal? refusal}) {
+  void refuseRead(
+    AccessReady issuedUnder, {
+    SessionRefusal? refusal,
+    InterruptedChange? interrupted,
+  }) {
     if (!identical(state, issuedUnder)) return;
+    _interrupted = interrupted;
     final viewer = ref.read(connectedAccountSessionProvider);
     _invalidate();
     _requested = false;
@@ -243,6 +264,16 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     if (refusal == SessionRefusal.checkSession && viewer != null) {
       unawaited(ref.read(accountProvider.notifier).checkSession(viewer));
     }
+  }
+
+  /// Archives have no remaining group to open. All other results must wait
+  /// for the selected group or index to confirm the caller's role again.
+  InterruptedChange? resumeCorp(Ref page, {required bool archived}) {
+    final held = _interrupted;
+    if (held == null || held.archived != archived) return null;
+    _interrupted = null;
+    held.complete(page, held.result);
+    return held;
   }
 
   /// Carry a label only through the immediately following detail navigation.
@@ -289,6 +320,7 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
   /// A delegate may have lost just this group, or the whole area.
   void recheckGroup(AccessReady issuedUnder, String? group) {
     if (identical(state, issuedUnder)) {
+      _interrupted = null;
       unawaited(
         _requestRead(
           refusedGroup: group,
@@ -344,12 +376,14 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     final generation = _summaryGeneration = _read;
     AccessSummary? result;
     var checkSession = false;
+    var refused = false;
     final read = _pending = accessRead<AccessSummary>(ref, client);
     try {
       result = await read.run((api) => api.summary());
     } on ServerpodClientHttpException catch (error) {
-      checkSession =
-          sessionRefusalOf(error.statusCode) == SessionRefusal.checkSession;
+      final refusal = sessionRefusalOf(error.statusCode);
+      checkSession = refusal == SessionRefusal.checkSession;
+      refused = refusal != null;
     }
     if (identical(_pending, read)) _pending = null;
     if (!ref.mounted ||
@@ -366,6 +400,18 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
       unawaited(ref.read(accountProvider.notifier).checkSession(viewer));
     }
     final account = viewer.pilot.memberId;
+    if (refused ||
+        result != null &&
+            result.status != AccessStatus.busy &&
+            result.status != AccessStatus.unavailable &&
+            (result.status != AccessStatus.ok ||
+                result.accountId != account ||
+                result.groupProtocol != 1 ||
+                !result.managesGroups ||
+                _interrupted?.admin !=
+                    result.capabilityIds.contains(accessAdminPermission))) {
+      _interrupted = null;
+    }
     if (state case AccessLoading(previousManagement: true)
         when result?.status == AccessStatus.ok &&
             result?.accountId == account &&

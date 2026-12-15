@@ -1696,6 +1696,7 @@
   "@accessLegacySearch": {"description": "Former page name, accepted only as a search term."},
   "accessAdministrators": "Administrators",
   "accessCreate": "Create group",
+  "accessNoSession": "Sign in to a secure server to check access.",
   "accessGroupName": "Group name",
   "accessArchive": "Archive group",
   "accessMembers": "Members",

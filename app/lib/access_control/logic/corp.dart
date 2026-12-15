@@ -185,6 +185,8 @@ final class Corp extends Notifier<CorpView> {
     if (!_current || _reads.isNotEmpty) return;
     final scope = _scope;
     final id = scope.group;
+    final frame = ref.read(connectedAccessProvider.notifier);
+    if (frame.resumeCorp(ref, archived: true) != null) return;
     final current = state.groups;
     state = CorpView(groups: current.pending(), revision: state.revision);
     final page = await _read((api) => api.groupIndex(id, current.next));
@@ -207,11 +209,22 @@ final class Corp extends Notifier<CorpView> {
       groups: current.append(page.groups, page.next, (g) => g.id),
       revision: page.revision,
     );
+    final held = frame.resumeCorp(ref, archived: false);
     if (id == null) return;
+    Future<void> firstPage(GroupRole role) {
+      final pin = held?.role == role ? held!.result.person : null;
+      return people(role, reload: pin != null, pin: pin);
+    }
+
     final protected = page.groups.single.isProtected;
-    await people(protected ? GroupRole.administrator : GroupRole.member);
-    if (_current && scope == _scope && !state.missing && !protected && _admin) {
-      await people(GroupRole.manager);
+    await firstPage(protected ? GroupRole.administrator : GroupRole.member);
+    if (_current &&
+        scope == _scope &&
+        !state.missing &&
+        !protected &&
+        _admin &&
+        !state.people.containsKey(GroupRole.manager)) {
+      await firstPage(GroupRole.manager);
     }
   }
 
@@ -347,8 +360,9 @@ final class Corp extends Notifier<CorpView> {
   /// Unknown outcomes have no automatic retry, including HTTP rate limits.
   Future<AccessMutation?> send(
     Future<AccessMutation> Function(EndpointAccessControl) request, {
+    required CorpCompletion resume,
     bool check = false,
-    bool assignment = false,
+    GroupRole? assignment,
     bool archive = false,
     SelfRemoval? removingSelf,
   }) async {
@@ -397,7 +411,25 @@ final class Corp extends Notifier<CorpView> {
       if (granted == null ||
           granted.status != AccessStatus.ok ||
           granted.accountId != old.accountId) {
-        frame.refuseRead(_currentGrant);
+        final temporary =
+            granted == null ||
+            granted.status == AccessStatus.busy ||
+            granted.status == AccessStatus.unavailable;
+        frame.refuseRead(
+          _currentGrant,
+          interrupted: temporary
+              ? (
+                  admin: _admin,
+                  role: assignment,
+                  archived:
+                      archive &&
+                      result.status == AccessStatus.ok &&
+                      (!check || result.groupId == null),
+                  result: result,
+                  complete: resume,
+                )
+              : null,
+        );
         return null;
       }
       final sameRights = listEquals(granted.capabilityIds, old.capabilityIds);
@@ -421,7 +453,7 @@ final class Corp extends Notifier<CorpView> {
       }
       final id = scope.group;
       // A confirmed absence after archive or a creation will change routes.
-      if (!assignment) {
+      if (assignment == null) {
         if (archive && !check && result.status != AccessStatus.invalid) {
           return result;
         }

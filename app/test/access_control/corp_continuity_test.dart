@@ -150,6 +150,199 @@ void main() {
       },
     );
   }
+  for (final outcome in [
+    'confirmed',
+    'lost',
+    'role',
+    'group',
+    'session',
+    'refused',
+    'missing',
+  ]) {
+    testWidgets(
+      'after a summary outage restore just the same authorized Add: $outcome',
+      (t) async {
+        final r = CorpRig(t);
+        final added = person('Pilot');
+        r.replies['groupSearch'] = (_) => found([hit('Pilot')]);
+        r.replies['groupAssignment'] = (_) =>
+            outcome == 'lost' ? failure() : changed(row: added, inserted: true);
+        await r.open(detail, () async {
+          await r.typeName('Pil');
+          r.replies['summary'] = (_) => failure();
+          await r.tap('Add');
+          expect(find.text('Try again'), findsOneWidget);
+          expect(find.text('Data team'), findsNothing);
+          expect(find.textContaining('Pilot'), findsNothing);
+          r.replies.remove('summary');
+          switch (outcome) {
+            case 'group':
+              r.router.go('$corp?group=9');
+            case 'session':
+              r.replace(await testSession(token: 'c' * 43));
+            default:
+              if (outcome == 'role') r.admin = false;
+              if (outcome == 'missing') {
+                r.replies['groupIndex'] = (_) =>
+                    reply({'status': 'notFound', 'groups': <Fields>[]});
+              }
+              if (outcome == 'refused') {
+                r.replies['summary'] = (_) => failure(403);
+              }
+              if (outcome == 'confirmed') {
+                r.replies['summary'] = (_) => failure();
+                await r.tap('Try again');
+                await t.pump(const Duration(seconds: 11));
+                r.replies.remove('summary');
+                r.replies['groupPeople'] = (q) => peopleOf([
+                  if (q['role'] == 'member') added,
+                ], revision: 'r4');
+              }
+              await r.tap('Try again');
+              if (outcome == 'refused') {
+                r.replies.remove('summary');
+                await r.tap('Try again');
+              }
+          }
+          await t.pumpAndSettle();
+          expect(r.sent('groupAssignment'), hasLength(1));
+          if (outcome == 'confirmed') {
+            expect(find.text('Pilot was added to Data team.'), findsOneWidget);
+            r.replies['groupAssignment'] = (_) => changed(revision: 'r5');
+            await r.tap('Undo');
+            expect(r.sent('groupAssignment').last['revision'], 'r4');
+            expect(r.sent('groupAssignment').last['reference'], 'remove-Pilot');
+          } else if (outcome == 'lost') {
+            r.replies['groupAssignmentCheck'] = (_) => changed(row: added);
+            await r.tap('Check');
+            expect(
+              r.sent('groupAssignmentCheck').single,
+              r.sent('groupAssignment').single,
+            );
+            expect(find.text('Pilot was added to Data team.'), findsOneWidget);
+            expect(find.text('Undo'), findsNothing);
+          } else {
+            expect(find.textContaining('Pilot'), findsNothing);
+            expect(find.text('Undo'), findsNothing);
+            expect(find.text('Check'), findsNothing);
+          }
+        });
+      },
+    );
+  }
+  for (final command in [
+    'Remove',
+    'Undo',
+    'Rename',
+    'Archive group',
+    'New group',
+    'Manage static data',
+  ]) {
+    testWidgets('a summary outage does not erase the pending $command', (
+      t,
+    ) async {
+      final r = CorpRig(t);
+      final method = switch (command) {
+        'Archive group' => 'groupArchive',
+        'Rename' => 'groupRename',
+        'New group' => 'groupCreate',
+        'Manage static data' => 'groupRight',
+        _ => 'groupAssignment',
+      };
+      r.replies['groupSearch'] = (_) => found([hit('Pilot')]);
+      r.replies[method] = (q) {
+        if (command == 'Undo' && q['add'] == true) {
+          return changed(row: person('Pilot'), inserted: true);
+        }
+        r.replies['summary'] = (_) => failure();
+        return command == 'Archive group' ? changed() : failure();
+      };
+      await r.open(command == 'New group' ? corp : detail, () async {
+        switch (command) {
+          case 'Undo':
+            await r.typeName('Pil');
+            await r.tap('Add');
+            await r.tap('Undo');
+          case 'Remove' || 'Archive group':
+            await r.tap(command);
+            await r.tap(command);
+          case 'Rename' || 'New group':
+            await r.tap(command);
+            await t.enterText(find.byType(EditableText).last, 'Fleet');
+            await r.tap(command == 'Rename' ? 'Save name' : 'Create group');
+          default:
+            await r.tap(command);
+        }
+        final before = r.sent(method).length;
+        expect(find.text('Check'), findsNothing);
+        r.replies.remove('summary');
+        if (command == 'Archive group') {
+          r.replies['groupIndex'] = (_) => pageOf([]);
+        }
+        await r.tap('Try again');
+        if (command == 'Archive group') {
+          expect(r.location.toString(), corp);
+          expect(find.text('Data team was archived.'), findsOneWidget);
+        } else {
+          r.replies['groupCheck'] = (_) => reply({
+            'status': 'ok',
+            'revision': 'r3',
+            if (command != 'New group') 'groupId': '8',
+          });
+          r.replies['groupAssignmentCheck'] = (_) => changed();
+          await r.tap('Check');
+          expect(find.text('Check'), findsNothing);
+          if (command == 'Rename' || command == 'New group') {
+            expect(
+              t
+                  .widget<EditableText>(find.byType(EditableText).last)
+                  .controller
+                  .text,
+              'Fleet',
+            );
+          }
+        }
+        expect(r.sent(method), hasLength(before));
+      });
+    });
+  }
+  testWidgets(
+    'resuming a manager Add preserves read order and the server receipt',
+    (t) async {
+      final r = CorpRig(t);
+      final member = Completer<http.Response>();
+      final pilot = person('Pilot');
+      r.replies['groupSearch'] = (_) => found([hit('Pilot')]);
+      r.replies['groupAssignment'] = (_) => changed(row: pilot, inserted: true);
+      await r.open(detail, () async {
+        await r.tap('Add a manager');
+        await r.typeName('Pil');
+        r.replies['summary'] = (_) => failure();
+        await r.tap('Add');
+        final before = r.sent('groupPeople').length;
+        r.replies.remove('summary');
+        r.replies['groupPeople'] = (q) => q['role'] == 'member'
+            ? member.future
+            : peopleOf([person('Older'), pilot]);
+        await r.tap('Try again');
+        expect(r.sent('groupPeople').skip(before).map((q) => q['role']), [
+          'member',
+        ]);
+        expect(find.text('Pilot now manages Data team.'), findsOneWidget);
+        member.complete(peopleOf([]));
+        await t.pumpAndSettle();
+        expect(r.sent('groupPeople').skip(before).map((q) => q['role']), [
+          'member',
+          'manager',
+        ]);
+        expect(
+          t.getTopLeft(find.text('Pilot')).dy,
+          lessThan(t.getTopLeft(find.text('Older')).dy),
+        );
+        expect(find.text('Undo'), findsOneWidget);
+      });
+    },
+  );
   for (final change in ['session', 'group', 'role']) {
     for (final at in [
       'groupAssignment',
