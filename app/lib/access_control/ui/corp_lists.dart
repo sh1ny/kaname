@@ -15,6 +15,7 @@ import '../logic/corp.dart';
 import '../logic/corp_edit.dart';
 import '../logic/corp_lookup.dart';
 import '../logic/corp_people.dart';
+import 'corp_confirmation.dart';
 import 'corp_edit.dart';
 import 'corp_portrait.dart';
 import 'corp_rights.dart';
@@ -254,7 +255,11 @@ class _CorpListsState extends ConsumerState<CorpLists> {
         ),
     ];
     return CorpModal(
-      dialog: edit?.dialog == true ? CorpEditDialog(edit!) : null,
+      dialog: edit?.dialog == true
+          ? CorpEditDialog(edit!)
+          : assignment?.dialog == true && group != null
+          ? CorpConfirmation(group, assignment!, admin: _admin)
+          : null,
       child: SettingsPhoneControls(
         child: LayoutBuilder(
           builder: (_, box) {
@@ -387,13 +392,14 @@ class _CorpListsState extends ConsumerState<CorpLists> {
     );
     if (!_admin) return [left];
     final right = [
-      if (!group.isProtected) ...[
+      if (group.isProtected)
+        _panel(context, const SliverToBoxAdapter(child: AdministratorRights()))
+      else ...[
         _panel(context, SliverToBoxAdapter(child: CorpRights(group))),
         const SliverToBoxAdapter(child: SizedBox(height: EmberSpace.xl)),
         section(GroupRole.manager),
       ],
     ];
-    if (right.isEmpty) return [left];
     if (!wide) {
       return [
         left,
@@ -481,6 +487,8 @@ class _Section extends ConsumerStatefulWidget {
 }
 
 class _SectionState extends ConsumerState<_Section> {
+  final _rowFocus = FocusNode();
+  String? _focusKey;
   final _heading = FocusNode(skipTraversal: true);
   final _retry = FocusNode();
   final _newRows = FocusNode(skipTraversal: true);
@@ -488,6 +496,7 @@ class _SectionState extends ConsumerState<_Section> {
   bool get _admin => widget.scope.access.allows(accessAdminPermission);
   @override
   void dispose() {
+    _rowFocus.dispose();
     _heading.dispose();
     _retry.dispose();
     _newRows.dispose();
@@ -520,6 +529,50 @@ class _SectionState extends ConsumerState<_Section> {
     final l = AppLocalizations.of(context);
     final role = widget.role;
     final list = widget.list;
+    final assignment = ref.watch(corpAssignmentProvider);
+    final edit = ref.watch(corpEditProvider);
+    final locked =
+        assignment?.busy == true ||
+        assignment?.uncertain == true ||
+        edit?.busy == true ||
+        edit?.uncertain == true;
+    ref.listen(corpAssignmentProvider, (old, next) {
+      if (!mounted ||
+          old?.role != role ||
+          old?.row == null ||
+          old!.add ||
+          old.stage == AssignmentStage.last) {
+        return;
+      }
+      if (next != null && (next.role != role || next.dialog || next.busy)) {
+        return;
+      }
+      final rows = widget.list.rows;
+      final index = rows.indexWhere((p) => p.key == old.row!.key);
+      final target = next?.stage == AssignmentStage.removed ? index + 1 : index;
+      _focusKey = next?.stage == AssignmentStage.present
+          ? next!.row!.key
+          : index >= 0 && target < widget.list.shown
+          ? rows[target].key
+          : null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            ref.read(corpScopeProvider) != widget.scope ||
+            ref.read(corpAssignmentProvider) != next) {
+          return;
+        }
+        final node = _focusKey != null && _rowFocus.context != null
+            ? _rowFocus
+            : _heading;
+        node.requestFocus();
+        if (node.context != null) {
+          Scrollable.ensureVisible(
+            node.context!,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          );
+        }
+      });
+    });
     final (label, loading, failure) = switch (role) {
       GroupRole.member => (
         l.accessMembers,
@@ -561,9 +614,25 @@ class _SectionState extends ConsumerState<_Section> {
             ),
           ),
         ),
-        if (role != GroupRole.administrator)
+        SliverToBoxAdapter(
+          child: CorpSearch(role, widget.group, admin: _admin),
+        ),
+        if (role == GroupRole.administrator)
           SliverToBoxAdapter(
-            child: CorpSearch(role, widget.group, admin: _admin),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: EmberSpace.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l.corpKeepSecond),
+                  if (widget.group.activeAdmins == 1)
+                    AdminNotice(
+                      title: l.corpOnlyOne,
+                      detail: l.corpOnlyOneDetail,
+                    ),
+                ],
+              ),
+            ),
           ),
         if (list.rows.isNotEmpty)
           _panel(
@@ -572,7 +641,7 @@ class _SectionState extends ConsumerState<_Section> {
               itemCount: list.shown,
               itemBuilder: (_, i) {
                 final p = list.rows[i];
-                final row = _person(l, p, i, count);
+                final row = _person(l, p, i, count, locked, assignment);
                 return i == _firstNew
                     ? Focus(
                         focusNode: _newRows,
@@ -617,14 +686,39 @@ class _SectionState extends ConsumerState<_Section> {
     );
   }
 
-  Widget _person(AppLocalizations l, GroupPerson p, int index, int count) {
+  Widget _person(
+    AppLocalizations l,
+    GroupPerson p,
+    int index,
+    int count,
+    bool locked,
+    Assignment? assignment,
+  ) {
+    final closed =
+        assignment?.role == widget.role &&
+        assignment?.closed == true &&
+        assignment?.row?.key == p.key &&
+        assignment!.uncertain;
+    final actions = ref.read(corpAssignmentProvider.notifier);
     final colors = EmberColors.of(context);
     final detail = personDetail(l, p, _admin);
     final title = p.name ?? (_admin ? l.corpUnknown : l.corpHidden);
+    final button = closed
+        ? l.corpCheck
+        : p.name == null
+        ? (_admin ? l.corpRemoveUnknownAccount : l.corpRemoveHidden)
+        : l.corpRemoveLabel(
+            p.equalNames == null ? title : '$title, ${_spoken(detail)}',
+          );
     final description = [
       p.name ?? (_admin ? l.corpUnknownSpoken : l.corpHiddenSpoken),
       if (p.name != null && detail.isNotEmpty) _spoken(detail),
       l.corpPosition('${index + 1}', '$count'),
+      if (widget.role == GroupRole.administrator &&
+          p.account?.eligible == false)
+        l.corpNoSignIn,
+      if (p.own) l.accessYou,
+      if (closed) l.corpNotResolved,
     ].join(', ');
     final label =
         '$description.${p.name == null && !_admin ? ' ${l.corpHiddenDetail}' : ''}';
@@ -651,8 +745,12 @@ class _SectionState extends ConsumerState<_Section> {
                     children: [
                       Text(title, style: EmberType.control),
                       if (p.own) Text(l.accessYou),
+                      if (widget.role == GroupRole.administrator &&
+                          p.account?.eligible == false)
+                        Text(l.corpNoSignIn),
                     ],
                   ),
+                  if (closed) Text(l.corpNotResolved),
                   if (detail.isNotEmpty)
                     Text(
                       detail,
@@ -662,6 +760,19 @@ class _SectionState extends ConsumerState<_Section> {
                     ),
                 ],
               ),
+            ),
+          ),
+          TextButton(
+            focusNode: _focusKey == p.key ? _rowFocus : null,
+            onPressed: closed
+                ? (assignment.busy ? null : actions.check)
+                : locked
+                ? null
+                : () => actions.askRemove(widget.role, p),
+            child: Semantics(
+              excludeSemantics: true,
+              label: button,
+              child: Text(closed ? l.corpCheck : l.accessRemove),
             ),
           ),
         ],

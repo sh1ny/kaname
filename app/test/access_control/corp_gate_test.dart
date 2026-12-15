@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kaname_app/access_control/logic/connected_access.dart';
 import 'package:kaname_app/access_control/logic/corp.dart';
+import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:material_ui/material_ui.dart' show AppLifecycleState;
 
 import '../support/test_sessions.dart';
@@ -169,6 +170,41 @@ void main() {
       });
     },
   );
+  for (final block in [true, false]) {
+    testWidgets(
+      'losing authority dismisses the active question and refreshes standing: no access=$block',
+      (t) async {
+        final r = CorpRig(t);
+        final browser = r.web();
+        await r.open(detail, () async {
+          await r.tap('Remove');
+          expect(find.text('Cancel'), findsOneWidget);
+          final initialReads = browser.server.to('/auth/esi/viewer').length;
+          browser.server.standings[browser.server.cookie!] = block
+              ? 'noAccess'
+              : 'member';
+          r.allowed = false;
+          await r.container.read(connectedAccessProvider.notifier).refresh();
+          await t.pumpAndSettle();
+          closed();
+          expect(find.text('Cancel'), findsNothing);
+          expect(r.sent('groupAssignment'), isEmpty);
+          expect(
+            browser.server.to('/auth/esi/viewer').length,
+            initialReads + 1,
+          );
+          if (block) {
+            expect(r.container.read(gateProvider), isA<GateNoAccess>());
+          } else {
+            expect(
+              find.textContaining("can't open this page any more"),
+              findsOneWidget,
+            );
+          }
+        });
+      },
+    );
+  }
   for (final loss in ['revoked', 'replacement', 'foreground', 'group']) {
     testWidgets(
       'an old assignment reply cannot restore data after same-bearer revocation: $loss',

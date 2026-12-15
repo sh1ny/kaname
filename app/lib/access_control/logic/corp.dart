@@ -337,6 +337,7 @@ final class Corp extends Notifier<CorpView> {
     bool check = false,
     bool assignment = false,
     bool archive = false,
+    bool removingSelf = false,
   }) async {
     if (!_current || state.missing || _sending) return null;
     final scope = _scope;
@@ -351,6 +352,14 @@ final class Corp extends Notifier<CorpView> {
       }
       if (!active()) return null;
       result ??= AccessMutation(status: AccessStatus.notConfirmed);
+      if (removingSelf &&
+          result.status == AccessStatus.ok &&
+          result.person == null) {
+        await ref
+            .read(connectedAccessProvider.notifier)
+            .afterSelfRemoval(scope.access);
+        return null;
+      }
       if (result.status == AccessStatus.denied) {
         ref
             .read(connectedAccessProvider.notifier)

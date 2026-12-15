@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../esi_sso/logic/account.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../settings/ui/settings_screen.dart';
 import '../logic/access_visibility.dart';
@@ -20,13 +21,18 @@ final class CorpPage extends ConsumerStatefulWidget {
 
 class _CorpPageState extends ConsumerState<CorpPage> {
   Object? _openedFor;
+  String? _protected;
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final path = ref.watch(connectedAccessVisibilityProvider);
     final access = ref.watch(connectedAccessProvider);
-    final client = ref.watch(connectedAccessClientProvider);
-    if (!identical(client, _openedFor)) _openedFor = null;
+    final viewer = ref.watch(connectedAccountSessionProvider);
+    final binding = viewer == null ? null : (viewer.origin, viewer.credential);
+    if (binding != _openedFor) {
+      _openedFor = null;
+      _protected = null;
+    }
     final opened = _openedFor != null;
     if (path != null && path != accessDestination(widget.location)) {
       _openedFor = null;
@@ -45,7 +51,22 @@ class _CorpPageState extends ConsumerState<CorpPage> {
       }
       final scope = ref.watch(corpScopeProvider);
       if (scope != null) {
+        if (scope.group != null &&
+            _protected == scope.group &&
+            !access.allows(accessAdminPermission)) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && ref.read(corpScopeProvider) == scope) {
+              context.go(corpPath);
+            }
+          });
+          return _notice(l.gateCheckingAccess, l.corpCheckingDetail);
+        }
         final view = ref.watch(corpProvider);
+        if (!view.groups.loading) {
+          _protected = view.groups.rows.firstOrNull?.isProtected == true
+              ? scope.group
+              : null;
+        }
         if (view.missing) {
           final admin = access.allows(accessAdminPermission);
           return _notice(
@@ -56,7 +77,7 @@ class _CorpPageState extends ConsumerState<CorpPage> {
             run: () => context.go(corpPath),
           );
         }
-        _openedFor = client;
+        _openedFor = binding;
         return CorpLists(
           key: ObjectKey(scope.access),
           scope: scope,

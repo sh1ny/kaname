@@ -122,6 +122,12 @@ class _SearchState extends ConsumerState<CorpSearch> {
       }
     });
     ref.listen(corpAssignmentProvider, (before, next) {
+      if (before?.role == role &&
+          next == null &&
+          (before?.add == true || before?.stage == AssignmentStage.last)) {
+        _focus(_field);
+      }
+      if (next?.dialog == true) return;
       if (next?.role != role || next == null || before?.stage == next.stage) {
         return;
       }
@@ -142,6 +148,7 @@ class _SearchState extends ConsumerState<CorpSearch> {
         _manager && active == null && action?.stage != AssignmentStage.added;
     final panel =
         active != null &&
+        action?.dialog != true &&
         active.stage != LookupStage.typing &&
         (action == null ||
             action.stage == AssignmentStage.sending ||
@@ -191,7 +198,18 @@ class _SearchState extends ConsumerState<CorpSearch> {
         else ...[
           Row(
             children: [
-              Expanded(child: field),
+              Expanded(
+                child: CallbackShortcuts(
+                  bindings: {
+                    if (panel &&
+                        admin &&
+                        active.rows.any((row) => !row.assigned))
+                      const SingleActivator(LogicalKeyboardKey.tab):
+                          _first.requestFocus,
+                  },
+                  child: field,
+                ),
+              ),
               if (!admin)
                 TextButton(
                   focusNode: _find,
@@ -216,9 +234,11 @@ class _SearchState extends ConsumerState<CorpSearch> {
             ),
           ),
         ],
-        if (action != null && !action.busy ||
-            action?.stage == AssignmentStage.checking)
-          _notice(l, action!),
+        if (action != null &&
+            !action.dialog &&
+            (!action.busy || action.stage == AssignmentStage.checking) &&
+            !(action.closed && action.uncertain))
+          _notice(l, action),
         if (panel && !floating) _results(l, active, action, locked),
       ],
     );
@@ -412,7 +432,10 @@ class _SearchState extends ConsumerState<CorpSearch> {
   Widget _live(String text) =>
       Semantics(liveRegion: true, container: true, child: Text(text));
   Widget _notice(AppLocalizations l, Assignment change) {
-    final name = change.match?.name ?? change.row?.name ?? l.corpUnknown;
+    final name =
+        change.match?.name ??
+        change.row?.name ??
+        (widget.admin ? l.corpThisAccountUpper : l.corpThisMemberUpper);
     final group = widget.group.label;
     Widget button(String text, VoidCallback? run) =>
         TextButton(focusNode: _action, onPressed: run, child: Text(text));
@@ -460,6 +483,9 @@ class _SearchState extends ConsumerState<CorpSearch> {
                 : l.corpRemoved(name, group),
           ),
         ],
+        AssignmentStage.asking ||
+        AssignmentStage.ineligible ||
+        AssignmentStage.last ||
         AssignmentStage.sending => const [],
       },
     );

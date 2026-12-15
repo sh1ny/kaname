@@ -234,6 +234,23 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     if (identical(state, from)) _archived = name;
   }
 
+  /// No protected controls between a self-removal and the new standing.
+  Future<void> afterSelfRemoval(AccessReady from) async {
+    if (!identical(state, from)) return;
+    _invalidate();
+    _loading();
+    final generation = _read;
+    final known = await ref
+        .read(accountProvider.notifier)
+        .reloadViewer(checkingAccess: true);
+    if (!ref.mounted || _read != generation) return;
+    if (!known) {
+      state = const AccessUnavailable._();
+      return;
+    }
+    await refresh();
+  }
+
   /// A delegate may have lost just this group, or the whole area.
   void recheckGroup(AccessReady issuedUnder, String? group) {
     if (identical(state, issuedUnder)) {
@@ -306,6 +323,25 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
       unawaited(ref.read(accountProvider.notifier).checkSession(viewer));
     }
     final account = viewer.pilot.memberId;
+    if (state case AccessLoading(previousManagement: true)
+        when result?.status == AccessStatus.ok &&
+            result?.accountId == account &&
+            result?.managesGroups == false &&
+            ref.read(connectedAccessVisibilityProvider)?.startsWith(corpPath) ==
+                true) {
+      final known = await ref
+          .read(accountProvider.notifier)
+          .reloadViewer(checkingAccess: true);
+      if (!ref.mounted ||
+          generation != _read ||
+          !identical(ref.read(connectedAccessClientProvider), client)) {
+        return;
+      }
+      if (!known) {
+        state = const AccessUnavailable._();
+        return;
+      }
+    }
     final opening = _opening;
     _opening = null;
     final archived = _archived;

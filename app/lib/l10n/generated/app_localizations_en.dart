@@ -4248,6 +4248,235 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get corpKeepSecond =>
+      'Keep a second administrator on a separate account. The last active one can\'t be removed.';
+
+  @override
+  String get corpAdminAction => 'Manage groups and access';
+
+  @override
+  String get corpAdminGroups => 'every group, and who is an administrator';
+
+  @override
+  String get corpHealth => 'See the health of this install';
+
+  @override
+  String get corpHealthDetail =>
+      'with the organisation tree and the member-state rules';
+
+  @override
+  String get corpTotals => 'See EVE request totals';
+
+  @override
+  String get corpTotalsDetail => 'for the whole server, without names';
+
+  @override
+  String get corpAdminFixed =>
+      'These rights belong to administrators and can\'t be changed here.';
+
+  @override
+  String get corpOnlyOne => 'Only one administrator can sign in.';
+
+  @override
+  String get corpOnlyOneDetail =>
+      'If they lose access, nobody can manage this Kaname. Add a second one on a separate account.';
+
+  @override
+  String corpAppoint(String name) {
+    return 'Make $name an administrator?';
+  }
+
+  @override
+  String get corpWhole =>
+      'Their whole account gets every right on this Kaname. They can manage all groups and remove other administrators, you too.';
+
+  @override
+  String get corpMakeAdmin => 'Make administrator';
+
+  @override
+  String get corpChose =>
+      'More than one character here has this name. You chose:';
+
+  @override
+  String get corpChoseRow =>
+      'More than one row in this list has this name. You chose:';
+
+  @override
+  String get corpIneligible =>
+      'None of their characters can sign in to Kaname now, and an administrator must be able to.';
+
+  @override
+  String corpConfirmRemove(String name, String group) {
+    return 'Remove $name from $group?';
+  }
+
+  @override
+  String corpConfirmManager(String name, String group) {
+    return 'Remove $name as a manager of $group?';
+  }
+
+  @override
+  String corpMayManage(String group) {
+    return '$group lets its members manage static data.';
+  }
+
+  @override
+  String get corpWholeLeaves =>
+      'The whole account leaves the group. Something else, such as another group, may still give them the same.';
+
+  @override
+  String get corpYouLeave =>
+      'Your whole account leaves the group. Something else, such as another group, may still give you the same.';
+
+  @override
+  String get corpNoGrant =>
+      'The group gives no rights yet. The whole account leaves it.';
+
+  @override
+  String get corpNoGrantYou =>
+      'The group gives no rights yet. Your whole account leaves it.';
+
+  @override
+  String get corpOnlyAccess =>
+      'They are neither a member nor a guest. If this group is their only way into Kaname, they can\'t open it any more.';
+
+  @override
+  String get corpDelegateWarning =>
+      'The whole account leaves the group and gets nothing through it any more. Something else, such as another group, may still give them the same.';
+
+  @override
+  String get corpDelegateSelf =>
+      'Your whole account leaves the group and gets nothing through it any more. Something else, such as another group, may still give you the same.';
+
+  @override
+  String get corpIfOnly =>
+      'If this group is their only way into Kaname, they can\'t open it any more.';
+
+  @override
+  String get corpYouOnly =>
+      'If this group is your only way into Kaname, you can\'t open it any more.';
+
+  @override
+  String get corpLoseDelegation =>
+      'They can no longer add or remove its members, unless they are also an administrator. If they are also a member, they stay one.';
+
+  @override
+  String get corpLoseYourDelegation =>
+      'You can no longer add or remove its members, unless you are also an administrator. If you are also a member, you stay one.';
+
+  @override
+  String get corpIfDelegation =>
+      'If managing this group is their only way into Kaname, they can\'t open it any more.';
+
+  @override
+  String get corpIfYourDelegation =>
+      'If managing this group is your only way into Kaname, you can\'t open it any more.';
+
+  @override
+  String get corpRemoveManager => 'Remove as manager';
+
+  @override
+  String get corpAdminCan => 'Administrators can:';
+
+  @override
+  String get corpManageAccess => 'manage groups and access';
+
+  @override
+  String get corpManageStatic => 'manage static data';
+
+  @override
+  String get corpOpenAdmin => 'open the Admin pages';
+
+  @override
+  String get corpAdminLeaves =>
+      'The whole account leaves the group. Something else, such as another group, may still give them some of this.';
+
+  @override
+  String get corpYourself => 'yourself';
+
+  @override
+  String get corpSelfWarning =>
+      'Administrators have every right on this Kaname. You leave the group at once, but something else, such as another group, may still give you some of its rights. This page closes, and you can\'t add yourself back.';
+
+  @override
+  String get corpRemoveSelf => 'Remove myself';
+
+  @override
+  String corpRemoving(String name) {
+    return 'Removing $name.';
+  }
+
+  @override
+  String get corpNotResolved =>
+      'Kaname doesn\'t know yet whether this person was removed.';
+
+  @override
+  String get corpNoAccount => 'Kaname can\'t show whose account this is.';
+
+  @override
+  String get corpNoCharacter => 'It knows no character of it.';
+
+  @override
+  String get corpGivesNothing => 'The group gives no rights yet.';
+
+  @override
+  String get corpOtherGroup =>
+      'Something else, such as another group, may still give this account the same.';
+
+  @override
+  String get corpCannotReAdd =>
+      'You can\'t find it by name, so you can\'t add it back.';
+
+  @override
+  String get corpUnknownToYou => 'Kaname can\'t show you who this is.';
+
+  @override
+  String get corpMayKnow =>
+      'An admin may be able to see it. Ask one first if you aren\'t sure.';
+
+  @override
+  String get corpFullToAdd =>
+      'To add them back, you need the full name of one of their characters.';
+
+  @override
+  String get corpThisMember => 'this member';
+
+  @override
+  String get corpThisMemberUpper => 'This member';
+
+  @override
+  String get corpThisAccount => 'this account';
+
+  @override
+  String get corpThisAccountUpper => 'This account';
+
+  @override
+  String get corpRemoveHidden => 'Remove the member without a name to show';
+
+  @override
+  String get corpRemoveUnknownAccount =>
+      'Remove the account without a character name';
+
+  @override
+  String corpRemoveLabel(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String corpLast(String name) {
+    return '$name is the last active administrator.';
+  }
+
+  @override
+  String get corpNeedAdmin => 'Without one, nobody could manage this Kaname.';
+
+  @override
+  String get corpOthers => 'The others on the list can\'t sign in.';
+
+  @override
+  String get corpAppointFirst => 'Add another administrator first.';
+
+  @override
   String get pageAccessManagement => 'Groups and access';
 
   @override

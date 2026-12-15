@@ -17,6 +17,8 @@ import 'package:kaname_app/shell/ui/foreground_route_binding.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../esi_sso/support/gate_support.dart';
+import '../esi_sso/support/web_session_support.dart' show refOf;
 import '../support/test_sessions.dart';
 
 const corp = '/corp/access';
@@ -140,6 +142,25 @@ final class CorpRig {
   bool admin = true, allowed = true, modern = true;
   Uri server = origin;
   Size surface = const Size(1280, 920);
+  bool dark = false;
+  double textScale = 1;
+  GateRig? browser;
+  GateRig web() {
+    final tab = browser = GateRig();
+    tab.server.signIn(refOf('a'));
+    for (final method in [
+      'summary',
+      'groupIndex',
+      'groupPeople',
+      'groupAssignment',
+      'groupAssignmentCheck',
+      'groupSearch',
+    ]) {
+      tab.server.routes['/api/accessControl/$method'] = _answer;
+    }
+    return tab;
+  }
+
   Future<void> typeName(String value, {bool pause = true}) async {
     await t.enterText(find.byType(EditableText).last, value);
     await t.pump();
@@ -206,14 +227,19 @@ final class CorpRig {
   }
 
   Future<void> open(String path, Future<void> Function() inspect) async {
-    await t.binding.setSurfaceSize(surface);
-    addTearDown(() => t.binding.setSurfaceSize(null));
+    t.view.physicalSize = surface;
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
     final session = await testSession();
     container = ProviderContainer.test(
       overrides: [
-        connectedAccountSessionProvider.overrideWith(
-          (ref) => ref.watch(_viewer),
-        ),
+        if (browser case final tab?) ...[
+          ...tab.overrides,
+          serverHealthFactoryProvider.overrideWithValue((_) => tab.health),
+        ] else
+          connectedAccountSessionProvider.overrideWith(
+            (ref) => ref.watch(_viewer),
+          ),
         serverTargetProvider.overrideWithBuild(
           (_, _) => ConfiguredServer(server),
         ),
@@ -222,7 +248,11 @@ final class CorpRig {
         ),
       ],
     );
-    replace(session);
+    if (browser == null) {
+      replace(session);
+    } else {
+      await container.read(accountProvider.notifier).checkViewer();
+    }
     router = GoRouter(
       initialLocation: path,
       routes: [
@@ -240,14 +270,17 @@ final class CorpRig {
           container: container,
           child: MaterialApp.router(
             routerConfig: router,
-            theme: EmberTheme.light(),
+            theme: dark ? EmberTheme.dark() : EmberTheme.light(),
             localizationsDelegates: const [
               AppLocalizations.delegate,
               ...GlobalMaterialLocalizations.delegates,
             ],
             supportedLocales: AppLocalizations.supportedLocales,
-            builder: (_, child) =>
-                ForegroundRouteBinding(router: router, child: child!),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(textScale)),
+              child: ForegroundRouteBinding(router: router, child: child!),
+            ),
           ),
         ),
       );

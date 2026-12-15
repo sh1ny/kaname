@@ -8,6 +8,9 @@ import 'corp.dart';
 import 'corp_lookup.dart';
 
 enum AssignmentStage {
+  asking,
+  ineligible,
+  last,
   sending,
   failed,
   moved,
@@ -28,6 +31,8 @@ final class Assignment {
     this.row,
     this.revision,
     this.undo = false,
+    this.dialog = false,
+    this.closed = false,
   });
   final GroupRole role;
   final AssignmentStage stage;
@@ -35,6 +40,7 @@ final class Assignment {
   final GroupPerson? row;
   final String? revision;
   final bool undo;
+  final bool dialog, closed;
   bool get add => match != null;
   bool get busy =>
       stage == AssignmentStage.sending || stage == AssignmentStage.checking;
@@ -47,6 +53,11 @@ final class Assignment {
     match: match,
     row: row,
     revision: revision ?? this.revision,
+    dialog:
+        dialog &&
+        next != AssignmentStage.removed &&
+        next != AssignmentStage.moved,
+    closed: closed,
   );
 }
 
@@ -81,7 +92,56 @@ final class CorpAssignments extends Notifier<Assignment?> {
         state?.uncertain == true) {
       return;
     }
+    if (role == GroupRole.administrator) {
+      _undo?.cancel();
+      state = Assignment(
+        role,
+        AssignmentStage.asking,
+        match: match,
+        dialog: true,
+      );
+      return;
+    }
     await _submit(Assignment(role, AssignmentStage.sending, match: match));
+  }
+
+  void askRemove(GroupRole role, GroupPerson row) {
+    final view = ref.read(corpProvider);
+    if (state?.busy == true ||
+        state?.uncertain == true ||
+        !view.people[role]!.rows.contains(row)) {
+      return;
+    }
+    _undo?.cancel();
+    ref.read(corpLookupProvider.notifier).clear();
+    state = Assignment(role, AssignmentStage.asking, row: row, dialog: true);
+  }
+
+  Future<void> confirm() async {
+    if (state?.stage == AssignmentStage.asking) {
+      await _submit(state!.at(AssignmentStage.sending));
+    }
+  }
+
+  void close() {
+    final action = state;
+    if (action == null || action.busy) return;
+    if (!action.uncertain) {
+      if (action.stage == AssignmentStage.ineligible) {
+        ref.read(corpLookupProvider.notifier).clear();
+      }
+      dismiss();
+      return;
+    }
+    state = Assignment(
+      action.role,
+      action.stage,
+      match: action.match,
+      row: action.row,
+      revision: action.revision,
+      closed: !action.add,
+    );
+    if (action.add) ref.read(corpLookupProvider.notifier).clear();
   }
 
   Future<void> undo(Assignment offer) async {
@@ -137,6 +197,7 @@ final class CorpAssignments extends Notifier<Assignment?> {
             ),
       assignment: true,
       check: check,
+      removingSelf: !action.add && action.row!.own,
     );
     if (!ref.mounted ||
         state != pending ||
@@ -145,6 +206,14 @@ final class CorpAssignments extends Notifier<Assignment?> {
       return;
     }
     final lookup = ref.read(corpLookupProvider.notifier);
+    if (result.status == AccessStatus.lastAdministrator) {
+      state = pending.at(AssignmentStage.last);
+      return;
+    }
+    if (result.issue == GroupIssue.ineligible) {
+      state = pending.at(AssignmentStage.ineligible);
+      return;
+    }
     if (result.issue == GroupIssue.ambiguous) {
       state = null;
       lookup.ambiguous();
