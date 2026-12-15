@@ -47,10 +47,12 @@ The app SHALL show current groups in server order and each group's member count.
 - **WHEN** a delegated manager opens the list and selects a group
 - **THEN** neither view offers other groups, rights, managers, creation, renaming or archiving
 - **AND** a named member shows only the portrait and name of the character used to add the account, without an alt label
+- **AND** the heading says that the viewer manages the group and gives only the member count, with no hint of other managers
 
 #### Scenario: A group has no members, managers or rights
 - **WHEN** an admin opens a new or emptied ordinary group
 - **THEN** the page shows the current counts and explains how to add people, choose rights and delegate management in the corresponding sections
+- **AND** once an ordinary group loads, the admin sees manager and member counts rather than names. These include unnamed accounts, survive list failures and change on confirmed Add, Undo or removal
 
 #### Scenario: Load groups in parts
 - **WHEN** the viewer opens the list and more than 50 groups are available
@@ -69,6 +71,9 @@ The app SHALL show current groups in server order and each group's member count.
 #### Scenario: A group read fails
 - **WHEN** the first list read fails after the server confirmed support and access
 - **THEN** the page reports that it could not load groups, offers Try again and shows no cached groups or ID controls
+- **AND** if the group itself fails to load, its heading, breadcrumb and phone title say "Group" unless opened from the current list with a known name. Both roles see "Kaname couldn't load this group." and Try again without details or counts. The phone offers Back to Groups and access
+- **AND** a failed people list keeps its heading without a count, names the failed section and offers Try again. Add and other sections remain usable
+- **AND** each read announces loading once and alerts on failure without taking focus. Retry keeps focus until success moves it to the relevant heading
 
 #### Scenario: A new client reaches an older server
 - **WHEN** a server confirms the viewer may manage groups but does not support the new group protocol
@@ -84,6 +89,7 @@ The app SHALL show current groups in server order and each group's member count.
 - **WHEN** an admin reviews assignments and a delegate reviews the same members
 - **THEN** the admin sees each available main, portrait and account member state, with accounts without characters identified separately
 - **AND** the manager sees the same unnamed row and generic picture for every missing name, never a reason or a substitute main
+- **AND** admins see "Neither member nor guest" for that standing in rows, search results and questions that repeat them, regardless of the install's organisation or whether its name is known
 
 #### Scenario: Two rows in a list have the same displayed name
 - **WHEN** an admin lists members, managers or administrators, or a manager lists members with the same displayed name

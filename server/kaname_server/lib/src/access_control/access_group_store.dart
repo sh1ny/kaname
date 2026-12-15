@@ -57,6 +57,7 @@ final class AccessGroupStore {
       CapabilityAllowed(value: (:final account, :final ids)) => AccessSummary(
         status: AccessStatus.ok,
         accountId: '$account',
+        groupProtocol: 1,
         capabilityIds: ids
             .where((id) => id != groupMembershipCapability.id)
             .toList(),
@@ -1148,6 +1149,7 @@ final class AccessGroupStore {
     ];
     return AccessGroupPage(
       status: AccessStatus.ok,
+      admin: admin,
       groups: groups,
       revision: await refs.revision(s, tx),
       next: rows.length > _pageSize
@@ -1253,6 +1255,7 @@ final class AccessGroupStore {
     }
     return GroupPeople(
       status: AccessStatus.ok,
+      admin: admin,
       people: people,
       revision: await refs.revision(s, tx),
       next: rows.length > _pageSize

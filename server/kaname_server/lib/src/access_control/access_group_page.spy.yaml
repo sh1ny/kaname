@@ -5,3 +5,4 @@ fields:
   groups: List<AccessGroup>
   next: String?
   revision: String?
+  admin: bool?

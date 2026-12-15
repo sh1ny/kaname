@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kaname_app/access_control/data/access_client.dart';
 import 'package:kaname_app/access_control/logic/access_visibility.dart';
 import 'package:kaname_app/access_control/logic/connected_access.dart';
 import 'package:kaname_app/access_control/ui/access_management_page.dart';
@@ -424,7 +425,7 @@ void main() {
                 ),
                 accessSummaryRetryTimerProvider.overrideWithValue((delay, run) {
                   final timer = timers.create(delay, run);
-                  armed.complete();
+                  if (delay != AccessClient.budget) armed.complete();
                   return timer;
                 }),
               ],
@@ -443,7 +444,7 @@ void main() {
               isFalse,
             );
 
-            timers.fire();
+            timers.fireDelayed(const Duration(seconds: 2));
             await pending;
             expect(reads, 2);
             expect(timers.waiting, isEmpty);
@@ -531,7 +532,7 @@ void main() {
               extra: [
                 accessSummaryRetryTimerProvider.overrideWithValue((delay, run) {
                   final timer = timers.create(delay, run);
-                  armed.complete();
+                  if (delay != AccessClient.budget) armed.complete();
                   return timer;
                 }),
               ],
@@ -547,7 +548,7 @@ void main() {
             ]);
             // Even after the timer's callback, sign-out can win before the
             // awaiting read sends its retry.
-            if (timerFired) timers.fire();
+            if (timerFired) timers.fireDelayed(timers.armed.last);
             container.read(_viewer.notifier).use(null);
             expect(
               container.read(connectedAccessProvider),

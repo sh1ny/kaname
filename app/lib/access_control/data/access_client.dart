@@ -10,17 +10,26 @@ final class AccessClient {
   AccessClient(
     Uri server,
     SessionCredential credential, {
-    KanameClientFactory factory = const KanameClientFactory(),
-  }) : _client = factory.build(
-         server,
-         credential,
-         httpClient: credential is BearerCredential ? http.Client() : null,
-       );
+    this._factory = const KanameClientFactory(),
+  }) : _server = server,
+       _credential = credential;
 
-  final Client _client;
+  final Uri _server;
+  final SessionCredential _credential;
+  final KanameClientFactory _factory;
+  Client? _shared;
+  Client get _client => _shared ??= open();
 
-  /// Returns the current grants, never those from sign-in.
-  Future<AccessSummary> summary() => _client.accessControl.summary();
+  /// An independent transport lets a deadline cancel just this operation.
+  Client open() => _factory.build(
+    _server,
+    _credential,
+    connectionTimeout: budget,
+    httpClient: _credential is BearerCredential ? http.Client() : null,
+  );
+
+  /// Covers admission, the optional delay, and receipt of the final byte.
+  static const budget = Duration(seconds: 10);
 
   /// Reads only configured subjects, one slice from a single server boot.
   Future<InstalledPolicyPage> installedPolicy(
@@ -92,5 +101,5 @@ final class AccessClient {
   }
 
   /// Cancels this viewer's transport when the session or server changes.
-  void close() => _client.close();
+  void close() => _shared?.close();
 }

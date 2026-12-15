@@ -1,0 +1,205 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:kaname_app/access_control/logic/connected_access.dart';
+import 'package:kaname_app/access_control/ui/corp_page.dart';
+import 'package:kaname_app/esi_sso/data/connected_account.dart';
+import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/l10n/generated/app_localizations.dart';
+import 'package:kaname_app/server/data/server_address.dart';
+import 'package:kaname_app/server/logic/server_status.dart';
+import 'package:kaname_app/shell/ui/foreground_route_binding.dart';
+import 'package:kaname_ember_ui/kaname_ember_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/test_sessions.dart';
+
+const corp = '/corp/access';
+const detail = '$corp?group=8';
+const viewerId = '9007199254740993';
+final origin = Uri.parse('https://kaname.test/api/');
+typedef Fields = Map<String, Object?>;
+typedef Respond = FutureOr<http.Response> Function(Fields);
+http.Response reply(Object body, [int code = 200]) => http.Response(
+  jsonEncode(body),
+  code,
+  headers: {'content-type': 'application/json'},
+);
+http.Response failure([int code = 503]) => reply({}, code);
+Fields groupRow(
+  String id,
+  String label, {
+  bool admin = true,
+  bool protected = false,
+  int count = 0,
+  int managers = 0,
+  List<String> grants = const [],
+}) => {
+  'id': id,
+  'label': label,
+  'memberCount': count,
+  'isProtected': protected,
+  if (admin) ...{
+    'grants': grants,
+    if (!protected) 'managerCount': managers,
+    if (protected) 'activeAdmins': count,
+  },
+};
+Fields person(
+  String name, {
+  String? key,
+  bool admin = true,
+  bool own = false,
+  String state = 'member',
+  bool eligible = true,
+}) => {
+  'key': key ?? name,
+  'remove': 'remove-${key ?? name}',
+  'own': own,
+  if (name.isNotEmpty) ...{'name': name, 'portrait': '111'},
+  if (admin) 'account': {'eligible': eligible, 'state': state},
+};
+http.Response pageOf(
+  List<Fields> rows, {
+  bool admin = true,
+  bool people = false,
+  String? next,
+  String revision = 'r1',
+}) => reply({
+  'status': 'ok',
+  'admin': admin,
+  'revision': revision,
+  'next': ?next,
+  (people ? 'people' : 'groups'): rows,
+});
+http.Response peopleOf(
+  List<Fields> rows, {
+  bool admin = true,
+  String? next,
+  String revision = 'r1',
+}) => pageOf(rows, admin: admin, next: next, people: true, revision: revision);
+final _viewer = NotifierProvider<_Viewer, ConnectedSession?>(_Viewer.new);
+
+final class _Viewer extends Notifier<ConnectedSession?> {
+  @override
+  ConnectedSession? build() => null;
+  void use(ConnectedSession s) => state = s;
+}
+
+/// Routes through the frame's visibility binding and the generated RPC client.
+final class CorpRig {
+  CorpRig(this.t);
+  final WidgetTester t;
+  late final ProviderContainer container;
+  late final GoRouter router;
+  bool admin = true, allowed = true, modern = true;
+  final replies = <String, Respond>{};
+  final calls = <(String, Fields)>[];
+  final pictures = <http.Request>[];
+  Future<http.Response> Function(http.Request)? picture;
+  List<String> get methods => [for (final call in calls) call.$1];
+  List<Fields> sent(String method) => [
+    for (final call in calls)
+      if (call.$1 == method) call.$2,
+  ];
+  Uri get location => router.routerDelegate.state.uri;
+  http.Response summary() => reply({
+    'accountId': viewerId,
+    'status': 'ok',
+    'capabilityIds': [if (admin && allowed) 'access.admin'],
+    'ordinaryCapabilities': [if (admin && allowed) 'static-data.admin'],
+    'managesGroups': allowed,
+    if (modern) 'groupProtocol': 1,
+  });
+  Future<http.Response> _answer(http.Request request) async {
+    if (request.url.host == 'images.evetech.net') {
+      pictures.add(request);
+      return picture?.call(request) ?? failure(404);
+    }
+    final method = request.url.pathSegments.last;
+    final data = jsonDecode(request.body) as Fields;
+    calls.add((method, data));
+    if (replies[method] case final f?) return f(data);
+    return switch (method) {
+      'summary' => summary(),
+      'groupIndex' => pageOf([
+        groupRow(
+          (data['groupId'] ?? '8') as String,
+          'Data team',
+          admin: admin,
+          count: 1,
+        ),
+      ], admin: admin),
+      'groupPeople' => peopleOf([
+        if (data['role'] == 'member') person('First member', admin: admin),
+      ], admin: admin),
+      _ => failure(404),
+    };
+  }
+
+  void replace(ConnectedSession next) =>
+      container.read(_viewer.notifier).use(next);
+  Future<void> tap(String label) async {
+    final item = find.text(label).last;
+    await t.ensureVisible(item);
+    await t.pumpAndSettle();
+    await t.tap(item);
+    await t.pumpAndSettle();
+  }
+
+  Future<void> open(String path, Future<void> Function() inspect) async {
+    final session = await testSession();
+    container = ProviderContainer.test(
+      overrides: [
+        connectedAccountSessionProvider.overrideWith(
+          (ref) => ref.watch(_viewer),
+        ),
+        serverTargetProvider.overrideWithBuild(
+          (_, _) => ConfiguredServer(origin),
+        ),
+        accessSummaryRetryDelayProvider.overrideWithValue(
+          () => const Duration(seconds: 2),
+        ),
+      ],
+    );
+    replace(session);
+    router = GoRouter(
+      initialLocation: path,
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const Text('Start')),
+        GoRoute(
+          path: corp,
+          builder: (_, state) => Scaffold(body: CorpPage(location: state.uri)),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await http.runWithClient(() async {
+      await t.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            routerConfig: router,
+            theme: EmberTheme.light(),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (_, child) =>
+                ForegroundRouteBinding(router: router, child: child!),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      await inspect();
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pumpAndSettle();
+    }, () => MockClient(_answer));
+  }
+}

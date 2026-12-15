@@ -11,6 +11,7 @@ import '../../server/data/secure_for_admin.dart';
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
 import '../data/access_client.dart';
+import '../data/access_read.dart';
 import 'access_visibility.dart';
 
 /// Capability checked for manual static-data actions and settings writes.
@@ -64,7 +65,13 @@ final class AccessDisconnected extends ConnectedAccessState {
 
 /// Access is unconfirmed. Prior labels for the same viewer are not grants.
 final class AccessLoading extends ConnectedAccessState {
-  const AccessLoading._([this.previousCapabilityIds]);
+  const AccessLoading._([
+    this.previousCapabilityIds,
+    this.previousManagement = false,
+  ]);
+
+  /// Keeps navigation labels, never commands, during a same-session check.
+  final bool previousManagement;
 
   /// Capabilities used only to preserve Admin labels during a recheck.
   final List<String>? previousCapabilityIds;
@@ -88,7 +95,19 @@ typedef AccessAssignmentReview = ({
 /// Identity (not value equality) is the fence for one set of protected replies.
 final class AccessReady extends ConnectedAccessState {
   /// Holds the confirmed result of one exact-session read.
-  const AccessReady(this.summary, {super.afterWrite, this.assignmentReview});
+  const AccessReady(
+    this.summary, {
+    super.afterWrite,
+    this.assignmentReview,
+    this.refusedGroup,
+    this.selectedName,
+  });
+
+  /// Present only on the first authorized read after a click in this list.
+  final String? selectedName;
+
+  /// A confirmed delegate may still be unable to open this one group.
+  final String? refusedGroup;
 
   /// Grants and management rights returned by the connected server.
   final AccessSummary summary;
@@ -103,7 +122,7 @@ final connectedAccessProvider =
       ConnectedAccess.new,
     );
 
-/// Schedules the one delayed access summary retry.
+/// One clock for access deadlines and retries.
 final accessSummaryRetryTimerProvider =
     Provider<Timer Function(Duration, void Function())>((ref) => Timer.new);
 
@@ -113,12 +132,20 @@ final accessSummaryRetryDelayProvider = Provider<Duration Function()>((ref) {
   return () => Duration(milliseconds: 1000 + random.nextInt(2001));
 });
 
+/// Isolated access read using the shared admission and deadline policy.
+AccessRead<T> accessRead<T>(Ref ref, AccessClient client) => AccessRead(
+  client,
+  ref.read(accessSummaryRetryTimerProvider),
+  ref.read(accessSummaryRetryDelayProvider),
+);
+
 /// Refreshes and invalidates the live access snapshot without signing out.
 final class ConnectedAccess extends Notifier<ConnectedAccessState> {
   int _read = 0;
   int? _summaryGeneration;
-  Timer? _retry;
-  Completer<bool>? _retryReady;
+  AccessRead<AccessSummary>? _pending;
+  String? _refusedGroup;
+  (String, String, bool)? _opening;
   bool _requested = false;
   AccessClient? _writing;
   ({AccessStatus status, AccessAssignmentReview? assignment})? _writeOutcome;
@@ -132,9 +159,14 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     _requested = false;
     _writing = null;
     _writeOutcome = null;
-    ref.onDispose(_cancelRetry);
+    _refusedGroup = null;
+    _opening = null;
+    ref.onDispose(() => _pending?.cancel());
     if (client == null || viewer == null) return const AccessDisconnected._();
     ref.listen(connectedAccessVisibilityProvider, (before, path) {
+      if (before != corpPath || path != '$corpPath?group=${_opening?.$1}') {
+        _opening = null;
+      }
       if (path == null) {
         _invalidate();
         _requested = false;
@@ -142,7 +174,9 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
       } else if (before == null ||
           before == accessManagementPath && path.startsWith('/settings/') ||
           (isAccessDestination(path) &&
-              !(before == adminLandingPath && state is AccessReady))) {
+              !(before == adminLandingPath &&
+                  path.startsWith('/admin/') &&
+                  state is AccessReady))) {
         unawaited(_requestRead());
       }
     });
@@ -177,9 +211,24 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     }
   }
 
-  Future<void> _requestRead() {
+  /// Carry a label only through the immediately following detail navigation.
+  void opening(AccessReady from, AccessGroup group) {
+    if (identical(state, from)) {
+      _opening = (group.id, group.label, from.allows(accessAdminPermission));
+    }
+  }
+
+  /// A delegate may have lost just this group, or the whole area.
+  void recheckGroup(AccessReady issuedUnder, String? group) {
+    if (identical(state, issuedUnder)) {
+      unawaited(_requestRead(refusedGroup: group));
+    }
+  }
+
+  Future<void> _requestRead({String? refusedGroup}) {
     if (ref.read(connectedAccessClientProvider) == null) return Future.value();
     _invalidate();
+    _refusedGroup = refusedGroup;
     _requested = true;
     _loading();
     return _drain();
@@ -191,32 +240,23 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
       AccessLoading(:final previousCapabilityIds) => previousCapabilityIds,
       _ => null,
     };
-    state = AccessLoading._(previous);
+    final managed = switch (state) {
+      AccessReady(:final summary) => summary.managesGroups,
+      AccessLoading(:final previousManagement) => previousManagement,
+      _ => false,
+    };
+    state = AccessLoading._(previous, managed);
   }
 
   void _invalidate() {
     ++_read;
-    _cancelRetry();
-  }
-
-  void _cancelRetry() {
-    _retry?.cancel();
-    _retry = null;
-    _retryReady?.complete(false);
-    _retryReady = null;
-  }
-
-  Future<bool> _waitToRetry() {
-    final ready = _retryReady = Completer<bool>();
-    _retry = ref.read(accessSummaryRetryTimerProvider)(
-      ref.read(accessSummaryRetryDelayProvider)(),
-      () {
-        _retry = null;
-        _retryReady = null;
-        ready.complete(true);
-      },
-    );
-    return ready.future;
+    // Admin and Settings serialize re-entry behind a pending summary.
+    // A Corp target change starts a fresh budget, never a queued selection.
+    if (_pending?.retryScheduled == true ||
+        ref.read(connectedAccessVisibilityProvider)?.startsWith(corpPath) ==
+            true) {
+      _pending?.cancel();
+    }
   }
 
   Future<void> _drain() async {
@@ -228,24 +268,14 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     final generation = _summaryGeneration = _read;
     AccessSummary? result;
     var checkSession = false;
-    for (var attempt = 0; attempt < 2; attempt++) {
-      try {
-        result = await client.summary();
-      } on ServerpodClientHttpException catch (error) {
-        if (error.statusCode == 429 &&
-            attempt == 0 &&
-            _isCurrent(generation, client) &&
-            await _waitToRetry() &&
-            _isCurrent(generation, client)) {
-          continue;
-        }
-        checkSession =
-            sessionRefusalOf(error.statusCode) == SessionRefusal.checkSession;
-      } on Object {
-        // An older server and a temporarily unavailable one both deny controls.
-      }
-      break;
+    final read = _pending = accessRead<AccessSummary>(ref, client);
+    try {
+      result = await read.run((api) => api.summary());
+    } on ServerpodClientHttpException catch (error) {
+      checkSession =
+          sessionRefusalOf(error.statusCode) == SessionRefusal.checkSession;
     }
+    if (identical(_pending, read)) _pending = null;
     if (!ref.mounted ||
         _summaryGeneration != generation ||
         !identical(ref.read(connectedAccessClientProvider), client)) {
@@ -260,6 +290,8 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
       unawaited(ref.read(accountProvider.notifier).checkSession(viewer));
     }
     final account = viewer.pilot.memberId;
+    final opening = _opening;
+    _opening = null;
     final afterWrite = _writeOutcome;
     _writeOutcome = null;
     state = switch (result) {
@@ -269,15 +301,19 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
           reply,
           afterWrite: afterWrite?.status,
           assignmentReview: afterWrite?.assignment,
+          refusedGroup: _refusedGroup,
+          selectedName:
+              opening != null &&
+                  reply.managesGroups &&
+                  reply.groupProtocol == 1 &&
+                  opening.$3 ==
+                      reply.capabilityIds.contains(accessAdminPermission)
+              ? opening.$2
+              : null,
         ),
       _ => AccessUnavailable._(afterWrite: afterWrite?.status),
     };
   }
-
-  bool _isCurrent(int generation, AccessClient client) =>
-      ref.mounted &&
-      _read == generation &&
-      identical(ref.read(connectedAccessClientProvider), client);
 
   /// Runs one write for [snapshot] and reconciles it before another read.
   ///

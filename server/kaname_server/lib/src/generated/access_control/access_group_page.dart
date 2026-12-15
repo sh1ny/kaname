@@ -24,6 +24,7 @@ abstract class AccessGroupPage
     required this.groups,
     this.next,
     this.revision,
+    this.admin,
   });
 
   factory AccessGroupPage({
@@ -31,6 +32,7 @@ abstract class AccessGroupPage
     required List<_iz5chbxm.AccessGroup> groups,
     String? next,
     String? revision,
+    bool? admin,
   }) = _AccessGroupPageImpl;
 
   factory AccessGroupPage.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -43,6 +45,9 @@ abstract class AccessGroupPage
       ),
       next: jsonSerialization['next'] as String?,
       revision: jsonSerialization['revision'] as String?,
+      admin: jsonSerialization['admin'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['admin']),
     );
   }
 
@@ -54,6 +59,8 @@ abstract class AccessGroupPage
 
   String? revision;
 
+  bool? admin;
+
   /// Returns a shallow copy of this [AccessGroupPage]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -62,6 +69,7 @@ abstract class AccessGroupPage
     List<_iz5chbxm.AccessGroup>? groups,
     String? next,
     String? revision,
+    bool? admin,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -71,6 +79,7 @@ abstract class AccessGroupPage
       'groups': groups.toJson(valueToJson: (v) => v.toJson()),
       if (next != null) 'next': next,
       if (revision != null) 'revision': revision,
+      if (admin != null) 'admin': admin,
     };
   }
 
@@ -82,6 +91,7 @@ abstract class AccessGroupPage
       'groups': groups.toJson(valueToJson: (v) => v.toJsonForProtocol()),
       if (next != null) 'next': next,
       if (revision != null) 'revision': revision,
+      if (admin != null) 'admin': admin,
     };
   }
 
@@ -99,7 +109,14 @@ class _AccessGroupPageImpl extends AccessGroupPage {
     required List<_iz5chbxm.AccessGroup> groups,
     String? next,
     String? revision,
-  }) : super._(status: status, groups: groups, next: next, revision: revision);
+    bool? admin,
+  }) : super._(
+         status: status,
+         groups: groups,
+         next: next,
+         revision: revision,
+         admin: admin,
+       );
 
   /// Returns a shallow copy of this [AccessGroupPage]
   /// with some or all fields replaced by the given arguments.
@@ -110,12 +127,14 @@ class _AccessGroupPageImpl extends AccessGroupPage {
     List<_iz5chbxm.AccessGroup>? groups,
     Object? next = _Undefined,
     Object? revision = _Undefined,
+    Object? admin = _Undefined,
   }) {
     return AccessGroupPage(
       status: status ?? this.status,
       groups: groups ?? this.groups.map((e0) => e0.copyWith()).toList(),
       next: next is String? ? next : this.next,
       revision: revision is String? ? revision : this.revision,
+      admin: admin is bool? ? admin : this.admin,
     );
   }
 }

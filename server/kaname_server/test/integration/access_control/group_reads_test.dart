@@ -51,6 +51,12 @@ void main() {
     'role': role,
     'after': after,
   });
+  test('a successful summary advertises the same role as empty and populated pages', () async {
+    await seed();
+    expect((await install.rpc(admin, 'summary', {}))['groupProtocol'], 1);
+    expect((await index(admin))['admin'], isTrue);
+    expect((await people(admin, group: '12'))['admin'], isTrue);
+  });
   List<Map<String, Object?>> items(
     Map<String, Object?> reply, [
     String key = 'people',
@@ -130,6 +136,31 @@ void main() {
     },
   );
 
+  test('a delegated detail omits managers even when several manage the group', () async {
+    final delegate = await install.signIn(12);
+    await seed();
+    await install.db(
+      (s) => s.db.unsafeExecute(
+        'INSERT INTO access_group_manager ("groupId","accountId") VALUES (10,${delegate.account})',
+      ),
+    );
+    final ordinary = items(await index(admin, group: '10'), 'groups').single;
+    expect(ordinary['managerCount'], 2);
+    expect(ordinary['memberCount'], 52);
+    final limited = items(await index(delegate, group: '10'), 'groups').single;
+    expect(
+      limited.keys,
+      unorderedEquals([
+        '__className__',
+        'label',
+        'id',
+        'isProtected',
+        'memberCount',
+      ]),
+    );
+    expect(limited['memberCount'], 52);
+    expect((await people(delegate, role: 'manager'))['status'], 'denied');
+  });
   test(
     'manager projection never substitutes a main or explains a missing name',
     () async {
@@ -144,6 +175,8 @@ void main() {
         SELECT 10,"accountId",id FROM esi_identity WHERE "characterId"=14;
     '''),
       );
+      expect((await index(delegate))['admin'], isFalse);
+      expect((await people(delegate))['admin'], isFalse);
       final visible = items(await index(delegate), 'groups').single;
       expect(visible['label'], 'Visible');
       expect(visible['memberCount'], 1);

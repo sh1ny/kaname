@@ -5,3 +5,4 @@ fields:
   people: List<GroupPerson>
   next: String?
   revision: String?
+  admin: bool?

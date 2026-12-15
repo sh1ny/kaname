@@ -24,6 +24,7 @@ abstract class GroupPeople
     required this.people,
     this.next,
     this.revision,
+    this.admin,
   });
 
   factory GroupPeople({
@@ -31,6 +32,7 @@ abstract class GroupPeople
     required List<_i9cld6bx.GroupPerson> people,
     String? next,
     String? revision,
+    bool? admin,
   }) = _GroupPeopleImpl;
 
   factory GroupPeople.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -43,6 +45,9 @@ abstract class GroupPeople
       ),
       next: jsonSerialization['next'] as String?,
       revision: jsonSerialization['revision'] as String?,
+      admin: jsonSerialization['admin'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['admin']),
     );
   }
 
@@ -54,6 +59,8 @@ abstract class GroupPeople
 
   String? revision;
 
+  bool? admin;
+
   /// Returns a shallow copy of this [GroupPeople]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -62,6 +69,7 @@ abstract class GroupPeople
     List<_i9cld6bx.GroupPerson>? people,
     String? next,
     String? revision,
+    bool? admin,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -71,6 +79,7 @@ abstract class GroupPeople
       'people': people.toJson(valueToJson: (v) => v.toJson()),
       if (next != null) 'next': next,
       if (revision != null) 'revision': revision,
+      if (admin != null) 'admin': admin,
     };
   }
 
@@ -82,6 +91,7 @@ abstract class GroupPeople
       'people': people.toJson(valueToJson: (v) => v.toJsonForProtocol()),
       if (next != null) 'next': next,
       if (revision != null) 'revision': revision,
+      if (admin != null) 'admin': admin,
     };
   }
 
@@ -99,7 +109,14 @@ class _GroupPeopleImpl extends GroupPeople {
     required List<_i9cld6bx.GroupPerson> people,
     String? next,
     String? revision,
-  }) : super._(status: status, people: people, next: next, revision: revision);
+    bool? admin,
+  }) : super._(
+         status: status,
+         people: people,
+         next: next,
+         revision: revision,
+         admin: admin,
+       );
 
   /// Returns a shallow copy of this [GroupPeople]
   /// with some or all fields replaced by the given arguments.
@@ -110,12 +127,14 @@ class _GroupPeopleImpl extends GroupPeople {
     List<_i9cld6bx.GroupPerson>? people,
     Object? next = _Undefined,
     Object? revision = _Undefined,
+    Object? admin = _Undefined,
   }) {
     return GroupPeople(
       status: status ?? this.status,
       people: people ?? this.people.map((e0) => e0.copyWith()).toList(),
       next: next is String? ? next : this.next,
       revision: revision is String? ? revision : this.revision,
+      admin: admin is bool? ? admin : this.admin,
     );
   }
 }

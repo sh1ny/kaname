@@ -5981,6 +5981,366 @@ abstract class AppLocalizations {
   /// **'Back to Settings'**
   String get accessBackToSettings;
 
+  /// No description provided for @corpCheckingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'One moment.'**
+  String get corpCheckingDetail;
+
+  /// No description provided for @corpUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t check your access'**
+  String get corpUnavailable;
+
+  /// No description provided for @corpUnavailableDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'This page opens when the server has confirmed that you may see it.'**
+  String get corpUnavailableDetail;
+
+  /// No description provided for @corpOldServer.
+  ///
+  /// In en, this message translates to:
+  /// **'This Kaname server can\'t manage groups from this app yet.'**
+  String get corpOldServer;
+
+  /// No description provided for @corpOldServerDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'It needs an update from whoever runs it. The groups and what they give stay as they are.'**
+  String get corpOldServerDetail;
+
+  /// No description provided for @corpGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This group isn\'t here'**
+  String get corpGone;
+
+  /// No description provided for @corpGoneDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone archived it, or the address is wrong. An archived group gives nobody rights.'**
+  String get corpGoneDetail;
+
+  /// No description provided for @corpNotManaged.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t open this group'**
+  String get corpNotManaged;
+
+  /// No description provided for @corpNotManagedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s gone, or you don\'t manage it.'**
+  String get corpNotManagedDetail;
+
+  /// No description provided for @corpReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Groups and access'**
+  String get corpReturn;
+
+  /// No description provided for @corpLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading groups'**
+  String get corpLoading;
+
+  /// No description provided for @corpLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the groups.'**
+  String get corpLoadFailed;
+
+  /// No description provided for @corpAdminIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'A group gives its members rights in Kaname, on top of what every member has.'**
+  String get corpAdminIntro;
+
+  /// No description provided for @corpDelegateIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The groups you manage. You can add and remove their members.'**
+  String get corpDelegateIntro;
+
+  /// No description provided for @corpAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Every right on this Kaname'**
+  String get corpAll;
+
+  /// No description provided for @corpNoRights.
+  ///
+  /// In en, this message translates to:
+  /// **'No rights yet'**
+  String get corpNoRights;
+
+  /// No description provided for @corpNoGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'No groups yet'**
+  String get corpNoGroups;
+
+  /// No description provided for @corpNoGroupsDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Make one for each job you want to hand over, such as looking after static data.'**
+  String get corpNoGroupsDetail;
+
+  /// No description provided for @corpLoadMoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load more groups.'**
+  String get corpLoadMoreFailed;
+
+  /// No description provided for @corpMoreGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} more groups shown.'**
+  String corpMoreGroups(String n);
+
+  /// No description provided for @corpMorePeople.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} more people shown.'**
+  String corpMorePeople(String n);
+
+  /// No description provided for @corpGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get corpGroup;
+
+  /// No description provided for @corpLoadingGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the group'**
+  String get corpLoadingGroup;
+
+  /// No description provided for @corpFailedGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load this group.'**
+  String get corpFailedGroup;
+
+  /// No description provided for @corpBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Groups and access'**
+  String get corpBack;
+
+  /// No description provided for @corpShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all {n}'**
+  String corpShowAll(String n);
+
+  /// No description provided for @corpNeither.
+  ///
+  /// In en, this message translates to:
+  /// **'Neither member nor guest'**
+  String get corpNeither;
+
+  /// No description provided for @corpAdminIntroDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrators have every right on this Kaname.'**
+  String get corpAdminIntroDetail;
+
+  /// No description provided for @corpYouManage.
+  ///
+  /// In en, this message translates to:
+  /// **'You manage this group'**
+  String get corpYouManage;
+
+  /// No description provided for @corpAdminDecides.
+  ///
+  /// In en, this message translates to:
+  /// **'An admin decides what this group may do.'**
+  String get corpAdminDecides;
+
+  /// No description provided for @corpNoMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'No members'**
+  String get corpNoMembers;
+
+  /// No description provided for @corpOneMember.
+  ///
+  /// In en, this message translates to:
+  /// **'1 member'**
+  String get corpOneMember;
+
+  /// No description provided for @corpMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} members'**
+  String corpMembers(String n);
+
+  /// No description provided for @corpNoManagers.
+  ///
+  /// In en, this message translates to:
+  /// **'No managers'**
+  String get corpNoManagers;
+
+  /// No description provided for @corpOneManager.
+  ///
+  /// In en, this message translates to:
+  /// **'1 manager'**
+  String get corpOneManager;
+
+  /// No description provided for @corpManagers.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} managers'**
+  String corpManagers(String n);
+
+  /// No description provided for @corpEmptyMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody is in this group yet.'**
+  String get corpEmptyMembers;
+
+  /// No description provided for @corpEmptyRights.
+  ///
+  /// In en, this message translates to:
+  /// **'This group gives nothing yet. Tick what its members may do.'**
+  String get corpEmptyRights;
+
+  /// No description provided for @corpEmptyManagers.
+  ///
+  /// In en, this message translates to:
+  /// **'No managers. Only access admins can change the members.'**
+  String get corpEmptyManagers;
+
+  /// No description provided for @corpPeopleFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load more people.'**
+  String get corpPeopleFailed;
+
+  /// No description provided for @corpUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'No character name'**
+  String get corpUnknown;
+
+  /// No description provided for @corpUnknownDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname knows no character of this account'**
+  String get corpUnknownDetail;
+
+  /// No description provided for @corpUnknownSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Account without a character name'**
+  String get corpUnknownSpoken;
+
+  /// No description provided for @corpHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'No name to show'**
+  String get corpHidden;
+
+  /// No description provided for @corpHiddenDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'An admin may be able to see who this is.'**
+  String get corpHiddenDetail;
+
+  /// No description provided for @corpHiddenSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Member without a name to show'**
+  String get corpHiddenSpoken;
+
+  /// No description provided for @corpDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'{i} of {n} with this name'**
+  String corpDuplicate(String i, String n);
+
+  /// No description provided for @corpPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'{i} of {n}'**
+  String corpPosition(String i, String n);
+
+  /// No description provided for @corpRights.
+  ///
+  /// In en, this message translates to:
+  /// **'What this group may do'**
+  String get corpRights;
+
+  /// No description provided for @corpAdminRights.
+  ///
+  /// In en, this message translates to:
+  /// **'What administrators may do'**
+  String get corpAdminRights;
+
+  /// No description provided for @corpStaticDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'update it, roll it back and set updates to run by themselves'**
+  String get corpStaticDetail;
+
+  /// No description provided for @corpOnTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Members get this on top of what every member has.'**
+  String get corpOnTop;
+
+  /// No description provided for @corpManagerHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Managers can add and remove members. They see nothing else of this group, and managing it doesn\'t make them members.'**
+  String get corpManagerHelp;
+
+  /// No description provided for @corpNoSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t sign in to Kaname now'**
+  String get corpNoSignIn;
+
+  /// No description provided for @corpLoadingMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading members'**
+  String get corpLoadingMembers;
+
+  /// No description provided for @corpFailedMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the members.'**
+  String get corpFailedMembers;
+
+  /// No description provided for @corpLoadingManagers.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading managers'**
+  String get corpLoadingManagers;
+
+  /// No description provided for @corpFailedManagers.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the managers.'**
+  String get corpFailedManagers;
+
+  /// No description provided for @corpLoadingAdministrators.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading administrators'**
+  String get corpLoadingAdministrators;
+
+  /// No description provided for @corpFailedAdministrators.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the administrators.'**
+  String get corpFailedAdministrators;
+
   /// Name of the access management page under Settings.
   ///
   /// In en, this message translates to:

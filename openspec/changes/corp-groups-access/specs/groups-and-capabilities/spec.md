@@ -147,6 +147,7 @@ The server SHALL check the live session, current role and selected active group 
 #### Scenario: A manager inspects a group
 - **WHEN** a delegate reads groups or members
 - **THEN** the group list contains only managed groups with names and member counts and no grants, manager data or counts for other groups
+- **AND** a selected group's reply also omits all manager names and the manager count, including when the viewer is the only manager
 - **AND** member data contains only the permitted name and portrait when available, own-row information where applicable and scoped controls, with no main, alt relationship, other characters, state, eligibility or missing-name reason
 
 #### Scenario: Equal names across pages in one list
