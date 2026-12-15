@@ -460,7 +460,7 @@ final class _HealthCopy {
           imported.finishedAt ?? imported.startedAt,
           imported.outcome == SdeImportOutcome.failed,
         ),
-      if (switched != null)
+      if (switched != null && switched.kind == SdeSwitchKind.forward)
         (switched.at, switched.outcome == SdeSwitchOutcome.failed),
     ];
     if (events.isEmpty) return null;

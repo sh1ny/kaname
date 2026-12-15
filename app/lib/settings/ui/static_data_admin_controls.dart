@@ -204,7 +204,14 @@ class _StaticDataAdminControlsState
         job != null &&
         message is AdminJobAnswered &&
         message.answer.outcome == AdminAnswerOutcome.adminBusy;
-    return Column(
+    final mayUpdate =
+        session is Admin &&
+        status != null &&
+        !stuck &&
+        !status.busy &&
+        job == null &&
+        message is! AdminJobUnknown;
+    final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: EmberSpace.sm,
       children: [
@@ -257,12 +264,7 @@ class _StaticDataAdminControlsState
           Text(l10n.sdAdminNotConfigured)
         else if (view.configured == true && session is! Admin)
           Text(l10n.sdAdminSignIn),
-        if (session is Admin &&
-            status != null &&
-            !stuck &&
-            !status.busy &&
-            job == null &&
-            message is! AdminJobUnknown)
+        if (mayUpdate)
           _updateActions(context, [
             FilledButton(
               onPressed: () {
@@ -277,6 +279,20 @@ class _StaticDataAdminControlsState
                 child: Text(l10n.sdAdminRollback),
               ),
           ]),
+      ],
+    );
+    if (status == null || status.activeBuild != null) return controls;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: EmberSpace.lg,
+      children: [
+        controls,
+        AdminNotice(
+          title: l10n.sdInstallEmpty,
+          detail: mayUpdate
+              ? l10n.sdInstallEmptyUpdateDetail
+              : l10n.sdInstallEmptyDetail,
+        ),
       ],
     );
   }

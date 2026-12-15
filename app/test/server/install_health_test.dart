@@ -380,6 +380,42 @@ void main() {
     });
   }
 
+  testWidgets('A rollback failure is not an update failure on Install health', (
+    tester,
+  ) async {
+    await withInstallAdmin(
+      tester,
+      location: _health,
+      run: (f) async {
+        f.health.answer(f.healthy());
+        final failed = StaticDataSwitchStatus(
+          kind: SdeSwitchKind.rollback,
+          outcome: SdeSwitchOutcome.failed,
+          toBuild: 3759120,
+          at: f.now,
+        );
+        final status = snapshot(build: 3766037);
+        f.status.complete(status.copyWith(latestSwitch: failed));
+        await tester.pumpAndSettle();
+        expect(find.text('Last update failed'), findsNothing);
+        expect(
+          find.text('Build 3766037 is active. Auto-update is on.'),
+          findsOneWidget,
+        );
+
+        await _check(tester);
+        f.health.answer(f.healthy());
+        f.status.complete(
+          status.copyWith(
+            latestSwitch: failed.copyWith(kind: SdeSwitchKind.forward),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Last update failed'), findsOneWidget);
+      },
+    );
+  });
+
   testWidgets('Attention to static data follows the observed latest status', (
     tester,
   ) async {

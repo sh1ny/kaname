@@ -181,11 +181,12 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
       } else {
         _pollTimer?.cancel();
         _pollTimer = null;
+        _setting.endVisit();
         if (_job == null) {
           if (_message is! AdminJobUnknown) _message = null;
           _failureAfterRead = null;
-          _publish();
         }
+        _publish();
       }
     });
     ref.listen(

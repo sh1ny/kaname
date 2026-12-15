@@ -1834,8 +1834,14 @@ abstract class AppLocalizations {
   /// No description provided for @sdInstallEmptyDetail.
   ///
   /// In en, this message translates to:
-  /// **'Item names and the search stay empty until it has. Update now gets the newest build from EVE Online.'**
+  /// **'Item names and the search stay empty until it has.'**
   String get sdInstallEmptyDetail;
+
+  /// Empty install notice when Update now is offered.
+  ///
+  /// In en, this message translates to:
+  /// **'Item names and the search stay empty until it has. Update now gets the newest build from EVE Online.'**
+  String get sdInstallEmptyUpdateDetail;
 
   /// No description provided for @sdInstallLoading.
   ///

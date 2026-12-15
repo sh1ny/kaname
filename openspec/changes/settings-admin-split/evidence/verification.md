@@ -81,12 +81,17 @@ The named tests failed with each temporary change below. The source was restored
 | M29 | Treat an opted-out solo pilot as still authorized | A reopened solo grant shows the rejection and can be disabled or reauthorized |
 | M30 | Ignore the rejected grant saved by the credential store | A reopened solo grant shows the rejection and can be disabled or reauthorized |
 | M31 | Skip the fresh tile reads when Install health regains access | Recovered access reads both tiles under its fresh grant |
+| M32 | Show Saved even when the confirming answer belongs to the previous visit | An auto-update confirmation is announced only on its own visit |
+| M33 | Include rollback outcomes in the Install health update warning | A rollback failure is not an update failure on Install health |
+| M34 | Tell the viewer to press Update now even without that button | Empty-build copy follows the Update now action |
+| M35 | Discard the write confirmation when the status snapshot arrived first | a fresh status can arrive before this visit receives Saved |
+| M36 | Keep the save confirmation after a newer committed revision | a newer auto-update revision replaces the value and clears Saved |
 
 ## Test runs
 
 | Check | Result |
 |---|---|
-| Complete app suite (`test/`) | 1,274 passed; 10 skipped |
+| Complete app suite (`test/`) | 1,281 passed; 10 skipped |
 | Complete Ember UI suite (`test/`) | 27 passed |
 | Affected server suites: access, affiliation, member-state and roster reads, call-log ingestion and release, Redis scheduling, public report, and health probes | 213 passed |
 | `mise run test:server:client` | 1 passed |

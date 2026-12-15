@@ -1005,6 +1005,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sdInstallEmptyDetail =>
+      'Item names and the search stay empty until it has.';
+
+  @override
+  String get sdInstallEmptyUpdateDetail =>
       'Item names and the search stay empty until it has. Update now gets the newest build from EVE Online.';
 
   @override

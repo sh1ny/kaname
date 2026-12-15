@@ -178,11 +178,6 @@ final class _StaticDataAdminSectionState
       description: l10n.sdInstallSubtitle,
       children: [
         StaticDataAdminControls(status: snapshot),
-        if (snapshot != null && snapshot.activeBuild == null)
-          AdminNotice(
-            title: l10n.sdInstallEmpty,
-            detail: l10n.sdInstallEmptyDetail,
-          ),
         SettingsSection(
           title: l10n.sdInstallBuilds,
           fragment: 'builds',

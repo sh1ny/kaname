@@ -35,6 +35,124 @@ Future<void> _press(WidgetTester tester, String label) async {
 }
 
 void main() {
+  for (final (configured, busy, offered) in [
+    (true, false, true),
+    (false, false, false),
+    (true, true, false),
+  ]) {
+    testWidgets(
+      'Empty-build copy follows the Update now action (configured=$configured, busy=$busy)',
+      (tester) async {
+        await withInstallAdmin(
+          tester,
+          location: _page,
+          grants: ['static-data.admin'],
+          configure: (f) =>
+              f.staticOperation = (method, _) => fail('Unexpected: $method'),
+          run: (f) async {
+            f.status.complete(
+              snapshot(busy: busy).copyWith(adminConfigured: configured),
+            );
+            await tester.pumpAndSettle();
+            expect(
+              find.text('This server has no static data yet.'),
+              findsOneWidget,
+            );
+            expect(
+              find.text('Update now'),
+              offered ? findsOneWidget : findsNothing,
+            );
+            const base = 'Item names and the search stay empty until it has.';
+            expect(
+              find.text(
+                offered
+                    ? '$base Update now gets the newest build from EVE Online.'
+                    : base,
+              ),
+              findsOneWidget,
+            );
+          },
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'An auto-update confirmation is announced only on its own visit',
+    (tester) async {
+      final writes = [Completer<AdminAnswer>(), Completer<AdminAnswer>()];
+      await withInstallAdmin(
+        tester,
+        location: _page,
+        grants: ['static-data.admin'],
+        configure: (f) =>
+            f.staticOperation = (method, _) async => switch (method) {
+              'setAutoUpdate' => adminReply(
+                await writes[f.count(method) - 1].future,
+              ),
+              _ => fail('Unexpected: $method'),
+            },
+        run: (f) async {
+          final status = _status(_newer, _older);
+          f.status.complete(status);
+          await tester.pumpAndSettle();
+          final setting = find.byType(Switch);
+          final saved = find.text('Saved');
+
+          await tester.ensureVisible(setting);
+          await tester.tap(setting);
+          await tester.pumpAndSettle();
+          expect(find.text('Saving…'), findsOneWidget);
+          writes.first.complete(
+            AdminAnswer(
+              outcome: AdminAnswerOutcome.settingConfirmed,
+              autoUpdate: false,
+              settingRevision: WriteRevision(id: 1),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.widget<Switch>(setting).value, isFalse);
+          expect(saved, findsOneWidget);
+          expect(
+            find.ancestor(
+              of: saved,
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is Semantics && widget.properties.liveRegion == true,
+              ),
+            ),
+            findsOneWidget,
+          );
+
+          await tester.tap(setting);
+          await tester.pumpAndSettle();
+          expect(saved, findsNothing);
+          f.shell.router.go('/settings/appearance');
+          await tester.pumpAndSettle();
+          writes.last.complete(
+            AdminAnswer(
+              outcome: AdminAnswerOutcome.settingConfirmed,
+              autoUpdate: true,
+              settingRevision: WriteRevision(id: 2),
+            ),
+          );
+          await tester.pumpAndSettle();
+          f.shell.router.go(_page);
+          await tester.pumpAndSettle();
+          f.status.complete(
+            status.copyWith(
+              autoUpdate: true,
+              settingRevision: WriteRevision(id: 2),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.widget<Switch>(setting).value, isTrue);
+          expect(saved, findsNothing);
+        },
+      );
+    },
+  );
+
   testWidgets('Static data has one focused phone heading and tall controls', (
     tester,
   ) async {
