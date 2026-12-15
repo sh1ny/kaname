@@ -49,13 +49,13 @@ final class AccessManagementPage extends ConsumerWidget {
                           }
                         },
                         icon: const Icon(Icons.arrow_back),
-                        label: Text(l10n.sdReportBack),
+                        label: Text(l10n.accessBackToSettings),
                       ),
                     ),
                     Semantics(
                       header: true,
                       child: Text(
-                        l10n.accessTitle,
+                        l10n.pageAccessManagement,
                         style: EmberType.headline.copyWith(
                           color: EmberColors.of(context).ink,
                         ),

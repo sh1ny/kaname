@@ -1,0 +1,7 @@
+### An authorized aggregate of one full sweep, without character data.
+class: AffiliationSweepReport
+fields:
+  status: AccessStatus
+  phase: AffiliationSweepPhase?
+  startedAt: DateTime?
+  finishedAt: DateTime?

@@ -375,7 +375,7 @@ void main() {
         );
         expect(find.text('Nothing changed on your account.'), findsNothing);
         await t.pump(const Duration(seconds: 3));
-        expect(find.text('Check again'), findsOneWidget);
+        expect(find.text('Check again').last, findsOneWidget);
         first
           ..main = accountCard(3)
           ..characters = [

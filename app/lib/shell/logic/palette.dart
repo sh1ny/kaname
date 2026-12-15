@@ -58,7 +58,7 @@ final class PaletteCommand extends PaletteItem {
 
   @override
   PaletteIdentity get identity => CommandIdentity(command.id, switch (action) {
-    OpenLocation(:final location) => location,
+    OpenLocation(:final location, :final target) => target ?? location,
     RunNow(:final target) || AccountPrompt(:final target) => target,
   });
 
@@ -154,9 +154,18 @@ final class PaletteOffer {
 /// What the search offers now: it follows the visible areas, the confirmed
 /// access and each command's state.
 ///
-/// A page's `visibleWhen` only decides whether it is listed here (C13).
+/// A retained Admin label is not an offer. Check confirmed grants separately
+/// from the rail and apply any extra [ShellPage.visibleWhen] filter.
 final paletteOfferProvider = Provider<PaletteOffer>((ref) {
-  final areas = ref.watch(visibleAreasProvider);
+  final visible = ref.watch(visibleAreasProvider);
+  final capabilities = visible.any((area) => area.id == BuiltInArea.admin.id)
+      ? ref.watch(shellCapabilitiesProvider)
+      : null;
+  final areas = visible.where(
+    (area) =>
+        area.id != BuiltInArea.admin.id ||
+        area.firstAllowed(capabilities) != null,
+  );
   final checked = areas.any(
     (area) => area.pages.any((page) => page.visibleWhen != null),
   );
@@ -194,8 +203,11 @@ final paletteOfferProvider = Provider<PaletteOffer>((ref) {
     pages: [
       for (final area in areas)
         for (final page in area.pages)
-          if (page.visibleWhen == null ||
-              (access != null && page.visibleWhen!(access)))
+          if ((area.id != BuiltInArea.admin.id ||
+                  area.allows(page, capabilities)) &&
+              (page.visibleWhen == null ||
+                  (access != null && page.visibleWhen!(access))) &&
+              (page.listedWhen == null || ref.watch(page.listedWhen!)))
             PalettePage(area, page),
     ],
     commands: [

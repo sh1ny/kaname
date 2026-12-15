@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/access_control/logic/connected_access.dart';
 import 'package:kaname_app/settings/data/theme_choice.dart';
 import 'package:kaname_app/settings/settings_module.dart';
 import 'package:kaname_app/shell/ui/shell_icon_button.dart';
@@ -10,6 +11,7 @@ import 'package:kaname_app/static_data/ui/quick_search_keys.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/fake_browser_history.dart';
+import '../support/fake_capabilities.dart';
 import '../support/fake_theme_store.dart';
 import '../support/manual_static_data.dart';
 import '../support/pump_shell.dart';
@@ -41,6 +43,7 @@ final class _Browser {
       extraOverrides: [
         manualStaticDataOverride(readyBundle()),
         ...testAccountOverrides,
+        fakeCapabilitiesOverride,
       ],
     );
   }
@@ -102,12 +105,12 @@ void main() {
     final browser = _Browser(tester);
     await browser.pump();
     await browser.openAndType('licen');
-    expect(browser.history.entries, ['/settings', '/settings?search']);
+    expect(browser.history.entries, [settingsPath, '$settingsPath?search']);
 
     await tester.tap(find.byKey(_licences));
     await tester.pumpAndSettle();
 
-    expect(browser.history.entries, ['/settings', licencesPath]);
+    expect(browser.history.entries, [settingsPath, licencesPath]);
     expect(browser.location, licencesPath);
     expect(browser.searchOpen, isFalse);
     expect(browser.focusOnPage, isTrue);
@@ -130,11 +133,11 @@ void main() {
     await browser.openAndTypeBeforeRecording('licen');
     await tester.tap(find.byKey(_licences));
     await tester.pump();
-    expect(browser.location, '/settings?search', reason: 'still waiting');
+    expect(browser.location, '$settingsPath?search', reason: 'still waiting');
 
     await tester.pumpAndSettle();
 
-    expect(browser.history.entries, ['/settings', licencesPath]);
+    expect(browser.history.entries, [settingsPath, licencesPath]);
     expect(browser.location, licencesPath);
     expect(browser.searchOpen, isFalse);
     await browser.history.pressBack();
@@ -194,10 +197,10 @@ void main() {
     await browser.pump(location: '/settings#server');
     await browser.openAndTypeBeforeRecording('licen');
     await tester.tap(find.byKey(_licences));
-    browser.harness.router.go('/settings#account');
+    browser.harness.router.go('/settings/keyboard');
     await tester.pumpAndSettle();
 
-    expect(browser.location, '/settings#account');
+    expect(browser.location, '/settings/keyboard');
     expect(browser.history.entries, isNot(contains(licencesPath)));
   });
 
@@ -207,12 +210,34 @@ void main() {
     await browser.pump(location: '/settings#server');
     await browser.openAndTypeBeforeRecording('licen');
     await tester.tap(find.byKey(_licences));
-    browser.harness.router.go('/settings?search#account');
+    browser.harness.router.go('/settings/keyboard?search');
     browser.harness.router.go('/settings?search#server');
     await tester.pumpAndSettle();
 
     expect(browser.history.entries, isNot(contains(licencesPath)));
     expect(browser.location, isNot(licencesPath));
+  });
+
+  testWidgets('Capabilities change during a phone search navigation', (
+    tester,
+  ) async {
+    final browser = _Browser(tester);
+    await browser.pump();
+    final grants = browser.harness.container.read(
+      fakeCapabilitiesProvider.notifier,
+    );
+    grants.set({staticDataAdminPermission});
+    await tester.pumpAndSettle();
+    await browser.openAndTypeBeforeRecording('game data changes');
+    final report = find.byKey(QuickSearchKeys.page('static-data-report'));
+    expect(report, findsOneWidget);
+    await tester.tap(report);
+    grants.set(null);
+    await tester.pumpAndSettle();
+    expect(browser.location, '$settingsPath?search');
+    expect(browser.searchOpen, isTrue);
+    expect(report, findsNothing);
+    expect(browser.history.entries, [settingsPath, '$settingsPath?search']);
   });
 
   testWidgets('a Sign in chosen before the entry is recorded is dropped when '
@@ -225,7 +250,7 @@ void main() {
     browser.account.use(session);
     await tester.pumpAndSettle();
 
-    expect(browser.location, '/settings?search');
+    expect(browser.location, '$settingsPath?search');
     expect(browser.searchOpen, isTrue);
     expect(find.byKey(_signIn), findsNothing);
     expect(find.byKey(QuickSearchKeys.command('account.sign-out')), findsOne);
@@ -244,7 +269,7 @@ void main() {
     expect(browser.history.entries, [
       settingsPath,
       licencesPath,
-      '/settings#account',
+      '/settings/this-computer',
     ]);
     expect(browser.searchOpen, isFalse);
     await browser.history.pressBack();
@@ -284,15 +309,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(browser.searchOpen, isFalse);
-    expect(browser.location, '/settings#account');
-    expect(browser.history.current, '/settings#account');
+    expect(browser.location, '/settings/this-computer');
+    expect(browser.history.current, '/settings/this-computer');
     // As after Escape: the original entry is current, and the search's own
     // entry, stepped back off, is the only one after it. No entry was added
     // for the section, so Back leaves the page instead of reopening the
     // search.
     expect(browser.history.entries, [
-      '/settings#account',
-      '/settings?search#account',
+      '/settings/this-computer',
+      '/settings/this-computer?search',
     ]);
     expect(browser.history.currentTagged, isFalse);
   });

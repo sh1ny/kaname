@@ -76,7 +76,13 @@ final class NativeAccount implements CharacterDesktop {
   );
 
   @override
-  String? get clientId => _store.setting('ccp-native-client-id');
+  String? get clientId {
+    try {
+      return _store.setting(DeviceStore.registrationSetting);
+    } on Object {
+      return null;
+    }
+  }
 
   DeviceCharacter? get _selected {
     final id = int.tryParse(
@@ -144,20 +150,35 @@ final class NativeAccount implements CharacterDesktop {
       characterId: row.characterId.toString(),
       name: row.name,
       holder: row.phase.name,
+      desktopSkills: _desktopSkills(row),
     );
   }
 
+  DesktopSkills _desktopSkills(DeviceCharacter row) {
+    if (row.phase != DevicePhase.solo || row.optInRevision.isEven) {
+      return DesktopSkills.notAllowed;
+    }
+    final generation = row.vaultGeneration;
+    return generation != null &&
+            _store.needsSkillsApproval(row.characterId, generation)
+        ? DesktopSkills.reauthorize
+        : DesktopSkills.authorized;
+  }
+
   @override
-  AccountNotice configure(String clientId) {
+  DesktopRegistrationResult configure(String clientId) {
+    if (!_registration.hasMatch(clientId)) {
+      return DesktopRegistrationResult.invalid;
+    }
+    if (_running != null || _closing) {
+      return DesktopRegistrationResult.unconfirmed;
+    }
     try {
-      if (!_registration.hasMatch(clientId) || _running != null || _closing) {
-        return AccountNotice.unavailable;
-      }
-      if (!_store.canConfigure(clientId)) return AccountNotice.blocked;
-      _store.setSetting('ccp-native-client-id', clientId);
-      return AccountNotice.none;
+      return _store.configureRegistration(clientId)
+          ? DesktopRegistrationResult.saved
+          : DesktopRegistrationResult.inUse;
     } on Object {
-      return AccountNotice.unavailable;
+      return DesktopRegistrationResult.unconfirmed;
     }
   }
 

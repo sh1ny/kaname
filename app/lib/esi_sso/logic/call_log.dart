@@ -3,9 +3,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kaname_client/kaname_client.dart';
 
-import '../../access_control/logic/connected_access.dart';
+import '../../access_control/logic/access_visibility.dart';
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
+import '../../settings/settings_sections.dart';
 import '../data/call_log_client.dart';
 import '../data/session_credential.dart';
 import 'account.dart';
@@ -13,8 +14,7 @@ import 'session_platform.dart';
 
 /// One client for the verified viewer at the current configured server only.
 final callLogAccessProvider = Provider<CallLogAccess?>((ref) {
-  // Bound to the exact credential, not to the viewer object, so a plain grant
-  // that reloads the holder keeps the open history (design D12).
+  // A grant reload within the same viewer must not interrupt own history.
   final bound = ref.watch(connectedAccountBindingProvider);
   final server = ref.watch(serverTargetProvider);
   if (bound == null || server is! ConfiguredServer) return null;
@@ -29,86 +29,71 @@ final callLogAccessProvider = Provider<CallLogAccess?>((ref) {
   return client;
 });
 
-/// Current page only; no retained history across sessions or server changes.
+/// Private history for one visit, viewer and membership.
 sealed class CallLogState {
   const CallLogState();
 }
 
-/// No connected viewer.
+/// No verified viewer can read history.
 final class CallLogHidden extends CallLogState {
   const CallLogHidden();
 }
 
-/// The viewer has not asked for a page yet.
+/// The viewer can request a new first page.
 final class CallLogIdle extends CallLogState {
   const CallLogIdle();
 }
 
-/// One currently pending page read.
+/// The viewer is waiting for the first page or its continuation.
 final class CallLogLoading extends CallLogState {
-  const CallLogLoading();
+  const CallLogLoading([this.previous]);
+
+  /// Rows retained only for an older-page request.
+  final CallLogOwn? previous;
 }
 
-/// The private page this viewer asked to see.
+/// The receipts loaded in this visit, newest first.
 final class CallLogOwn extends CallLogState {
-  /// Wraps just the displayed page and its next cursor.
   const CallLogOwn(this.page);
 
-  /// Current viewer's page.
+  /// Loaded receipts and the cursor of the next older page, if any.
   final EsiCallLogPage page;
 }
 
-/// A route-only aggregate page for current admins.
-final class CallLogTotals extends CallLogState {
-  /// Wraps the released window result.
-  const CallLogTotals(this.page);
-
-  /// No character or member identifiers.
-  final EsiRouteCountPage page;
-}
-
-/// A fixed status, with no diagnostic or request data.
+/// A refused or unanswered read, with no error or other-viewer details.
 final class CallLogFailed extends CallLogState {
-  /// [busy] can be retried by the same viewer.
-  const CallLogFailed({this.busy = false});
+  const CallLogFailed({this.busy = false, this.previous});
 
-  /// Whether this was an admission refusal.
   final bool busy;
+
+  /// Retains the rows and original cursor if an older-page request failed.
+  final CallLogOwn? previous;
 }
 
-/// Controls the current bounded view of the server call log.
+/// The current viewer's private history. Admin totals are independent.
 final callLogProvider = NotifierProvider<CallLogNotifier, CallLogState>(
   CallLogNotifier.new,
 );
 
-/// Discards any response whose source is no longer the connected viewer.
+/// Loads on entry and discards results from previous visits or memberships.
 final class CallLogNotifier extends Notifier<CallLogState> {
   CallLogAccess? _source;
+  CallLogAccess? _target;
   int _epoch = 0;
-  CallLogOwn? _lastOwn;
-  AccessReady? _totalsAccess;
+  bool _onPage = false;
+  bool _loadOnEntry = false;
 
-  /// The credential whose own history is open, while it is.
   SessionCredential? _openedFor;
   bool _opened = false;
   bool _restartNext = false;
 
-  /// Asks that an open own history start again at its first page, for the
-  /// session it shows now, once [resumeRestart] says the viewer check has
-  /// confirmed which session that is (design D12).
-  ///
-  /// The epoch moves first and the viewer reply may replace the session
-  /// object, so nothing is requested until then. A view that is not open stays
-  /// idle; so does any epoch change nobody announced here, such as an unlink.
+  /// Mark an open history for restart at the next membership epoch.
+  /// [resumeRestart] waits for a check of the original viewer.
   void restartOnNextEpoch() {
     if (_opened) _restartNext = true;
   }
 
-  /// Starts the requested restart, if one waits and the confirmed session is
-  /// still the one the history was open for.
-  ///
-  /// Called after the viewer reload that follows a write outcome finished.
-  /// Another session, or none, leaves the view idle.
+  /// Restarts at the first page only after the viewer has been confirmed.
   void resumeRestart() {
     if (!_restartNext) return;
     _restartNext = false;
@@ -116,99 +101,96 @@ final class CallLogNotifier extends Notifier<CallLogState> {
         ref.read(connectedAccountSessionProvider)?.credential != _openedFor) {
       return;
     }
+    _loadOnEntry = false;
     unawaited(own());
   }
 
   @override
   CallLogState build() {
-    _epoch++;
+    final epoch = ++_epoch;
     ref.watch(membershipEpochProvider);
     final suspended = ref.watch(membershipReadSuspendedProvider);
     final source = ref.watch(callLogAccessProvider);
     final credential = ref.watch(connectedAccountBindingProvider)?.credential;
-    _lastOwn = null;
-    _totalsAccess = null;
-    // A restart waits for the viewer check and is for the session it
-    // confirms: another session, or none, leaves the view idle. A read fence
-    // defers the decision.
+    final visible = ref.watch(
+      connectedAccessVisibilityProvider.select(
+        (path) => path == ownRequestsPath,
+      ),
+    );
+    if (!visible && _onPage) {
+      _restartNext = false;
+      _opened = false;
+      _openedFor = null;
+      _loadOnEntry = false;
+    } else if (visible && (!_onPage || !identical(source, _target))) {
+      _loadOnEntry = true;
+    }
+    _onPage = visible;
+    _target = source;
+    // An announced restart waits for a confirmed viewer, including through
+    // a membership read fence. A different credential cannot resume it.
     if (!suspended) {
       if (source == null || credential != _openedFor) _restartNext = false;
       _opened = false;
     }
-    ref.listen(connectedAccessProvider, (_, next) {
-      if (_totalsAccess == null || identical(_totalsAccess, next)) return;
-      _totalsAccess = null;
-      _epoch++;
-      state = _lastOwn ?? const CallLogIdle();
-    });
     _source = suspended ? null : source;
-    return _source == null ? const CallLogHidden() : const CallLogIdle();
+    if (_source == null) return const CallLogHidden();
+    if (_loadOnEntry && !_restartNext) {
+      _loadOnEntry = false;
+      scheduleMicrotask(() {
+        if (ref.mounted &&
+            ref.read(connectedAccessVisibilityProvider) == ownRequestsPath &&
+            state is CallLogIdle &&
+            epoch == _epoch) {
+          unawaited(own());
+        }
+      });
+    }
+    return const CallLogIdle();
   }
 
-  /// Loads the latest or next older page, never both at the same time.
+  /// Loads a fresh first page or retries the displayed older-page cursor.
   Future<void> own({bool older = false}) async {
-    final source = _source;
     final before = state;
+    final source = _source;
     if (source == null ||
         before is CallLogLoading ||
         ref.read(membershipReadSuspendedProvider)) {
       return;
     }
-    final after = older && before is CallLogOwn ? before.page.next : null;
+    final previous = older
+        ? switch (before) {
+            CallLogOwn() => before,
+            CallLogFailed(:final previous) => previous,
+            _ => null,
+          }
+        : null;
+    final after = previous?.page.next;
     if (older && after == null) return;
-    _totalsAccess = null;
     _opened = true;
     _openedFor = ref.read(connectedAccountSessionProvider)?.credential;
-    await _load(source, () async {
-      final answer = await source.own(after);
-      return answer.status == 'ok'
-          ? CallLogOwn(answer)
-          : CallLogFailed(busy: answer.status == 'busy');
-    });
-  }
-
-  /// Requests the fixed-window admin comparison without caller filters.
-  Future<void> totals() async {
-    final source = _source;
-    final access = ref.read(connectedAccessProvider);
-    if (source == null ||
-        access is! AccessReady ||
-        !access.allows(esiRouteTotalsPermission) ||
-        state is CallLogLoading ||
-        ref.read(membershipReadSuspendedProvider)) {
-      return;
-    }
-    _totalsAccess = access;
-    await _load(source, () async {
-      final answer = await source.totals();
-      if (answer.status == 'denied' && ref.mounted) {
-        ref.read(connectedAccessProvider.notifier).refuse(access);
-      }
-      return answer.status == 'ok'
-          ? CallLogTotals(answer)
-          : CallLogFailed(busy: answer.status == 'busy');
-    });
-  }
-
-  Future<void> _load(
-    CallLogAccess source,
-    Future<CallLogState> Function() load,
-  ) async {
     final epoch = ++_epoch;
     final revision = ref.read(membershipEpochProvider);
-    state = const CallLogLoading();
+    state = CallLogLoading(previous);
     CallLogState result;
     var checkSession = false;
     try {
-      result = await load();
+      final answer = await source.own(after);
+      result = answer.status != 'ok'
+          ? CallLogFailed(busy: answer.status == 'busy', previous: previous)
+          : CallLogOwn(
+              previous == null
+                  ? answer
+                  : answer.copyWith(
+                      rows: [...previous.page.rows, ...answer.rows],
+                    ),
+            );
     } on ServerpodClientHttpException catch (error) {
-      // A 403 is a refusal the panel shows; 401 and 409 ask for a session
-      // check (design D8).
       checkSession =
           sessionRefusalOf(error.statusCode) == SessionRefusal.checkSession;
-      result = const CallLogFailed();
+      result = CallLogFailed(previous: previous);
     } on Object {
-      result = const CallLogFailed();
+      result = CallLogFailed(previous: previous);
     }
     if (!ref.mounted ||
         epoch != _epoch ||
@@ -217,11 +199,6 @@ final class CallLogNotifier extends Notifier<CallLogState> {
         !identical(ref.read(callLogAccessProvider), source)) {
       return;
     }
-    if (_totalsAccess case final access?
-        when !identical(access, ref.read(connectedAccessProvider))) {
-      return;
-    }
-    if (result case final CallLogOwn own) _lastOwn = own;
     state = result;
     if (checkSession) {
       if (ref.read(connectedAccountSessionProvider) case final session?) {

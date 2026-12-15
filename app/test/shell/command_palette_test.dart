@@ -23,11 +23,14 @@ const _phone = Size(390, 800);
 
 final _server = ConfiguredServer(Uri.parse('https://kaname.test/'));
 
-AccessReady _ready({required bool managesGroups}) => AccessReady(
+AccessReady _ready({
+  required bool managesGroups,
+  List<String> grants = const [],
+}) => AccessReady(
   AccessSummary(
     status: AccessStatus.ok,
     accountId: '4',
-    capabilityIds: const [],
+    capabilityIds: grants,
     managesGroups: managesGroups,
     ordinaryCapabilities: const [],
   ),
@@ -189,16 +192,81 @@ void main() {
   testWidgets('access management is not listed for unconfirmed or no-groups '
       'access', (tester) async {
     await _pump(tester);
-    await _type(tester, 'access');
-    expect(find.byKey(QuickSearchKeys.page('access-management')), findsNothing);
+    for (final query in ['access', 'management']) {
+      await _type(tester, query);
+      expect(
+        find.byKey(QuickSearchKeys.page('access-management')),
+        findsNothing,
+      );
+    }
   });
 
   testWidgets('access management is not listed for confirmed access that '
       'manages no groups', (tester) async {
     await _pump(tester, overrides: [_access(_ready(managesGroups: false))]);
-    await _type(tester, 'access');
-    expect(find.byKey(QuickSearchKeys.page('access-management')), findsNothing);
+    for (final query in ['access', 'management']) {
+      await _type(tester, query);
+      expect(
+        find.byKey(QuickSearchKeys.page('access-management')),
+        findsNothing,
+      );
+    }
   });
+
+  for (final (label, grants) in [
+    ('without access', const <String>[]),
+    (
+      'with static-data administration',
+      [staticDataAdminPermission, accessAdminPermission],
+    ),
+  ]) {
+    testWidgets('Moved pages keep their search wording $label', (tester) async {
+      await _pump(
+        tester,
+        overrides: [_access(_ready(managesGroups: false, grants: grants))],
+      );
+      await _type(tester, 'game data changes');
+      final report = find.byKey(QuickSearchKeys.page('static-data-report'));
+      expect(report, grants.isEmpty ? findsNothing : findsOneWidget);
+      await _type(tester, 'server');
+      final connection = find.byKey(QuickSearchKeys.page('server-connection'));
+      final install = find.byKey(QuickSearchKeys.page('install-health'));
+      expect(connection, findsOneWidget);
+      if (grants.isEmpty) {
+        expect(install, findsNothing);
+      } else {
+        expect(install, findsOneWidget);
+        expect(
+          tester.getTopLeft(connection).dy,
+          lessThan(tester.getTopLeft(install).dy),
+        );
+      }
+    });
+  }
+
+  testWidgets(
+    'Enter on a highlighted Sign out cannot sign out a replacement viewer',
+    (tester) async {
+      final earlier = await testSession();
+      final replacement = await testSession(token: 'b' * 43);
+      final harness = await _pump(tester);
+      final viewer = harness.container.read(testAccountProvider.notifier);
+      viewer.use(earlier);
+      await tester.pumpAndSettle();
+      await _type(tester, 'sign out');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      viewer.use(replacement);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(
+        harness.container.read(testAccountProvider).session,
+        same(replacement),
+      );
+      expect(harness.container.read(testAccountProvider).signOuts, 0);
+      expect(find.byKey(QuickSearchKeys.panel), findsOneWidget);
+    },
+  );
 
   testWidgets('access management is listed for a delegated group manager', (
     tester,
@@ -207,10 +275,13 @@ void main() {
       tester,
       overrides: [_access(_ready(managesGroups: true))],
     );
-    await _type(tester, 'access');
-
     final row = find.byKey(QuickSearchKeys.page('access-management'));
-    expect(_inPanel(row), findsOne);
+    for (final query in ['access', 'management', 'access management']) {
+      await _type(tester, query);
+      expect(_inPanel(row), findsOne, reason: 'query: $query');
+    }
+    expect(find.byKey(QuickSearchKeys.page('install-health')), findsNothing);
+    expect(find.byKey(ShellKeys.rail('admin')), findsNothing);
     await tester.tap(row);
     await tester.pumpAndSettle();
     expect(_uri(harness).path, accessManagementPath);
@@ -230,7 +301,7 @@ void main() {
         )
         .data!;
     expect(crumb(0), 'Settings');
-    expect(crumb(1), 'Access management');
+    expect(crumb(1), 'Groups and access');
 
     await _type(tester, 'access');
     expect(find.byKey(QuickSearchKeys.page('access-management')), findsNothing);
@@ -298,8 +369,8 @@ void main() {
     await tester.tap(find.byKey(QuickSearchKeys.command('account.sign-in')));
     await tester.pumpAndSettle();
 
-    expect(_uri(harness).path, settingsPath);
-    expect(_uri(harness).fragment, 'account');
+    expect(_uri(harness).path, '/settings/this-computer');
+    expect(_uri(harness).fragment, isEmpty);
     expect(find.byKey(QuickSearchKeys.panel), findsNothing);
   });
 

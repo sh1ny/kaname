@@ -61,23 +61,24 @@ Opening and closing the inspector and its overlay sheet, and opening and closing
 - **THEN** the inspector is fully open on the next frame
 
 ### Requirement: Every destination has a route and deep links work
-Each visible area and page SHALL have its own URL path. On the web the address SHALL show the current page's path, opening a valid path SHALL show that page, and Back SHALL return to the previous page. Signed out, any path SHALL show the sign-in page and keep the path. Signed in, `/` SHALL open the first visible area, and an unknown path or one of a hidden area SHALL show a not-found state in the shell with a way to the first visible area; a hidden area's path SHALL stay in the address.
+
+Each visible area and page SHALL have its own path. The web address SHALL show the current page; Back and Forward SHALL follow browser history. The signed-out gate SHALL retain the requested address through sign-in. `/` SHALL open Appearance when Settings is available. Unknown paths show not-found; hidden areas and unauthorized Admin pages show no protected content and keep the requested address.
 
 #### Scenario: Deep link on the web
-- **WHEN** the web app is opened directly at the Settings path while signed in
-- **THEN** the shell shows the Settings screen with the Settings area selected
+- **WHEN** a signed-in pilot opens the Settings address
+- **THEN** Appearance opens with Settings selected
 
 #### Scenario: Deep link signed out
-- **WHEN** the web app is opened directly at the Settings path while signed out, and the pilot then signs in
-- **THEN** the sign-in page is shown at that path first, and after sign-in the shell shows the Settings screen at the same path
+- **WHEN** a signed-out pilot opens a legacy or canonical Settings or Admin address and signs in
+- **THEN** the gate leaves the original address intact until sign-in, and then the original address is resolved using the ordinary routing and access rules
 
 #### Scenario: The root address
-- **WHEN** the web app is opened at `/` while signed in with only Settings visible
-- **THEN** the address becomes the Settings path and the Settings screen is shown
+- **WHEN** a signed-in pilot with Admin access opens `/`
+- **THEN** Appearance opens even though Admin precedes Settings in rail order
 
 #### Scenario: Unknown path
-- **WHEN** the web app is opened while signed in at a path no visible area owns, such as the removed `/home`
-- **THEN** the shell shows a not-found state that names no internal detail, with a control that leads to the first visible area, and no exception is reported
+- **WHEN** the person opens an unknown path such as `/home`
+- **THEN** the frame shows not-found with a way to an available landing page, without internal detail or an exception
 
 ### Requirement: Shell text is localised
 Every user-visible string in the shell, its areas, the character chip, the status bar's problems, the search's pages and commands, and the Settings screen SHALL come from the app's localisation resources. The app SHALL ship English only and SHALL use English when the device's locale is not supported.
@@ -106,43 +107,45 @@ Every rail item, bottom-bar item (More included), breadcrumb link, the character
 - **THEN** each has a non-empty label, and a control without one fails the test
 
 ### Requirement: Areas show only once a module ships and the person may use them
-The shell SHALL build its areas from built-in areas (Today, Pilot, Market, Fittings, Fleet, Space, Industry, Corp; Admin and Settings at the foot) and from areas that modules declare, each with a label, an icon and an optional capability. Module areas SHALL follow the built-in ones, before the foot. An area SHALL be shown in the frame only when a module is registered into it and, if it names a capability, the person's confirmed capabilities include it.
+
+The shell SHALL build areas from built-in and declared module areas, in the existing order with Admin and Settings at the foot. A registered area SHALL appear while its visibility condition is met. Admin needs at least one authorized page. A same-viewer recheck may keep Admin navigation labels visible, but SHALL clear protected content and actions while access is pending. An absent, loading or unavailable grant is not authority. Invalid registrations SHALL fail at startup.
 
 #### Scenario: Only Settings has a module
-- **WHEN** the app starts with the modules this change ships and shows the frame (signed in, or a desktop app with no server)
-- **THEN** the rail and the bottom bar list Settings and no other area
+- **WHEN** a standalone app or ordinary pilot has no access to Admin
+- **THEN** the rail and bottom bar show Settings only
 
 #### Scenario: An area without a module
 - **WHEN** the shell is built with every built-in area and a module registered into Settings only
-- **THEN** no other area appears in the rail, the bottom bar, the breadcrumbs or the search's pages, and opening a built-in area's address shows the not-found state; the test that checks this stays in the suite
+- **THEN** no other area appears in the rail, bottom bar, breadcrumbs or palette and opening its address shows not-found
 
 #### Scenario: A gated area while capabilities are unconfirmed
-- **WHEN** an area needs a capability, a module is registered into it, and the frame is shown while the person's capabilities are not confirmed (signed in and still loading or unavailable, or a desktop app with no server)
-- **THEN** the area is not shown anywhere in the frame, and its address stays as typed and shows the not-found state in place
+- **WHEN** an area needs a confirmed capability and the first check is pending, or the latest check ended unavailable
+- **THEN** the area is absent and a direct address keeps its path without exposing a page or actions
 
 #### Scenario: A gated area with its capability
-- **WHEN** the same area's capability is in the person's confirmed capabilities
-- **THEN** the area is shown in rail order, and an open address of that area shows the area without moving; when a later answer no longer includes the capability, the area leaves the frame and a page of it that is open turns into the not-found state, with the address unchanged
+- **WHEN** the current summary confirms the needed capability
+- **THEN** the area appears in rail order and an open address shows the allowed page in place
+- **AND** when the capability is lost the area leaves the frame without changing the address
 
 #### Scenario: A module declares its own area
-- **WHEN** a test registers a module that declares an area Logistics with its own label and icon, and a module into the built-in Market area
-- **THEN** the rail lists Market, then Logistics, then Settings at the foot, each with its own label and icon
+- **WHEN** a test registers Logistics and a module in the built-in Market area
+- **THEN** the rail lists Market, Logistics, then Settings at the foot
 
 #### Scenario: Two modules claim one address
-- **WHEN** two registered modules share an id, two pages share an id or a route path, a page path is not in canonical form (a literal path, written as the router parses it, with a leading `/`, no trailing `/`, no empty segment, no query, fragment or route parameter), a module page claims a shell-owned address (`/`, `/not-found` or a path under it), two commands share an id, or a module declares an area whose id is a built-in area's or another declared area's
-- **THEN** the app fails at startup with an error that names the duplicate, before any screen is shown
+- **WHEN** module, area, page or command IDs collide, routes collide, a route is not canonical, or a module claims `/` or `/not-found` or one of its subpaths
+- **THEN** the app refuses the registration before showing any screen
 
 #### Scenario: An area with no page
-- **WHEN** the modules registered into an area bring commands but no page
-- **THEN** the app fails at startup with an error that names the area, before any screen is shown
+- **WHEN** all modules in an area bring commands and no page
+- **THEN** the app refuses the registration and names the area
 
 #### Scenario: A module with commands only
-- **WHEN** a module with commands and no pages registers into an area that another module gives a page, in either registration order
-- **THEN** the app starts and the area opens on the other module's page
+- **WHEN** one module contributes only commands and another contributes a page to the same area, in either registration order
+- **THEN** the area opens on the contributed page
 
 #### Scenario: A module registers into an area nobody declared
-- **WHEN** a module registers into an area id that is neither built in nor declared
-- **THEN** the app fails at startup with an error that names the module and the unknown area
+- **WHEN** a module names an unknown area
+- **THEN** the app names the module and unknown area and refuses the registration
 
 ### Requirement: The rail is labelled
 On windows wider than 760 logical pixels, the rail SHALL be 68 logical pixels wide and SHALL show each visible area as an icon with its short label beneath it, in rail order, with Admin and Settings at its foot. A label that does not fit SHALL be cut with an ellipsis and stay available in full to assistive technology.
@@ -156,26 +159,28 @@ On windows wider than 760 logical pixels, the rail SHALL be 68 logical pixels wi
 - **THEN** the label is cut with an ellipsis, the rail stays 68 pixels wide, no overflow error is reported, and the item's semantic label is the full name
 
 ### Requirement: The top bar names where the person is
-On windows wider than 760 logical pixels, the top bar SHALL show breadcrumbs at its left: the current area, then the current page when it is below the area's first page. The area crumb SHALL lead to the area's first page. On narrow windows the top bar SHALL show only the current page's name there, and SHALL keep the inspector toggle between the search button and the chip. The app's name SHALL NOT take the place of either.
+
+Above 760 logical pixels the top bar SHALL show the current area and, when distinct, the page. The area link SHALL open its available landing page. At narrower widths it SHALL show the page name, with the inspector toggle between search and the chip. The app name SHALL NOT replace the breadcrumbs or page name. An unavailable Admin page SHALL NOT have a live breadcrumb.
 
 #### Scenario: A page under Settings
-- **WHEN** the person opens the licences page on a 1440-pixel window
-- **THEN** the breadcrumbs read Settings, then Licences, and activating Settings opens the Settings page
+- **WHEN** the person opens Licences at desktop width
+- **THEN** the breadcrumbs identify Settings and Licences and the Settings link opens Appearance
 
 #### Scenario: The not-found state
-- **WHEN** the person opens an address no visible area owns
-- **THEN** the breadcrumbs show only the not-found page's name, and no area is shown as current in the rail or the bottom bar
+- **WHEN** the person opens an unknown address
+- **THEN** the breadcrumbs identify not-found and no area is selected
 
 #### Scenario: Phone width
-- **WHEN** the app runs at 390 pixels wide on the licences page
-- **THEN** the top bar shows Licences, the search button, the inspector toggle and the chip, and no breadcrumbs
+- **WHEN** the app runs at 390 pixels wide on Licences
+- **THEN** the top bar shows Licences, search, inspector and the chip, with no breadcrumbs
 
 #### Scenario: A page that is not listed in the search
-- **WHEN** the person opens `/settings/access` directly while their access is not confirmed
-- **THEN** the breadcrumbs read Settings, then Access management
+- **WHEN** the person opens `/settings/access` directly without confirmed group access
+- **THEN** its existing access refusal still applies and breadcrumbs read Settings, then Groups and access
 
 ### Requirement: The character chip is on every screen
-The top bar SHALL end with the character chip at every width, except while a narrow window's full-width search is open; the chip SHALL return when it closes. Signed in, it SHALL show the confirmed main's initials and name, and its menu SHALL offer Settings and Sign out. In a desktop or phone app with no server, signed out, it SHALL read "Sign in" and open the account section of Settings. The chip SHALL never be placed behind the bottom bar's More item.
+
+The top bar SHALL end with the character chip at every width except during full-width search. The chip SHALL return when search closes and SHALL NOT move into More. Signed in, it SHALL show the confirmed main's initials and name, with Settings and Sign out in its menu. Without a server, Sign in on a signed-out desktop SHALL open EVE on this computer; a phone SHALL show a non-interactive Standalone label.
 
 #### Scenario: Signed in
 - **WHEN** the main named Aster Vey is signed in and the person opens the chip
@@ -186,24 +191,29 @@ The top bar SHALL end with the character chip at every width, except while a nar
 - **THEN** Sign out is shown disabled, with a line saying an account change is finishing
 
 #### Scenario: The session changes with the menu open
-- **WHEN** the chip's menu is open for one session and a new sign-in replaces that session with another, even for the same character
-- **THEN** the menu closes and focus is on the chip before anything else happens, the chip shows only the new session's confirmed main or a neutral signed-in label, and a Sign out activation that was offered for the old session does nothing, so the new session stays signed in
+- **WHEN** a new sign-in replaces the session for which the chip menu is open, even for the same character
+- **THEN** the menu closes and focus returns to the chip before anything else happens
+- **AND** the chip shows only the new session's confirmed main or a neutral signed-in label, and activating the old Sign out offer does nothing
 
 #### Scenario: Signing out from the chip
 - **WHEN** the person chooses Sign out in the chip's menu of a server-connected app
-- **THEN** the session ends as the account section's sign-out does, the app checks the viewer, and the sign-in page replaces the frame unless another tab's session is now the browser's, which is then shown
+- **THEN** the app ends the session and checks the viewer, and the sign-in page replaces the frame unless another tab's session is now the browser's, which is then shown
 
 #### Scenario: The phone search is open
-- **WHEN** the window is 390 pixels wide and the person opens the search, then closes it with Escape
-- **THEN** the chip is not shown while the search is open, and is shown again once it closes
+- **WHEN** the window is 390 pixels wide and the person opens search, then closes it with Escape
+- **THEN** the chip is absent while search is open and returns once it closes
 
 #### Scenario: Signed out
-- **WHEN** a desktop app has no server configured, no character is signed in, and the person activates the chip
-- **THEN** the Settings page opens at its account section
+- **WHEN** a desktop app has no configured server or signed-in character and the person activates the Sign in chip
+- **THEN** EVE on this computer opens without starting sign-in automatically
 
 #### Scenario: A name too long for the bar
 - **WHEN** the main's name is wider than the chip's room on a 390-pixel window
-- **THEN** the name is cut with an ellipsis, the chip keeps its initials, and the full name is the chip's semantic label
+- **THEN** the name is cut with an ellipsis, initials remain, and the full name is the semantic label
+
+#### Scenario: A phone has no server
+- **WHEN** a phone app runs without a server
+- **THEN** its chip position contains a Standalone label, not a Sign in action
 
 ### Requirement: The status bar counts problems
 The status bar SHALL show at its left the number of problems the app knows about, in words with a warning dot, and nothing when there are none. Activating it SHALL list each problem in one sentence; choosing one SHALL open the place where it is fixed. The problems SHALL be: the server is unreachable, its address is invalid, or it reports a degraded dependency; the game data needs an app update; or there is no usable game data because the download was refused.
@@ -229,23 +239,33 @@ The status bar SHALL show at its left the number of problems the app knows about
 - **THEN** that entry leaves the list; when no problem is left, the list closes, the count goes, and keyboard focus moves to the main column
 
 ### Requirement: Settings sections have their own addresses
-The Settings page SHALL open at a section when its address carries that section's fragment: `#account`, `#server` or `#game-data`. Settings SHALL scroll the section into view and move keyboard focus to its heading when the page opens on such an address, when the fragment changes, and each time a control leads to that section again. An unknown or missing fragment SHALL open Settings at its top, with no error. Back and Forward SHALL return to the address the person came from, fragment included.
+
+Settings SHALL use separate paths for its pages. `/settings` and unknown fragments on it open Appearance; `#server` opens Server connection; `#game-data` opens the device bundle there; `#account` opens Account and characters when connected and the local EVE Settings page when standalone. The old report path opens the gated Admin report. Licences and Devices retain their addresses.
 
 #### Scenario: A link to a section
-- **WHEN** the web app is opened directly at `/settings#server`
-- **THEN** the address stays `/settings#server`, the server section is scrolled into view, and its heading has keyboard focus
+- **WHEN** a viewer opens `/settings#server` or `/settings#game-data`
+- **THEN** Server connection opens at its heading or at the bundle heading respectively, independent of Admin access
 
 #### Scenario: The same fix chosen again
-- **WHEN** the person opened the server section from a problem, scrolled to the top of Settings, and chooses the same problem again
-- **THEN** the server section is scrolled into view again and its heading takes focus
+- **WHEN** a viewer activates the same Server connection or bundle problem from the status bar twice
+- **THEN** each activation moves focus to the relevant heading without adding adjacent duplicate history entries
 
 #### Scenario: An unknown section
-- **WHEN** the person opens `/settings#nothing`
-- **THEN** Settings opens at its top, and no error is reported
+- **WHEN** a viewer opens `/settings#nothing`
+- **THEN** Appearance opens, without an error
 
 #### Scenario: Back from a section
-- **WHEN** the person on the licences page chooses a problem, which opens `/settings#server`, and presses Back
-- **THEN** the licences page is shown again
+- **WHEN** a viewer follows a status problem from Licences to Server connection and presses browser Back, then Forward
+- **THEN** Back returns to Licences and Forward opens the same fix destination
+
+#### Scenario: The old report address goes through the Admin gate
+- **WHEN** a viewer follows `/settings/static-data/report`
+- **THEN** it opens the same report destination and applies the same admission as `/admin/static-data/report`
+- **AND** an unauthorized viewer sees no report or report actions
+
+#### Scenario: Groups and access stays in Settings
+- **WHEN** an administrator or delegated manager follows `/settings/access` or the corresponding Settings link
+- **THEN** it opens the existing access management page under Settings with its existing groups, actions and masked assignment controls
 
 ### Requirement: The phone bottom bar overflows into More
 On narrow windows the bottom bar SHALL show every visible area when there are five or fewer. With more, it SHALL show the first four in rail order and a More item that opens a sheet listing the rest, Settings included. The item of the current area, or More when the current area is behind it, SHALL be shown as selected.
@@ -308,21 +328,18 @@ The connected menu SHALL offer up to six characters in account order, All charac
 
 ### Requirement: Account navigation keeps the current session boundary
 
-The connected Account and characters page SHALL be reachable from the chip, search and the account section of Settings. It SHALL support a direct address, keyboard use and the same accessible reading order at every width. Settings SHALL preserve the existing account fragment and unrelated controls, with a single link instead of the roster, identifier and session list.
+The existing Account and characters page SHALL be reachable from the chip, palette and Settings navigation. The old account fragment SHALL open that page for a connected pilot. The app SHALL preserve the existing Devices anchor, recheck viewer identity before acting on a selected character and keep identifying data out of addresses.
 
 #### Scenario: Open a character from outside Settings
-
 - **WHEN** the pilot chooses an ordinary character in the menu
 - **THEN** the app opens its details on the account page and restores focus on close without putting identifying data in the address
 
 #### Scenario: The old section and the devices address
-
-- **WHEN** the pilot opens `/settings#account` and follows its link while the roster is unavailable
-- **THEN** the link still opens the account page and Back returns focus to that row
+- **WHEN** a connected pilot opens `/settings#account` while the roster is unavailable
+- **THEN** the same account page opens without needing a successful roster read
 - **AND** `/settings/account#devices` opens at the devices list except when the existing one-time refusal focus rule applies
 
 #### Scenario: Opening an account address without a viewer
-
 - **WHEN** someone opens the address signed out or the viewer is replaced during navigation
 - **THEN** the session gate applies before any account display and no stale selection is opened for a later viewer
 
@@ -351,3 +368,25 @@ The chip SHALL indicate a confirmed need to sign in again visually and in its ac
 
 - **WHEN** the status bar is absent, or a credential or grant changes while a warning is selected
 - **THEN** the phone still offers current warnings through the chip, menu and cards and a stale action cannot open approval for another session or grant
+
+### Requirement: The contextual sidebar and phone drawer list usable pages
+
+The current area's sidebar and phone drawer SHALL list its available main pages and mark the active page or its parent. Detail destinations need not be sidebar entries. A hidden page SHALL NOT be reachable by following stale navigation. Activating a page in the phone drawer SHALL close it and move focus to the destination.
+
+#### Scenario: Install health and its details
+- **WHEN** an administrator opens the static-data report
+- **THEN** the Admin sidebar marks Static data as current and does not add a separate report row
+
+#### Scenario: Access becomes unavailable with the drawer open
+- **WHEN** authorization changes while an Admin destination is offered in the phone drawer or search
+- **THEN** the destination leaves navigation and activating the obsolete offer cannot open protected content
+
+#### Scenario: Going between Admin pages rechecks access
+- **WHEN** the same viewer selects another Admin page from the desktop sidebar or phone drawer
+- **THEN** the drawer closes on phone, Admin and its previously confirmed navigation labels stay during the check, and focus moves to the checking message
+- **AND** the top bar says Admin; no earlier protected rows, page controls or search offers remain
+- **AND** a later navigation choice supersedes the first, and only the last confirmed destination opens and takes focus
+
+#### Scenario: Losing access during an Admin recheck
+- **WHEN** the same-viewer check fails or the viewer is replaced before it succeeds
+- **THEN** the old labels also disappear, and their data and actions do not return on a late reply

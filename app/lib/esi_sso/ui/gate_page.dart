@@ -5,9 +5,11 @@ import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../access_control/logic/access_visibility.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
+import '../../settings/settings_sections.dart';
 import '../../shell/logic/area_visibility.dart';
 import '../data/account_types.dart';
 import '../data/connected_account.dart';
@@ -412,13 +414,21 @@ class _SignInPageState extends ConsumerState<SignInPage> {
   }
 
   String? _pageName(AppLocalizations l10n) {
-    final path = widget.location.path;
-    for (final area in ref.read(areaRegistryProvider).areas) {
-      for (final page in area.pages) {
-        if (page.path == path) return page.label(l10n);
-      }
+    final location = widget.location;
+    final path = location.path;
+    if (path == '/settings' && location.fragment.isEmpty) {
+      return l10n.navSettings;
     }
-    return null;
+    final canonical = canonicalSettingsLocation(location, standalone: false);
+    final destination = canonical?.path ?? path;
+    if (destination == adminLandingPath || path == legacyStaticDataReportPath) {
+      return l10n.areaAdmin;
+    }
+    final page = ref.read(areaRegistryProvider).pageAt(destination);
+    if (page == null) return null;
+    return destination.startsWith('$adminLandingPath/')
+        ? l10n.areaAdmin
+        : page.label(l10n);
   }
 
   String get _returnTo {

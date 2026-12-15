@@ -8,6 +8,7 @@ import 'package:test/test.dart';
 
 const _gate = 'lib/src/access_control/capability_gate.dart';
 const _groups = 'lib/src/access_control/access_group_store.dart';
+const _install = 'lib/src/access_control/install_admin_reads.dart';
 const _bootstrap = 'lib/src/access_control/access_bootstrap.dart';
 const _signIn = 'lib/src/esi/sso_sessions.dart';
 const _jobs = 'lib/src/static_data/admin_admission.dart';
@@ -25,6 +26,8 @@ const _admissionEffects = {
   '_admittedTotals': _totals,
   '_groupPage': _groups,
   '_assignmentPage': _groups,
+  '_admittedPolicy': _install,
+  '_admittedSweep': _install,
 };
 const _ownedCalls = {
   'claimInitialAdministrator': _signIn,
@@ -49,6 +52,19 @@ void main() {
       _check(_totals, '''
       Future<void> read() async => gate.authorize(session, auth, esiRouteTotalsCapability,
         run: (permit) => _admittedTotals(session, permit));
+      '''),
+      isEmpty,
+    );
+    expect(
+      _check(_install, '''
+      Future<void> read() async => _admittedPolicy(pod, previouslySavedPermit, kind, after);
+      '''),
+      ['$_install: _admittedPolicy without its live admission'],
+    );
+    expect(
+      _check(_install, '''
+      Future<void> read() async => gate.authorize(session, auth, accessAdminCapability,
+        run: (permit) => _admittedSweep(pod, permit));
       '''),
       isEmpty,
     );

@@ -13,9 +13,12 @@ import 'package:kaname_app/esi_sso/data/desktop_platform.dart';
 import 'package:kaname_app/esi_sso/data/session_credential.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/call_log.dart';
+import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/esi_sso/ui/account_page.dart';
 import 'package:kaname_app/esi_sso/ui/call_log_panel.dart';
 import 'package:kaname_app/esi_sso/ui/esi_account_section.dart';
+import 'package:kaname_app/esi_sso/ui/gate_page.dart';
+import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/server/logic/server_status.dart';
@@ -81,11 +84,11 @@ void main() {
       expect(find.text('Make main'), findsOneWidget);
       expect(find.text(_unlink), findsOneWidget);
       final firstPage = _historyPage('1', 'History before link', next: true);
-      await _tap(tester, 'My calls', settle: false);
+      await _tap(tester, 'Refresh', settle: false);
       history.pages.single.complete(firstPage);
       await tester.pumpAndSettle();
       expect(find.text('History before link'), findsOneWidget);
-      await _tap(tester, 'Older calls', settle: false);
+      await _tap(tester, 'Show older requests', settle: false);
       expect(history.requests.last.after?.toJson(), firstPage.next!.toJson());
       final oldPage = history.pages.last;
 
@@ -104,8 +107,8 @@ void main() {
       expect(server.rosterRequests, hasLength(2));
 
       expect(find.text('History before link'), findsNothing);
-      expect(find.text('Older calls'), findsNothing);
-      await _tap(tester, 'My calls', settle: false);
+      expect(find.text('Show older requests'), findsNothing);
+      await _tap(tester, 'Refresh', settle: false);
       expect(history.requests, hasLength(3));
       expect(history.requests.last, (bearer: 'b' * 43, after: null));
       history.pages.last.complete(_historyPage('3', 'History after link'));
@@ -115,7 +118,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('History after link'), findsOneWidget);
       expect(find.text('Delayed history before link'), findsNothing);
-      expect(find.text('Older calls'), findsNothing);
+      expect(find.text('Show older requests'), findsNothing);
     }, () => MockClient(server.call));
   });
 
@@ -274,7 +277,7 @@ void main() {
           expect(find.text('Main: Main Pilot'), findsNothing);
           expect(find.textContaining('Account state:'), findsNothing);
           expect(find.textContaining(_observationPrefix), findsNothing);
-          expect(find.text('Sign in to server'), findsOneWidget);
+          expect(find.byKey(SignInKeys.button), findsOneWidget);
         }, () => MockClient(server.call));
       },
     );
@@ -289,10 +292,10 @@ void main() {
       await _signIn(tester);
       await _tap(tester, _unlink, settle: false);
       expect(find.text('Main: Main Pilot'), findsNothing);
-      expect(find.text('My calls'), findsNothing);
+      expect(find.text('Refresh'), findsNothing);
       server.selfReply.complete();
       await tester.pumpAndSettle();
-      expect(find.text('Sign in to server'), findsOneWidget);
+      expect(find.byKey(SignInKeys.button), findsOneWidget);
       expect(find.text('Main: Main Pilot'), findsNothing);
       expect(server.revocations, isEmpty);
     }, () => MockClient(server.call));
@@ -346,10 +349,10 @@ void main() {
       server.next.complete(_page(stale: true));
       await tester.pumpAndSettle();
       expect(find.text('Stale second page'), findsNothing);
-      expect(find.text('My calls'), findsNothing);
-      expect(find.text('Sign in to server'), findsNothing);
+      expect(find.text('Refresh'), findsNothing);
+      expect(find.byKey(SignInKeys.button), findsNothing);
       await _tap(tester, _recover);
-      expect(find.text('Sign in to server'), findsOneWidget);
+      expect(find.byKey(SignInKeys.button), findsOneWidget);
       await _signIn(tester);
       expect(find.text('Main: Main Pilot'), findsOneWidget);
       expect(find.text('Stale second page'), findsNothing);
@@ -367,7 +370,7 @@ void main() {
         await http.runWithClient(() async {
           await _open(tester, history: history);
           await _signIn(tester);
-          await _tap(tester, 'My calls', settle: false);
+          await _tap(tester, 'Refresh', settle: false);
           history.pages.single.complete(
             _historyPage('1', 'Original receipt', next: true),
           );
@@ -381,17 +384,19 @@ void main() {
             findsOneWidget,
           );
           expect(find.text('Original receipt'), findsOneWidget);
-          expect(find.text('Sign in to server'), findsNothing);
+          expect(find.byKey(SignInKeys.button), findsNothing);
 
-          if (pendingHistory) await _tap(tester, 'Older calls', settle: false);
+          if (pendingHistory) {
+            await _tap(tester, 'Show older requests', settle: false);
+          }
           server.viewerFailure = 401;
           await _tap(tester, 'Refresh characters');
           if (pendingHistory) {
             history.pages.last.complete(_historyPage('2', 'Delayed receipt'));
             await tester.pumpAndSettle();
           }
-          expect(find.text('Sign in to server'), findsOneWidget);
-          expect(find.text('My calls'), findsNothing);
+          expect(find.byKey(SignInKeys.button), findsOneWidget);
+          expect(find.text('Refresh'), findsNothing);
           expect(find.text('Original receipt'), findsNothing);
           expect(find.text('Delayed receipt'), findsNothing);
           expect(find.text('Linked characters'), findsNothing);
@@ -425,13 +430,13 @@ void main() {
               other.rosterRequests.single.url.origin,
               'https://other.kaname.test',
             );
-            expect(find.text('My calls'), findsOneWidget);
+            expect(find.text('Refresh'), findsOneWidget);
 
             target.change('https://kaname.test/api/');
             await tester.pumpAndSettle();
-            expect(find.text('Sign in to server'), findsNothing);
+            expect(find.byKey(SignInKeys.button), findsNothing);
             expect(find.text('Linked characters'), findsNothing);
-            expect(find.text('My calls'), findsNothing);
+            expect(find.text('Refresh'), findsNothing);
             expect(original.rosterRequests, hasLength(1));
             await _tap(tester, _recover);
             expect(other.revocations, isEmpty);
@@ -446,7 +451,7 @@ void main() {
               await tester.pumpAndSettle();
             }
             expect(find.text('Main: Main Pilot'), findsOneWidget);
-            expect(find.text('My calls'), findsOneWidget);
+            expect(find.text('Refresh'), findsOneWidget);
             expect(original.unlinkCalls, 1);
           } finally {
             if (!reply.isCompleted) reply.complete();
@@ -469,17 +474,17 @@ void main() {
         await _open(tester);
         await _signIn(tester);
         await _tap(tester, _unlink);
-        expect(find.text('My calls'), findsNothing);
+        expect(find.text('Refresh'), findsNothing);
         expect(find.text('Linked characters'), findsNothing);
         if (status == 200) {
           expect(find.text(_recover), findsNothing);
           expect(server.revocations, isEmpty);
         } else {
-          expect(find.text('Sign in to server'), findsNothing);
+          expect(find.byKey(SignInKeys.button), findsNothing);
           await _tap(tester, _recover);
           expect(server.revocations, ['Bearer ${'b' * 43}']);
         }
-        expect(find.text('Sign in to server'), findsOneWidget);
+        expect(find.byKey(SignInKeys.button), findsOneWidget);
         expect(server.unlinkCalls, 1);
       }, () => MockClient(server.call));
     });
@@ -496,7 +501,7 @@ void main() {
         await _signIn(tester);
         await _tap(tester, _unlink);
         expect(find.text(_recover), findsNothing);
-        expect(find.text('Sign in to server'), findsNothing);
+        expect(find.byKey(SignInKeys.button), findsNothing);
         expect(
           find.text("Kaname couldn't remove Another Alt. Nothing changed."),
           findsOneWidget,
@@ -517,19 +522,19 @@ void main() {
     await http.runWithClient(() async {
       await _open(tester, history: history);
       await _signIn(tester);
-      await _tap(tester, 'My calls', settle: false);
+      await _tap(tester, 'Refresh', settle: false);
       history.pages.single.complete(_historyPage('1', 'Original receipt'));
       await tester.pumpAndSettle();
       expect(find.text('Original receipt'), findsOneWidget);
 
       await _tap(tester, _unlink, settle: false);
       expect(server.unlinkCalls, 1);
-      expect(find.text('My calls'), findsNothing);
+      expect(find.text('Refresh'), findsNothing);
       server.unlinkReply!.complete();
       await tester.pumpAndSettle();
       expect(find.text('Original receipt'), findsNothing);
       expect(find.text('Linked characters'), findsNothing);
-      expect(find.text('Sign in to server'), findsNothing);
+      expect(find.byKey(SignInKeys.button), findsNothing);
       expect(server.rosterRequests, hasLength(1));
 
       await _tap(tester, _recover);
@@ -638,13 +643,13 @@ void main() {
           await http.runWithClient(() async {
             await _open(tester, history: history);
             await _signIn(tester);
-            await _tap(tester, 'My calls', settle: false);
+            await _tap(tester, 'Refresh', settle: false);
             history.pages.single.complete(
               _historyPage('1', 'Original receipt', next: true),
             );
             await tester.pumpAndSettle();
             expect(find.text('Original receipt'), findsOneWidget);
-            await _tap(tester, 'Older calls', settle: false);
+            await _tap(tester, 'Show older requests', settle: false);
 
             if (!atStart) await _tap(tester, 'Add a character', settle: false);
             server
@@ -657,7 +662,7 @@ void main() {
               settle: false,
             );
             expect(server.viewerBearers, ['Bearer ${'b' * 43}']);
-            expect(find.text('Sign in to server'), findsNothing);
+            expect(find.byKey(SignInKeys.button), findsNothing);
             viewerReply.complete();
             await tester.pump();
             history.pages.last.complete(_historyPage('2', 'Delayed receipt'));
@@ -665,12 +670,12 @@ void main() {
 
             final invalid = status == 401;
             expect(
-              find.text('Sign in to server'),
+              find.byKey(SignInKeys.button),
               invalid ? findsOneWidget : findsNothing,
             );
             for (final label in [
               'Linked characters',
-              'My calls',
+              'Refresh',
               'Delayed receipt',
             ]) {
               expect(find.text(label), invalid ? findsNothing : findsOneWidget);
@@ -722,7 +727,7 @@ void main() {
         await http.runWithClient(() async {
           await _open(tester, history: history, desktop: _Solo());
           await _signIn(tester);
-          await _tap(tester, 'My calls', settle: false);
+          await _tap(tester, 'Refresh', settle: false);
           history.pages.single.complete(_historyPage('1', 'Original receipt'));
           await tester.pumpAndSettle();
           expect(find.text('Original receipt'), findsOneWidget);
@@ -748,11 +753,11 @@ void main() {
           await _closeDetails(tester);
           expect(server.viewerBearers, ['Bearer ${'b' * 43}']);
           if (status == 401) {
-            expect(find.text('Sign in to server'), findsOneWidget);
+            expect(find.byKey(SignInKeys.button), findsOneWidget);
             expect(find.text('Original receipt'), findsNothing);
             expect(find.text('Linked characters'), findsNothing);
           } else {
-            expect(find.text('Sign in to server'), findsNothing);
+            expect(find.byKey(SignInKeys.button), findsNothing);
             expect(find.text('Original receipt'), findsOneWidget);
           }
         }, () => MockClient(server.call));
@@ -769,7 +774,7 @@ void main() {
         await http.runWithClient(() async {
           await _open(tester, desktop: _Solo(), history: history);
           await _signIn(tester);
-          await _tap(tester, 'My calls', settle: false);
+          await _tap(tester, 'Refresh', settle: false);
           history.pages.single.complete(_historyPage('1', 'Original receipt'));
           await tester.pumpAndSettle();
           expect(find.text('Original receipt'), findsOneWidget);
@@ -820,16 +825,16 @@ void main() {
           final oldBearer = 'Bearer ${'b' * 43}';
           expect(server.mainBearers, [oldBearer]);
           if (viewerStatus == 401) {
-            expect(find.text('Sign in to server'), findsOneWidget);
-            expect(find.text('My calls'), findsNothing);
+            expect(find.byKey(SignInKeys.button), findsOneWidget);
+            expect(find.text('Refresh'), findsNothing);
             return;
           }
           expect(
             find.text('Kaname could not complete the EVE request.'),
             findsOneWidget,
           );
-          expect(find.text('Sign in to server'), findsNothing);
-          expect(find.text('My calls'), findsOneWidget);
+          expect(find.byKey(SignInKeys.button), findsNothing);
+          expect(find.text('Refresh'), findsOneWidget);
           server.mainAuthFailure = null;
           await _tap(tester, 'Make main');
           expect(server.mainBearers, [oldBearer, oldBearer]);
@@ -851,8 +856,8 @@ void main() {
         await _signIn(tester);
         await _tap(tester, _unlink);
         await _tap(tester, _recover);
-        expect(find.text('Sign in to server'), findsNothing);
-        expect(find.text('My calls'), findsNothing);
+        expect(find.byKey(SignInKeys.button), findsNothing);
+        expect(find.text('Refresh'), findsNothing);
         await _tap(tester, _recover);
         expect(find.text('Main: Main Pilot'), findsNothing);
         expect(server.revocations, List.filled(2, 'Bearer ${'b' * 43}'));
@@ -875,7 +880,7 @@ void main() {
       await _tap(tester, _recover);
       await _tap(tester, 'Read skills in solo mode', settle: false);
       expect(desktop.reads, 1);
-      expect(find.text('My calls'), findsNothing);
+      expect(find.text('Refresh'), findsNothing);
       expect(find.text('Linked characters'), findsNothing);
 
       // Exact revocation can finish while the unrelated local read is pending.
@@ -887,8 +892,8 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(find.text('12 skills, 345 skill points'), findsOneWidget);
-      expect(find.text('Sign in to server'), findsOneWidget);
-      expect(find.text('My calls'), findsNothing);
+      expect(find.byKey(SignInKeys.button), findsOneWidget);
+      expect(find.text('Refresh'), findsNothing);
       expect(server.revocations, List.filled(2, 'Bearer ${'b' * 43}'));
     }, () => MockClient(server.call));
   }, skip: !hasDesktopHolder);
@@ -939,15 +944,15 @@ void main() {
             next: true,
             character: oldCharacter,
           );
-          await _tap(tester, 'My calls', settle: false);
+          await _tap(tester, 'Refresh', settle: false);
           history.pages.single.complete(first);
           await tester.pumpAndSettle();
           expect(find.text('Old first page'), findsOneWidget);
-          await _tap(tester, 'Older calls', settle: false);
+          await _tap(tester, 'Show older requests', settle: false);
           expect(history.requests.last.after?.toJson(), first.next!.toJson());
           await _tap(tester, _unlink, settle: false);
           expect(server.unlinkCalls, 1);
-          expect(find.text('My calls'), findsNothing);
+          expect(find.text('Refresh'), findsNothing);
           reply.complete();
           await tester.pumpAndSettle();
           history.pages.last.complete(
@@ -956,22 +961,22 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('Old first page'), findsNothing);
           expect(find.text('Old second page'), findsNothing);
-          expect(find.text('Older calls'), findsNothing);
+          expect(find.text('Show older requests'), findsNothing);
           if (!ambiguous) return;
 
-          expect(find.text('My calls'), findsNothing);
+          expect(find.text('Refresh'), findsNothing);
           await scope.read(callLogProvider.notifier).own();
           expect(history.requests, hasLength(2));
           expect(server.revocations, isEmpty);
           await _tap(tester, _recover);
           expect(server.revocations, ['Bearer ${'b' * 43}']);
           expect(server.unlinkCalls, 1);
-          expect(find.text('My calls'), findsNothing);
+          expect(find.text('Refresh'), findsNothing);
           await scope.read(callLogProvider.notifier).own();
           expect(history.requests, hasLength(2));
           await _signIn(tester);
-          expect(find.text('Older calls'), findsNothing);
-          await _tap(tester, 'My calls', settle: false);
+          expect(find.text('Show older requests'), findsNothing);
+          await _tap(tester, 'Refresh', settle: false);
           expect(history.requests.last, (bearer: 'c' * 43, after: null));
           history.pages.last.complete(_historyPage('3', 'Settled first page'));
           await tester.pumpAndSettle();
@@ -1028,21 +1033,42 @@ Future<ProviderContainer> _open(
           ...GlobalMaterialLocalizations.delegates,
         ],
         supportedLocales: AppLocalizations.supportedLocales,
-        home: const Scaffold(
-          body: SingleChildScrollView(
-            child: Column(
-              children: [
-                EsiAccountSection(),
-                CustomScrollView(
-                  shrinkWrap: true,
-                  primary: false,
-                  physics: NeverScrollableScrollPhysics(),
-                  slivers: [AccountCharacters()],
+        home: Consumer(
+          builder: (context, ref, _) {
+            final account = ref.watch(accountProvider);
+            final gate = switch (account) {
+              AccountUnlinkRecovery(:final revoking) => GateRecovering(
+                revoking: revoking,
+              ),
+              _ when account.connected == null => const GateSignIn(),
+              _ => const GateOpen(),
+            };
+            return Scaffold(
+              body: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    if (gate is! GateOpen)
+                      SizedBox(
+                        height: 320,
+                        child: GatePage(
+                          gate: gate,
+                          location: Uri.parse('/settings/account'),
+                        ),
+                      ),
+                    if (desktop != null) const EsiAccountSection(),
+                    const CustomScrollView(
+                      shrinkWrap: true,
+                      primary: false,
+                      physics: NeverScrollableScrollPhysics(),
+                      slivers: [AccountCharacters()],
+                    ),
+                    const OwnRequestsRefresh(),
+                    const CallLogPanel(),
+                  ],
                 ),
-                CallLogPanel(),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         ),
       ),
     ),
@@ -1052,8 +1078,13 @@ Future<ProviderContainer> _open(
 }
 
 Future<void> _signIn(WidgetTester tester) async {
-  await _tap(tester, 'Sign in to server');
-  await _tap(tester, 'Finish sign-in');
+  final scope = ProviderScope.containerOf(
+    tester.element(find.byType(Scaffold).first),
+  );
+  final account = scope.read(accountProvider.notifier);
+  await account.start();
+  await account.complete(code: '123456');
+  await tester.pumpAndSettle();
 }
 
 Future<void> _tap(
@@ -1376,6 +1407,7 @@ final class _Solo implements DesktopAccount {
     characterId: '999',
     name: 'Solo Pilot',
     holder: 'solo',
+    desktopSkills: DesktopSkills.authorized,
   );
 
   @override
@@ -1394,7 +1426,8 @@ final class _Solo implements DesktopAccount {
   bool canReturnTo(String origin, String characterId) => false;
 
   @override
-  AccountNotice configure(String clientId) => fail('unexpected configure');
+  DesktopRegistrationResult configure(String clientId) =>
+      fail('unexpected configure');
 
   @override
   Future<AccountNotice> identify() => fail('unexpected identify');

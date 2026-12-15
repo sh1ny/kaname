@@ -46,9 +46,12 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Appearance'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(ShellKeys.pageTitle)).data,
+      'Appearance',
+    );
     expect(_tooltipWithMessage('Open inspector'), findsOneWidget);
-    expect(_tooltipWithMessage('Open sidebar'), findsOneWidget);
+    expect(_tooltipWithMessage('Open Settings pages'), findsOneWidget);
     expect(_tooltipWithMessage('Open search'), findsOneWidget);
 
     // The problem list.
@@ -82,11 +85,14 @@ void main() {
     );
 
     expect(
-      Localizations.localeOf(tester.element(find.text('Appearance'))),
+      Localizations.localeOf(tester.element(find.byKey(ShellKeys.pageTitle))),
       const Locale('en'),
     );
     expect(find.text('Sign in'), findsOneWidget);
-    expect(find.text('Appearance'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(ShellKeys.pageTitle)).data,
+      'Appearance',
+    );
     expect(_tooltipWithMessage('Open inspector'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

@@ -1,0 +1,9 @@
+### One installed selector and its optional outcome and public label.
+class: InstalledPolicyRow
+fields:
+  selector: InstalledPolicySelector
+  subject: String?
+  state: MemberState?
+  nameState: InstallNameState?
+  name: String?
+  ticker: String?

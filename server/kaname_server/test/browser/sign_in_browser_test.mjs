@@ -26,7 +26,7 @@
 // it and the test fires it once the order is set.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -151,6 +151,10 @@ const harness = {
       body: JSON.stringify({ state, character }),
     });
     assert.equal(reply.status, 200, 'the harness released the authorization page');
+  },
+  async advanceReportClock() {
+    const reply = await fetch(`${this.control}/advance-report-clock`, { method: 'POST' });
+    assert.equal(reply.status, 200, 'the report clock advanced after the browser read');
   },
   async stop() {
     if (!this.child) return;
@@ -387,6 +391,44 @@ function makeTab(browser, tab) {
   const self = {
     targetId,
     sessionId,
+    async viewport(width, height) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width, height, deviceScaleFactor: 1, mobile: false,
+      }, sessionId);
+      assert.deepEqual(await self.eval('[innerWidth, innerHeight]'), [width, height]);
+    },
+    async scheme(value) {
+      await send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-color-scheme', value }],
+      }, sessionId);
+    },
+    async capture(path) {
+      await self.eval('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
+      const { data } = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
+      writeFileSync(path, Buffer.from(data, 'base64'));
+    },
+    async key(key, windowsVirtualKeyCode) {
+      for (const type of ['keyDown', 'keyUp']) {
+        await send('Input.dispatchKeyEvent', {
+          type, key, code: key, windowsVirtualKeyCode,
+        }, sessionId);
+      }
+    },
+    async gone(text) {
+      await self.eval(`new Promise((done) => {
+        const check = () => {
+          const present = [...document.querySelectorAll('flt-semantics')].some((node) =>
+            (node.getAttribute('aria-label') || node.textContent || '') === ${JSON.stringify(text)});
+          if (!present) {
+            observer.disconnect();
+            done(true);
+          }
+        };
+        const observer = new MutationObserver(check);
+        observer.observe(document, { subtree: true, childList: true, attributes: true });
+        check();
+      })`);
+    },
     /** Index into the browser's event log, to start a wait from. */
     mark: () => log.length,
     async navigate(url) {
@@ -434,13 +476,13 @@ function makeTab(browser, tab) {
       if (reply.exceptionDetails) throw new Error(`evaluate failed: ${JSON.stringify(reply.exceptionDetails)}`);
       return reply.result.value;
     },
-    /** Waits until the semantics tree has a node for [text]; returns its box. */
+    /** Waits until the semantics tree has a requested label; returns its text and box. */
     async label(text) {
-      const label = JSON.stringify(text);
+      const labels = JSON.stringify(Array.isArray(text) ? text : [text]);
       // A hung label wait names its text, and the hang guard prints what the
       // tab's semantics tree held instead.
       const entry = {
-        what: `${targetId.slice(0, 4)} shows ${label}`,
+        what: `${targetId.slice(0, 4)} shows one of ${labels}`,
         shown: () =>
           self.eval(`JSON.stringify([...document.querySelectorAll('flt-semantics')]
             .map((n) => n.getAttribute('aria-label') || n.textContent || '')
@@ -448,12 +490,12 @@ function makeTab(browser, tab) {
       };
       pending.add(entry);
       try {
-        return await self.findLabel(label);
+        return await self.findLabel(labels);
       } finally {
         pending.delete(entry);
       }
     },
-    async findLabel(label) {
+    async findLabel(labels) {
       const box = await self.eval(`new Promise((done) => {
         const find = () => {
           const placeholder = document.querySelector('flt-semantics-placeholder');
@@ -462,17 +504,20 @@ function makeTab(browser, tab) {
           const area = (node) => { const r = node.getBoundingClientRect(); return r.width * r.height; };
           // A button label may also start a shorter explanatory paragraph.
           const text = (node) => node.getAttribute('aria-label') || node.textContent || '';
+          const labels = ${labels};
           const matches = [...document.querySelectorAll('flt-semantics')]
-            .filter((node) => text(node).includes(${label}) && area(node) > 0)
+            .filter((node) => area(node) > 0 && labels.some((label) => text(node).includes(label)))
             .sort((a, b) => area(a) - area(b));
-          return matches.find((node) => text(node) === ${label}) ?? matches[0];
+          const node = matches.find((node) => labels.includes(text(node))) ?? matches[0];
+          return node && [node, labels.find((label) => text(node).includes(label))];
         };
         const check = () => {
-          const node = find();
-          if (!node) return;
+          const match = find();
+          if (!match) return;
+          const [node, text] = match;
           const r = node.getBoundingClientRect();
           observer.disconnect();
-          done({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+          done({ text, x: r.x + r.width / 2, y: r.y + r.height / 2 });
         };
         const observer = new MutationObserver(check);
         observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
@@ -519,6 +564,11 @@ function makeTab(browser, tab) {
     },
     async location() {
       return self.eval('location.href');
+    },
+    async back() {
+      const { currentIndex, entries } = await send('Page.getNavigationHistory', {}, sessionId);
+      assert.ok(currentIndex > 0, 'there is a previous history entry');
+      await send('Page.navigateToHistoryEntry', { entryId: entries[currentIndex - 1].id }, sessionId);
     },
     /**
      * Brings the tab to the front, as a pilot switching back to it would.
@@ -767,26 +817,118 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
  * tab navigates after its own two seconds, to the stored return address, and
  * opens signed in as the session it was issued.
  */
-async function closedStarter(path, landing) {
+async function closedStarter(path, landing, check, { character = 410, noAccess = false } = {}) {
   const browser = await launchBrowser();
   try {
     const from = harness.log.length;
     const { starter, eve, state } = await pressSignIn(browser, path);
     await starter.close();
     const mark = eve.mark();
-    await finishAtStandIn(state, 410, from);
+    await finishAtStandIn(state, character, from);
     const callback = await eve.mainFrame(`${origin}/auth/esi/callback`, mark);
     const landed = await eve.nextMainFrame(callback.index + 1);
     assert.equal(landed.url, `${origin}${landing}`, 'the exact landing address');
     await eve.front();
-    await eve.label(words('gateSignedInAs', 'Pilot 410'));
+    await eve.label(noAccess ? arb.gateNoAccessTitle : words('gateSignedInAs', `Pilot ${character}`));
+    await check?.(eve);
   } finally {
     await browser.close();
   }
 }
 
-scenario('closed starter lands on an accepted return address with its query and fragment', () =>
-  closedStarter('/settings?pane=one&x=%C3%A9#account', '/settings?pane=one&x=%C3%A9#account'));
+scenario('closed starter restores a Settings bookmark without an alias in history', () => {
+  const legacy = '/settings?pane=one&x=%C3%A9#account';
+  const canonical = `${origin}${accountSettings}?pane=one&x=%C3%A9`;
+  return closedStarter(legacy, legacy, async (tab) => {
+    await tab.label(arb.accountAdd);
+    assert.equal(await tab.location(), canonical, 'sign-in normalizes the entire return address');
+    await tab.navigate(`${origin}/settings/about`);
+    await tab.label(arb.settingsLicenceHint);
+    await tab.back();
+    await tab.label(arb.accountAdd);
+    assert.equal(await tab.location(), canonical, 'Back restores the canonical account link');
+  });
+});
+
+scenario('closed starter restores the game-data heading and repeated query values', () => {
+  const legacy = '/settings?pane=one&pane=two#game-data';
+  return closedStarter(legacy, legacy, async (tab) => {
+    await tab.label(arb.settingsDeviceGameData);
+    assert.equal(await tab.location(), `${origin}/settings/server?pane=one&pane=two#game-data`);
+  });
+});
+
+scenario('the old report bookmark opens the Admin report for its administrator', () => {
+  const legacy = '/settings/static-data/report';
+  return closedStarter(legacy, legacy, async (tab) => {
+    const { text: outcome } = await tab.label(
+      [arb.sdReportNoPrevious, arb.sdReportUnavailable, arb.adminAccessDenied,
+        arb.adminAccessUnavailable, arb.notFoundTitle],
+    );
+    assert.equal(await tab.location(), `${origin}/admin/static-data/report`);
+    assert.equal(outcome, arb.sdReportNoPrevious);
+    await harness.advanceReportClock();
+  });
+});
+
+scenario('the old report bookmark stays behind the gate for an account with no access', () => {
+  // 411 joined the administrator's account above; 412 is a separate account.
+  const legacy = '/settings/static-data/report';
+  return closedStarter(legacy, legacy, async (tab) => {
+    assert.equal(await tab.location(), `${origin}${legacy}`);
+    assert.equal(await tab.has(arb.sdReportTitle), false);
+  }, { character: 412, noAccess: true });
+});
+
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  scenario(`Settings, Install health and interim access at ${width}px`, () => {
+    const appearance = '/settings/appearance';
+    const access = '/settings/access';
+    const pages = [
+      ['appearance', appearance, arb.settingsAppearance],
+      ['install-health', '/admin/health', arb.installDatabase],
+      ['static-data', '/admin/static-data', arb.sdInstallEmpty],
+      ['change-report', '/admin/static-data/report', arb.sdReportNoPrevious],
+      ['interim-access', access, arb.accessCreate],
+    ];
+    return closedStarter(appearance, appearance, async (tab) => {
+      await tab.viewport(width, height);
+      await tab.label(arb.settingsAppearance);
+      if (width === 390) {
+        await tab.press(arb.settingsPagesOpen);
+        await tab.label(arb.settingsPagesClose);
+        await tab.key('Escape', 27);
+        await tab.gone(arb.settingsPagesClose);
+        // Enter can reopen the drawer only if Escape returned to its opener.
+        await tab.key('Enter', 13);
+        await tab.label(arb.settingsPagesClose);
+        await tab.press(arb.pageAccessManagement);
+        await tab.label(arb.accessCreate);
+        await tab.gone(arb.settingsPagesClose);
+        assert.equal(await tab.location(), `${origin}${access}`);
+      }
+      const evidence = process.env.KANAME_BROWSER_EVIDENCE_DIR;
+      for (const theme of evidence ? ['light', 'dark'] : ['light']) {
+        await tab.scheme(theme);
+        for (const [name, path, label] of pages) {
+          if (await tab.location() !== `${origin}${path}`) {
+            await tab.navigate(`${origin}${path}`);
+          }
+          const alternatives = name === 'change-report'
+            ? [label, arb.sdReportUnavailable, arb.adminAccessUnavailable]
+            : label;
+          const matched = await tab.label(alternatives);
+          assert.equal(matched.text, label, `${name} at ${width}px in ${theme}`);
+          assert.equal(await tab.location(), `${origin}${path}`);
+          if (name === 'change-report') await harness.advanceReportClock();
+          if (evidence) {
+            await tab.capture(join(evidence, `${name}-${width}-${theme}.png`));
+          }
+        }
+      }
+    });
+  });
+}
 
 scenario('closed starter lands on / for a rejected return address', () =>
   // Over 1,024 bytes once JSON-encoded: the server stores `/` instead.

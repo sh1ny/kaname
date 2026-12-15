@@ -28,8 +28,12 @@ final class _Computer implements CharacterDesktop {
   @override
   String get clientId => 'configured';
   @override
-  AccountPilot get pilot =>
-      const AccountPilot(characterId: '2', name: 'Alt', holder: 'solo');
+  AccountPilot get pilot => const AccountPilot(
+    characterId: '2',
+    name: 'Alt',
+    holder: 'solo',
+    desktopSkills: DesktopSkills.authorized,
+  );
   bool canErase = true;
   bool erased = false;
   Completer<void>? release;

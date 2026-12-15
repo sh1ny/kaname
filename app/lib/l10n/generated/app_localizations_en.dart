@@ -58,6 +58,344 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAppearance => 'Appearance';
 
   @override
+  String get settingsAppearanceIntro => 'How Kaname looks on this device.';
+
+  @override
+  String get settingsTheme => 'Theme';
+
+  @override
+  String get settingsThemeSystemHint =>
+      'System follows this device\'s setting.';
+
+  @override
+  String get settingsThemeRunOnly => 'It lasts until you close Kaname.';
+
+  @override
+  String get settingsKeyboard => 'Keyboard';
+
+  @override
+  String get settingsKeyboardIntro => 'The shortcuts that work today.';
+
+  @override
+  String get settingsKeyboardAnywhere => 'Anywhere';
+
+  @override
+  String get settingsKeyboardOpen => 'Open the search';
+
+  @override
+  String get settingsKeyboardClose => 'Close a menu or a question';
+
+  @override
+  String get settingsKeyboardSearch => 'In the search';
+
+  @override
+  String get settingsKeyboardMove => 'Move through the results';
+
+  @override
+  String get settingsKeyboardRun =>
+      'Open the marked page or run the marked command';
+
+  @override
+  String get settingsKeyboardClear => 'Clear what you typed';
+
+  @override
+  String get settingsKeyboardCmd => 'Cmd K';
+
+  @override
+  String get settingsKeyboardCtrl => 'Ctrl K';
+
+  @override
+  String get settingsKeyboardEsc => 'Escape';
+
+  @override
+  String get settingsKeyboardArrows => 'Up or Down';
+
+  @override
+  String get settingsKeyboardEnter => 'Enter';
+
+  @override
+  String get settingsConnection => 'Server connection';
+
+  @override
+  String get settingsConnectionIntro =>
+      'The server this app talks to, and the game data it keeps here.';
+
+  @override
+  String get settingsDeviceGameData => 'Game data on this device';
+
+  @override
+  String get settingsOwnRequests => 'Your EVE requests';
+
+  @override
+  String get settingsThisComputer => 'EVE on this computer';
+
+  @override
+  String get settingsDesktopIntro =>
+      'What this app needs to read your characters from this computer itself.';
+
+  @override
+  String get settingsDesktopOnly => 'This page is only in the desktop app';
+
+  @override
+  String get settingsDesktopOnlyBody =>
+      'It holds what Kaname needs to read characters from that computer. Open Kaname there to use it.';
+
+  @override
+  String get settingsStandalone => 'Standalone';
+
+  @override
+  String get settingsNoConnection =>
+      'This app isn\'t connected to a Kaname server.';
+
+  @override
+  String get settingsStandaloneHelp =>
+      'It can\'t show anything from a corp. The settings on this device still work.';
+
+  @override
+  String get settingsPagesOpen => 'Open Settings pages';
+
+  @override
+  String get settingsPagesClose => 'Close Settings pages';
+
+  @override
+  String get settingsGroupYou => 'You';
+
+  @override
+  String get settingsGroupApp => 'This app';
+
+  @override
+  String get settingsGroupCorp => 'Corp';
+
+  @override
+  String get settingsAccessFailed =>
+      'Kaname couldn\'t check what you may open, so a page may be missing here.';
+
+  @override
+  String get settingsBuildOnServer => 'On the server';
+
+  @override
+  String get settingsNoServer => 'No server';
+
+  @override
+  String get settingsBuildUnknown => 'Not known yet';
+
+  @override
+  String get settingsLicenceHint => 'The packages and fonts Kaname uses';
+
+  @override
+  String get settingsBundleNewer => 'A newer build';
+
+  @override
+  String get settingsBundleWaiting => 'Waiting for the server';
+
+  @override
+  String get settingsBundleNone => 'Nothing to download yet';
+
+  @override
+  String get settingsBundleServerEmpty =>
+      'This server has no game data yet, so the search finds only pages and commands.';
+
+  @override
+  String settingsBundleDownloading(int build) {
+    return 'Downloading build $build';
+  }
+
+  @override
+  String get settingsBundleKeepUsing => 'You can go on using Kaname.';
+
+  @override
+  String settingsBundleDownloadFailed(int build) {
+    return 'Build $build couldn\'t be downloaded.';
+  }
+
+  @override
+  String settingsBundleDownloadFailedBody(String time) {
+    return 'Your connection or the server failed. Kaname tries again at $time.';
+  }
+
+  @override
+  String settingsBundleRefused(int build) {
+    return 'Kaname didn\'t use the download of build $build.';
+  }
+
+  @override
+  String get settingsBundleDamaged => 'The file was damaged or incomplete.';
+
+  @override
+  String settingsBundleKeeps(int build) {
+    return 'Build $build stays in use.';
+  }
+
+  @override
+  String get settingsBundleSearchEmpty =>
+      'The search has no game data until a download works.';
+
+  @override
+  String settingsBundleRetries(String time) {
+    return 'Kaname tries again at $time.';
+  }
+
+  @override
+  String get settingsBundleIncompatible =>
+      'This version of Kaname can\'t read the new game data.';
+
+  @override
+  String get settingsBundleUpdate => 'Update the app to get the new one.';
+
+  @override
+  String get settingsBundleReload => 'Reload this page to get the new version.';
+
+  @override
+  String get settingsBundleLost => 'Server lost';
+
+  @override
+  String settingsBundleRetryConnection(String time) {
+    return 'Kaname can\'t hear from the server. It tries again at $time.';
+  }
+
+  @override
+  String get settingsBundleReconnecting => 'Connecting to the server again…';
+
+  @override
+  String settingsBundleLastOffered(int build) {
+    return 'Build $build, when it last answered';
+  }
+
+  @override
+  String settingsBundleUnsaved(int build) {
+    return 'Build $build isn\'t saved on this device.';
+  }
+
+  @override
+  String get settingsBundleUnsavedBody =>
+      'It works until you close Kaname. Next time Kaname downloads it again.';
+
+  @override
+  String settingsBundleNotSaved(int build) {
+    return 'Build $build, not saved';
+  }
+
+  @override
+  String get settingsBundleNoDownload => 'None since Kaname opened';
+
+  @override
+  String settingsBundleSavedAt(int build, String time) {
+    return 'Build $build, saved $time';
+  }
+
+  @override
+  String settingsBundleRefusedAt(int build, String time) {
+    return 'Build $build refused $time';
+  }
+
+  @override
+  String settingsBundleFailedAt(int build, String time) {
+    return 'Build $build failed $time';
+  }
+
+  @override
+  String get settingsConnectionConnected => 'Connected';
+
+  @override
+  String get settingsConnectionChecking => 'Checking';
+
+  @override
+  String get settingsCheckingSpoken => 'Checking the server';
+
+  @override
+  String get settingsConnectionUnreachable => 'Can\'t be reached';
+
+  @override
+  String get settingsConnectionFailed => 'Kaname couldn\'t reach this server.';
+
+  @override
+  String get settingsConnectionFailedBody =>
+      'Check your connection, then try again. Pages you have open may show old data.';
+
+  @override
+  String get settingsConnectionWeb =>
+      'Kaname in this browser always uses this server.';
+
+  @override
+  String get settingsConnectionChange =>
+      'To use another server, sign out and choose Change on the sign-in page.';
+
+  @override
+  String get settingsConnectionDegraded =>
+      'Part of this server isn\'t working.';
+
+  @override
+  String get settingsConnectionDegradedBody =>
+      'Some things may fail until whoever runs it fixes that.';
+
+  @override
+  String get settingsAddressInvalid => 'The server address can\'t be used.';
+
+  @override
+  String get settingsAddressInvalidBody =>
+      'Choose Change on the sign-in page and enter an http or https address.';
+
+  @override
+  String settingsCheckedAt(String time) {
+    return 'Checked $time';
+  }
+
+  @override
+  String get settingsRegistration => 'EVE registration';
+
+  @override
+  String get settingsRegistrationExplain =>
+      'EVE Online answers only applications that are registered with it. Register one for this computer, then paste its client ID here.';
+
+  @override
+  String get settingsRegistrationHandoff =>
+      'When the client ID is saved, open the character again and choose Move reading to this computer.';
+
+  @override
+  String get settingsRegistrationSaved => 'Saved on this computer';
+
+  @override
+  String get settingsRegistrationInvalid =>
+      'This can\'t be a client ID.\nIt has only letters, digits, hyphens and underscores. Copy it again from your EVE application.';
+
+  @override
+  String get settingsRegistrationInUse =>
+      'A character on this computer still uses the saved client ID.\nStop that character\'s reading here first. Then save the new one.';
+
+  @override
+  String get settingsRegistrationUnconfirmed =>
+      'Kaname couldn\'t save the client ID on this computer.\nTry again. If it keeps failing, restart Kaname.';
+
+  @override
+  String get settingsReadingHere => 'Reading on this computer';
+
+  @override
+  String get settingsReadingStandalone =>
+      'Without a Kaname server, this computer asks EVE Online itself. First sign in here as the character, then allow its skills.';
+
+  @override
+  String get settingsReadingNeedsRegistration => 'Save the client ID first.';
+
+  @override
+  String get settingsReadingNoPilot => 'Nobody is signed in on this computer.';
+
+  @override
+  String get settingsReadingNoSkills =>
+      'Signed in on this computer. Skills aren\'t allowed yet.';
+
+  @override
+  String get settingsReadingApproval =>
+      'Approve in your browser, then return here.';
+
+  @override
+  String get settingsReadingSkills =>
+      'Reading skills from EVE Online. Wait until it has finished.';
+
+  @override
+  String get settingsReadingAccount =>
+      'To let this computer read a character, open the character there and choose Move reading to this computer.';
+
+  @override
   String get settingsServer => 'Server';
 
   @override
@@ -432,31 +770,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sdLastSwitch => 'Last switch or rollback';
 
   @override
-  String get sdReasonCcp => 'Could not reach CCP';
+  String get sdReasonCcp =>
+      'The server couldn\'t reach EVE Online\'s download.';
 
   @override
-  String get sdReasonPostgres => 'Could not reach the database';
+  String get sdReasonPostgres => 'The server couldn\'t reach its database.';
 
   @override
-  String get sdReasonTimeout => 'Timed out';
+  String get sdReasonTimeout => 'It took too long.';
 
   @override
   String get sdReasonImportRunning => 'Import already running';
 
   @override
-  String get sdReasonFile => 'A required file was missing';
+  String get sdReasonFile => 'EVE Online\'s download lacked a required file.';
 
   @override
-  String get sdReasonComparison => 'Comparison failed';
+  String get sdReasonComparison => 'Comparing the builds failed.';
 
   @override
-  String get sdReasonWorkerStopped => 'Worker stopped';
+  String get sdReasonWorkerStopped => 'The import stopped.';
 
   @override
   String get sdReasonWorkerNotRunning => 'Worker not running';
 
   @override
-  String get sdReasonRestart => 'Server restarted';
+  String get sdReasonRestart => 'The server restarted.';
 
   @override
   String get sdReasonUnknown => 'Outcome unknown';
@@ -465,7 +804,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sdReasonConnection => 'Connection lost';
 
   @override
-  String get sdReasonOther => 'Failed, see the server log';
+  String get sdReasonOther => 'The server log says why.';
 
   @override
   String get sdAdminSignIn =>
@@ -485,7 +824,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sdAdminRollback => 'Roll back';
 
   @override
-  String get sdAdminRollbackTitle => 'Roll back static data?';
+  String sdAdminRollbackTitle(int from, int to) {
+    return 'Roll back from build $from to build $to?';
+  }
 
   @override
   String sdAdminRollbackQuestion(int build, int active) {
@@ -520,57 +861,60 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sdAdminWaiting => 'Waiting for the last action.';
 
   @override
-  String get sdAdminNoRecord => 'The server has no record of this action yet.';
+  String get sdAdminNoRecord => 'The server has no record of this yet.';
 
   @override
   String get sdAdminRetryJob => 'Try again';
 
   @override
-  String get sdAdminSending => 'Sending action…';
+  String get sdAdminSending => 'Asking the server…';
 
   @override
-  String get sdAdminStarted => 'Work running.';
+  String get sdAdminStarted => 'Updating. This can take a few minutes.';
 
   @override
-  String get sdAdminWatching => 'No answer yet, watching the server';
+  String get sdAdminWatching => 'Kaname doesn\'t know yet whether this worked.';
 
   @override
   String get sdAdminOutcomeUnknownWatching =>
       'Outcome unknown, watching the server';
 
   @override
-  String get sdAdminUnknown => 'Outcome unknown, check the builds';
+  String get sdAdminUnknown => 'Kaname couldn\'t find out how this ended.';
 
   @override
   String get sdAdminEnded => 'Action ended.';
 
   @override
-  String get sdAdminImportRunning => 'An import is running.';
+  String get sdAdminImportRunning =>
+      'An import is already running. Try again when it has finished.';
 
   @override
-  String get sdAdminWorkerDown => 'The worker is not running.';
+  String get sdAdminWorkerDown =>
+      'The part of the server that imports static data isn\'t running. Restart the server.';
 
   @override
-  String get sdAdminUpdateFailed => 'Update failed.';
+  String get sdAdminUpdateFailed => 'The update failed.';
 
   @override
-  String get sdAdminRollbackFailed => 'Rollback failed.';
+  String get sdAdminRollbackFailed => 'The rollback failed.';
 
   @override
   String get sdAdminBuildsChanged =>
-      'The builds changed, check them and try again';
+      'The builds changed. Look at them again before you roll back.';
 
   @override
-  String get sdAdminNoPrevious => 'There is no previous build.';
+  String get sdAdminNoPrevious => 'There is no previous build to go back to.';
 
   @override
   String get sdAdminRolledBack => 'Rolled back.';
 
   @override
-  String get sdAdminBusy => 'The server is busy, try again';
+  String get sdAdminBusy => 'The server is busy. Try again in a moment.';
 
   @override
-  String get sdAdminMalformed => 'The server could not accept this action.';
+  String get sdAdminMalformed =>
+      'The server didn\'t accept this. Reload the page and try again.';
 
   @override
   String get sdAdminSwitched => 'The new build is active.';
@@ -579,34 +923,271 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sdAdminUpToDate => 'Static data is up to date.';
 
   @override
-  String get sdAdminHeld => 'The build is held.';
+  String get sdAdminHeld => 'A build is held back after a rollback.';
 
   @override
   String get sdAdminOlder => 'The available build is older.';
 
   @override
-  String get sdAdminStaged => 'The new build is staged.';
+  String get sdAdminStaged => 'A build was imported and waits for Update now.';
 
   @override
-  String get sdReportTitle => 'Change report';
+  String get sdInstallSubtitle =>
+      'The EVE game data this server gives to every app.';
 
   @override
-  String get sdReportBack => 'Back to Settings';
+  String get sdInstallBuilds => 'Builds';
 
   @override
-  String get sdReportLoading => 'Loading the report…';
+  String get sdInstallActive => 'Active';
 
   @override
-  String get sdReportUnavailable => 'The report is unavailable';
+  String sdInstallActiveSince(int build, String time) {
+    return 'Build $build, since $time';
+  }
+
+  @override
+  String get sdInstallWaiting => 'Waiting';
+
+  @override
+  String sdInstallWaitingBuild(int build) {
+    return 'Build $build, imported and ready';
+  }
+
+  @override
+  String sdInstallPriorHeld(int build) {
+    return 'Build $build, held back after a rollback';
+  }
+
+  @override
+  String sdInstallHeldDetail(int build) {
+    return 'Auto-update leaves build $build alone. Update now makes it active again, unless EVE Online has a newer one by then.';
+  }
+
+  @override
+  String get sdInstallNewerAuto =>
+      'Auto-update is on, so a newer build still becomes active by itself.';
+
+  @override
+  String get sdInstallNewerManual =>
+      'Auto-update is off, so a newer build waits for Update now.';
+
+  @override
+  String get sdInstallEveLatest => 'EVE\'s newest';
+
+  @override
+  String sdInstallEveChecked(int build, String time) {
+    return 'Build $build, checked $time';
+  }
+
+  @override
+  String get sdInstallLastWork => 'Last work';
+
+  @override
+  String get sdInstallCheck => 'Check';
+
+  @override
+  String get sdInstallImport => 'Import';
+
+  @override
+  String get sdInstallSwitch => 'Switch';
+
+  @override
+  String get sdInstallFileCounts => 'Records in each file';
+
+  @override
+  String sdInstallCompare(int from, int to) {
+    return 'Build $from to build $to, file by file';
+  }
+
+  @override
+  String get sdInstallEmpty => 'This server has no static data yet.';
+
+  @override
+  String get sdInstallEmptyDetail =>
+      'Item names and the search stay empty until it has.';
+
+  @override
+  String get sdInstallEmptyUpdateDetail =>
+      'Item names and the search stay empty until it has. Update now gets the newest build from EVE Online.';
+
+  @override
+  String get sdInstallLoading => 'Loading the builds';
+
+  @override
+  String get sdInstallLoadFailed => 'Kaname couldn\'t load the builds.';
+
+  @override
+  String get sdInstallStuck => 'Work on static data is stuck.';
+
+  @override
+  String get sdInstallStuckDetail =>
+      'Restart the server. Until then it can\'t update or roll back.';
+
+  @override
+  String get sdInstallOtherWork => 'The server is working on static data.';
+
+  @override
+  String get sdInstallOtherWorkDetail =>
+      'You can update or roll back when it has finished.';
+
+  @override
+  String sdAdminSwitchTitle(int from, int to) {
+    return 'Switch from build $from to build $to?';
+  }
+
+  @override
+  String sdAdminRollbackAll(int to) {
+    return 'Every app on this server changes to build $to, the older one.';
+  }
+
+  @override
+  String sdAdminSwitchAll(int to) {
+    return 'Every app on this server changes to build $to, the newer one that was held back.';
+  }
+
+  @override
+  String sdAdminRollbackItems(int from) {
+    return 'Items and changes that only build $from has disappear from Kaname.';
+  }
+
+  @override
+  String sdAdminSwitchItems(int from, int to) {
+    return 'Items and changes that only build $to has come back. Anything that only build $from has disappears.';
+  }
+
+  @override
+  String sdAdminRollbackAuto(int from) {
+    return 'Auto-update won\'t bring build $from back. If EVE Online offers a newer build than that, it becomes active by itself.';
+  }
+
+  @override
+  String get sdAdminSwitchAuto =>
+      'Auto-update is on, so a newer build from EVE Online still becomes active by itself.';
+
+  @override
+  String sdAdminRollbackManual(int to) {
+    return 'Auto-update is off, so build $to stays active until someone presses Update now or switches again.';
+  }
+
+  @override
+  String get sdAdminAutoUnconfirmed =>
+      'Kaname can\'t confirm whether auto-update is on.';
+
+  @override
+  String sdAdminRollingBack(int from, int to) {
+    return 'Rolling back from build $from to build $to.';
+  }
+
+  @override
+  String sdAdminSwitching(int from, int to) {
+    return 'Switching from build $from to build $to.';
+  }
+
+  @override
+  String get sdAdminMayLeave => 'You can leave this page. The server goes on.';
+
+  @override
+  String get sdAdminWatchDetail =>
+      'It keeps asking the server. You can wait here or come back later.';
+
+  @override
+  String get sdAdminRetrySafe => 'Trying again is safe. It can\'t run twice.';
+
+  @override
+  String get sdAdminCheckBuildsDetail =>
+      'Check the builds before you update or roll back again.';
+
+  @override
+  String get sdAdminCheckBuilds => 'Check the builds';
+
+  @override
+  String sdAdminActiveResult(int build) {
+    return 'Build $build is active.';
+  }
+
+  @override
+  String sdAdminNewestResult(int build) {
+    return 'Nothing to update. Build $build is the newest.';
+  }
+
+  @override
+  String sdAdminOlderResult(int build) {
+    return 'EVE Online offers an older build. Build $build stays active.';
+  }
+
+  @override
+  String sdAdminRolledBackResult(int from, int build) {
+    return 'Rolled back from build $from. Build $build is active.';
+  }
+
+  @override
+  String sdAdminSwitchedResult(int from, int build) {
+    return 'Switched from build $from. Build $build is active.';
+  }
+
+  @override
+  String sdAdminStillActive(int build) {
+    return 'Build $build is still active.';
+  }
+
+  @override
+  String get sdAdminSwitchFailed => 'The switch failed.';
+
+  @override
+  String get sdAdminAutoUpdateDetail => 'A new build becomes active by itself.';
+
+  @override
+  String get sdAdminSettingSaving => 'Saving…';
+
+  @override
+  String get sdAdminSettingSaved => 'Saved';
+
+  @override
+  String get sdAdminSettingStillOn => 'Not saved. Auto-update is still on.';
+
+  @override
+  String get sdAdminSettingStillOff => 'Not saved. Auto-update is still off.';
+
+  @override
+  String get sdAdminSettingRetryMoment => 'Try again in a moment.';
+
+  @override
+  String get sdAdminSettingChangedOn =>
+      'Another admin changed this. It is on now.';
+
+  @override
+  String get sdAdminSettingChangedOff =>
+      'Another admin changed this. It is off now.';
+
+  @override
+  String get sdAdminSettingUnknownText =>
+      'Kaname doesn\'t know whether this was saved.';
+
+  @override
+  String get adminAccessWorkContinues =>
+      'The work you started on the server goes on.';
+
+  @override
+  String get sdReportTitle => 'What changed';
+
+  @override
+  String get sdReportBack => 'Back to Static data';
+
+  @override
+  String get sdReportLoading => 'Loading the report';
+
+  @override
+  String get sdReportUnavailable => 'Kaname couldn\'t load the report.';
 
   @override
   String get sdReportRetry => 'Try again';
 
   @override
-  String get sdReportNoPrevious => 'No previous build to compare';
+  String get sdReportNoPrevious => 'Nothing to compare yet';
 
   @override
-  String get sdReportMissing => 'No report was stored';
+  String get sdReportMissing => 'No report was saved';
 
   @override
   String get sdReportComparisonFailed => 'The comparison failed';
@@ -624,7 +1205,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sdReportToBuild => 'Active build';
 
   @override
-  String get sdReportNoFiles => 'No files to show';
+  String get sdReportNoFiles => 'No files differ';
 
   @override
   String get sdReportFileType => 'File';
@@ -655,6 +1236,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sdReportNoKeys => 'No keys to show';
+
+  @override
+  String sdReportCompared(int from, int to) {
+    return 'Build $from compared with build $to.';
+  }
+
+  @override
+  String sdReportComparedActiveTo(int from, int to) {
+    return 'Build $from compared with build $to, the active one.';
+  }
+
+  @override
+  String sdReportComparedActiveFrom(int from, int to) {
+    return 'Build $from, the active one, compared with build $to.';
+  }
+
+  @override
+  String sdReportSameFiles(int from, int to) {
+    return 'Build $from and build $to hold the same records.';
+  }
+
+  @override
+  String get sdReportNextBuild =>
+      'There is no previous build. The report comes with the next update.';
+
+  @override
+  String get sdReportBuildsWork => 'The builds work all the same.';
+
+  @override
+  String get sdReportClose => 'Close';
+
+  @override
+  String get sdReportRecords => 'Records';
+
+  @override
+  String get sdReportOrganisationRecords =>
+      'These records are corporations or alliances. Kaname counts them but doesn\'t list their numbers.';
+
+  @override
+  String get sdReportKeysLimited =>
+      'Only the first 1,000 record numbers are listed.';
+
+  @override
+  String get sdReportSomeKeys => 'Only some record numbers are listed.';
+
+  @override
+  String get sdReportFieldsLimited => 'Only some changed fields are listed.';
+
+  @override
+  String sdReportRecordCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count records',
+      one: '1 record',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sdReportFileSpoken(
+    String file,
+    String added,
+    String removed,
+    String changed,
+  ) {
+    return '$file, $added added, $removed removed, $changed changed.';
+  }
 
   @override
   String sdReportKeys(String kind, int count) {
@@ -2112,34 +2761,180 @@ class AppLocalizationsEn extends AppLocalizations {
   String get esiRosterRevoking => 'Revoking the old session…';
 
   @override
-  String get esiCallLogTitle => 'ESI call log';
+  String get ownRequestsIntro =>
+      'What Kaname asked EVE Online for your characters in the last seven days.';
 
   @override
-  String get esiCallLogOwn => 'My calls';
+  String get ownRequestsWhen => 'When';
 
   @override
-  String get esiCallLogTotals => 'Server totals by route';
+  String get ownRequestsCharacter => 'Character';
 
   @override
-  String get esiCallLogOlder => 'Older calls';
+  String get ownRequestsPurpose => 'What for';
 
   @override
-  String get esiCallLogEmpty => 'No calls in this view.';
+  String get ownRequestsResult => 'Result';
 
   @override
-  String get esiCallLogBusy => 'The call log is busy. Try again.';
+  String get ownRequestsSkills => 'Read skills';
 
   @override
-  String get esiCallLogUnavailable => 'The call log is unavailable.';
+  String get ownRequestsUnnamed => 'A character on your account';
 
   @override
-  String esiCallLogReceipt(String time, String outcome) {
-    return '$time · $outcome';
+  String get ownRequestsAnswered => 'Answered';
+
+  @override
+  String get ownRequestsNotSent => 'Not sent';
+
+  @override
+  String get ownRequestsError => 'Failed';
+
+  @override
+  String ownRequestsStatus(int code) {
+    return 'EVE Online answered $code';
   }
 
   @override
-  String esiCallLogRouteCounts(int total, int errors) {
-    return 'Calls: $total · Errors: $errors';
+  String get ownRequestsNoAnswer => 'No answer';
+
+  @override
+  String get ownRequestsUnknownResult => 'Result not known';
+
+  @override
+  String get ownRequestsNotSentNote =>
+      'Not sent means that Kaname held the request back before it reached EVE Online.';
+
+  @override
+  String get ownRequestsOlder => 'Show older requests';
+
+  @override
+  String get ownRequestsEnd =>
+      'These are all of them. Kaname deletes a request after seven days.';
+
+  @override
+  String get ownRequestsLoading => 'Loading your requests';
+
+  @override
+  String get ownRequestsEmpty => 'No requests in the last seven days';
+
+  @override
+  String get ownRequestsEmptyDetail =>
+      'They show here after Kaname reads something for you, such as skills.';
+
+  @override
+  String get ownRequestsFailed => 'Kaname couldn\'t load your requests.';
+
+  @override
+  String get ownRequestsOlderFailed => 'Kaname couldn\'t load older requests.';
+
+  @override
+  String ownRequestsSpoken(
+    String time,
+    String character,
+    String purpose,
+    String result,
+  ) {
+    return '$time, $character, $purpose, $result';
+  }
+
+  @override
+  String requestToday(String time) {
+    return 'Today $time';
+  }
+
+  @override
+  String requestYesterday(String time) {
+    return 'Yesterday $time';
+  }
+
+  @override
+  String requestOnDate(String date, String time) {
+    return '$date $time';
+  }
+
+  @override
+  String get requestRefresh => 'Refresh';
+
+  @override
+  String get requestTryAgain => 'Try again';
+
+  @override
+  String get requestBusy => 'Kaname is busy right now. Try again in a moment.';
+
+  @override
+  String get requestAffiliation => 'Corporation and alliance of characters';
+
+  @override
+  String get requestCorporation => 'Corporation details';
+
+  @override
+  String get requestAlliance => 'Alliance details';
+
+  @override
+  String get installRequestTotalsIntro =>
+      'How often this Kaname asked EVE Online';
+
+  @override
+  String get requestTotalsTitle => 'EVE requests';
+
+  @override
+  String get requestTotalsIntro =>
+      'How often this Kaname asked EVE Online over five full days, counted by kind of request.';
+
+  @override
+  String get requestTotalsSkills => 'Skills';
+
+  @override
+  String get requestTotalsType => 'Request';
+
+  @override
+  String get requestTotalsRequests => 'Requests';
+
+  @override
+  String get requestTotalsExplanation =>
+      'New totals come out once a day, after midnight EVE time. Requests for private data of a character, such as skills, are left out when only a few accounts made them, so that nobody can be recognised. Requests for public data, such as corporation details, are not limited in this way.';
+
+  @override
+  String get requestTotalsEmpty => 'No totals to show';
+
+  @override
+  String get requestTotalsEmptyDetail =>
+      'The server doesn\'t say why. It may not have counted five full days yet, there may have been no requests in that time, or only a few accounts made private ones.';
+
+  @override
+  String get requestTotalsLoading => 'Loading the totals';
+
+  @override
+  String get requestTotalsFailed => 'Kaname couldn\'t load the totals.';
+
+  @override
+  String requestTotalsCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString requests',
+      one: '1 request',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String requestTotalsErrors(String count) {
+    return '$count failed';
+  }
+
+  @override
+  String get requestTotalsNoneFailed => 'None failed';
+
+  @override
+  String requestTotalsSpoken(String operation, String requests, String failed) {
+    return '$operation, $requests, $failed';
   }
 
   @override
@@ -2169,6 +2964,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accessManage => 'Manage access groups';
+
+  @override
+  String get accessLegacySearch => 'Access management';
 
   @override
   String get accessGroups => 'Groups';
@@ -2470,13 +3268,438 @@ class AppLocalizationsEn extends AppLocalizations {
   String get areaAdmin => 'Admin';
 
   @override
+  String get adminAccessChecking => 'Checking what you may open…';
+
+  @override
+  String get adminAccessCheckingDetail =>
+      'The page opens here as soon as Kaname knows.';
+
+  @override
+  String get adminAccessUnavailable =>
+      'Kaname couldn\'t check what you may open';
+
+  @override
+  String get adminAccessUnavailableDetail =>
+      'This page stays closed until it can.';
+
+  @override
+  String get adminAccessNeedsHttps =>
+      'Admin needs a secure connection (https).';
+
+  @override
+  String get adminAccessRetry => 'Try again';
+
+  @override
+  String get adminPagesOpen => 'Open Admin pages';
+
+  @override
+  String get adminPagesClose => 'Close Admin pages';
+
+  @override
+  String get adminAccessDenied => 'You can\'t open this page';
+
+  @override
+  String get adminAccessDeniedDetail =>
+      'It needs a right that your account doesn\'t have. If you need it, ask an admin of this Kaname.';
+
+  @override
+  String get adminAccessRevoked => 'You can\'t open this page any more';
+
+  @override
+  String get adminAccessRevokedDetail =>
+      'Your rights changed while it was open. If you still need it, ask an admin of this Kaname.';
+
+  @override
+  String get installHealthTitle => 'Install health';
+
+  @override
+  String get installHealthOpen => 'Open Install health';
+
+  @override
+  String get installCheckNow => 'Check now';
+
+  @override
+  String get installNoAnswerYet => 'No answer yet';
+
+  @override
+  String get installNotKnown => 'Not known';
+
+  @override
+  String get installTileMissing => 'Kaname couldn\'t load this.';
+
+  @override
+  String get installNoAnswer => 'Kaname got no answer from the server.';
+
+  @override
+  String get installNoAnswerDetail =>
+      'It may be down, or your connection may be.';
+
+  @override
+  String installVersionChecked(String version, String time) {
+    return 'Server version $version · Checked $time';
+  }
+
+  @override
+  String installLastTried(String time) {
+    return 'Last tried $time';
+  }
+
+  @override
+  String installTimeAgo(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutes ago',
+      one: '1 minute ago',
+      zero: 'just now',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String installTodayAt(String time) {
+    return 'today at $time';
+  }
+
+  @override
+  String get installCheckedAllFine => 'Checked. Everything is fine.';
+
+  @override
+  String installCheckedProblems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Checked. $count problems.',
+      one: 'Checked. 1 problem.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get installDatabase => 'Database';
+
+  @override
+  String get installCache => 'Cache';
+
+  @override
+  String get installDatabaseUp => 'The server reaches Postgres.';
+
+  @override
+  String get installDatabaseDown =>
+      'The server can\'t reach Postgres. Signing in and most pages fail until it can.';
+
+  @override
+  String get installCacheUp => 'The server reaches Redis.';
+
+  @override
+  String get installCacheDown =>
+      'The server can\'t reach Redis. Live updates and background work may stop until it can.';
+
+  @override
+  String get installStaticOpen => 'Open Static data';
+
+  @override
+  String get installAskStaticAdmin => 'Ask a static-data admin.';
+
+  @override
+  String get installNotImported => 'Not imported';
+
+  @override
+  String get installNotImportedDetail =>
+      'This server has no static data yet. Item names and the search stay empty until it has.';
+
+  @override
+  String get installNewerWaiting => 'Newer build waiting';
+
+  @override
+  String installNewerWaitingDetail(int active, int waiting) {
+    return 'Build $active is active. Build $waiting is ready, and auto-update is off.';
+  }
+
+  @override
+  String get installLastUpdateFailed => 'Last update failed';
+
+  @override
+  String installLastUpdateFailedDetail(int active, String time) {
+    return 'Build $active is still active. The last update failed $time.';
+  }
+
+  @override
+  String get installRestartNeeded => 'Restart needed';
+
+  @override
+  String get installStaticStuck =>
+      'Work on static data is stuck. Restart the server.';
+
+  @override
+  String installBuildAutoOn(int build) {
+    return 'Build $build is active. Auto-update is on.';
+  }
+
+  @override
+  String installBuildAutoOff(int build) {
+    return 'Build $build is active. Auto-update is off.';
+  }
+
+  @override
+  String get installSweepTitle => 'Affiliation check';
+
+  @override
+  String get installSweepDisabled => 'Not set up';
+
+  @override
+  String get installSweepDisabledDetail =>
+      'This server isn\'t set up to look up corporations and alliances. Member states stay as they are, even when someone leaves.';
+
+  @override
+  String get installSweepNeeds =>
+      'It needs Redis, background jobs and a service secret on the server.';
+
+  @override
+  String get installSweepNotRun => 'Not run yet';
+
+  @override
+  String get installSweepNotRunDetail =>
+      'It hasn\'t run since the server started. It starts by itself and then repeats, as a rule once an hour.';
+
+  @override
+  String get installSweepRunning => 'Running';
+
+  @override
+  String installSweepRunningDetail(String time) {
+    return 'Started $time.';
+  }
+
+  @override
+  String get installSweepFinished => 'Finished';
+
+  @override
+  String installSweepFinishedDetail(String time) {
+    return 'Ran $time. It looks up the corporation and alliance of every character, as a rule once an hour.';
+  }
+
+  @override
+  String get installSweepSkipped => 'Some skipped';
+
+  @override
+  String installSweepSkippedDetail(String time) {
+    return 'Ran $time, but skipped some characters. They keep the corporation and alliance that Kaname saw last. The next run tries them again.';
+  }
+
+  @override
+  String get installSweepFailed => 'Failed';
+
+  @override
+  String installSweepFailedDetail(String time) {
+    return 'The run stopped $time, before the end. Some characters may be up to date, and the others keep what Kaname saw last. The next run starts over.';
+  }
+
+  @override
+  String get installTreeTitle => 'Organisation tree';
+
+  @override
+  String get installTreeSubtitle => 'Which corporations belong to this Kaname.';
+
+  @override
+  String get installRulesTitle => 'Member-state rules';
+
+  @override
+  String get installRulesSubtitle =>
+      'What makes a character a member or a guest.';
+
+  @override
+  String get installServerSetting => 'Set on the server';
+
+  @override
+  String installServerSettingDetail(String setting) {
+    return 'You can read this here but not change it. Whoever runs the server sets it with $setting and restarts Kaname.';
+  }
+
+  @override
+  String get installTreeAlliance => 'Your organisation is an alliance';
+
+  @override
+  String get installTreeAllianceDetail =>
+      'Every corporation in the alliance belongs to it.';
+
+  @override
+  String get installTreeCorporation => 'Your organisation is a corporation';
+
+  @override
+  String get installTreeCorporationDetail =>
+      'Only this corporation belongs to it.';
+
+  @override
+  String installTreeCoalition(int count) {
+    return 'Your organisation is a coalition of $count alliances';
+  }
+
+  @override
+  String get installTreeCoalitionDetail =>
+      'Every corporation in these alliances belongs to it.';
+
+  @override
+  String get installTreeMissing => 'No organisation is set';
+
+  @override
+  String get installTreeMissingDetail =>
+      'Nobody can be a member until whoever runs the server sets one. A guest rule still works without it.';
+
+  @override
+  String get installAlliance => 'Alliance';
+
+  @override
+  String get installCorporation => 'Corporation';
+
+  @override
+  String installWithTicker(String kind, String ticker) {
+    return '$kind · $ticker';
+  }
+
+  @override
+  String get installUnknownAlliance => 'An alliance without a known name';
+
+  @override
+  String get installUnknownCorporation => 'A corporation without a known name';
+
+  @override
+  String get installNoName =>
+      'EVE Online gave no name for it. The setting works all the same.';
+
+  @override
+  String get installAlliancePending => 'An alliance';
+
+  @override
+  String get installCorporationPending => 'A corporation';
+
+  @override
+  String get installNamePendingDetail => 'Its name is still loading.';
+
+  @override
+  String get installNamesPending => 'Some names are still loading.';
+
+  @override
+  String get installRefreshNames => 'Refresh names';
+
+  @override
+  String get installRefreshingNames => 'Refreshing…';
+
+  @override
+  String get installNamesFailed => 'Kaname couldn\'t refresh the names.';
+
+  @override
+  String get installNamesLoaded => 'All names loaded.';
+
+  @override
+  String get installShowMore => 'Show more';
+
+  @override
+  String get installMoreLoaded => 'More loaded';
+
+  @override
+  String get installMoreFailed => 'Kaname couldn\'t load the rest of the list.';
+
+  @override
+  String get installRestartedList =>
+      'The settings on the server changed, so the list starts again from the top.';
+
+  @override
+  String get installTreeFailed =>
+      'Kaname couldn\'t load the organisation tree.';
+
+  @override
+  String get installRulesFailed =>
+      'Kaname couldn\'t load the member-state rules.';
+
+  @override
+  String get installRulesOrder =>
+      'Kaname takes the first rule that fits a character, from the top down.';
+
+  @override
+  String get installRuleCorporations => 'Corporations';
+
+  @override
+  String get installRuleAlliances => 'Alliances';
+
+  @override
+  String get installRuleRest => 'The rest of your organisation';
+
+  @override
+  String installRuleNumbered(int number, String group) {
+    return '$number. $group';
+  }
+
+  @override
+  String installAnyoneElseIn(String name) {
+    return 'Anyone else in $name';
+  }
+
+  @override
+  String get installAnyoneElseCoalition => 'Anyone else in your coalition';
+
+  @override
+  String installAnyOfAlliances(int count) {
+    return 'Any of its $count alliances';
+  }
+
+  @override
+  String get installWholeOrganisation => 'Your whole organisation';
+
+  @override
+  String get installEveryoneElse => 'Everyone else';
+
+  @override
+  String get installAnyOtherCharacter => 'Any other character';
+
+  @override
+  String get installNoRuleFits => 'No rule fits';
+
+  @override
+  String get installRuleMember => 'Member';
+
+  @override
+  String get installRuleGuest => 'Guest';
+
+  @override
+  String get installRuleNeither => 'Neither';
+
+  @override
+  String get installOnlyInTreeMember =>
+      'Only a character inside your organisation can be a member. For anyone outside it, a rule that says Member gives nothing.';
+
+  @override
+  String get installNoRules => 'No rules are set';
+
+  @override
+  String get installNoRulesDetail =>
+      'Nobody is a member or a guest, not even in your organisation. Access then comes only from groups.';
+
+  @override
+  String get installNoTreeNoMembers =>
+      'No organisation is set, so nobody can be a member.';
+
+  @override
+  String get installGuestStillWorks => 'Guest rules still work.';
+
+  @override
+  String get installRuleNoEffect => 'No effect';
+
+  @override
+  String installRuleSays(String state) {
+    return 'The rule says $state.';
+  }
+
+  @override
   String get pageLicences => 'Licences';
 
   @override
   String get pageChangeReport => 'Game data changes';
 
   @override
-  String get pageAccessManagement => 'Access management';
+  String get accessBackToSettings => 'Back to Settings';
+
+  @override
+  String get pageAccessManagement => 'Groups and access';
 
   @override
   String get navMore => 'More';

@@ -20,6 +20,9 @@ void main() {
     var authCalls = 0;
     final server = await InProcessPod.start(
       middleware: [AccessControlIngress().middleware],
+      configOverride: (config) => config.copyWith(
+        redis: RedisConfig(enabled: false, host: 'localhost', port: 8091),
+      ),
       authenticationHandler: (s, token) async {
         final entered = ++authCalls;
         if (entered == 4) fourStarted.complete();
@@ -36,12 +39,12 @@ void main() {
       },
       body: body,
     );
-    final held = List.generate(
-      4,
-      (i) => i.isEven
-          ? send('accessControl/summary', '{}')
-          : send('accessControl', '{"method":"summary"}'),
-    );
+    final held = [
+      send('accessControl/summary', '{}'),
+      send('accessControl', '{"method":"summary"}'),
+      send('accessControl/affiliationSweep', '{}'),
+      send('accessControl', '{"method":"installedPolicy","kind":"tree"}'),
+    ];
     try {
       await Future.any([
         fourStarted.future,

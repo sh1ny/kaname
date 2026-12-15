@@ -1,283 +1,238 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../access_control/ui/access_settings_section.dart';
-import '../../esi_sso/ui/call_log_panel.dart';
-import '../../esi_sso/ui/esi_account_section.dart';
-import '../../l10n/generated/app_localizations.dart';
-import '../../server/ui/server_section.dart';
+import '../../shell/logic/breakpoint.dart';
 import '../logic/section_requests.dart';
-import '../settings_sections.dart';
-import 'about_section.dart';
-import 'appearance_section.dart';
-import 'static_data_section.dart';
 
-/// The widest the Settings content grows, for comfortable line lengths.
-const double _maxContentWidth = 640;
+/// Gives Settings and Admin controls a 48px target at phone widths.
+final class SettingsPhoneControls extends StatelessWidget {
+  /// Applies the touch sizing to [child] without changing the app theme.
+  const SettingsPhoneControls({required this.child, super.key});
 
-/// The window width below which Settings uses the tighter side padding.
-const double _narrowWidth = 600;
+  /// Page, dialog or drawer contents.
+  final Widget child;
 
-/// The Settings destination: Appearance, Server, Static data and About.
-///
-/// The sections stack vertically and the column scrolls vertically only, so a
-/// 390px window needs no horizontal scrolling.
-///
-/// An address naming a section (`#server`, `#account`, `#game-data`) scrolls
-/// that section into view and moves focus to its heading: when Settings opens
-/// on it, when the fragment changes, and on each [SectionRequest], so a
-/// control that leads to the section shown now shows it again. An unknown or
-/// missing fragment opens Settings at its top, and a change to one from a
-/// section's fragment returns it there; a rebuild with the same fragment
-/// leaves the scroll where the person put it. Coming back from another page
-/// (licences, another area, not-found) counts as opening Settings again: a section's address shows that
-/// section, even when the fragment is the one shown before, and any other
-/// address opens Settings at its top.
-class SettingsScreen extends ConsumerStatefulWidget {
-  /// Creates the screen.
-  const SettingsScreen({super.key});
+  /// The minimum phone target for a control outside the button themes.
+  static const double touchHeight = 48;
 
-  @override
-  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
-}
-
-class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  final _headings = <SettingsSectionId, SectionHeadingState>{};
-
-  final _scroll = ScrollController();
-
-  /// The fragment last answered, so a rebuild does not scroll again.
-  String? _fragment;
-
-  /// Whether another page (licences, another area, not-found) was shown
-  /// since [_fragment] was answered: coming back to Settings is then a
-  /// return, not a rebuild.
-  bool _away = false;
-  bool _account = false;
-  final _row = FocusNode();
-
-  /// The router's location, which names every branch's page; Settings
-  /// stays mounted while another area or the not-found page is shown.
-  ValueListenable<RouteInformation>? _router;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final router = GoRouter.of(context).routeInformationProvider;
-    if (!identical(router, _router)) {
-      _router?.removeListener(_onRouterLocation);
-      _router = router..addListener(_onRouterLocation);
-    }
-    _answer(GoRouterState.of(context).uri);
-  }
-
-  /// A location from the router: leaving Settings for another branch is
-  /// noted, so coming back to it, by Back or Forward, shows its section
-  /// again; coming back is answered here, since Settings' own route state
-  /// may not change.
-  void _onRouterLocation() {
-    if (_router?.value.uri case final location?) _answer(location);
-  }
-
-  void _answer(Uri location) {
-    // A page above Settings (licences), another area or the not-found page:
-    // its fragment is not one Settings answered.
-    if (!isSettingsPage(location)) {
-      _away = true;
-      _account = location.path == accountPath;
-      return;
-    }
-    final returning = _away;
-    _away = false;
-    final changed = location.fragment != _fragment;
-    if (!changed && !returning) return;
-    final opening = _fragment == null;
-    _fragment = location.fragment;
-    if (returning && _account) {
-      _account = false;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || _away || _row.context == null) return;
-        Scrollable.ensureVisible(_row.context!);
-        _row.requestFocus();
-      });
-    } else if (SettingsSectionId.of(location) case final section?) {
-      _showAfterFrame(section);
-    } else if ((changed || returning) && !opening) {
-      _toTopAfterFrame();
-    }
-  }
-
-  @override
-  void dispose() {
-    _router?.removeListener(_onRouterLocation);
-    _scroll.dispose();
-    _row.dispose();
-    super.dispose();
-  }
-
-  void _toTopAfterFrame() {
-    WidgetsBinding.instance
-      ..addPostFrameCallback((_) {
-        if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
-      })
-      ..scheduleFrame();
-  }
-
-  void _showAfterFrame(SettingsSectionId section) {
-    WidgetsBinding.instance
-      ..addPostFrameCallback((_) {
-        if (mounted) _show(section);
-      })
-      ..scheduleFrame();
-  }
-
-  void _show(SettingsSectionId section) {
-    final heading = _headings[section];
-    if (heading == null) return;
-    Scrollable.ensureVisible(heading.context);
-    heading.focus.requestFocus();
-  }
+  /// Whether the frame uses its phone layout, including the top-bar heading.
+  static bool active(BuildContext context) =>
+      ShellBreakpoint.of(MediaQuery.sizeOf(context).width) ==
+      ShellBreakpoint.narrow;
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(settingsSectionRequestProvider, (_, request) {
-      if (request != null) _showAfterFrame(request.section);
-    });
-    final l10n = AppLocalizations.of(context);
-    return _SectionHeadings(
-      headings: _headings,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final side = constraints.maxWidth < _narrowWidth
-              ? EmberSpace.lg
-              : EmberSpace.xxl;
-          return SingleChildScrollView(
-            controller: _scroll,
-            padding: EdgeInsets.fromLTRB(side, 44, side, EmberSpace.xxl),
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: _maxContentWidth),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        l10n.settingsTitle,
-                        style: EmberType.headline.copyWith(
-                          color: EmberColors.of(context).ink,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: EmberSpace.xl),
-                    const AppearanceSection(),
-                    const SizedBox(height: EmberSpace.xl),
-                    const ServerSection(),
-                    const SizedBox(height: EmberSpace.xl),
-                    const StaticDataSection(),
-                    const SizedBox(height: EmberSpace.xl),
-                    EsiAccountSection(linkFocus: _row),
-                    const AccessSettingsSection(),
-                    const SizedBox(height: EmberSpace.xl),
-                    const CallLogPanel(),
-                    const AboutSection(),
-                  ],
+    final theme = Theme.of(context);
+    ButtonStyle size(ButtonStyle? style) =>
+        (style ?? const ButtonStyle()).copyWith(
+          minimumSize: const WidgetStatePropertyAll(Size.square(touchHeight)),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        );
+    return Theme(
+      data: active(context)
+          ? theme.copyWith(
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              filledButtonTheme: FilledButtonThemeData(
+                style: size(theme.filledButtonTheme.style),
+              ),
+              outlinedButtonTheme: OutlinedButtonThemeData(
+                style: size(theme.outlinedButtonTheme.style),
+              ),
+              textButtonTheme: TextButtonThemeData(
+                style: size(theme.textButtonTheme.style),
+              ),
+              iconButtonTheme: IconButtonThemeData(
+                style: size(theme.iconButtonTheme.style).copyWith(
+                  maximumSize: const WidgetStatePropertyAll(
+                    Size.square(touchHeight),
+                  ),
                 ),
               ),
-            ),
-          );
-        },
-      ),
+              inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+                constraints: const BoxConstraints(minHeight: touchHeight),
+              ),
+            )
+          : theme,
+      child: child,
     );
   }
 }
 
-/// The section headings Settings can show, by section.
-class _SectionHeadings extends InheritedWidget {
-  const _SectionHeadings({required this.headings, required super.child});
+/// The layout and keyboard heading of a Settings or Admin page.
+class SettingsScreen extends StatelessWidget {
+  /// Lays out the page [title], introduction and [children].
+  const SettingsScreen({
+    required this.title,
+    required this.children,
+    this.description,
+    this.action,
+    this.maxWidth = 640,
+    super.key,
+  });
 
-  final Map<SettingsSectionId, SectionHeadingState> headings;
+  /// The page's visible heading.
+  final String title;
+
+  /// What the page affects, if a heading alone is not enough.
+  final String? description;
+
+  /// The page's primary action, beside the heading when space permits.
+  final Widget? action;
+
+  /// The maximum width of the page's content.
+  final double maxWidth;
+
+  /// The page's contents in reading order.
+  final List<Widget> children;
 
   @override
-  bool updateShouldNotify(_SectionHeadings oldWidget) =>
-      !identical(headings, oldWidget.headings);
+  Widget build(BuildContext context) => SettingsPhoneControls(
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final inBar = SettingsPhoneControls.active(context);
+        final narrow = constraints.maxWidth < 600 || inBar;
+        final side = narrow ? EmberSpace.lg : EmberSpace.xxl;
+        final colors = EmberColors.of(context);
+        final intro = description == null
+            ? null
+            : Text(
+                description!,
+                style: EmberType.body.copyWith(color: colors.inkSecondary),
+              );
+        final heading = inBar
+            ? intro
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: EmberSpace.xs,
+                children: [
+                  SettingsHeading(
+                    child: Text(
+                      title,
+                      style: EmberType.headline.copyWith(color: colors.ink),
+                    ),
+                  ),
+                  ?intro,
+                ],
+              );
+        final primary = action;
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            side,
+            inBar ? EmberSpace.lg : 44,
+            side,
+            EmberSpace.xxl,
+          ),
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxWidth),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: EmberSpace.lg,
+                children: [
+                  if (primary == null || narrow) ...[
+                    ?heading,
+                    ?primary,
+                  ] else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: EmberSpace.md,
+                      children: [
+                        Expanded(child: heading!),
+                        primary,
+                      ],
+                    ),
+                  ...children,
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }
 
-/// The heading of a section that has an address: it can take focus, and
-/// registers with the [SettingsScreen] around it.
-class SectionHeading extends StatefulWidget {
-  /// Creates the heading of section [id] around [child].
-  const SectionHeading({required this.id, required this.child, super.key});
-
-  /// The section.
-  final SettingsSectionId id;
+/// A heading reached on page entry, a bookmark, or a repeated focus request.
+///
+/// A fragment heading only takes focus for that fragment. The page heading
+/// takes it on entry without a fragment. A query-only change, such as opening
+/// narrow search, leaves the current focus alone.
+class SettingsHeading extends ConsumerStatefulWidget {
+  /// Creates the page heading or the heading named by [fragment].
+  const SettingsHeading({required this.child, this.fragment = '', super.key});
 
   /// The heading's text.
   final Widget child;
 
+  /// The fragment that sends focus here instead of to the page heading.
+  final String fragment;
+
   @override
-  State<SectionHeading> createState() => SectionHeadingState();
+  ConsumerState<SettingsHeading> createState() => _SettingsHeadingState();
 }
 
-/// The state of a [SectionHeading]: its focus node.
-class SectionHeadingState extends State<SectionHeading> {
-  /// The heading's focus node.
-  late final FocusNode focus = FocusNode(
-    debugLabel: 'settings section ${widget.id.fragment}',
+class _SettingsHeadingState extends ConsumerState<SettingsHeading> {
+  late final _focus = FocusNode(
+    debugLabel: 'settings section ${widget.fragment}',
     skipTraversal: true,
   );
-
-  Map<SettingsSectionId, SectionHeadingState>? _headings;
+  String? _path;
+  GoRouterDelegate? _route;
+  bool _active = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final headings = context
-        .dependOnInheritedWidgetOfExactType<_SectionHeadings>()
-        ?.headings;
-    if (identical(headings, _headings)) return;
-    _unregister();
-    _headings = headings?..[widget.id] = this;
+    final router = GoRouter.maybeOf(context);
+    if (router == null) return;
+    final route = router.routerDelegate;
+    if (identical(route, _route)) return;
+    _route?.removeListener(_moved);
+    _route = route..addListener(_moved);
+    _path = GoRouterState.of(context).uri.path;
+    _moved();
   }
 
-  void _unregister() {
-    if (_headings case final headings?
-        when identical(headings[widget.id], this)) {
-      headings.remove(widget.id);
-    }
+  bool _matches(Uri uri) =>
+      uri.path == _path && uri.fragment == widget.fragment;
+
+  void _moved() {
+    final active = _matches(_route!.currentConfiguration.uri);
+    if (active && !_active) _reveal();
+    _active = active;
+  }
+
+  void _reveal({bool requested = false}) {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        final route = _route;
+        if (!mounted || route == null) return;
+        final current = route.currentConfiguration.uri;
+        if (requested ? current.path != _path : !_matches(current)) return;
+        Scrollable.ensureVisible(context);
+        _focus.requestFocus();
+      })
+      ..scheduleFrame();
   }
 
   @override
   void dispose() {
-    _unregister();
-    focus.dispose();
+    _route?.removeListener(_moved);
+    _focus.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = EmberColors.of(context);
+    ref.listen(settingsSectionRequestProvider, (_, next) {
+      if (next != null && _matches(next)) _reveal(requested: true);
+    });
     return Focus(
-      focusNode: focus,
-      child: ListenableBuilder(
-        listenable: focus,
-        // Ember's focus ring, so a keyboard user sees where focus landed.
-        builder: (context, child) => DecoratedBox(
-          decoration: ShapeDecoration(
-            shape: EmberFocusBorder(
-              radius: EmberRadius.s,
-              focus: colors.focus,
-              ring: focus.hasFocus ? 1 : 0,
-            ),
-          ),
-          child: child,
-        ),
-        child: widget.child,
-      ),
+      focusNode: _focus,
+      child: Semantics(header: true, child: widget.child),
     );
   }
 }

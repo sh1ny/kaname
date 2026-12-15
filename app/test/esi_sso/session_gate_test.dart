@@ -64,7 +64,7 @@ void main() {
         expect(find.text("You've been signed out."), findsOneWidget);
         expect(find.text(reason), findsOneWidget);
         expect(find.byKey(SignInKeys.headingPage), findsOneWidget);
-        expect(_address(harness).toString(), '/settings#account');
+        expect(_address(harness).toString(), '/settings/account');
         await harness.container.read(signInProvider.notifier).check();
         await tester.pumpAndSettle();
         expect(find.text(reason), findsOneWidget);
@@ -235,7 +235,7 @@ void main() {
 
     expect(_gate(harness), isA<GateSignIn>());
     expect(find.byKey(SignInKeys.page), findsOne);
-    expect(_address(harness).path, '/settings');
+    expect(_address(harness).path, '/settings/appearance');
     _expectNoFrame();
   });
 
@@ -262,7 +262,7 @@ void main() {
 
     expect(_gate(harness), isA<GateOpen>());
     expect(find.byType(AppFrame), findsOne);
-    expect(_address(harness).path, '/settings');
+    expect(_address(harness).path, '/settings/appearance');
     expect(
       _flow(harness).notice,
       isA<SignedInNotice>()
@@ -635,7 +635,7 @@ void main() {
 
     expect(_gate(harness), isA<GateOpen>());
     expect(find.byType(AppFrame), findsOne);
-    expect(_address(harness).path, '/settings');
+    expect(_address(harness).path, '/settings/appearance');
   });
 
   testWidgets('sign-out the server has not confirmed is not re-adopted', (

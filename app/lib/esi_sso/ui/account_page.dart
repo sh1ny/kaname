@@ -34,13 +34,18 @@ import 'sign_in_keys.dart';
 final class AccountPage extends StatelessWidget {
   const AccountPage({super.key});
   @override
-  Widget build(BuildContext context) =>
-      ValueListenableBuilder<RouteInformation>(
-        valueListenable: GoRouter.of(context).routeInformationProvider,
-        builder: (context, route, _) => route.uri.path != accountPath
+  Widget build(BuildContext context) {
+    final delegate = GoRouter.of(context).routerDelegate;
+    return ListenableBuilder(
+      listenable: delegate,
+      builder: (context, _) {
+        final uri = delegate.currentConfiguration.uri;
+        return uri.path != accountPath
             ? const SizedBox.shrink()
-            : _AccountVisit(devices: route.uri.fragment == 'devices'),
-      );
+            : _AccountVisit(devices: uri.fragment == 'devices');
+      },
+    );
+  }
 }
 
 final class _AccountVisit extends ConsumerWidget {

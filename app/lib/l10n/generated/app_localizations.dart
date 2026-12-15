@@ -187,6 +187,570 @@ abstract class AppLocalizations {
   /// **'Appearance'**
   String get settingsAppearance;
 
+  /// No description provided for @settingsAppearanceIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'How Kaname looks on this device.'**
+  String get settingsAppearanceIntro;
+
+  /// No description provided for @settingsTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get settingsTheme;
+
+  /// No description provided for @settingsThemeSystemHint.
+  ///
+  /// In en, this message translates to:
+  /// **'System follows this device\'s setting.'**
+  String get settingsThemeSystemHint;
+
+  /// No description provided for @settingsThemeRunOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'It lasts until you close Kaname.'**
+  String get settingsThemeRunOnly;
+
+  /// No description provided for @settingsKeyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard'**
+  String get settingsKeyboard;
+
+  /// No description provided for @settingsKeyboardIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The shortcuts that work today.'**
+  String get settingsKeyboardIntro;
+
+  /// No description provided for @settingsKeyboardAnywhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Anywhere'**
+  String get settingsKeyboardAnywhere;
+
+  /// No description provided for @settingsKeyboardOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the search'**
+  String get settingsKeyboardOpen;
+
+  /// No description provided for @settingsKeyboardClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close a menu or a question'**
+  String get settingsKeyboardClose;
+
+  /// No description provided for @settingsKeyboardSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'In the search'**
+  String get settingsKeyboardSearch;
+
+  /// No description provided for @settingsKeyboardMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move through the results'**
+  String get settingsKeyboardMove;
+
+  /// No description provided for @settingsKeyboardRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the marked page or run the marked command'**
+  String get settingsKeyboardRun;
+
+  /// No description provided for @settingsKeyboardClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear what you typed'**
+  String get settingsKeyboardClear;
+
+  /// No description provided for @settingsKeyboardCmd.
+  ///
+  /// In en, this message translates to:
+  /// **'Cmd K'**
+  String get settingsKeyboardCmd;
+
+  /// No description provided for @settingsKeyboardCtrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Ctrl K'**
+  String get settingsKeyboardCtrl;
+
+  /// No description provided for @settingsKeyboardEsc.
+  ///
+  /// In en, this message translates to:
+  /// **'Escape'**
+  String get settingsKeyboardEsc;
+
+  /// No description provided for @settingsKeyboardArrows.
+  ///
+  /// In en, this message translates to:
+  /// **'Up or Down'**
+  String get settingsKeyboardArrows;
+
+  /// No description provided for @settingsKeyboardEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter'**
+  String get settingsKeyboardEnter;
+
+  /// No description provided for @settingsConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Server connection'**
+  String get settingsConnection;
+
+  /// No description provided for @settingsConnectionIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The server this app talks to, and the game data it keeps here.'**
+  String get settingsConnectionIntro;
+
+  /// No description provided for @settingsDeviceGameData.
+  ///
+  /// In en, this message translates to:
+  /// **'Game data on this device'**
+  String get settingsDeviceGameData;
+
+  /// No description provided for @settingsOwnRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Your EVE requests'**
+  String get settingsOwnRequests;
+
+  /// No description provided for @settingsThisComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE on this computer'**
+  String get settingsThisComputer;
+
+  /// No description provided for @settingsDesktopIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'What this app needs to read your characters from this computer itself.'**
+  String get settingsDesktopIntro;
+
+  /// No description provided for @settingsDesktopOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This page is only in the desktop app'**
+  String get settingsDesktopOnly;
+
+  /// No description provided for @settingsDesktopOnlyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It holds what Kaname needs to read characters from that computer. Open Kaname there to use it.'**
+  String get settingsDesktopOnlyBody;
+
+  /// No description provided for @settingsStandalone.
+  ///
+  /// In en, this message translates to:
+  /// **'Standalone'**
+  String get settingsStandalone;
+
+  /// No description provided for @settingsNoConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'This app isn\'t connected to a Kaname server.'**
+  String get settingsNoConnection;
+
+  /// No description provided for @settingsStandaloneHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'It can\'t show anything from a corp. The settings on this device still work.'**
+  String get settingsStandaloneHelp;
+
+  /// No description provided for @settingsPagesOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings pages'**
+  String get settingsPagesOpen;
+
+  /// No description provided for @settingsPagesClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close Settings pages'**
+  String get settingsPagesClose;
+
+  /// No description provided for @settingsGroupYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get settingsGroupYou;
+
+  /// No description provided for @settingsGroupApp.
+  ///
+  /// In en, this message translates to:
+  /// **'This app'**
+  String get settingsGroupApp;
+
+  /// No description provided for @settingsGroupCorp.
+  ///
+  /// In en, this message translates to:
+  /// **'Corp'**
+  String get settingsGroupCorp;
+
+  /// No description provided for @settingsAccessFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t check what you may open, so a page may be missing here.'**
+  String get settingsAccessFailed;
+
+  /// No description provided for @settingsBuildOnServer.
+  ///
+  /// In en, this message translates to:
+  /// **'On the server'**
+  String get settingsBuildOnServer;
+
+  /// No description provided for @settingsNoServer.
+  ///
+  /// In en, this message translates to:
+  /// **'No server'**
+  String get settingsNoServer;
+
+  /// No description provided for @settingsBuildUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Not known yet'**
+  String get settingsBuildUnknown;
+
+  /// No description provided for @settingsLicenceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The packages and fonts Kaname uses'**
+  String get settingsLicenceHint;
+
+  /// No description provided for @settingsBundleNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'A newer build'**
+  String get settingsBundleNewer;
+
+  /// No description provided for @settingsBundleWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the server'**
+  String get settingsBundleWaiting;
+
+  /// No description provided for @settingsBundleNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to download yet'**
+  String get settingsBundleNone;
+
+  /// No description provided for @settingsBundleServerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This server has no game data yet, so the search finds only pages and commands.'**
+  String get settingsBundleServerEmpty;
+
+  /// No description provided for @settingsBundleDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading build {build}'**
+  String settingsBundleDownloading(int build);
+
+  /// No description provided for @settingsBundleKeepUsing.
+  ///
+  /// In en, this message translates to:
+  /// **'You can go on using Kaname.'**
+  String get settingsBundleKeepUsing;
+
+  /// No description provided for @settingsBundleDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build} couldn\'t be downloaded.'**
+  String settingsBundleDownloadFailed(int build);
+
+  /// No description provided for @settingsBundleDownloadFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your connection or the server failed. Kaname tries again at {time}.'**
+  String settingsBundleDownloadFailedBody(String time);
+
+  /// No description provided for @settingsBundleRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname didn\'t use the download of build {build}.'**
+  String settingsBundleRefused(int build);
+
+  /// No description provided for @settingsBundleDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'The file was damaged or incomplete.'**
+  String get settingsBundleDamaged;
+
+  /// No description provided for @settingsBundleKeeps.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build} stays in use.'**
+  String settingsBundleKeeps(int build);
+
+  /// No description provided for @settingsBundleSearchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The search has no game data until a download works.'**
+  String get settingsBundleSearchEmpty;
+
+  /// No description provided for @settingsBundleRetries.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname tries again at {time}.'**
+  String settingsBundleRetries(String time);
+
+  /// No description provided for @settingsBundleIncompatible.
+  ///
+  /// In en, this message translates to:
+  /// **'This version of Kaname can\'t read the new game data.'**
+  String get settingsBundleIncompatible;
+
+  /// No description provided for @settingsBundleUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the app to get the new one.'**
+  String get settingsBundleUpdate;
+
+  /// No description provided for @settingsBundleReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload this page to get the new version.'**
+  String get settingsBundleReload;
+
+  /// No description provided for @settingsBundleLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Server lost'**
+  String get settingsBundleLost;
+
+  /// No description provided for @settingsBundleRetryConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can\'t hear from the server. It tries again at {time}.'**
+  String settingsBundleRetryConnection(String time);
+
+  /// No description provided for @settingsBundleReconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to the server again…'**
+  String get settingsBundleReconnecting;
+
+  /// No description provided for @settingsBundleLastOffered.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build}, when it last answered'**
+  String settingsBundleLastOffered(int build);
+
+  /// No description provided for @settingsBundleUnsaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build} isn\'t saved on this device.'**
+  String settingsBundleUnsaved(int build);
+
+  /// No description provided for @settingsBundleUnsavedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It works until you close Kaname. Next time Kaname downloads it again.'**
+  String get settingsBundleUnsavedBody;
+
+  /// No description provided for @settingsBundleNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build}, not saved'**
+  String settingsBundleNotSaved(int build);
+
+  /// No description provided for @settingsBundleNoDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'None since Kaname opened'**
+  String get settingsBundleNoDownload;
+
+  /// No description provided for @settingsBundleSavedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build}, saved {time}'**
+  String settingsBundleSavedAt(int build, String time);
+
+  /// No description provided for @settingsBundleRefusedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build} refused {time}'**
+  String settingsBundleRefusedAt(int build, String time);
+
+  /// No description provided for @settingsBundleFailedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build} failed {time}'**
+  String settingsBundleFailedAt(int build, String time);
+
+  /// No description provided for @settingsConnectionConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get settingsConnectionConnected;
+
+  /// No description provided for @settingsConnectionChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking'**
+  String get settingsConnectionChecking;
+
+  /// No description provided for @settingsCheckingSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the server'**
+  String get settingsCheckingSpoken;
+
+  /// No description provided for @settingsConnectionUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t be reached'**
+  String get settingsConnectionUnreachable;
+
+  /// No description provided for @settingsConnectionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t reach this server.'**
+  String get settingsConnectionFailed;
+
+  /// No description provided for @settingsConnectionFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection, then try again. Pages you have open may show old data.'**
+  String get settingsConnectionFailedBody;
+
+  /// No description provided for @settingsConnectionWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname in this browser always uses this server.'**
+  String get settingsConnectionWeb;
+
+  /// No description provided for @settingsConnectionChange.
+  ///
+  /// In en, this message translates to:
+  /// **'To use another server, sign out and choose Change on the sign-in page.'**
+  String get settingsConnectionChange;
+
+  /// No description provided for @settingsConnectionDegraded.
+  ///
+  /// In en, this message translates to:
+  /// **'Part of this server isn\'t working.'**
+  String get settingsConnectionDegraded;
+
+  /// No description provided for @settingsConnectionDegradedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Some things may fail until whoever runs it fixes that.'**
+  String get settingsConnectionDegradedBody;
+
+  /// No description provided for @settingsAddressInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The server address can\'t be used.'**
+  String get settingsAddressInvalid;
+
+  /// No description provided for @settingsAddressInvalidBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Change on the sign-in page and enter an http or https address.'**
+  String get settingsAddressInvalidBody;
+
+  /// No description provided for @settingsCheckedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked {time}'**
+  String settingsCheckedAt(String time);
+
+  /// No description provided for @settingsRegistration.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE registration'**
+  String get settingsRegistration;
+
+  /// No description provided for @settingsRegistrationExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE Online answers only applications that are registered with it. Register one for this computer, then paste its client ID here.'**
+  String get settingsRegistrationExplain;
+
+  /// No description provided for @settingsRegistrationHandoff.
+  ///
+  /// In en, this message translates to:
+  /// **'When the client ID is saved, open the character again and choose Move reading to this computer.'**
+  String get settingsRegistrationHandoff;
+
+  /// No description provided for @settingsRegistrationSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this computer'**
+  String get settingsRegistrationSaved;
+
+  /// No description provided for @settingsRegistrationInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This can\'t be a client ID.\nIt has only letters, digits, hyphens and underscores. Copy it again from your EVE application.'**
+  String get settingsRegistrationInvalid;
+
+  /// No description provided for @settingsRegistrationInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'A character on this computer still uses the saved client ID.\nStop that character\'s reading here first. Then save the new one.'**
+  String get settingsRegistrationInUse;
+
+  /// No description provided for @settingsRegistrationUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t save the client ID on this computer.\nTry again. If it keeps failing, restart Kaname.'**
+  String get settingsRegistrationUnconfirmed;
+
+  /// No description provided for @settingsReadingHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading on this computer'**
+  String get settingsReadingHere;
+
+  /// No description provided for @settingsReadingStandalone.
+  ///
+  /// In en, this message translates to:
+  /// **'Without a Kaname server, this computer asks EVE Online itself. First sign in here as the character, then allow its skills.'**
+  String get settingsReadingStandalone;
+
+  /// No description provided for @settingsReadingNeedsRegistration.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the client ID first.'**
+  String get settingsReadingNeedsRegistration;
+
+  /// No description provided for @settingsReadingNoPilot.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody is signed in on this computer.'**
+  String get settingsReadingNoPilot;
+
+  /// No description provided for @settingsReadingNoSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in on this computer. Skills aren\'t allowed yet.'**
+  String get settingsReadingNoSkills;
+
+  /// No description provided for @settingsReadingApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve in your browser, then return here.'**
+  String get settingsReadingApproval;
+
+  /// No description provided for @settingsReadingSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading skills from EVE Online. Wait until it has finished.'**
+  String get settingsReadingSkills;
+
+  /// No description provided for @settingsReadingAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'To let this computer read a character, open the character there and choose Move reading to this computer.'**
+  String get settingsReadingAccount;
+
   /// Heading of the Server section of Settings.
   ///
   /// In en, this message translates to:
@@ -856,19 +1420,19 @@ abstract class AppLocalizations {
   /// Static data Settings label or message: Could not reach CCP.
   ///
   /// In en, this message translates to:
-  /// **'Could not reach CCP'**
+  /// **'The server couldn\'t reach EVE Online\'s download.'**
   String get sdReasonCcp;
 
   /// Static data Settings label or message: Could not reach the database.
   ///
   /// In en, this message translates to:
-  /// **'Could not reach the database'**
+  /// **'The server couldn\'t reach its database.'**
   String get sdReasonPostgres;
 
   /// Static data Settings label or message: Timed out.
   ///
   /// In en, this message translates to:
-  /// **'Timed out'**
+  /// **'It took too long.'**
   String get sdReasonTimeout;
 
   /// Static data Settings label or message: Import already running.
@@ -880,19 +1444,19 @@ abstract class AppLocalizations {
   /// Static data Settings label or message: A required file was missing.
   ///
   /// In en, this message translates to:
-  /// **'A required file was missing'**
+  /// **'EVE Online\'s download lacked a required file.'**
   String get sdReasonFile;
 
   /// Static data Settings label or message: Comparison failed.
   ///
   /// In en, this message translates to:
-  /// **'Comparison failed'**
+  /// **'Comparing the builds failed.'**
   String get sdReasonComparison;
 
   /// Static data Settings label or message: Worker stopped.
   ///
   /// In en, this message translates to:
-  /// **'Worker stopped'**
+  /// **'The import stopped.'**
   String get sdReasonWorkerStopped;
 
   /// Static data Settings label or message: Worker not running.
@@ -904,7 +1468,7 @@ abstract class AppLocalizations {
   /// Static data Settings label or message: Server restarted.
   ///
   /// In en, this message translates to:
-  /// **'Server restarted'**
+  /// **'The server restarted.'**
   String get sdReasonRestart;
 
   /// Static data Settings label or message: Outcome unknown.
@@ -922,7 +1486,7 @@ abstract class AppLocalizations {
   /// Public fallback for a failure whose details stay in the server log.
   ///
   /// In en, this message translates to:
-  /// **'Failed, see the server log'**
+  /// **'The server log says why.'**
   String get sdReasonOther;
 
   /// Static-data mutations require a confirmed capability.
@@ -955,11 +1519,11 @@ abstract class AppLocalizations {
   /// **'Roll back'**
   String get sdAdminRollback;
 
-  /// Title of the rollback confirmation.
+  /// No description provided for @sdAdminRollbackTitle.
   ///
   /// In en, this message translates to:
-  /// **'Roll back static data?'**
-  String get sdAdminRollbackTitle;
+  /// **'Roll back from build {from} to build {to}?'**
+  String sdAdminRollbackTitle(int from, int to);
 
   /// Confirmation naming the build to restore and the build to hold.
   ///
@@ -1024,7 +1588,7 @@ abstract class AppLocalizations {
   /// Public job lookup has not found the operation.
   ///
   /// In en, this message translates to:
-  /// **'The server has no record of this action yet.'**
+  /// **'The server has no record of this yet.'**
   String get sdAdminNoRecord;
 
   /// Resend the same action with its original ID.
@@ -1036,19 +1600,19 @@ abstract class AppLocalizations {
   /// An admin action is being sent.
   ///
   /// In en, this message translates to:
-  /// **'Sending action…'**
+  /// **'Asking the server…'**
   String get sdAdminSending;
 
   /// The server started the action.
   ///
   /// In en, this message translates to:
-  /// **'Work running.'**
+  /// **'Updating. This can take a few minutes.'**
   String get sdAdminStarted;
 
   /// Following an action whose answer is uncertain.
   ///
   /// In en, this message translates to:
-  /// **'No answer yet, watching the server'**
+  /// **'Kaname doesn\'t know yet whether this worked.'**
   String get sdAdminWatching;
 
   /// The rollback outcome is unknown, but the app is still watching the operation.
@@ -1060,7 +1624,7 @@ abstract class AppLocalizations {
   /// Following expired without a terminal outcome.
   ///
   /// In en, this message translates to:
-  /// **'Outcome unknown, check the builds'**
+  /// **'Kaname couldn\'t find out how this ended.'**
   String get sdAdminUnknown;
 
   /// An action ended.
@@ -1072,37 +1636,37 @@ abstract class AppLocalizations {
   /// An action was refused because an import is running.
   ///
   /// In en, this message translates to:
-  /// **'An import is running.'**
+  /// **'An import is already running. Try again when it has finished.'**
   String get sdAdminImportRunning;
 
   /// The server worker is unavailable.
   ///
   /// In en, this message translates to:
-  /// **'The worker is not running.'**
+  /// **'The part of the server that imports static data isn\'t running. Restart the server.'**
   String get sdAdminWorkerDown;
 
   /// The update failed.
   ///
   /// In en, this message translates to:
-  /// **'Update failed.'**
+  /// **'The update failed.'**
   String get sdAdminUpdateFailed;
 
   /// The rollback failed.
   ///
   /// In en, this message translates to:
-  /// **'Rollback failed.'**
+  /// **'The rollback failed.'**
   String get sdAdminRollbackFailed;
 
   /// The rollback confirmation was stale.
   ///
   /// In en, this message translates to:
-  /// **'The builds changed, check them and try again'**
+  /// **'The builds changed. Look at them again before you roll back.'**
   String get sdAdminBuildsChanged;
 
   /// There is no build to roll back to.
   ///
   /// In en, this message translates to:
-  /// **'There is no previous build.'**
+  /// **'There is no previous build to go back to.'**
   String get sdAdminNoPrevious;
 
   /// The rollback completed.
@@ -1114,13 +1678,13 @@ abstract class AppLocalizations {
   /// The server refused a busy admin action.
   ///
   /// In en, this message translates to:
-  /// **'The server is busy, try again'**
+  /// **'The server is busy. Try again in a moment.'**
   String get sdAdminBusy;
 
   /// The server rejected a malformed action.
   ///
   /// In en, this message translates to:
-  /// **'The server could not accept this action.'**
+  /// **'The server didn\'t accept this. Reload the page and try again.'**
   String get sdAdminMalformed;
 
   /// The update switched builds.
@@ -1138,7 +1702,7 @@ abstract class AppLocalizations {
   /// The update held the build.
   ///
   /// In en, this message translates to:
-  /// **'The build is held.'**
+  /// **'A build is held back after a rollback.'**
   String get sdAdminHeld;
 
   /// The update found an older build.
@@ -1150,31 +1714,391 @@ abstract class AppLocalizations {
   /// The update staged a build.
   ///
   /// In en, this message translates to:
-  /// **'The new build is staged.'**
+  /// **'A build was imported and waits for Update now.'**
   String get sdAdminStaged;
+
+  /// No description provided for @sdInstallSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The EVE game data this server gives to every app.'**
+  String get sdInstallSubtitle;
+
+  /// No description provided for @sdInstallBuilds.
+  ///
+  /// In en, this message translates to:
+  /// **'Builds'**
+  String get sdInstallBuilds;
+
+  /// No description provided for @sdInstallActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get sdInstallActive;
+
+  /// No description provided for @sdInstallActiveSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build}, since {time}'**
+  String sdInstallActiveSince(int build, String time);
+
+  /// No description provided for @sdInstallWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get sdInstallWaiting;
+
+  /// No description provided for @sdInstallWaitingBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build}, imported and ready'**
+  String sdInstallWaitingBuild(int build);
+
+  /// No description provided for @sdInstallPriorHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build}, held back after a rollback'**
+  String sdInstallPriorHeld(int build);
+
+  /// No description provided for @sdInstallHeldDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-update leaves build {build} alone. Update now makes it active again, unless EVE Online has a newer one by then.'**
+  String sdInstallHeldDetail(int build);
+
+  /// No description provided for @sdInstallNewerAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-update is on, so a newer build still becomes active by itself.'**
+  String get sdInstallNewerAuto;
+
+  /// No description provided for @sdInstallNewerManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-update is off, so a newer build waits for Update now.'**
+  String get sdInstallNewerManual;
+
+  /// No description provided for @sdInstallEveLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE\'s newest'**
+  String get sdInstallEveLatest;
+
+  /// No description provided for @sdInstallEveChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build}, checked {time}'**
+  String sdInstallEveChecked(int build, String time);
+
+  /// No description provided for @sdInstallLastWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Last work'**
+  String get sdInstallLastWork;
+
+  /// No description provided for @sdInstallCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get sdInstallCheck;
+
+  /// No description provided for @sdInstallImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get sdInstallImport;
+
+  /// No description provided for @sdInstallSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch'**
+  String get sdInstallSwitch;
+
+  /// No description provided for @sdInstallFileCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Records in each file'**
+  String get sdInstallFileCounts;
+
+  /// No description provided for @sdInstallCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {from} to build {to}, file by file'**
+  String sdInstallCompare(int from, int to);
+
+  /// No description provided for @sdInstallEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This server has no static data yet.'**
+  String get sdInstallEmpty;
+
+  /// No description provided for @sdInstallEmptyDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Item names and the search stay empty until it has.'**
+  String get sdInstallEmptyDetail;
+
+  /// Empty install notice when Update now is offered.
+  ///
+  /// In en, this message translates to:
+  /// **'Item names and the search stay empty until it has. Update now gets the newest build from EVE Online.'**
+  String get sdInstallEmptyUpdateDetail;
+
+  /// No description provided for @sdInstallLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the builds'**
+  String get sdInstallLoading;
+
+  /// No description provided for @sdInstallLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the builds.'**
+  String get sdInstallLoadFailed;
+
+  /// No description provided for @sdInstallStuck.
+  ///
+  /// In en, this message translates to:
+  /// **'Work on static data is stuck.'**
+  String get sdInstallStuck;
+
+  /// No description provided for @sdInstallStuckDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart the server. Until then it can\'t update or roll back.'**
+  String get sdInstallStuckDetail;
+
+  /// No description provided for @sdInstallOtherWork.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is working on static data.'**
+  String get sdInstallOtherWork;
+
+  /// No description provided for @sdInstallOtherWorkDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'You can update or roll back when it has finished.'**
+  String get sdInstallOtherWorkDetail;
+
+  /// No description provided for @sdAdminSwitchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch from build {from} to build {to}?'**
+  String sdAdminSwitchTitle(int from, int to);
+
+  /// No description provided for @sdAdminRollbackAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Every app on this server changes to build {to}, the older one.'**
+  String sdAdminRollbackAll(int to);
+
+  /// No description provided for @sdAdminSwitchAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Every app on this server changes to build {to}, the newer one that was held back.'**
+  String sdAdminSwitchAll(int to);
+
+  /// No description provided for @sdAdminRollbackItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Items and changes that only build {from} has disappear from Kaname.'**
+  String sdAdminRollbackItems(int from);
+
+  /// No description provided for @sdAdminSwitchItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Items and changes that only build {to} has come back. Anything that only build {from} has disappears.'**
+  String sdAdminSwitchItems(int from, int to);
+
+  /// No description provided for @sdAdminRollbackAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-update won\'t bring build {from} back. If EVE Online offers a newer build than that, it becomes active by itself.'**
+  String sdAdminRollbackAuto(int from);
+
+  /// No description provided for @sdAdminSwitchAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-update is on, so a newer build from EVE Online still becomes active by itself.'**
+  String get sdAdminSwitchAuto;
+
+  /// No description provided for @sdAdminRollbackManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-update is off, so build {to} stays active until someone presses Update now or switches again.'**
+  String sdAdminRollbackManual(int to);
+
+  /// No description provided for @sdAdminAutoUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can\'t confirm whether auto-update is on.'**
+  String get sdAdminAutoUnconfirmed;
+
+  /// No description provided for @sdAdminRollingBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Rolling back from build {from} to build {to}.'**
+  String sdAdminRollingBack(int from, int to);
+
+  /// No description provided for @sdAdminSwitching.
+  ///
+  /// In en, this message translates to:
+  /// **'Switching from build {from} to build {to}.'**
+  String sdAdminSwitching(int from, int to);
+
+  /// No description provided for @sdAdminMayLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'You can leave this page. The server goes on.'**
+  String get sdAdminMayLeave;
+
+  /// No description provided for @sdAdminWatchDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'It keeps asking the server. You can wait here or come back later.'**
+  String get sdAdminWatchDetail;
+
+  /// No description provided for @sdAdminRetrySafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Trying again is safe. It can\'t run twice.'**
+  String get sdAdminRetrySafe;
+
+  /// No description provided for @sdAdminCheckBuildsDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the builds before you update or roll back again.'**
+  String get sdAdminCheckBuildsDetail;
+
+  /// No description provided for @sdAdminCheckBuilds.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the builds'**
+  String get sdAdminCheckBuilds;
+
+  /// No description provided for @sdAdminActiveResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build} is active.'**
+  String sdAdminActiveResult(int build);
+
+  /// No description provided for @sdAdminNewestResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to update. Build {build} is the newest.'**
+  String sdAdminNewestResult(int build);
+
+  /// No description provided for @sdAdminOlderResult.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE Online offers an older build. Build {build} stays active.'**
+  String sdAdminOlderResult(int build);
+
+  /// No description provided for @sdAdminRolledBackResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Rolled back from build {from}. Build {build} is active.'**
+  String sdAdminRolledBackResult(int from, int build);
+
+  /// No description provided for @sdAdminSwitchedResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Switched from build {from}. Build {build} is active.'**
+  String sdAdminSwitchedResult(int from, int build);
+
+  /// No description provided for @sdAdminStillActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build} is still active.'**
+  String sdAdminStillActive(int build);
+
+  /// No description provided for @sdAdminSwitchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The switch failed.'**
+  String get sdAdminSwitchFailed;
+
+  /// No description provided for @sdAdminAutoUpdateDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'A new build becomes active by itself.'**
+  String get sdAdminAutoUpdateDetail;
+
+  /// No description provided for @sdAdminSettingSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get sdAdminSettingSaving;
+
+  /// No description provided for @sdAdminSettingSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get sdAdminSettingSaved;
+
+  /// No description provided for @sdAdminSettingStillOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved. Auto-update is still on.'**
+  String get sdAdminSettingStillOn;
+
+  /// No description provided for @sdAdminSettingStillOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved. Auto-update is still off.'**
+  String get sdAdminSettingStillOff;
+
+  /// No description provided for @sdAdminSettingRetryMoment.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again in a moment.'**
+  String get sdAdminSettingRetryMoment;
+
+  /// No description provided for @sdAdminSettingChangedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Another admin changed this. It is on now.'**
+  String get sdAdminSettingChangedOn;
+
+  /// No description provided for @sdAdminSettingChangedOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Another admin changed this. It is off now.'**
+  String get sdAdminSettingChangedOff;
+
+  /// No description provided for @sdAdminSettingUnknownText.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname doesn\'t know whether this was saved.'**
+  String get sdAdminSettingUnknownText;
+
+  /// No description provided for @adminAccessWorkContinues.
+  ///
+  /// In en, this message translates to:
+  /// **'The work you started on the server goes on.'**
+  String get adminAccessWorkContinues;
 
   /// Title of the static data change report page.
   ///
   /// In en, this message translates to:
-  /// **'Change report'**
+  /// **'What changed'**
   String get sdReportTitle;
 
   /// Back control on the change report page.
   ///
   /// In en, this message translates to:
-  /// **'Back to Settings'**
+  /// **'Back to Static data'**
   String get sdReportBack;
 
   /// Shown while the change report is loading.
   ///
   /// In en, this message translates to:
-  /// **'Loading the report…'**
+  /// **'Loading the report'**
   String get sdReportLoading;
 
   /// Shown when a report request fails or is busy.
   ///
   /// In en, this message translates to:
-  /// **'The report is unavailable'**
+  /// **'Kaname couldn\'t load the report.'**
   String get sdReportUnavailable;
 
   /// Retries a change report request.
@@ -1186,13 +2110,13 @@ abstract class AppLocalizations {
   /// No previous static data build exists.
   ///
   /// In en, this message translates to:
-  /// **'No previous build to compare'**
+  /// **'Nothing to compare yet'**
   String get sdReportNoPrevious;
 
   /// The change report was not stored.
   ///
   /// In en, this message translates to:
-  /// **'No report was stored'**
+  /// **'No report was saved'**
   String get sdReportMissing;
 
   /// The static data comparison failed.
@@ -1228,7 +2152,7 @@ abstract class AppLocalizations {
   /// The report contains no files.
   ///
   /// In en, this message translates to:
-  /// **'No files to show'**
+  /// **'No files differ'**
   String get sdReportNoFiles;
 
   /// Label for the file comparison type.
@@ -1290,6 +2214,95 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No keys to show'**
   String get sdReportNoKeys;
+
+  /// No description provided for @sdReportCompared.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {from} compared with build {to}.'**
+  String sdReportCompared(int from, int to);
+
+  /// No description provided for @sdReportComparedActiveTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {from} compared with build {to}, the active one.'**
+  String sdReportComparedActiveTo(int from, int to);
+
+  /// No description provided for @sdReportComparedActiveFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {from}, the active one, compared with build {to}.'**
+  String sdReportComparedActiveFrom(int from, int to);
+
+  /// No description provided for @sdReportSameFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {from} and build {to} hold the same records.'**
+  String sdReportSameFiles(int from, int to);
+
+  /// No description provided for @sdReportNextBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no previous build. The report comes with the next update.'**
+  String get sdReportNextBuild;
+
+  /// No description provided for @sdReportBuildsWork.
+  ///
+  /// In en, this message translates to:
+  /// **'The builds work all the same.'**
+  String get sdReportBuildsWork;
+
+  /// No description provided for @sdReportClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get sdReportClose;
+
+  /// No description provided for @sdReportRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Records'**
+  String get sdReportRecords;
+
+  /// No description provided for @sdReportOrganisationRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'These records are corporations or alliances. Kaname counts them but doesn\'t list their numbers.'**
+  String get sdReportOrganisationRecords;
+
+  /// No description provided for @sdReportKeysLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the first 1,000 record numbers are listed.'**
+  String get sdReportKeysLimited;
+
+  /// No description provided for @sdReportSomeKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Only some record numbers are listed.'**
+  String get sdReportSomeKeys;
+
+  /// No description provided for @sdReportFieldsLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Only some changed fields are listed.'**
+  String get sdReportFieldsLimited;
+
+  /// No description provided for @sdReportRecordCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 record} other{{count} records}}'**
+  String sdReportRecordCount(int count);
+
+  /// No description provided for @sdReportFileSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'{file}, {added} added, {removed} removed, {changed} changed.'**
+  String sdReportFileSpoken(
+    String file,
+    String added,
+    String removed,
+    String changed,
+  );
 
   /// Heading for a list of changed record keys, with its complete count.
   ///
@@ -3469,59 +4482,286 @@ abstract class AppLocalizations {
   /// **'Revoking the old session…'**
   String get esiRosterRevoking;
 
-  /// No description provided for @esiCallLogTitle.
+  /// No description provided for @ownRequestsIntro.
   ///
   /// In en, this message translates to:
-  /// **'ESI call log'**
-  String get esiCallLogTitle;
+  /// **'What Kaname asked EVE Online for your characters in the last seven days.'**
+  String get ownRequestsIntro;
 
-  /// No description provided for @esiCallLogOwn.
+  /// No description provided for @ownRequestsWhen.
   ///
   /// In en, this message translates to:
-  /// **'My calls'**
-  String get esiCallLogOwn;
+  /// **'When'**
+  String get ownRequestsWhen;
 
-  /// No description provided for @esiCallLogTotals.
+  /// No description provided for @ownRequestsCharacter.
   ///
   /// In en, this message translates to:
-  /// **'Server totals by route'**
-  String get esiCallLogTotals;
+  /// **'Character'**
+  String get ownRequestsCharacter;
 
-  /// No description provided for @esiCallLogOlder.
+  /// No description provided for @ownRequestsPurpose.
   ///
   /// In en, this message translates to:
-  /// **'Older calls'**
-  String get esiCallLogOlder;
+  /// **'What for'**
+  String get ownRequestsPurpose;
 
-  /// No description provided for @esiCallLogEmpty.
+  /// No description provided for @ownRequestsResult.
   ///
   /// In en, this message translates to:
-  /// **'No calls in this view.'**
-  String get esiCallLogEmpty;
+  /// **'Result'**
+  String get ownRequestsResult;
 
-  /// No description provided for @esiCallLogBusy.
+  /// No description provided for @ownRequestsSkills.
   ///
   /// In en, this message translates to:
-  /// **'The call log is busy. Try again.'**
-  String get esiCallLogBusy;
+  /// **'Read skills'**
+  String get ownRequestsSkills;
 
-  /// No description provided for @esiCallLogUnavailable.
+  /// No description provided for @ownRequestsUnnamed.
   ///
   /// In en, this message translates to:
-  /// **'The call log is unavailable.'**
-  String get esiCallLogUnavailable;
+  /// **'A character on your account'**
+  String get ownRequestsUnnamed;
 
-  /// No description provided for @esiCallLogReceipt.
+  /// No description provided for @ownRequestsAnswered.
   ///
   /// In en, this message translates to:
-  /// **'{time} · {outcome}'**
-  String esiCallLogReceipt(String time, String outcome);
+  /// **'Answered'**
+  String get ownRequestsAnswered;
 
-  /// No description provided for @esiCallLogRouteCounts.
+  /// No description provided for @ownRequestsNotSent.
   ///
   /// In en, this message translates to:
-  /// **'Calls: {total} · Errors: {errors}'**
-  String esiCallLogRouteCounts(int total, int errors);
+  /// **'Not sent'**
+  String get ownRequestsNotSent;
+
+  /// No description provided for @ownRequestsError.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get ownRequestsError;
+
+  /// No description provided for @ownRequestsStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE Online answered {code}'**
+  String ownRequestsStatus(int code);
+
+  /// No description provided for @ownRequestsNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer'**
+  String get ownRequestsNoAnswer;
+
+  /// No description provided for @ownRequestsUnknownResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Result not known'**
+  String get ownRequestsUnknownResult;
+
+  /// No description provided for @ownRequestsNotSentNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent means that Kaname held the request back before it reached EVE Online.'**
+  String get ownRequestsNotSentNote;
+
+  /// No description provided for @ownRequestsOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Show older requests'**
+  String get ownRequestsOlder;
+
+  /// No description provided for @ownRequestsEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'These are all of them. Kaname deletes a request after seven days.'**
+  String get ownRequestsEnd;
+
+  /// No description provided for @ownRequestsLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your requests'**
+  String get ownRequestsLoading;
+
+  /// No description provided for @ownRequestsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No requests in the last seven days'**
+  String get ownRequestsEmpty;
+
+  /// No description provided for @ownRequestsEmptyDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'They show here after Kaname reads something for you, such as skills.'**
+  String get ownRequestsEmptyDetail;
+
+  /// No description provided for @ownRequestsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load your requests.'**
+  String get ownRequestsFailed;
+
+  /// No description provided for @ownRequestsOlderFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load older requests.'**
+  String get ownRequestsOlderFailed;
+
+  /// No description provided for @ownRequestsSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'{time}, {character}, {purpose}, {result}'**
+  String ownRequestsSpoken(
+    String time,
+    String character,
+    String purpose,
+    String result,
+  );
+
+  /// No description provided for @requestToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today {time}'**
+  String requestToday(String time);
+
+  /// No description provided for @requestYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday {time}'**
+  String requestYesterday(String time);
+
+  /// No description provided for @requestOnDate.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} {time}'**
+  String requestOnDate(String date, String time);
+
+  /// No description provided for @requestRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get requestRefresh;
+
+  /// No description provided for @requestTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get requestTryAgain;
+
+  /// No description provided for @requestBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname is busy right now. Try again in a moment.'**
+  String get requestBusy;
+
+  /// No description provided for @requestAffiliation.
+  ///
+  /// In en, this message translates to:
+  /// **'Corporation and alliance of characters'**
+  String get requestAffiliation;
+
+  /// No description provided for @requestCorporation.
+  ///
+  /// In en, this message translates to:
+  /// **'Corporation details'**
+  String get requestCorporation;
+
+  /// No description provided for @requestAlliance.
+  ///
+  /// In en, this message translates to:
+  /// **'Alliance details'**
+  String get requestAlliance;
+
+  /// No description provided for @installRequestTotalsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'How often this Kaname asked EVE Online'**
+  String get installRequestTotalsIntro;
+
+  /// No description provided for @requestTotalsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE requests'**
+  String get requestTotalsTitle;
+
+  /// No description provided for @requestTotalsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'How often this Kaname asked EVE Online over five full days, counted by kind of request.'**
+  String get requestTotalsIntro;
+
+  /// No description provided for @requestTotalsSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get requestTotalsSkills;
+
+  /// No description provided for @requestTotalsType.
+  ///
+  /// In en, this message translates to:
+  /// **'Request'**
+  String get requestTotalsType;
+
+  /// No description provided for @requestTotalsRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests'**
+  String get requestTotalsRequests;
+
+  /// No description provided for @requestTotalsExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'New totals come out once a day, after midnight EVE time. Requests for private data of a character, such as skills, are left out when only a few accounts made them, so that nobody can be recognised. Requests for public data, such as corporation details, are not limited in this way.'**
+  String get requestTotalsExplanation;
+
+  /// No description provided for @requestTotalsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No totals to show'**
+  String get requestTotalsEmpty;
+
+  /// No description provided for @requestTotalsEmptyDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The server doesn\'t say why. It may not have counted five full days yet, there may have been no requests in that time, or only a few accounts made private ones.'**
+  String get requestTotalsEmptyDetail;
+
+  /// No description provided for @requestTotalsLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the totals'**
+  String get requestTotalsLoading;
+
+  /// No description provided for @requestTotalsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the totals.'**
+  String get requestTotalsFailed;
+
+  /// No description provided for @requestTotalsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 request} other{{count} requests}}'**
+  String requestTotalsCount(int count);
+
+  /// No description provided for @requestTotalsErrors.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed'**
+  String requestTotalsErrors(String count);
+
+  /// No description provided for @requestTotalsNoneFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'None failed'**
+  String get requestTotalsNoneFailed;
+
+  /// No description provided for @requestTotalsSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'{operation}, {requests}, {failed}'**
+  String requestTotalsSpoken(String operation, String requests, String failed);
 
   /// No description provided for @accessTitle.
   ///
@@ -3576,6 +4816,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Manage access groups'**
   String get accessManage;
+
+  /// Former page name, accepted only as a search term.
+  ///
+  /// In en, this message translates to:
+  /// **'Access management'**
+  String get accessLegacySearch;
 
   /// No description provided for @accessGroups.
   ///
@@ -4081,6 +5327,690 @@ abstract class AppLocalizations {
   /// **'Admin'**
   String get areaAdmin;
 
+  /// No description provided for @adminAccessChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking what you may open…'**
+  String get adminAccessChecking;
+
+  /// No description provided for @adminAccessCheckingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The page opens here as soon as Kaname knows.'**
+  String get adminAccessCheckingDetail;
+
+  /// No description provided for @adminAccessUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t check what you may open'**
+  String get adminAccessUnavailable;
+
+  /// No description provided for @adminAccessUnavailableDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'This page stays closed until it can.'**
+  String get adminAccessUnavailableDetail;
+
+  /// No description provided for @adminAccessNeedsHttps.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin needs a secure connection (https).'**
+  String get adminAccessNeedsHttps;
+
+  /// No description provided for @adminAccessRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get adminAccessRetry;
+
+  /// No description provided for @adminPagesOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Admin pages'**
+  String get adminPagesOpen;
+
+  /// No description provided for @adminPagesClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close Admin pages'**
+  String get adminPagesClose;
+
+  /// No description provided for @adminAccessDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t open this page'**
+  String get adminAccessDenied;
+
+  /// No description provided for @adminAccessDeniedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'It needs a right that your account doesn\'t have. If you need it, ask an admin of this Kaname.'**
+  String get adminAccessDeniedDetail;
+
+  /// No description provided for @adminAccessRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t open this page any more'**
+  String get adminAccessRevoked;
+
+  /// No description provided for @adminAccessRevokedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Your rights changed while it was open. If you still need it, ask an admin of this Kaname.'**
+  String get adminAccessRevokedDetail;
+
+  /// No description provided for @installHealthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Install health'**
+  String get installHealthTitle;
+
+  /// No description provided for @installHealthOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Install health'**
+  String get installHealthOpen;
+
+  /// No description provided for @installCheckNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Check now'**
+  String get installCheckNow;
+
+  /// No description provided for @installNoAnswerYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer yet'**
+  String get installNoAnswerYet;
+
+  /// No description provided for @installNotKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Not known'**
+  String get installNotKnown;
+
+  /// No description provided for @installTileMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load this.'**
+  String get installTileMissing;
+
+  /// No description provided for @installNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname got no answer from the server.'**
+  String get installNoAnswer;
+
+  /// No description provided for @installNoAnswerDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'It may be down, or your connection may be.'**
+  String get installNoAnswerDetail;
+
+  /// No description provided for @installVersionChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Server version {version} · Checked {time}'**
+  String installVersionChecked(String version, String time);
+
+  /// No description provided for @installLastTried.
+  ///
+  /// In en, this message translates to:
+  /// **'Last tried {time}'**
+  String installLastTried(String time);
+
+  /// No description provided for @installTimeAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes, plural, =0{just now} =1{1 minute ago} other{{minutes} minutes ago}}'**
+  String installTimeAgo(int minutes);
+
+  /// No description provided for @installTodayAt.
+  ///
+  /// In en, this message translates to:
+  /// **'today at {time}'**
+  String installTodayAt(String time);
+
+  /// No description provided for @installCheckedAllFine.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked. Everything is fine.'**
+  String get installCheckedAllFine;
+
+  /// No description provided for @installCheckedProblems.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Checked. 1 problem.} other{Checked. {count} problems.}}'**
+  String installCheckedProblems(int count);
+
+  /// No description provided for @installDatabase.
+  ///
+  /// In en, this message translates to:
+  /// **'Database'**
+  String get installDatabase;
+
+  /// No description provided for @installCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache'**
+  String get installCache;
+
+  /// No description provided for @installDatabaseUp.
+  ///
+  /// In en, this message translates to:
+  /// **'The server reaches Postgres.'**
+  String get installDatabaseUp;
+
+  /// No description provided for @installDatabaseDown.
+  ///
+  /// In en, this message translates to:
+  /// **'The server can\'t reach Postgres. Signing in and most pages fail until it can.'**
+  String get installDatabaseDown;
+
+  /// No description provided for @installCacheUp.
+  ///
+  /// In en, this message translates to:
+  /// **'The server reaches Redis.'**
+  String get installCacheUp;
+
+  /// No description provided for @installCacheDown.
+  ///
+  /// In en, this message translates to:
+  /// **'The server can\'t reach Redis. Live updates and background work may stop until it can.'**
+  String get installCacheDown;
+
+  /// No description provided for @installStaticOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Static data'**
+  String get installStaticOpen;
+
+  /// No description provided for @installAskStaticAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask a static-data admin.'**
+  String get installAskStaticAdmin;
+
+  /// No description provided for @installNotImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Not imported'**
+  String get installNotImported;
+
+  /// No description provided for @installNotImportedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'This server has no static data yet. Item names and the search stay empty until it has.'**
+  String get installNotImportedDetail;
+
+  /// No description provided for @installNewerWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Newer build waiting'**
+  String get installNewerWaiting;
+
+  /// No description provided for @installNewerWaitingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {active} is active. Build {waiting} is ready, and auto-update is off.'**
+  String installNewerWaitingDetail(int active, int waiting);
+
+  /// No description provided for @installLastUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Last update failed'**
+  String get installLastUpdateFailed;
+
+  /// No description provided for @installLastUpdateFailedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {active} is still active. The last update failed {time}.'**
+  String installLastUpdateFailedDetail(int active, String time);
+
+  /// No description provided for @installRestartNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart needed'**
+  String get installRestartNeeded;
+
+  /// No description provided for @installStaticStuck.
+  ///
+  /// In en, this message translates to:
+  /// **'Work on static data is stuck. Restart the server.'**
+  String get installStaticStuck;
+
+  /// No description provided for @installBuildAutoOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build} is active. Auto-update is on.'**
+  String installBuildAutoOn(int build);
+
+  /// No description provided for @installBuildAutoOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {build} is active. Auto-update is off.'**
+  String installBuildAutoOff(int build);
+
+  /// No description provided for @installSweepTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Affiliation check'**
+  String get installSweepTitle;
+
+  /// No description provided for @installSweepDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set up'**
+  String get installSweepDisabled;
+
+  /// No description provided for @installSweepDisabledDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'This server isn\'t set up to look up corporations and alliances. Member states stay as they are, even when someone leaves.'**
+  String get installSweepDisabledDetail;
+
+  /// No description provided for @installSweepNeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'It needs Redis, background jobs and a service secret on the server.'**
+  String get installSweepNeeds;
+
+  /// No description provided for @installSweepNotRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Not run yet'**
+  String get installSweepNotRun;
+
+  /// No description provided for @installSweepNotRunDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'It hasn\'t run since the server started. It starts by itself and then repeats, as a rule once an hour.'**
+  String get installSweepNotRunDetail;
+
+  /// No description provided for @installSweepRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get installSweepRunning;
+
+  /// No description provided for @installSweepRunningDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Started {time}.'**
+  String installSweepRunningDetail(String time);
+
+  /// No description provided for @installSweepFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get installSweepFinished;
+
+  /// No description provided for @installSweepFinishedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Ran {time}. It looks up the corporation and alliance of every character, as a rule once an hour.'**
+  String installSweepFinishedDetail(String time);
+
+  /// No description provided for @installSweepSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Some skipped'**
+  String get installSweepSkipped;
+
+  /// No description provided for @installSweepSkippedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Ran {time}, but skipped some characters. They keep the corporation and alliance that Kaname saw last. The next run tries them again.'**
+  String installSweepSkippedDetail(String time);
+
+  /// No description provided for @installSweepFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get installSweepFailed;
+
+  /// No description provided for @installSweepFailedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The run stopped {time}, before the end. Some characters may be up to date, and the others keep what Kaname saw last. The next run starts over.'**
+  String installSweepFailedDetail(String time);
+
+  /// No description provided for @installTreeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Organisation tree'**
+  String get installTreeTitle;
+
+  /// No description provided for @installTreeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Which corporations belong to this Kaname.'**
+  String get installTreeSubtitle;
+
+  /// No description provided for @installRulesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Member-state rules'**
+  String get installRulesTitle;
+
+  /// No description provided for @installRulesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What makes a character a member or a guest.'**
+  String get installRulesSubtitle;
+
+  /// No description provided for @installServerSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Set on the server'**
+  String get installServerSetting;
+
+  /// No description provided for @installServerSettingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'You can read this here but not change it. Whoever runs the server sets it with {setting} and restarts Kaname.'**
+  String installServerSettingDetail(String setting);
+
+  /// No description provided for @installTreeAlliance.
+  ///
+  /// In en, this message translates to:
+  /// **'Your organisation is an alliance'**
+  String get installTreeAlliance;
+
+  /// No description provided for @installTreeAllianceDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Every corporation in the alliance belongs to it.'**
+  String get installTreeAllianceDetail;
+
+  /// No description provided for @installTreeCorporation.
+  ///
+  /// In en, this message translates to:
+  /// **'Your organisation is a corporation'**
+  String get installTreeCorporation;
+
+  /// No description provided for @installTreeCorporationDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this corporation belongs to it.'**
+  String get installTreeCorporationDetail;
+
+  /// No description provided for @installTreeCoalition.
+  ///
+  /// In en, this message translates to:
+  /// **'Your organisation is a coalition of {count} alliances'**
+  String installTreeCoalition(int count);
+
+  /// No description provided for @installTreeCoalitionDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Every corporation in these alliances belongs to it.'**
+  String get installTreeCoalitionDetail;
+
+  /// No description provided for @installTreeMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'No organisation is set'**
+  String get installTreeMissing;
+
+  /// No description provided for @installTreeMissingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody can be a member until whoever runs the server sets one. A guest rule still works without it.'**
+  String get installTreeMissingDetail;
+
+  /// No description provided for @installAlliance.
+  ///
+  /// In en, this message translates to:
+  /// **'Alliance'**
+  String get installAlliance;
+
+  /// No description provided for @installCorporation.
+  ///
+  /// In en, this message translates to:
+  /// **'Corporation'**
+  String get installCorporation;
+
+  /// No description provided for @installWithTicker.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind} · {ticker}'**
+  String installWithTicker(String kind, String ticker);
+
+  /// No description provided for @installUnknownAlliance.
+  ///
+  /// In en, this message translates to:
+  /// **'An alliance without a known name'**
+  String get installUnknownAlliance;
+
+  /// No description provided for @installUnknownCorporation.
+  ///
+  /// In en, this message translates to:
+  /// **'A corporation without a known name'**
+  String get installUnknownCorporation;
+
+  /// No description provided for @installNoName.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE Online gave no name for it. The setting works all the same.'**
+  String get installNoName;
+
+  /// No description provided for @installAlliancePending.
+  ///
+  /// In en, this message translates to:
+  /// **'An alliance'**
+  String get installAlliancePending;
+
+  /// No description provided for @installCorporationPending.
+  ///
+  /// In en, this message translates to:
+  /// **'A corporation'**
+  String get installCorporationPending;
+
+  /// No description provided for @installNamePendingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Its name is still loading.'**
+  String get installNamePendingDetail;
+
+  /// No description provided for @installNamesPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Some names are still loading.'**
+  String get installNamesPending;
+
+  /// No description provided for @installRefreshNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh names'**
+  String get installRefreshNames;
+
+  /// No description provided for @installRefreshingNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Refreshing…'**
+  String get installRefreshingNames;
+
+  /// No description provided for @installNamesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t refresh the names.'**
+  String get installNamesFailed;
+
+  /// No description provided for @installNamesLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'All names loaded.'**
+  String get installNamesLoaded;
+
+  /// No description provided for @installShowMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get installShowMore;
+
+  /// No description provided for @installMoreLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'More loaded'**
+  String get installMoreLoaded;
+
+  /// No description provided for @installMoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the rest of the list.'**
+  String get installMoreFailed;
+
+  /// No description provided for @installRestartedList.
+  ///
+  /// In en, this message translates to:
+  /// **'The settings on the server changed, so the list starts again from the top.'**
+  String get installRestartedList;
+
+  /// No description provided for @installTreeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the organisation tree.'**
+  String get installTreeFailed;
+
+  /// No description provided for @installRulesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the member-state rules.'**
+  String get installRulesFailed;
+
+  /// No description provided for @installRulesOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname takes the first rule that fits a character, from the top down.'**
+  String get installRulesOrder;
+
+  /// No description provided for @installRuleCorporations.
+  ///
+  /// In en, this message translates to:
+  /// **'Corporations'**
+  String get installRuleCorporations;
+
+  /// No description provided for @installRuleAlliances.
+  ///
+  /// In en, this message translates to:
+  /// **'Alliances'**
+  String get installRuleAlliances;
+
+  /// No description provided for @installRuleRest.
+  ///
+  /// In en, this message translates to:
+  /// **'The rest of your organisation'**
+  String get installRuleRest;
+
+  /// No description provided for @installRuleNumbered.
+  ///
+  /// In en, this message translates to:
+  /// **'{number}. {group}'**
+  String installRuleNumbered(int number, String group);
+
+  /// No description provided for @installAnyoneElseIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone else in {name}'**
+  String installAnyoneElseIn(String name);
+
+  /// No description provided for @installAnyoneElseCoalition.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone else in your coalition'**
+  String get installAnyoneElseCoalition;
+
+  /// No description provided for @installAnyOfAlliances.
+  ///
+  /// In en, this message translates to:
+  /// **'Any of its {count} alliances'**
+  String installAnyOfAlliances(int count);
+
+  /// No description provided for @installWholeOrganisation.
+  ///
+  /// In en, this message translates to:
+  /// **'Your whole organisation'**
+  String get installWholeOrganisation;
+
+  /// No description provided for @installEveryoneElse.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone else'**
+  String get installEveryoneElse;
+
+  /// No description provided for @installAnyOtherCharacter.
+  ///
+  /// In en, this message translates to:
+  /// **'Any other character'**
+  String get installAnyOtherCharacter;
+
+  /// No description provided for @installNoRuleFits.
+  ///
+  /// In en, this message translates to:
+  /// **'No rule fits'**
+  String get installNoRuleFits;
+
+  /// No description provided for @installRuleMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Member'**
+  String get installRuleMember;
+
+  /// No description provided for @installRuleGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest'**
+  String get installRuleGuest;
+
+  /// No description provided for @installRuleNeither.
+  ///
+  /// In en, this message translates to:
+  /// **'Neither'**
+  String get installRuleNeither;
+
+  /// No description provided for @installOnlyInTreeMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Only a character inside your organisation can be a member. For anyone outside it, a rule that says Member gives nothing.'**
+  String get installOnlyInTreeMember;
+
+  /// No description provided for @installNoRules.
+  ///
+  /// In en, this message translates to:
+  /// **'No rules are set'**
+  String get installNoRules;
+
+  /// No description provided for @installNoRulesDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody is a member or a guest, not even in your organisation. Access then comes only from groups.'**
+  String get installNoRulesDetail;
+
+  /// No description provided for @installNoTreeNoMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'No organisation is set, so nobody can be a member.'**
+  String get installNoTreeNoMembers;
+
+  /// No description provided for @installGuestStillWorks.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest rules still work.'**
+  String get installGuestStillWorks;
+
+  /// No description provided for @installRuleNoEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'No effect'**
+  String get installRuleNoEffect;
+
+  /// No description provided for @installRuleSays.
+  ///
+  /// In en, this message translates to:
+  /// **'The rule says {state}.'**
+  String installRuleSays(String state);
+
   /// Name of the licences page under Settings, in breadcrumbs and search.
   ///
   /// In en, this message translates to:
@@ -4093,10 +6023,16 @@ abstract class AppLocalizations {
   /// **'Game data changes'**
   String get pageChangeReport;
 
+  /// No description provided for @accessBackToSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Settings'**
+  String get accessBackToSettings;
+
   /// Name of the access management page under Settings.
   ///
   /// In en, this message translates to:
-  /// **'Access management'**
+  /// **'Groups and access'**
   String get pageAccessManagement;
 
   /// Label of the phone bottom bar's last item, which opens a sheet listing the areas that do not fit in the bar.

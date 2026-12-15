@@ -12,6 +12,8 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:kaname_server/src/generated/access_control/access_assignment_kind.dart'
     as _i9bh764f;
+import 'package:kaname_server/src/generated/access_control/install_policy_kind.dart'
+    as _ibm954w7;
 import 'package:kaname_server/src/generated/esi/esi_call_log_cursor.dart'
     as _izoszn5i;
 import 'package:kaname_server/src/generated/future_calls.dart' as _ibdqg5o2;
@@ -61,6 +63,31 @@ class Endpoints extends _is.EndpointDispatch {
           call: (_is.Session session, Map<String, dynamic> params) async =>
               (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
                   .summary(session),
+        ),
+        'installedPolicy': _is.MethodConnector(
+          name: 'installedPolicy',
+          params: {
+            'kind': _is.ParameterDescription(
+              name: 'kind',
+              type: _is.getType<_ibm954w7.InstallPolicyKind>(),
+              nullable: false,
+            ),
+            'after': _is.ParameterDescription(
+              name: 'after',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .installedPolicy(session, params['kind'], params['after']),
+        ),
+        'affiliationSweep': _is.MethodConnector(
+          name: 'affiliationSweep',
+          params: {},
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .affiliationSweep(session),
         ),
         'groups': _is.MethodConnector(
           name: 'groups',

@@ -47,16 +47,22 @@ final class Checking extends ServerStatus {
 /// The server answered with [report].
 final class Connected extends ServerStatus {
   /// Creates a connected status for [report].
-  const Connected(this.report);
+  const Connected(this.report, {required this.checkedAt});
 
   /// The server's health answer.
   final HealthReport report;
+
+  /// When the device accepted this report for the current target.
+  final DateTime checkedAt;
 }
 
 /// The health call failed or timed out; the cause is deliberately not kept.
 final class Unreachable extends ServerStatus {
   /// Creates the unreachable status.
-  const Unreachable();
+  const Unreachable({this.attemptedAt});
+
+  /// When the device started the failed health check, if known.
+  final DateTime? attemptedAt;
 }
 
 /// How long the notifier waits for one health call before giving up.
@@ -64,6 +70,11 @@ final class Unreachable extends ServerStatus {
 /// Defaults to 10 seconds; tests override it with a short duration.
 final serverCheckTimeoutProvider = Provider<Duration>(
   (ref) => const Duration(seconds: 10),
+);
+
+/// Local clock used for the start and acceptance times of health checks.
+final serverCheckClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
 );
 
 /// The app-scoped server status.
@@ -128,13 +139,15 @@ class ServerStatusNotifier extends Notifier<ServerStatus> {
 
   Future<void> _run() async {
     final generation = _generation;
+    final now = ref.read(serverCheckClockProvider);
+    final startedAt = now();
     ServerStatus result;
     try {
       final report = await _health.check().timeout(_timeout);
-      result = Connected(report);
+      result = Connected(report, checkedAt: now());
     } on Object catch (error) {
       if (kDebugMode) debugPrint('Server health check failed: $error');
-      result = const Unreachable();
+      result = Unreachable(attemptedAt: startedAt);
     }
     if (!ref.mounted || generation != _generation) return;
     _inFlight = null;

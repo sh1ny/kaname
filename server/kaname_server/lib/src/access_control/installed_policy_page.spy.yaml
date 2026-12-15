@@ -1,0 +1,9 @@
+### A bounded, boot-scoped view of installed policy, never a roster.
+class: InstalledPolicyPage
+fields:
+  status: AccessStatus
+  boot: String?
+  tree: InstalledTreeKind?
+  coalitionSize: int?
+  rows: List<InstalledPolicyRow>
+  next: String?

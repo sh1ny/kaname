@@ -149,6 +149,10 @@ final class _Fixture {
         adminSessionElapsedProvider.overrideWithValue(
           () => clock.now().difference(DateTime.utc(2026)),
         ),
+        if (web == null)
+          staticDataAdminViewerProvider.overrideWith(
+            (ref) => ref.watch(testBearerProvider)?.credential,
+          ),
         staticDataAdminAuthorityProvider.overrideWith(
           web == null
               ? (ref) => ref.watch(testBearerProvider)
@@ -182,7 +186,7 @@ final class _Fixture {
   AdminSessionView get view => state.view;
 
   void setVisible(bool visible) => container
-      .read(staticDataSettingsVisibleProvider.notifier)
+      .read(staticDataAdminVisibleProvider.notifier)
       .setVisible(visible);
 
   Future<void> start({bool withKey = true}) async {
@@ -204,7 +208,9 @@ final class _Fixture {
 
   Future<void> accept(String key) async {
     container.read(testBearerProvider.notifier).set(key);
-    await _flush();
+    // Resolve the new grant before waiting for its queued publication.
+    container.read(staticDataAdminAuthorityProvider);
+    await Future<void>.value();
     expect(state, isA<Admin>());
   }
 
@@ -449,6 +455,31 @@ void main() {
     },
   );
 
+  test(
+    'A replacement viewer cannot retry the earlier job or setting write',
+    () async {
+      final f = _Fixture();
+      await f.start();
+      await f.follow(rollback: true);
+      await f.noRecordYet();
+      f.controller.setAutoUpdate(false);
+      f.api.toggles.single.result.lose();
+      await _flush();
+      expect(f.view.setting?.notConfirmed, isTrue);
+      expect(f.view.job?.canRetry, isTrue);
+
+      await f.accept('key B');
+      f.controller.retryJob();
+      f.controller.retryAutoUpdate();
+      expect(f.api.rollbacks, hasLength(1));
+      expect(f.api.toggles, hasLength(1));
+      expect(f.view.job, isNull);
+      expect(f.view.setting?.notConfirmed, isFalse);
+      f.controller.updateNow();
+      expect(f.api.updates.single.credential, const BearerCredential('key B'));
+    },
+  );
+
   test('following stops at 10 min with outcome unknown', () async {
     final f = _Fixture();
     await f.start();
@@ -460,6 +491,23 @@ void main() {
     expect(f.view.job, isNull);
     expect(f.view.message, isA<AdminJobUnknown>());
     expect(f.api.reads, hasLength(1));
+    f.controller.updateNow();
+    expect(f.api.updates, hasLength(1));
+
+    f.controller.checkBuildsAfterUnknown();
+    f.status.complete(snapshot(build: 20));
+    await _flush();
+    f.controller.updateNow();
+    expect(
+      f.api.updates,
+      hasLength(1),
+      reason: 'the first read began before Check the builds',
+    );
+
+    f.status.complete(snapshot(build: 21));
+    await _flush();
+    f.controller.updateNow();
+    expect(f.api.updates, hasLength(2));
   });
 
   test(
@@ -627,19 +675,32 @@ void main() {
     expect(restarted.state, isA<ReadOnlyAdmin>());
   });
 
-  test('a denied setting write drops mutation authority but keeps following the job', () async {
-    final f = _Fixture();
-    await f.start();
-    final id = await f.follow();
-    f.controller.setAutoUpdate(false);
-    f.api.toggles.single.answer(AdminAnswerOutcome.notAuthorized);
-    await _flush();
-    expect(f.state, isA<ReadOnlyAdmin>());
-    expect(f.view.job?.id, id);
-    await f.record(AdminOperationReadState.running);
-    await f.clock.elapse(const Duration(seconds: 5));
-    expect(f.api.reads.last.id, id);
-  });
+  test(
+    'a denied setting write pauses reads without replacing the admitted job',
+    () async {
+      final f = _Fixture();
+      await f.start();
+      final id = await f.follow();
+      f.controller.setAutoUpdate(false);
+      f.api.toggles.single.answer(AdminAnswerOutcome.notAuthorized);
+      await _flush();
+      expect(f.state, isA<ReadOnlyAdmin>());
+      expect(f.view.job?.id, id);
+      f.setVisible(false);
+      await f.record(AdminOperationReadState.running);
+      await f.clock.elapse(const Duration(seconds: 5));
+      expect(f.api.reads, hasLength(1));
+      f.setVisible(true);
+      expect(
+        f.api.reads,
+        hasLength(1),
+        reason: 'visibility returned before the grant',
+      );
+      await f.accept('key A');
+      expect(f.api.reads, hasLength(2));
+      expect(f.api.reads.last.id, id);
+    },
+  );
 
   test(
     'a late HTTP refusal of a press denies it and drops authority',

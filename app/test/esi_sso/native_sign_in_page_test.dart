@@ -347,7 +347,7 @@ void main() {
         var desktop = await open();
         addTearDown(() => desktop.close());
         const clientId = 'fixture-native';
-        expect(desktop.configure(clientId), AccountNotice.none);
+        expect(desktop.configure(clientId), DesktopRegistrationResult.saved);
         if (pending) {
           store.save((
             characterId: 456,

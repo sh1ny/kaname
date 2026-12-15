@@ -161,7 +161,7 @@ eligible ordinary sign-in creates the group and its first membership together.
 Later changes to the list do not change who is an administrator. A character
 known to have transferred cannot claim first-administrator access.
 
-Use **Settings → Access → Manage access groups → Administrators** to appoint
+Use **Settings → Groups and access → Administrators** to appoint
 a second active account.
 Keep a second administrator: removing the last active administrator is
 refused, but a verified CCP transfer can still leave the installation with
@@ -292,26 +292,26 @@ in the EVE application registration.
    profile. Confirm that both sign-ins have the same roster, access and
    group assignments. Kaname never displays the ID.
 3. Use a separate profile to sign in as a different in-tree account. Copy
-   its account ID. Confirm it has **No access permissions** and no
-   **Auto-update** switch under **Static data**. In the administrator's
-   Settings, choose **Access → Manage access groups → Create group**.
+   its account ID. Confirm the Admin area is absent and the **Static data**
+   bookmark does not show build controls. In the administrator's profile,
+   choose **Settings → Groups and access → Create group**.
    Give the group **Manage static data**, save it, open it and add the
    target account ID under **Members**. Only share the copied ID with the
    admin who asked for it. To find an assignment later, paste the ID and
    choose **Find in this list**. A miss covers only loaded rows. Choose
    **Show more** and look again. Without a match, check with the pilot
    before removing an account: adding it back requires the pilot’s ID.
-4. In the target profile, stay signed in and choose **Refresh access**.
-   Confirm **Manage static data** and the **Auto-update** switch appear.
-   Toggle **Auto-update**, wait for the confirmed value, then restore the
-   original value. In the administrator profile, remove that account from
-   the group. In the target profile, refresh access again and check that
-   the switch and permission are gone. Public static-data status is still
-   visible.
+4. In the target profile, reload Kaname while signed in. Open
+   **Admin → Static data**, toggle **Auto-update**, wait for the confirmed
+   value, then restore it. In the administrator's profile, remove that
+   account from the group. Reload Kaname in the target profile and confirm
+   the Admin area is absent again and the **Static data** bookmark refuses
+   access. The device bundle is still visible under **Settings → Server
+   connection**.
 5. In another profile, sign in with an unlinked character outside the tree.
    After the server checks the character’s affiliation, reload the page.
    If that account has no other access, check that Kaname shows the no-access
-   page. If it can still open Settings, choose **Refresh access** and verify
+   page. If it can still open Settings, reload the app and verify
    that the character does not confer member access. Check any remaining
    permissions against the account’s other characters and groups.
 
@@ -414,7 +414,7 @@ check before activation.
    and choose **More** on the character's card. Choose **Allow**, then
    **Allow on EVE Online**. Approve as that character and return to Kaname.
    **Read skills** shows a skill count and total skill points. Close Details
-   and check **Settings → ESI call log → My calls** for a successful
+   and check **Settings → Your EVE requests** for a successful
    `GetCharactersCharacterIdSkills` entry.
 4. In a Linux desktop session with an unlocked keyring, start the native app:
 
@@ -423,7 +423,7 @@ check before activation.
    ```
 
    On Windows, run the corresponding `-d windows` command from the Windows
-   checkout of the PR branch. In **Settings → EVE account**, enter the
+   checkout of the PR branch. In **Settings → EVE on this computer**, enter the
    native app's public ID in **Native SSO client ID** and save it. Sign in
    to the connected server as the same character. Return to Kaname and enter
    the confirmation code shown in the browser, then finish sign-in.
@@ -576,10 +576,12 @@ server keeps running with no active build, and the next start tries again.
 There is no import from a local zip for self-hosted installs yet; a later
 change adds one.
 
-Open **Settings → Static data** to see the bundle this device is using, the
-builds on the server and the latest check, import and switch. **View change
-report** compares the active and previous builds. Record counts cover the
-whole comparison; a cut-off mark means some record keys are not shown.
+Open **Settings → Server connection** to see the bundle this device uses.
+Administrators with **Manage static data** can open **Admin → Static data**
+to see the server builds and the latest check, import and switch. Open
+**What changed** to compare the active and previous builds. Record counts
+cover the whole comparison. Corporation and alliance records are counted
+but not listed.
 
 With a signed-in server admin account, **Update now** asks the server to check
 for a newer build. Turn **Auto-update** off to stage a newer build without switching.

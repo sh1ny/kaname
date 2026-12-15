@@ -24,6 +24,12 @@ import 'package:kaname_server/src/generated/access_control/access_mutation.dart'
     as _ipl9f95f;
 import 'package:kaname_server/src/generated/access_control/access_summary.dart'
     as _ik053024;
+import 'package:kaname_server/src/generated/access_control/affiliation_sweep_report.dart'
+    as _ik4fphnw;
+import 'package:kaname_server/src/generated/access_control/install_policy_kind.dart'
+    as _ibm954w7;
+import 'package:kaname_server/src/generated/access_control/installed_policy_page.dart'
+    as _imp4esvq;
 import 'package:kaname_server/src/generated/affiliation/affiliation_first_known_args.dart'
     as _id0q6syb;
 import 'package:kaname_server/src/generated/affiliation/affiliation_sweep_args.dart'
@@ -262,6 +268,64 @@ class _AccessControlEndpoint {
           _localUniqueSession,
           _localCallContext.arguments,
         ) as _ida.Future<_ik053024.AccessSummary>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_imp4esvq.InstalledPolicyPage> installedPolicy(
+    _ist.TestSessionBuilder sessionBuilder,
+    _ibm954w7.InstallPolicyKind kind,
+    String? after,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'accessControl',
+            method: 'installedPolicy',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'accessControl',
+          methodName: 'installedPolicy',
+          parameters: _ist.testObjectToJson({'kind': kind, 'after': after}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_imp4esvq.InstalledPolicyPage>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_ik4fphnw.AffiliationSweepReport> affiliationSweep(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'accessControl',
+            method: 'affiliationSweep',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'accessControl',
+          methodName: 'affiliationSweep',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_ik4fphnw.AffiliationSweepReport>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

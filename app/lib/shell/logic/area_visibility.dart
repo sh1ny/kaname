@@ -21,24 +21,38 @@ final shellCapabilitiesProvider = Provider<Set<String>?>(
   },
 );
 
-/// The areas the frame shows now, in rail order (design D3).
-///
-/// An area with no capability is always visible; a gated one only while
-/// [shellCapabilitiesProvider] holds its capability, so a gated area fails
-/// closed. The capabilities are only read when some area is gated.
-///
-/// C4: capabilities outside Settings are unconfirmed until
-/// `settings-admin-split` keeps the access read loaded; gated areas fail
-/// closed until then, so a gated area's address outside Settings shows
-/// not-found even for a person who holds the capability, and recovery in
-/// place arrives with that change.
+/// Admin labels may keep the same viewer's position during a fresh check.
+/// Callers deciding whether to show data or actions use live capabilities.
+final adminNavigationGrantsProvider = Provider<Set<String>?>((ref) {
+  final confirmed = ref.watch(shellCapabilitiesProvider);
+  if (confirmed != null) return confirmed;
+  final access = ref.watch(connectedAccessProvider);
+  return switch (access) {
+    AccessLoading(:final previousCapabilityIds?) =>
+      previousCapabilityIds.toSet(),
+    _ => null,
+  };
+});
+
+/// The areas the frame shows now, in rail order.
 final visibleAreasProvider = Provider<List<RegisteredArea>>((ref) {
   final registry = ref.watch(areaRegistryProvider);
-  final gated = registry.areas.any((area) => area.capability != null);
-  final capabilities = gated ? ref.watch(shellCapabilitiesProvider) : null;
-  bool allowed(RegisteredArea area) => switch (area.capability) {
-    null => true,
-    final capability => capabilities?.contains(capability) ?? false,
-  };
-  return [...registry.areas.where(allowed)];
+  return [
+    for (final area in registry.areas)
+      if (area.id == BuiltInArea.admin.id
+          ? area.firstAllowed(ref.watch(adminNavigationGrantsProvider)) != null
+          : area.capability == null ||
+                area.firstAllowed(ref.watch(shellCapabilitiesProvider)) != null)
+        area,
+  ];
+});
+
+/// First Admin page with a currently confirmed grant; null is not authority.
+final adminLandingPageProvider = Provider<ShellPage?>((ref) {
+  final admin = ref
+      .watch(areaRegistryProvider)
+      .areas
+      .where((area) => area.id == BuiltInArea.admin.id)
+      .firstOrNull;
+  return admin?.firstAllowed(ref.watch(shellCapabilitiesProvider));
 });

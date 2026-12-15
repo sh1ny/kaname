@@ -41,22 +41,24 @@ typedef StaticDataAdminAuthority = ({
   AccessReady snapshot,
 });
 
+/// The exact connected viewer even when its live grants are being checked.
+final staticDataAdminViewerProvider = Provider<SessionCredential?>((ref) {
+  final session = ref.watch(connectedAccountSessionProvider);
+  if (ref.watch(serverTargetProvider) case ConfiguredServer(:final uri)
+      when isSecureForAdmin(uri)) {
+    return session?.credentialFor(uri);
+  }
+  return null;
+});
+
 /// Current static-data authority for the exact target; null is read-only.
 final staticDataAdminAuthorityProvider = Provider<StaticDataAdminAuthority?>((
   ref,
 ) {
-  final session = ref.watch(connectedAccountSessionProvider);
-  final snapshot = ref.watch(connectedAccessProvider);
-  if (session == null ||
-      snapshot is! AccessReady ||
-      !snapshot.allows(staticDataAdminPermission)) {
-    return null;
-  }
-  if (ref.watch(serverTargetProvider) case ConfiguredServer(:final uri)
-      when isSecureForAdmin(uri)) {
-    if (session.credentialFor(uri) case final SessionCredential credential) {
-      return (credential: credential, snapshot: snapshot);
-    }
+  final credential = ref.watch(staticDataAdminViewerProvider);
+  if (ref.watch(connectedAccessProvider) case final AccessReady snapshot
+      when credential != null && snapshot.allows(staticDataAdminPermission)) {
+    return (credential: credential, snapshot: snapshot);
   }
   return null;
 });
@@ -81,7 +83,8 @@ final adminSessionProvider =
 /// Owns static-data actions separately from identity and the public job follow.
 ///
 /// A denial affects only the exact session generation that sent the request.
-/// Losing authority does not drop a submitted public job (ADR 0018).
+/// Losing authority does not cancel the submitted job. Only its original
+/// viewer may resume following it or retry the press (ADR 0018).
 ///
 /// C33: only fencing evidence clears a pending, unconfirmed auto-update
 /// write: a confirmed answer, "setting changed", or a status read above the
@@ -102,6 +105,9 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
   bool _visible = false;
   bool? _configured;
   StaticDataStatus? _snapshot;
+  int _snapshotRead = 0;
+  int? _failureAfterRead;
+  int? _unknownAfterRead;
   int _lifetime = 0;
   int _authorityEpoch = 0;
   SessionCredential? _credential;
@@ -114,6 +120,9 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
   AdminSessionState build() {
     _built = false;
     final lifetime = ++_lifetime;
+    // A replacement session cannot resume this viewer's reservation or
+    // unconfirmed setting write, even on the same server and account.
+    ref.watch(staticDataAdminViewerProvider);
     _client = ref.watch(staticDataAdminClientProvider);
     _secure = switch (ref.watch(serverTargetProvider)) {
       ConfiguredServer(:final uri) => isSecureForAdmin(uri),
@@ -124,7 +133,7 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
     _credential = _connectedAuthority?.credential;
     _newId = ref.read(adminRequestIdProvider);
     _timer = ref.read(staticDataTimersProvider);
-    _visible = ref.read(staticDataSettingsVisibleProvider);
+    _visible = ref.read(staticDataAdminVisibleProvider);
     _setting = AdminSettingTracker(
       newId: _newId,
       onChanged: _publish,
@@ -144,41 +153,65 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
       _job = null;
       _message = null;
       _snapshot = null;
+      _snapshotRead = 0;
+      _failureAfterRead = null;
+      _unknownAfterRead = null;
       _configured = null;
     });
     ref.listen(staticDataAdminAuthorityProvider, (_, next) {
       if (_connectedAuthority == next) return;
       _connectedAuthority = next;
       _credential = next?.credential;
-      _authorityEpoch++;
-      _publish();
+      final epoch = ++_authorityEpoch;
+      // The grant may be recomputed by the page while it mounts. Publish
+      // after that build, and advance whether the grant or visibility won
+      // the race back to the page. A changed viewer owns a new lifetime.
+      scheduleMicrotask(() {
+        if (!_built || lifetime != _lifetime || epoch != _authorityEpoch) {
+          return;
+        }
+        if (_credential != null && _pollTimer == null) _advanceFollow();
+        _publish();
+      });
     });
-    ref.listen(staticDataSettingsVisibleProvider, (_, shown) {
+    ref.listen(staticDataAdminVisibleProvider, (_, shown) {
       _visible = shown;
       if (shown) {
         _advanceFollow();
       } else {
         _pollTimer?.cancel();
         _pollTimer = null;
+        _setting.endVisit();
+        if (_job == null) {
+          if (_message is! AdminJobUnknown) _message = null;
+          _failureAfterRead = null;
+        }
+        _publish();
       }
     });
-    ref.listen(serverStaticDataStatusProvider, (_, next) {
-      if (next case StatusShown(:final status)) _observeStatus(status);
-    });
-    if (ref.read(serverStaticDataStatusProvider) case StatusShown(
-      :final status,
-    )) {
-      _observeStatus(status);
-    }
+    ref.listen(
+      serverStaticDataStatusProvider,
+      (_, next) => _observeStatus(next),
+    );
+    _observeStatus(ref.read(serverStaticDataStatusProvider));
     _built = true;
     return _compose();
   }
 
-  void _observeStatus(StaticDataStatus status) {
-    if (identical(_snapshot, status)) return;
-    _snapshot = status;
-    _configured = status.adminConfigured;
-    _setting.observe(status.autoUpdate, status.settingRevision);
+  void _observeStatus(ServerStaticDataStatusState next) {
+    if (next case StatusShown(:final status, :final readEpoch)) {
+      if (identical(_snapshot, status) && _snapshotRead == readEpoch) return;
+      _snapshot = status;
+      _snapshotRead = readEpoch;
+      _configured = status.adminConfigured;
+      _setting.observe(status.autoUpdate, status.settingRevision);
+      if (_unknownAfterRead case final epoch? when readEpoch > epoch) {
+        _unknownAfterRead = null;
+        _message = null;
+      }
+    } else {
+      _snapshot = null;
+    }
     _publish();
   }
 
@@ -199,10 +232,16 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
               following: job.following,
               sending: job.sending,
               noRecord: job.noRecord,
-              canRetry: _accepted && job.noRecord && !job.sending,
+              canRetry: _accepted && _visible && job.noRecord && !job.sending,
+              admitted: job.admitted,
+              builds: job.builds,
             ),
       message: _message,
       setting: _setting.view,
+      buildConfirmedAfterFailure: switch (_failureAfterRead) {
+        final epoch? when _snapshotRead > epoch => _snapshot?.activeBuild,
+        _ => null,
+      },
     );
     return _accepted ? Admin(view) : ReadOnlyAdmin(view);
   }
@@ -239,17 +278,26 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
   );
 
   void _press(SdeAdminOperationKind kind, {int? expectedRevision}) {
-    if (!_accepted ||
+    final status = _snapshot;
+    if (!_visible ||
+        !_accepted ||
         _client == null ||
         _job != null ||
-        _snapshot?.busy == true) {
+        status == null ||
+        status.busy ||
+        staticDataIsStuck(status) ||
+        _message is AdminJobUnknown) {
       return;
     }
-    if (kind == SdeAdminOperationKind.rollback &&
-        _snapshot?.previousBuild == null) {
-      return;
+    RollbackBuilds? builds;
+    if (kind == SdeAdminOperationKind.rollback) {
+      final from = status.activeBuild;
+      final to = status.previousBuild;
+      if (from == null || to == null) return;
+      builds = (from: from, to: to);
     }
-    final job = _Job(_newId(), kind, _elapsed(), expectedRevision);
+    final job = _Job(_newId(), kind, _elapsed(), expectedRevision, builds);
+    _failureAfterRead = null;
     _job = job;
     _message = AdminJobSending(kind);
     _send(job);
@@ -259,6 +307,7 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
   void retryJob() {
     final job = _job;
     if (job == null ||
+        !_visible ||
         !_accepted ||
         !job.following ||
         !job.noRecord ||
@@ -334,11 +383,12 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
       _applyDenialAnswer(answer, session);
     }
     _checkSessionIfAsked(result, viewer);
-    _message = AdminJobAnswered(job.kind, answer);
+    _message = AdminJobAnswered(job.kind, answer, builds: job.builds);
     switch (answer.outcome) {
       case AdminAnswerOutcome.started:
       case AdminAnswerOutcome.noAnswerYet:
       case AdminAnswerOutcome.outcomeUnknown:
+        if (answer.outcome == AdminAnswerOutcome.started) job.admitted = true;
         if (!job.following) {
           job.following = true;
           _advanceFollow();
@@ -354,7 +404,10 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
             answer.outcome == AdminAnswerOutcome.rolledBack) {
           _clearJob();
         }
-        if (answer.outcome == AdminAnswerOutcome.buildsChanged ||
+        if (answer.outcome == AdminAnswerOutcome.rollbackFailed ||
+            answer.outcome == AdminAnswerOutcome.updateFailed) {
+          _refreshAfterFailure();
+        } else if (answer.outcome == AdminAnswerOutcome.buildsChanged ||
             answer.outcome == AdminAnswerOutcome.rolledBack) {
           _refreshStatus();
         }
@@ -368,6 +421,12 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
   void _refreshStatus() =>
       ref.read(serverStaticDataStatusProvider.notifier).refresh();
 
+  void _refreshAfterFailure() {
+    final status = ref.read(serverStaticDataStatusProvider.notifier);
+    _failureAfterRead = status.startedReadEpoch;
+    status.refresh();
+  }
+
   void _clearJob() {
     _pollTimer?.cancel();
     _pollTimer = null;
@@ -375,15 +434,27 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
   }
 
   void _ended(_Job job, AdminOperationView operation) {
-    _message = AdminJobEnded(job.kind, operation);
+    _message = AdminJobEnded(job.kind, operation, builds: job.builds);
     _clearJob();
-    if (operation.changedBuilds ||
+    if (operation.outcome == SdeAdminOperationOutcome.failed ||
+        operation.outcome == SdeAdminOperationOutcome.rollbackFailed) {
+      _refreshAfterFailure();
+    } else if (operation.changedBuilds ||
         operation.outcome == SdeAdminOperationOutcome.buildsChanged) {
       _refreshStatus();
     }
   }
 
+  /// Confirms a fresh build snapshot before allowing another press.
+  void checkBuildsAfterUnknown() {
+    if (!_visible || !_accepted || _message is! AdminJobUnknown) return;
+    final status = ref.read(serverStaticDataStatusProvider.notifier);
+    _unknownAfterRead = status.startedReadEpoch;
+    status.refresh();
+  }
+
   void _unknown() {
+    _unknownAfterRead = null;
     _message = const AdminJobUnknown();
     _clearJob();
     _publish();
@@ -397,6 +468,7 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
     final job = _job;
     final client = _client;
     if (!_visible ||
+        _credential == null ||
         job == null ||
         !job.following ||
         client == null ||
@@ -448,6 +520,7 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
           job.noRecord = now - job.firstUnknown! >= _noRecordAfter;
         case AdminOperationReadState.waiting:
         case AdminOperationReadState.running:
+          job.admitted = true;
           job.firstUnknown = null;
           job.noRecord = false;
         case AdminOperationReadState.ended:
@@ -466,7 +539,7 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
 
   /// Writes the desired setting using the latest known revision.
   void setAutoUpdate(bool value) {
-    if (!_accepted || _client == null) return;
+    if (!_visible || !_accepted || _client == null) return;
     _setting.write(
       value,
       authorityEpoch: _authorityEpoch,
@@ -476,7 +549,7 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
 
   /// Resends the pending setting value, revision and write ID.
   void retryAutoUpdate() {
-    if (!_accepted || _client == null) return;
+    if (!_visible || !_accepted || _client == null) return;
     _setting.retry(authorityEpoch: _authorityEpoch, send: _sendSetting());
   }
 
@@ -515,12 +588,14 @@ final class AdminSessionNotifier extends Notifier<AdminSessionState> {
 }
 
 final class _Job {
-  _Job(this.id, this.kind, this.pressedAt, this.expectedRevision);
+  _Job(this.id, this.kind, this.pressedAt, this.expectedRevision, this.builds);
 
   final String id;
   final SdeAdminOperationKind kind;
   final Duration pressedAt;
   final int? expectedRevision;
+  final RollbackBuilds? builds;
+  bool admitted = false;
   int send = 0;
   bool sending = false;
   bool following = false;

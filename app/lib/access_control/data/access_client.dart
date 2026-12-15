@@ -22,6 +22,16 @@ final class AccessClient {
   /// Returns the current grants, never those from sign-in.
   Future<AccessSummary> summary() => _client.accessControl.summary();
 
+  /// Reads only configured subjects, one slice from a single server boot.
+  Future<InstalledPolicyPage> installedPolicy(
+    InstallPolicyKind kind,
+    String? after,
+  ) => _client.accessControl.installedPolicy(kind, after);
+
+  /// Reports the latest full sweep if this session can read Install health.
+  Future<AffiliationSweepReport> affiliationSweep() =>
+      _client.accessControl.affiliationSweep();
+
   /// Reads one bounded page of manageable groups.
   Future<AccessGroupPage> groups(String? after) =>
       _client.accessControl.groups(after);

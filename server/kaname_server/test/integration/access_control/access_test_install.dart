@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:jose/jose.dart';
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_server/src/access_control/access_control_endpoint.dart';
+import 'package:kaname_server/src/access_control/access_control_ingress.dart';
 import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/esi/member_accounts.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
@@ -44,12 +45,17 @@ final class AccessTestInstall {
     ],
   );
 
-  Future<void> start({Set<int> bootstrap = const {11}}) async {
+  String get baseUrl => 'http://127.0.0.1:${_pod!.server.port}/';
+
+  Future<void> start({
+    Set<int> bootstrap = const {11},
+    Map<String, String> environment = const {},
+  }) async {
     await stop();
     sso = SsoSessions(now: () => now, bootstrapCharacters: bootstrap);
     final current = _pod = KanameServerpod(
       ['--mode', 'test', '--apply-migrations'],
-      environment: const {},
+      environment: environment,
       authenticationHandler: sso.authenticate,
       configOverride: (config) => config.copyWith(
         database: (config.database! as PostgresDatabaseConfig).withName(
@@ -60,6 +66,7 @@ final class AccessTestInstall {
       ),
     );
     sso.bind(current);
+    current.server.addMiddleware(AccessControlIngress().middleware);
     await current.start(runInGuardedZone: false);
   }
 
