@@ -10,6 +10,14 @@ import 'capability_catalogue.dart';
 import 'capability_gate.dart';
 import 'group_references.dart';
 
+typedef _Assignment = ({
+  bool admin,
+  GroupRole role,
+  bool add,
+  String reference,
+});
+typedef _Choice = ({int row, int account, int? character, String? proof});
+
 /// Owns reads and writes of access assignments (ADR 0022).
 final class AccessGroupStore {
   /// Uses the install's bound capability gate on every operation.
@@ -356,7 +364,7 @@ final class AccessGroupStore {
               ? null
               : await refs.seal(
                   'add:$admin:$group:${role.name}',
-                  '${r[0]}:${r[1]}:${r[4]}:${r[5]}:${ssoDigest(character)}',
+                  '${r[0]}:${r[1]}:${r[3]}:${r[4]}:${r[5]}:${ssoDigest(character)}',
                 ),
           main: admin ? r[7] as String? : null,
           isMain: admin ? r[8] as bool? : null,
@@ -411,7 +419,7 @@ final class AccessGroupStore {
     groupId,
     revision,
     naming: true,
-    run: (tx, gate, permit, group, refs) async {
+    run: (tx, gate, permit, group, refs, _) async {
       final id = group?.id;
       permit.require(accessAdminCapability, groupId: id);
       final name = label.trim();
@@ -462,7 +470,7 @@ final class AccessGroupStore {
     s,
     groupId,
     revision,
-    run: (tx, gate, permit, group, refs) async {
+    run: (tx, gate, permit, group, refs, _) async {
       final id = group!.id!;
       permit.require(accessAdminCapability, groupId: id);
       if (gate.catalogue.lookup(right)?.kind != CapabilityKind.ordinary) {
@@ -485,7 +493,7 @@ final class AccessGroupStore {
         s,
         groupId,
         revision,
-        run: (tx, gate, permit, group, refs) async {
+        run: (tx, gate, permit, group, refs, _) async {
           final id = group!.id!;
           permit.require(accessAdminCapability, groupId: id);
           for (final table in [
@@ -522,7 +530,7 @@ final class AccessGroupStore {
     groupId,
     revision,
     checking: true,
-    run: (tx, gate, permit, group, refs) async {
+    run: (tx, gate, permit, group, refs, _) async {
       permit.require(
         accessAdminCapability,
         groupId: groupId == null ? null : memberWireId(groupId),
@@ -552,6 +560,171 @@ final class AccessGroupStore {
     },
   );
 
+  /// Changes or reconciles one precise assignment. A Check never grants Undo.
+  Future<AccessMutation> assignment(
+    Session s,
+    String groupId,
+    GroupRole role,
+    bool admin,
+    bool add,
+    String reference,
+    String revision, {
+    required bool checking,
+  }) {
+    if (!admin && role != GroupRole.member) {
+      return Future.value(_mutation(AccessStatus.denied));
+    }
+    return _command(
+      s,
+      groupId,
+      revision,
+      checking: checking,
+      assignment: (admin: admin, role: role, add: add, reference: reference),
+      run: (tx, gate, permit, group, refs, choice) async {
+        final id = group!.id!;
+        permit.require(
+          admin ? accessAdminCapability : groupMembershipCapability,
+          groupId: id,
+        );
+        final target = choice!.account;
+        final table = _roleTable(role);
+        final parameters = QueryParameters.named({'id': id, 'target': target});
+        bool? inserted;
+        if (!checking && add) {
+          final identity = await SsoIdentityRow.db.findById(
+            s,
+            choice.row,
+            transaction: tx,
+          );
+          if (identity == null ||
+              identity.accountId != target ||
+              identity.characterId != choice.character ||
+              '${identity.ownershipGeneration}:${identity.authorityRevision}:${ssoDigest(identity.characterName)}' !=
+                  choice.proof) {
+            return _refusal(GroupIssue.moved);
+          }
+          if (!admin) {
+            final exact = await s.db.unsafeQuery(
+              _exactQuery,
+              parameters: QueryParameters.named({
+                'name': identity.characterName,
+              }),
+              transaction: tx,
+            );
+            if (exact.length != 1) return _refusal(GroupIssue.ambiguous);
+          }
+          if (role == GroupRole.administrator) {
+            final eligible = await s.db.unsafeQuery(
+              'SELECT EXISTS(SELECT 1 FROM esi_identity WHERE "accountId"=@target AND NOT blocked)',
+              parameters: QueryParameters.named({'target': target}),
+              transaction: tx,
+            );
+            if (eligible.single.single != true) {
+              return _refusal(GroupIssue.ineligible);
+            }
+          }
+          final changed = await s.db.unsafeExecute(
+            '''
+            INSERT INTO $table ("groupId","accountId","addedIdentityId") VALUES (@id,@target,@identity)
+            ON CONFLICT ("groupId","accountId") DO NOTHING
+          ''',
+            parameters: QueryParameters.named({
+              'id': id,
+              'target': target,
+              'identity': choice.row,
+            }),
+            transaction: tx,
+          );
+          inserted = changed == 1;
+        } else if (!checking) {
+          final existing = await s.db.unsafeQuery(
+            'SELECT id FROM $table WHERE "groupId"=@id AND "accountId"=@target',
+            parameters: parameters,
+            transaction: tx,
+          );
+          if (existing.isEmpty) return _mutation(AccessStatus.ok, id);
+          if (existing.single.single != choice.row) {
+            return _refusal(GroupIssue.replaced);
+          }
+          if (role == GroupRole.administrator) {
+            final remaining = await s.db.unsafeQuery(
+              '''
+              SELECT EXISTS (SELECT 1 FROM access_group_member m JOIN esi_identity i ON i."accountId"=m."accountId"
+                WHERE m."groupId"=@id AND m."accountId"<>@target AND NOT i.blocked)
+            ''',
+              parameters: parameters,
+              transaction: tx,
+            );
+            if (remaining.single.single != true) {
+              return _mutation(AccessStatus.lastAdministrator);
+            }
+          }
+          await s.db.unsafeExecute(
+            'DELETE FROM $table WHERE id=@row',
+            parameters: QueryParameters.named({'row': choice.row}),
+            transaction: tx,
+          );
+          return _mutation(AccessStatus.ok, id);
+        }
+        final page = await _peoplePage(
+          s,
+          tx,
+          gate,
+          permit,
+          admin,
+          id,
+          role,
+          null,
+          refs,
+          pinned: target,
+        );
+        return AccessMutation(
+          status: page.status,
+          groupId: groupId,
+          person: page.people.singleOrNull,
+          inserted: inserted,
+        );
+      },
+    );
+  }
+
+  static Future<_Choice?> _decode(
+    GroupReferences refs,
+    int group,
+    _Assignment intent,
+  ) async {
+    final purpose = intent.add ? 'add' : 'remove';
+    final text = await refs.open(
+      '$purpose:${intent.admin}:$group:${intent.role.name}',
+      intent.reference,
+    );
+    if (text == null) return null;
+    return switch (text.split(':')) {
+      [final row, final account] when !intent.add => (
+        row: int.parse(row),
+        account: int.parse(account),
+        character: null,
+        proof: null,
+      ),
+      [
+        final identity,
+        final account,
+        final character,
+        final owner,
+        final revision,
+        final hash,
+      ]
+          when intent.add =>
+        (
+          row: int.parse(identity),
+          account: int.parse(account),
+          character: int.parse(character),
+          proof: '$owner:$revision:$hash',
+        ),
+      _ => null,
+    };
+  }
+
   static AccessMutation _refusal(GroupIssue issue) =>
       AccessMutation(status: AccessStatus.invalid, issue: issue);
 
@@ -563,12 +736,14 @@ final class AccessGroupStore {
     String revision, {
     bool checking = false,
     bool naming = false,
+    _Assignment? assignment,
     required Future<AccessMutation> Function(
       Transaction,
       CapabilityGate,
       CapabilityAdmission,
       AccessGroupRow?,
       GroupReferences,
+      _Choice?,
     )
     run,
   }) async {
@@ -590,7 +765,7 @@ final class AccessGroupStore {
         s,
         gate,
         group: group,
-        adminOnly: true,
+        adminOnly: assignment?.admin ?? true,
       );
       if (preflight is! CapabilityAllowed<GroupReferences>) {
         return _mutation(
@@ -600,13 +775,23 @@ final class AccessGroupStore {
         );
       }
       final refs = preflight.value;
+      final choice = assignment == null
+          ? null
+          : await _decode(refs, group!, assignment);
+      if (assignment != null && choice == null) {
+        return _mutation(AccessStatus.invalid);
+      }
       final auth = s.authenticated!;
       final result = await s.db.transaction((tx) async {
         await CapabilityGate.bound(s, tx);
+        if (choice?.character case final character?) {
+          await SsoSessions.lockCharacter(s, tx, character);
+        }
         await SsoSessions.lockAccountMains(
           s,
           tx,
           int.parse(auth.userIdentifier),
+          previous: choice?.account,
         );
         final session = int.parse(auth.authId);
         if (!await SsoSessions.lockSession(s, tx, session)) {
@@ -627,25 +812,31 @@ final class AccessGroupStore {
                 transaction: tx,
                 lockMode: LockMode.forUpdate,
               );
-        final admitted = await gate.authorize(
+        final admitted = await _admit(
           s,
-          auth,
-          accessAdminCapability,
-          groupId: group,
-          transaction: tx,
-          run: (permit) async {
+          gate,
+          tx,
+          group,
+          assignment?.role ?? GroupRole.manager,
+          run: (permit, admin) async {
+            if (admin != (assignment?.admin ?? true)) {
+              return _mutation(AccessStatus.denied);
+            }
             if (group != null &&
-                !checking &&
+                (!checking || assignment != null) &&
                 (row == null || row.archivedAt != null)) {
               return _mutation(AccessStatus.notFound);
             }
-            if (row?.systemKey != null) return _mutation(AccessStatus.invalid);
+            if ((row?.systemKey == administratorsGroupKey) !=
+                (assignment?.role == GroupRole.administrator)) {
+              return _mutation(AccessStatus.invalid);
+            }
             final current = int.parse(await refs.revision(s, tx));
             if (expected > current || (!checking && expected != current)) {
               return _refusal(GroupIssue.stale);
             }
             started = true;
-            final answer = await run(tx, gate, permit, row, refs);
+            final answer = await run(tx, gate, permit, row, refs, choice);
             if (answer.status != AccessStatus.ok) return answer;
             if (expected == current) {
               await s.db.unsafeExecute(

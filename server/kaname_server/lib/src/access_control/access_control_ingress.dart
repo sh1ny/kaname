@@ -21,6 +21,8 @@ final class AccessControlIngress {
     'groupRight',
     'groupArchive',
     'groupCheck',
+    'groupAssignment',
+    'groupAssignmentCheck',
     'groups',
     'assignments',
     'create',

@@ -369,7 +369,7 @@ final class _Boundary extends RecursiveAstVisitor<void> {
               _admissionParameter(
                 node,
                 gateMethod: '_command',
-                arity: 5,
+                arity: 6,
                 permitIndex: 2,
               );
     return permit != null && _checkedBeforeEffect(node, permit);
@@ -520,11 +520,18 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     final admittedOwner = _admissionEffects[method];
     if (admittedOwner != null &&
         (path != admittedOwner ||
-            !(method == '_groupPage' ||
-                    method == '_peoplePage' ||
-                    method == '_assignmentMatches'
-                ? _usesAdmission(node, gateMethod: '_admit', arity: 2)
-                : _usesAdmission(node)))) {
+            !(method == '_peoplePage' &&
+                    _usesAdmission(
+                      node,
+                      gateMethod: '_command',
+                      arity: 6,
+                      permitIndex: 2,
+                    ) ||
+                (method == '_groupPage' ||
+                        method == '_peoplePage' ||
+                        method == '_assignmentMatches'
+                    ? _usesAdmission(node, gateMethod: '_admit', arity: 2)
+                    : _usesAdmission(node))))) {
       _report('$method without its live admission');
     }
     final owner = _ownedCalls[method];
@@ -554,8 +561,9 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     }
     if (path == _groups &&
         method == 'run' &&
-        (_member(node) == '_write' || _member(node) == '_command') &&
-        !_usesAdmission(node)) {
+        ((_member(node) == '_write' && !_usesAdmission(node)) ||
+            (_member(node) == '_command' &&
+                !_usesAdmission(node, gateMethod: '_admit', arity: 2)))) {
       _report('group mutation callback without its live admission');
     }
     super.visitMethodInvocation(node);

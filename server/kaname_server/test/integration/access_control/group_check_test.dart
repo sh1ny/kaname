@@ -50,6 +50,68 @@ void main() {
         'groupId': request == null ? '10' : null,
       }, revision: revision);
   test(
+    'lost Add and Remove replies reconcile the exact role beyond page one',
+    () async {
+      await install.signIn(13);
+      for (final role in GroupRole.values) {
+        final group = role == GroupRole.administrator ? '1' : '10';
+        final table = role == GroupRole.manager
+            ? 'access_group_manager'
+            : 'access_group_member';
+        final start = 100 + role.index * 100;
+        await install.db(
+          (s) => s.db.unsafeExecute('''
+        INSERT INTO member_account (id) SELECT i FROM generate_series($start,$start+50) i;
+        INSERT INTO esi_identity (id,"accountId","characterId",owner,"characterName",blocked)
+          SELECT i,i,i+1000,'fixture','A Person',false FROM generate_series($start,$start+50) i;
+        UPDATE member_account SET "mainIdentityId"=id WHERE id BETWEEN $start AND $start+50;
+        INSERT INTO $table ("groupId","accountId") SELECT $group,i FROM generate_series($start,$start+50) i;
+      '''),
+        );
+        final selection = await install.selection(
+          admin,
+          13,
+          group: group,
+          role: role,
+        );
+        final revision = await install.revision(admin);
+        await install.assignment(admin, selection, group: group, role: role);
+        final checked = await install.assignment(
+          admin,
+          selection,
+          group: group,
+          role: role,
+          check: true,
+          version: revision,
+        );
+        expect(checked['inserted'], isNull);
+        final person = checked['person']! as Map<String, Object?>;
+        expect(person['portrait'], '13');
+        final remove = person['remove']! as String;
+        final before = checked['revision']! as String;
+        await install.assignment(
+          admin,
+          remove,
+          group: group,
+          role: role,
+          add: false,
+          version: before,
+        );
+        final gone = await install.assignment(
+          admin,
+          remove,
+          group: group,
+          role: role,
+          add: false,
+          check: true,
+          version: before,
+        );
+        expect(gone['status'], 'ok');
+        expect(gone['person'], isNull);
+      }
+    },
+  );
+  test(
     'Check closes the revision before an overtaken command can commit',
     () async {
       final old = await install.revision(admin);

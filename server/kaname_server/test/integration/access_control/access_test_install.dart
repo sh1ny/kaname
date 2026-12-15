@@ -213,6 +213,103 @@ final class AccessTestInstall {
     'query': name,
   });
 
+  Future<String> selection(
+    AccessPilot who,
+    int character, {
+    String group = '10',
+    GroupRole role = GroupRole.member,
+    bool admin = true,
+  }) async {
+    final answer = await asPilot(
+      who,
+      (s) => endpoint.groupSearch(s, group, role, admin, 'Pilot $character'),
+    );
+    expect(answer.status, AccessStatus.ok);
+    return answer.matches
+        .singleWhere((m) => m.portrait == '$character')
+        .selection!;
+  }
+
+  Future<String> removal(
+    AccessPilot who,
+    int character, {
+    String group = '10',
+    GroupRole role = GroupRole.member,
+  }) async {
+    final list = await asPilot(
+      who,
+      (s) => endpoint.groupPeople(s, group, role, null),
+    );
+    return list.people.singleWhere((m) => m.portrait == '$character').remove;
+  }
+
+  Future<Map<String, Object?>> assignment(
+    AccessPilot who,
+    String reference, {
+    String group = '10',
+    GroupRole role = GroupRole.member,
+    bool admin = true,
+    bool add = true,
+    bool check = false,
+    String? version,
+  }) async => rpc(who, check ? 'groupAssignmentCheck' : 'groupAssignment', {
+    'groupId': group,
+    'role': role.name,
+    'admin': admin,
+    'add': add,
+    'reference': reference,
+    'revision': version ?? await revision(who),
+  });
+  Future<String> publishers(
+    AccessPilot actor, {
+    String label = 'Publishers',
+  }) async {
+    final old = await revision(actor);
+    final created = await asPilot(
+      actor,
+      (s) => endpoint.groupCreate(s, label, '1' * 32, old),
+    );
+    expect(created.status, AccessStatus.ok);
+    final group = created.groupId!;
+    final granted = await asPilot(
+      actor,
+      (s) => endpoint.groupRight(
+        s,
+        group,
+        'static-data.admin',
+        true,
+        created.revision!,
+      ),
+    );
+    expect(granted.status, AccessStatus.ok);
+    return group;
+  }
+
+  Future<AccessStatus> assign(
+    AccessPilot actor,
+    int character, {
+    String group = '1',
+    GroupRole role = GroupRole.administrator,
+    bool add = true,
+    bool admin = true,
+  }) async {
+    final reference = add
+        ? await selection(
+            actor,
+            character,
+            group: group,
+            role: role,
+            admin: admin,
+          )
+        : await removal(actor, character, group: group, role: role);
+    final old = await revision(actor);
+    return (await asPilot(
+      actor,
+      (s) =>
+          endpoint.groupAssignment(s, group, role, admin, add, reference, old),
+    )).status;
+  }
+
   Future<String> revision(AccessPilot who) async =>
       (await asPilot(who, (s) => endpoint.groupIndex(s, null, null))).revision!;
 

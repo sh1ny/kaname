@@ -246,7 +246,7 @@ void main() {
         },
       );
       try {
-        final page = await install.endpoint.groups(probe, null);
+        final page = await install.endpoint.groupIndex(probe, null, null);
         expect(page.status, AccessStatus.ok);
         return page.next!;
       } finally {
@@ -257,8 +257,8 @@ void main() {
     expect(cursors.first, isNot(cursors.last));
     final other = await install.signIn(11);
     await install.start();
-    Future<AccessGroupPage> read(AccessPilot viewer, String cursor) =>
-        install.asPilot(viewer, (s) => install.endpoint.groups(s, cursor));
+    Future<AccessGroupPage> read(AccessPilot viewer, String cursor) => install
+        .asPilot(viewer, (s) => install.endpoint.groupIndex(s, null, cursor));
     for (final cursor in cursors) {
       expect(cursor.length, lessThan(1024));
       expect((await read(admin, cursor)).groups.single.label, 'Test 50');

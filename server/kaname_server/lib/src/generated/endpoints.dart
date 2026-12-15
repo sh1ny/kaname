@@ -307,6 +307,98 @@ class Endpoints extends _is.EndpointDispatch {
                     params['revision'],
                   ),
         ),
+        'groupAssignment': _is.MethodConnector(
+          name: 'groupAssignment',
+          params: {
+            'groupId': _is.ParameterDescription(
+              name: 'groupId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'role': _is.ParameterDescription(
+              name: 'role',
+              type: _is.getType<_itx84ei4.GroupRole>(),
+              nullable: false,
+            ),
+            'admin': _is.ParameterDescription(
+              name: 'admin',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+            'add': _is.ParameterDescription(
+              name: 'add',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+            'reference': _is.ParameterDescription(
+              name: 'reference',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'revision': _is.ParameterDescription(
+              name: 'revision',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .groupAssignment(
+                    session,
+                    params['groupId'],
+                    params['role'],
+                    params['admin'],
+                    params['add'],
+                    params['reference'],
+                    params['revision'],
+                  ),
+        ),
+        'groupAssignmentCheck': _is.MethodConnector(
+          name: 'groupAssignmentCheck',
+          params: {
+            'groupId': _is.ParameterDescription(
+              name: 'groupId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'role': _is.ParameterDescription(
+              name: 'role',
+              type: _is.getType<_itx84ei4.GroupRole>(),
+              nullable: false,
+            ),
+            'admin': _is.ParameterDescription(
+              name: 'admin',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+            'add': _is.ParameterDescription(
+              name: 'add',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+            'reference': _is.ParameterDescription(
+              name: 'reference',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'revision': _is.ParameterDescription(
+              name: 'revision',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .groupAssignmentCheck(
+                    session,
+                    params['groupId'],
+                    params['role'],
+                    params['admin'],
+                    params['add'],
+                    params['reference'],
+                    params['revision'],
+                  ),
+        ),
         'groups': _is.MethodConnector(
           name: 'groups',
           params: {

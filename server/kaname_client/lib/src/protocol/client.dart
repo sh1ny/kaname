@@ -192,6 +192,48 @@ class EndpointAccessControl extends _isc.EndpointRef {
     {'groupId': groupId, 'request': request, 'revision': revision},
   );
 
+  /// Adds by selected character or removes one exact assignment.
+  _ida.Future<_iyz0vyup.AccessMutation> groupAssignment(
+    String groupId,
+    _i9vn33k1.GroupRole role,
+    bool admin,
+    bool add,
+    String reference,
+    String revision,
+  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
+    'accessControl',
+    'groupAssignment',
+    {
+      'groupId': groupId,
+      'role': role,
+      'admin': admin,
+      'add': add,
+      'reference': reference,
+      'revision': revision,
+    },
+  );
+
+  /// Closes a submitted revision and reads that account's current row.
+  _ida.Future<_iyz0vyup.AccessMutation> groupAssignmentCheck(
+    String groupId,
+    _i9vn33k1.GroupRole role,
+    bool admin,
+    bool add,
+    String reference,
+    String revision,
+  ) => caller.callServerEndpoint<_iyz0vyup.AccessMutation>(
+    'accessControl',
+    'groupAssignmentCheck',
+    {
+      'groupId': groupId,
+      'role': role,
+      'admin': admin,
+      'add': add,
+      'reference': reference,
+      'revision': revision,
+    },
+  );
+
   /// Reads one page of groups the current account may manage.
   _ida.Future<_iriy5mwa.AccessGroupPage> groups(String? after) =>
       caller.callServerEndpoint<_iriy5mwa.AccessGroupPage>(

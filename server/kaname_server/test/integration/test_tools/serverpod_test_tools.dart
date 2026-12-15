@@ -619,6 +619,88 @@ class _AccessControlEndpoint {
     });
   }
 
+  _ida.Future<_ipl9f95f.AccessMutation> groupAssignment(
+    _ist.TestSessionBuilder sessionBuilder,
+    String groupId,
+    _itx84ei4.GroupRole role,
+    bool admin,
+    bool add,
+    String reference,
+    String revision,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'accessControl',
+            method: 'groupAssignment',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'accessControl',
+          methodName: 'groupAssignment',
+          parameters: _ist.testObjectToJson({
+            'groupId': groupId,
+            'role': role,
+            'admin': admin,
+            'add': add,
+            'reference': reference,
+            'revision': revision,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_ipl9f95f.AccessMutation>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_ipl9f95f.AccessMutation> groupAssignmentCheck(
+    _ist.TestSessionBuilder sessionBuilder,
+    String groupId,
+    _itx84ei4.GroupRole role,
+    bool admin,
+    bool add,
+    String reference,
+    String revision,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'accessControl',
+            method: 'groupAssignmentCheck',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'accessControl',
+          methodName: 'groupAssignmentCheck',
+          parameters: _ist.testObjectToJson({
+            'groupId': groupId,
+            'role': role,
+            'admin': admin,
+            'add': add,
+            'reference': reference,
+            'revision': revision,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_ipl9f95f.AccessMutation>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
   _ida.Future<_iotf0ncp.AccessGroupPage> groups(
     _ist.TestSessionBuilder sessionBuilder,
     String? after,

@@ -91,6 +91,46 @@ final class AccessControlEndpoint extends Endpoint {
     String revision,
   ) => _store.check(s, groupId, request, revision);
 
+  /// Adds by selected character or removes one exact assignment.
+  Future<AccessMutation> groupAssignment(
+    Session s,
+    String groupId,
+    GroupRole role,
+    bool admin,
+    bool add,
+    String reference,
+    String revision,
+  ) => _store.assignment(
+    s,
+    groupId,
+    role,
+    admin,
+    add,
+    reference,
+    revision,
+    checking: false,
+  );
+
+  /// Closes a submitted revision and reads that account's current row.
+  Future<AccessMutation> groupAssignmentCheck(
+    Session s,
+    String groupId,
+    GroupRole role,
+    bool admin,
+    bool add,
+    String reference,
+    String revision,
+  ) => _store.assignment(
+    s,
+    groupId,
+    role,
+    admin,
+    add,
+    reference,
+    revision,
+    checking: true,
+  );
+
   /// Reads one page of groups the current account may manage.
   Future<AccessGroupPage> groups(Session session, String? after) =>
       _store.groups(session, after);

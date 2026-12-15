@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
@@ -10,10 +11,95 @@ import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
 import '../support/in_process_pod.dart';
+import '../support/scratch_database.dart';
+import 'access_test_install.dart';
 
 const _hang = Timeout(Duration(minutes: 3));
 
 void main() {
+  test('both HTTP spellings enforce the byte limit, credentials and scoped references', () async {
+    final install = AccessTestInstall(await ScratchDatabase.create());
+    addTearDown(install.database.drop);
+    await install.start();
+    addTearDown(install.stop);
+    final admin = await install.signIn(11);
+    final other = await install.signIn(11);
+    await install.db(
+      (s) => s.db.unsafeExecute(
+        "INSERT INTO access_group (id,label) VALUES (10,'Team')",
+      ),
+    );
+    final ref = await install.selection(admin, 11);
+    for (final slash in [true, false]) {
+      Future<http.Response> send(
+        String method,
+        Map<String, Object?> args, {
+        String? bearer,
+        int? bytes,
+      }) {
+        final body = jsonEncode({if (!slash) 'method': method, ...args});
+        return http.post(
+          Uri.parse(
+            '${install.baseUrl}accessControl${slash ? '/$method' : ''}',
+          ),
+          headers: {
+            'content-type': 'application/json',
+            'authorization': 'Bearer ${bearer ?? admin.bearer}',
+          },
+          body: body.padRight(bytes ?? body.length),
+        );
+      }
+
+      const assignment = {
+        'groupId': '10',
+        'role': 'member',
+        'admin': true,
+        'add': true,
+        'revision': '0',
+      };
+      for (final entry in <String, Map<String, Object?>>{
+        'groupIndex': {'groupId': null, 'after': null},
+        'groupPeople': {'groupId': '10', 'role': 'member', 'after': null},
+        'groupSearch': {
+          'groupId': '10',
+          'role': 'member',
+          'admin': true,
+          'query': 'Pilot',
+        },
+        'groupAssignment': {...assignment, 'reference': ref},
+        'groupAssignmentCheck': {...assignment, 'reference': ref},
+        'groupCheck': {'groupId': '10', 'request': null, 'revision': '0'},
+        'groupCreate': {'label': 'Test', 'request': '0' * 32, 'revision': '0'},
+        'groupRename': {'label': 'Changed', 'groupId': '10', 'revision': '0'},
+        'groupRight': {
+          'right': 'static-data.admin',
+          'groupId': '10',
+          'enabled': true,
+          'revision': '0',
+        },
+        'groupArchive': {'groupId': '10', 'revision': '0'},
+      }.entries) {
+        final denied = await send(entry.key, entry.value, bearer: 'b' * 43);
+        expect(denied.statusCode, 200, reason: entry.key);
+        expect(jsonDecode(denied.body), containsPair('status', 'denied'));
+      }
+      for (final key in ['groupAssignment', 'groupAssignmentCheck']) {
+        for (final bad in ['0', 'broken', ref, 'x' * 1025]) {
+          final reply = await send(key, {
+            ...assignment,
+            'reference': bad,
+          }, bearer: other.bearer);
+          expect(jsonDecode(reply.body), containsPair('status', 'invalid'));
+        }
+      }
+      final args = {'groupId': '10', 'after': null};
+      final accepted = await send('groupIndex', args, bytes: 8192);
+      expect(jsonDecode(accepted.body), containsPair('status', 'ok'));
+      expect((await send('groupIndex', args, bytes: 8193)).statusCode, 400);
+    }
+    expect(await install.assignments('10'), 0);
+  }, timeout: _hang);
+
   test('All access request slots are held', () async {
     final fourStarted = Completer<void>();
     final release = Completer<void>();
@@ -55,7 +141,13 @@ void main() {
             ),
           ),
       ]);
-      for (final path in ['accessControl/summary', 'accessControl%2Fsummary']) {
+      for (final path in [
+        'accessControl/summary',
+        'accessControl%2Fsummary',
+        'accessControl/groupAssignment',
+        'accessControl/groupSearch',
+        'accessControl',
+      ]) {
         final extra = await send(path, '{}');
         expect(extra.statusCode, 429);
         expect(extra.body, '{"status":"busy"}');

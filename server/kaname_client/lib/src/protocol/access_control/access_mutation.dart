@@ -10,10 +10,12 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:kaname_client/src/protocol/protocol.dart' as _i7wvxdxe;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
 import '../access_control/access_status.dart' as _ik7kta6b;
 import '../access_control/group_issue.dart' as _ictjyct2;
+import '../access_control/group_person.dart' as _i9cld6bx;
 
 /// A committed access edit, a known refusal or an unconfirmed outcome.
 abstract class AccessMutation
@@ -23,6 +25,8 @@ abstract class AccessMutation
     this.groupId,
     this.revision,
     this.issue,
+    this.person,
+    this.inserted,
   });
 
   factory AccessMutation({
@@ -30,6 +34,8 @@ abstract class AccessMutation
     String? groupId,
     String? revision,
     _ictjyct2.GroupIssue? issue,
+    _i9cld6bx.GroupPerson? person,
+    bool? inserted,
   }) = _AccessMutationImpl;
 
   factory AccessMutation.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -44,6 +50,14 @@ abstract class AccessMutation
           : _ictjyct2.GroupIssue.fromJson(
               (jsonSerialization['issue'] as String),
             ),
+      person: jsonSerialization['person'] == null
+          ? null
+          : _i7wvxdxe.Protocol().deserialize<_i9cld6bx.GroupPerson>(
+              jsonSerialization['person'],
+            ),
+      inserted: jsonSerialization['inserted'] == null
+          ? null
+          : _isc.BoolJsonExtension.fromJson(jsonSerialization['inserted']),
     );
   }
 
@@ -55,6 +69,10 @@ abstract class AccessMutation
 
   _ictjyct2.GroupIssue? issue;
 
+  _i9cld6bx.GroupPerson? person;
+
+  bool? inserted;
+
   /// Returns a shallow copy of this [AccessMutation]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
@@ -63,6 +81,8 @@ abstract class AccessMutation
     String? groupId,
     String? revision,
     _ictjyct2.GroupIssue? issue,
+    _i9cld6bx.GroupPerson? person = const _UndefinedAccessMutation$person(),
+    bool? inserted,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -72,6 +92,8 @@ abstract class AccessMutation
       if (groupId != null) 'groupId': groupId,
       if (revision != null) 'revision': revision,
       if (issue != null) 'issue': issue?.toJson(),
+      if (person != null) 'person': person?.toJson(),
+      if (inserted != null) 'inserted': inserted,
     };
   }
 
@@ -83,6 +105,8 @@ abstract class AccessMutation
       if (groupId != null) 'groupId': groupId,
       if (revision != null) 'revision': revision,
       if (issue != null) 'issue': issue?.toJson(),
+      if (person != null) 'person': person?.toJsonForProtocol(),
+      if (inserted != null) 'inserted': inserted,
     };
   }
 
@@ -94,17 +118,26 @@ abstract class AccessMutation
 
 class _Undefined {}
 
+class _UndefinedAccessMutation$person extends _isc.UndefinedSentinel
+    implements _i9cld6bx.GroupPerson {
+  const _UndefinedAccessMutation$person();
+}
+
 class _AccessMutationImpl extends AccessMutation {
   _AccessMutationImpl({
     required _ik7kta6b.AccessStatus status,
     String? groupId,
     String? revision,
     _ictjyct2.GroupIssue? issue,
+    _i9cld6bx.GroupPerson? person,
+    bool? inserted,
   }) : super._(
          status: status,
          groupId: groupId,
          revision: revision,
          issue: issue,
+         person: person,
+         inserted: inserted,
        );
 
   /// Returns a shallow copy of this [AccessMutation]
@@ -116,12 +149,18 @@ class _AccessMutationImpl extends AccessMutation {
     Object? groupId = _Undefined,
     Object? revision = _Undefined,
     Object? issue = _Undefined,
+    _i9cld6bx.GroupPerson? person = const _UndefinedAccessMutation$person(),
+    Object? inserted = _Undefined,
   }) {
     return AccessMutation(
       status: status ?? this.status,
       groupId: groupId is String? ? groupId : this.groupId,
       revision: revision is String? ? revision : this.revision,
       issue: issue is _ictjyct2.GroupIssue? ? issue : this.issue,
+      person: person is _isc.UndefinedSentinel
+          ? this.person?.copyWith()
+          : person,
+      inserted: inserted is bool? ? inserted : this.inserted,
     );
   }
 }

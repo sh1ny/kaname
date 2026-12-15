@@ -411,16 +411,11 @@ void main() {
     });
 
     test('Static-data administration does not grant route totals', () async {
-      final group = await install.asPilot(
-        admin,
-        (s) => install.endpoint.create(s, 'Publishers', ['static-data.admin']),
+      final group = await install.publishers(admin);
+      expect(
+        await install.assign(admin, 12, group: group, role: GroupRole.member),
+        AccessStatus.ok,
       );
-      final set = await install.asPilot(
-        admin,
-        (s) =>
-            install.endpoint.setMember(s, group.groupId!, member.account, true),
-      );
-      expect(set.status, AccessStatus.ok);
       expect((await install.summary(member)).capabilityIds, [
         'static-data.admin',
       ]);
@@ -435,20 +430,8 @@ void main() {
     test('A revoked admin cannot read cached totals', () async {
       final reader = EsiCallLogReads(EsiCallLogStore(now: () => install.now));
       expect((await install.asPilot(admin, reader.totals)).status, 'ok');
-      expect(
-        (await install.asPilot(
-          admin,
-          (s) => install.endpoint.setAdministrator(s, member.account, true),
-        )).status,
-        AccessStatus.ok,
-      );
-      expect(
-        (await install.asPilot(
-          admin,
-          (s) => install.endpoint.setAdministrator(s, admin.account, false),
-        )).status,
-        AccessStatus.ok,
-      );
+      expect(await install.assign(admin, 12), AccessStatus.ok);
+      expect(await install.assign(admin, 11, add: false), AccessStatus.ok);
       expect((await install.asPilot(admin, reader.totals)).status, 'denied');
       expect(
         (await install.asPilot(admin, (s) => reader.own(s, null))).status,

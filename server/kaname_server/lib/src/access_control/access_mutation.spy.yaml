@@ -5,3 +5,5 @@ fields:
   groupId: String?
   revision: String?
   issue: GroupIssue?
+  person: GroupPerson?
+  inserted: bool?

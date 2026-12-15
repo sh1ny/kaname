@@ -65,35 +65,13 @@ void main() {
     final admin = await install.signIn(11);
     final delegated = await install.signIn(12);
     final staticOnly = await install.signIn(13);
-    final group = await install.asPilot(
-      admin,
-      (s) => install.endpoint.create(s, 'Fixture static data', [
-        'static-data.admin',
-      ]),
-    );
-    expect(group.status, AccessStatus.ok);
+    final group = await install.publishers(admin);
     expect(
-      (await install.asPilot(
-        admin,
-        (s) => install.endpoint.setManager(
-          s,
-          group.groupId!,
-          delegated.account,
-          true,
-        ),
-      )).status,
+      await install.assign(admin, 12, group: group, role: GroupRole.manager),
       AccessStatus.ok,
     );
     expect(
-      (await install.asPilot(
-        admin,
-        (s) => install.endpoint.setMember(
-          s,
-          group.groupId!,
-          staticOnly.account,
-          true,
-        ),
-      )).status,
+      await install.assign(admin, 13, group: group, role: GroupRole.member),
       AccessStatus.ok,
     );
     expect((await install.summary(delegated)).managesGroups, isTrue);
