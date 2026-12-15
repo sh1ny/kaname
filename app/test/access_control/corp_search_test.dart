@@ -269,6 +269,75 @@ void main() {
       });
     },
   );
+  for (final via in ['Find', 'Enter', 'admin typing']) {
+    for (final outcome in ['refused', 'absent', 'moved']) {
+      testWidgets(
+        '$via replaces the Add notice with the new search result: $outcome',
+        (t) async {
+          final r = CorpRig(t)..admin = via == 'admin typing';
+          r.replies[query] = (_) => found([hit('Pilot', admin: r.admin)]);
+          r.replies['groupAssignment'] = (_) => switch (outcome) {
+            'moved' => reply({'status': 'invalid', 'issue': 'moved'}),
+            'absent' => failure(),
+            _ => failure(429),
+          };
+          r.replies['groupAssignmentCheck'] = (_) => changed();
+          await r.open(detail, () async {
+            await r.typeName('Pilot');
+            if (!r.admin) await r.tap('Find');
+            await r.tap('Add');
+            if (outcome == 'absent') await r.tap('Check');
+            final notice = find.text(switch (outcome) {
+              'moved' => 'Nobody was added.',
+              'absent' => "Checked. Pilot isn't in Data team.",
+              _ => "Pilot wasn't added.",
+            });
+            expect(notice, findsOneWidget);
+            final next = Completer<http.Response>();
+            r.replies[query] = (_) => next.future;
+            switch (via) {
+              case 'Find':
+                await r.tap('Find');
+              case 'Enter':
+                await t.showKeyboard(fields.first);
+                await t.testTextInput.receiveAction(TextInputAction.search);
+                await t.pumpAndSettle();
+              default:
+                await r.typeName('Pilo');
+            }
+            expect(notice, findsNothing);
+            expect(r.sent(query).last['query'], r.admin ? 'Pilo' : 'Pilot');
+            next.complete(switch (outcome) {
+              'moved' => reply({
+                'status': 'busy',
+                'matches': <Fields>[],
+                'limited': true,
+                'ambiguous': false,
+                'more': false,
+              }),
+              'absent' => found([]),
+              _ => found([hit('Pilot', admin: r.admin, assigned: true)]),
+            });
+            await t.pumpAndSettle();
+            expect(
+              find.text(switch (outcome) {
+                'moved' => 'Too many searches in a short time.',
+                'absent' =>
+                  r.admin
+                      ? 'Nobody on this Kaname matches "Pilo".'
+                      : 'Nobody on this Kaname is called "Pilot".',
+                _ => 'In this group',
+              }),
+              findsOneWidget,
+            );
+            expect(find.text('Add'), findsNothing);
+            expect(r.sent(query), hasLength(2));
+            expect(r.sent('groupAssignment'), hasLength(1));
+          });
+        },
+      );
+    }
+  }
   for (final failureCase in ['limited', 'busy', 'failed', 'timeout']) {
     testWidgets(
       'busy limited and failed searches clear choices without automatic resubmission: $failureCase',

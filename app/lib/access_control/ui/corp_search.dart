@@ -85,9 +85,12 @@ class _SearchState extends ConsumerState<CorpSearch> {
     });
   }
 
+  void _dismissResult() {
+    if (ref.read(corpAssignmentProvider)?.undo != true) actions.dismiss();
+  }
+
   void _type(String text) {
-    final assignment = ref.read(corpAssignmentProvider);
-    if (assignment?.undo != true) actions.dismiss();
+    _dismissResult();
     lookup.typed(role, text);
   }
 
@@ -99,7 +102,10 @@ class _SearchState extends ConsumerState<CorpSearch> {
   }
 
   void _submit() {
-    if (ref.read(corpLookupProvider)?.role != role) _type(_text.text);
+    _dismissResult();
+    if (ref.read(corpLookupProvider)?.role != role) {
+      lookup.typed(role, _text.text);
+    }
     _focus(_find);
     lookup.find();
   }
