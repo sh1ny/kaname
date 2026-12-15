@@ -135,7 +135,11 @@ final _callers = <_Caller>[
         expect(version, '0');
         await container
             .read(corpProvider.notifier)
-            .send((api) => api.groupArchive('8', version!), archive: true);
+            .send(
+              (api) => api.groupArchive('8', version!),
+              archive: true,
+              resume: (_, _) => fail('A refused write must not be resumed.'),
+            );
       } finally {
         sub.close();
       }
