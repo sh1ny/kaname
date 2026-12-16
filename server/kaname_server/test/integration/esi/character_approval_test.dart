@@ -61,6 +61,8 @@ void main() {
       'revision': '1',
       'proofDigest': 'a' * 64,
       'native': true,
+      'nativeReturn': 1,
+      'delivery': 'code',
     });
     expect(jsonDecode(stale.body), {'status': 'staleTarget'});
     expect((await f.details())['permission'], 'none');
@@ -123,7 +125,9 @@ void main() {
         );
         expect(
           response.body,
-          contains('Do not share it with anyone or enter it anywhere else.'),
+          contains(
+            'Enter this code only in the Kaname app that started sign-in. Do not share it.',
+          ),
         );
         expect(response.body, isNot(contains('Name in JWT')));
         expect(response.body, isNot(contains('refresh-secret')));

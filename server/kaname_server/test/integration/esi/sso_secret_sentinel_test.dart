@@ -62,7 +62,12 @@ void main() {
     final begin = await http.post(
       Uri.parse('${pod.baseUrl}auth/esi/begin'),
       headers: headers,
-      body: jsonEncode({'proofDigest': 'a' * 64, 'native': true}),
+      body: jsonEncode({
+        'proofDigest': 'a' * 64,
+        'native': true,
+        'nativeReturn': 1,
+        'delivery': 'code',
+      }),
     );
     final data = jsonDecode(begin.body) as Map<String, Object?>;
     final state = Uri.parse(data['authorizationUrl'] as String)

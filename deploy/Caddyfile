@@ -33,8 +33,8 @@
 			wrap json
 			fields {
 				request>uri delete
-				request>headers>Cookie delete
-				request>headers>X-Kaname-Session delete
+				request>headers delete
+				resp_headers delete
 			}
 		}
 	}
@@ -58,6 +58,14 @@
 	@sso path /auth/esi /auth/esi/*
 	@private path /auth/esi /auth/esi/* /api/esiCallLog /api/esiCallLog/* /api/staticDataAdmin /api/staticDataAdmin/* /api/memberRoster /api/memberRoster/* /api/memberAccount /api/memberAccount/* /api/accessControl /api/accessControl/*
 	log_skip @private
+	handle_errors {
+		header @sso {
+			Cache-Control no-store
+			Referrer-Policy no-referrer
+			X-Content-Type-Options nosniff
+		}
+		respond "" {err.status_code}
+	}
 	handle @sso {
 		reverse_proxy server:8080
 	}

@@ -7,6 +7,9 @@ part 'native_return_font.dart';
 /// The verified failure kind. Neither diagnostics nor an unexpected pilot's
 /// name can travel to the browser through a refusal.
 enum NativeRefusal {
+  /// All server exchange slots were occupied.
+  busy('Kaname is busy. Try again.'),
+
   /// EVE returned a cancellation.
   cancelled('Sign-in cancelled. Nothing changed.'),
 
@@ -208,7 +211,9 @@ final class NativeReturnPage {
       return ended;
     }
     return NativeReturnPage._(
-      refusal?.message ?? 'Approved as $name.',
+      refusal == null
+          ? 'Approved as $name.'
+          : '${refusal.message} Enter this code in Kaname, then try again there.',
       'Copy this code and enter it in the Kaname app that started this.',
       code: code,
     );

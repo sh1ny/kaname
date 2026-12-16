@@ -260,12 +260,18 @@ accepts that one callback when `KANAME_ESI_SSO_ALLOW_LOCAL_HTTP=true`. A
 production install uses an HTTPS origin and leaves that setting unset.
 
 The browser callback and completion replies use `no-store` and `no-referrer`.
-Do not log callbacks, their query strings, or authentication request bodies
-and headers at any reverse proxy. That includes the `Cookie` header, the
-`x-kaname-session` header and the callback URI. The shipped Caddyfile deletes
-`request>uri`, `request>headers>Cookie` and `request>headers>X-Kaname-Session`
-from every log, including the error log that a failed proxy request reaches.
-The outer TLS proxy is yours to configure the same way.
+Do not log authentication requests or responses at any proxy. Exclude
+`/auth/esi` and its subpaths from access logs. Remove the URI, all request
+and response headers and both bodies from traces and error logs too. A
+`Referer` can carry the callback URL. A `Location` can carry a one-time
+answer. The shipped Caddyfile removes `request>uri`, `request>headers` and
+`resp_headers` even when it cannot reach Kaname. Configure the outer TLS
+proxy to do the same, then test with synthetic values and the server down.
+
+These headers do not erase browser history. The browser or operating system
+can retain the address after the tab closes. Never share callback or return
+addresses, screenshots of codes or network traces. The answer expires with
+the request and cannot finish it without the originating app's proof.
 Skip access logs for access control, member roster and account RPCs. The
 shipped Caddy config covers `/api/accessControl`, `/api/memberRoster` and
 `/api/memberAccount`, including their method paths.

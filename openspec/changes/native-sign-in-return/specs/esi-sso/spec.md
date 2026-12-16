@@ -275,7 +275,7 @@ An automatic return SHALL carry only a random attempt identifier and single-use 
 
 ### Requirement: Native browser pages describe only confirmed facts
 
-A native return page SHALL use a responsive light or dark layout, no script, only its approved hashed style, no external resources, no caching and no referrer. It SHALL escape verified names, never reflect upstream text and never expose the app proof, bearer or EVE tokens. Kaname and its shipped proxy SHALL NOT log sensitive addresses, headers, bodies or answers.
+Native pages SHALL use responsive light and dark colors, one hashed style, no script, external requests, caching or referrers. Treat names, EVE errors and app links as untrusted. Escape names. Never reflect upstream text or expose proofs, bearers or EVE tokens. Neither Kaname nor its proxy SHALL log sensitive URLs, redirects, headers, bodies or answers. A phone page SHALL NOT claim that approval opened Kaname or signed the pilot in.
 
 #### Scenario: The computer answers the browser
 

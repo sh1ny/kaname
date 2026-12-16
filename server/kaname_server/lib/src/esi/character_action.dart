@@ -18,11 +18,13 @@ sealed class CharacterAction {
   // second spelling of the same key cannot disappear during JSON decoding.
   static final _token = RegExp(r'"(?:[^"\\]|\\.)*"|:');
 
+  /// Rejects duplicate keys, including escaped spellings, in flat JSON.
+  static bool uniqueFields(String raw, Map<String, Object?> body) =>
+      _token.allMatches(raw).where((m) => m[0] == ':').length == body.length;
+
   /// Accepts only the fields of the requested operation, exactly once.
   static CharacterAction? parse(String action, String raw, Object? body) {
-    if (body is! Map<String, Object?> ||
-        _token.allMatches(raw).where((m) => m[0] == ':').length !=
-            body.length) {
+    if (body is! Map<String, Object?> || !uniqueFields(raw, body)) {
       return null;
     }
     final id = number(body['characterId']);
@@ -37,7 +39,8 @@ sealed class CharacterAction {
           when revision != null &&
               body['permission'] == 'skills' &&
               body['proofDigest'] is String &&
-              (body['native'] == true && body.length == 5 ||
+              (body['native'] == true &&
+                      body.length == (body['delivery'] == 'desktop' ? 8 : 7) ||
                   body['native'] == false &&
                       body.length == 6 &&
                       body['returnTo'] is String) =>

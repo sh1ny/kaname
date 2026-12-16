@@ -416,6 +416,7 @@ void main() {
       {
         'proofDigest': sha256.convert(utf8.encode(proof)).toString(),
         'native': native,
+        if (native) ...{'nativeReturn': 1, 'delivery': 'code'},
         if (link) 'link': true else if (bearer != null) 'scoped': true,
       },
       bearer: bearer,
@@ -1103,7 +1104,12 @@ void main() {
     for (var index = 0; index < 4; index++) {
       await begin(native: true);
     }
-    final body = {'proofDigest': 'a' * 64, 'native': true};
+    final body = {
+      'proofDigest': 'a' * 64,
+      'native': true,
+      'nativeReturn': 1,
+      'delivery': 'code',
+    };
     expect((await post('begin', body)).statusCode, 429);
     expect((await post('begin', body, ip: '192.0.2.2')).statusCode, 200);
   });
@@ -1155,7 +1161,12 @@ void main() {
       };
       final first = finish(starts.first);
       Future<List<http.Response>>? rest;
-      final beginBody = {'proofDigest': 'a' * 64, 'native': true};
+      final beginBody = {
+        'proofDigest': 'a' * 64,
+        'native': true,
+        'nativeReturn': 1,
+        'delivery': 'code',
+      };
       try {
         await Future.any([
           firstEntered.future,
@@ -3582,6 +3593,8 @@ void main() {
       (await post('character-allow', {
         'proofDigest': ssoDigest(newOAuthProof()),
         'native': true,
+        'nativeReturn': 1,
+        'delivery': 'code',
         'characterId': '410',
         'permission': 'skills',
         'revision': '$initial',
@@ -3619,6 +3632,8 @@ void main() {
         (await post('begin', {
           'proofDigest': ssoDigest(newOAuthProof()),
           'native': true,
+          'nativeReturn': 1,
+          'delivery': 'code',
           'scoped': true,
         }, bearer: current)).statusCode,
         403,
@@ -3708,6 +3723,8 @@ void main() {
             (await post('begin', {
               'proofDigest': ssoDigest(newOAuthProof()),
               'native': true,
+              'nativeReturn': 1,
+              'delivery': 'code',
               'scoped': true,
             }, bearer: current)).statusCode,
             403,

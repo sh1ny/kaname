@@ -789,6 +789,8 @@ void _linked() {
           'revision': '2',
           'permission': 'skills',
           'native': true,
+          'nativeReturn': 1,
+          'delivery': 'code',
           'proofDigest': ssoDigest(_one),
         })).statusCode,
         403,
