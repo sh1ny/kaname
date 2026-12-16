@@ -1,13 +1,13 @@
 # Kaname: agent instructions
 
-Kaname (要, "linchpin") is an open-source EVE Online corporation/alliance suite: one Flutter app for web, desktop and mobile, backed by Serverpod 4.1, with a personal console for every pilot. Licence: AGPL-3.0, except separately licensed vendored assets. Status: M0 (walking skeleton). The root pub workspace holds `app/` (placeholder screen), `packages/kaname_core/` and `tools/kaname_tools/`; strategy, architecture and roadmap are in `openspec/`. No product features yet.
+Kaname (要, "linchpin") is an open-source EVE Online corporation/alliance suite: one Flutter app for web, desktop and mobile, backed by Serverpod 4.2, with a personal console for every pilot. Licence: AGPL-3.0, except separately licensed vendored assets. Status: M0 (walking skeleton). The root pub workspace holds `app/` (placeholder screen), `packages/kaname_core/` and `tools/kaname_tools/`; strategy, architecture and roadmap are in `openspec/`. No product features yet.
 
 These instructions apply to Claude Code and OMP. Claude plans; OMP implements. Design and pre-ship reviews try the OMP, Codex, then Claude CLIs, skipping the current harness. This project does not install Codex skills or agents.
 
 ## Environment and tools
 
 - Primary development and tests run in WSL Ubuntu on the Linux filesystem. A separate Windows clone is only for building/running the Windows desktop app; it receives commits through GitHub. Never edit or synchronize that clone from WSL tooling.
-- `mise.toml` pins Flutter 3.50.1 (Dart 3.14.0), Node 24 and OpenSpec 1.16.0. Run `mise install`, then always `mise exec -- <command>` or `mise run <task>`. Check `mise exec -- which <tool>` is a Linux path: WSL's inherited PATH can silently select Windows tools.
+- `mise.toml` pins Flutter 3.50.3 (Dart 3.14.3), Node 24 and OpenSpec 1.16.0. Run `mise install`, then always `mise exec -- <command>` or `mise run <task>`. Check `mise exec -- which <tool>` is a Linux path: WSL's inherited PATH can silently select Windows tools.
 - Tasks: `mise run resolve` (workspace `pub get`), then `mise run check` (workspace, purity, analyze, format:check, test, notices:check; stops at the first failure). Also `analyze`, `format:check`, `test`, `notices` (regenerate THIRD_PARTY_NOTICES after any dependency change), `build:web`, `spec:validate` (all, strict) and `spec:list`; `mise tasks` lists them. Package-local `serverpod_cli` arrives with `serverpod-skeleton`, never globally installed.
 - `.mcp.json` and `.omp/mcp.json` configure Dart (`dart mcp-server --enable cli --enable flutter_app_lifecycle`), Context7 (`npx -y @upstash/context7-mcp`) and the Serverpod bridge for `server/kaname_server` (`mise exec -C server/kaname_server -- dart run serverpod_cli mcp-server --server-dir .`, the package-local CLI, never a global tool) through mise. Claude enables and allow-lists only these three servers in `.claude/settings.json`. Never commit an API key.
 - Prefer Dart MCP for analysis, formatting, tests and package operations when available; otherwise run the equivalent through mise.

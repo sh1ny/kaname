@@ -123,6 +123,19 @@ function groupAlive(child) {
 }
 
 /**
+ * Waits until no process of [child]'s group is left, for at most [seconds].
+ *
+ * Returns whether the group is empty.
+ */
+async function waitForEmptyGroup(child, seconds) {
+  for (let attempt = 0; attempt < seconds * 10; attempt++) {
+    if (!groupAlive(child)) return true;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  return !groupAlive(child);
+}
+
+/**
  * Stops Chrome and waits until its helper processes are gone.
  *
  * Chrome spawns helpers that keep writing to the profile directory after
@@ -134,12 +147,18 @@ async function stopChrome(child) {
   signalGroup(child, 'SIGTERM');
   child.kill('SIGTERM');
   await exited(child);
-  for (let attempt = 0; attempt < 100; attempt++) {
-    if (!groupAlive(child)) return;
-    await new Promise((done) => setTimeout(done, 100));
-  }
+  if (await waitForEmptyGroup(child, 10)) return;
+
+  // The group kept running after the polite signal, so it gets the hard one.
   signalGroup(child, 'SIGKILL');
+  child.kill('SIGKILL');
   await exited(child);
+  if (await waitForEmptyGroup(child, 10)) return;
+
+  throw new Error(
+    'Chrome did not exit: its process group still has members, so the ' +
+      'profile directory cannot be removed',
+  );
 }
 
 /** Resolves with the first match of [pattern] in the child's [stream]. */
@@ -1036,9 +1055,14 @@ scenario('an EVE tab that lands after another sign-in replaced the cookie says s
 
 async function cleanup() {
   await Promise.allSettled([harness.stop(), caddy.stop()]);
-  for (const child of children) signalGroup(child, 'SIGKILL');
-  for (const child of children) child.kill('SIGKILL');
+  for (const child of children) {
+    signalGroup(child, 'SIGKILL');
+    child.kill('SIGKILL');
+  }
   for (const child of children) await exited(child);
+  // The parent of a group can be gone while its helpers are not, so the
+  // groups are waited for too before their directories are removed.
+  for (const child of children) await waitForEmptyGroup(child, 10);
   for (const profile of profiles) {
     rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
