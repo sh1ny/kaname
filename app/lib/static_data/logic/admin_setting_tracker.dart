@@ -41,7 +41,7 @@ final class AdminSettingView {
   /// Whether the pending write can be retried without overlapping transport.
   final bool canRetry;
 
-  /// The most recent definite refusal or setting-changed outcome.
+  /// The most recent definite answer shown for this write.
   final AdminAnswerOutcome? notice;
 }
 
@@ -61,6 +61,7 @@ final class AdminSettingTracker {
   bool _storedValue = false;
   _SettingWrite? _pending;
   AdminAnswerOutcome? _notice;
+  _SettingWrite? _confirmationCandidate;
   bool _disposed = false;
 
   /// The current snapshot, or `null` until a setting has been observed.
@@ -83,11 +84,7 @@ final class AdminSettingTracker {
 
   /// Incorporates a status observation without regressing the revision.
   void observe(bool value, SettingRevision revision) {
-    if (_disposed) return;
-    final previous = _revision;
-    if (previous != null && _compare(revision, previous) < 0) return;
-    _storedValue = value;
-    _revision = revision.copyWith();
+    if (_disposed || !_remember(value, revision, allowEqual: true)) return;
     final pending = _pending;
     if (pending != null) {
       if (_compare(revision, pending.revision) > 0) {
@@ -97,6 +94,28 @@ final class AdminSettingTracker {
       }
     }
     _onChanged();
+  }
+
+  bool _remember(
+    bool value,
+    SettingRevision revision, {
+    required bool allowEqual,
+  }) {
+    final previous = _revision;
+    final order = previous == null ? 1 : _compare(revision, previous);
+    if (order < 0 || (order == 0 && !allowEqual)) return false;
+    if (order > 0) {
+      if (_notice == AdminAnswerOutcome.settingConfirmed) _notice = null;
+      _revision = revision.copyWith();
+    }
+    _storedValue = value;
+    return true;
+  }
+
+  /// Drops success feedback without dropping the pending write or its value.
+  void endVisit() {
+    _confirmationCandidate = null;
+    if (_notice == AdminAnswerOutcome.settingConfirmed) _notice = null;
   }
 
   /// Starts a fresh write using the greatest known committed revision.
@@ -135,6 +154,7 @@ final class AdminSettingTracker {
     pending.inFlight = true;
     pending.saving = true;
     pending.attempts++;
+    _confirmationCandidate = pending;
     _onChanged();
     if (_disposed) return;
     final call = send(pending.value, pending.revision.copyWith(), pending.id);
@@ -192,6 +212,9 @@ final class AdminSettingTracker {
   /// The attempt did not run. A first attempt leaves nothing pending; a
   /// retry leaves the earlier attempts' unknown outcome as it was.
   void _notApplied(_SettingWrite pending) {
+    if (identical(_confirmationCandidate, pending)) {
+      _confirmationCandidate = null;
+    }
     if (identical(_pending, pending)) {
       pending.saving = false;
       if (pending.attempts <= 1) {
@@ -216,12 +239,23 @@ final class AdminSettingTracker {
     if ((outcome == AdminAnswerOutcome.settingConfirmed ||
             outcome == AdminAnswerOutcome.settingChanged) &&
         revision != null &&
-        value != null &&
-        (_revision == null || _compare(revision, _revision!) > 0)) {
-      _revision = revision.copyWith();
-      _storedValue = value;
+        value != null) {
+      _remember(value, revision, allowEqual: false);
+    }
+    var confirmedHere = false;
+    if (identical(_confirmationCandidate, pending)) {
+      _confirmationCandidate = null;
+      final currentRevision = _revision;
+      confirmedHere =
+          outcome == AdminAnswerOutcome.settingConfirmed &&
+          revision != null &&
+          currentRevision != null &&
+          _compare(revision, currentRevision) == 0 &&
+          value == _storedValue;
     }
     if (!identical(_pending, pending)) {
+      // A newer status can settle the switch before this write's own reply.
+      if (confirmedHere) _notice = outcome;
       _onChanged();
       return;
     }
@@ -229,7 +263,9 @@ final class AdminSettingTracker {
     if (outcome == AdminAnswerOutcome.settingConfirmed ||
         outcome == AdminAnswerOutcome.settingChanged) {
       _pending = null;
-      _notice = outcome == AdminAnswerOutcome.settingChanged ? outcome : null;
+      _notice = outcome == AdminAnswerOutcome.settingChanged || confirmedHere
+          ? outcome
+          : null;
     } else if (outcome == AdminAnswerOutcome.settingNotConfirmed) {
       pending.uncertain = true;
       _notice = null;

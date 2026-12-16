@@ -1,0 +1,9 @@
+# Account and menu release check
+
+`mise run build:web` produced a self-contained, single-threaded skwasm build. `mise run test:browser` passed all seven cases with Chrome for Testing 159 behind the deployment Caddyfile. The account page was the first signed-in destination. With WasmGC, Chrome requested `main.dart.wasm` and skwasm. Without it, the same build served `main.dart.js` and CanvasKit. Application files came from the install in both runs.
+
+The automated cases served a test image and refused image requests in turn on both renderers. Only the public portrait and two logo paths on the approved host were eligible for cross-origin picture loads. No Kaname credential header went with them. [The live check](browser-run.md) measured real public pictures separately. The blocked-image runs still reached the account and its controls. The picture widget tests kept initials and tickers in the original tile bounds.
+
+The visual check compared the page and open menu with pictures blocked at 1440 × 1080 and 390 × 844 in both light and dark themes. The page showed two cards across on desktop and one across on the phone. The chip kept the main's initials and status dot. The menu distinguished the main, the alternate and browser-only sign-out. The test install had no organisation or permission rules, so it showed the unavailable explanation rather than invented names or access.
+
+Chrome exposed the chip's main and character-menu label and the scope of Sign out to accessibility clients. The browser check opened Add from the menu and completed a link. Flutter tests exercised first focus, arrow keys, Enter, Escape, returning focus, a long name and a 390-pixel phone with text at 200% opening the menu and the alternate's details. This checks labels and navigation, not a human listening test or a native device build.

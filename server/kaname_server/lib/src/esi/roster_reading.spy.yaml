@@ -1,0 +1,8 @@
+class: RosterReading
+fields:
+  phase: String
+  generation: String
+  policy: String
+  permission: String
+  canRead: bool
+  needsRenewal: bool

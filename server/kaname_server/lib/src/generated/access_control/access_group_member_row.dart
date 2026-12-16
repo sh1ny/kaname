@@ -21,12 +21,14 @@ abstract class AccessGroupMemberRow
     this.id,
     required this.groupId,
     required this.accountId,
+    this.addedIdentityId,
   });
 
   factory AccessGroupMemberRow({
     int? id,
     required int groupId,
     required int accountId,
+    int? addedIdentityId,
   }) = _AccessGroupMemberRowImpl;
 
   factory AccessGroupMemberRow.fromJson(
@@ -36,6 +38,7 @@ abstract class AccessGroupMemberRow
       id: jsonSerialization['id'] as int?,
       groupId: jsonSerialization['groupId'] as int,
       accountId: jsonSerialization['accountId'] as int,
+      addedIdentityId: jsonSerialization['addedIdentityId'] as int?,
     );
   }
 
@@ -50,13 +53,21 @@ abstract class AccessGroupMemberRow
 
   int accountId;
 
+  /// Display only. The assignment always stays with accountId.
+  int? addedIdentityId;
+
   @override
   _is.Table<int?> get table => t;
 
   /// Returns a shallow copy of this [AccessGroupMemberRow]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
-  AccessGroupMemberRow copyWith({int? id, int? groupId, int? accountId});
+  AccessGroupMemberRow copyWith({
+    int? id,
+    int? groupId,
+    int? accountId,
+    int? addedIdentityId,
+  });
   @override
   Map<String, dynamic> toJson() {
     return {
@@ -64,6 +75,7 @@ abstract class AccessGroupMemberRow
       if (id != null) 'id': id,
       'groupId': groupId,
       'accountId': accountId,
+      if (addedIdentityId != null) 'addedIdentityId': addedIdentityId,
     };
   }
 
@@ -107,7 +119,13 @@ class _AccessGroupMemberRowImpl extends AccessGroupMemberRow {
     int? id,
     required int groupId,
     required int accountId,
-  }) : super._(id: id, groupId: groupId, accountId: accountId);
+    int? addedIdentityId,
+  }) : super._(
+         id: id,
+         groupId: groupId,
+         accountId: accountId,
+         addedIdentityId: addedIdentityId,
+       );
 
   /// Returns a shallow copy of this [AccessGroupMemberRow]
   /// with some or all fields replaced by the given arguments.
@@ -117,11 +135,15 @@ class _AccessGroupMemberRowImpl extends AccessGroupMemberRow {
     Object? id = _Undefined,
     int? groupId,
     int? accountId,
+    Object? addedIdentityId = _Undefined,
   }) {
     return AccessGroupMemberRow(
       id: id is int? ? id : this.id,
       groupId: groupId ?? this.groupId,
       accountId: accountId ?? this.accountId,
+      addedIdentityId: addedIdentityId is int?
+          ? addedIdentityId
+          : this.addedIdentityId,
     );
   }
 }
@@ -135,6 +157,9 @@ class AccessGroupMemberRowUpdateTable
 
   _is.ColumnValue<int, int> accountId(int value) =>
       _is.ColumnValue(table.accountId, value);
+
+  _is.ColumnValue<int, int> addedIdentityId(int? value) =>
+      _is.ColumnValue(table.addedIdentityId, value);
 }
 
 class AccessGroupMemberRowTable extends _is.Table<int?> {
@@ -143,6 +168,7 @@ class AccessGroupMemberRowTable extends _is.Table<int?> {
     updateTable = AccessGroupMemberRowUpdateTable(this);
     groupId = _is.ColumnInt('groupId', this);
     accountId = _is.ColumnInt('accountId', this);
+    addedIdentityId = _is.ColumnInt('addedIdentityId', this);
   }
 
   late final AccessGroupMemberRowUpdateTable updateTable;
@@ -151,8 +177,11 @@ class AccessGroupMemberRowTable extends _is.Table<int?> {
 
   late final _is.ColumnInt accountId;
 
+  /// Display only. The assignment always stays with accountId.
+  late final _is.ColumnInt addedIdentityId;
+
   @override
-  List<_is.Column> get columns => [id, groupId, accountId];
+  List<_is.Column> get columns => [id, groupId, accountId, addedIdentityId];
 }
 
 class AccessGroupMemberRowInclude extends _is.IncludeObject {

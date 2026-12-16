@@ -1,0 +1,10 @@
+class: RosterAccess
+fields:
+  rank: MemberState
+  tree: String
+  treeId: String?
+  contributors: List<MemberCharacter>
+  contributorCount: int
+  corporationCount: int
+  groups: List<String>
+  groupCount: int

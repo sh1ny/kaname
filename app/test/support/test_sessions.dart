@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/logic/sessions.dart';
 import 'package:kaname_app/shell/logic/session_actions.dart';
 
 final _origin = Uri.parse('https://kaname.test/api/');
@@ -85,10 +86,14 @@ final testAccountProvider = NotifierProvider<TestAccount, TestAccountState>(
 
 /// Binds the frame's session, busy flag and sign-out to [testAccountProvider].
 final List<Override> testAccountOverrides = [
+  desktopAccountProvider.overrideWith((_) async => null),
   connectedAccountSessionProvider.overrideWith(
     (ref) => ref.watch(testAccountProvider.select((state) => state.session)),
   ),
   accountBusyProvider.overrideWith(
+    (ref) => ref.watch(testAccountProvider.select((state) => state.busy)),
+  ),
+  signOutHereBusyProvider.overrideWith(
     (ref) => ref.watch(testAccountProvider.select((state) => state.busy)),
   ),
   signOutActionProvider.overrideWith(

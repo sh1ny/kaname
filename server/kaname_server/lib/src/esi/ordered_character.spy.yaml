@@ -1,0 +1,9 @@
+class: OrderedCharacter
+fields:
+  characterId: String
+  name: String
+  blocked: bool
+  state: MemberState
+  affiliation: MemberAffiliation?
+  revision: String
+  reading: RosterReading?

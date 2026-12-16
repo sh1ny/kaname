@@ -2,6 +2,9 @@ import 'package:kaname_client/kaname_client.dart';
 
 import 'admin_setting_tracker.dart';
 
+/// The exact builds reviewed before a rollback or Switch press.
+typedef RollbackBuilds = ({int from, int to});
+
 /// Public state of a reserved admin press or followed job (D8, D18).
 typedef AdminJobProgress = ({
   String id,
@@ -10,6 +13,8 @@ typedef AdminJobProgress = ({
   bool sending,
   bool noRecord,
   bool canRetry,
+  bool admitted,
+  RollbackBuilds? builds,
 });
 
 /// An action's message, separate from its reservation and viewer.
@@ -29,25 +34,31 @@ final class AdminJobSending extends AdminJobMessage {
 /// A typed answer to an admin send, including an interim answer or refusal.
 final class AdminJobAnswered extends AdminJobMessage {
   /// Presents [answer] as the message for [kind].
-  const AdminJobAnswered(this.kind, this.answer);
+  const AdminJobAnswered(this.kind, this.answer, {this.builds});
 
   /// The action that sent the request.
   final SdeAdminOperationKind kind;
 
   /// What the server said; contains no submitted key.
   final AdminAnswer answer;
+
+  /// Builds named in the exact confirmation, if this was a rollback.
+  final RollbackBuilds? builds;
 }
 
 /// The action's durable terminal result.
 final class AdminJobEnded extends AdminJobMessage {
   /// Presents the operation that ended, irrespective of the current key.
-  const AdminJobEnded(this.kind, this.operation);
+  const AdminJobEnded(this.kind, this.operation, {this.builds});
 
   /// The kind of action that ended.
   final SdeAdminOperationKind kind;
 
   /// The exact operation result, not that of unrelated static-data work.
   final AdminOperationView operation;
+
+  /// Builds named in the exact confirmation, if this was a rollback.
+  final RollbackBuilds? builds;
 }
 
 /// Following expired without the operation's terminal outcome.
@@ -65,6 +76,7 @@ typedef AdminSessionView = ({
   AdminJobProgress? job,
   AdminJobMessage? message,
   AdminSettingView? setting,
+  int? buildConfirmedAfterFailure,
 });
 
 /// The current admin authority and independent public job state (ADR 0018).
@@ -77,7 +89,7 @@ sealed class AdminSessionState {
 
 /// No current admin authority for this server.
 final class ReadOnlyAdmin extends AdminSessionState {
-  /// Keeps public progress readable without mutation controls.
+  /// Retains only this viewer's reservation, without mutation authority.
   const ReadOnlyAdmin(super.view);
 }
 

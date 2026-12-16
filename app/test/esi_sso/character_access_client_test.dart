@@ -20,6 +20,11 @@ void main() {
           '"generation":"2","phase":"deviceReserved","permission":"saved",'
           '"policy":"optional","blocked":false,"canRead":false,"canMove":false,'
           '"canAllow":false,"canRemove":true}',
+      for (final value in ['true', 'null', '1'])
+        '{"characterId":"456","characterName":"Alt","revision":"3",'
+            '"generation":"2","phase":"serverHeld","permission":"saved",'
+            '"policy":"optional","blocked":false,"canRead":true,"canMove":true,'
+            '"needsRenewal":$value,"canAllow":true,"canRemove":true}',
       '[]',
       'not-json',
     ]) {

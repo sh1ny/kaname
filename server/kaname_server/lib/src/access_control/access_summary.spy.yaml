@@ -6,3 +6,4 @@ fields:
   capabilityIds: List<String>
   managesGroups: bool
   ordinaryCapabilities: List<String>
+  groupProtocol: int?

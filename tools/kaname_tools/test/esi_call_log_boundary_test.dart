@@ -76,6 +76,30 @@ void main() {
     );
   });
 
+  test(
+    'assignment state does not become an unscoped rank or affiliation read',
+    () {
+      expect(
+        _violations('lib/src/esi/unscoped_endpoint.dart', '''
+        void copy() => gate.assignmentRank(permit, group);
+      '''),
+        ['lib/src/esi/unscoped_endpoint.dart: unscoped assignmentRank access'],
+      );
+      expect(
+        _violations('lib/src/access_control/access_group_store.dart', '''
+        void copy() {
+          reader.boundRankFor('anyone');
+          db.unsafeQuery('SELECT * FROM character_affiliation');
+        }
+      '''),
+        unorderedEquals([
+          'lib/src/access_control/access_group_store.dart: unscoped boundRankFor access',
+          'lib/src/access_control/access_group_store.dart: unscoped character_affiliation access',
+        ]),
+      );
+    },
+  );
+
   test('rejects a raw affiliation read with an interpolated predicate', () {
     expect(
       _violations('lib/src/esi/unscoped_endpoint.dart', r'''
@@ -116,6 +140,10 @@ const _owners = {
     'lib/src/kaname_serverpod.dart',
   },
   'boundRankFor': {_state, _capabilityGate},
+  'assignmentRank': {
+    _capabilityGate,
+    'lib/src/access_control/access_group_store.dart',
+  },
   'readExactProjection': {_capabilityGate},
 };
 

@@ -26,7 +26,7 @@
 // it and the test fires it once the order is set.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -151,6 +151,10 @@ const harness = {
       body: JSON.stringify({ state, character }),
     });
     assert.equal(reply.status, 200, 'the harness released the authorization page');
+  },
+  async advanceReportClock() {
+    const reply = await fetch(`${this.control}/advance-report-clock`, { method: 'POST' });
+    assert.equal(reply.status, 200, 'the report clock advanced after the browser read');
   },
   async stop() {
     if (!this.child) return;
@@ -285,7 +289,23 @@ async function launchBrowser(size = '1000,800') {
       browser.tabs.set(tab.targetId, tab);
       tab.ready = (async () => {
         await send('Page.enable', {}, sessionId);
-        await send('Fetch.enable', { patterns: [{ urlPattern: 'https://login.eveonline.com/*' }] }, sessionId);
+        await send('Network.enable', {}, sessionId);
+        if (browser.noWasmGC) {
+          // Simulate a browser that can't validate the loader's first Wasm probe.
+          await send('Page.addScriptToEvaluateOnNewDocument', {
+            source: `{
+              const validate = WebAssembly.validate;
+              WebAssembly.validate = () => {
+                WebAssembly.validate = validate;
+                return false;
+              };
+            }`,
+          }, sessionId);
+        }
+        await send('Fetch.enable', { patterns: [
+          { urlPattern: 'https://login.eveonline.com/*' },
+          { urlPattern: 'https://images.evetech.net/*' },
+        ] }, sessionId);
         await send('Page.addScriptToEvaluateOnNewDocument', { source: shim(browser.hold) }, sessionId);
         if (waitingForDebugger) await send('Runtime.runIfWaitingForDebugger', {}, sessionId);
       })();
@@ -296,7 +316,22 @@ async function launchBrowser(size = '1000,800') {
       const url = new URL(request.url);
       // The server's authorization address is CCP's own. The stand-in takes
       // its place, on a different site from the app.
-      if (url.pathname === '/authorize') {
+      if (url.hostname === 'images.evetech.net') {
+        if (browser.blockPictures) {
+          await send('Fetch.failRequest', { requestId, errorReason: 'ConnectionRefused' }, event.sessionId);
+        } else {
+          // One opaque pixel, served without making a real image request in CI.
+          await send('Fetch.fulfillRequest', {
+            requestId, responseCode: 200,
+            responseHeaders: [
+              { name: 'Content-Type', value: 'image/png' },
+              { name: 'Access-Control-Allow-Origin', value: '*' },
+            ],
+            body: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+          }, event.sessionId);
+        }
+        log.push({ method: 'harness.picture', sessionId: event.sessionId, request });
+      } else if (url.pathname === '/authorize') {
         await send(
           'Fetch.fulfillRequest',
           {
@@ -356,6 +391,44 @@ function makeTab(browser, tab) {
   const self = {
     targetId,
     sessionId,
+    async viewport(width, height) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width, height, deviceScaleFactor: 1, mobile: false,
+      }, sessionId);
+      assert.deepEqual(await self.eval('[innerWidth, innerHeight]'), [width, height]);
+    },
+    async scheme(value) {
+      await send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-color-scheme', value }],
+      }, sessionId);
+    },
+    async capture(path) {
+      await self.eval('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
+      const { data } = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
+      writeFileSync(path, Buffer.from(data, 'base64'));
+    },
+    async key(key, windowsVirtualKeyCode) {
+      for (const type of ['keyDown', 'keyUp']) {
+        await send('Input.dispatchKeyEvent', {
+          type, key, code: key, windowsVirtualKeyCode,
+        }, sessionId);
+      }
+    },
+    async gone(text) {
+      await self.eval(`new Promise((done) => {
+        const check = () => {
+          const present = [...document.querySelectorAll('flt-semantics')].some((node) =>
+            (node.getAttribute('aria-label') || node.textContent || '') === ${JSON.stringify(text)});
+          if (!present) {
+            observer.disconnect();
+            done(true);
+          }
+        };
+        const observer = new MutationObserver(check);
+        observer.observe(document, { subtree: true, childList: true, attributes: true });
+        check();
+      })`);
+    },
     /** Index into the browser's event log, to start a wait from. */
     mark: () => log.length,
     async navigate(url) {
@@ -403,13 +476,13 @@ function makeTab(browser, tab) {
       if (reply.exceptionDetails) throw new Error(`evaluate failed: ${JSON.stringify(reply.exceptionDetails)}`);
       return reply.result.value;
     },
-    /** Waits until the semantics tree has a node for [text]; returns its box. */
+    /** Waits until the semantics tree has a requested label; returns its text and box. */
     async label(text) {
-      const label = JSON.stringify(text);
+      const labels = JSON.stringify(Array.isArray(text) ? text : [text]);
       // A hung label wait names its text, and the hang guard prints what the
       // tab's semantics tree held instead.
       const entry = {
-        what: `${targetId.slice(0, 4)} shows ${label}`,
+        what: `${targetId.slice(0, 4)} shows one of ${labels}`,
         shown: () =>
           self.eval(`JSON.stringify([...document.querySelectorAll('flt-semantics')]
             .map((n) => n.getAttribute('aria-label') || n.textContent || '')
@@ -417,12 +490,12 @@ function makeTab(browser, tab) {
       };
       pending.add(entry);
       try {
-        return await self.findLabel(label);
+        return await self.findLabel(labels);
       } finally {
         pending.delete(entry);
       }
     },
-    async findLabel(label) {
+    async findLabel(labels) {
       const box = await self.eval(`new Promise((done) => {
         const find = () => {
           const placeholder = document.querySelector('flt-semantics-placeholder');
@@ -431,17 +504,20 @@ function makeTab(browser, tab) {
           const area = (node) => { const r = node.getBoundingClientRect(); return r.width * r.height; };
           // A button label may also start a shorter explanatory paragraph.
           const text = (node) => node.getAttribute('aria-label') || node.textContent || '';
+          const labels = ${labels};
           const matches = [...document.querySelectorAll('flt-semantics')]
-            .filter((node) => text(node).includes(${label}) && area(node) > 0)
+            .filter((node) => area(node) > 0 && labels.some((label) => text(node).includes(label)))
             .sort((a, b) => area(a) - area(b));
-          return matches.find((node) => text(node) === ${label}) ?? matches[0];
+          const node = matches.find((node) => labels.includes(text(node))) ?? matches[0];
+          return node && [node, labels.find((label) => text(node).includes(label))];
         };
         const check = () => {
-          const node = find();
-          if (!node) return;
+          const match = find();
+          if (!match) return;
+          const [node, text] = match;
           const r = node.getBoundingClientRect();
           observer.disconnect();
-          done({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+          done({ text, x: r.x + r.width / 2, y: r.y + r.height / 2 });
         };
         const observer = new MutationObserver(check);
         observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
@@ -489,6 +565,11 @@ function makeTab(browser, tab) {
     async location() {
       return self.eval('location.href');
     },
+    async back() {
+      const { currentIndex, entries } = await send('Page.getNavigationHistory', {}, sessionId);
+      assert.ok(currentIndex > 0, 'there is a previous history entry');
+      await send('Page.navigateToHistoryEntry', { entryId: entries[currentIndex - 1].id }, sessionId);
+    },
     /**
      * Brings the tab to the front, as a pilot switching back to it would.
      * Chrome draws no frame for a hidden tab, so a Flutter page shows its new
@@ -507,7 +588,7 @@ function makeTab(browser, tab) {
 // ---------------------------------------------------------------------------
 // Scenario steps shared by the scenarios.
 
-const accountSettings = '/settings#account';
+const accountSettings = '/settings/account';
 
 /** Opens [path] signed out, presses the sign-in button and returns the starting tab, the EVE tab and the attempt's state. */
 async function pressSignIn(browser, path) {
@@ -542,6 +623,73 @@ const outcomeOf = (tab) =>
 
 const scenarios = [];
 const scenario = (name, body) => scenarios.push({ name, body });
+
+scenario('Browser that gets the fallback', async () => {
+  const browser = await launchBrowser();
+  browser.noWasmGC = true;
+  try {
+    const tab = await browser.open(`${origin}/`);
+    await tab.label(arb.gateSignInButton);
+    const requests = browser.log.items
+      .filter((e) => e.method === 'Network.requestWillBeSent' && e.sessionId === tab.sessionId)
+      .map((e) => new URL(e.params.request.url))
+      .filter((url) => url.protocol === 'http:' || url.protocol === 'https:');
+    assert(requests.every((url) => url.origin === origin), 'app files load from the install');
+    assert(requests.some((url) => url.pathname === '/main.dart.js'));
+    assert(requests.some((url) => url.pathname.endsWith('/canvaskit.wasm')));
+    assert(!requests.some((url) => url.pathname === '/main.dart.wasm'));
+  } finally {
+    await browser.close();
+  }
+});
+
+for (const noWasmGC of [false, true]) {
+  scenario(`Optional pictures do not supply app assets (${noWasmGC ? 'CanvasKit' : 'skwasm'})`, async () => {
+    const browser = await launchBrowser('1200,1100');
+    browser.noWasmGC = noWasmGC;
+    browser.hold = true;
+    try {
+      const from = harness.log.length;
+      const { starter, eve, state } = await pressSignIn(browser, accountSettings);
+      await finishAtStandIn(state, 410, from);
+      await eve.answered();
+      await starter.front();
+      for (const blocked of [false, true]) {
+        browser.blockPictures = blocked;
+        const tab = blocked ? await browser.open(`${origin}${accountSettings}`) : starter;
+        await tab.label(arb.accountMain);
+        await tab.label(words('accountMoreFor', 'Pilot 410'));
+        await browser.log.wait('intercepted public portrait', (e) => e.method === 'harness.picture' && e.sessionId === tab.sessionId);
+        // Initials are decorative (excluded from the accessibility tree).
+        // Observe the card after the intercepted request instead of adding
+        // redundant semantics solely for the test.
+        if (blocked) {
+          await tab.press(words('accountMoreFor', 'Pilot 410'));
+          await tab.label(arb.characterNever);
+          assert.equal(await tab.has(arb.accountFailed), false);
+        }
+        const urls = [];
+        for (const e of browser.log.items) {
+          if (e.sessionId !== tab.sessionId || e.method !== 'Network.requestWillBeSent') continue;
+          const { request } = e.params;
+          const url = new URL(request.url);
+          if (!['http:', 'https:'].includes(url.protocol)) continue;
+          if (url.origin === origin) {
+            urls.push(url.pathname);
+          } else {
+            assert.equal(url.origin, 'https://images.evetech.net');
+            assert.match(url.pathname, /^\/(characters\/\d+\/portrait|(corporations|alliances)\/\d+\/logo)$/);
+            for (const header of Object.keys(request.headers)) {
+              assert.doesNotMatch(header, /^(authorization|cookie|x-kaname-.*)$/i);
+            }
+          }
+        }
+        assert(urls.some((path) => noWasmGC ? path.endsWith('/canvaskit.wasm') : /\/skwasm[^/]*\.wasm$/.test(path)));
+        assert(urls.includes(noWasmGC ? '/main.dart.js' : '/main.dart.wasm'));
+      }
+    } finally { await browser.close(); }
+  });
+}
 
 scenario('sign-in on the press, cookie, starting tab, generated RPC, add-character and Skills', async () => {
   // Keep the roster on screen without changing layout under the next press.
@@ -588,14 +736,15 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
     // A generated RPC the starting tab makes carries the cookie and succeeds.
     const { item: rpc } = await harness.log.wait(
       'a generated RPC with the cookie succeeds',
-      (e) => e.type === 'request' && e.path === '/memberRoster/page' && e.cookie && e.named && e.status === 200,
+      (e) => e.type === 'request' && e.path === '/memberRoster/ordered' && e.cookie && e.named && e.status === 200,
       from,
     );
     assert.equal(rpc.secFetchSite, 'same-origin');
     // A 200 is not a roster: the call can answer a typed denial or
     // unavailable. The starting tab must show the signed-in character as its
     // main, and neither failure text.
-    await starter.label(words('esiRosterMain', 'Pilot 410'));
+    await starter.label(arb.accountMain);
+    await starter.label('Pilot 410');
     for (const failure of [arb.esiSignedOut, arb.esiRosterUnavailable, arb.esiRosterBusy]) {
       assert.equal(await starter.has(failure), false, `the roster shows no failure: ${failure}`);
     }
@@ -603,7 +752,11 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
 
     // Add-character finishes on the callback; the starting tab hears it.
     const linkFrom = { browser: browser.log.length, harness: harness.log.length };
-    await starter.press(arb.esiRosterLink);
+    await starter.press(words('menuLabel', 'Pilot 410'));
+    await starter.label(arb.menuCharacters);
+    await starter.label(arb.menuBrowser);
+    await starter.press(arb.menuAddHint);
+    await starter.press(arb.gateSignInButton);
     const linkTab = await browser.nextTab(linkFrom.browser, starter);
     const { item: linkAuth } = await harness.log.wait(
       'the add-character attempt reaches the stand-in',
@@ -618,14 +771,14 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
     // The starting tab answers from behind the link tab, then shows the result.
     assert.equal((await linkTab.answered()).type, 'kaname-sign-in-seen');
     await starter.front();
-    await starter.label(arb.writeAdded);
+    await starter.label(words('accountAdded','Pilot 411'));
     // The roster refreshes by itself: with no press on the starting tab it
     // lists the character just linked. A stale roster waits here until the
     // test's own hang guard fails it.
     await starter.label('Pilot 411');
     assert.ok((await linkTab.location()).startsWith(`${origin}/auth/esi/callback`), 'add-character finishes on the callback');
 
-    await starter.press(words('accessDetailsFor', 'Pilot 411'));
+    await starter.press(words('accountMoreFor', 'Pilot 411'));
     await starter.label(arb.characterNever);
     await starter.press(arb.characterAllow);
     await starter.label(words('characterApproval', 'Pilot 411'));
@@ -664,26 +817,124 @@ scenario('sign-in on the press, cookie, starting tab, generated RPC, add-charact
  * tab navigates after its own two seconds, to the stored return address, and
  * opens signed in as the session it was issued.
  */
-async function closedStarter(path, landing) {
+async function closedStarter(path, landing, check, { character = 410, noAccess = false } = {}) {
   const browser = await launchBrowser();
   try {
     const from = harness.log.length;
     const { starter, eve, state } = await pressSignIn(browser, path);
     await starter.close();
     const mark = eve.mark();
-    await finishAtStandIn(state, 410, from);
+    await finishAtStandIn(state, character, from);
     const callback = await eve.mainFrame(`${origin}/auth/esi/callback`, mark);
     const landed = await eve.nextMainFrame(callback.index + 1);
     assert.equal(landed.url, `${origin}${landing}`, 'the exact landing address');
     await eve.front();
-    await eve.label(words('gateSignedInAs', 'Pilot 410'));
+    await eve.label(noAccess ? arb.gateNoAccessTitle : words('gateSignedInAs', `Pilot ${character}`));
+    await check?.(eve);
   } finally {
     await browser.close();
   }
 }
 
-scenario('closed starter lands on an accepted return address with its query and fragment', () =>
-  closedStarter('/settings?pane=one&x=%C3%A9#account', '/settings?pane=one&x=%C3%A9#account'));
+scenario('closed starter restores a Settings bookmark without an alias in history', () => {
+  const legacy = '/settings?pane=one&x=%C3%A9#account';
+  const canonical = `${origin}${accountSettings}?pane=one&x=%C3%A9`;
+  return closedStarter(legacy, legacy, async (tab) => {
+    await tab.label(arb.accountAdd);
+    assert.equal(await tab.location(), canonical, 'sign-in normalizes the entire return address');
+    await tab.navigate(`${origin}/settings/about`);
+    await tab.label(arb.settingsLicenceHint);
+    await tab.back();
+    await tab.label(arb.accountAdd);
+    assert.equal(await tab.location(), canonical, 'Back restores the canonical account link');
+  });
+});
+
+scenario('closed starter restores the game-data heading and repeated query values', () => {
+  const legacy = '/settings?pane=one&pane=two#game-data';
+  return closedStarter(legacy, legacy, async (tab) => {
+    await tab.label(arb.settingsDeviceGameData);
+    assert.equal(await tab.location(), `${origin}/settings/server?pane=one&pane=two#game-data`);
+  });
+});
+
+scenario('the old report bookmark opens the Admin report for its administrator', () => {
+  const legacy = '/settings/static-data/report';
+  return closedStarter(legacy, legacy, async (tab) => {
+    const { text: outcome } = await tab.label(
+      [arb.sdReportNoPrevious, arb.sdReportUnavailable, arb.adminAccessDenied,
+        arb.adminAccessUnavailable, arb.notFoundTitle],
+    );
+    assert.equal(await tab.location(), `${origin}/admin/static-data/report`);
+    assert.equal(outcome, arb.sdReportNoPrevious);
+    await harness.advanceReportClock();
+  });
+});
+
+scenario('the old report bookmark stays behind the gate for an account with no access', () => {
+  // 411 joined the administrator's account above; 412 is a separate account.
+  const legacy = '/settings/static-data/report';
+  return closedStarter(legacy, legacy, async (tab) => {
+    assert.equal(await tab.location(), `${origin}${legacy}`);
+    assert.equal(await tab.has(arb.sdReportTitle), false);
+  }, { character: 412, noAccess: true });
+});
+
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  scenario(`signed-in legacy access retains query and fragment without a Back loop at ${width}px`, () => {
+    const appearance = '/settings/appearance';
+    const access = '/corp/access';
+    const pages = [
+      ['appearance', appearance, arb.settingsAppearance],
+      ['install-health', '/admin/health', arb.installDatabase],
+      ['static-data', '/admin/static-data', arb.sdInstallEmpty],
+      ['change-report', '/admin/static-data/report', arb.sdReportNoPrevious],
+      ['corp-access', access, arb.corpNew],
+    ];
+    return closedStarter(appearance, appearance, async (tab) => {
+      await tab.viewport(width, height);
+      await tab.label(arb.settingsAppearance);
+      if (width === 390) {
+        await tab.press(arb.settingsPagesOpen);
+        await tab.label(arb.settingsPagesClose);
+        await tab.key('Escape', 27);
+        await tab.gone(arb.settingsPagesClose);
+        // Enter can reopen the drawer only if Escape returned to its opener.
+        await tab.key('Enter', 13);
+        await tab.label(arb.settingsPagesClose);
+        assert.equal(await tab.has(arb.pageAccessManagement), false);
+        await tab.key('Escape', 27);
+        await tab.gone(arb.settingsPagesClose);
+      }
+      const tail = '?via=old&via=bookmark#members';
+      await tab.navigate(`${origin}/settings/access${tail}`);
+      await tab.label(arb.corpNew);
+      assert.equal(await tab.location(), `${origin}${access}${tail}`);
+      await tab.back();
+      await tab.label(arb.settingsAppearance);
+      assert.equal(await tab.location(), `${origin}${appearance}`);
+      const evidence = process.env.KANAME_BROWSER_EVIDENCE_DIR;
+      for (const theme of evidence ? ['light', 'dark'] : ['light']) {
+        await tab.scheme(theme);
+        for (const [name, path, label] of pages) {
+          if (await tab.location() !== `${origin}${path}`) {
+            await tab.navigate(`${origin}${path}`);
+          }
+          const alternatives = name === 'change-report'
+            ? [label, arb.sdReportUnavailable, arb.adminAccessUnavailable]
+            : label;
+          const matched = await tab.label(alternatives);
+          assert.equal(matched.text, label, `${name} at ${width}px in ${theme}`);
+          assert.equal(await tab.location(), `${origin}${path}`);
+          if (name === 'change-report') await harness.advanceReportClock();
+          if (evidence) {
+            await tab.capture(join(evidence, `${name}-${width}-${theme}.png`));
+          }
+        }
+      }
+    });
+  });
+}
 
 scenario('closed starter lands on / for a rejected return address', () =>
   // Over 1,024 bytes once JSON-encoded: the server stores `/` instead.

@@ -47,7 +47,7 @@ void main() {
       harness.container.read(testAccountProvider.notifier).use(session);
       await tester.pumpAndSettle();
 
-      expect(find.text('Aster Vey'), findsOne);
+      expect(find.text('Signed in'), findsOne);
       _expectNoIds(tester, 'frame');
 
       await tester.tap(find.byKey(ShellKeys.chip));

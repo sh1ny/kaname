@@ -612,6 +612,24 @@ final class SsoSessions {
   /// Checks the deadline of a verified identity or a consumed browser attempt.
   bool proofIsFresh(DateTime deadline) => _wallNow().isBefore(deadline);
 
+  /// An actual main change invalidates every earlier Undo, including ABA.
+  /// PostgreSQL refuses the write on bigint overflow rather than wrapping.
+  static Future<void> replaceMain(
+    Session session,
+    Transaction tx,
+    int account,
+    int? main,
+  ) async {
+    await session.db.unsafeExecute(
+      '''
+      UPDATE member_account SET "mainIdentityId"=@main::bigint,"mainGeneration"="mainGeneration"+1
+      WHERE id=@account::bigint AND "mainIdentityId" IS DISTINCT FROM @main::bigint
+    ''',
+      transaction: tx,
+      parameters: QueryParameters.named({'account': account, 'main': main}),
+    );
+  }
+
   /// Creates a session only after the caller proves browser and app possession.
   /// A fresh owner change claims a new account; a stale proof cannot sign in.
   ///
@@ -734,10 +752,18 @@ final class SsoSessions {
         session,
         identity.copyWith(
           accountId: member,
+          linkDigest: null,
+          linkExpiresAt: null,
           awaitingSignIn: false,
           authorityRevision: nextRevision(identity),
         ),
-        columns: (t) => [t.accountId, t.awaitingSignIn, t.authorityRevision],
+        columns: (t) => [
+          t.accountId,
+          t.linkDigest,
+          t.linkExpiresAt,
+          t.awaitingSignIn,
+          t.authorityRevision,
+        ],
         transaction: transaction,
       );
       if (identity.wasDetached &&
@@ -800,7 +826,7 @@ final class SsoSessions {
     }
     if (!admit()) throw const SsoProofExpired();
     if (bootstrapEligible) {
-      await claimInitialAdministrator(session, transaction, member);
+      await claimInitialAdministrator(session, transaction, member, signer);
       if (!admit()) throw const SsoProofExpired();
     }
     return (
@@ -944,6 +970,8 @@ final class SsoSessions {
         characterName: claims.name,
         blocked: false,
         accountId: null,
+        linkDigest: null,
+        linkExpiresAt: null,
         wasDetached: true,
         awaitingSignIn: true,
         ownershipGeneration: identity.ownershipGeneration + 1,
@@ -954,6 +982,8 @@ final class SsoSessions {
         t.characterName,
         t.blocked,
         t.accountId,
+        t.linkDigest,
+        t.linkExpiresAt,
         t.wasDetached,
         t.awaitingSignIn,
         t.ownershipGeneration,
@@ -978,12 +1008,7 @@ final class SsoSessions {
       final main =
           await firstRemaining(unblocked: true) ??
           await firstRemaining(unblocked: false);
-      await MemberAccountRow.db.updateRow(
-        session,
-        MemberAccountRow(id: account, mainIdentityId: main),
-        columns: (t) => [t.mainIdentityId],
-        transaction: tx,
-      );
+      await replaceMain(session, tx, account, main);
     }
     await SsoSessionRow.db.deleteWhere(
       session,
@@ -1022,9 +1047,30 @@ final class SsoSessions {
     if (!admit()) throw const SsoProofExpired();
   }
 
+  /// Samples this pod's session clock after a caller has acquired its locks.
+  Future<DateTime> admissionTime(Session session, Transaction tx) async {
+    final time = await session.db.unsafeQuery(
+      'SELECT $_databaseUtc',
+      parameters: QueryParameters.named({'clock': _now?.call().toUtc()}),
+      transaction: tx,
+    );
+    return (time.single.single as DateTime).toUtc();
+  }
+
   /// Removes a bounded batch of expired session verifiers.
   Future<void> prune(Session session) => session.db.transaction((tx) async {
     await _boundIdentityWrite(session, tx);
+    await session.db.unsafeExecute(
+      '''
+      DELETE FROM access_group_search_window WHERE id IN (
+        SELECT id FROM access_group_search_window
+        WHERE "lastSearch" <= (SELECT $_databaseUtc) - interval '60 seconds'
+        ORDER BY "lastSearch",id LIMIT 128 FOR UPDATE SKIP LOCKED
+      )
+      ''',
+      parameters: QueryParameters.named({'clock': _now?.call().toUtc()}),
+      transaction: tx,
+    );
     await session.db.unsafeExecute(
       '''
       DELETE FROM esi_session WHERE id IN (

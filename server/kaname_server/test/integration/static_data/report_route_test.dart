@@ -17,7 +17,7 @@ import 'package:kaname_static_data/testing.dart';
 import 'package:path/path.dart' as p;
 import 'package:postgres/postgres.dart' as pg;
 import 'package:serverpod/serverpod.dart'
-    show PostgresDatabaseConfig, Serverpod, Session, UuidValue;
+    show PostgresDatabaseConfig, RedisConfig, Serverpod, Session, UuidValue;
 import 'package:test/test.dart';
 
 import '../support/announcer_support.dart' show FakeClock;
@@ -723,6 +723,9 @@ void _httpReportCases() {
     final http = HttpClient();
     addTearDown(() => http.close(force: true));
     server = await InProcessPod.start(
+      configOverride: (config) => config.copyWith(
+        redis: RedisConfig(enabled: false, host: 'localhost', port: 8091),
+      ),
       middleware: [
         (next) => (request) {
           // The deployed proxy strips /api/; a native reverse proxy strips its mount.
@@ -743,8 +746,36 @@ void _httpReportCases() {
       tokens: ReadWorkTokens(clock: clock),
       clock: clock,
     );
+    // Unlike the in-app view, this public contract still carries record keys.
+    final types = jsonDecode(_wireReportJson) as Map<String, Object?>;
+    final wire = jsonEncode({
+      ...types,
+      'files': [
+        ...(types['files'] as List<Object?>),
+        {
+          'file': 'npcCorporations.jsonl',
+          'status': 'both',
+          'added': {
+            'count': 2,
+            'keys': ['98000003'],
+            'truncated': true,
+          },
+          'removed': {'count': 0, 'keys': <String>[], 'truncated': false},
+          'changed': {
+            'count': 1,
+            'keys': ['98000004'],
+            'truncated': false,
+          },
+          'changedFields': {'description': 1},
+        },
+      ],
+    });
     await server.pod.withSession(
-      (session) => session.db.unsafeExecute(_wireReportSeed),
+      (session) => session.db.unsafeExecute('''
+$_wireBuildsSeed
+INSERT INTO sde_build_diff ("fromBuild", "toBuild", "createdAt", outcome, report, "reportBytes")
+VALUES (10, 11, '2026-11-02', 'succeeded', '$wire', octet_length('$wire'));
+'''),
     );
     for (final prefix in ['api', 'kaname']) {
       final current = await _getWireReport(
@@ -752,7 +783,21 @@ void _httpReportCases() {
         '${server.baseUrl}$prefix/static-data/report',
       );
       expect(current.outcome, api.StaticDataReportOutcome.reportReady);
-      expect(current.files?.single.added.keys, ['340']);
+      expect(
+        current.files!
+            .firstWhere((file) => file.file == 'types.jsonl')
+            .added
+            .keys,
+        ['340'],
+      );
+      final corporations = current.files!.firstWhere(
+        (file) => file.file == 'npcCorporations.jsonl',
+      );
+      expect(corporations.added.keys, ['98000003']);
+      expect(corporations.added.count, 2);
+      expect(corporations.added.cutOff, isTrue);
+      expect(corporations.changed.keys, ['98000004']);
+      expect(corporations.changedFields, {'description': 1});
     }
     final unavailable = await _getWireReport(
       http,

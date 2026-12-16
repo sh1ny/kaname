@@ -81,7 +81,7 @@ void main() {
     final container = statusContainer(client);
     addTearDown(container.dispose);
     container.read(serverStaticDataStatusProvider);
-    container.read(staticDataSettingsVisibleProvider.notifier).setVisible(true);
+    container.read(staticDataAdminVisibleProvider.notifier).setVisible(true);
     client.complete(snapshot(busy: true, build: 1));
     await tester.pump();
     for (var i = 0; i < 8; i++) {
@@ -101,9 +101,7 @@ void main() {
     expect(client.calls.length, 10);
     client.complete(snapshot(build: 2));
     await tester.pump();
-    container
-        .read(staticDataSettingsVisibleProvider.notifier)
-        .setVisible(false);
+    container.read(staticDataAdminVisibleProvider.notifier).setVisible(false);
   });
 
   testWidgets('Work starts between reads', (tester) async {
@@ -111,7 +109,7 @@ void main() {
     final container = statusContainer(client);
     addTearDown(container.dispose);
     container.read(serverStaticDataStatusProvider);
-    container.read(staticDataSettingsVisibleProvider.notifier).setVisible(true);
+    container.read(staticDataAdminVisibleProvider.notifier).setVisible(true);
     client.complete(snapshot());
     await tester.pump();
     await tester.pump(const Duration(seconds: 29));
@@ -125,9 +123,7 @@ void main() {
       ) as StatusShown).status.latestCheck?.outcome,
       SdeCheckOutcome.staged,
     );
-    container
-        .read(staticDataSettingsVisibleProvider.notifier)
-        .setVisible(false);
+    container.read(staticDataAdminVisibleProvider.notifier).setVisible(false);
   });
 
   testWidgets('Announcement during a read', (tester) async {
@@ -135,7 +131,7 @@ void main() {
     final container = statusContainer(client);
     addTearDown(container.dispose);
     container.read(serverStaticDataStatusProvider);
-    container.read(staticDataSettingsVisibleProvider.notifier).setVisible(true);
+    container.read(staticDataAdminVisibleProvider.notifier).setVisible(true);
     final bundles =
         container.read(staticDataProvider.notifier) as FakeStaticDataNotifier;
     bundles.announce(1);
@@ -155,9 +151,7 @@ void main() {
       ) as StatusShown).status.activeBuild,
       2,
     );
-    container
-        .read(staticDataSettingsVisibleProvider.notifier)
-        .setVisible(false);
+    container.read(staticDataAdminVisibleProvider.notifier).setVisible(false);
   });
 
   testWidgets('Reads fail while busy', (tester) async {
@@ -165,7 +159,7 @@ void main() {
     final container = statusContainer(client);
     addTearDown(container.dispose);
     container.read(serverStaticDataStatusProvider);
-    container.read(staticDataSettingsVisibleProvider.notifier).setVisible(true);
+    container.read(staticDataAdminVisibleProvider.notifier).setVisible(true);
     client.complete(snapshot(busy: true));
     await tester.pump();
     for (var i = 0; i < 3; i++) {
@@ -184,8 +178,6 @@ void main() {
     client.complete(snapshot());
     await tester.pump();
     expect(container.read(serverStaticDataStatusProvider), isA<StatusShown>());
-    container
-        .read(staticDataSettingsVisibleProvider.notifier)
-        .setVisible(false);
+    container.read(staticDataAdminVisibleProvider.notifier).setVisible(false);
   });
 }

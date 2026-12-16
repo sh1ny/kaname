@@ -1,0 +1,12 @@
+### One name match, with a selection only when addable.
+class: GroupMatch
+fields:
+  name: String
+  portrait: String
+  assigned: bool
+  selection: String?
+  main: String?
+  isMain: bool?
+  state: MemberState?
+  position: int?
+  equalNames: int?

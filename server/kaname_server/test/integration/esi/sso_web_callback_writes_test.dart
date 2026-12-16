@@ -490,6 +490,25 @@ void _legacy() {
     ]);
   });
 
+  test('session/end before a late EVE reply refuses both writes', () async {
+    final session = await permit();
+    final linking = await begin(session: session, link: true);
+    final granting = await begin(session: session, scoped: true);
+    final viewer = await post('viewer', {}, session: session);
+    final ref = (jsonDecode(viewer.body) as Map<String, Object?>)['sessionRef'];
+    expect(
+      (await post('session/end', {
+        'sessionRef': ref,
+      }, session: session)).statusCode,
+      200,
+    );
+    await callback(linking, _alt);
+    await callback(granting, _scoped);
+    expect(await outcomeOf(linking), 'notLinked');
+    expect(await outcomeOf(granting), 'notGranted');
+    expect(await accountOf(411), isNull);
+    expect(await holders(), 0);
+  });
   test('the starting session signed out first', () async {
     final session = await signIn(_main);
     final linking = await begin(session: session, link: true);

@@ -28,10 +28,15 @@ final class _Computer implements CharacterDesktop {
   @override
   String get clientId => 'configured';
   @override
-  AccountPilot get pilot =>
-      const AccountPilot(characterId: '2', name: 'Alt', holder: 'solo');
+  AccountPilot get pilot => const AccountPilot(
+    characterId: '2',
+    name: 'Alt',
+    holder: 'solo',
+    desktopSkills: DesktopSkills.authorized,
+  );
   bool canErase = true;
   bool erased = false;
+  Completer<void>? release;
   final events = <String>[];
   @override
   Future<LocalReading> localReading(String origin, String character) async => (
@@ -54,6 +59,7 @@ final class _Computer implements CharacterDesktop {
     if (erase) {
       events.add('erase');
       if (!canErase) return false;
+      await release?.future;
       erased = true;
       phase = LocalPhase.reserved;
     }
@@ -468,6 +474,42 @@ void main() {
             findsNothing,
           );
           expect(find.text('Unlink'), findsOneWidget);
+        });
+      },
+    );
+  }
+  for (final replace in [false, true]) {
+    testWidgets(
+      'Another call ends the session during local deletion: replace=$replace',
+      (t) async {
+        final s = assigned(LocalPhase.active);
+        final hold = s.computer.release = Completer<void>();
+        await s.open(t, (c) async {
+          await _press(t, _remove);
+          expect(s.computer.events, ['erase']);
+          final owner = c.read(accountProvider.notifier);
+          owner.rejectConnected(c.read(accountProvider).connected!);
+          await t.pumpAndSettle();
+          if (replace) {
+            await owner.start();
+            await owner.complete(code: '');
+            await t.pumpAndSettle();
+          }
+          hold.complete();
+          await t.pumpAndSettle();
+          expect(s.writes, isEmpty);
+          expect(s.computer.erased, isTrue);
+          const alert =
+              'Your sign-in ended. This computer had already deleted its EVE permission for one character. Sign in again to check your characters.';
+          expect(find.text(alert), replace ? findsNothing : findsOneWidget);
+          expect(
+            find.bySemanticsLabel(RegExp(RegExp.escape(alert))),
+            replace ? findsNothing : findsOneWidget,
+          );
+          if (!replace) {
+            expect(find.textContaining('Alt'), findsNothing);
+            expect(find.text('Try again'), findsNothing);
+          }
         });
       },
     );

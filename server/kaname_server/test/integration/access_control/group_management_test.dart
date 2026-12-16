@@ -17,14 +17,8 @@ void main() {
   late AccessPilot target;
   late String group;
 
-  Future<String> create(String label) async {
-    final answer = await install.asPilot(
-      admin,
-      (s) => install.endpoint.create(s, label, [_grant]),
-    );
-    expect(answer.status, AccessStatus.ok);
-    return answer.groupId!;
-  }
+  Future<String> create(String label) =>
+      install.publishers(admin, label: label);
 
   setUpAll(() async {
     install = AccessTestInstall(await ScratchDatabase.create());
@@ -43,25 +37,46 @@ void main() {
   Future<AccessStatus> setMember(
     AccessPilot actor,
     String groupId,
-    String account, {
-    bool assigned = true,
-  }) async => (await install.asPilot(
-    actor,
-    (s) => install.endpoint.setMember(s, groupId, account, assigned),
-  )).status;
+    String character,
+  ) async {
+    final isAdmin = actor == admin;
+    final ref = await install.selection(
+      actor,
+      int.parse(character),
+      group: group,
+      admin: isAdmin,
+    );
+    final revision = await install.revision(actor);
+    return (await install.asPilot(
+      actor,
+      (s) => install.endpoint.groupAssignment(
+        s,
+        groupId,
+        GroupRole.member,
+        isAdmin,
+        true,
+        ref,
+        revision,
+      ),
+    )).status;
+  }
 
-  Future<AccessStatus> delegate(bool assigned) async => (await install.asPilot(
+  Future<AccessStatus> delegate(bool assigned) => install.assign(
     admin,
-    (s) => install.endpoint.setManager(s, group, manager.account, assigned),
-  )).status;
+    12,
+    group: group,
+    role: GroupRole.manager,
+    add: assigned,
+  );
 
   Future<AccessStatus> archive() async => (await install.asPilot(
     admin,
-    (s) => install.endpoint.archive(s, group),
+    (s) async =>
+        install.endpoint.groupArchive(s, group, await install.revision(admin)),
   )).status;
 
   test('A disabled group grants nothing', () async {
-    expect(await setMember(admin, group, target.account), AccessStatus.ok);
+    expect(await setMember(admin, group, '13'), AccessStatus.ok);
     expect(await delegate(true), AccessStatus.ok);
     expect((await install.summary(target)).capabilityIds, contains(_grant));
     expect((await install.summary(manager)).managesGroups, isTrue);
@@ -79,7 +94,7 @@ void main() {
   });
 
   test('An archive cannot complete', () async {
-    expect(await setMember(admin, group, target.account), AccessStatus.ok);
+    expect(await setMember(admin, group, '13'), AccessStatus.ok);
     expect(await delegate(true), AccessStatus.ok);
     await install.db((s) async {
       await s.db.unsafeExecute('''
@@ -103,27 +118,32 @@ void main() {
     expect((await install.summary(manager)).managesGroups, isTrue);
   });
 
-  test('An administrator submits an invalid assignment', () async {
-    expect(await setMember(admin, group, '9999'), AccessStatus.notFound);
-    final updated = await install.asPilot(
-      admin,
-      (s) => install.endpoint.edit(s, group, 'Bad', ['access.admin']),
-    );
-    expect(updated.status, AccessStatus.invalid);
-    expect(await install.assignments(group), 1);
-    final row = await install.db(
-      (s) => AccessGroupRow.db.findById(s, int.parse(group)),
-    );
-    expect(row?.label, 'Publishers');
-  });
-
   test('A manager adds a member only in their assigned group', () async {
     final other = await create('Other');
     expect(await delegate(true), AccessStatus.ok);
-    expect(await setMember(manager, group, target.account), AccessStatus.ok);
+    final ref = await install.selection(
+      manager,
+      13,
+      group: group,
+      admin: false,
+    );
     expect(
-      await setMember(manager, other, target.account),
-      AccessStatus.denied,
+      (await install.assignment(
+        manager,
+        ref,
+        group: group,
+        admin: false,
+      ))['status'],
+      'ok',
+    );
+    expect(
+      (await install.assignment(
+        manager,
+        ref,
+        group: other,
+        admin: false,
+      ))['status'],
+      'denied',
     );
     expect((await install.summary(target)).capabilityIds, contains(_grant));
     expect(
@@ -132,68 +152,73 @@ void main() {
     );
     final page = await install.asPilot(
       manager,
-      (s) => install.endpoint.groups(s, null),
+      (s) => install.endpoint.groupIndex(s, null, null),
     );
     expect(page.groups.map((g) => g.id), [group]);
     expect(page.groups.single.grants, isNull);
     final members = await install.asPilot(
       manager,
-      (s) => install.endpoint.assignments(
-        s,
-        group,
-        AccessAssignmentKind.member,
-        null,
-      ),
+      (s) => install.endpoint.groupPeople(s, group, GroupRole.member, null),
     );
-    expect(members.accountIds, [target.account]);
+    expect(members.people.single.name, 'Pilot 13');
   });
 
   test('A manager tries to broaden their authority', () async {
     expect(await delegate(true), AccessStatus.ok);
     final protected = (await install.asPilot(
       admin,
-      (s) => install.endpoint.groups(s, null),
+      (s) => install.endpoint.groupIndex(s, null, null),
     )).groups.singleWhere((g) => g.isProtected).id;
     await install.asPilot(manager, (s) async {
       expect(
-        (await install.endpoint.edit(s, group, 'Changed', [])).status,
+        (await install.endpoint.groupRename(s, group, 'Changed', '0')).status,
         AccessStatus.denied,
       );
       expect(
-        (await install.endpoint.setManager(
+        (await install.endpoint.groupRight(
           s,
           group,
-          target.account,
-          true,
+          _grant,
+          false,
+          '0',
         )).status,
         AccessStatus.denied,
       );
       expect(
-        (await install.endpoint.archive(s, group)).status,
-        AccessStatus.denied,
-      );
-      expect(
-        (await install.endpoint.setMember(
-          s,
-          protected,
-          target.account,
-          true,
-        )).status,
-        AccessStatus.denied,
-      );
-      expect(
-        (await install.endpoint.setAdministrator(
-          s,
-          target.account,
-          true,
-        )).status,
-        AccessStatus.denied,
-      );
-      expect(
-        (await install.endpoint.assignments(
+        (await install.endpoint.groupAssignment(
           s,
           group,
-          AccessAssignmentKind.manager,
+          GroupRole.manager,
+          false,
+          true,
+          'invalid',
+          '0',
+        )).status,
+        AccessStatus.denied,
+      );
+      expect(
+        (await install.endpoint.groupArchive(s, group, '0')).status,
+        AccessStatus.denied,
+      );
+      for (final role in [GroupRole.member, GroupRole.administrator]) {
+        expect(
+          (await install.endpoint.groupAssignment(
+            s,
+            protected,
+            role,
+            true,
+            true,
+            'invalid',
+            '0',
+          )).status,
+          AccessStatus.denied,
+        );
+      }
+      expect(
+        (await install.endpoint.groupPeople(
+          s,
+          group,
+          GroupRole.manager,
           null,
         )).status,
         AccessStatus.denied,
@@ -207,6 +232,13 @@ void main() {
     expect(await delegate(true), AccessStatus.ok);
     final checked = Completer<void>();
     final release = Completer<void>();
+    final ref = await install.selection(
+      manager,
+      13,
+      group: group,
+      admin: false,
+    );
+    final version = await install.revision(manager);
     final pending = install.asPilot(manager, (s) async {
       final observed = ObservedDatabaseSession(
         s,
@@ -216,7 +248,15 @@ void main() {
         },
       );
       addTearDown(observed.close);
-      return install.endpoint.setMember(observed, group, target.account, true);
+      return install.endpoint.groupAssignment(
+        observed,
+        group,
+        GroupRole.member,
+        false,
+        true,
+        ref,
+        version,
+      );
     });
     try {
       await Future.any([
@@ -249,19 +289,21 @@ void main() {
       }),
     );
     try {
+      expect(await setMember(manager, '9999', '13'), AccessStatus.denied);
       expect(
-        await setMember(manager, '9999', target.account),
-        AccessStatus.denied,
+        (await install.assignment(
+          manager,
+          'malformed',
+          group: unrelated,
+          admin: false,
+        ))['status'],
+        'denied',
       );
-      expect(await setMember(manager, unrelated, '9999'), AccessStatus.denied);
       await Future.any([
         locked.future,
         lock.then((_) => fail('Unrelated group lock settled early')),
       ]);
-      expect(
-        await setMember(manager, unrelated, target.account),
-        AccessStatus.denied,
-      );
+      expect(await setMember(manager, unrelated, '13'), AccessStatus.denied);
     } finally {
       release.complete();
       await lock;
@@ -269,13 +311,13 @@ void main() {
   }, timeout: _hang);
 
   test('A singleton account with product data cannot be absorbed', () async {
-    expect(await setMember(admin, group, target.account), AccessStatus.ok);
+    expect(await setMember(admin, group, '13'), AccessStatus.ok);
     expect(await install.link(manager, 13), isFalse);
     expect((await install.summary(target)).capabilityIds, contains(_grant));
   });
 
   test('An archived group no longer prevents absorption', () async {
-    expect(await setMember(admin, group, target.account), AccessStatus.ok);
+    expect(await setMember(admin, group, '13'), AccessStatus.ok);
     expect(await archive(), AccessStatus.ok);
     expect(await install.link(manager, 13), isTrue);
     expect((await install.summary(target)).status, AccessStatus.denied);
@@ -284,6 +326,8 @@ void main() {
   test('An assignment and standalone retirement race', () async {
     final checked = Completer<void>();
     final release = Completer<void>();
+    final ref = await install.selection(admin, 13, group: group);
+    final version = await install.revision(admin);
     final pending = install.asPilot(admin, (s) async {
       final observed = ObservedDatabaseSession(
         s,
@@ -293,7 +337,15 @@ void main() {
         },
       );
       addTearDown(observed.close);
-      return install.endpoint.setMember(observed, group, target.account, true);
+      return install.endpoint.groupAssignment(
+        observed,
+        group,
+        GroupRole.member,
+        true,
+        true,
+        ref,
+        version,
+      );
     });
     try {
       await Future.any([
@@ -306,7 +358,7 @@ void main() {
     } finally {
       release.complete();
     }
-    expect((await pending).status, AccessStatus.notFound);
+    expect((await pending).issue, GroupIssue.moved);
     expect(await install.assignments(group), 1);
   }, timeout: _hang);
 
@@ -331,7 +383,7 @@ void main() {
           linkReady.future,
           pending.then((_) => fail('Link settled before its transaction')),
         ]);
-        expect(await setMember(admin, group, target.account), AccessStatus.ok);
+        expect(await setMember(admin, group, '13'), AccessStatus.ok);
       } finally {
         releaseLink.complete();
       }
@@ -350,30 +402,32 @@ void main() {
     );
     final first = await install.asPilot(
       admin,
-      (s) => install.endpoint.groups(s, null),
+      (s) => install.endpoint.groupIndex(s, null, null),
     );
     final second = await install.asPilot(
       admin,
-      (s) => install.endpoint.groups(s, first.next),
+      (s) => install.endpoint.groupIndex(s, null, first.next),
     );
     expect(first.groups, hasLength(50));
-    expect(second.groups.first.id, '9007199254741041');
+    expect(second.groups.map((g) => g.id), [
+      '9007199254741042',
+      '9007199254741043',
+      group,
+    ]);
     expect(second.next, isNull);
     await install.db(
       (s) => s.db.unsafeExecute('''
       INSERT INTO member_account (id) VALUES (9007199254740993);
+      INSERT INTO esi_identity (id,"accountId","characterId",owner,"characterName",blocked)
+        VALUES (9007199254740993,9007199254740993,9007199254740993,'synthetic','Pilot 9007199254740993',false);
+      UPDATE member_account SET "mainIdentityId"=id WHERE id=9007199254740993;
       '''),
     );
     expect(await setMember(admin, group, '9007199254740993'), AccessStatus.ok);
     final members = await install.asPilot(
       admin,
-      (s) => install.endpoint.assignments(
-        s,
-        group,
-        AccessAssignmentKind.member,
-        null,
-      ),
+      (s) => install.endpoint.groupPeople(s, group, GroupRole.member, null),
     );
-    expect(members.accountIds, ['9007199254740993']);
+    expect(members.people.single.portrait, '9007199254740993');
   });
 }

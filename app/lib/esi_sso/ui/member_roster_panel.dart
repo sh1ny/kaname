@@ -232,14 +232,11 @@ final class _AffiliationDetails extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          l10n.esiRosterCorporation(observation.corporationId),
-          style: style,
-        ),
+        Text(l10n.accountUnknownCorporation, style: style),
         Text(
           alliance == null
               ? l10n.esiRosterNoAlliance
-              : l10n.esiRosterAlliance(alliance),
+              : l10n.accountUnknownAlliance,
           style: style,
         ),
         Text(

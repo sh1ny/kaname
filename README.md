@@ -45,6 +45,10 @@ responses. The scheduler does not replay application calls.
 `mise run test:esi_scheduler` covers solo policy and loopback HTTP;
 `mise run test:server` also exercises the scheduler with real development
 Redis and independent isolates. Neither needs EVE credentials.
+For one server test file, run `mise run test:server:server -- test/path_test.dart`.
+That task and the browser check create a fresh embedded Postgres cluster and
+turn off `fsync` and `full_page_writes` for that cluster only. The live SDE
+import benchmark and direct `dart test` runs keep the default settings.
 
 ## Licence and attribution
 

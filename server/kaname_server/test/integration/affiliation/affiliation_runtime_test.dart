@@ -186,6 +186,7 @@ void main() {
       });
       expect(f.wire, isEmpty);
     },
+    timeout: const Timeout(Duration(minutes: 3)),
   );
 
   test(
@@ -244,8 +245,17 @@ void main() {
       };
       await f.pod.withSession((s) async {
         final id = (await f.addIdentity(s, 101)).id!;
+        final runtime = f.runtime!;
+        expect(runtime.latestSweep.phase, AffiliationSweepPhase.notYetRun);
+        final startedAt = f.now;
         final active = AffiliationRuntime.dispatchSweep(s, _startup);
         await first.future;
+        final running = runtime.latestSweep;
+        expect(running, (
+          phase: AffiliationSweepPhase.running,
+          startedAt: startedAt,
+          finishedAt: null,
+        ));
         try {
           await f.clock.advance(_hour);
           expect(
@@ -256,11 +266,25 @@ void main() {
             await AffiliationRuntime.dispatchFirstKnown(s, id),
             AffiliationDispatch.completed,
           );
+          expect(
+            await AffiliationRuntime.dispatchSweep(s, (
+              boot: 'previous',
+              slot: 1,
+            )),
+            AffiliationDispatch.stale,
+          );
+          expect(runtime.latestSweep, running);
           expect(f.log, contains('affiliation: sweep coalesced'));
         } finally {
+          f.now = startedAt.add(const Duration(minutes: 5));
           unblock.complete();
           await active;
         }
+        expect(runtime.latestSweep, (
+          phase: AffiliationSweepPhase.completed,
+          startedAt: startedAt,
+          finishedAt: f.now,
+        ));
         await f.clock.advance(_hour);
         expect(
           await AffiliationRuntime.dispatchSweep(s, (boot: 'current', slot: 2)),
@@ -305,6 +329,12 @@ void main() {
             hasNextPage
                 ? AffiliationDispatch.stopped
                 : AffiliationDispatch.completed,
+          );
+          expect(
+            f.runtime!.latestSweep.phase,
+            hasNextPage
+                ? AffiliationSweepPhase.interrupted
+                : AffiliationSweepPhase.completed,
           );
           expect((await AffiliationStore(s).read(101))?.corporationId, 42);
           expect(f.wire, hasLength(1));
@@ -352,6 +382,48 @@ void main() {
     expect(atClose?.corporationId, 42);
     expect(batches.single, hasLength(1000));
     expect(runtime.closes, 1);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test(
+    'A refused or incomplete batch does not make the sweep an all-clear',
+    () async {
+      final f = await AffiliationFixture.open();
+      await f.pod.withSession((s) async {
+        final identity = await f.addIdentity(s, 101);
+        f.respond = (_) async => jsonReply(200, []);
+        expect(
+          await AffiliationRuntime.dispatchSweep(s, _startup),
+          AffiliationDispatch.completed,
+        );
+        final incomplete = f.runtime!.latestSweep;
+        expect(incomplete.phase, AffiliationSweepPhase.completedWithIssues);
+        f.now = f.now.add(const Duration(minutes: 1));
+        await AffiliationRuntime.dispatchFirstKnown(s, identity.id!);
+        expect(f.runtime!.latestSweep, incomplete);
+      });
+    },
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  test('A sweep that cannot read the registry reports failure', () async {
+    final f = await AffiliationFixture.open();
+    await f.pod.withSession((s) async {
+      await s.db.unsafeExecute(
+        'ALTER TABLE esi_identity RENAME TO unavailable_identity',
+      );
+      try {
+        expect(
+          await AffiliationRuntime.dispatchSweep(s, _startup),
+          AffiliationDispatch.failed,
+        );
+        expect(f.runtime!.latestSweep.phase, AffiliationSweepPhase.failed);
+        expect(f.wire, isEmpty);
+      } finally {
+        await s.db.unsafeExecute(
+          'ALTER TABLE unavailable_identity RENAME TO esi_identity',
+        );
+      }
+    });
   }, timeout: const Timeout(Duration(minutes: 3)));
 
   test('startup and hourly calls send bounded anonymous batches for the whole registry', () async {

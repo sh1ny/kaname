@@ -1,21 +1,29 @@
 accessControl:
   - summary:
-  - groups:
-  - assignments:
-  - create:
-  - edit:
-  - archive:
-  - setMember:
-  - setManager:
-  - setAdministrator:
+  - installedPolicy:
+  - affiliationSweep:
+  - groupIndex:
+  - groupPeople:
+  - groupSearch:
+  - groupCreate:
+  - groupRename:
+  - groupRight:
+  - groupArchive:
+  - groupCheck:
+  - groupAssignment:
+  - groupAssignmentCheck:
 esiCallLog:
   - ownRows:
   - routeCounts:
 memberAccount:
   - makeMain:
   - unlinkCharacter:
+  - chooseMain:
+  - removeCharacter:
 memberRoster:
   - page:
+  - ordered:
+  - labels:
 health:
   - check:
 staticDataAdmin:

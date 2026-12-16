@@ -340,7 +340,7 @@ void main() {
         expect(f.wire, isEmpty);
       }),
     );
-  });
+  }, timeout: _hangGuard);
 
   test('failed enqueue or lookup leaves auth successful and the next sweep covers the identity', () async {
     var callbacks = 0;

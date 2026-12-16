@@ -7,6 +7,60 @@ import 'account.dart';
 import 'session_platform.dart';
 import 'sign_in.dart';
 
+/// The no-access page owns only the current check, never the viewer.
+sealed class AccessCheck {
+  const AccessCheck();
+}
+
+/// The last confirmed denial. No time means the pilot hasn't pressed Check.
+final class AccessDenied extends AccessCheck {
+  const AccessDenied([this.checkedAt]);
+  final DateTime? checkedAt;
+}
+
+/// The existing viewer is being checked without blocking Sign out or Return.
+final class AccessPending extends AccessCheck {
+  const AccessPending();
+}
+
+/// The current standing could not be established.
+final class AccessUnknown extends AccessCheck {
+  const AccessUnknown();
+}
+
+/// A manual recheck for this gate and credential only.
+final gateCheckProvider = NotifierProvider.autoDispose<GateCheck, AccessCheck>(
+  GateCheck.new,
+);
+
+/// Shares one request until an answer, timeout or viewer change.
+final class GateCheck extends Notifier<AccessCheck> {
+  Future<void>? _pending;
+  @override
+  AccessCheck build() {
+    ref.watch(connectedAccountBindingProvider);
+    ref.watch(accountProvider.select((a) => a is AccountIdle));
+    _pending = null;
+    return const AccessDenied();
+  }
+
+  /// Asks about the signed-in session without starting a new sign-in.
+  Future<void> check() => _pending ??= _read();
+
+  Future<void> _read() async {
+    final active = ref;
+    state = const AccessPending();
+    final known = await active
+        .read(accountProvider.notifier)
+        .reloadViewer(checkingAccess: true);
+    if (!active.mounted) return;
+    _pending = null;
+    state = known
+        ? AccessDenied(active.read(serverCheckClockProvider)().toLocal())
+        : const AccessUnknown();
+  }
+}
+
 /// What the app shows in place of, or around, its frame.
 sealed class GateState {
   const GateState();

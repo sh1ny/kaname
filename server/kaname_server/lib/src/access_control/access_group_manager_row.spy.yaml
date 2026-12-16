@@ -5,6 +5,8 @@ serverOnly: true
 fields:
   groupId: int, relation(parent=access_group, onDelete=Restrict)
   accountId: int, relation(parent=member_account, onDelete=Restrict)
+  ### Never infer a character for assignments predating name search.
+  addedIdentityId: int?, relation(parent=esi_identity, onDelete=SetNull)
 indexes:
   access_group_manager_unique:
     fields: groupId, accountId

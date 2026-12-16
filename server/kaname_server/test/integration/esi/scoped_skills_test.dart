@@ -36,6 +36,7 @@ void _target() {
       'totalSp': 1200,
     });
     expect(f.wires, [('/characters/410/skills', 'test-access-410')]);
+    await f.drainReceipts();
     expect(f.receipts.single.character, 410);
     expect(f.receipts.single.member, f.account);
     expect((await f.readSkills(id: 409)).statusCode, 403);
@@ -69,6 +70,7 @@ void _target() {
       expect(response.statusCode, change == 'revoke' ? 401 : 403);
       if (change == 'revision') expect(response.body, contains('staleTarget'));
       expect(f.wires, isEmpty);
+      await f.drainReceipts();
       expect(f.receipts, isEmpty);
     });
   }
@@ -110,6 +112,7 @@ void _target() {
     }
     expect((await read).statusCode, 200);
     expect(f.wires, hasLength(1));
+    await f.drainReceipts();
     expect(f.receipts.single.member, f.account);
   }, timeout: const Timeout(Duration(minutes: 3)));
 
@@ -135,6 +138,7 @@ void _target() {
     expect((await read).statusCode, 200);
     expect((await f.readSkills(revision: '1')).statusCode, 403);
     expect(f.wires, hasLength(1));
+    await f.drainReceipts();
     expect(f.receipts.single.character, 410);
   }, timeout: const Timeout(Duration(minutes: 3)));
 

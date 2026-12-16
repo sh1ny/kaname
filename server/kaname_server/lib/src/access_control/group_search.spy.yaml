@@ -1,0 +1,8 @@
+### Bounded results for a single role, never a continuation or directory.
+class: GroupSearch
+fields:
+  status: AccessStatus
+  matches: List<GroupMatch>
+  more: bool, default=false
+  ambiguous: bool, default=false
+  limited: bool, default=false

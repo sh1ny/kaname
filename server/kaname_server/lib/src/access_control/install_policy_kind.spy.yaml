@@ -1,0 +1,6 @@
+### Selects the installed organisation tree or member-state rules.
+enum: InstallPolicyKind
+serialized: byName
+values:
+  - tree
+  - rules

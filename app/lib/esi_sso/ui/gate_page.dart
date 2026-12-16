@@ -1,13 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../access_control/logic/access_visibility.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
+import '../../settings/settings_sections.dart';
 import '../../shell/logic/area_visibility.dart';
 import '../data/account_types.dart';
 import '../data/connected_account.dart';
@@ -16,6 +19,7 @@ import '../logic/account.dart';
 import '../logic/session_gate.dart';
 import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
+import 'account_actions.dart';
 import 'character_unlink_dialog.dart';
 import 'sign_in_keys.dart';
 
@@ -46,9 +50,20 @@ class GateHost extends ConsumerWidget {
     final notice = ref.watch(signInProvider.select((state) => state.notice));
     return Column(
       children: [
-        if (notice != null)
+        if (notice != null &&
+            !(notice is WriteNotice &&
+                (notice.addition != null || notice.unknownLink)))
           GateNoticeBar(key: SignInKeys.noticeBar, notice: notice),
-        Expanded(key: const ValueKey('gate.frame'), child: frame()),
+        Expanded(
+          key: const ValueKey('gate.frame'),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              frame(),
+              AccountNotices(location: location),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -267,13 +282,13 @@ class _NoAccess extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final account = ref.read(accountProvider.notifier);
+    final check = ref.watch(gateCheckProvider);
+    final pending = check is AccessPending;
+    final viewer = ref.watch(accountProvider);
     final desktop = hasDesktopHolder
         ? ref.watch(desktopAccountProvider).value
         : null;
-    final mayReturn = desktopMayReturn(
-      desktop,
-      ref.watch(accountProvider).connected,
-    );
+    final mayReturn = desktopMayReturn(desktop, viewer.connected);
     // Only the replacement is said here: this tab's own sign-in notice is not
     // offered to an account that cannot open the frame.
     final notice = ref.watch(
@@ -289,15 +304,50 @@ class _NoAccess extends ConsumerWidget {
           GateNoticeBar(key: SignInKeys.noticeBar, notice: notice),
           const SizedBox(height: EmberSpace.md),
         ],
-        _Heading(l10n.gateNoAccessTitle),
+        Focus(
+          autofocus: true,
+          skipTraversal: true,
+          child: _Heading(l10n.gateNoAccessTitle),
+        ),
         const SizedBox(height: EmberSpace.sm),
-        _Body(l10n.gateNoAccessBody),
+        _Body(l10n.gateNoAccessBody(viewer.connected!.pilot.name)),
+        if (check case AccessDenied(:final checkedAt?)) ...[
+          const SizedBox(height: EmberSpace.sm),
+          Semantics(
+            liveRegion: true,
+            child: _Body(
+              l10n.gateChecked(
+                DateFormat.Hm(l10n.localeName).format(checkedAt),
+              ),
+            ),
+          ),
+        ],
+        if (check is AccessUnknown) ...[
+          const SizedBox(height: EmberSpace.sm),
+          Semantics(liveRegion: true, child: _Body(l10n.gateCheckFailed)),
+        ],
         const SizedBox(height: EmberSpace.lg),
         Wrap(
           spacing: EmberSpace.sm,
           runSpacing: EmberSpace.sm,
           children: [
-            FilledButton(
+            Semantics(
+              liveRegion: pending,
+              enabled: !pending && viewer is AccountIdle,
+              label: pending ? l10n.gateCheckingAccess : null,
+              excludeSemantics: pending,
+              child: FilledButton(
+                onPressed: viewer is AccountIdle
+                    ? () => unawaited(
+                        ref.read(gateCheckProvider.notifier).check(),
+                      )
+                    : null,
+                child: Text(
+                  pending ? l10n.serverChecking : l10n.serverCheckAgain,
+                ),
+              ),
+            ),
+            TextButton(
               key: SignInKeys.noAccessSignOut,
               onPressed: () => unawaited(account.signOut()),
               child: Text(l10n.chipSignOut),
@@ -397,13 +447,22 @@ class _SignInPageState extends ConsumerState<SignInPage> {
   }
 
   String? _pageName(AppLocalizations l10n) {
-    final path = widget.location.path;
-    for (final area in ref.read(areaRegistryProvider).areas) {
-      for (final page in area.pages) {
-        if (page.path == path) return page.label(l10n);
-      }
+    final location = widget.location;
+    final path = location.path;
+    if (path == '/settings' && location.fragment.isEmpty) {
+      return l10n.navSettings;
     }
-    return null;
+    final canonical = canonicalSettingsLocation(location, standalone: false);
+    final destination = canonical?.path ?? path;
+    if (destination == corpPath) return l10n.areaCorp;
+    if (destination == adminLandingPath || path == legacyStaticDataReportPath) {
+      return l10n.areaAdmin;
+    }
+    final page = ref.read(areaRegistryProvider).pageAt(destination);
+    if (page == null) return null;
+    return destination.startsWith('$adminLandingPath/')
+        ? l10n.areaAdmin
+        : page.label(l10n);
   }
 
   String get _returnTo {
@@ -452,7 +511,16 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     final enabled = usable && !working && !waiting && !flow.starting;
     final browser = account is AccountBrowser ? account : null;
     final words = flow.words;
-    final ended = account is AccountIdle && account.sessionEnded;
+    final ended =
+        account is AccountIdle &&
+        (account.sessionEnded || account.removedSigner != null);
+    final endedText = switch (account) {
+      AccountIdle(interruptedDeletion: true) => l10n.accountDeletionInterrupted,
+      AccountIdle(removedSigner: final signer?) => l10n.accountSelfRemoved(
+        signer,
+      ),
+      _ => l10n.gateSessionEnded,
+    };
     final heading = name == null
         ? _Heading(l10n.gateSignInGeneric, widgetKey: SignInKeys.headingGeneric)
         : Semantics(
@@ -488,12 +556,12 @@ class _SignInPageState extends ConsumerState<SignInPage> {
               liveRegion: true,
               excludeSemantics: true,
               label:
-                  '${l10n.gateSessionEnded} ${name == null ? l10n.gateSignInGeneric : '${l10n.gateSignInToOpen} $name'}',
+                  '$endedText ${name == null ? l10n.gateSignInGeneric : '${l10n.gateSignInToOpen} $name'}',
               child: heading,
             ),
           ),
           const SizedBox(height: EmberSpace.md),
-          ExcludeSemantics(child: _Body(l10n.gateSessionEnded)),
+          ExcludeSemantics(child: _Body(endedText)),
           if (account.localDeletionDenied) ...[
             const SizedBox(height: EmberSpace.sm),
             Semantics(
@@ -501,8 +569,11 @@ class _SignInPageState extends ConsumerState<SignInPage> {
               child: _Body(l10n.gateLocalDeletionDenied),
             ),
           ],
-          const SizedBox(height: EmberSpace.sm),
-          _Body(l10n.gateSessionExpiry),
+          if (account.removedSigner == null &&
+              !account.interruptedDeletion) ...[
+            const SizedBox(height: EmberSpace.sm),
+            _Body(l10n.gateSessionExpiry),
+          ],
         ] else
           heading,
         const SizedBox(height: EmberSpace.lg),

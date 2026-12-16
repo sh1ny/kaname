@@ -1,3 +1,4 @@
+import 'package:http/http.dart' as http;
 import 'package:kaname_client/kaname_client.dart';
 
 import 'credential_client.dart';
@@ -12,7 +13,7 @@ abstract interface class CallLogAccess {
   Future<EsiRouteCountPage> totals();
 }
 
-/// A viewer-scoped generated client for the Settings call-log panel.
+/// A viewer-scoped generated client for own receipts and released totals.
 final class ClientCallLog implements CallLogAccess {
   /// Binds the client to [base] and a credential already checked for that
   /// origin.
@@ -20,7 +21,11 @@ final class ClientCallLog implements CallLogAccess {
     Uri base,
     SessionCredential credential, {
     KanameClientFactory factory = const KanameClientFactory(),
-  }) : _client = factory.build(base, credential);
+  }) : _client = factory.build(
+         base,
+         credential,
+         httpClient: credential is BearerCredential ? http.Client() : null,
+       );
 
   final Client _client;
 

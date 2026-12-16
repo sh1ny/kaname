@@ -16,6 +16,104 @@ part 'sessions_client.dart';
 
 final _random = Random.secure();
 
+/// Result of an exact, keep-only undo. Unknown is never a refusal.
+enum UndoResult { undone, expired, refused, denied, unknown }
+
+/// The verified owner changed or already has a durable account.
+final class RefusedAddition extends AccountAddition {
+  const RefusedAddition({required this.changedOwner, required this.name});
+
+  /// EVE's verified name, not a lookup of the other account.
+  final String name;
+
+  /// True only when the owner fingerprint no longer matched.
+  final bool changedOwner;
+}
+
+/// A confirmed addition result, never inferred from a later roster.
+sealed class AccountAddition {
+  const AccountAddition();
+
+  static AccountAddition? _parse(Object? input) {
+    if (input
+        case {
+              'status': 'ownershipChanged' || 'onAnotherAccount',
+              'characterName': final String name,
+            } &&
+            final Map<String, Object?> value
+        when value.length == 2 && name.isNotEmpty && name.length <= 200) {
+      return RefusedAddition(
+        name: name,
+        changedOwner: value['status'] == 'ownershipChanged',
+      );
+    }
+    if (input
+        case {
+              'status': final String status,
+              'characterId': final String id,
+              'characterName': final String name,
+            } &&
+            final Map<String, Object?> body) {
+      if (!RegExp(r'^[1-9][0-9]{0,18}$').hasMatch(id) ||
+          name.isEmpty ||
+          name.length > 200) {
+        return null;
+      }
+      if (status == 'alreadyLinked' && body.length == 3) {
+        return RepeatAddition(name);
+      }
+      if (body
+          case {
+            'undoProof': final String proof,
+            'expiresAt': final String expiry,
+          }
+          when (status == 'absorbed' || status == 'added') &&
+              body.length == 5) {
+        final until = DateTime.tryParse(expiry);
+        if (until != null &&
+            until.isUtc &&
+            ConnectedAccount._shape.hasMatch(proof)) {
+          return AddedCharacter._(id, name, status == 'absorbed', proof);
+        }
+      }
+    }
+    return null;
+  }
+}
+
+/// The older interface confirms membership but cannot distinguish a repeat.
+final class LegacyAddition extends AccountAddition {
+  const LegacyAddition();
+}
+
+/// The approved character was already present.
+final class RepeatAddition extends AccountAddition {
+  const RepeatAddition(this.name);
+
+  /// Verified character name.
+  final String name;
+}
+
+/// Exact addition. The private proof never leaves the credential-bound client.
+final class AddedCharacter extends AccountAddition {
+  const AddedCharacter._(
+    this.characterId,
+    this.name,
+    this.retired,
+    this._proof,
+  );
+
+  /// Linked EVE character, not the signing identity.
+  final String characterId;
+
+  /// Name returned by the approval.
+  final String name;
+
+  /// Whether the old account was retired.
+  final bool retired;
+  final String _proof;
+}
+
 /// A new browser attempt. The proof stays in the initiating app's memory.
 final class ConnectedAttempt {
   const ConnectedAttempt._(
@@ -249,6 +347,41 @@ final class ConnectedSession implements HolderRemote {
   @override
   String get origin => _api.origin;
 
+  /// This operation has no delete-permission option and cannot be replayed as unlink.
+  Future<UndoResult> undo(AddedCharacter addition) async {
+    final answer = await _api._request(
+      'undo-link',
+      {'characterId': addition.characterId, 'proof': addition._proof},
+      credential: credential,
+      keepAuthStatus: true,
+    );
+    if (answer.code == 401) return UndoResult.denied;
+    final body = answer.body;
+    if (answer.code != 200 ||
+        body is! Map<String, Object?> ||
+        body.length != 1) {
+      return UndoResult.unknown;
+    }
+    return switch (body['status']) {
+      'undone' => UndoResult.undone,
+      'refused' => UndoResult.refused,
+      'expired' => UndoResult.expired,
+      _ => UndoResult.unknown,
+    };
+  }
+
+  /// Collect only after the web callback reports a successful link. No
+  /// credential is ever submitted through a broadcast or callback URL.
+  Future<AccountAddition?> collectLink(WebAttempt attempt) async {
+    if (attempt.kind != WebAttemptKind.link) return null;
+    if (!pilot.orderedAccount) return const LegacyAddition();
+    final reply = await _api._request('link-result', {
+      'attemptId': attempt._id,
+      'proof': attempt._proof,
+    }, credential: credential);
+    return reply.code == 200 ? AccountAddition._parse(reply.body) : null;
+  }
+
   /// Binds every step to the selected roster entry and this exact credential.
   HolderRemote moveFor(
     AccountPilot target,
@@ -292,7 +425,12 @@ final class ConnectedSession implements HolderRemote {
               when body.length == 1 && body['status'] == 'signInRequired':
             return const ViewerRefreshInvalid._();
           case (code: 200, body: final Map<String, Object?> body):
-            final current = AccountPilot.parse(body);
+            // Missing standing is compatible with older native installations,
+            // but cannot establish a grant after an explicit denial.
+            final current = AccountPilot.parse(
+              body,
+              strictStanding: pilot.standing == AccountStanding.noAccess,
+            );
             if (current != null &&
                 current.characterId == pilot.characterId &&
                 current.memberId == pilot.memberId &&
@@ -814,6 +952,7 @@ final class ConnectedAccount {
     final reply = await _request(target == null ? 'begin' : 'character-allow', {
       'native': _native,
       'proofDigest': sha256.convert(utf8.encode(proof)).toString(),
+      if (link && session!.pilot.orderedAccount) 'accountVersion': 1,
       if (link)
         'link': true
       else if (target != null) ...{
@@ -875,6 +1014,8 @@ final class ConnectedAccount {
       'proofDigest': sha256.convert(utf8.encode(proof)).toString(),
       'returnTo': _boundedReturn(returnTo),
       if (kind == WebAttemptKind.link) 'link': true,
+      if (kind == WebAttemptKind.link && session!.pilot.orderedAccount)
+        'accountVersion': 1,
       if (target != null) ...{
         'characterId': target.characterId,
         'revision': target.revision,
@@ -948,6 +1089,7 @@ final class ConnectedAccount {
     ConnectedAttempt attempt, {
     String? code,
     ConnectedSession? session,
+    void Function(AccountAddition)? onAddition,
   }) async {
     final reply = await _request(
       'complete',
@@ -989,6 +1131,20 @@ final class ConnectedAccount {
     }
     if (reply.code != 200) return (_notice(reply), null);
     if (attempt.linking) {
+      if (session?.pilot.orderedAccount == true) {
+        final addition = AccountAddition._parse(reply.body);
+        if (addition == null) return (AccountNotice.unavailable, null);
+        onAddition?.call(addition);
+        return (
+          addition is RefusedAddition
+              ? AccountNotice.memberRefused
+              : AccountNotice.memberLinked,
+          null,
+        );
+      }
+      if (reply.body case {'status': 'linked'} && Map(length: 1)) {
+        onAddition?.call(const LegacyAddition());
+      }
       return switch (reply.body) {
         {'status': 'linked'} && Map(length: 1) => (
           AccountNotice.memberLinked,

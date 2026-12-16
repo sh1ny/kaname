@@ -43,6 +43,47 @@ void adminSettingCases() {
     );
 
     test(
+      'a fresh status can arrive before this visit receives Saved',
+      () async {
+        h.write(false);
+        h.tracker.observe(false, WriteRevision(id: 2));
+        expect(h.tracker.view!.notice, isNull);
+        h.calls.single.complete(
+          _answer(
+            AdminAnswerOutcome.settingConfirmed,
+            value: false,
+            revision: 2,
+          ),
+        );
+        await _flush();
+        expect(h.tracker.view!.notice, AdminAnswerOutcome.settingConfirmed);
+        h.tracker.endVisit();
+        expect(h.tracker.view!.notice, isNull);
+        expect(h.tracker.view!.value, isFalse);
+      },
+    );
+
+    test(
+      'a newer auto-update revision replaces the value and clears Saved',
+      () async {
+        h.write(false);
+        h.calls.single.complete(
+          _answer(
+            AdminAnswerOutcome.settingConfirmed,
+            value: false,
+            revision: 2,
+          ),
+        );
+        await _flush();
+        h.tracker.observe(false, WriteRevision(id: 2));
+        expect(h.tracker.view!.notice, AdminAnswerOutcome.settingConfirmed);
+        h.tracker.observe(true, WriteRevision(id: 3));
+        expect(h.tracker.view!.value, isTrue);
+        expect(h.tracker.view!.notice, isNull);
+      },
+    );
+
+    test(
       'a late W1 answer after W2 started only offers its revision',
       () async {
         h.write(false);

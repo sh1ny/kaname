@@ -872,19 +872,15 @@ final class _RouteRig {
     // The embedded Postgres listens on a Unix socket only; its socket is
     // found when the first connection is made, once the scratch database
     // has started the postmaster.
+    final dataPath =
+        Platform.environment['SERVERPOD_DATABASE_DATA_PATH'] ??
+        p.join('.serverpod', 'test', 'pgdata');
     final postgres = await TcpProxy.startWith(() async {
-      final lines = File(
-        p.join(
-          Directory.current.path,
-          '.serverpod',
-          'test',
-          'pgdata',
-          'postmaster.pid',
-        ),
-      ).readAsLinesSync();
+      final lines = await File(p.join(dataPath, 'postmaster.pid'))
+          .readAsLines();
       return Socket.connect(
         InternetAddress(
-          p.normalize(p.join(lines[1], lines[4], '.s.PGSQL.${lines[3]}')),
+          p.relative(p.join(lines[1], lines[4], '.s.PGSQL.${lines[3]}')),
           type: InternetAddressType.unix,
         ),
         0,

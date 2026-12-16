@@ -47,6 +47,7 @@ sealed class CharacterAccessState {
     this.result = AccessResult.none,
     this.approvedName,
     this.last,
+    this.lastGoodAt,
     this.retryAt,
     this.refusal,
     this.attempt,
@@ -73,6 +74,9 @@ sealed class CharacterAccessState {
 
   /// Last successful read for this authority.
   final LastSkills? last;
+
+  /// On definite rejection only the time survives, never either Skills value.
+  final DateTime? lastGoodAt;
 
   /// Earliest retry, if the scheduler supplied one.
   final DateTime? retryAt;
@@ -124,6 +128,7 @@ final class CharacterView extends CharacterAccessState {
     super.result,
     super.approvedName,
     super.last,
+    super.lastGoodAt,
     super.retryAt,
     super.refusal,
     super.attempt,
@@ -228,6 +233,7 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
     AccessResult result = AccessResult.none,
     String? name,
     bool? returned,
+    ({CharacterInfo info, LocalReading? local, DateTime at})? earlier,
   }) async {
     final reply = await op.actor.details(op.id);
     if (!_current(op)) return;
@@ -249,8 +255,22 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
     if (result == AccessResult.unknown && info != null) {
       result = AccessResult.reloaded;
     }
+    final sameGrant =
+        earlier != null &&
+        info != null &&
+        !info.blocked &&
+        earlier.info.target == info.target &&
+        earlier.info.generation == info.generation &&
+        earlier.info.phase == info.phase &&
+        (info.phase == ReadingPhase.deviceReserved
+            ? local?.assignment == earlier.local?.assignment &&
+                  local?.generation == earlier.local?.generation &&
+                  local?.revision == earlier.local?.revision &&
+                  local?.needsApproval == true
+            : info.permission == ServerPermission.renew);
     state = CharacterView(
       character: op.id,
+      lastGoodAt: sameGrant ? earlier.at : null,
       details: info,
       local: local,
       result: result == AccessResult.none ? reply.failure : result,
@@ -333,11 +353,18 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
       );
       return;
     }
+    final earlier =
+        result == AccessResult.reauthorize &&
+            state.last != null &&
+            state.details != null
+        ? (info: state.details!, local: state.local, at: state.last!.at)
+        : null;
     final next = _begin(op.id, AccessWork.loading, clear: true);
     if (next != null) {
       await _load(
         next,
         result: hidden ? AccessResult.none : result,
+        earlier: earlier,
         name: hidden ? null : name,
         returned: returned,
       );

@@ -18,9 +18,12 @@ import 'package:kaname_app/shell/logic/area_registry.dart';
 import 'package:kaname_app/shell/logic/area_visibility.dart';
 import 'package:kaname_app/shell/logic/browser_history_provider.dart';
 import 'package:kaname_app/shell/logic/shell_commands.dart';
+import 'package:kaname_app/static_data/data/admin_client.dart';
 import 'package:kaname_app/static_data/data/bundle_announcements.dart';
 import 'package:kaname_app/static_data/data/bundle_downloader.dart';
 import 'package:kaname_app/static_data/data/bundle_store.dart';
+import 'package:kaname_app/static_data/data/report_client.dart';
+import 'package:kaname_app/static_data/data/status_client.dart';
 import 'package:kaname_app/static_data/logic/admin_session_notifier.dart';
 import 'package:kaname_app/static_data/logic/server_static_data_status_notifier.dart';
 import 'package:kaname_app/static_data/logic/static_data_notifier.dart';
@@ -82,12 +85,16 @@ Future<ShellHarness> pumpShell(
   Locale? deviceLocale,
   ThemePreferenceStore? store,
   ServerTarget target = const NoServer(),
+  ServerTargetNotifier Function()? targetNotifier,
   ServerHealth? health,
   String version = '0.0.1+1',
   Duration checkTimeout = const Duration(seconds: 10),
   BundleStore? bundleStore,
   BundleAnnouncementSource? bundleSource,
   BundleDownloader? bundleDownloader,
+  StaticDataReportClient? reportClient,
+  StaticDataStatusClient? statusClient,
+  StaticDataAdminClient? adminClient,
   BrowserHistory? browserHistory,
   bool settle = true,
   bool realGate = false,
@@ -108,13 +115,16 @@ Future<ShellHarness> pumpShell(
         themePreferenceStoreProvider.overrideWithValue(
           store ?? FakeThemePreferenceStore(),
         ),
-        serverTargetProvider.overrideWithBuild((_, _) => target),
+        if (targetNotifier != null)
+          serverTargetProvider.overrideWith(targetNotifier)
+        else
+          serverTargetProvider.overrideWithBuild((_, _) => target),
         serverHealthProvider.overrideWithValue(health ?? FakeServerHealth()),
         serverCheckTimeoutProvider.overrideWithValue(checkTimeout),
         appVersionProvider.overrideWithValue(version),
-        staticDataStatusClientProvider.overrideWithValue(null),
-        changeReportClientProvider.overrideWithValue(null),
-        staticDataAdminClientProvider.overrideWithValue(null),
+        staticDataStatusClientProvider.overrideWithValue(statusClient),
+        changeReportClientProvider.overrideWithValue(reportClient),
+        staticDataAdminClientProvider.overrideWithValue(adminClient),
         bundleStoreProvider.overrideWithValue(bundleStore ?? FakeBundleStore()),
         bundleOpenerProvider.overrideWithValue(FakeBundleOpener()),
         staticDataTimersProvider.overrideWithValue(FakeClock().start),

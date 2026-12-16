@@ -43,6 +43,8 @@ class EmberSegmentedControl<T> extends StatefulWidget {
     required this.value,
     required this.onChanged,
     required this.semanticLabel,
+    this.fillWidth = false,
+    this.optionHeight = EmberSize.segment,
     super.key,
   });
 
@@ -57,6 +59,12 @@ class EmberSegmentedControl<T> extends StatefulWidget {
 
   /// The screen-reader name of the whole control.
   final String semanticLabel;
+
+  /// Gives each segment an equal share of the available bounded width.
+  final bool fillWidth;
+
+  /// Height of each visible segment and its hit target.
+  final double optionHeight;
 
   @override
   State<EmberSegmentedControl<T>> createState() =>
@@ -88,21 +96,11 @@ class _EmberSegmentedControlState<T> extends State<EmberSegmentedControl<T>> {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final (i, segment) in widget.segments.indexed)
-                    _option(segment, i, colors, dark),
-                ],
-              ),
+              _row((segment, index) => _option(segment, index, colors, dark)),
               IgnorePointer(
                 child: ExcludeSemantics(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final (i, segment) in widget.segments.indexed)
-                        _ring(segment, i, colors),
-                    ],
+                  child: _row(
+                    (segment, index) => _ring(segment, index, colors),
                   ),
                 ),
               ),
@@ -112,6 +110,17 @@ class _EmberSegmentedControlState<T> extends State<EmberSegmentedControl<T>> {
       ),
     );
   }
+
+  Widget _row(Widget Function(EmberSegment<T>, int) child) => Row(
+    mainAxisSize: widget.fillWidth ? MainAxisSize.max : MainAxisSize.min,
+    children: [
+      for (final (index, segment) in widget.segments.indexed)
+        if (widget.fillWidth)
+          Expanded(child: child(segment, index))
+        else
+          child(segment, index),
+    ],
+  );
 
   Widget _option(
     EmberSegment<T> segment,
@@ -192,7 +201,7 @@ class _EmberSegmentedControlState<T> extends State<EmberSegmentedControl<T>> {
   /// The pill box every option and its ring share.
   Widget _box({required Decoration decoration, required Widget label}) =>
       Container(
-        height: EmberSize.segment,
+        height: widget.optionHeight,
         padding: const EdgeInsets.symmetric(horizontal: EmberSpace.md),
         alignment: Alignment.center,
         decoration: decoration,

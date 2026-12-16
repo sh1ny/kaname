@@ -12,11 +12,11 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:kaname_core/kaname_core.dart' as _idp9h2tz;
+import 'package:kaname_server/src/generated/esi/organisation_label.dart'
+    as _ir1el2qd;
 import 'package:serverpod/protocol.dart' as _isp;
 import 'package:serverpod/serverpod.dart' as _is;
 
-import 'access_control/access_assignment_kind.dart' as _icjjadk9;
-import 'access_control/access_assignment_page.dart' as _iz3ylovr;
 import 'access_control/access_group.dart' as _ikbotfaf;
 import 'access_control/access_group_grant_row.dart' as _irf8v73i;
 import 'access_control/access_group_manager_row.dart' as _idpifg6k;
@@ -26,6 +26,23 @@ import 'access_control/access_group_row.dart' as _icr094ng;
 import 'access_control/access_mutation.dart' as _i78tv8xp;
 import 'access_control/access_status.dart' as _ibx5r530;
 import 'access_control/access_summary.dart' as _is7ocexd;
+import 'access_control/affiliation_sweep_phase.dart' as _i2nhbfac;
+import 'access_control/affiliation_sweep_report.dart' as _ip5mzj1b;
+import 'access_control/group_account.dart' as _iszpfbxw;
+import 'access_control/group_issue.dart' as _ija2029b;
+import 'access_control/group_match.dart' as _iqyf05dr;
+import 'access_control/group_people.dart' as _i4vz47vb;
+import 'access_control/group_person.dart' as _iktvle3r;
+import 'access_control/group_role.dart' as _ixupbf8f;
+import 'access_control/group_search.dart' as _i0hcgnlz;
+import 'access_control/group_search_window_row.dart' as _ifvyshdx;
+import 'access_control/group_session_row.dart' as _igvsm1mv;
+import 'access_control/install_name_state.dart' as _ihre4y6x;
+import 'access_control/install_policy_kind.dart' as _i6plhi8v;
+import 'access_control/installed_policy_page.dart' as _ihow3ceo;
+import 'access_control/installed_policy_row.dart' as _iy5qnugu;
+import 'access_control/installed_policy_selector.dart' as _iupic5us;
+import 'access_control/installed_tree_kind.dart' as _iao2amgy;
 import 'affiliation/affiliation_first_known_args.dart' as _iwdn9x44;
 import 'affiliation/affiliation_sweep_args.dart' as _i8vb6afp;
 import 'affiliation/character_affiliation_row.dart' as _ir16nlj1;
@@ -46,6 +63,12 @@ import 'esi/member_character.dart' as _ixvgfduz;
 import 'esi/member_roster_page.dart' as _if1eutsr;
 import 'esi/member_roster_status.dart' as _il40m74f;
 import 'esi/member_state.dart' as _igipkeh7;
+import 'esi/ordered_character.dart' as _i7ioucgl;
+import 'esi/ordered_roster_page.dart' as _ijjgmgbu;
+import 'esi/ordered_roster_status.dart' as _ivdk79l1;
+import 'esi/organisation_label.dart' as _iqes4upk;
+import 'esi/roster_access.dart' as _ik0l3spy;
+import 'esi/roster_reading.dart' as _i1aan681;
 import 'esi/sso_holder_row.dart' as _idzz7lja;
 import 'esi/sso_identity_row.dart' as _i5h09tn7;
 import 'esi/sso_opt_in_row.dart' as _iach3bls;
@@ -108,8 +131,6 @@ import 'static_data/tables/sde_region.dart' as _ioiqjh1t;
 import 'static_data/tables/sde_solar_system.dart' as _iataywh8;
 import 'static_data/tables/sde_type.dart' as _i19vm38w;
 import 'static_data/tables/sde_type_dogma.dart' as _ib14m8bx;
-export 'access_control/access_assignment_kind.dart';
-export 'access_control/access_assignment_page.dart';
 export 'access_control/access_group.dart';
 export 'access_control/access_group_grant_row.dart';
 export 'access_control/access_group_manager_row.dart';
@@ -119,6 +140,23 @@ export 'access_control/access_group_row.dart';
 export 'access_control/access_mutation.dart';
 export 'access_control/access_status.dart';
 export 'access_control/access_summary.dart';
+export 'access_control/affiliation_sweep_phase.dart';
+export 'access_control/affiliation_sweep_report.dart';
+export 'access_control/group_account.dart';
+export 'access_control/group_issue.dart';
+export 'access_control/group_match.dart';
+export 'access_control/group_people.dart';
+export 'access_control/group_person.dart';
+export 'access_control/group_role.dart';
+export 'access_control/group_search.dart';
+export 'access_control/group_search_window_row.dart';
+export 'access_control/group_session_row.dart';
+export 'access_control/install_name_state.dart';
+export 'access_control/install_policy_kind.dart';
+export 'access_control/installed_policy_page.dart';
+export 'access_control/installed_policy_row.dart';
+export 'access_control/installed_policy_selector.dart';
+export 'access_control/installed_tree_kind.dart';
 export 'affiliation/affiliation_first_known_args.dart';
 export 'affiliation/affiliation_sweep_args.dart';
 export 'affiliation/character_affiliation_row.dart';
@@ -139,6 +177,12 @@ export 'esi/member_character.dart';
 export 'esi/member_roster_page.dart';
 export 'esi/member_roster_status.dart';
 export 'esi/member_state.dart';
+export 'esi/ordered_character.dart';
+export 'esi/ordered_roster_page.dart';
+export 'esi/ordered_roster_status.dart';
+export 'esi/organisation_label.dart';
+export 'esi/roster_access.dart';
+export 'esi/roster_reading.dart';
 export 'esi/sso_holder_row.dart';
 export 'esi/sso_identity_row.dart';
 export 'esi/sso_opt_in_row.dart';
@@ -215,8 +259,6 @@ class Protocol extends _is.DatabaseSerializationManager
       _is.ProtocolDeserialization.cached(
         this,
         types: const [
-          _is.getType<_icjjadk9.AccessAssignmentKind>,
-          _is.getType<_iz3ylovr.AccessAssignmentPage>,
           _is.getType<_ikbotfaf.AccessGroup>,
           _is.getType<_irf8v73i.AccessGroupGrantRow>,
           _is.getType<_idpifg6k.AccessGroupManagerRow>,
@@ -226,6 +268,23 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i78tv8xp.AccessMutation>,
           _is.getType<_ibx5r530.AccessStatus>,
           _is.getType<_is7ocexd.AccessSummary>,
+          _is.getType<_i2nhbfac.AffiliationSweepPhase>,
+          _is.getType<_ip5mzj1b.AffiliationSweepReport>,
+          _is.getType<_iszpfbxw.GroupAccount>,
+          _is.getType<_ija2029b.GroupIssue>,
+          _is.getType<_iqyf05dr.GroupMatch>,
+          _is.getType<_i4vz47vb.GroupPeople>,
+          _is.getType<_iktvle3r.GroupPerson>,
+          _is.getType<_ixupbf8f.GroupRole>,
+          _is.getType<_i0hcgnlz.GroupSearch>,
+          _is.getType<_ifvyshdx.GroupSearchWindowRow>,
+          _is.getType<_igvsm1mv.GroupSessionRow>,
+          _is.getType<_ihre4y6x.InstallNameState>,
+          _is.getType<_i6plhi8v.InstallPolicyKind>,
+          _is.getType<_ihow3ceo.InstalledPolicyPage>,
+          _is.getType<_iy5qnugu.InstalledPolicyRow>,
+          _is.getType<_iupic5us.InstalledPolicySelector>,
+          _is.getType<_iao2amgy.InstalledTreeKind>,
           _is.getType<_iwdn9x44.AffiliationFirstKnownArgs>,
           _is.getType<_i8vb6afp.AffiliationSweepArgs>,
           _is.getType<_ir16nlj1.CharacterAffiliationRow>,
@@ -246,6 +305,12 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_if1eutsr.MemberRosterPage>,
           _is.getType<_il40m74f.MemberRosterStatus>,
           _is.getType<_igipkeh7.MemberState>,
+          _is.getType<_i7ioucgl.OrderedCharacter>,
+          _is.getType<_ijjgmgbu.OrderedRosterPage>,
+          _is.getType<_ivdk79l1.OrderedRosterStatus>,
+          _is.getType<_iqes4upk.OrganisationLabel>,
+          _is.getType<_ik0l3spy.RosterAccess>,
+          _is.getType<_i1aan681.RosterReading>,
           _is.getType<_idzz7lja.SsoHolderRow>,
           _is.getType<_i5h09tn7.SsoIdentityRow>,
           _is.getType<_iach3bls.SsoOptInRow>,
@@ -310,8 +375,6 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_iataywh8.SdeSolarSystem>,
           _is.getType<_i19vm38w.SdeType>,
           _is.getType<_ib14m8bx.SdeTypeDogma>,
-          _is.getType<_icjjadk9.AccessAssignmentKind?>,
-          _is.getType<_iz3ylovr.AccessAssignmentPage?>,
           _is.getType<_ikbotfaf.AccessGroup?>,
           _is.getType<_irf8v73i.AccessGroupGrantRow?>,
           _is.getType<_idpifg6k.AccessGroupManagerRow?>,
@@ -321,6 +384,23 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i78tv8xp.AccessMutation?>,
           _is.getType<_ibx5r530.AccessStatus?>,
           _is.getType<_is7ocexd.AccessSummary?>,
+          _is.getType<_i2nhbfac.AffiliationSweepPhase?>,
+          _is.getType<_ip5mzj1b.AffiliationSweepReport?>,
+          _is.getType<_iszpfbxw.GroupAccount?>,
+          _is.getType<_ija2029b.GroupIssue?>,
+          _is.getType<_iqyf05dr.GroupMatch?>,
+          _is.getType<_i4vz47vb.GroupPeople?>,
+          _is.getType<_iktvle3r.GroupPerson?>,
+          _is.getType<_ixupbf8f.GroupRole?>,
+          _is.getType<_i0hcgnlz.GroupSearch?>,
+          _is.getType<_ifvyshdx.GroupSearchWindowRow?>,
+          _is.getType<_igvsm1mv.GroupSessionRow?>,
+          _is.getType<_ihre4y6x.InstallNameState?>,
+          _is.getType<_i6plhi8v.InstallPolicyKind?>,
+          _is.getType<_ihow3ceo.InstalledPolicyPage?>,
+          _is.getType<_iy5qnugu.InstalledPolicyRow?>,
+          _is.getType<_iupic5us.InstalledPolicySelector?>,
+          _is.getType<_iao2amgy.InstalledTreeKind?>,
           _is.getType<_iwdn9x44.AffiliationFirstKnownArgs?>,
           _is.getType<_i8vb6afp.AffiliationSweepArgs?>,
           _is.getType<_ir16nlj1.CharacterAffiliationRow?>,
@@ -341,6 +421,12 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_if1eutsr.MemberRosterPage?>,
           _is.getType<_il40m74f.MemberRosterStatus?>,
           _is.getType<_igipkeh7.MemberState?>,
+          _is.getType<_i7ioucgl.OrderedCharacter?>,
+          _is.getType<_ijjgmgbu.OrderedRosterPage?>,
+          _is.getType<_ivdk79l1.OrderedRosterStatus?>,
+          _is.getType<_iqes4upk.OrganisationLabel?>,
+          _is.getType<_ik0l3spy.RosterAccess?>,
+          _is.getType<_i1aan681.RosterReading?>,
           _is.getType<_idzz7lja.SsoHolderRow?>,
           _is.getType<_i5h09tn7.SsoIdentityRow?>,
           _is.getType<_iach3bls.SsoOptInRow?>,
@@ -408,23 +494,28 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<String>>,
           _is.getType<List<String>?>,
           _is.getType<List<_ikbotfaf.AccessGroup>>,
+          _is.getType<List<_iktvle3r.GroupPerson>>,
+          _is.getType<List<_iqyf05dr.GroupMatch>>,
+          _is.getType<List<int>>,
+          _is.getType<List<_iy5qnugu.InstalledPolicyRow>>,
           _is.getType<List<_iuknwcy9.EsiCallLogReceipt>>,
           _is.getType<List<_iy73o4xt.EsiRouteCount>>,
           _is.getType<List<_ixvgfduz.MemberCharacter>>,
+          _is.getType<List<_i7ioucgl.OrderedCharacter>>,
+          _is.getType<List<_iqes4upk.OrganisationLabel>>,
+          _is.getType<List<_iqes4upk.OrganisationLabel>?>,
           _is.getType<_idp9h2tz.SdeJson?>,
           _is.getType<_idp9h2tz.SdeJson>,
           _is.getType<List<_iacxd2dw.StaticDataReportFile>>,
           _is.getType<List<_iacxd2dw.StaticDataReportFile>?>,
           _is.getType<Map<String, int>>,
           _is.getType<Map<String, int>?>,
-          _is.getType<List<String>>,
+          _is.getType<List<_ir1el2qd.OrganisationLabel>>,
           _is.getType<_idp9h2tz.SdeJson?>,
         ],
         modules: const [_isp.Protocol.new],
         classNames: const [
           'SdeJson',
-          'AccessAssignmentKind',
-          'AccessAssignmentPage',
           'AccessGroup',
           'AccessGroupGrantRow',
           'AccessGroupManagerRow',
@@ -434,6 +525,23 @@ class Protocol extends _is.DatabaseSerializationManager
           'AccessMutation',
           'AccessStatus',
           'AccessSummary',
+          'AffiliationSweepPhase',
+          'AffiliationSweepReport',
+          'GroupAccount',
+          'GroupIssue',
+          'GroupMatch',
+          'GroupPeople',
+          'GroupPerson',
+          'GroupRole',
+          'GroupSearch',
+          'GroupSearchWindowRow',
+          'GroupSessionRow',
+          'InstallNameState',
+          'InstallPolicyKind',
+          'InstalledPolicyPage',
+          'InstalledPolicyRow',
+          'InstalledPolicySelector',
+          'InstalledTreeKind',
           'AffiliationFirstKnownArgs',
           'AffiliationSweepArgs',
           'CharacterAffiliationRow',
@@ -454,6 +562,12 @@ class Protocol extends _is.DatabaseSerializationManager
           'MemberRosterPage',
           'MemberRosterStatus',
           'MemberState',
+          'OrderedCharacter',
+          'OrderedRosterPage',
+          'OrderedRosterStatus',
+          'OrganisationLabel',
+          'RosterAccess',
+          'RosterReading',
           'SsoHolderRow',
           'SsoIdentityRow',
           'SsoOptInRow',
@@ -558,6 +672,12 @@ class Protocol extends _is.DatabaseSerializationManager
           isNullable: true,
           dartType: 'DateTime?',
         ),
+        _isp.ColumnDefinition(
+          name: 'creationDigest',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
       ],
       foreignKeys: [],
       indexes: [
@@ -568,6 +688,19 @@ class Protocol extends _is.DatabaseSerializationManager
             _isp.IndexElementDefinition(
               type: _isp.IndexElementDefinitionType.column,
               definition: 'systemKey',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'access_group__creationDigest__unique_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'creationDigest',
             ),
           ],
           type: 'btree',
@@ -661,6 +794,12 @@ class Protocol extends _is.DatabaseSerializationManager
           isNullable: false,
           dartType: 'int',
         ),
+        _isp.ColumnDefinition(
+          name: 'addedIdentityId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
       ],
       foreignKeys: [
         _isp.ForeignKeyDefinition(
@@ -681,6 +820,16 @@ class Protocol extends _is.DatabaseSerializationManager
           referenceColumns: ['id'],
           onUpdate: _isp.ForeignKeyAction.noAction,
           onDelete: _isp.ForeignKeyAction.restrict,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'access_group_manager_fk_2',
+          columns: ['addedIdentityId'],
+          referenceTable: 'esi_identity',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.setNull,
           matchType: null,
         ),
       ],
@@ -747,6 +896,12 @@ class Protocol extends _is.DatabaseSerializationManager
           isNullable: false,
           dartType: 'int',
         ),
+        _isp.ColumnDefinition(
+          name: 'addedIdentityId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
       ],
       foreignKeys: [
         _isp.ForeignKeyDefinition(
@@ -767,6 +922,16 @@ class Protocol extends _is.DatabaseSerializationManager
           referenceColumns: ['id'],
           onUpdate: _isp.ForeignKeyAction.noAction,
           onDelete: _isp.ForeignKeyAction.restrict,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'access_group_member_fk_2',
+          columns: ['addedIdentityId'],
+          referenceTable: 'esi_identity',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.setNull,
           matchType: null,
         ),
       ],
@@ -803,6 +968,142 @@ class Protocol extends _is.DatabaseSerializationManager
           ],
           type: 'btree',
           isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'access_group_search_window',
+      dartName: 'GroupSearchWindowRow',
+      schema: 'public',
+      module: 'kaname',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'accountId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'admitted',
+          columnType: _isp.ColumnType.json,
+          isNullable: false,
+          dartType: 'List<int>',
+        ),
+        _isp.ColumnDefinition(
+          name: 'lastSearch',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'access_group_search_window_fk_0',
+          columns: ['accountId'],
+          referenceTable: 'member_account',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'access_group_search_window__accountId__unique_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'accountId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'access_group_search_expiry_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'lastSearch',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'access_group_session',
+      dartName: 'GroupSessionRow',
+      schema: 'public',
+      module: 'kaname',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'sessionId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'secret',
+          columnType: _isp.ColumnType.bytea,
+          isNullable: false,
+          dartType: 'dart:typed_data:ByteData',
+        ),
+        _isp.ColumnDefinition(
+          name: 'revision',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'access_group_session_fk_0',
+          columns: ['sessionId'],
+          referenceTable: 'esi_session',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'access_group_session__sessionId__unique_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'sessionId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
           isPrimary: false,
         ),
       ],
@@ -1229,6 +1530,18 @@ class Protocol extends _is.DatabaseSerializationManager
           isNullable: true,
           dartType: 'int?',
         ),
+        _isp.ColumnDefinition(
+          name: 'linkDigest',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'linkExpiresAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
       ],
       foreignKeys: [
         _isp.ForeignKeyDefinition(
@@ -1640,6 +1953,13 @@ class Protocol extends _is.DatabaseSerializationManager
           columnType: _isp.ColumnType.bigint,
           isNullable: true,
           dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'mainGeneration',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
         ),
       ],
       foreignKeys: [
@@ -3463,12 +3783,6 @@ class Protocol extends _is.DatabaseSerializationManager
       }
     }
 
-    if (t == _icjjadk9.AccessAssignmentKind) {
-      return _icjjadk9.AccessAssignmentKind.fromJson(data) as T;
-    }
-    if (t == _iz3ylovr.AccessAssignmentPage) {
-      return _iz3ylovr.AccessAssignmentPage.fromJson(data) as T;
-    }
     if (t == _ikbotfaf.AccessGroup) {
       return _ikbotfaf.AccessGroup.fromJson(data) as T;
     }
@@ -3495,6 +3809,57 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _is7ocexd.AccessSummary) {
       return _is7ocexd.AccessSummary.fromJson(data) as T;
+    }
+    if (t == _i2nhbfac.AffiliationSweepPhase) {
+      return _i2nhbfac.AffiliationSweepPhase.fromJson(data) as T;
+    }
+    if (t == _ip5mzj1b.AffiliationSweepReport) {
+      return _ip5mzj1b.AffiliationSweepReport.fromJson(data) as T;
+    }
+    if (t == _iszpfbxw.GroupAccount) {
+      return _iszpfbxw.GroupAccount.fromJson(data) as T;
+    }
+    if (t == _ija2029b.GroupIssue) {
+      return _ija2029b.GroupIssue.fromJson(data) as T;
+    }
+    if (t == _iqyf05dr.GroupMatch) {
+      return _iqyf05dr.GroupMatch.fromJson(data) as T;
+    }
+    if (t == _i4vz47vb.GroupPeople) {
+      return _i4vz47vb.GroupPeople.fromJson(data) as T;
+    }
+    if (t == _iktvle3r.GroupPerson) {
+      return _iktvle3r.GroupPerson.fromJson(data) as T;
+    }
+    if (t == _ixupbf8f.GroupRole) {
+      return _ixupbf8f.GroupRole.fromJson(data) as T;
+    }
+    if (t == _i0hcgnlz.GroupSearch) {
+      return _i0hcgnlz.GroupSearch.fromJson(data) as T;
+    }
+    if (t == _ifvyshdx.GroupSearchWindowRow) {
+      return _ifvyshdx.GroupSearchWindowRow.fromJson(data) as T;
+    }
+    if (t == _igvsm1mv.GroupSessionRow) {
+      return _igvsm1mv.GroupSessionRow.fromJson(data) as T;
+    }
+    if (t == _ihre4y6x.InstallNameState) {
+      return _ihre4y6x.InstallNameState.fromJson(data) as T;
+    }
+    if (t == _i6plhi8v.InstallPolicyKind) {
+      return _i6plhi8v.InstallPolicyKind.fromJson(data) as T;
+    }
+    if (t == _ihow3ceo.InstalledPolicyPage) {
+      return _ihow3ceo.InstalledPolicyPage.fromJson(data) as T;
+    }
+    if (t == _iy5qnugu.InstalledPolicyRow) {
+      return _iy5qnugu.InstalledPolicyRow.fromJson(data) as T;
+    }
+    if (t == _iupic5us.InstalledPolicySelector) {
+      return _iupic5us.InstalledPolicySelector.fromJson(data) as T;
+    }
+    if (t == _iao2amgy.InstalledTreeKind) {
+      return _iao2amgy.InstalledTreeKind.fromJson(data) as T;
     }
     if (t == _iwdn9x44.AffiliationFirstKnownArgs) {
       return _iwdn9x44.AffiliationFirstKnownArgs.fromJson(data) as T;
@@ -3555,6 +3920,24 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _igipkeh7.MemberState) {
       return _igipkeh7.MemberState.fromJson(data) as T;
+    }
+    if (t == _i7ioucgl.OrderedCharacter) {
+      return _i7ioucgl.OrderedCharacter.fromJson(data) as T;
+    }
+    if (t == _ijjgmgbu.OrderedRosterPage) {
+      return _ijjgmgbu.OrderedRosterPage.fromJson(data) as T;
+    }
+    if (t == _ivdk79l1.OrderedRosterStatus) {
+      return _ivdk79l1.OrderedRosterStatus.fromJson(data) as T;
+    }
+    if (t == _iqes4upk.OrganisationLabel) {
+      return _iqes4upk.OrganisationLabel.fromJson(data) as T;
+    }
+    if (t == _ik0l3spy.RosterAccess) {
+      return _ik0l3spy.RosterAccess.fromJson(data) as T;
+    }
+    if (t == _i1aan681.RosterReading) {
+      return _i1aan681.RosterReading.fromJson(data) as T;
     }
     if (t == _idzz7lja.SsoHolderRow) {
       return _idzz7lja.SsoHolderRow.fromJson(data) as T;
@@ -3748,18 +4131,6 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _ib14m8bx.SdeTypeDogma) {
       return _ib14m8bx.SdeTypeDogma.fromJson(data) as T;
     }
-    if (t == _is.getType<_icjjadk9.AccessAssignmentKind?>()) {
-      return (data != null
-              ? _icjjadk9.AccessAssignmentKind.fromJson(data)
-              : null)
-          as T;
-    }
-    if (t == _is.getType<_iz3ylovr.AccessAssignmentPage?>()) {
-      return (data != null
-              ? _iz3ylovr.AccessAssignmentPage.fromJson(data)
-              : null)
-          as T;
-    }
     if (t == _is.getType<_ikbotfaf.AccessGroup?>()) {
       return (data != null ? _ikbotfaf.AccessGroup.fromJson(data) : null) as T;
     }
@@ -3798,6 +4169,77 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _is.getType<_is7ocexd.AccessSummary?>()) {
       return (data != null ? _is7ocexd.AccessSummary.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i2nhbfac.AffiliationSweepPhase?>()) {
+      return (data != null
+              ? _i2nhbfac.AffiliationSweepPhase.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_ip5mzj1b.AffiliationSweepReport?>()) {
+      return (data != null
+              ? _ip5mzj1b.AffiliationSweepReport.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_iszpfbxw.GroupAccount?>()) {
+      return (data != null ? _iszpfbxw.GroupAccount.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ija2029b.GroupIssue?>()) {
+      return (data != null ? _ija2029b.GroupIssue.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iqyf05dr.GroupMatch?>()) {
+      return (data != null ? _iqyf05dr.GroupMatch.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i4vz47vb.GroupPeople?>()) {
+      return (data != null ? _i4vz47vb.GroupPeople.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iktvle3r.GroupPerson?>()) {
+      return (data != null ? _iktvle3r.GroupPerson.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ixupbf8f.GroupRole?>()) {
+      return (data != null ? _ixupbf8f.GroupRole.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i0hcgnlz.GroupSearch?>()) {
+      return (data != null ? _i0hcgnlz.GroupSearch.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ifvyshdx.GroupSearchWindowRow?>()) {
+      return (data != null
+              ? _ifvyshdx.GroupSearchWindowRow.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_igvsm1mv.GroupSessionRow?>()) {
+      return (data != null ? _igvsm1mv.GroupSessionRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ihre4y6x.InstallNameState?>()) {
+      return (data != null ? _ihre4y6x.InstallNameState.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i6plhi8v.InstallPolicyKind?>()) {
+      return (data != null ? _i6plhi8v.InstallPolicyKind.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ihow3ceo.InstalledPolicyPage?>()) {
+      return (data != null
+              ? _ihow3ceo.InstalledPolicyPage.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_iy5qnugu.InstalledPolicyRow?>()) {
+      return (data != null ? _iy5qnugu.InstalledPolicyRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_iupic5us.InstalledPolicySelector?>()) {
+      return (data != null
+              ? _iupic5us.InstalledPolicySelector.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_iao2amgy.InstalledTreeKind?>()) {
+      return (data != null ? _iao2amgy.InstalledTreeKind.fromJson(data) : null)
           as T;
     }
     if (t == _is.getType<_iwdn9x44.AffiliationFirstKnownArgs?>()) {
@@ -3890,6 +4332,31 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _is.getType<_igipkeh7.MemberState?>()) {
       return (data != null ? _igipkeh7.MemberState.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i7ioucgl.OrderedCharacter?>()) {
+      return (data != null ? _i7ioucgl.OrderedCharacter.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ijjgmgbu.OrderedRosterPage?>()) {
+      return (data != null ? _ijjgmgbu.OrderedRosterPage.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ivdk79l1.OrderedRosterStatus?>()) {
+      return (data != null
+              ? _ivdk79l1.OrderedRosterStatus.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_iqes4upk.OrganisationLabel?>()) {
+      return (data != null ? _iqes4upk.OrganisationLabel.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ik0l3spy.RosterAccess?>()) {
+      return (data != null ? _ik0l3spy.RosterAccess.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i1aan681.RosterReading?>()) {
+      return (data != null ? _i1aan681.RosterReading.fromJson(data) : null)
+          as T;
     }
     if (t == _is.getType<_idzz7lja.SsoHolderRow?>()) {
       return (data != null ? _idzz7lja.SsoHolderRow.fromJson(data) : null) as T;
@@ -4182,6 +4649,27 @@ class Protocol extends _is.DatabaseSerializationManager
               .toList()
           as T;
     }
+    if (t == List<_iktvle3r.GroupPerson>) {
+      return (data as List)
+              .map((e) => deserialize<_iktvle3r.GroupPerson>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_iqyf05dr.GroupMatch>) {
+      return (data as List)
+              .map((e) => deserialize<_iqyf05dr.GroupMatch>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<int>) {
+      return (data as List).map((e) => deserialize<int>(e)).toList() as T;
+    }
+    if (t == List<_iy5qnugu.InstalledPolicyRow>) {
+      return (data as List)
+              .map((e) => deserialize<_iy5qnugu.InstalledPolicyRow>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_iuknwcy9.EsiCallLogReceipt>) {
       return (data as List)
               .map((e) => deserialize<_iuknwcy9.EsiCallLogReceipt>(e))
@@ -4198,6 +4686,26 @@ class Protocol extends _is.DatabaseSerializationManager
       return (data as List)
               .map((e) => deserialize<_ixvgfduz.MemberCharacter>(e))
               .toList()
+          as T;
+    }
+    if (t == List<_i7ioucgl.OrderedCharacter>) {
+      return (data as List)
+              .map((e) => deserialize<_i7ioucgl.OrderedCharacter>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_iqes4upk.OrganisationLabel>) {
+      return (data as List)
+              .map((e) => deserialize<_iqes4upk.OrganisationLabel>(e))
+              .toList()
+          as T;
+    }
+    if (t == _is.getType<List<_iqes4upk.OrganisationLabel>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_iqes4upk.OrganisationLabel>(e))
+                    .toList()
+              : null)
           as T;
     }
     if (t == _is.getType<_idp9h2tz.SdeJson?>()) {
@@ -4234,8 +4742,11 @@ class Protocol extends _is.DatabaseSerializationManager
               : null)
           as T;
     }
-    if (t == List<String>) {
-      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
+    if (t == List<_ir1el2qd.OrganisationLabel>) {
+      return (data as List)
+              .map((e) => deserialize<_ir1el2qd.OrganisationLabel>(e))
+              .toList()
+          as T;
     }
     if (t == _is.getType<_idp9h2tz.SdeJson?>()) {
       return (data != null ? _idp9h2tz.SdeJson.fromJson(data) : null) as T;
@@ -4256,8 +4767,6 @@ class Protocol extends _is.DatabaseSerializationManager
   static String? getClassNameForType(Type type) {
     return switch (type) {
       _idp9h2tz.SdeJson => 'SdeJson',
-      _icjjadk9.AccessAssignmentKind => 'AccessAssignmentKind',
-      _iz3ylovr.AccessAssignmentPage => 'AccessAssignmentPage',
       _ikbotfaf.AccessGroup => 'AccessGroup',
       _irf8v73i.AccessGroupGrantRow => 'AccessGroupGrantRow',
       _idpifg6k.AccessGroupManagerRow => 'AccessGroupManagerRow',
@@ -4267,6 +4776,23 @@ class Protocol extends _is.DatabaseSerializationManager
       _i78tv8xp.AccessMutation => 'AccessMutation',
       _ibx5r530.AccessStatus => 'AccessStatus',
       _is7ocexd.AccessSummary => 'AccessSummary',
+      _i2nhbfac.AffiliationSweepPhase => 'AffiliationSweepPhase',
+      _ip5mzj1b.AffiliationSweepReport => 'AffiliationSweepReport',
+      _iszpfbxw.GroupAccount => 'GroupAccount',
+      _ija2029b.GroupIssue => 'GroupIssue',
+      _iqyf05dr.GroupMatch => 'GroupMatch',
+      _i4vz47vb.GroupPeople => 'GroupPeople',
+      _iktvle3r.GroupPerson => 'GroupPerson',
+      _ixupbf8f.GroupRole => 'GroupRole',
+      _i0hcgnlz.GroupSearch => 'GroupSearch',
+      _ifvyshdx.GroupSearchWindowRow => 'GroupSearchWindowRow',
+      _igvsm1mv.GroupSessionRow => 'GroupSessionRow',
+      _ihre4y6x.InstallNameState => 'InstallNameState',
+      _i6plhi8v.InstallPolicyKind => 'InstallPolicyKind',
+      _ihow3ceo.InstalledPolicyPage => 'InstalledPolicyPage',
+      _iy5qnugu.InstalledPolicyRow => 'InstalledPolicyRow',
+      _iupic5us.InstalledPolicySelector => 'InstalledPolicySelector',
+      _iao2amgy.InstalledTreeKind => 'InstalledTreeKind',
       _iwdn9x44.AffiliationFirstKnownArgs => 'AffiliationFirstKnownArgs',
       _i8vb6afp.AffiliationSweepArgs => 'AffiliationSweepArgs',
       _ir16nlj1.CharacterAffiliationRow => 'CharacterAffiliationRow',
@@ -4287,6 +4813,12 @@ class Protocol extends _is.DatabaseSerializationManager
       _if1eutsr.MemberRosterPage => 'MemberRosterPage',
       _il40m74f.MemberRosterStatus => 'MemberRosterStatus',
       _igipkeh7.MemberState => 'MemberState',
+      _i7ioucgl.OrderedCharacter => 'OrderedCharacter',
+      _ijjgmgbu.OrderedRosterPage => 'OrderedRosterPage',
+      _ivdk79l1.OrderedRosterStatus => 'OrderedRosterStatus',
+      _iqes4upk.OrganisationLabel => 'OrganisationLabel',
+      _ik0l3spy.RosterAccess => 'RosterAccess',
+      _i1aan681.RosterReading => 'RosterReading',
       _idzz7lja.SsoHolderRow => 'SsoHolderRow',
       _i5h09tn7.SsoIdentityRow => 'SsoIdentityRow',
       _iach3bls.SsoOptInRow => 'SsoOptInRow',
@@ -4367,10 +4899,6 @@ class Protocol extends _is.DatabaseSerializationManager
     switch (data) {
       case _idp9h2tz.SdeJson():
         return 'SdeJson';
-      case _icjjadk9.AccessAssignmentKind():
-        return 'AccessAssignmentKind';
-      case _iz3ylovr.AccessAssignmentPage():
-        return 'AccessAssignmentPage';
       case _ikbotfaf.AccessGroup():
         return 'AccessGroup';
       case _irf8v73i.AccessGroupGrantRow():
@@ -4389,6 +4917,40 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'AccessStatus';
       case _is7ocexd.AccessSummary():
         return 'AccessSummary';
+      case _i2nhbfac.AffiliationSweepPhase():
+        return 'AffiliationSweepPhase';
+      case _ip5mzj1b.AffiliationSweepReport():
+        return 'AffiliationSweepReport';
+      case _iszpfbxw.GroupAccount():
+        return 'GroupAccount';
+      case _ija2029b.GroupIssue():
+        return 'GroupIssue';
+      case _iqyf05dr.GroupMatch():
+        return 'GroupMatch';
+      case _i4vz47vb.GroupPeople():
+        return 'GroupPeople';
+      case _iktvle3r.GroupPerson():
+        return 'GroupPerson';
+      case _ixupbf8f.GroupRole():
+        return 'GroupRole';
+      case _i0hcgnlz.GroupSearch():
+        return 'GroupSearch';
+      case _ifvyshdx.GroupSearchWindowRow():
+        return 'GroupSearchWindowRow';
+      case _igvsm1mv.GroupSessionRow():
+        return 'GroupSessionRow';
+      case _ihre4y6x.InstallNameState():
+        return 'InstallNameState';
+      case _i6plhi8v.InstallPolicyKind():
+        return 'InstallPolicyKind';
+      case _ihow3ceo.InstalledPolicyPage():
+        return 'InstalledPolicyPage';
+      case _iy5qnugu.InstalledPolicyRow():
+        return 'InstalledPolicyRow';
+      case _iupic5us.InstalledPolicySelector():
+        return 'InstalledPolicySelector';
+      case _iao2amgy.InstalledTreeKind():
+        return 'InstalledTreeKind';
       case _iwdn9x44.AffiliationFirstKnownArgs():
         return 'AffiliationFirstKnownArgs';
       case _i8vb6afp.AffiliationSweepArgs():
@@ -4429,6 +4991,18 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'MemberRosterStatus';
       case _igipkeh7.MemberState():
         return 'MemberState';
+      case _i7ioucgl.OrderedCharacter():
+        return 'OrderedCharacter';
+      case _ijjgmgbu.OrderedRosterPage():
+        return 'OrderedRosterPage';
+      case _ivdk79l1.OrderedRosterStatus():
+        return 'OrderedRosterStatus';
+      case _iqes4upk.OrganisationLabel():
+        return 'OrganisationLabel';
+      case _ik0l3spy.RosterAccess():
+        return 'RosterAccess';
+      case _i1aan681.RosterReading():
+        return 'RosterReading';
       case _idzz7lja.SsoHolderRow():
         return 'SsoHolderRow';
       case _i5h09tn7.SsoIdentityRow():
@@ -4574,12 +5148,6 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'SdeJson') {
       return deserialize<_idp9h2tz.SdeJson>(data['data']);
     }
-    if (dataClassName == 'AccessAssignmentKind') {
-      return deserialize<_icjjadk9.AccessAssignmentKind>(data['data']);
-    }
-    if (dataClassName == 'AccessAssignmentPage') {
-      return deserialize<_iz3ylovr.AccessAssignmentPage>(data['data']);
-    }
     if (dataClassName == 'AccessGroup') {
       return deserialize<_ikbotfaf.AccessGroup>(data['data']);
     }
@@ -4606,6 +5174,57 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'AccessSummary') {
       return deserialize<_is7ocexd.AccessSummary>(data['data']);
+    }
+    if (dataClassName == 'AffiliationSweepPhase') {
+      return deserialize<_i2nhbfac.AffiliationSweepPhase>(data['data']);
+    }
+    if (dataClassName == 'AffiliationSweepReport') {
+      return deserialize<_ip5mzj1b.AffiliationSweepReport>(data['data']);
+    }
+    if (dataClassName == 'GroupAccount') {
+      return deserialize<_iszpfbxw.GroupAccount>(data['data']);
+    }
+    if (dataClassName == 'GroupIssue') {
+      return deserialize<_ija2029b.GroupIssue>(data['data']);
+    }
+    if (dataClassName == 'GroupMatch') {
+      return deserialize<_iqyf05dr.GroupMatch>(data['data']);
+    }
+    if (dataClassName == 'GroupPeople') {
+      return deserialize<_i4vz47vb.GroupPeople>(data['data']);
+    }
+    if (dataClassName == 'GroupPerson') {
+      return deserialize<_iktvle3r.GroupPerson>(data['data']);
+    }
+    if (dataClassName == 'GroupRole') {
+      return deserialize<_ixupbf8f.GroupRole>(data['data']);
+    }
+    if (dataClassName == 'GroupSearch') {
+      return deserialize<_i0hcgnlz.GroupSearch>(data['data']);
+    }
+    if (dataClassName == 'GroupSearchWindowRow') {
+      return deserialize<_ifvyshdx.GroupSearchWindowRow>(data['data']);
+    }
+    if (dataClassName == 'GroupSessionRow') {
+      return deserialize<_igvsm1mv.GroupSessionRow>(data['data']);
+    }
+    if (dataClassName == 'InstallNameState') {
+      return deserialize<_ihre4y6x.InstallNameState>(data['data']);
+    }
+    if (dataClassName == 'InstallPolicyKind') {
+      return deserialize<_i6plhi8v.InstallPolicyKind>(data['data']);
+    }
+    if (dataClassName == 'InstalledPolicyPage') {
+      return deserialize<_ihow3ceo.InstalledPolicyPage>(data['data']);
+    }
+    if (dataClassName == 'InstalledPolicyRow') {
+      return deserialize<_iy5qnugu.InstalledPolicyRow>(data['data']);
+    }
+    if (dataClassName == 'InstalledPolicySelector') {
+      return deserialize<_iupic5us.InstalledPolicySelector>(data['data']);
+    }
+    if (dataClassName == 'InstalledTreeKind') {
+      return deserialize<_iao2amgy.InstalledTreeKind>(data['data']);
     }
     if (dataClassName == 'AffiliationFirstKnownArgs') {
       return deserialize<_iwdn9x44.AffiliationFirstKnownArgs>(data['data']);
@@ -4666,6 +5285,24 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'MemberState') {
       return deserialize<_igipkeh7.MemberState>(data['data']);
+    }
+    if (dataClassName == 'OrderedCharacter') {
+      return deserialize<_i7ioucgl.OrderedCharacter>(data['data']);
+    }
+    if (dataClassName == 'OrderedRosterPage') {
+      return deserialize<_ijjgmgbu.OrderedRosterPage>(data['data']);
+    }
+    if (dataClassName == 'OrderedRosterStatus') {
+      return deserialize<_ivdk79l1.OrderedRosterStatus>(data['data']);
+    }
+    if (dataClassName == 'OrganisationLabel') {
+      return deserialize<_iqes4upk.OrganisationLabel>(data['data']);
+    }
+    if (dataClassName == 'RosterAccess') {
+      return deserialize<_ik0l3spy.RosterAccess>(data['data']);
+    }
+    if (dataClassName == 'RosterReading') {
+      return deserialize<_i1aan681.RosterReading>(data['data']);
     }
     if (dataClassName == 'SsoHolderRow') {
       return deserialize<_idzz7lja.SsoHolderRow>(data['data']);
@@ -4885,6 +5522,10 @@ class Protocol extends _is.DatabaseSerializationManager
         return _ifdezmml.AccessGroupMemberRow.t;
       case _icr094ng.AccessGroupRow:
         return _icr094ng.AccessGroupRow.t;
+      case _ifvyshdx.GroupSearchWindowRow:
+        return _ifvyshdx.GroupSearchWindowRow.t;
+      case _igvsm1mv.GroupSessionRow:
+        return _igvsm1mv.GroupSessionRow.t;
       case _ir16nlj1.CharacterAffiliationRow:
         return _ir16nlj1.CharacterAffiliationRow.t;
       case _ifsmg7bk.EsiCallLogRow:

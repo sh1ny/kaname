@@ -31,7 +31,9 @@ void main() {
       );
     };
     expect((await f.readSkills()).statusCode, 200);
+    await f.drainReceipts();
     expect((await f.readSkills(bearer: f.alt)).statusCode, 200);
+    await f.drainReceipts();
     expect(await stamps(), [
       [f.account, 410, 4, false],
       [f.account, 410, 4, true],
@@ -49,6 +51,7 @@ void main() {
       );
     };
     expect((await f.readSkills()).statusCode, 200);
+    await f.drainReceipts();
     expect(await stamps(), [
       [f.account, 410, 4, false],
     ]);
@@ -61,6 +64,7 @@ void main() {
 
   test("A linked target's receipt is visible", () async {
     expect((await f.readSkills()).statusCode, 200);
+    await f.drainReceipts();
     expect(await f.visible(f.main), [410]);
     expect(await f.visible(f.alt), [410]);
     await f.remove();
@@ -76,6 +80,7 @@ void main() {
       );
     };
     expect((await f.readSkills()).statusCode, 200);
+    await f.drainReceipts();
     expect(await stamps(), [
       [f.account, 410, 4, false],
     ]);

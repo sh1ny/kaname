@@ -22,7 +22,8 @@
 //   the driver releases it with the character to sign in as;
 // * the control listener, which only the driver talks to: `GET /events` (a
 //   long poll that answers when the log has an entry past `after`),
-//   `POST /release` (`{state, character}`) and `POST /quit`.
+//   `POST /release` (`{state, character}`), `POST /advance-report-clock`
+//   and `POST /quit`.
 //
 // The first stdout line that starts with `{"ready"` names both ports. Nothing
 // here waits on a duration: every answer is an event the driver asked for.
@@ -47,8 +48,12 @@ import 'package:kaname_server/src/esi/sso_route.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/esi/sso_skills.dart';
 import 'package:kaname_server/src/network/trusted_proxies.dart';
+import 'package:kaname_server/src/static_data/read_work_tokens.dart';
+import 'package:kaname_server/src/static_data/report_route.dart';
+import 'package:kaname_server/src/static_data/static_data_report_reader.dart';
 import 'package:serverpod/serverpod.dart';
 
+import '../integration/support/announcer_support.dart';
 import '../integration/support/in_process_pod.dart';
 import '../integration/support/test_access.dart';
 
@@ -137,6 +142,13 @@ Future<void> main() async {
   final sessions = SsoSessions(bootstrapCharacters: {_admin});
   final oauth = CcpOAuth(upstream, now: DateTime.now);
   late final InProcessPod started;
+  final reportClock = FakeClock();
+  final report = StaticDataReportReader(
+    withSession: <T>(Future<T> Function(Session) action) =>
+        started.pod.withSession(action, enableLogging: false),
+    tokens: ReadWorkTokens(clock: reportClock),
+    clock: reportClock,
+  );
   final registration = CcpConfidential(
     _clientId,
     Uri.parse(_callback),
@@ -243,6 +255,7 @@ Future<void> main() async {
       AccessControlIngress().middleware,
       (next) =>
           (r) => route.staleSession(next)(r),
+      ReportRoute(read: report.read, clock: reportClock).middleware,
     ],
     authenticationHandler: (session, key) async =>
         route.acceptsRpcSession(session, bearer: key)
@@ -318,6 +331,11 @@ Future<void> main() async {
             await utf8.decoder.bind(request).join(),
           ) as Map<String, Object?>;
           held[body['state']! as String]!.complete(body['character']! as int);
+          response.write('{}');
+        case ('POST', '/advance-report-clock'):
+          // The browser has finished reading. Clear the statement-timeout
+          // grace before the next page visit without waiting on the runner.
+          reportClock.elapse(const Duration(seconds: 10));
           response.write('{}');
         case ('POST', '/quit'):
           response.write('{}');
