@@ -1606,6 +1606,8 @@ void main() {
       ''');
       return rows.map((r) => r.single as String).toList();
     }, enableLogging: false);
+    // A Skills response does not wait for the receipt's separate transaction.
+    await scheduler.drainCallLog();
     final before = await saved();
     expect(before, hasLength(4));
     final prior = await revisionOfAlt();
@@ -1640,6 +1642,7 @@ void main() {
       'revision': revision,
     }, bearer: bearer);
     expect(read.statusCode, 200, reason: read.body);
+    await scheduler.drainCallLog();
     expect(receipts.last.member.toString(), main['memberId']);
     expect(receipts.last.character, 411);
     expect(
