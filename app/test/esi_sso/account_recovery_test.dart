@@ -2,13 +2,23 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:kaname_app/esi_sso/data/connected_account.dart';
+import 'package:kaname_app/esi_sso/data/native_installation.dart';
+import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/character_access.dart';
+import 'package:kaname_app/esi_sso/logic/session_gate.dart';
+import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
 import 'package:kaname_app/server/data/server_address.dart';
+import 'package:kaname_app/server/logic/server_status.dart';
 import 'package:kaname_client/kaname_client.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart';
 
 import '../support/pump_shell.dart';
 import 'support/gate_support.dart';
+import 'support/native_installation.dart';
 import 'support/ordered_account.dart';
 import 'support/session_entries.dart';
 import 'support/web_session_support.dart';
@@ -25,6 +35,326 @@ Future<void> _press(WidgetTester t, Finder f) async {
 }
 
 void main() {
+  const key = SessionSlot.session;
+  http.Response ack() => json({'status': 'signedOut'});
+  Database denyWrites(SavedApp app) {
+    final db = sqlite3.open(p.join(app.directory.path, 'connected.sqlite'));
+    addTearDown(db.close);
+    db.execute(
+      "CREATE TRIGGER blocked BEFORE UPDATE ON installation BEGIN SELECT RAISE(FAIL,'blocked'); END",
+    );
+    return db;
+  }
+
+  testWidgets(
+    'A saved sign-in stays on one API base through restart, Change and sign-out',
+    (t) async {
+      final app = await SavedApp.create(t, saved: false);
+      final first = await app.pump(t, app.auth);
+      app.up();
+      await app.login(t, first);
+      expect(app.store.slot(key).state, SlotState.eligible);
+      await app.restart(t);
+      app.requests.clear();
+      final second = await app.pump(
+        t,
+        (request) async =>
+            request.url.path.endsWith('/sign-out') ? ack() : app.auth(request),
+      );
+      app.up();
+      await t.pumpAndSettle();
+      expect(
+        app.requests.single.headers['authorization'],
+        'Bearer ${app.token}',
+      );
+      expect(second.container.read(gateProvider), isA<GateOpen>());
+      final next = ConfiguredServer(Uri.parse('https://other.test/api/'));
+      await second.container
+          .read(serverTargetProvider.notifier)
+          .change(next.uri.toString());
+      await t.pump();
+      app.up();
+      await t.pumpAndSettle();
+      expect(second.container.read(gateProvider), isA<GateSignIn>());
+      expect(app.requests, hasLength(1));
+      app.replacement = 'b' * 43;
+      await app.login(t, second);
+      await second.container.read(accountProvider.notifier).signOut();
+      expect(app.requests.last.url, next.uri.resolve('/auth/esi/sign-out'));
+      expect(
+        app.requests.last.headers['authorization'],
+        'Bearer ${app.replacement}',
+      );
+      await app.restart(t);
+      app.requests.clear();
+      final last = await app.pump(t, app.auth, target: next);
+      app.up();
+      await t.pumpAndSettle();
+      expect(last.container.read(gateProvider), isA<GateSignIn>());
+      expect(app.requests, isEmpty);
+    },
+  );
+
+  for (final standing in ['member', 'noAccess']) {
+    testWidgets('Sign out this device: $standing', (t) async {
+      final app = await SavedApp.create(t);
+      final deleting = Completer<void>();
+      final release = Completer<void>();
+      final reply = Completer<http.Response>();
+      SlotState? atSend;
+      final h = await app.pump(t, (request) async {
+        if (request.url.path.endsWith('/viewer')) {
+          return app.viewer(standing: standing);
+        }
+        atSend = app.store.slot(key).state;
+        return reply.future;
+      });
+      app.up();
+      await t.pumpAndSettle();
+      app.keys.beforeDelete = () async {
+        deleting.complete();
+        await release.future;
+      };
+      try {
+        final owner = h.container.read(accountProvider.notifier);
+        if (standing == 'member') {
+          unawaited(owner.signOut());
+        } else {
+          await t.tap(find.byKey(SignInKeys.noAccessSignOut));
+        }
+        expect(h.container.read(accountProvider).connected, isNull);
+        await t.pump();
+        expect(atSend, SlotState.empty);
+        expect(
+          app.requests.last.headers['authorization'],
+          'Bearer ${app.token}',
+        );
+        expect(deleting.isCompleted, isTrue);
+        expect(app.requests.last.url.path, '/auth/esi/sign-out');
+        reply.complete(ack());
+        await t.pumpAndSettle();
+        expect(h.container.read(gateProvider), isA<GateSignIn>());
+        expect(find.text("You've been signed out."), findsNothing);
+      } finally {
+        app.keys.locked = true;
+        if (!reply.isCompleted) reply.complete(ack());
+        release.complete();
+        await t.pump();
+      }
+      await app.restart(t);
+      app.keys.locked = false;
+      app.keys.beforeDelete = null;
+      final next = await app.pump(
+        t,
+        (_) async => fail('Retired bearer reused'),
+      );
+      app.up();
+      await t.pumpAndSettle();
+      expect(next.container.read(gateProvider), isA<GateSignIn>());
+    });
+  }
+  testWidgets('Sign-out is unconfirmed', (t) async {
+    final app = await SavedApp.create(t);
+    final delayed = Completer<http.Response>();
+    var acknowledgments = 0;
+    final h = await app.pump(t, (request) async {
+      if (request.url.path.endsWith('/viewer')) {
+        return app.requests.length == 1 ? app.viewer() : delayed.future;
+      }
+      return ++acknowledgments == 1
+          ? json({'status': 'signedOut', 'extra': true})
+          : ack();
+    });
+    app.up();
+    await t.pumpAndSettle();
+    final owner = h.container.read(accountProvider.notifier);
+    final late = owner.checkSession(
+      h.container.read(accountProvider).connected!,
+    );
+    await t.pump();
+    await owner.signOut();
+    delayed.complete(app.viewer());
+    await late;
+    await t.pumpAndSettle();
+    expect(find.text('Sign-out not confirmed'), findsOneWidget);
+    expect(app.store.slot(key).state, SlotState.empty);
+    await t.tap(find.byKey(SignInKeys.signOutAgain));
+    await t.pumpAndSettle();
+    expect(h.container.read(gateProvider), isA<GateSignIn>());
+    expect(
+      app.requests.skip(2).map((r) => r.headers['authorization']),
+      List.filled(2, 'Bearer ${app.token}'),
+    );
+  });
+  testWidgets('Neither store can record sign-out', (t) async {
+    final app = await SavedApp.create(t);
+    final h = await app.pump(
+      t,
+      (request) async => request.url.path.endsWith('/viewer')
+          ? app.viewer()
+          : throw http.ClientException('offline'),
+    );
+    app.up();
+    await t.pumpAndSettle();
+    final db = denyWrites(app);
+    app.keys.locked = true;
+    final owner = h.container.read(accountProvider.notifier);
+    await owner.signOut();
+    expect(h.container.read(accountProvider), isA<AccountSignOutUnconfirmed>());
+    expect(app.store.slot(key).state, SlotState.eligible);
+    db.execute('DROP TRIGGER blocked');
+    await owner.retrySignOut();
+    expect(h.container.read(accountProvider), isA<AccountSignOutUnconfirmed>());
+    expect(app.store.slot(key).state, SlotState.empty);
+    await app.restart(t);
+    app.keys.locked = false;
+    final next = await app.pump(
+      t,
+      (_) async => fail('Revoked session restored'),
+    );
+    app.up();
+    await t.pumpAndSettle();
+    expect(next.container.read(gateProvider), isA<GateSignIn>());
+  });
+  for (final source in ['transfer', 'noAccess', 'refusal']) {
+    testWidgets('Confirmed session loss: $source', (t) async {
+      final app = await SavedApp.create(t);
+      final h = await app.pump(
+        t,
+        (_) async => app.requests.length == 1
+            ? app.viewer(standing: source == 'noAccess' ? 'noAccess' : 'member')
+            : json({'status': 'signInRequired'}, 401),
+      );
+      app.up();
+      await t.pumpAndSettle();
+      final owner = h.container.read(accountProvider.notifier);
+      final actor = h.container.read(accountProvider).connected!;
+      switch (source) {
+        case 'transfer':
+          owner.rejectConnected(actor);
+        case 'noAccess':
+          await t.tap(find.text('Check again'));
+        case 'refusal':
+          await owner.checkSession(actor);
+      }
+      await t.pumpAndSettle();
+      expect(h.container.read(accountProvider).connected, isNull);
+      expect(app.store.slot(key).state, SlotState.empty);
+    });
+  }
+  for (final mode in ['undo', 'unlink', 'refusal', 'self', 'blocked']) {
+    testWidgets('Restart during a membership change: $mode', (t) async {
+      final app = await SavedApp.create(t);
+      final write = Completer<http.Response>();
+      final sent = <String>[];
+      Future<http.Response> send(http.Request request) async {
+        final route = request.url.pathSegments.last;
+        switch (route) {
+          case 'viewer':
+            return app.viewer(
+              overrides: {if (mode == 'undo') 'accountVersion': 1},
+            );
+          case 'character-access':
+            return json({
+              'characterId': '31',
+              'characterName': 'Native',
+              'blocked': false,
+              'phase': 'serverHeld',
+              'generation': '2',
+              'revision': '8',
+              'permission': 'saved',
+              'policy': 'optional',
+              'canAllow': false,
+              'canMove': false,
+              'canRead': false,
+              'canRemove': true,
+            });
+          case 'complete':
+            return json({
+              'status': 'added',
+              'characterId': '3',
+              'characterName': 'Nila',
+              'undoProof': 'c' * 43,
+              'expiresAt': '2035-01-01T00:00:00Z',
+            });
+          case 'undo-link':
+          case 'unlinkCharacter':
+            sent.add(route);
+            return write.future;
+          case 'sign-out':
+            return ack();
+          default:
+            return app.auth(request);
+        }
+      }
+
+      final h = await app.pump(t, send);
+      app.up();
+      await t.pumpAndSettle();
+      final owner = h.container.read(accountProvider.notifier);
+      final container = h.container;
+      Future<void> perform() async {
+        if (mode == 'undo') {
+          await owner.linkCharacter();
+          await owner.complete();
+          final idle = container.read(accountProvider) as AccountIdle;
+          await owner.undo(idle.addition! as AddedCharacter);
+        } else {
+          final review = await owner.checkUnlink(
+            MemberCharacter(characterId: '31', name: 'Native', blocked: false),
+          );
+          if (mode == 'blocked') {
+            denyWrites(app);
+            app.keys.locked = true;
+          }
+          await owner.unlink(review!, removePermissions: false);
+        }
+      }
+
+      final pending = http.runWithClient(perform, () => MockClient(send));
+      await t.pump();
+      if (mode == 'blocked') {
+        expect(sent, isEmpty);
+        expect(app.store.slot(key).state, SlotState.eligible);
+        await pending;
+        return;
+      }
+      expect(sent, [mode == 'undo' ? 'undo-link' : 'unlinkCharacter']);
+      expect(app.store.slot(key).state, SlotState.revokeOnly);
+      if (mode == 'refusal' || mode == 'self') {
+        write.complete(
+          json(
+            MemberAccountMutation(
+              status: mode == 'self'
+                  ? MemberAccountStatus.selfUnlinked
+                  : MemberAccountStatus.refused,
+            ).toJson(),
+          ),
+        );
+        await pending;
+        expect(
+          app.store.slot(key).state,
+          mode == 'self' ? SlotState.empty : SlotState.eligible,
+        );
+        return;
+      }
+      await app.restart(t);
+      app.requests.clear();
+      final next = await app.pump(t, send);
+      app.up();
+      await t.pumpAndSettle();
+      expect(app.requests.map((r) => r.url.path), ['/auth/esi/sign-out']);
+      expect(
+        app.requests.single.headers['authorization'],
+        'Bearer ${app.token}',
+      );
+      expect(next.container.read(gateProvider), isA<GateSignIn>());
+      expect(app.store.slot(key).state, SlotState.empty);
+      write.complete(http.Response('', 503));
+      await pending;
+      expect(sent, hasLength(1));
+    });
+  }
   late GateRig rig;
   late FakeBrowserServer server;
   late OrderedRosterPage first;

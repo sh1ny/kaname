@@ -88,7 +88,7 @@ On 2026-12-16 the owner explicitly accepted this risk: a harmful app on the same
 
 ### S6: Delivery order
 
-- **Choice:** One PR. Finish and test restart persistence before browser return and the waiting sheet. Reassess at design review and recommend splitting there if the estimate exceeds 19,000 changed lines excluding generated files.
+- **Choice:** One PR. Finish and test restart persistence before browser return and the waiting sheet. The owner raised the limit to 21,000 changed lines excluding generated files. If the estimate exceeds it, finish the current group and ask before continuing.
 - **Rejected:** Separate PRs now would require two changes to the connected gate and its tests.
 - **Reversal cost:** low
 - **Important:** no

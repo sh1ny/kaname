@@ -92,7 +92,7 @@ If secure storage is unavailable or damaged, the app SHALL allow a fresh sign-in
 
 ### Requirement: Sign-out and interrupted removal exclude the old session
 
-The app SHALL drop local authority and try to delete its saved session before requesting sign-out. Until confirmation it SHALL retain the old credential in memory only for revocation. A pending removal or Undo that might have changed membership SHALL NOT allow restart to bypass existing unlink recovery.
+The app SHALL drop local authority and try to delete its saved session before requesting sign-out. Until confirmation it SHALL retain the old credential in memory only for revocation. A pending removal or Undo that might have changed membership SHALL NOT allow restart to bypass existing unlink recovery. Only exact revocation SHALL use the saved credential of an unresolved unlink or Undo.
 
 #### Scenario: Sign out this device
 

@@ -281,6 +281,16 @@ Use this flag only on a trusted test computer. Another local service could
 listen on that address and receive the saved session. The flag has no effect
 on phones or other HTTP addresses.
 
+**Sign-out not confirmed** means Kaname has hidden private data but cannot
+confirm the server ended the session. Keep the app open and choose **Sign out
+again** when the connection returns. Closing the app can lose the ability to
+retry. If both local storage and the server were unavailable, a saved
+sign-in may still work. You can also end it from another device.
+
+If you close the app while removing a character or using **Undo**, Kaname
+may need to end that session before you can sign in again. It never repeats
+the removal. Check the character list after signing in.
+
 Open **Settings → Account and characters → Where you're signed in** to see your browsers and apps,
 including sign-ins with your other characters. **This browser** or **This
 app** marks the one you're using. Its end date uses your local time.

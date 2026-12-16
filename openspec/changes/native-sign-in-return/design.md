@@ -395,7 +395,7 @@ flowchart TD
 
 The owner accepted the same-device risk on 2026-12-16. A pilot who approves a harmful app's own request on EVE can give that app a session for up to 30 days. The two proofs protect against interception and approval on a different device, not impersonation by the app that started the request. Explain prevention and revocation in the help docs as specified in ADR 0026 above.
 
-- **Size:** Estimate 18,500 non-generated lines: 3,200 persistence and startup, 3,900 return, pages and UI, 8,500 tests and 2,900 planning and docs. No database or protocol generation expected. Finish persistence and its tests first. Re-estimate before expanding beyond 19,000 and recommend a split above that mark. Split only with approval.
+- **Size:** The planning estimate was 18,800 changed lines excluding generated files. Reassess after persistence and at each group boundary. If the estimate exceeds the owner’s revised 21,000-line limit, finish that group and ask before continuing. Split only with approval.
 - **Device proof:** CI builds five native targets, including unsigned iOS (`.github/workflows/ci.yml:78-82`). It cannot prove a signed product's dispatch or keyring behavior. Automated checks cover real loopback requests, injected links and storage failures, Windows DPAPI interruption, server integration and widget interaction. Compare actual desktop and phone layouts in light and dark, including browser pages, before pre-ship review. Do not count simulations as OS evidence.
 
 Automate failed binding and the explicit code choice, including the case where the five-minute deadline expires before the return. The following manual checks add device evidence. They do not replace automated coverage.

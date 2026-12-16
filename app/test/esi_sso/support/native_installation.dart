@@ -88,6 +88,8 @@ final class SavedApp {
 
   Future<void> restart(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
+    // Drain in the fake clock zone before runAsync closes the OS lock.
+    await store.lease!.run((_) async {});
     await tester.runAsync(() async {
       await store.close();
       store = await NativeSessionStore.open(directory, keys);
@@ -176,6 +178,7 @@ final class SavedApp {
 final class TestKeys implements DeviceSecrets {
   final values = <String, String>{};
   bool locked = false;
+  Future<void> Function()? beforeDelete;
   Future<void> Function()? beforeWrite;
   Future<void> Function()? beforeRead;
   int operations = 0;
@@ -206,6 +209,7 @@ final class TestKeys implements DeviceSecrets {
 
   @override
   Future<void> delete(String name) async {
+    if (beforeDelete case final wait?) await wait();
     _access();
     values.remove(name);
   }
