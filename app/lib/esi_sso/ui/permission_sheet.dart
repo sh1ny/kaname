@@ -13,6 +13,7 @@ import '../logic/character_access.dart';
 import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
 import 'character_monogram.dart';
+import 'native_status.dart';
 
 /// The action the pilot chose, never inferred from the session's signer.
 enum PermissionAction { allow, remove, take, giveBack }
@@ -95,7 +96,7 @@ final class _SheetState extends ConsumerState<_Sheet> {
 
   void _focus(FocusNode node) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_current || node.context == null) return;
+      if (!_current || node.context == null || !appHasFocus) return;
       node.requestFocus();
       unawaited(Scrollable.ensureVisible(node.context!, alignment: 0.1));
     });
@@ -330,10 +331,12 @@ final class _SheetState extends ConsumerState<_Sheet> {
 
     final body = <Widget>[];
     void line(String text, {bool alert = false, bool live = false}) {
-      final child = Semantics(
-        liveRegion: alert || live,
-        child: Text(text, style: EmberType.body.copyWith(color: c.ink)),
-      );
+      final label = Text(text, style: EmberType.body.copyWith(color: c.ink));
+      final child = web || _take || _remove || _stage == _Stage.transfer
+          ? Semantics(liveRegion: alert || live, child: label)
+          : alert || live
+          ? NativeStatus(text, alert: alert, child: label)
+          : label;
       body.add(alert ? Focus(focusNode: _error, child: child) : child);
     }
 

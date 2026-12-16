@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -12,6 +13,7 @@ import 'package:kaname_app/server/logic/server_status.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/native_browser.dart';
+import 'support/native_installation.dart';
 
 void main() {
   testWidgets('Start and reopen', (t) async {
@@ -304,4 +306,188 @@ void main() {
       await b.press(cancel);
     });
   }
+  Future<void> key(WidgetTester t, LogicalKeyboardKey key) async {
+    await t.sendKeyEvent(key);
+    await t.pumpAndSettle();
+  }
+
+  bool focused(WidgetTester t, Finder control) =>
+      Focus.of(t.element(control)).hasFocus;
+  void announce(WidgetTester t) {
+    final dispatcher = t.binding.platformDispatcher;
+    dispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      supportsAnnounce: true,
+    );
+    addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+    addTearDown(
+      () => t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed),
+    );
+  }
+
+  testWidgets('Keyboard and phone controls', (t) async {
+    final b = Browser();
+    await b.pump(t);
+    final opener = find.text('Sign in with EVE Online');
+    Focus.of(t.element(opener)).requestFocus();
+    await t.pumpAndSettle();
+    await key(t, LogicalKeyboardKey.enter);
+    expect(focused(t, find.text(waiting)), isTrue);
+    for (final text in [help, cancel, reopen]) {
+      await key(t, LogicalKeyboardKey.tab);
+      expect(focused(t, find.text(text)), isTrue, reason: text);
+    }
+    await b.press(help);
+    await key(t, LogicalKeyboardKey.escape);
+    expect(find.text(waiting), findsOneWidget);
+    expect(b.starts, 1);
+    await key(t, LogicalKeyboardKey.escape);
+    expect(focused(t, opener), isTrue);
+    expect(b.events.last, 'native-cancel');
+  });
+  testWidgets('Narrow actions stay stacked and reachable at double text size', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(320, 530);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final dispatcher = t.binding.platformDispatcher;
+    dispatcher.textScaleFactorTestValue = 2;
+    addTearDown(dispatcher.clearTextScaleFactorTestValue);
+    final b = Browser();
+    await b.pump(t, phone: true);
+    await t.ensureVisible(find.byKey(SignInKeys.button));
+    await b.start();
+    for (final (before, after) in [(help, cancel), (cancel, reopen)]) {
+      expect(
+        t.getBottomLeft(find.text(before)).dy,
+        lessThan(t.getTopLeft(find.text(after)).dy),
+      );
+    }
+    await b.press(help);
+    await b.press('Open EVE Online');
+    expect(
+      t.getBottomLeft(find.text('Open EVE Online')).dy,
+      lessThan(t.getTopLeft(find.text('Finish sign-in')).dy),
+    );
+    await key(t, LogicalKeyboardKey.escape);
+    expect(find.byKey(SignInKeys.code), findsNothing);
+  });
+  testWidgets('A result arrives in the background', (t) async {
+    announce(t);
+    final b = Browser()..opens = false;
+    await b.pump(t);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.takeAnnouncements();
+    await b.start();
+    expect(focused(t, find.text(retry)), isFalse);
+    b.opens = true;
+    await b.owner.retry();
+    await t.pumpAndSettle();
+    b.reply = (_) async => http.Response('{"status":"refused"}', 200);
+    await b.answer();
+    await t.pumpAndSettle();
+    expect(t.takeAnnouncements(), isEmpty);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    final current = t.takeAnnouncements().single;
+    expect(
+      current.message,
+      "Kaname couldn't finish signing you in. Nothing was saved.",
+    );
+    expect(current.assertiveness, Assertiveness.assertive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(t.takeAnnouncements(), isEmpty);
+  });
+  testWidgets(
+    'Checking ignores Escape and announces only if it lasts a second',
+    (t) async {
+      announce(t);
+      final b = Browser();
+      await b.pump(t);
+      await b.start();
+      final hold = Completer<http.Response>();
+      b.reply = (r) =>
+          r.url.path.endsWith('/complete') ? hold.future : b.app.auth(r);
+      t.takeAnnouncements();
+      final done = b.answer();
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pump(const Duration(milliseconds: 999));
+      expect(find.text('Checking your sign-in…'), findsOneWidget);
+      expect(t.takeAnnouncements(), isEmpty);
+      await t.pump(const Duration(milliseconds: 1));
+      await t.pump();
+      final checking = t.takeAnnouncements().single;
+      expect(checking.message, 'Checking your sign-in…');
+      expect(checking.assertiveness, Assertiveness.polite);
+      expect(b.events, isNot(contains('native-cancel')));
+      hold.complete(await b.app.auth(b.requests.last));
+      await done;
+      await t.pumpAndSettle();
+      expect(t.takeAnnouncements().map((e) => e.message), [
+        'Signed in as Native',
+      ]);
+    },
+  );
+  testWidgets('A timeout does not take focus back from another focus scope', (
+    t,
+  ) async {
+    final b = Browser();
+    await b.pump(t);
+    await b.start();
+    final outside = FocusNode();
+    final attachment = outside.attach(t.element(find.byType(Overlay).first));
+    attachment.reparent(parent: FocusManager.instance.rootScope);
+    outside.requestFocus();
+    await t.pumpAndSettle();
+    addTearDown(outside.dispose);
+    expect(outside.hasPrimaryFocus, isTrue);
+    await t.pump(const Duration(minutes: 5));
+    await t.pumpAndSettle();
+    expect(find.text('Nothing came back from EVE Online'), findsOneWidget);
+    expect(outside.hasPrimaryFocus, isTrue);
+    b.owner.cancel();
+    await t.pumpAndSettle();
+    expect(outside.hasPrimaryFocus, isTrue);
+  });
+  testWidgets('A short restore is silent and a longer one announces once', (
+    t,
+  ) async {
+    announce(t);
+    final app = await SavedApp.create(t);
+    final keep = Completer<http.Response>();
+    t.takeAnnouncements();
+    await app.pump(t, (_) => keep.future);
+    app.up();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 999));
+    expect(t.takeAnnouncements(), isEmpty);
+    await t.pump(const Duration(milliseconds: 1));
+    await t.pump();
+    expect(t.takeAnnouncements().single.message, 'Checking your sign-in…');
+    keep.complete(app.viewer());
+    await t.pumpAndSettle();
+    expect(t.takeAnnouncements(), isEmpty);
+  });
+  testWidgets('An unsaved account gets one alert after returning', (t) async {
+    announce(t);
+    final b = Browser();
+    await b.pump(t);
+    await b.start();
+    b.app.keys.locked = true;
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.takeAnnouncements();
+    await b.answer();
+    await t.pumpAndSettle();
+    expect(t.takeAnnouncements(), isEmpty);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    final alert = t.takeAnnouncements().single;
+    expect(alert.assertiveness, Assertiveness.assertive);
+    expect(alert.message, contains('Native'));
+    expect(alert.message, contains("can't save"));
+  });
 }

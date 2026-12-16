@@ -1487,16 +1487,20 @@ final class ConnectedAccount {
         : Timer(const Duration(seconds: 10), own.complete);
     final deadline = limit ?? own!.future;
     try {
+      final response = _exchange(
+        action,
+        body,
+        credential,
+        keepAuthStatus,
+        sessionControl,
+        nameSession,
+        deadline,
+      );
+      // Web writes keep their existing transport cancellation semantics. In
+      // particular a late Undo receipt can still settle the account notice.
+      if (!_native) return await response;
       return await Future.any<_Reply>([
-        _exchange(
-          action,
-          body,
-          credential,
-          keepAuthStatus,
-          sessionControl,
-          nameSession,
-          deadline,
-        ),
+        response,
         deadline.then((_) => (code: 0, body: null)),
       ]);
     } finally {

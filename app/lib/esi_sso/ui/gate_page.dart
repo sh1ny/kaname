@@ -22,6 +22,7 @@ import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
 import 'account_actions.dart';
 import 'character_unlink_dialog.dart';
+import 'native_status.dart';
 import 'sign_in_keys.dart';
 
 /// The widest the gate's column grows, in logical pixels.
@@ -131,8 +132,9 @@ class GateNoticeBar extends ConsumerWidget {
           child: Row(
             children: [
               Expanded(
-                child: Semantics(
-                  liveRegion: true,
+                child: NativeStatus(
+                  text,
+                  alert: native != null && native?.step != NativeStep.granted,
                   child: Text(
                     text,
                     style: EmberType.body.copyWith(color: colors.ink),
@@ -155,6 +157,28 @@ class GateNoticeBar extends ConsumerWidget {
       ),
     );
   }
+}
+
+Widget _returnStatus(AppLocalizations l10n, NativeView native) {
+  final text = switch (native.step) {
+    NativeStep.unsupported => '${l10n.nativeUpdate} ${l10n.nativeUpdateHelp}',
+    NativeStep.cancelled => l10n.gateWordsCancelled,
+    NativeStep.refused => l10n.gateWordsFailed,
+    NativeStep.eveDown => l10n.gateWordsEveDown,
+    NativeStep.unconfirmed => l10n.nativeUnconfirmed,
+    NativeStep.foreign ||
+    NativeStep.endedWait ||
+    NativeStep.lostActor => _returnNotice(l10n, native),
+    NativeStep.busy => l10n.nativeBusy,
+    _ => l10n.nativeOffline,
+  };
+  return NativeStatus(
+    text,
+    alert:
+        native.step != NativeStep.cancelled &&
+        native.step != NativeStep.foreign,
+    child: _Body(text),
+  );
 }
 
 String _returnNotice(AppLocalizations l, NativeView view) =>
@@ -281,13 +305,13 @@ class _SaveNoticeState extends ConsumerState<_SaveNotice> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (status == SessionSave.saved)
-            Semantics(liveRegion: true, child: _Body(l10n.nativeSaved))
+            NativeStatus(l10n.nativeSaved, child: _Body(l10n.nativeSaved))
           else ...[
-            Semantics(
-              liveRegion: true,
-              container: true,
-              excludeSemantics: true,
-              label: '$heading $body',
+            NativeStatus(
+              status == SessionSave.failed
+                  ? l10n.nativeStillLocked
+                  : '$heading $body',
+              alert: true,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -299,12 +323,7 @@ class _SaveNoticeState extends ConsumerState<_SaveNotice> {
                 ],
               ),
             ),
-            if (status == SessionSave.failed)
-              Semantics(
-                container: true,
-                liveRegion: true,
-                child: _Body(l10n.nativeStillLocked),
-              ),
+            if (status == SessionSave.failed) _Body(l10n.nativeStillLocked),
             Wrap(
               spacing: EmberSpace.sm,
               children: [
@@ -385,8 +404,9 @@ class _Confirming extends StatelessWidget {
   const _Confirming();
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    liveRegion: true,
+  Widget build(BuildContext context) => NativeStatus(
+    AppLocalizations.of(context).gateConfirming,
+    delay: true,
     child: _Body(
       AppLocalizations.of(context).gateConfirming,
       widgetKey: SignInKeys.confirming,
@@ -740,9 +760,9 @@ class _SignInPageState extends ConsumerState<SignInPage> {
           Focus(autofocus: true, skipTraversal: true, child: heading),
         if (account case AccountIdle(check: NativeCheck.locked)) ...[
           const SizedBox(height: EmberSpace.md),
-          Semantics(
-            container: true,
-            liveRegion: true,
+          NativeStatus(
+            '${ref.watch(nativeInstallationProvider)!.phone ? l10n.nativeLockedPhone : l10n.nativeLockedDesktop} ${l10n.nativeLockedHelp}',
+            alert: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -786,22 +806,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
           if (native != null && native.inline)
             Padding(
               padding: const EdgeInsets.only(top: EmberSpace.md),
-              child: Semantics(
-                liveRegion: true,
-                child: _Body(switch (native.step) {
-                  NativeStep.unsupported =>
-                    '${l10n.nativeUpdate} ${l10n.nativeUpdateHelp}',
-                  NativeStep.cancelled => l10n.gateWordsCancelled,
-                  NativeStep.refused => l10n.gateWordsFailed,
-                  NativeStep.eveDown => l10n.gateWordsEveDown,
-                  NativeStep.unconfirmed => l10n.nativeUnconfirmed,
-                  NativeStep.foreign ||
-                  NativeStep.endedWait ||
-                  NativeStep.lostActor => _returnNotice(l10n, native),
-                  NativeStep.busy => l10n.nativeBusy,
-                  _ => l10n.nativeOffline,
-                }),
-              ),
+              child: _returnStatus(l10n, native),
             )
           else if (account is AccountIdle &&
               _nativeNotice(l10n, account) != null)

@@ -272,6 +272,20 @@ old tab cannot finish or cancel the new request. Try a blocked link with
 **Use a code instead**. Check that neither Back nor a restored screen shows
 the return address. Do not copy real addresses into a terminal or a report.
 
+### Checking keyboard and screen reader behavior
+
+Open sign-in with the keyboard. In the waiting sheet, Tab should reach
+help, Cancel and the reopen button in order. Escape goes back from help,
+closes a wait and does nothing while Kaname checks an answer. After Cancel,
+check that focus returns to the button you used. On a phone, enlarge text
+and check that the last action stays reachable above the keyboard.
+
+With a screen reader running, leave the browser in front until Kaname has
+an answer. The app should not take focus. When you return, listen for one
+current result, not earlier steps or a countdown. A check that finishes in
+under a second should be silent. Try again with secure storage locked and
+check that you hear the warning.
+
 ### Hostname and session cookie
 
 On the web, sign-in sets the session as the `__Host-kaname-session` cookie.

@@ -47,8 +47,8 @@ Count data rows from 1. `red` means new or changed coverage, not a result from p
 | native-session → Resume an interrupted phone attempt | A phone cannot save the attempt | `app/test/esi_sso/phone_return_test.dart` | A phone cannot save the attempt | green |
 | native-session → Resume an interrupted phone attempt | Another phone receives the answer | `app/test/esi_sso/phone_return_test.dart` | Another phone receives the answer | green |
 | native-session → Resume an interrupted phone attempt | A desktop process exits | `app/test/esi_sso/desktop_return_test.dart` | A desktop process exits | green |
-| native-session → The waiting sheet is accessible | Keyboard and phone controls | `app/test/esi_sso/native_waiting_sheet_test.dart` | Keyboard and phone controls | red |
-| native-session → The waiting sheet is accessible | A result arrives in the background | `app/test/esi_sso/native_waiting_sheet_test.dart` | A result arrives in the background | red |
+| native-session → The waiting sheet is accessible | Keyboard and phone controls | `app/test/esi_sso/native_waiting_sheet_test.dart` | Keyboard and phone controls | green |
+| native-session → The waiting sheet is accessible | A result arrives in the background | `app/test/esi_sso/native_waiting_sheet_test.dart` | A result arrives in the background | green |
 | web-session → Signed out, every address shows the sign-in page | A deep link opened signed out | `app/test/esi_sso/session_gate_test.dart` | a deep link opened signed out | green |
 | web-session → Signed out, every address shows the sign-in page | The root address opened signed out | `app/test/esi_sso/session_gate_test.dart` | the root address opened signed out | green |
 | web-session → Signed out, every address shows the sign-in page | An unknown address opened signed out | `app/test/esi_sso/session_gate_test.dart` | an unknown address opened signed out | green |
@@ -205,8 +205,8 @@ Use the row number to find the test and run the whole file, not just the named e
 
 ## 13. Check interaction, focus and announcements
 
-- [ ] 13.1 Write failing rows 42 and 43 across the sheet, gate, results and account dialogs. Check wide and narrow layouts, enlarged text, keyboard order, Escape during each phase, the delayed checking announcement, focus loss and several results while in the background.
-- [ ] 13.2 Complete the focus and semantics behavior in D7. Verify stacked phone actions, heading focus, exact retry feedback, no countdown and one current announcement on return without stealing focus. Pass rows 42 and 43 and mark them green. Run the full app suite, localization and formatting checks. Document the keyboard and assistive-technology checks with the device instructions.
+- [x] 13.1 Write failing rows 42 and 43 across the sheet, gate, results and account dialogs. Check wide and narrow layouts, enlarged text, keyboard order, Escape during each phase, the delayed checking announcement, focus loss and several results while in the background.
+- [x] 13.2 Complete the focus and semantics behavior in D7. Verify stacked phone actions, heading focus, exact retry feedback, no countdown and one current announcement on return without stealing focus. Pass rows 42 and 43 and mark them green. Run the full app suite, localization and formatting checks. Document the keyboard and assistive-technology checks with the device instructions.
 
 ## 14. Compare every screen and browser result
 

@@ -16,6 +16,7 @@ import '../logic/account_actions.dart';
 import '../logic/member_roster.dart';
 import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
+import 'native_status.dart';
 
 /// Every entry uses the same explanation. Open the EVE tab on the press,
 /// not after the dialog's exit animation (browsers block the latter).
@@ -310,7 +311,7 @@ class _NoticeState extends ConsumerState<_Notice> with WidgetsBindingObserver {
                   _resume();
                 },
                 child: Focus(
-                  autofocus: alert,
+                  autofocus: alert && appHasFocus,
                   skipTraversal: true,
                   onFocusChange: (value) {
                     _focus = value;
@@ -322,10 +323,9 @@ class _NoticeState extends ConsumerState<_Notice> with WidgetsBindingObserver {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Semantics(
-                          liveRegion: true,
-                          label: spoken,
-                          excludeSemantics: spoken != null,
+                        NativeStatus(
+                          spoken ?? text,
+                          alert: alert,
                           child: Text(
                             text,
                             style: EmberType.body.copyWith(color: colors.ink),
