@@ -46,7 +46,7 @@ Count data rows from 1. `red` means new or changed coverage, not a result from p
 | native-session → Resume an interrupted phone attempt | A phone cannot recover | `app/test/esi_sso/phone_return_test.dart` | A phone cannot recover | red |
 | native-session → Resume an interrupted phone attempt | A phone cannot save the attempt | `app/test/esi_sso/phone_return_test.dart` | A phone cannot save the attempt | red |
 | native-session → Resume an interrupted phone attempt | Another phone receives the answer | `app/test/esi_sso/phone_return_test.dart` | Another phone receives the answer | red |
-| native-session → Resume an interrupted phone attempt | A desktop process exits | `app/test/esi_sso/desktop_return_test.dart` | A desktop process exits | red |
+| native-session → Resume an interrupted phone attempt | A desktop process exits | `app/test/esi_sso/desktop_return_test.dart` | A desktop process exits | green |
 | native-session → The waiting sheet is accessible | Keyboard and phone controls | `app/test/esi_sso/native_waiting_sheet_test.dart` | Keyboard and phone controls | red |
 | native-session → The waiting sheet is accessible | A result arrives in the background | `app/test/esi_sso/native_waiting_sheet_test.dart` | A result arrives in the background | red |
 | web-session → Signed out, every address shows the sign-in page | A deep link opened signed out | `app/test/esi_sso/session_gate_test.dart` | a deep link opened signed out | green |
@@ -101,10 +101,10 @@ Count data rows from 1. `red` means new or changed coverage, not a result from p
 | esi-sso → Only the initiating app can redeem a returned answer | Redeem at most once | `server/kaname_server/test/integration/esi/native_completion_test.dart` | Redeem at most once | green |
 | esi-sso → Only the initiating app can redeem a returned answer | Correctable entry versus gone | `server/kaname_server/test/integration/esi/native_completion_test.dart` | Correctable entry versus gone | green |
 | esi-sso → Only the initiating app can redeem a returned answer | The refusal reaches the app | `server/kaname_server/test/integration/esi/native_completion_test.dart` | The refusal reaches the app | green |
-| esi-sso → Native browser pages describe only confirmed facts | The computer answers the browser | `app/test/esi_sso/desktop_return_test.dart` | The computer answers the browser | red |
+| esi-sso → Native browser pages describe only confirmed facts | The computer answers the browser | `app/test/esi_sso/desktop_return_test.dart` | The computer answers the browser | green |
 | esi-sso → Native browser pages describe only confirmed facts | The phone browser stays open | `server/kaname_server/test/integration/esi/native_return_test.dart` | The phone browser stays open | green |
 | esi-sso → Native browser pages describe only confirmed facts | A requested code is shown once | `server/kaname_server/test/integration/esi/native_return_test.dart` | A requested code is shown once | green |
-| esi-sso → Native browser pages describe only confirmed facts | Unsafe content reaches the callback | `server/kaname_server/test/integration/esi/native_return_test.dart`; `app/test/esi_sso/desktop_return_test.dart` | Unsafe content reaches the callback | red |
+| esi-sso → Native browser pages describe only confirmed facts | Unsafe content reaches the callback | `server/kaname_server/test/integration/esi/native_return_test.dart`; `app/test/esi_sso/desktop_return_test.dart` | Unsafe content reaches the callback | green |
 
 ## Approval and test rules
 
@@ -176,10 +176,10 @@ Use the row number to find the test and run the whole file, not just the named e
 
 ## 9. Deliver desktop and phone returns outside navigation
 
-- [ ] 9.1 Write failing rows 41, 96 and the remaining row 99 cases against a real loopback socket. Exercise exclusive bind, invalid peer, Host, path, method, framing, split headers, excess connections, deadline, malformed and stale answers, browser disconnect and exit. Check the response against the confirmed result, including uncertainty.
-- [ ] 9.2 Implement D6's single IPv4 listener before begin. Limit connections before reading, bound each request, close after one response and retain the listener only through outstanding deadlines. Never keep a retired proof. Verify idle cleanup, late tabs, refusal and safe desktop pages. Pass rows 41, 96 and 99 and mark them green. Re-run rows 73 to 75 and 77 to 85 to protect the separate local EVE flow.
-- [ ] 9.3 Write failing channel and parser cases in `app/test/esi_sso/phone_return_test.dart` for initial and warm links, duplicates, launch before readiness, overflow, oversized data, encoded variants, injected status and foreign destinations. Check that no URI reaches route state, history, restoration or diagnostics.
-- [ ] 9.4 Register the exact custom link in Android and iOS, handle both launch paths, preserve unrelated navigation and drain the bounded inbox once on readiness. Carry C18 into "Complete only the current action". Pass the channel tests, check the shipped registration against D6 and document signed-device dispatch checks. Do not count simulated links as OS proof.
+- [x] 9.1 Write failing rows 41, 96 and the remaining row 99 cases against a real loopback socket. Exercise exclusive bind, invalid peer, Host, path, method, framing, split headers, excess connections, deadline, malformed and stale answers, browser disconnect and exit. Check the response against the confirmed result, including uncertainty.
+- [x] 9.2 Implement D6's single IPv4 listener before begin. Limit connections before reading, bound each request, close after one response and retain the listener only through outstanding deadlines. Never keep a retired proof. Verify idle cleanup, late tabs, refusal and safe desktop pages. Pass rows 41, 96 and 99 and mark them green. Re-run rows 73 to 75 and 77 to 85 to protect the separate local EVE flow.
+- [x] 9.3 Write failing channel and parser cases in `app/test/esi_sso/phone_return_test.dart` for initial and warm links, duplicates, launch before readiness, overflow, oversized data, encoded variants, injected status and foreign destinations. Check that no URI reaches route state, history, restoration or diagnostics.
+- [x] 9.4 Register the exact custom link in Android and iOS, handle both launch paths, preserve unrelated navigation and drain the bounded inbox once on readiness. Carry C18 into "Complete only the current action". Pass the channel tests, check the shipped registration against D6 and document signed-device dispatch checks. Do not count simulated links as OS proof.
 
 ## 10. Own the attempt and show the waiting sheet
 

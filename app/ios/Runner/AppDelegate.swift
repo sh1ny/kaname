@@ -12,6 +12,7 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    SignInInbox.shared.attach(engineBridge.applicationRegistrar.messenger())
     let channel = FlutterMethodChannel(
       name: "io.github.sh1ny.kaname/installation",
       binaryMessenger: engineBridge.applicationRegistrar.messenger())

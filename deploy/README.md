@@ -245,6 +245,20 @@ doesn't return, choose **The browser didn't hand back to Kaname?**, then
 and enter the code only in the app that started it. Never share the code.
 If the request has ended, start again in Kaname.
 
+### Checking the phone return
+
+Use signed builds on an iPhone with Safari and an Android phone with Chrome.
+Use an HTTPS installation and a test account. Start a sign-in, leave the
+app running and approve on EVE. Check that the app returns to the intended
+page once. Repeat after closing the app while EVE is open. If the browser
+blocks the automatic return, press **Open Kaname**. Press it again after
+sign-in. It must not start another session or change the page.
+
+Cancel a request and open its old tab while a new one waits. Check that the
+old tab cannot finish or cancel the new request. Try a blocked link with
+**Use a code instead**. Check that neither Back nor a restored screen shows
+the return address. Do not copy real addresses into a terminal or a report.
+
 ### Hostname and session cookie
 
 On the web, sign-in sets the session as the `__Host-kaname-session` cookie.

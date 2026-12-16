@@ -195,7 +195,7 @@ The app SHALL offer a separate typed-code attempt if the browser cannot hand bac
 
 ### Requirement: Complete only the current action
 
-The app SHALL accept only the answer for its current server, attempt, action, actor and target. It SHALL check one answer at a time and distinguish confirmed success, definitive refusal and uncertainty. Cancellation SHALL NOT interrupt a submitted check. No return link SHALL reach the Flutter router, route history, state restoration or diagnostics, or change a selected character.
+The app SHALL accept only the answer for its current server, attempt, action, actor and target. It SHALL check one answer at a time and distinguish confirmed success, definitive refusal and uncertainty. Cancellation SHALL NOT interrupt a submitted check. The platform inbox SHALL deliver returns only to the attempt owner. No return link SHALL reach the Flutter router, route history, state restoration or diagnostics, or change a selected character.
 
 #### Scenario: Sign-in succeeds
 
