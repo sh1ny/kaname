@@ -10,6 +10,7 @@ import 'package:kaname_esi/kaname_esi.dart' show EsiRefusalReason;
 
 import 'account_types.dart';
 import 'character_access.dart';
+import 'native_records.dart';
 import 'session_credential.dart';
 
 part 'sessions_client.dart';
@@ -114,8 +115,53 @@ final class AddedCharacter extends AccountAddition {
   final String _proof;
 }
 
+/// Negotiated delivery. A code is never chosen on behalf of the pilot.
+enum NativeDelivery { desktop, phone, code }
+
+/// The result of a capability probe, before reserving a slot.
+enum NativeSupport { ready, update, busy, unavailable }
+
+/// Only an explicit rejection proves that no change took place.
+enum NativeDecision {
+  cancelled,
+  refused,
+  unavailable,
+  busy,
+  invalid,
+  ended,
+  uncertain,
+  confirmed,
+}
+
+/// One redemption and its viewer check. Never expose the provisional session
+/// as an account. A retry after issuance can only contact the viewer route.
+final class NativeReceipt {
+  /// Classification of the last exchange, not a local success indicator.
+  NativeDecision decision = NativeDecision.uncertain;
+  ConnectedSession? _issued;
+
+  /// The exact credential to discard on cancellation or expiry.
+  ConnectedSession? takeIssued() {
+    final session = _issued;
+    _issued = null;
+    return session;
+  }
+
+  /// A confirmed issue no longer needs the answer to check the viewer.
+  bool get issued => _issued != null;
+}
+
 /// A new browser attempt. The proof stays in the initiating app's memory.
 final class ConnectedAttempt {
+  /// Reopens only a validated, still-eligible record. The OS link supplies
+  /// neither the action nor the proof.
+  factory ConnectedAttempt.resume(SavedApproval saved) => ConnectedAttempt._(
+    saved.launch,
+    saved.id,
+    saved.proof,
+    scoped: saved.character != null,
+    linking: saved.action == NativeAction.link,
+  );
   const ConnectedAttempt._(
     this.url,
     this._id,
@@ -128,6 +174,34 @@ final class ConnectedAttempt {
   final Uri url;
   final String _id;
   final String _proof;
+
+  /// Opaque selector for matching the incoming browser answer.
+  String get id => _id;
+
+  /// Captures the proof only for the OS-protected phone slot.
+  SavedApproval save(
+    Uri base,
+    NativeAction action, {
+    required DateTime started,
+    required DateTime deadline,
+    required bool typed,
+    required String destination,
+    String? generation,
+    PermissionTarget? target,
+  }) => SavedApproval(
+    base,
+    id: _id,
+    proof: _proof,
+    launch: url,
+    action: action,
+    started: started,
+    deadline: deadline,
+    typed: typed,
+    destination: destination,
+    sessionGeneration: generation,
+    character: target?.characterId,
+    revision: target?.revision,
+  );
 
   /// Whether completion enables scopes rather than replacing the session.
   final bool scoped;
@@ -339,6 +413,9 @@ final class ConnectedSession implements HolderRemote {
   const ConnectedSession._(this._api, this.pilot, this.credential);
   final ConnectedAccount _api;
 
+  /// The original transport and API prefix for this credential.
+  ConnectedAccount get authority => _api;
+
   /// How this session authenticates its calls (design D8).
   final SessionCredential credential;
 
@@ -389,9 +466,14 @@ final class ConnectedSession implements HolderRemote {
     bool Function()? isCurrent,
   }) => _CharacterMove(this, target, revision, isCurrent);
 
-  /// The credential for a client at [base], or null for another origin.
+  /// The configured API prefix, distinct from the root of the SSO routes.
+  Uri get base => _api._base;
+
+  /// A native session never authorizes another API prefix on the same origin.
   SessionCredential? credentialFor(Uri base) =>
-      base.origin == origin ? credential : null;
+      (_api._native ? base == this.base : base.origin == origin)
+      ? credential
+      : null;
 
   /// Rechecks viewer and holder state for this exact session.
   ///
@@ -399,7 +481,9 @@ final class ConnectedSession implements HolderRemote {
   /// A valid viewer can omit its holder, but an invalid holder field does not
   /// establish that there is no holder. A web tab's check can also find that
   /// another tab's session replaced this one.
-  Future<ViewerRefresh> refresh() async {
+  Future<ViewerRefresh> refresh() => _refresh(null);
+
+  Future<ViewerRefresh> _refresh(Future<void>? limit) async {
     switch (credential) {
       case BrowserCookieCredential():
         return switch (await _api.cookieViewer()) {
@@ -418,6 +502,7 @@ final class ConnectedSession implements HolderRemote {
         final reply = await _api._request(
           'viewer',
           const {},
+          limit: limit,
           credential: credential,
         );
         switch (reply) {
@@ -520,11 +605,6 @@ final class ConnectedSession implements HolderRemote {
         }),
       );
 
-  /// Starts a native server approval. The completion code stays with the pilot.
-  Future<(AccountNotice, ConnectedAttempt?)> allowCharacter(
-    PermissionTarget target,
-  ) => _api.start(session: this, target: target);
-
   /// Consumes the single-use result, including a refusal-only code.
   Future<ApprovalResult> completeCharacter(
     ConnectedAttempt attempt,
@@ -537,6 +617,22 @@ final class ConnectedSession implements HolderRemote {
       'code': code,
     });
     if (reply.code == 200) {
+      if (reply.body case {'status': final String reason} && Map(length: 1)
+          when reason != 'authorized' &&
+              reason != 'ownershipChanged' &&
+              reason != 'missingSkills') {
+        return (
+          result: switch (reason) {
+            'cancelled' => AccessResult.cancelled,
+            'refused' => AccessResult.refused,
+            'busy' => AccessResult.busy,
+            'unavailable' => AccessResult.eveDown,
+            'wrongCharacter' => AccessResult.wrongCharacter,
+            _ => AccessResult.unknown,
+          },
+          name: null,
+        );
+      }
       if (reply.body case {'status': 'authorized'} && Map(length: 1)) {
         return (result: AccessResult.granted, name: null);
       }
@@ -938,8 +1034,32 @@ final class ConnectedAccount {
   /// Whether this client may send an authentication proof or credential.
   bool get secure => _base.scheme == 'https' || origin == 'http://localhost';
 
+  /// A missing route or marker is not a request for the old code flow.
+  Future<NativeSupport> support() async {
+    final r = await _request('native-return', const {}, sessionControl: true);
+    return switch ((r.code, r.body)) {
+      (200, {'nativeReturn': 1} && Map(length: 1))
+          when (r.body as Map<String, Object?>)['nativeReturn'] is int =>
+        NativeSupport.ready,
+      (404 || 200, _) => NativeSupport.update,
+      (429, _) => NativeSupport.busy,
+      _ => NativeSupport.unavailable,
+    };
+  }
+
+  /// Abandons the reservation, never a session or a submitted change.
+  Future<void> release(ConnectedAttempt attempt) async {
+    await _request('native-cancel', {
+      'attemptId': attempt._id,
+      'proof': attempt._proof,
+    });
+  }
+
   /// Reserves sign-in, scope authorization, or a link for this exact session.
   Future<(AccountNotice, ConnectedAttempt?)> start({
+    required NativeDelivery delivery,
+    int? port,
+    void Function()? unsupported,
     ConnectedSession? session,
     bool link = false,
     PermissionTarget? target,
@@ -951,6 +1071,11 @@ final class ConnectedAccount {
         .replaceAll('=', '');
     final reply = await _request(target == null ? 'begin' : 'character-allow', {
       'native': _native,
+      if (_native) ...{
+        'nativeReturn': 1,
+        'delivery': delivery.name,
+        'port': ?port,
+      },
       'proofDigest': sha256.convert(utf8.encode(proof)).toString(),
       if (link && session!.pilot.orderedAccount) 'accountVersion': 1,
       if (link)
@@ -969,10 +1094,26 @@ final class ConnectedAccount {
         'authorizationUrl': final String authorization,
       },
     )) {
+      if (_native &&
+          !switch (reply.body) {
+            {
+              'nativeReturn': final int version,
+              'delivery': final String mode,
+            } =>
+              version == 1 && mode == delivery.name,
+            _ => false,
+          }) {
+        unsupported?.call();
+        return (AccountNotice.unavailable, null);
+      }
       final uri = Uri.tryParse(authorization);
       if (_shape.hasMatch(id) &&
-          uri?.origin == 'https://login.eveonline.com' &&
-          uri!.userInfo.isEmpty) {
+          uri != null &&
+          uri.scheme == 'https' &&
+          uri.host == 'login.eveonline.com' &&
+          uri.port == 443 &&
+          !uri.hasFragment &&
+          uri.userInfo.isEmpty) {
         return (
           AccountNotice.none,
           ConnectedAttempt._(
@@ -986,8 +1127,13 @@ final class ConnectedAccount {
       }
       return (AccountNotice.unavailable, null);
     }
+    if (reply.body case {'status': 'updateRequired'}) unsupported?.call();
     return (
-      reply.code == 200 ? AccountNotice.unavailable : _notice(reply),
+      reply.code == 429
+          ? AccountNotice.busy
+          : reply.code == 200
+          ? AccountNotice.unavailable
+          : _notice(reply),
       null,
     );
   }
@@ -1087,17 +1233,67 @@ final class ConnectedAccount {
   /// Redeems a matching browser binding or user-entered native code once.
   Future<(AccountNotice, ConnectedSession?)> complete(
     ConnectedAttempt attempt, {
-    String? code,
+    required String code,
     ConnectedSession? session,
+    NativeReceipt? receipt,
     void Function(AccountAddition)? onAddition,
   }) async {
+    final progress = receipt ?? NativeReceipt();
+    final limit = Completer<void>();
+    final budget = Timer(const Duration(seconds: 10), limit.complete);
+    try {
+      progress.decision = NativeDecision.uncertain;
+      if (progress._issued case final issued?) {
+        return await _confirm(issued, progress, limit.future);
+      }
+      return await _redeem(
+        attempt,
+        code,
+        session,
+        progress,
+        limit.future,
+        onAddition,
+      );
+    } finally {
+      budget.cancel();
+    }
+  }
+
+  Future<(AccountNotice, ConnectedSession?)> _confirm(
+    ConnectedSession issued,
+    NativeReceipt receipt,
+    Future<void> limit,
+  ) async {
+    switch (await issued._refresh(limit)) {
+      case ViewerRefreshUpdated(:final session):
+        receipt.decision = NativeDecision.confirmed;
+        return (AccountNotice.none, session);
+      case ViewerRefreshInvalid() || ViewerRefreshReplaced():
+        receipt.decision = NativeDecision.ended;
+        return (AccountNotice.cancelled, null);
+      case ViewerRefreshUnavailable():
+        return (AccountNotice.unavailable, null);
+    }
+  }
+
+  Future<(AccountNotice, ConnectedSession?)> _redeem(
+    ConnectedAttempt attempt,
+    String code,
+    ConnectedSession? session,
+    NativeReceipt receipt,
+    Future<void> limit,
+    void Function(AccountAddition)? onAddition,
+  ) async {
     final reply = await _request(
       'complete',
       {
         'attemptId': attempt._id,
         'proof': attempt._proof,
-        'code': ?code,
-        if (_native && !attempt.linking && !attempt.scoped)
+        'code': code,
+        if (_native &&
+            !attempt.linking &&
+            !attempt.scoped &&
+            defaultTargetPlatform != TargetPlatform.fuchsia)
           'system': switch (defaultTargetPlatform) {
             TargetPlatform.android => 'android',
             TargetPlatform.iOS => 'ios',
@@ -1110,7 +1306,29 @@ final class ConnectedAccount {
       },
       credential: session?.credentialFor(_base),
       keepAuthStatus: attempt.scoped,
+      limit: limit,
     );
+    if (reply.body case {'status': final String status} && Map(length: 1)
+        when reply.code == 200 &&
+            const {
+              'cancelled',
+              'refused',
+              'unavailable',
+              'busy',
+            }.contains(status)) {
+      receipt.decision = NativeDecision.values.byName(status);
+      return (AccountNotice.blocked, null);
+    }
+    if (reply.body case {'status': 'invalidCode'} && Map(length: 1)
+        when reply.code == 400) {
+      receipt.decision = NativeDecision.invalid;
+      return (AccountNotice.pending, null);
+    }
+    if (reply.body case {'status': 'ended'} && Map(length: 1)
+        when reply.code == 400) {
+      receipt.decision = NativeDecision.ended;
+      return (AccountNotice.cancelled, null);
+    }
     if (attempt.scoped) {
       if (reply.code != 200 && reply.code != 401 && reply.code != 403) {
         return (_notice(reply), null);
@@ -1162,9 +1380,8 @@ final class ConnectedAccount {
         current,
         BearerCredential(bearer),
       );
-      if (await issued.refresh() case ViewerRefreshUpdated(:final session)) {
-        return (AccountNotice.none, session);
-      }
+      receipt._issued = issued;
+      return _confirm(issued, receipt, limit);
     }
     return (AccountNotice.unavailable, null);
   }
@@ -1193,6 +1410,41 @@ final class ConnectedAccount {
           _ => false,
         };
     }
+  }
+
+  /// Confirms a saved bearer at the configured base. A malformed response is
+  /// inconclusive, including a viewer naming a different session reference.
+  Future<ViewerRefresh> confirmBearer(String token) async {
+    if (!_native || !_shape.hasMatch(token)) {
+      return const ViewerRefreshUnavailable._();
+    }
+    final credential = BearerCredential(token);
+    final reply = await _request('viewer', const {}, credential: credential);
+    switch (reply) {
+      case (code: 401, body: final Map<String, Object?> body)
+          when body.length == 1 && body['status'] == 'signInRequired':
+        return const ViewerRefreshInvalid._();
+      case (code: 200, body: final Map<String, Object?> body):
+        final pilot = AccountPilot.parse(body, strictStanding: true);
+        final digest = sha256.convert(utf8.encode(token));
+        final reference = sha256
+            .convert(utf8.encode('kaname-session-ref-v1\n$digest'))
+            .toString()
+            .substring(0, 32);
+        if (pilot != null &&
+            pilot.characterId.isNotEmpty &&
+            pilot.memberId!.isNotEmpty &&
+            pilot.name.trim().isNotEmpty &&
+            body['sessionRef'] == reference &&
+            (!body.containsKey('holder') || pilot.holder?.isNotEmpty == true)) {
+          return ViewerRefreshUpdated(
+            ConnectedSession._(this, pilot, credential),
+          );
+        }
+      default:
+        break;
+    }
+    return const ViewerRefreshUnavailable._();
   }
 
   /// Asks the server which session the browser's cookie holds, naming none.
@@ -1226,17 +1478,52 @@ final class ConnectedAccount {
     bool keepAuthStatus = false,
     bool sessionControl = false,
     bool nameSession = true,
+    Future<void>? limit,
   }) async {
     if (!secure) return (code: 0, body: null);
-    final abort = Completer<void>();
-    final timer = Timer(const Duration(seconds: 10), abort.complete);
+    final own = limit == null ? Completer<void>() : null;
+    final timer = own == null
+        ? null
+        : Timer(const Duration(seconds: 10), own.complete);
+    final deadline = limit ?? own!.future;
+    try {
+      final response = _exchange(
+        action,
+        body,
+        credential,
+        keepAuthStatus,
+        sessionControl,
+        nameSession,
+        deadline,
+      );
+      // Web writes keep their existing transport cancellation semantics. In
+      // particular a late Undo receipt can still settle the account notice.
+      if (!_native) return await response;
+      return await Future.any<_Reply>([
+        response,
+        deadline.then((_) => (code: 0, body: null)),
+      ]);
+    } finally {
+      timer?.cancel();
+    }
+  }
+
+  Future<_Reply> _exchange(
+    String action,
+    Map<String, Object?> body,
+    SessionCredential? credential,
+    bool keepAuthStatus,
+    bool sessionControl,
+    bool nameSession,
+    Future<void> deadline,
+  ) async {
     var refusalCode = 0;
     try {
       final request =
           http.AbortableRequest(
               'POST',
               _base.resolve('/auth/esi/$action'),
-              abortTrigger: abort.future,
+              abortTrigger: deadline,
             )
             ..followRedirects = false
             ..headers['content-type'] = 'application/json'
@@ -1262,7 +1549,8 @@ final class ConnectedAccount {
         refusalCode = response.statusCode;
       }
       if (response.statusCode >= 300 && response.statusCode < 400) {
-        await response.stream.listen(null).cancel();
+        // Discard the redirect even if the peer stalls stream teardown.
+        response.stream.listen(null).cancel().ignore();
         return (code: 0, body: null);
       }
       final bytes = <int>[];
@@ -1278,9 +1566,6 @@ final class ConnectedAccount {
       );
     } on Object {
       return (code: refusalCode, body: null);
-    } finally {
-      timer.cancel();
-      if (!abort.isCompleted) abort.complete();
     }
   }
 }

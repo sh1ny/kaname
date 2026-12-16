@@ -284,7 +284,11 @@ const caddy = {
       ],
       { stdio: ['ignore', 'pipe', 'pipe'] },
     );
-    this.child.stdout.resume();
+    this.log = '';
+    for (const stream of [this.child.stderr, this.child.stdout]) {
+      stream.on('data', chunk => { this.log += chunk; });
+    }
+    this.drained = new Promise(done => this.child.once('close', done));
     await outputMatch(this.child, 'stderr', /serving initial configuration/, 'caddy');
   },
   async stop() {
@@ -295,6 +299,8 @@ const caddy = {
       stop.once('exit', done);
     });
     await exited(this.child);
+    // Docker may have exited before both log pipes close.
+    await this.drained;
   },
 };
 
@@ -719,6 +725,55 @@ const outcomeOf = (tab) =>
 const scenarios = [];
 const scenario = (name, body) => scenarios.push({ name, body });
 
+scenario('Native browser fallback and code selection', async () => {
+  const browser = await launchBrowser();
+  try {
+    for (const delivery of ['phone', 'code']) {
+      const begin = await fetch(`${origin}/auth/esi/begin`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ native: true, nativeReturn: 1, delivery, proofDigest: 'a'.repeat(64) }),
+      });
+      assert.equal(begin.status, 200);
+      const started = await begin.json();
+      assert.equal(started.delivery, delivery);
+      const state = new URL(started.authorizationUrl).searchParams.get('state');
+      const url = `${origin}/auth/esi/callback?state=${state}&code=code-410`;
+      const tab = await browser.open('about:blank');
+      await tab.viewport(390, 740);
+      // The test browser must never open the installed application.
+      await browser.send('Network.setBlockedURLs', { urls: ['io.github.sh1ny.kaname:*'] }, tab.sessionId);
+      await tab.navigate(url);
+      await tab.loaded();
+      for (const scheme of ['dark', 'light']) {
+        await tab.scheme(scheme);
+        assert.equal(await tab.eval('document.title'), 'Kaname sign-in');
+        assert.equal(await tab.eval('document.querySelectorAll("script").length'), 0);
+        if (delivery === 'phone') {
+          assert.deepEqual(await tab.eval(`(() => {
+            const a = document.querySelector('a');
+            return [a.innerText, a.clientHeight >= 44, a.offsetWidth === a.parentElement.clientWidth,
+                    document.querySelector('meta[http-equiv]').content === '0;url=' + a.href];
+          })()`), ['Open Kaname', true, true, true]);
+        } else {
+          // A second click on an existing selection clears it. Start each
+          // scheme with no selection, as on first arrival.
+          await tab.eval('getSelection().removeAllRanges()');
+          const {x, y} = await tab.eval('document.querySelector("code").getBoundingClientRect().toJSON()');
+          for (const type of ['mousePressed', 'mouseReleased']) {
+            await browser.send('Input.dispatchMouseEvent', {
+              type, x: x + 17, y: y + 20, button: 'left', clickCount: 1,
+            }, tab.sessionId);
+          }
+          assert.match(await tab.eval('getSelection().toString()'), /^[A-Za-z0-9_-]{22}$/);
+        }
+      }
+      const requests = browser.log.items.filter((e) => e.method === 'Network.requestWillBeSent' &&
+        e.sessionId === tab.sessionId && /^https?:/.test(e.params.request.url));
+      assert.deepEqual(requests.map(e => e.params.request.url).filter(u => u !== `${origin}/favicon.ico`), [url]);
+    }
+  } finally { await browser.close(); }
+});
+
 scenario('Browser that gets the fallback', async () => {
   const browser = await launchBrowser();
   browser.noWasmGC = true;
@@ -1081,6 +1136,31 @@ scenario('an EVE tab that lands after another sign-in replaced the cookie says s
 
 // ---------------------------------------------------------------------------
 // Run.
+
+// End with the real upstream unavailable. The proxy must not serialize a
+// callback URL, proof, referring page or answer into an error response or log.
+scenario('Unsafe content reaches the callback', async () => {
+  const sentinel = 'synthetic-proxy-auth-sentinel';
+  const callback = `${origin}/auth/esi/callback?state=${sentinel}&code=${sentinel}`;
+  const headers = { Referer: `${origin}/?answer=${sentinel}`,
+    Cookie: `__Host-kaname-session=${sentinel}`, Authorization: `Bearer ${sentinel}`,
+    'X-Kaname-Session': sentinel };
+  const malformed = await fetch(callback, { headers });
+  assert.equal(malformed.status, 400);
+  assert.ok(!(await malformed.text()).includes(sentinel));
+  await harness.stop();
+  harness.child = null;
+  const failure = await fetch(callback, { headers });
+  assert.equal(failure.status, 502);
+  assert.ok(!(await failure.text()).includes(sentinel));
+  assert.ok(!JSON.stringify([...failure.headers]).includes(sentinel));
+  await caddy.stop();
+  caddy.child = null;
+  assert.ok(!caddy.log.includes(sentinel), 'proxy leaked private sign-in data');
+  assert.equal(failure.headers.get('cache-control'), 'no-store');
+  assert.equal(failure.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal(failure.headers.get('x-content-type-options'), 'nosniff');
+});
 
 let cleanupJob;
 function cleanup() {

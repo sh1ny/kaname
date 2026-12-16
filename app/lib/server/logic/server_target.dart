@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../esi_sso/logic/native_installation.dart';
 import '../data/server_address.dart';
 import '../data/server_address_store.dart';
 import '../data/server_health.dart';
@@ -88,6 +89,7 @@ final serverHealthProvider = Provider<ServerHealth>((ref) {
 /// target is the page origin (or, in a debug build, the define), and
 /// [change] is refused there (D11).
 class ServerTargetNotifier extends Notifier<ServerTarget> {
+  bool _changing = false;
   @override
   ServerTarget build() {
     final inputs = ref.watch(serverAddressInputsProvider);
@@ -118,10 +120,24 @@ class ServerTargetNotifier extends Notifier<ServerTarget> {
       case final ConfiguredServer configured:
         target = configured;
     }
+    if (_changing) return const AddressRefused(AddressRefusal.notSaved);
+    if (state case ConfiguredServer(:final uri) when uri == target.uri) {
+      return const AddressChanged();
+    }
+    _changing = true;
     try {
-      await ref.read(serverAddressStoreProvider).save(target.uri.toString());
+      final native = ref.read(nativeInstallationProvider);
+      final addresses = ref.read(serverAddressStoreProvider);
+      Future<void> save() => addresses.save(target.uri.toString());
+      if (native == null) {
+        await save();
+      } else {
+        await native.change(target.uri, save);
+      }
     } on Object {
       return const AddressRefused(AddressRefusal.notSaved);
+    } finally {
+      _changing = false;
     }
     if (ref.mounted) state = target;
     return const AddressChanged();

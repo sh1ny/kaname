@@ -41,6 +41,8 @@ final class _Attempt {
     required this.kind,
     required this.returnTo,
     required this.notice,
+    required this.delivery,
+    required this.port,
     this.sourceSessionDigest,
     this.link,
     this.privateLink = false,
@@ -62,18 +64,21 @@ final class _Attempt {
 
   /// The random value that tells the starting tab its own attempt.
   final String notice;
+  final String? delivery;
+  final int? port;
 
   /// The digest of the session a permission or link attempt acts as.
   final String? sourceSessionDigest;
 
   /// Whether the callback finishes this attempt: every web attempt, which is
   /// bound by the attempt cookie (design D3). A native attempt has no cookie
-  /// and finishes with a typed code through `complete`.
+  /// and finishes with its proof and one-time answer through `complete`.
   bool get finishesOnCallback => browserDigest != null;
 
   bool claimed = false;
   bool completing = false;
   String? completionDigest;
+  NativeRefusal? failure;
   CcpVerifiedIdentity? identity;
   CcpGrant? scopedGrant;
   ({SsoOutcomeKind kind, int? approved, DateTime expires})? refusal;
@@ -201,17 +206,23 @@ final class SsoRoute {
     'error_uri',
   };
   static const _lifetime = Duration(minutes: 5);
-  static const _esc = HtmlEscape(HtmlEscapeMode.element);
 
   static bool _matches(List<String> path) =>
       path.length >= 2 && path[0] == 'auth' && path[1] == 'esi';
 
   /// Refuses SSO paths before logging even when the install has no registration.
   static Middleware get disabledMiddleware =>
-      (next) =>
-          (request) => _matches(request.url.pathSegments)
-          ? _failure(404)
-          : next(request);
+      (next) => (request) {
+        final path = request.url.pathSegments;
+        if (!_matches(path)) return next(request);
+        return _failure(
+          request.method == Method.post &&
+                  request.url.path == '/auth/esi/native-return' &&
+                  !request.url.hasQuery
+              ? 503
+              : 404,
+        );
+      };
 
   /// Installs exact routes before Serverpod's body, error and request logging.
   Middleware get middleware =>
@@ -261,6 +272,25 @@ final class SsoRoute {
       } on Object {
         return _failure(400);
       }
+      if (action == 'native-cancel') {
+        return _cancelNative(request, raw, decoded);
+      }
+      if (action == 'native-return') {
+        return _emptyBody.hasMatch(raw) &&
+                _nativeHeaders(request) &&
+                request.headers['authorization'] == null
+            ? _json(200, {'nativeReturn': 1})
+            : _failure(400);
+      }
+      if (action == 'begin' || action == 'character-allow') {
+        final error = _checkStart(
+          request,
+          raw,
+          decoded,
+          selected: action == 'character-allow',
+        );
+        if (error != null) return error;
+      }
       if (action == 'undo-link' || action == 'link-result') {
         return await _linkAction(request, action == 'undo-link', raw, decoded);
       }
@@ -279,7 +309,7 @@ final class SsoRoute {
       final response = switch (action) {
         'session/end' => await _endSession(request, raw),
         'begin' => await _begin(request, decoded),
-        'complete' => await _complete(request, decoded),
+        'complete' => await _complete(request, raw, decoded),
         'viewer' => await _viewer(request),
         'sign-out' => await _signOut(request),
         'opt-in' => await _optIn(request, decoded),
@@ -563,6 +593,91 @@ final class SsoRoute {
     }
   }
 
+  Response _cancelNative(Request request, String raw, Object? body) {
+    if (!_nativeHeaders(request) || request.headers['authorization'] != null) {
+      return _failure(400);
+    }
+    if (body
+        case <String, Object?>{
+          'attemptId': final String id,
+          'proof': final String proof,
+        }
+        when body.length == 2 &&
+            CharacterAction.uniqueFields(raw, body) &&
+            _proof.hasMatch(id) &&
+            _proof.hasMatch(proof)) {
+      // Lookup, proof check and removal share one synchronous turn with the
+      // claim in _complete. The exchange retains its own slot until it exits.
+      final a = _attempts[id];
+      if (a != null &&
+          !a.finishesOnCallback &&
+          !a.completing &&
+          ssoDigestMatches(ssoDigest(proof), a.proofDigest)) {
+        _remove(a);
+      }
+      return _json(200, {'status': 'ok'});
+    }
+    return _failure(400);
+  }
+
+  static bool _nativeHeaders(Request request) =>
+      request.headers['cookie'] == null &&
+      request.headers[SsoCookieRequest.markerHeader] == null &&
+      request.headers[SsoCookieRequest.sessionHeader] == null;
+
+  // Validate before character admission, OAuth discovery or reserving a slot.
+  static Response? _checkStart(
+    Request request,
+    String raw,
+    Object? body, {
+    required bool selected,
+  }) {
+    if (body is! Map<String, Object?> ||
+        !CharacterAction.uniqueFields(raw, body)) {
+      return _failure(400);
+    }
+    if (body['native'] != true) {
+      if (body.containsKey('nativeReturn') ||
+          body.containsKey('delivery') ||
+          body.containsKey('port') ||
+          request.headers['authorization'] != null) {
+        return _failure(400);
+      }
+      return null;
+    }
+    if (!_nativeHeaders(request)) return _failure(400);
+    if (!body.containsKey('nativeReturn') &&
+        !body.containsKey('delivery') &&
+        !body.containsKey('port')) {
+      return _json(400, {'status': 'updateRequired'});
+    }
+    if (body['nativeReturn'] is! int || body['nativeReturn'] != 1) {
+      return _failure(400);
+    }
+    final width = switch ((body['delivery'], body['port'])) {
+      ('desktop', final int port) when port >= 1024 && port <= 65535 => 5,
+      ('phone' || 'code', null) when !body.containsKey('port') => 4,
+      _ => 0,
+    };
+    if (width == 0 ||
+        body['proofDigest'] is! String ||
+        !_digest.hasMatch(body['proofDigest']! as String)) {
+      return _failure(400);
+    }
+    if (selected) return _bearer(request) == null ? _failure(401) : null;
+    final link = body['link'] == true;
+    final scoped = body['scoped'] == true;
+    if (!link && !scoped) {
+      return body.length == width && request.headers['authorization'] == null
+          ? null
+          : _failure(400);
+    }
+    if (_bearer(request) == null || link && scoped) return _failure(400);
+    final ordered =
+        link && body['accountVersion'] is int && body['accountVersion'] == 1;
+    return body.length == width + (ordered ? 2 : 1) ? null : _failure(400);
+  }
+
   Future<Response> _begin(
     Request request,
     Object? input, {
@@ -631,7 +746,9 @@ final class SsoRoute {
         client: key,
         id: newOAuthProof(),
         order: _sessions.registerBrowserAttempt(),
-        state: newOAuthProof(),
+        state: native ? 'n1_${newOAuthProof()}' : newOAuthProof(),
+        delivery: fields['delivery'] as String?,
+        port: fields['port'] as int?,
         proofDigest: digest,
         browserDigest: browser == null ? null : ssoDigest(browser),
         expires: now.add(_lifetime),
@@ -712,6 +829,8 @@ final class SsoRoute {
             id: attempt.id,
             order: attempt.order,
             state: attempt.state,
+            delivery: attempt.delivery,
+            port: attempt.port,
             proofDigest: digest,
             browserDigest: attempt.browserDigest,
             expires: attempt.expires,
@@ -738,7 +857,12 @@ final class SsoRoute {
           {
             'attemptId': active.id,
             'authorizationUrl': url.toString(),
-            if (!native) 'notice': active.notice,
+            if (!native)
+              'notice': active.notice
+            else ...{
+              'nativeReturn': 1,
+              'delivery': active.delivery,
+            },
           },
           cookie: browser == null
               ? null
@@ -834,108 +958,156 @@ final class SsoRoute {
         : SsoOutcomeKind.missingSkills;
   }
 
+  static final _nativeState = RegExp(r'^n1_[A-Za-z0-9_-]{43}$');
+
   Future<Response> _callback(Request request) async {
     final query = request.url.queryParametersAll;
-    // No parameter can name an address or change anything else.
-    if (!query.keys.every(_callbackKeys.contains)) return _failure(400);
-    if (query['state'] case [final state] when _proof.hasMatch(state)) {
-      final attempt = _states[state];
-      if (attempt != null) _expireIfDue(attempt);
-      if (attempt == null ||
-          attempt.claimed ||
-          !_isLive(attempt) ||
-          !_browserMatches(request, attempt)) {
-        return _failure(400);
-      }
-      final web = attempt.finishesOnCallback;
-      if (query['error'] case ['access_denied']
-          when !query.containsKey('code')) {
-        _remove(attempt);
-        return web
-            ? _settle(attempt, const SsoHeldOutcome(SsoOutcomeKind.cancelled))
-            : _failure(400);
-      }
-      if (query['code'] case [final code]
-          when code.isNotEmpty && !query.containsKey('error')) {
-        if (_exchanges >= 8) {
-          return web
-              ? _closing(429, ClosingPage.render(notice: attempt.notice))
-              : _failure(429);
-        }
+    if (!query.keys.every(_callbackKeys.contains) ||
+        query.values.any((v) => v.length != 1)) {
+      return _failure(400);
+    }
+    final state = query['state']?.single;
+    if (state == null) return _failure(400);
+    final native = _nativeState.hasMatch(state);
+    if (!native && !_proof.hasMatch(state)) return _failure(400);
+    final denied =
+        query['error']?.single == 'access_denied' && !query.containsKey('code');
+    final code = query['code']?.single;
+    if (!denied && (code == null || code.isEmpty || query.length != 2)) {
+      return _failure(400);
+    }
+    final attempt = _states[state];
+    if (attempt != null) _expireIfDue(attempt);
+    if (attempt == null ||
+        attempt.claimed ||
+        !_isLive(attempt) ||
+        !_browserMatches(request, attempt)) {
+      return native ? _nativePage(NativeReturnPage.ended, 400) : _failure(400);
+    }
+    final web = attempt.finishesOnCallback;
+    if (denied) {
+      if (!web) {
         attempt.claimed = true;
-        // A web sign-in holds its slot until its write settles, past expiry.
-        if (web) attempt.completing = true;
-        _exchanges++;
-        try {
-          if (web) {
-            return attempt.kind == _AttemptKind.signIn
-                ? await _finishSignIn(
-                    attempt,
-                    code,
-                    SessionClient.browser(_onlyHeader(request, 'user-agent')),
-                  )
-                : await _finishWrite(attempt, code);
-          }
-          final exchange = await _oauth.exchange(_registration, code);
-          if (exchange is! CcpGrant) {
-            _remove(attempt);
-            return _failure(503);
-          }
-          final identity = await _verifier.verify(
-            exchange.accessToken,
-            clientId: _registration.clientId,
-          );
-          final scoped = attempt.scoped;
-          if (scoped != null &&
-              scoped.explicit &&
-              _isLive(attempt) &&
-              identity is CcpVerifiedIdentity) {
-            final refusal = _refusal(scoped, identity);
-            if (refusal != null) {
-              final wrong = refusal == SsoOutcomeKind.wrongCharacter;
-              attempt.refusal = (
-                kind: refusal,
-                approved: wrong ? identity.characterId : null,
-                expires: identity.expiresAt,
-              );
-              final confirmation = newOAuthProof().substring(0, 22);
-              attempt.completionDigest = ssoDigest(confirmation);
-              final message = wrong
-                  ? 'You approved as another character. Enter this code in Kaname, then try again there.'
-                  : "EVE didn't give Kaname the Skills permission. Enter this code in Kaname, then try again there.";
-              return _html(
-                '<p>$message</p><p>Do not share it with anyone or enter it anywhere else.</p><code>$confirmation</code>',
-              );
-            }
-          }
-          if (!_isLive(attempt) ||
-              identity is! CcpVerifiedIdentity ||
-              !matchesGrantedScopes(
-                scoped?.scopes ?? const {},
-                identity.scopes,
-              ) ||
-              (scoped != null && scoped.characterId != identity.characterId)) {
-            _remove(attempt);
-            return _failure(403);
-          }
-          attempt.identity = identity;
-          if (scoped != null) attempt.scopedGrant = exchange;
-          final confirmation = attempt.browserDigest == null
-              ? newOAuthProof().substring(0, 22)
-              : null;
-          attempt.completionDigest = confirmation == null
-              ? null
-              : ssoDigest(confirmation);
-          return _html(
-            '<p>${attempt.link == null ? 'Signed in as' : 'Link character'} ${_esc.convert(identity.name)}.</p>'
-            '${confirmation == null ? '<p>Return to Kaname to finish.</p>' : '<p>Enter this code only in the Kaname app that started sign-in. Do not share it.</p><code>$confirmation</code>'}',
-          );
-        } finally {
-          _exchanges--;
-        }
+        return _deliver(attempt, NativeRefusal.cancelled);
+      }
+      _remove(attempt);
+      return _settle(attempt, const SsoHeldOutcome(SsoOutcomeKind.cancelled));
+    }
+    if (_exchanges >= 8) {
+      if (web) return _closing(429, ClosingPage.render(notice: attempt.notice));
+      attempt.claimed = true;
+      return _deliver(attempt, NativeRefusal.busy);
+    }
+    attempt.claimed = true;
+    _exchanges++;
+    try {
+      if (web) {
+        attempt.completing = true;
+        return attempt.kind == _AttemptKind.signIn
+            ? await _finishSignIn(
+                attempt,
+                code!,
+                SessionClient.browser(_onlyHeader(request, 'user-agent')),
+              )
+            : await _finishWrite(attempt, code!);
+      }
+      return await _nativeExchange(attempt, code!);
+    } finally {
+      _exchanges--;
+    }
+  }
+
+  Future<Response> _nativeExchange(_Attempt attempt, String code) async {
+    final exchange = await _oauth.exchange(_registration, code);
+    if (!_isLive(attempt)) return _nativePage(NativeReturnPage.ended, 400);
+    if (exchange is! CcpGrant) {
+      return _deliver(
+        attempt,
+        exchange == CcpExchangeFailure.unavailable
+            ? NativeRefusal.unavailable
+            : NativeRefusal.refused,
+      );
+    }
+    final identity = await _verifier.verify(
+      exchange.accessToken,
+      clientId: _registration.clientId,
+    );
+    if (!_isLive(attempt)) return _nativePage(NativeReturnPage.ended, 400);
+    if (identity is! CcpVerifiedIdentity) {
+      return _deliver(
+        attempt,
+        identity == CcpJwtFailure.unavailable
+            ? NativeRefusal.unavailable
+            : NativeRefusal.refused,
+      );
+    }
+    final scoped = attempt.scoped;
+    if (scoped != null && scoped.explicit) {
+      final refusal = _refusal(scoped, identity);
+      if (refusal != null) {
+        final wrong = refusal == SsoOutcomeKind.wrongCharacter;
+        attempt.refusal = (
+          kind: refusal,
+          approved: wrong ? identity.characterId : null,
+          expires: identity.expiresAt,
+        );
+        return _deliver(
+          attempt,
+          wrong ? NativeRefusal.wrongCharacter : NativeRefusal.missingSkills,
+        );
       }
     }
-    return _failure(400);
+    if (!matchesGrantedScopes(scoped?.scopes ?? const {}, identity.scopes) ||
+        scoped != null && scoped.characterId != identity.characterId) {
+      return _deliver(attempt, NativeRefusal.refused);
+    }
+    attempt.identity = identity;
+    if (scoped != null) attempt.scopedGrant = exchange;
+    return _deliver(attempt, null);
+  }
+
+  Response _deliver(_Attempt attempt, NativeRefusal? failure) {
+    // Cancellation can win while EVE is answering. Do not deliver a stale answer.
+    if (!_isLive(attempt)) return _nativePage(NativeReturnPage.ended, 400);
+    if (attempt.delivery == 'code' &&
+        failure != null &&
+        attempt.refusal == null) {
+      _remove(attempt);
+      return _nativePage(
+        NativeReturnPage.typed(refusal: failure),
+        switch (failure) {
+          NativeRefusal.busy => 429,
+          NativeRefusal.unavailable => 503,
+          NativeRefusal.cancelled => 400,
+          _ => 403,
+        },
+      );
+    }
+    final answer = newOAuthProof().substring(0, 22);
+    attempt.completionDigest = ssoDigest(answer);
+    attempt.failure = failure;
+    final name = attempt.identity?.name;
+    return switch (attempt.delivery) {
+      'desktop' => Response(
+        303,
+        headers: _headers(
+          location:
+              'http://127.0.0.1:${attempt.port}/kaname/return?attempt=${attempt.id}&code=$answer',
+        ),
+      ),
+      'phone' => _nativePage(
+        NativeReturnPage.phone(
+          attemptId: attempt.id,
+          code: answer,
+          name: name,
+          refusal: failure,
+        ),
+      ),
+      'code' => _nativePage(
+        NativeReturnPage.typed(code: answer, name: name, refusal: failure),
+      ),
+      _ => throw StateError('Missing native delivery'),
+    };
   }
 
   /// Finishes a web sign-in on the callback (design D3, D5).
@@ -1308,13 +1480,12 @@ final class SsoRoute {
     }
   }
 
-  /// Settles a web sign-in that expired before anything claimed it.
+  /// Expires an idle attempt. Only web outcomes survive expiry.
   ///
   /// Returns whether it did. An attempt whose write is in flight is left to
   /// settle on its own.
   bool _expireIfDue(_Attempt attempt) {
-    if (!attempt.finishesOnCallback ||
-        attempt.completing ||
+    if (attempt.completing ||
         _now().isBefore(attempt.expires) ||
         !identical(_attempts[attempt.id], attempt)) {
       return false;
@@ -1323,7 +1494,11 @@ final class SsoRoute {
     return true;
   }
 
-  Future<Response> _complete(Request request, Object? input) async {
+  Future<Response> _complete(Request request, String raw, Object? input) async {
+    if (input is! Map<String, Object?> ||
+        !CharacterAction.uniqueFields(raw, input)) {
+      return _failure(400);
+    }
     if (input case {'attemptId': final String id, 'proof': final String proof}
         when _proof.hasMatch(id) && _proof.hasMatch(proof)) {
       final linkFlag = input['link'] == true;
@@ -1331,6 +1506,7 @@ final class SsoRoute {
       final known = _attempts[id];
       final attempt = known != null && _expireIfDue(known) ? null : known;
       if (attempt == null) {
+        if (input.containsKey('code')) return _json(400, {'status': 'ended'});
         // A settled web attempt is answered from the held outcome. The flags
         // a tab names must fit the kind of outcome it reads.
         final settled = held.read(
@@ -1359,6 +1535,7 @@ final class SsoRoute {
           (scopedFlag && attempt.kind != _AttemptKind.permission) ||
           (attempt.kind == _AttemptKind.signIn && (linkFlag || scopedFlag));
       if (attempt.finishesOnCallback) {
+        if (input.containsKey('code')) return _failure(400);
         // The callback finishes the attempt; the tab only reads its outcome
         // with the attempt's proof, and needs no attempt cookie.
         return !crossing &&
@@ -1368,162 +1545,153 @@ final class SsoRoute {
       }
       if (attempt.completing ||
           !_isLive(attempt) ||
-          !_browserMatches(request, attempt) ||
           !ssoDigestMatches(ssoDigest(proof), attempt.proofDigest)) {
         return _failure(400);
       }
-      final link = attempt.link;
-      final linking = input['link'] == true;
-      if (linking != (link != null) || linking && input['scoped'] == true) {
+      if (!_nativeHeaders(request) ||
+          input['code'] is! String ||
+          linkFlag != (attempt.kind == _AttemptKind.link) ||
+          scopedFlag != (attempt.kind == _AttemptKind.permission)) {
         return _failure(400);
       }
-      if (attempt.completionDigest case final expected?) {
-        if (input case {'code': final String code}) {
-          if (!_completion.hasMatch(code) ||
-              !ssoDigestMatches(ssoDigest(code), expected)) {
-            // Only a live, proof-matched attempt can accept a corrected code.
-            if (attempt.scoped?.explicit == true) {
-              return _json(400, {'status': 'invalidCode'});
-            }
-            return _failure(400);
-          }
-        } else {
-          return _json(202, {'status': 'pending'});
-        }
+      final signIn = attempt.kind == _AttemptKind.signIn;
+      final system = input.containsKey('system');
+      if (input.length != (signIn ? (system ? 4 : 3) : 4) ||
+          system &&
+              (!signIn ||
+                  SessionClient.native(input['system']).system == null)) {
+        return _failure(400);
       }
-      if (attempt.refusal case final refusal?) {
-        final scoped = attempt.scoped!;
-        final bearer = _bearer(request);
-        if (bearer == null ||
-            SsoCookieRequest.carriesCookie(request) ||
-            request.headers[SsoCookieRequest.markerHeader] != null ||
-            !_now().isBefore(refusal.expires) ||
-            !ssoDigestMatches(
-              ssoDigest(bearer),
-              attempt.sourceSessionDigest!,
-            )) {
-          return _failure(403);
-        }
-        _remove(attempt);
-        final key = SessionKey.of(bearer);
-        if (await _standing(key) case CapabilityAllowed(value: final standing)
-            when standing != AccountStanding.noAccess) {
-          final result = await _approvalResult(
-            key,
-            scoped.characterId,
-            refusal.approved,
-            sessionId: scoped.sessionId,
-            revision: scoped.revision,
-          );
-          return _now().isBefore(refusal.expires) &&
-                  _now().isBefore(attempt.expires)
-              ? result
-              : _failure(403);
-        }
+      final bearer = _bearer(request);
+      if (signIn) {
+        if (request.headers['authorization'] != null) return _failure(400);
+      } else if (bearer == null ||
+          !ssoDigestMatches(ssoDigest(bearer), attempt.sourceSessionDigest!)) {
         return _failure(403);
       }
-      if (attempt.identity case final identity?) {
-        if (!_now().isBefore(identity.expiresAt)) {
-          _remove(attempt);
-          return _failure(403);
-        }
-        final scoped = attempt.scoped;
-        if (attempt.privateLink &&
-            (_bearer(request) == null || _mixed(request))) {
-          return _failure(403);
-        }
-        final bearer = _credential(request);
-        if (scoped?.explicit == true &&
-            (_bearer(request) == null ||
-                SsoCookieRequest.carriesCookie(request) ||
-                request.headers[SsoCookieRequest.markerHeader] != null)) {
-          return _failure(403);
-        }
-        if ((scoped != null || link != null) && bearer == null) {
-          return _failure(403);
-        }
-        attempt.completing = true;
-        try {
-          if (link != null) {
-            final key = SessionKey.of(bearer!);
-            final linked = await _withSession((session) async {
-              final actor = await _sessions.viewerOf(session, key);
-              if (actor?.sessionId != link.session ||
-                  actor?.accountId != link.account) {
-                return const LinkRefused();
-              }
-              return _memberAccounts.link(
-                session,
-                link,
-                identity,
-                attempt.expires,
-                _now,
-                attempt.order,
-                issueUndo: attempt.privateLink,
-              );
-            });
-            if (attempt.privateLink) {
-              final result = switch (linked) {
-                Linked() => linked.privateResult(),
-                OnAnotherAccount() => {
-                  'status': 'onAnotherAccount',
-                  'characterName': identity.name,
-                },
-                LinkOwnershipChanged() => {
-                  'status': 'ownershipChanged',
-                  'characterName': identity.name,
-                },
-                LinkRefused() => null,
-              };
-              if (result == null) return _failure(403);
-              await _sample(bearer);
-              return _json(200, result);
-            }
-            if (linked is! Linked) return _failure(403);
-            await _sample(bearer);
-            return _json(200, {'status': 'linked'});
-          }
-          final proofDeadline = identity.expiresAt.isBefore(attempt.expires)
-              ? identity.expiresAt
-              : attempt.expires;
-          if (scoped != null) {
-            final activated = await _withSession(
-              (session) => _grants!.activate(
-                session,
-                SessionKey.of(bearer!),
-                scoped,
-                identity,
-                attempt.scopedGrant!,
-                proofDeadline,
-                attempt.order,
-              ),
-            );
-            if (scoped.explicit && activated is GrantOwnershipChanged) {
-              return _json(200, {'status': 'ownershipChanged'});
-            }
-            if (activated is! Granted) return _failure(403);
-            await _sample(bearer!);
-            return _json(200, {'status': 'authorized'});
-          }
-          final result = await _withSession(
-            (session) => _sessions.signIn(
-              session,
-              identity,
-              proofDeadline,
-              attempt.order,
-              client: SessionClient.native(input['system']),
-            ),
-          );
-          return result == null
-              ? _failure(403)
-              : _json(200, {...result}..remove('expiresAt'));
-        } finally {
-          _remove(attempt);
-        }
+      final code = input['code']! as String;
+      final expected = attempt.completionDigest;
+      if (expected == null ||
+          !_completion.hasMatch(code) ||
+          !ssoDigestMatches(ssoDigest(code), expected)) {
+        return _json(400, {'status': 'invalidCode'});
       }
-      return _json(202, {'status': 'pending'});
+      // Claim before the first await, including reads that might disclose the
+      // approved name. A release must not free a slot while its write settles.
+      attempt.completing = true;
+      try {
+        return await _finishNative(attempt, bearer, input['system']);
+      } finally {
+        _remove(attempt);
+      }
     }
     return _failure(400);
+  }
+
+  Future<Response> _finishNative(
+    _Attempt attempt,
+    String? bearer,
+    Object? system,
+  ) async {
+    final scoped = attempt.scoped;
+    final link = attempt.link;
+    if (attempt.refusal case final refusal?) {
+      if (!_now().isBefore(refusal.expires)) return _failure(403);
+      final key = SessionKey.of(bearer!);
+      if (await _standing(key) case CapabilityAllowed(value: final standing)
+          when standing != AccountStanding.noAccess) {
+        final result = await _approvalResult(
+          key,
+          scoped!.characterId,
+          refusal.approved,
+          sessionId: scoped.sessionId,
+          revision: scoped.revision,
+        );
+        return _now().isBefore(refusal.expires) &&
+                _now().isBefore(attempt.expires)
+            ? result
+            : _failure(403);
+      }
+      return _failure(403);
+    }
+    if (attempt.failure case final failure?) {
+      return _json(200, {'status': failure.name});
+    }
+    final identity = attempt.identity!;
+    if (!_now().isBefore(identity.expiresAt)) return _failure(403);
+    if (link != null) {
+      final key = SessionKey.of(bearer!);
+      final linked = await _withSession((session) async {
+        final actor = await _sessions.viewerOf(session, key);
+        if (actor?.sessionId != link.session ||
+            actor?.accountId != link.account) {
+          return const LinkRefused();
+        }
+        return _memberAccounts.link(
+          session,
+          link,
+          identity,
+          attempt.expires,
+          _now,
+          attempt.order,
+          issueUndo: attempt.privateLink,
+        );
+      });
+      if (attempt.privateLink) {
+        final result = switch (linked) {
+          Linked() => linked.privateResult(),
+          OnAnotherAccount() => {
+            'status': 'onAnotherAccount',
+            'characterName': identity.name,
+          },
+          LinkOwnershipChanged() => {
+            'status': 'ownershipChanged',
+            'characterName': identity.name,
+          },
+          LinkRefused() => null,
+        };
+        if (result == null) return _failure(403);
+        await _sample(bearer);
+        return _json(200, result);
+      }
+      if (linked is! Linked) return _failure(403);
+      await _sample(bearer);
+      return _json(200, {'status': 'linked'});
+    }
+    final proofDeadline = identity.expiresAt.isBefore(attempt.expires)
+        ? identity.expiresAt
+        : attempt.expires;
+    if (scoped != null) {
+      final activated = await _withSession(
+        (session) => _grants!.activate(
+          session,
+          SessionKey.of(bearer!),
+          scoped,
+          identity,
+          attempt.scopedGrant!,
+          proofDeadline,
+          attempt.order,
+        ),
+      );
+      if (scoped.explicit && activated is GrantOwnershipChanged) {
+        return _json(200, {'status': 'ownershipChanged'});
+      }
+      if (activated is! Granted) return _failure(403);
+      await _sample(bearer!);
+      return _json(200, {'status': 'authorized'});
+    }
+    final result = await _withSession(
+      (session) => _sessions.signIn(
+        session,
+        identity,
+        proofDeadline,
+        attempt.order,
+        client: SessionClient.native(system),
+      ),
+    );
+    return result == null
+        ? _failure(403)
+        : _json(200, {...result}..remove('expiresAt'));
   }
 
   Future<Response> _viewer(Request request) async {
@@ -2132,17 +2300,22 @@ final class SsoRoute {
     }
   }
 
-  static Headers _headers({String? cookie, String? type, String? csp}) =>
-      Headers.build((h) {
-        h['cache-control'] = ['no-store'];
-        h['referrer-policy'] = ['no-referrer'];
-        h['content-security-policy'] = [
-          csp ?? "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
-        ];
-        h['x-content-type-options'] = ['nosniff'];
-        if (type != null) h['content-type'] = [type];
-        if (cookie != null) h['set-cookie'] = [cookie];
-      });
+  static Headers _headers({
+    String? cookie,
+    String? type,
+    String? csp,
+    String? location,
+  }) => Headers.build((h) {
+    h['cache-control'] = ['no-store'];
+    h['referrer-policy'] = ['no-referrer'];
+    h['content-security-policy'] = [
+      csp ?? "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+    ];
+    h['x-content-type-options'] = ['nosniff'];
+    if (location != null) h['location'] = [location];
+    if (type != null) h['content-type'] = [type];
+    if (cookie != null) h['set-cookie'] = [cookie];
+  });
 
   static Response _json(int status, Object data, {String? cookie}) => Response(
     status,
@@ -2159,12 +2332,12 @@ final class SsoRoute {
           csp: ClosingPage.contentSecurityPolicy,
         ),
       );
-  static Response _html(String content) => Response.ok(
-    body: Body.fromString(
-      '<!doctype html><html lang="en"><meta charset="utf-8"><title>Kaname sign-in</title>$content</html>',
-    ),
-    headers: _headers(type: 'text/html; charset=utf-8'),
-  );
+  static Response _nativePage(NativeReturnPage page, [int status = 200]) =>
+      Response(
+        status,
+        body: Body.fromString(page.html),
+        headers: _headers(type: 'text/html; charset=utf-8', csp: page.policy),
+      );
   static Response _failure(int status) => _json(status, {
     'status': switch (status) {
       401 => 'signInRequired',

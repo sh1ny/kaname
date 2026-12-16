@@ -22,6 +22,8 @@ Future<ConnectedSession> characterLogin(
         return http.Response(
           jsonEncode({
             'attemptId': 'a' * 43,
+            'nativeReturn': 1,
+            'delivery': 'code',
             'authorizationUrl': 'https://login.eveonline.com/authorize',
           }),
           200,
@@ -43,6 +45,6 @@ Future<ConnectedSession> characterLogin(
     client,
     native: true,
   );
-  final (_, attempt) = await api.start();
-  return (await api.complete(attempt!)).$2!;
+  final (_, attempt) = await api.start(delivery: NativeDelivery.code);
+  return (await api.complete(attempt!, code: 'a' * 22)).$2!;
 }

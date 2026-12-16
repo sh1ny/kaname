@@ -63,7 +63,7 @@ final class BulkSignOut extends Notifier<BulkSignOutState> {
       state.outcome == BulkOutcome.pending &&
       revision == _revision &&
       ref.read(connectedAccountBindingProvider) ==
-          (origin: actor.origin, credential: actor.credential);
+          (base: actor.base, credential: actor.credential);
 
   /// Consumes a visible report, without forgetting uncertainty hidden by a refusal.
   void acknowledge(BulkSignOutState reported) {

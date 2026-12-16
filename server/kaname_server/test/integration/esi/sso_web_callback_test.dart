@@ -206,6 +206,7 @@ void main() {
       {
         'proofDigest': sha256.convert(utf8.encode(proof)).toString(),
         'native': native,
+        if (native) ...{'nativeReturn': 1, 'delivery': 'code'},
         'returnTo': ?returnTo,
       },
       cookie: cookie,
@@ -331,6 +332,7 @@ void main() {
       final response = await post('begin', {
         'proofDigest': sha256.convert(utf8.encode(proof)).toString(),
         'native': native,
+        if (native) ...{'nativeReturn': 1, 'delivery': 'code'},
       }, withOrigin: !native);
       final url = Uri.parse(
         (jsonDecode(response.body) as Map)['authorizationUrl'] as String,

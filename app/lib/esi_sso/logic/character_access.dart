@@ -6,6 +6,7 @@ import 'package:kaname_esi/kaname_esi.dart' show EsiRefusalReason;
 import '../data/account_types.dart';
 import '../data/character_access.dart';
 import '../data/connected_account.dart';
+import '../data/native_records.dart';
 import '../data/window_opener.dart';
 import 'account.dart';
 import 'call_log.dart';
@@ -50,7 +51,6 @@ sealed class CharacterAccessState {
     this.lastGoodAt,
     this.retryAt,
     this.refusal,
-    this.attempt,
     this.returned = false,
   });
 
@@ -83,9 +83,6 @@ sealed class CharacterAccessState {
 
   /// Fixed reason for a read refusal.
   final SkillsRefusal? refusal;
-
-  /// Native server code prompt, never a local PKCE attempt.
-  final ConnectedAttempt? attempt;
 
   /// Control went back before a separate server approval.
   final bool returned;
@@ -131,7 +128,6 @@ final class CharacterView extends CharacterAccessState {
     super.lastGoodAt,
     super.retryAt,
     super.refusal,
-    super.attempt,
     super.returned,
   });
 }
@@ -282,7 +278,6 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
   void _report(
     _Operation op,
     AccessResult result, {
-    ConnectedAttempt? attempt,
     LocalReading? local,
     AccessWork work = AccessWork.idle,
   }) {
@@ -292,7 +287,6 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
       details: state.details,
       local: local ?? state.local,
       result: result,
-      attempt: attempt,
       work: work,
       returned: state.returned,
     );
@@ -526,46 +520,41 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
         );
   }
 
-  /// Native approval for the server still needs the browser completion code.
-  Future<void> allowNative() async {
+  /// Keep the original target when server permission follows a holder return.
+  Future<void> allowNative({
+    bool renewal = false,
+    String destination = '/',
+  }) async {
     final info = state.details;
     if (info == null || !_canAsk(info)) return;
     final op = _begin(info.pilot.characterId, AccessWork.authorizing);
     if (op == null) return;
-    final (notice, attempt) = await op.actor.allowCharacter(info.target);
-    if (!_current(op)) return;
-    if (attempt == null) {
-      await _settle(op, _notice(notice));
-      return;
-    }
-    _report(op, AccessResult.none, attempt: attempt, work: AccessWork.waiting);
-  }
-
-  /// The app never saves the pilot's typed proof.
-  Future<void> complete(String code) async {
-    final attempt = state.attempt;
-    final id = state.character;
-    if (attempt == null || id == null) return;
-    final op = _begin(id, AccessWork.authorizing);
-    if (op == null) return;
-    final result = await op.actor.completeCharacter(attempt, code);
-    if (result.result == AccessResult.invalidCode) {
-      _report(
-        op,
-        AccessResult.invalidCode,
-        attempt: attempt,
-        work: AccessWork.waiting,
-      );
-      return;
-    }
-    await _settle(
-      op,
-      result.result,
-      name: result.name,
-      membership:
-          result.result == AccessResult.transferred ||
-          result.result == AccessResult.unknown,
-    );
+    await ref
+        .read(nativeFlowProvider.notifier)
+        .start(
+          renewal ? NativeAction.renew : NativeAction.permission,
+          destination: destination,
+          name: info.pilot.name,
+          target: info.target,
+          current: () => _current(op) && state.details?.target == info.target,
+          settle: (answer) async {
+            if (answer == null) {
+              _report(op, AccessResult.none);
+              return AccessResult.none;
+            }
+            await _settle(
+              op,
+              answer.result,
+              name: answer.name,
+              membership:
+                  answer.result == AccessResult.transferred ||
+                  answer.result == AccessResult.unknown,
+            );
+            return _same(op) && state.character == op.id
+                ? state.result
+                : AccessResult.stale;
+          },
+        );
   }
 
   /// Stops waiting in this view. A web callback can still settle later.
@@ -576,7 +565,7 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
       // write still reaches _settle and rechecks the original credential.
       _sequence++;
     } else if (state.work == AccessWork.waiting) {
-      if (state.attempt == null) ref.read(signInProvider.notifier).cancel();
+      ref.read(signInProvider.notifier).cancel();
     } else {
       return;
     }

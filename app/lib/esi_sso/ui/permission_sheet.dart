@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../data/account_types.dart';
@@ -13,6 +13,8 @@ import '../logic/character_access.dart';
 import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
 import 'character_monogram.dart';
+import 'native_panel.dart';
+import 'native_status.dart';
 
 /// The action the pilot chose, never inferred from the session's signer.
 enum PermissionAction { allow, remove, take, giveBack }
@@ -56,10 +58,9 @@ final class _Sheet extends ConsumerStatefulWidget {
 enum _Stage { ask, transfer, ready, approve, remove, error, checking }
 
 final class _SheetState extends ConsumerState<_Sheet> {
-  final _code = TextEditingController();
-  final _field = FocusNode();
   final _heading = FocusNode(skipTraversal: true);
   final _cancel = FocusNode();
+  final _retryApproval = FocusNode();
   final _error = FocusNode(skipTraversal: true);
   late final _owner = ref.read(characterAccessProvider.notifier);
   late _Stage _stage = widget.resume ? _Stage.transfer : _Stage.ask;
@@ -89,17 +90,16 @@ final class _SheetState extends ConsumerState<_Sheet> {
 
   @override
   void dispose() {
-    _code.dispose();
-    _field.dispose();
     _heading.dispose();
     _cancel.dispose();
+    _retryApproval.dispose();
     _error.dispose();
     super.dispose();
   }
 
   void _focus(FocusNode node) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_current || node.context == null) return;
+      if (!_current || node.context == null || !appHasFocus) return;
       node.requestFocus();
       unawaited(Scrollable.ensureVisible(node.context!, alignment: 0.1));
     });
@@ -120,7 +120,14 @@ final class _SheetState extends ConsumerState<_Sheet> {
   void _show(_Stage stage) {
     if (!_current) return;
     setState(() => _stage = stage);
-    _focus(stage == _Stage.error ? _error : _heading);
+    _focus(
+      stage != _Stage.error
+          ? _heading
+          : _state.result == AccessResult.wrongCharacter &&
+                _state.details != null
+          ? _retryApproval
+          : _error,
+    );
   }
 
   CharacterAccessState? _pendingMove;
@@ -219,13 +226,15 @@ final class _SheetState extends ConsumerState<_Sheet> {
     } else if (_local) {
       await _owner.allowLocal();
     } else {
-      await _owner.allowNative();
-      if (_current && _state.attempt != null) {
-        _sent = false;
-        _focus(_field);
-        await _openBrowser();
-        return;
-      }
+      final location = GoRouter.maybeOf(context)
+          ?.routeInformationProvider
+          .value
+          .uri;
+      await _owner.allowNative(
+        renewal: widget.renewal,
+        destination: location?.toString() ?? '/',
+      );
+      return;
     }
     _approved();
   }
@@ -235,34 +244,9 @@ final class _SheetState extends ConsumerState<_Sheet> {
       await _owner.reopenLocal();
       return;
     }
-    final native = _state.attempt;
-    if (native != null) {
-      try {
-        await launchUrl(native.url, mode: LaunchMode.externalApplication);
-      } on Exception {
-        // Keep the original attempt and the explicit Open button.
-      }
-    } else if (ref.read(signInProvider).attempt case final source?) {
+    if (ref.read(signInProvider).attempt case final source?) {
       ref.read(windowOpenerProvider).open()?.navigate(source.attempt.url);
     }
-  }
-
-  Future<void> _complete() async {
-    if (_sent || _state.attempt == null) return;
-    _sent = true;
-    await _owner.complete(_code.text.trim());
-    if (!_current) return;
-    if (_state.result == AccessResult.invalidCode) {
-      _sent = false;
-      _code.selection = TextSelection(
-        baseOffset: 0,
-        extentOffset: _code.text.length,
-      );
-      _focus(_field);
-      return;
-    }
-    _code.clear();
-    _approved();
   }
 
   void _approved() {
@@ -299,14 +283,20 @@ final class _SheetState extends ConsumerState<_Sheet> {
     }
     final web = ref.watch(webSessionPlatformProvider) != null;
     final flow = ref.watch(signInProvider);
-    if (web &&
+    if ((web || !_local) &&
         _stage == _Stage.approve &&
         state.work == AccessWork.idle &&
         _sent &&
         !_opened) {
       _opened = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _approved();
+        if (!web &&
+            (state.result == AccessResult.none ||
+                state.result == AccessResult.reloaded)) {
+          _close();
+        } else {
+          _approved();
+        }
       });
     }
     final l = AppLocalizations.of(context);
@@ -338,7 +328,19 @@ final class _SheetState extends ConsumerState<_Sheet> {
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: primary
-              ? FilledButton(onPressed: press, child: label)
+              ? FilledButton(
+                  focusNode:
+                      _stage == _Stage.error &&
+                          state.result == AccessResult.wrongCharacter
+                      ? _retryApproval
+                      : null,
+                  onPressed: press,
+                  child: label,
+                )
+              : !web &&
+                    _stage == _Stage.error &&
+                    state.result == AccessResult.wrongCharacter
+              ? OutlinedButton(onPressed: press, child: label)
               : TextButton(
                   focusNode: cancel ? _cancel : null,
                   autofocus: cancel,
@@ -351,10 +353,12 @@ final class _SheetState extends ConsumerState<_Sheet> {
 
     final body = <Widget>[];
     void line(String text, {bool alert = false, bool live = false}) {
-      final child = Semantics(
-        liveRegion: alert || live,
-        child: Text(text, style: EmberType.body.copyWith(color: c.ink)),
-      );
+      final label = Text(text, style: EmberType.body.copyWith(color: c.ink));
+      final child = web || _take || _remove || _stage == _Stage.transfer
+          ? Semantics(liveRegion: alert || live, child: label)
+          : alert || live
+          ? NativeStatus(text, alert: alert, child: label)
+          : label;
       body.add(alert ? Focus(focusNode: _error, child: child) : child);
     }
 
@@ -464,27 +468,6 @@ final class _SheetState extends ConsumerState<_Sheet> {
           if (_local) line(l.characterSwitch);
           button(_move ? l.characterFinish : l.esiCancel, _close);
           button(l.gateOpenEve, _openBrowser, primary: true);
-        } else if (state.attempt != null) {
-          line(l.characterCode(_name));
-          body.add(
-            TextField(
-              controller: _code,
-              focusNode: _field,
-              autocorrect: false,
-              enableSuggestions: false,
-              onSubmitted: (_) => _complete(),
-              decoration: InputDecoration(
-                labelText: l.esiCompletionCode,
-                errorMaxLines: 4,
-                errorText: state.result == AccessResult.invalidCode
-                    ? l.characterCodeError
-                    : null,
-              ),
-            ),
-          );
-          button(_move ? l.characterFinish : l.esiCancel, _close);
-          button(l.gateOpenEve, _openBrowser);
-          button(l.characterContinue, _complete, primary: true);
         } else {
           line(l.esiBrowserInstruction, live: true);
         }
@@ -559,20 +542,37 @@ final class _SheetState extends ConsumerState<_Sheet> {
           button(l.unlinkClose, _close);
           if (!lost) button(l.gateTryAgain, _retry, primary: true);
         } else {
-          line(switch (result) {
-            AccessResult.wrongCharacter => l.characterWrong(
-              _name,
-              state.approvedName ?? l.characterUnnamed,
-            ),
-            AccessResult.missingSkills => l.characterMissing,
-            AccessResult.cancelled => l.characterCancelled,
-            AccessResult.expired => l.characterExpired,
-            AccessResult.transferred => l.characterTransferred(_name),
-            AccessResult.refused ||
-            AccessResult.denied ||
-            AccessResult.stale => l.characterRefused(_name),
-            _ => l.characterUnavailable,
-          }, alert: true);
+          if (wrong && !web) {
+            final message = NativeMessage(
+              l.nativeWrong(_name),
+              '${l.nativeWrongDetail(state.approvedName ?? l.characterUnnamed)}${state.returned || _take ? '' : ' ${l.characterUnchanged}'}',
+            );
+            body.add(
+              Focus(
+                focusNode: _error,
+                child: NativeStatus(
+                  message.spoken,
+                  alert: true,
+                  child: NativePanel(NativeTone.warning, child: message),
+                ),
+              ),
+            );
+          } else {
+            line(switch (result) {
+              AccessResult.wrongCharacter => l.characterWrong(
+                _name,
+                state.approvedName ?? l.characterUnnamed,
+              ),
+              AccessResult.missingSkills => l.characterMissing,
+              AccessResult.cancelled => l.characterCancelled,
+              AccessResult.expired => l.characterExpired,
+              AccessResult.transferred => l.characterTransferred(_name),
+              AccessResult.refused ||
+              AccessResult.denied ||
+              AccessResult.stale => l.characterRefused(_name),
+              _ => l.characterUnavailable,
+            }, alert: true);
+          }
           if (state.returned) {
             line(joining ? l.characterJoinPartial(_name) : l.characterPartial);
           } else if (result == AccessResult.transferred) {
@@ -581,7 +581,7 @@ final class _SheetState extends ConsumerState<_Sheet> {
             line(l.characterMovePending(_name));
           } else if (result == AccessResult.missingSkills) {
             line(l.characterIncomplete);
-          } else if (wrong ||
+          } else if (wrong && web ||
               result == AccessResult.cancelled ||
               result == AccessResult.expired) {
             line(l.characterUnchanged);

@@ -98,8 +98,8 @@ final class InstallAdminHarness {
     );
     try {
       final account = ConnectedAccount(_origin, httpClient, native: false);
-      final (_, attempt) = await account.start();
-      final (_, session) = await account.complete(attempt!);
+      final (_, attempt) = await account.start(delivery: NativeDelivery.code);
+      final (_, session) = await account.complete(attempt!, code: 'a' * 22);
       return session!;
     } finally {
       httpClient.close();

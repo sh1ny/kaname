@@ -64,6 +64,8 @@ void main() {
       return switch (request.url.pathSegments.last) {
         'begin' => json({
           'attemptId': 'a' * 43,
+          'nativeReturn': 1,
+          'delivery': 'code',
           'authorizationUrl': 'https://login.eveonline.com/oauth',
         }),
         'complete' => json({...viewer, 'session': 'b' * 43}),
@@ -78,7 +80,7 @@ void main() {
     });
     addTearDown(client.close);
     final account = ConnectedAccount(webServerBase, client, native: true);
-    final (_, attempt) = await account.start();
+    final (_, attempt) = await account.start(delivery: NativeDelivery.code);
     final (_, issued) = await account.complete(attempt!, code: '123456');
     final body = jsonDecode(requests[1].body) as Map<String, Object?>;
     expect(

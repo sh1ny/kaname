@@ -416,6 +416,7 @@ void main() {
       {
         'proofDigest': sha256.convert(utf8.encode(proof)).toString(),
         'native': native,
+        if (native) ...{'nativeReturn': 1, 'delivery': 'code'},
         if (link) 'link': true else if (bearer != null) 'scoped': true,
       },
       bearer: bearer,
@@ -544,7 +545,10 @@ void main() {
       )).statusCode,
       200,
     );
-    expect((await complete(attempt, bearer: session)).statusCode, 200);
+    expect(
+      (await complete(attempt, bearer: session, scoped: true)).statusCode,
+      200,
+    );
   }
 
   for (final phase in ['vault lock', 'vault write', 'holder write']) {
@@ -589,7 +593,7 @@ void main() {
           case 'holder write':
             beforeGrantCommit = barrier;
         }
-        final pending = complete(attempt, bearer: bearer);
+        final pending = complete(attempt, bearer: bearer, scoped: true);
         late http.Response reply;
         try {
           await Future.any<void>([
@@ -935,7 +939,10 @@ void main() {
       )).statusCode,
       200,
     );
-    expect((await complete(attempt, bearer: session)).statusCode, 200);
+    expect(
+      (await complete(attempt, bearer: session, scoped: true)).statusCode,
+      200,
+    );
     rateLimited = true;
     final upstream = await post('skills', {}, bearer: session);
     expect(jsonDecode(upstream.body), {'status': 'unavailable'});
@@ -964,7 +971,7 @@ void main() {
       query: 'code=$_scopedCode&state=${attempt.state}',
     );
     expect(callbackReply.statusCode, 200);
-    final granted = await complete(attempt, bearer: session);
+    final granted = await complete(attempt, bearer: session, scoped: true);
     expect(granted.statusCode, 200);
     expect(jsonDecode(granted.body), {'status': 'authorized'});
     clock = clock.add(const Duration(minutes: 21));
@@ -1086,7 +1093,7 @@ void main() {
     expect((await complete(web)).statusCode, 202);
     final native = await begin(native: true);
     expect((await callback(native)).statusCode, 200);
-    expect((await complete(native, typed: false)).statusCode, 202);
+    expect((await complete(native, typed: false)).statusCode, 400);
     expect((await complete(native, code: 'wrong')).statusCode, 400);
     expect(await counts(), [0, 0]);
     // The forwarded attempt stays live for the browser that started it, which
@@ -1103,7 +1110,12 @@ void main() {
     for (var index = 0; index < 4; index++) {
       await begin(native: true);
     }
-    final body = {'proofDigest': 'a' * 64, 'native': true};
+    final body = {
+      'proofDigest': 'a' * 64,
+      'native': true,
+      'nativeReturn': 1,
+      'delivery': 'code',
+    };
     expect((await post('begin', body)).statusCode, 429);
     expect((await post('begin', body, ip: '192.0.2.2')).statusCode, 200);
   });
@@ -1155,7 +1167,12 @@ void main() {
       };
       final first = finish(starts.first);
       Future<List<http.Response>>? rest;
-      final beginBody = {'proofDigest': 'a' * 64, 'native': true};
+      final beginBody = {
+        'proofDigest': 'a' * 64,
+        'native': true,
+        'nativeReturn': 1,
+        'delivery': 'code',
+      };
       try {
         await Future.any([
           firstEntered.future,
@@ -1589,6 +1606,8 @@ void main() {
       ''');
       return rows.map((r) => r.single as String).toList();
     }, enableLogging: false);
+    // A Skills response does not wait for the receipt's separate transaction.
+    await scheduler.drainCallLog();
     final before = await saved();
     expect(before, hasLength(4));
     final prior = await revisionOfAlt();
@@ -1613,13 +1632,17 @@ void main() {
     expect((await linkAlt(bearer, 411)).statusCode, 200);
     expect(await revisionOfAlt(), greaterThan(detached));
     expect(await saved(), before);
-    expect((await complete(pending, bearer: previous)).statusCode, 403);
+    expect(
+      (await complete(pending, bearer: previous, scoped: true)).statusCode,
+      403,
+    );
     final revision = '${await revisionOfAlt()}';
     final read = await post('character-skills', {
       'characterId': '411',
       'revision': revision,
     }, bearer: bearer);
     expect(read.statusCode, 200, reason: read.body);
+    await scheduler.drainCallLog();
     expect(receipts.last.member.toString(), main['memberId']);
     expect(receipts.last.character, 411);
     expect(
@@ -2283,7 +2306,7 @@ void main() {
             200,
           );
           refused = await expireAtCharacterLock(
-            () => complete(attempt, bearer: bearer),
+            () => complete(attempt, bearer: bearer, scoped: true),
             deadline,
           );
         }
@@ -2964,7 +2987,7 @@ void main() {
       final proof = refresh ? null : await scopedAttempt(old);
       final denied = refresh
           ? await post('skills', {}, bearer: old)
-          : await complete(proof!, bearer: old);
+          : await complete(proof!, bearer: old, scoped: true);
       expect(denied.statusCode, 403);
       expect(await ownership(), [_newOwner, 1, null, true]);
       expect(
@@ -3482,7 +3505,7 @@ void main() {
       ]);
       unboundedCharacterLock = true;
       extendDriverWait = true;
-      completion = complete(proof, bearer: actor);
+      completion = complete(proof, bearer: actor, scoped: true);
       await pod.pod.withSession(
         (s) => observePostgresLock(s, holder, completion!),
         enableLogging: false,
@@ -3582,6 +3605,8 @@ void main() {
       (await post('character-allow', {
         'proofDigest': ssoDigest(newOAuthProof()),
         'native': true,
+        'nativeReturn': 1,
+        'delivery': 'code',
         'characterId': '410',
         'permission': 'skills',
         'revision': '$initial',
@@ -3619,6 +3644,8 @@ void main() {
         (await post('begin', {
           'proofDigest': ssoDigest(newOAuthProof()),
           'native': true,
+          'nativeReturn': 1,
+          'delivery': 'code',
           'scoped': true,
         }, bearer: current)).statusCode,
         403,
@@ -3708,6 +3735,8 @@ void main() {
             (await post('begin', {
               'proofDigest': ssoDigest(newOAuthProof()),
               'native': true,
+              'nativeReturn': 1,
+              'delivery': 'code',
               'scoped': true,
             }, bearer: current)).statusCode,
             403,
@@ -3974,6 +4003,7 @@ void main() {
                 start!,
                 bearer: mode == 'scope' ? old : actor,
                 link: actor != null,
+                scoped: mode == 'scope',
               );
         await pod.pod.withSession(
           (s) => observePostgresLock(s, holder, pending!),
@@ -4023,7 +4053,7 @@ void main() {
           };
           Future<http.Response> transfer() => callback(transferProof);
           Future<http.Response> write() => scoped
-              ? complete(grant!, bearer: old)
+              ? complete(grant!, bearer: old, scoped: true)
               : post('opt-in', {'enabled': true}, bearer: old);
           final first = transferFirst ? transfer() : write();
           Future<http.Response>? second;
@@ -4302,6 +4332,36 @@ void main() {
     },
   );
 
+  test('Restart a connected native app', () async {
+    final token = await nativeLogin();
+    final before = await metadata(token);
+    final initial = clock;
+    Future<Object?> count() => pod.pod.withSession(
+      (s) async =>
+          (await s.db.unsafeQuery('SELECT count(*) FROM esi_session'))
+              .single
+              .first,
+      enableLogging: false,
+    );
+    final issued = await count();
+    for (final minutes in [1, 5, 6]) {
+      clock = initial.add(Duration(minutes: minutes));
+      final reply = await post('viewer', {}, bearer: token);
+      expect(reply.statusCode, 200);
+      expect(
+        jsonDecode(reply.body),
+        containsPair('sessionRef', ssoSessionRef(ssoDigest(token))),
+      );
+      expect(await count(), issued);
+      final current = await metadata(token);
+      expect(current[3], before[3]);
+      expect(
+        current[2],
+        minutes < 5 ? before[2] : initial.add(const Duration(minutes: 5)),
+      );
+    }
+  });
+
   test('An active browser and app both reach expiry', () async {
     final start = clock;
     final web = (await signIn())['session'] as String;
@@ -4452,7 +4512,13 @@ void main() {
   });
 
   test('Old or unrecognised client', () async {
-    final app = await nativeLogin(system: 'PRIVATE-DEVICE-123');
+    final attempt = await begin(native: true);
+    await callback(attempt);
+    expect(
+      (await complete(attempt, system: 'PRIVATE-DEVICE-123')).statusCode,
+      400,
+    );
+    final app = await nativeLogin();
     expect((await metadata(app)).take(2), ['app', null]);
     for (final ua in [
       'Mystery/42',

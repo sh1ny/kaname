@@ -199,7 +199,7 @@ final class SessionsNotifier extends Notifier<SessionsState> {
     if (suspended ||
         binding == null ||
         target is! ConfiguredServer ||
-        target.uri.origin != binding.origin) {
+        target.uri != binding.base) {
       _original = false;
       return const SessionsHidden();
     }
@@ -368,7 +368,7 @@ final signOutHereBusyProvider = Provider<bool>((ref) {
   final account = ref.watch(accountProvider);
   if (account is AccountUnlinkRecovery ||
       account is AccountWorking ||
-      account is AccountBrowser) {
+      ref.watch(nativeFlowProvider.select((s) => s != null && !s.inline))) {
     return true;
   }
   if (account.connected == null) return false;

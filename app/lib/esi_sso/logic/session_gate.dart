@@ -129,7 +129,10 @@ final class GateUnreachable extends GateState {
 /// frame unmounted.
 final gateProvider = Provider<GateState>((ref) {
   final target = ref.watch(serverTargetProvider);
-  if (target is NoServer) return const GateOpen();
+  if (target is NoServer) {
+    ref.watch(accountProvider);
+    return const GateOpen();
+  }
   final status = ref.watch(serverStatusProvider);
   final account = ref.watch(accountProvider);
   final flow = ref.watch(signInProvider);
@@ -164,7 +167,15 @@ final gateProvider = Provider<GateState>((ref) {
         ? const GateWaiting()
         : const GateSignIn();
   }
-  // A native app has no viewer check: the health check decides.
+  if (account case AccountIdle(:final check, :final sessionEnded)) {
+    if (check == NativeCheck.checking) return const GateConfirming();
+    if (check == NativeCheck.unreachable) return const GateUnreachable();
+    if (check == NativeCheck.locked ||
+        check == NativeCheck.blocked ||
+        sessionEnded) {
+      return const GateSignIn();
+    }
+  }
   if (target is ConfiguredServer && status is Unreachable) {
     return const GateUnreachable();
   }

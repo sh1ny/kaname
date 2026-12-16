@@ -168,6 +168,7 @@ coverage 1.16.2 hosted L18
 crypto 3.0.8 hosted L6
 crypto_keys 0.3.2 hosted L19
 cryptography 2.9.0 hosted L20
+csslib 1.0.2 hosted L2
 cupertino_icons 2.0.0 hosted L21
 cupertino_ui 1.1.7 hosted L22
 dart_data_home 0.1.2 hosted L16
@@ -200,40 +201,41 @@ graphs 2.3.2 hosted L32
 hooks 2.2.0 hosted L16
 hooks_runner 1.6.4 hosted L13
 hotreloader 4.5.0 hosted L33
+html 0.15.8 hosted L34
 http 1.7.0 hosted L18
 http_multi_server 3.2.3 hosted L18
 http_parser 4.1.2 hosted L18
-image 4.13.1 hosted L34
+image 4.13.1 hosted L35
 intl 0.20.3 hosted L2
 io 1.1.0 hosted L32
 isolated_object 0.1.0 hosted L14
-jni 1.2.1 hosted L35
-jni_flutter 1.1.0 hosted L36
-jni_util 1.0.0 hosted L36
+jni 1.2.1 hosted L36
+jni_flutter 1.1.0 hosted L37
+jni_util 1.0.0 hosted L37
 jose 0.3.8 hosted L19
 json_annotation 4.12.0 hosted L26
 json_rpc_2 4.1.0 hosted L18
-leak_tracker 11.0.2 hosted L35
-leak_tracker_flutter_testing 3.0.10 hosted L35
-leak_tracker_testing 3.0.2 hosted L35
-lints 6.1.0 hosted L37
+leak_tracker 11.0.2 hosted L36
+leak_tracker_flutter_testing 3.0.10 hosted L36
+leak_tracker_testing 3.0.2 hosted L36
+lints 6.1.0 hosted L38
 listen 1.0.1 hosted L22
 logging 1.3.0 hosted L2
-lsp_server 0.4.0 hosted L38
-markdown 7.3.1 hosted L39
+lsp_server 0.4.0 hosted L39
+markdown 7.3.1 hosted L40
 matcher 0.12.20 hosted L18
-material_color_utilities 0.13.0 hosted L40
+material_color_utilities 0.13.0 hosted L41
 material_ui 1.13.0 hosted L22
 meta 1.19.0 hosted L7
 mime 2.1.0 hosted L6
 native_toolchain_c 0.19.6 hosted L13
-nocterm 0.9.0 hosted L41
-node_preamble 2.0.2 hosted L42
+nocterm 0.9.0 hosted L42
+node_preamble 2.0.2 hosted L43
 oauth2 2.0.5 hosted L18
-objective_c 9.6.4 hosted L43
+objective_c 9.6.4 hosted L44
 package_config 2.2.0 hosted L1
-package_info_plus 10.2.2 hosted L44
-package_info_plus_platform_interface 4.1.0 hosted L44
+package_info_plus 10.2.2 hosted L45
+package_info_plus_platform_interface 4.1.0 hosted L45
 path 1.9.1 hosted L18
 path_provider 2.1.6 hosted L22
 path_provider_android 2.3.1 hosted L22
@@ -241,42 +243,42 @@ path_provider_foundation 2.6.0 hosted L22
 path_provider_linux 2.2.2 hosted L22
 path_provider_platform_interface 2.1.3 hosted L22
 path_provider_windows 2.3.0 hosted L27
-petitparser 7.3.0 hosted L45
+petitparser 7.3.0 hosted L46
 platform 3.2.0 hosted L26
 plugin_platform_interface 2.1.8 hosted L27
-pointycastle 4.0.0 hosted L46
+pointycastle 4.0.0 hosted L47
 pool 1.5.3 hosted L18
-posix 6.5.4 hosted L47
-postgres 3.7.1 hosted L48
+posix 6.5.4 hosted L48
+postgres 3.7.1 hosted L49
 process 5.0.6 hosted L2
-pub_api_client 3.2.0 hosted L49
+pub_api_client 3.2.0 hosted L50
 pub_semver 2.2.1 hosted L18
-pubspec_parse 1.7.0 hosted L50
-puppeteer 3.29.0 hosted L51
+pubspec_parse 1.7.0 hosted L51
+puppeteer 3.29.0 hosted L52
 quiver 3.2.2 hosted L15
-recase 4.1.0 hosted L52
-record_use 1.1.1 hosted L43
-redis 4.1.0 hosted L53
-relic 2.0.0 hosted L54
-relic_core 2.0.1 hosted L54
-relic_headers 2.0.1 hosted L54
-relic_io 2.0.1 hosted L54
-relic_native 2.0.0 hosted L54
-rfc_6901 0.2.1 hosted L55
+recase 4.1.0 hosted L53
+record_use 1.1.1 hosted L44
+redis 4.1.0 hosted L54
+relic 2.0.0 hosted L55
+relic_core 2.0.1 hosted L55
+relic_headers 2.0.1 hosted L55
+relic_io 2.0.1 hosted L55
+relic_native 2.0.0 hosted L55
+rfc_6901 0.2.1 hosted L56
 riverpod 3.5.0 hosted L28
-serverpod 4.2.0 hosted L56
-serverpod_cli 4.2.0 hosted L57
-serverpod_client 4.2.0 hosted L57
-serverpod_database 4.2.0 hosted L57
-serverpod_embedded_postgres 4.2.0 hosted L58
-serverpod_lints 4.2.0 hosted L59
+serverpod 4.2.0 hosted L57
+serverpod_cli 4.2.0 hosted L58
+serverpod_client 4.2.0 hosted L58
+serverpod_database 4.2.0 hosted L58
+serverpod_embedded_postgres 4.2.0 hosted L59
+serverpod_lints 4.2.0 hosted L60
 serverpod_logging 0.1.0 hosted L14
 serverpod_logging_cli 0.1.0 hosted L14
-serverpod_serialization 4.2.0 hosted L57
-serverpod_service_client 4.2.0 hosted L57
-serverpod_shared 4.2.0 hosted L57
-serverpod_test 4.2.0 hosted L57
-serverpod_tui 0.14.0 hosted L60
+serverpod_serialization 4.2.0 hosted L58
+serverpod_service_client 4.2.0 hosted L58
+serverpod_shared 4.2.0 hosted L58
+serverpod_test 4.2.0 hosted L58
+serverpod_tui 0.14.0 hosted L61
 shared_preferences 2.5.6 hosted L22
 shared_preferences_android 2.5.5 hosted L22
 shared_preferences_foundation 2.6.2 hosted L22
@@ -288,28 +290,28 @@ shelf 1.4.3 hosted L18
 shelf_packages_handler 3.0.3 hosted L7
 shelf_static 1.2.1 hosted L6
 shelf_web_socket 3.0.0 hosted L18
-skills 1.1.0 hosted L61
+skills 1.1.0 hosted L62
 sky_engine 0.0.0 sdk flutter-sdk
 source_map_stack_trace 2.1.2 hosted L6
 source_maps 0.10.14 hosted L18
 source_span 1.10.2 hosted L18
-sqlite3 3.9.3 hosted L62
-sqlite3_connection_pool 0.2.17 hosted L63
-sqlite3_web 0.9.4 hosted L64
-sqlite_async 0.14.5 hosted L65
-sqlparser 0.45.1 hosted L66
+sqlite3 3.9.3 hosted L63
+sqlite3_connection_pool 0.2.17 hosted L64
+sqlite3_web 0.9.4 hosted L65
+sqlite_async 0.14.5 hosted L66
+sqlparser 0.45.1 hosted L67
 stack_trace 1.12.2 hosted L18
 state_notifier 1.0.0 hosted L28
 stream_channel 2.1.4 hosted L6
 stream_transform 2.1.2 hosted L32
 string_scanner 1.4.1 hosted L18
-super_string 1.0.3 hosted L67
-synchronized 3.6.1+1 hosted L68
-system_resources_2 2.2.2 hosted L69
+super_string 1.0.3 hosted L68
+synchronized 3.6.1+1 hosted L69
+system_resources_2 2.2.2 hosted L70
 term_glyph 1.2.2 hosted L32
 test 1.32.0 hosted L18
-test_api 0.7.14 hosted L50
-test_core 0.6.20 hosted L50
+test_api 0.7.14 hosted L51
+test_core 0.6.20 hosted L51
 two_dimensional_scrollables 0.5.8 hosted L22
 type_plus 2.1.1 hosted L23
 typed_data 1.4.0 hosted L6
@@ -322,21 +324,21 @@ url_launcher_macos 3.2.6 hosted L22
 url_launcher_platform_interface 2.3.2 hosted L27
 url_launcher_web 2.4.3 hosted L22
 url_launcher_windows 3.1.7 hosted L22
-uuid 4.6.0 hosted L70
+uuid 4.6.0 hosted L71
 vector_math 2.4.4 hosted L22
 vm_service 15.4.0 hosted L6
 watcher 1.2.1 hosted L18
-web 1.1.2 hosted L71
-web_socket 1.0.1 hosted L43
+web 1.1.2 hosted L72
+web_socket 1.0.1 hosted L44
 web_socket_channel 3.0.3 hosted L7
-webkit_inspection_protocol 1.2.1 hosted L72
-whiskers 0.1.1 hosted L73
-win32 6.4.0 hosted L74
-x509 0.2.4+3 hosted L75
+webkit_inspection_protocol 1.2.1 hosted L73
+whiskers 0.1.1 hosted L74
+win32 6.4.0 hosted L75
+x509 0.2.4+3 hosted L76
 xdg_directories 1.1.0 hosted L27
-yaml 3.1.4 hosted L76
-yaml_edit 2.2.4 hosted L77
-zmodem 0.0.6 hosted L78
+yaml 3.1.4 hosted L77
+yaml_edit 2.2.4 hosted L78
+zmodem 0.0.6 hosted L79
 
 ----- flutter-sdk -----
 Packages from the Flutter SDK are not copied here. Their licences are in two files of the Flutter SDK: LICENSE at its root (Flutter itself) and bin/cache/pkg/sky_engine/LICENSE (the engine and its bundled third-party components).
@@ -1913,6 +1915,28 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ----- L34 -----
+Copyright (c) 2006-2013 James Graham and other contributors
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+----- L35 -----
 The MIT License
 
 Copyright (c) 2013-2022 Brendan Duncan.
@@ -1936,7 +1960,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
------ L35 -----
+----- L36 -----
 Copyright 2022, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
@@ -1965,7 +1989,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L36 -----
+----- L37 -----
 Copyright 2026, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
@@ -1994,7 +2018,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L37 -----
+----- L38 -----
 Copyright 2021, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
@@ -2023,7 +2047,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L38 -----
+----- L39 -----
 BSD 3-Clause License
 
 Copyright (c) 2023, Serverpod
@@ -2053,7 +2077,7 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L39 -----
+----- L40 -----
 Copyright 2012, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
@@ -2082,7 +2106,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L40 -----
+----- L41 -----
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
@@ -2285,7 +2309,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
    See the License for the specific language governing permissions and
    limitations under the License.
 
------ L41 -----
+----- L42 -----
 MIT License
 
 Copyright (c) 2025 Norbert Kozsir
@@ -2308,7 +2332,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ L42 -----
+----- L43 -----
 The MIT License (MIT)
 
 Copyright (c) 2015 Michael Bullington
@@ -2358,7 +2382,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L43 -----
+----- L44 -----
 Copyright 2024, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
@@ -2387,7 +2411,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L44 -----
+----- L45 -----
 Copyright 2017 The Chromium Authors. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -2416,7 +2440,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L45 -----
+----- L46 -----
 The MIT License
 
 Copyright (c) 2006-2026 Lukas Renggli.
@@ -2440,7 +2464,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
------ L46 -----
+----- L47 -----
 Copyright (c) 2000 - 2019 The Legion of the Bouncy Castle Inc. (https://www.bouncycastle.org)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
@@ -2460,7 +2484,7 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ L47 -----
+----- L48 -----
 MIT License
 
 Copyright (c) 2020 Brett Sutton
@@ -2483,7 +2507,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ L48 -----
+----- L49 -----
 Copyright (c) 2016- <contributors>
 All rights reserved.
 
@@ -2509,7 +2533,7 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L49 -----
+----- L50 -----
 MIT License
 
 Copyright (c) 2020 Leo Farias
@@ -2532,7 +2556,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ L50 -----
+----- L51 -----
 Copyright 2018, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
@@ -2561,7 +2585,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L51 -----
+----- L52 -----
 Copyright (c) 2017, puppeteer-dart.
 All rights reserved.
 
@@ -2587,7 +2611,7 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L52 -----
+----- L53 -----
 Copyright 2017 Keith Elliott
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -2598,7 +2622,7 @@ Redistribution and use in source and binary forms, with or without modification,
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L53 -----
+----- L54 -----
 MIT License
 
 Copyright (c) 2023 Luka Rahne
@@ -2621,7 +2645,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ L54 -----
+----- L55 -----
 Copyright 2014-2024, the Dart project authors.
 Copyright 2024-2025, the Serverpod project authors.
 
@@ -2651,7 +2675,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L55 -----
+----- L56 -----
 MIT License
 
 Copyright (c) 2021 The Конь
@@ -2674,7 +2698,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ L56 -----
+----- L57 -----
                      Server Side Public License
                      VERSION 1, OCTOBER 16, 2018
 
@@ -3233,7 +3257,7 @@ SOFTWARE.
 
                         END OF TERMS AND CONDITIONS
 
------ L57 -----
+----- L58 -----
 Copyright 2020 The Serverpod authors
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
@@ -3256,7 +3280,7 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSE
 WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L58 -----
+----- L59 -----
 Copyright 2026 The Serverpod authors
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
@@ -3279,7 +3303,7 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSE
 WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L59 -----
+----- L60 -----
 Copyright 2023 The Serverpod authors
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
@@ -3302,7 +3326,7 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSE
 WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L60 -----
+----- L61 -----
 Copyright 2026, the Serverpod project authors.
 
 Redistribution and use in source and binary forms, with or without
@@ -3331,7 +3355,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L61 -----
+----- L62 -----
 Copyright 2026 The Serverpod authors
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
@@ -3382,7 +3406,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L62 -----
+----- L63 -----
 MIT License
 
 Copyright (c) 2020 Simon Binder
@@ -3405,7 +3429,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ L63 -----
+----- L64 -----
 MIT License
 
 Copyright (c) 2026 Simon Binder
@@ -3428,7 +3452,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ L64 -----
+----- L65 -----
 MIT License
 
 Copyright (c) 2024 Simon Binder
@@ -3451,7 +3475,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ L65 -----
+----- L66 -----
 Copyright (c) 2023 Journey Mobile, Inc.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -3472,7 +3496,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ L66 -----
+----- L67 -----
 MIT License
 
 Copyright (c) 2019 Simon Binder
@@ -3495,7 +3519,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ L67 -----
+----- L68 -----
 BSD 3-Clause License
 
 Copyright (c) 2021, Anas35
@@ -3526,7 +3550,7 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L68 -----
+----- L69 -----
 MIT License
 
 Copyright (c) 2016, Alexandre Roux Tekartik.
@@ -3549,7 +3573,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ L69 -----
+----- L70 -----
 MIT License
 
 Copyright (c) 2022 Jonas Roussel
@@ -3572,7 +3596,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ L70 -----
+----- L71 -----
 Copyright (c) 2021 Yulian Kuncheff
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
@@ -3581,7 +3605,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
------ L71 -----
+----- L72 -----
 Copyright 2023, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
@@ -3609,7 +3633,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L72 -----
+----- L73 -----
 Copyright 2013, Google Inc.
 All rights reserved.
 
@@ -3639,7 +3663,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L73 -----
+----- L74 -----
 Copyright (c) 2013, Greg Lowe
 Copyright (c) 2026, The Serverpod authors
 All rights reserved.
@@ -3650,7 +3674,7 @@ Redistributions of source code must retain the above copyright notice, this list
 Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L74 -----
+----- L75 -----
 BSD 3-Clause License
 
 Copyright (c) 2024, Halil Durmus
@@ -3680,7 +3704,7 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L75 -----
+----- L76 -----
 Copyright (c) 2020, Rik Bellens.
 All rights reserved.
 
@@ -3706,7 +3730,7 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L76 -----
+----- L77 -----
 Copyright (c) 2014, the Dart project authors.
 Copyright (c) 2006, Kirill Simonov.
 
@@ -3728,7 +3752,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
------ L77 -----
+----- L78 -----
 Copyright 2020, the Dart project authors.
 
 Redistribution and use in source and binary forms, with or without
@@ -3756,7 +3780,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
------ L78 -----
+----- L79 -----
 MIT License
 
 Copyright (c) 2023 xuty

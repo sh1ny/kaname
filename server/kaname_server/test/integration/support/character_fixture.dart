@@ -50,6 +50,8 @@ final class CharacterFixture {
   Future<void> Function()? beforeSession;
   void Function()? onSessionRead;
   int exchanges = 0;
+  bool disabled = false;
+  late void Function() restart;
   final wires = <(String, String?)>[];
   final receipts = <EsiCallLogEntry>[];
   Future<void> Function()? beforeWireReply;
@@ -84,6 +86,7 @@ final class CharacterFixture {
   static final _signing = JsonWebKey.generate('RS256', keyBitLength: 2048);
   int approvedCharacter = 410;
   String approvedOwner = 'alt-owner';
+  String approvedName = 'Name in JWT';
   bool skills = true;
   Future<void> Function()? beforeExchange;
   Future<void> Function()? beforeGrantCommit;
@@ -125,7 +128,7 @@ final class CharacterFixture {
         'iss': 'login.eveonline.com',
         'aud': ['server', 'EVE Online'],
         'sub': 'CHARACTER:EVE:$approvedCharacter',
-        'name': 'Name in JWT',
+        'name': approvedName,
         'owner': approvedOwner,
         'exp':
             now.add(const Duration(minutes: 10)).millisecondsSinceEpoch ~/ 1000,
@@ -165,6 +168,7 @@ final class CharacterFixture {
       'permission': 'skills',
       'proofDigest': ssoDigest(proof),
       'native': native,
+      if (native) ...{'nativeReturn': 1, 'delivery': 'code'},
       if (!native) 'returnTo': '/settings',
     }, custom: native ? headers() : cookie(main));
     expect(response.statusCode, 200, reason: response.body);
@@ -210,14 +214,16 @@ final class CharacterFixture {
       pod.pod.withSession(action, enableLogging: false);
 
   Future<void> start({ScopePolicy? policy, bool admin = true}) async {
-    late final SsoRoute route;
+    late SsoRoute route;
     pod = await InProcessPod.start(
       authenticationHandler: (session, bearer) =>
           sessions.authenticate(session, bearer),
       middleware: [
         MemberRosterIngress().middleware,
         (next) =>
-            (request) => route.middleware(next)(request),
+            (request) => (disabled
+            ? SsoRoute.disabledMiddleware
+            : route.middleware)(next)(request),
       ],
     );
     addTearDown(pod.stop);
@@ -307,35 +313,38 @@ final class CharacterFixture {
         );
       },
     );
-    route = SsoRoute(
-      handoff: SsoHandoff(
+    restart = () {
+      route = SsoRoute(
+        handoff: SsoHandoff(
+          sessions: sessions,
+          vault: vault.vault,
+          now: () => now,
+          grants: grants,
+          beforeReservation: () async => await beforeReservation?.call(),
+        ),
+        skills: ServerSsoSkills(
+          sessions: sessions,
+          grants: grants,
+          vault: vault.vault,
+          clientId: 'server',
+          client: (principal) =>
+              _scheduler.client(EsiPriority.interactive, principal: principal),
+        ),
+        registration: registration,
+        allowLocalHttp: false,
+        trustedProxies: TrustedProxies.parse('127.0.0.1,::1'),
+        oauth: oauth,
+        verifier: verifier,
         sessions: sessions,
-        vault: vault.vault,
+        grants: grants,
         now: () => now,
-        grants: grants,
-        beforeReservation: () async => await beforeReservation?.call(),
-      ),
-      skills: ServerSsoSkills(
-        sessions: sessions,
-        grants: grants,
-        vault: vault.vault,
-        clientId: 'server',
-        client: (principal) =>
-            _scheduler.client(EsiPriority.interactive, principal: principal),
-      ),
-      registration: registration,
-      allowLocalHttp: false,
-      trustedProxies: TrustedProxies.parse('127.0.0.1,::1'),
-      oauth: oauth,
-      verifier: verifier,
-      sessions: sessions,
-      grants: grants,
-      now: () => now,
-      withSession: <T>(Future<T> Function(Session) action) async {
-        await beforeSession?.call();
-        return use(action);
-      },
-    );
+        withSession: <T>(Future<T> Function(Session) action) async {
+          await beforeSession?.call();
+          return use(action);
+        },
+      );
+    };
+    restart();
   }
 
   /// Seeds an independent, committed grant without exercising the approval API.

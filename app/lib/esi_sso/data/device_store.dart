@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -8,7 +9,11 @@ import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
-/// Access to exact desktop keyring names, without enumerating the keyring.
+/// Access to exact keyring names, without enumerating the keyring.
+///
+/// C4: Windows rewrites the whole map. Use one [InstallationLease] for all
+/// holder and session operations. A caller timeout must never release the
+/// queue or file lock while a mutation is still pending.
 ///
 /// A name alone does not prove journal ownership. Cleanup can acknowledge a
 /// failed [delete] only if [contains] independently confirms absence.
@@ -24,6 +29,87 @@ abstract interface class DeviceSecrets {
 
   /// Reports presence without returning the secret, or throws if uncertain.
   Future<bool> contains(String name);
+}
+
+/// Owns the installation lock independently of the holder database (ADR 0026).
+///
+/// A failed holder open leaves the session adapter usable. Callers may abandon
+/// their wait, but only completion of the underlying operation advances the queue.
+final class InstallationLease {
+  InstallationLease._(this._path, this._lock, this._keys);
+
+  static final _opened = <String>{};
+  final String _path;
+  final RandomAccessFile _lock;
+  final DeviceSecrets _keys;
+  Completer<void>? _tail;
+  Future<void>? _closing;
+  DeviceStore? _holder;
+
+  /// Acquires the original holder lock or fails before touching any secret.
+  static Future<InstallationLease> acquire(
+    Directory directory,
+    DeviceSecrets keys,
+  ) async {
+    await directory.create(recursive: true);
+    final path = await directory.resolveSymbolicLinks();
+    if (!_opened.add(path)) {
+      throw StateError('Device credential store already open');
+    }
+    RandomAccessFile? lock;
+    try {
+      lock = await File(p.join(path, 'esi-holder.lock'))
+          .open(mode: FileMode.append);
+      await lock.lock(FileLock.exclusive);
+      return InstallationLease._(path, lock, keys);
+    } on Object {
+      try {
+        await lock?.close();
+      } finally {
+        _opened.remove(path);
+      }
+      rethrow;
+    }
+  }
+
+  /// Runs one complete read/modify/verify sequence. Never retain the adapter.
+  Future<T> run<T>(Future<T> Function(DeviceSecrets) action) async {
+    if (_closing != null) throw StateError('Installation closed');
+    final pending = _tail;
+    final done = _tail = Completer<void>();
+    try {
+      if (pending != null) await pending.future;
+      return await action(_keys);
+    } finally {
+      if (_tail == done) _tail = null;
+      done.complete();
+    }
+  }
+
+  /// Lends the lease to the EVE holder. Closing the holder returns the loan.
+  Future<DeviceStore> openHolder({void Function(String)? diagnostic}) =>
+      run((keys) async {
+        if (_holder != null) {
+          throw StateError('Device credential store already open');
+        }
+        return _holder = await DeviceStore._open(this, keys, diagnostic);
+      });
+
+  /// Refuses new work, drains mutations and closes the database before unlock.
+  Future<void> close() => _closing ??= _drain();
+
+  Future<void> _drain() async {
+    await _tail?.future;
+    try {
+      _holder?._dispose();
+    } finally {
+      try {
+        await _lock.close();
+      } finally {
+        _opened.remove(_path);
+      }
+    }
+  }
 }
 
 /// Durable phase of a desktop authorization or transition (ADR 0017).
@@ -76,27 +162,18 @@ typedef DeviceCharacter = ({
 /// forgets the identity only after confirmed deletion. Cleanup errors do not
 /// change the journal outcome, and diagnostics contain no keyring data.
 final class DeviceStore implements VaultStore {
-  DeviceStore._(
-    this._db,
-    this._lock,
-    this._path,
-    this._secrets,
-    this.installKey,
-    this._diagnostic,
-  );
+  DeviceStore._(this._db, this._lease, this.installKey, this._diagnostic);
 
   /// The setting that names the selected native character.
   static const selectedCharacterSetting = 'selected-character';
 
-  static final _opened = <String>{};
   static final _random = Random.secure();
   final Database _db;
-  final RandomAccessFile _lock;
-  final String _path;
-  final DeviceSecrets _secrets;
+  final InstallationLease _lease;
+  bool _ownsLease = false;
   final void Function(String)? _diagnostic;
   bool _writing = false;
-  bool _closed = false;
+  Future<void>? _closing;
 
   // A null owner means no prior row; a present row may have an empty owner.
   static const _takeRecoverySchema = '''
@@ -151,18 +228,24 @@ AND NOT EXISTS (
     DeviceSecrets secrets, {
     void Function(String)? diagnostic,
   }) async {
-    await directory.create(recursive: true);
-    final path = await directory.resolveSymbolicLinks();
-    if (!_opened.add(path)) {
-      throw StateError('Device credential store already open');
+    final lease = await InstallationLease.acquire(directory, secrets);
+    try {
+      return (await lease.openHolder(diagnostic: diagnostic))
+        .._ownsLease = true;
+    } on Object {
+      await lease.close();
+      rethrow;
     }
-    RandomAccessFile? lock;
+  }
+
+  static Future<DeviceStore> _open(
+    InstallationLease lease,
+    DeviceSecrets secrets,
+    void Function(String)? diagnostic,
+  ) async {
     Database? db;
     try {
-      lock = await File(p.join(path, 'esi-holder.lock'))
-          .open(mode: FileMode.append);
-      await lock.lock(FileLock.exclusive);
-      final file = p.join(path, 'esi-credentials.sqlite');
+      final file = p.join(lease._path, 'esi-credentials.sqlite');
       final existing = await File(file).exists();
       var key = await secrets.read('kaname/esi-install-key');
       if (key == null && !existing) {
@@ -218,13 +301,11 @@ PRAGMA user_version=3;
           opened.execute('PRAGMA user_version=3');
         });
       }
-      final store = DeviceStore._(db, lock, path, secrets, key, diagnostic);
-      if (existing) await store._removeUnusedProofs();
+      final store = DeviceStore._(db, lease, key, diagnostic);
+      if (existing) await store._removeUnusedProofs(secrets);
       return store;
     } on Object {
       db?.close();
-      await lock?.close();
-      _opened.remove(path);
       rethrow;
     }
   }
@@ -432,10 +513,14 @@ FROM take_recovery WHERE character=?
       _deleteTakeRecovery(id);
     });
 
-    await _removeUnusedProofs(only: (character: id, digest: digest));
+    await _lease.run(
+      (keys) =>
+          _removeUnusedProofs(keys, only: (character: id, digest: digest)),
+    );
   }
 
-  Future<void> _removeUnusedProofs({
+  Future<void> _removeUnusedProofs(
+    DeviceSecrets keys, {
     ({int character, String digest})? only,
   }) async {
     var failed = false;
@@ -459,9 +544,9 @@ FROM take_recovery WHERE character=?
           }
           final key = _proofKey(id, digest);
           try {
-            await _secrets.delete(key);
+            await keys.delete(key);
           } on Object {
-            if (await _secrets.contains(key)) {
+            if (await keys.contains(key)) {
               failed = true;
               continue;
             }
@@ -507,23 +592,25 @@ FROM take_recovery WHERE character=?
   }
 
   /// Stores a new random transition proof in the keyring and returns its digest.
-  Future<String> newProof(int character) async {
+  Future<String> newProof(int character) => _lease.run((keys) async {
     final proof = newOAuthProof();
     final digest = sha256.convert(utf8.encode(proof)).toString();
     final key = _proofKey(character, digest);
     _db.execute('INSERT INTO handoff_proof VALUES (?,?)', [character, digest]);
-    await _secrets.write(key, proof);
-    if (await _secrets.read(key) != proof) {
+    await keys.write(key, proof);
+    if (await keys.read(key) != proof) {
       throw StateError('Cannot verify device proof');
     }
     return digest;
-  }
+  });
 
   /// Reads a saved proof only when it still matches the journal. No fallback.
   Future<String?> proof(DeviceCharacter row) async {
     final expected = row.proofDigest;
     if (expected == null) return null;
-    final value = await _secrets.read(_proofKey(row.characterId, expected));
+    final value = await _lease.run(
+      (keys) => keys.read(_proofKey(row.characterId, expected)),
+    );
     return value != null &&
             sha256.convert(utf8.encode(value)).toString() == expected
         ? value
@@ -605,14 +692,12 @@ INSERT INTO vault VALUES (?,?,?,?,?,?,?) ON CONFLICT(character) DO UPDATE SET
   }
 
   /// Closes the store after the owning runtime drains its last operation.
-  Future<void> close() async {
-    if (_closed) return;
-    _closed = true;
+  Future<void> close() => _closing ??= _ownsLease || _lease._closing != null
+      ? _lease.close()
+      : _lease.run((_) async => _dispose());
+
+  void _dispose() {
+    _lease._holder = null;
     _db.close();
-    try {
-      await _lock.close();
-    } finally {
-      _opened.remove(_path);
-    }
   }
 }

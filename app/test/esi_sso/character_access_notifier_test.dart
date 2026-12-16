@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/data/character_access.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/character_access.dart';
@@ -15,6 +14,8 @@ import 'package:kaname_app/server/logic/server_target.dart';
 
 import 'support/character_server.dart';
 import 'support/gate_support.dart';
+import 'support/native_browser.dart' show Browser;
+import 'support/returning_computer.dart';
 import 'support/web_session_support.dart';
 
 void main() {
@@ -316,11 +317,12 @@ void main() {
 
   for (final returning in [false, true]) {
     test(returning ? 'An approval fails after the computer gives control back' : 'A native server approval returns the wrong character or too little access', () async {
+      final browser = Browser();
       var controls = returning;
       var releases = 0;
       var begins = 0;
       var submits = 0;
-      final desktop = _ReturningComputer();
+      final desktop = ReturningComputer();
       final session = await characterLogin((request) async {
         final body = jsonDecode(request.body) as Map<String, Object?>;
         switch (request.url.pathSegments.last) {
@@ -345,10 +347,14 @@ void main() {
             desktop.returned = true;
             releases++;
             return json({'status': 'released'});
+          case 'native-return':
+            return json({'nativeReturn': 1});
           case 'character-allow':
             begins++;
             return json({
               'attemptId': 'a' * 43,
+              'delivery': 'desktop',
+              'nativeReturn': 1,
               'authorizationUrl': 'https://login.eveonline.com/authorize',
             });
           case 'complete':
@@ -369,19 +375,21 @@ void main() {
             (_, _) => AccountIdle(connected: session),
           ),
           desktopAccountProvider.overrideWith((_) async => desktop),
+          desktopListenerProvider.overrideWithValue(browser),
+          nativeLauncherProvider.overrideWithValue(browser.open),
         ],
       );
       access = container.read(characterAccessProvider.notifier);
       await access.open(alt);
       if (returning) await access.giveBack();
       await access.allowNative();
-      await access.complete('a' * 22);
+      await browser.answer(attempt: 'a' * 43);
       expect(getState().result, AccessResult.wrongCharacter);
       expect(getState().approvedName, 'Known');
       expect(getState().returned, returning);
-      expect(getState().attempt, isNull);
+      expect(browser.armed, isNull);
       await access.allowNative();
-      await access.complete('b' * 22);
+      await browser.answer(attempt: 'a' * 43);
       expect(getState().result, AccessResult.missingSkills);
       expect(getState().approvedName, isNull);
       expect(getState().returned, returning);
@@ -390,25 +398,4 @@ void main() {
       expect(submits, 2);
     });
   }
-}
-
-final class _ReturningComputer implements CharacterDesktop {
-  bool returned = false;
-  @override
-  Future<LocalReading> localReading(String origin, String character) async => (
-    phase: returned ? LocalPhase.absent : LocalPhase.reserved,
-    assignment: returned ? null : 2,
-    revision: 0,
-    generation: null,
-    canRemove: false,
-    needsApproval: false,
-  );
-  @override
-  Future<AccountNotice> returnTo(HolderRemote remote) =>
-      remote.release('a' * 43, '2');
-  @override
-  bool permitsServerGrant(String characterId) => true;
-  @override
-  Object? noSuchMethod(Invocation invocation) =>
-      throw StateError('Unexpected desktop command: ${invocation.memberName}');
 }

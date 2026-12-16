@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:kaname_client/kaname_client.dart';
 import 'package:kaname_esi/kaname_esi.dart' show EsiRefusalReason;
+import 'package:kaname_esi_sso/kaname_esi_sso.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
@@ -12,9 +14,16 @@ import '../data/character_access.dart';
 import '../data/connected_account.dart';
 import '../data/desktop_platform.dart';
 import '../data/member_account_client.dart';
+import '../data/native_installation.dart';
+import '../data/native_records.dart';
+import '../data/native_return.dart';
+import '../data/phone_return.dart';
 import '../data/session_credential.dart';
 import '../data/web_session_platform.dart';
+import 'native_installation.dart';
 import 'session_platform.dart';
+
+part 'native_attempt.dart';
 
 /// A confirmed request's effects. On a lost reply only the local half is known.
 typedef RemovalEffect = ({
@@ -82,6 +91,24 @@ sealed class AccountState {
   final ConnectedSession? connected;
 }
 
+/// Native startup status, independent of the public health endpoint.
+enum NativeCheck {
+  /// No restore is outstanding.
+  ready,
+
+  /// Reading the journal or confirming the viewer.
+  checking,
+
+  /// A saved credential exists but has not been confirmed.
+  unreachable,
+
+  /// Secure storage could not be read.
+  locked,
+
+  /// No safe way to exclude an existing saved sign-in.
+  blocked,
+}
+
 /// Nothing running; contains the last fixed notice and optional skills result.
 final class AccountIdle extends AccountState {
   /// Creates a displayable account state.
@@ -89,6 +116,7 @@ final class AccountIdle extends AccountState {
     ConnectedSession? connected,
     this.notice = AccountNotice.none,
     this.sessionEnded = false,
+    this.check = NativeCheck.ready,
     this.localDeletionDenied = false,
     this.interruptedDeletion = false,
     this.loss,
@@ -102,6 +130,9 @@ final class AccountIdle extends AccountState {
     this.refusal,
     this.solo = false,
   }) : super(connected);
+
+  /// A saved credential never appears in view state.
+  final NativeCheck check;
 
   /// Session ended while the original computer was erasing its grant.
   final bool interruptedDeletion;
@@ -172,40 +203,23 @@ final class AccountWorking extends AccountState {
 /// can settle. It is compared by identity.
 final class _Revocation {
   _Revocation(ConnectedSession this.former, this.removal)
-    : origin = former.origin,
-      credential = former.credential,
-      base = null;
+    : base = former.base,
+      credential = former.credential;
 
-  /// A web tab that reloaded keeps only the reference, so it needs the
-  /// server's address too.
-  _Revocation.reloaded(Uri this.base, this.credential)
-    : origin = base.origin,
-      removal = null,
+  _Revocation.reloaded(this.base, this.credential)
+    : removal = null,
       former = null;
 
   final RemovalEffect? removal;
-
-  /// The server the session belongs to.
-  final String origin;
-
-  /// The server's address when [former] is unknown.
-  final Uri? base;
-
-  /// What ends exactly that session: its bearer, or its reference.
+  final Uri base;
   final SessionCredential credential;
-
-  /// The session as the tab showed it. Null after a reload, which keeps only
-  /// the reference.
   final ConnectedSession? former;
 
-  /// Ends exactly this session, with no retry.
-  Future<bool> revoke(http.Client client) =>
-      former?.revoke(client: client) ??
-      ConnectedAccount(
-        base!,
-        client,
-        native: false,
-      ).revokeCredential(credential);
+  Future<bool> revoke(http.Client client) => ConnectedAccount(
+    base,
+    client,
+    native: credential is BearerCredential,
+  ).revokeCredential(credential);
 }
 
 /// The previous unlink may have committed. Only exact revocation can leave
@@ -231,16 +245,17 @@ final class AccountUnlinkRecovery extends AccountState {
   AccountState get desktopAction => _desktopAction ?? const AccountIdle();
 }
 
-/// A web tab asked the server to end its session and has no confirmation.
-///
-/// The tab acts as no session and does not adopt this one from a viewer check
-/// until the server answers `ended` (design D9).
+/// The app has hidden the viewer and may only retry exact revocation.
 final class AccountSignOutUnconfirmed extends AccountState {
-  const AccountSignOutUnconfirmed._(this.sessionRef, {this.sending = false})
+  const AccountSignOutUnconfirmed._(this._credential, {this.sending = false})
     : super(null);
+  final SessionCredential _credential;
 
-  /// The reference of the session being ended.
-  final String sessionRef;
+  /// The browser's non-secret reference. Never expose a native token.
+  String? get sessionRef => switch (_credential) {
+    BrowserCookieCredential(:final sessionRef) => sessionRef,
+    BearerCredential() => null,
+  };
 
   /// Whether a request is in flight.
   final bool sending;
@@ -289,22 +304,6 @@ final class ViewerCheckSkipped extends ViewerCheck {
   const ViewerCheckSkipped();
 }
 
-/// The current app must complete the same CCP attempt with the browser proof.
-final class AccountBrowser extends AccountState {
-  /// Stores the attempt for this app only.
-  const AccountBrowser(
-    super.connected,
-    this.attempt, {
-    this.notice = AccountNotice.none,
-  });
-
-  /// Read-only URL and private proof kept by the data boundary.
-  final ConnectedAttempt attempt;
-
-  /// Fixed outcome from attempting to complete early.
-  final AccountNotice notice;
-}
-
 /// One in-memory session and sign-in flow per app instance.
 final accountProvider = NotifierProvider<AccountNotifier, AccountState>(
   AccountNotifier.new,
@@ -317,7 +316,10 @@ final desktopHolderSupportedProvider = Provider<bool>(
 
 /// One credential runtime per desktop process, independent of server target.
 final desktopAccountProvider = FutureProvider<DesktopAccount?>((ref) async {
-  final desktop = await openDesktopHolder();
+  final desktop = await ref
+      .watch(nativeInstallationProvider)
+      ?.openHolder
+      ?.call();
   if (!ref.mounted) {
     await desktop?.close();
     return null;
@@ -334,12 +336,12 @@ final connectedAccountSessionProvider = Provider<ConnectedSession?>(
 /// The credential and origin of the connected session, which a reload of the
 /// same session's holder and permissions leaves equal.
 final connectedAccountBindingProvider =
-    Provider<({String origin, SessionCredential credential})?>(
+    Provider<({Uri base, SessionCredential credential})?>(
       (ref) => ref.watch(
         accountProvider.select(
           (state) => switch (state.connected) {
             final session? => (
-              origin: session.origin,
+              base: session.base,
               credential: session.credential,
             ),
             null => null,
@@ -383,8 +385,8 @@ final memberAccountClientProvider = Provider.autoDispose<MemberAccountClient?>((
   final bound = ref.watch(connectedAccountBindingProvider);
   final target = ref.watch(serverTargetProvider);
   if (bound == null || target is! ConfiguredServer) return null;
-  final (:origin, :credential) = bound;
-  if (origin != target.uri.origin) return null;
+  final (:base, :credential) = bound;
+  if (base != target.uri) return null;
   final client = MemberAccountClient(
     target.uri,
     credential,
@@ -394,28 +396,74 @@ final memberAccountClientProvider = Provider.autoDispose<MemberAccountClient?>((
   return client;
 });
 
+/// What the current installation can retain after the app closes.
+enum SessionSave {
+  /// No message for this viewer.
+  none,
+
+  /// Normal local-stack sessions are deliberately ephemeral.
+  local,
+
+  /// The app has a usable session but could not save it.
+  temporary,
+
+  /// A requested retry also failed.
+  failed,
+
+  /// Read-back succeeded after a manual retry.
+  saved,
+}
+
+/// Save notices survive viewer refresh, but never a change of identity.
+final sessionSaveProvider = NotifierProvider<SessionSaveNotice, SessionSave>(
+  SessionSaveNotice.new,
+);
+
+/// The notice belongs to the confirmed credential, not to an individual page.
+final class SessionSaveNotice extends Notifier<SessionSave> {
+  Timer? _timer;
+  @override
+  SessionSave build() {
+    ref.watch(serverTargetProvider);
+    ref.onDispose(() => _timer?.cancel());
+    return SessionSave.none;
+  }
+
+  /// Dismiss the whole result, including any guest wording.
+  void dismiss() => state = SessionSave.none;
+
+  void _report(SessionSave outcome) {
+    _timer?.cancel();
+    state = outcome;
+    if (outcome == SessionSave.saved) {
+      _timer = ref.read(accountTimersProvider)(
+        const Duration(milliseconds: 2600),
+        dismiss,
+      );
+    }
+  }
+}
+
 /// Owns viewer epochs across sign-out, changing servers and delayed reads.
 final class AccountNotifier extends Notifier<AccountState> {
   ConnectedAccount? _api;
   ServerTarget? _target;
   WebSessionPlatform? _web;
   int _epoch = 0;
-  DateTime? _nextComplete;
   ({String origin, SessionCredential credential, Future<void> check})?
   _checking;
   Timer? _retryTimer;
   int _failures = 0;
 
-  // A target rebuild drops the viewer, but cannot settle a sent unlink.
-  // Keep one exact revocation per origin, never a reusable signed-in viewer.
-  final _pendingUnlinks = <String, AccountUnlinkRecovery>{};
+  // Keep the unresolved operation for this exact API prefix, never for a
+  // different installation on the same origin.
+  final _pendingUnlinks = <Uri, AccountUnlinkRecovery>{};
 
   @override
   AccountState build() {
     _epoch++;
     _api = null;
     _erasure = null;
-    _nextComplete = null;
     _checking = null;
     _failures = 0;
     _retryTimer?.cancel();
@@ -425,9 +473,35 @@ final class AccountNotifier extends Notifier<AccountState> {
     final target = _target = ref.watch(serverTargetProvider);
     if (target case ConfiguredServer(:final uri)) {
       if (web == null || web.pageOrigin == uri.origin) {
-        final client = web?.routeClient() ?? http.Client();
+        final client =
+            web?.routeClient() ?? ref.watch(connectedTransportProvider)();
         ref.onDispose(client.close);
         _api = ConnectedAccount(uri, client, native: web == null);
+      }
+    }
+    _sessionSlot = null;
+    _saving = false;
+    _retrying = false;
+    final base = target is ConfiguredServer ? target.uri : null;
+    if (web == null && ref.watch(nativeInstallationProvider) != null) {
+      _pendingUnlinks.clear();
+    }
+    if (web == null && _pendingUnlinks[base] == null) {
+      final native = ref.watch(nativeInstallationProvider);
+      if (native != null) {
+        final base = target is ConfiguredServer ? target.uri : null;
+        try {
+          native.prepare(base);
+        } on Object {
+          if (base != null && native.persists(base)) {
+            return const AccountIdle(check: NativeCheck.blocked);
+          }
+        }
+        if (base != null && native.persists(base)) {
+          final epoch = _epoch;
+          unawaited(Future.microtask(() => _restore(native, epoch)));
+          return const AccountIdle(check: NativeCheck.checking);
+        }
       }
     }
     var resume = false;
@@ -443,9 +517,9 @@ final class AccountNotifier extends Notifier<AccountState> {
       });
       // A reload forgets sign-out state but not an unlink that may have been
       // sent: the marker in sessionStorage says to recover it first.
-      if (!_pendingUnlinks.containsKey(_api!.origin)) {
+      if (!_pendingUnlinks.containsKey(target.uri)) {
         if (web.markers.read() case final reference?) {
-          _pendingUnlinks[_api!.origin] = AccountUnlinkRecovery._(
+          _pendingUnlinks[target.uri] = AccountUnlinkRecovery._(
             _Revocation.reloaded(
               target.uri,
               BrowserCookieCredential(reference),
@@ -462,75 +536,287 @@ final class AccountNotifier extends Notifier<AccountState> {
         }),
       );
     }
-    return _pendingUnlinks[_api?.origin] ?? const AccountIdle();
+    return _pendingUnlinks[base] ?? const AccountIdle();
+  }
+
+  SlotEntry? _sessionSlot;
+  bool _saving = false;
+
+  /// Retry this bearer only. A server or credential change cancels publication.
+  Future<void> retrySave() async {
+    final current = state.connected;
+    if (current == null || _saving || state is! AccountIdle) return;
+    final native = ref.read(nativeInstallationProvider);
+    if (native == null ||
+        native.changing != null ||
+        !native.persists(current.base)) {
+      return;
+    }
+    await _save(native, current, retry: true);
+  }
+
+  Future<void> _save(
+    NativeInstallation native,
+    ConnectedSession session, {
+    bool retry = false,
+  }) async {
+    final active = ref;
+    final target = _target;
+    final credential = session.credential;
+    if (credential is! BearerCredential) return;
+    final notices = ref.read(sessionSaveProvider.notifier);
+    if (!native.persists(session.base)) {
+      notices._report(SessionSave.local);
+      return;
+    }
+    var journal = native.store;
+    var saved = false;
+    _saving = true;
+    try {
+      if (retry) {
+        if (journal == null) {
+          journal = await native.reopen!().timeout(storageDeadline);
+        } else {
+          await journal.retryLease().timeout(storageDeadline);
+        }
+        await native.changing;
+        if (!active.mounted ||
+            target != _target ||
+            state.connected?.credential != credential) {
+          return;
+        }
+        if (native.store == null) {
+          final slot = journal.slot(SessionSlot.session);
+          if (slot.state != SlotState.empty) {
+            throw StateError('Storage changed');
+          }
+          native.store = journal;
+          _sessionSlot = slot;
+        }
+      }
+      final expected = _sessionSlot;
+      if (journal != null &&
+          expected != null &&
+          journal.slot(SessionSlot.session) == expected) {
+        final pending = journal.save(
+          expected,
+          SavedSession(session.base, credential.token),
+        );
+        pending.ignore(); // The reservation read can itself fail.
+        final reserved = _sessionSlot = journal.slot(SessionSlot.session);
+        final verified = await pending.timeout(storageDeadline);
+        await native.changing;
+        if (active.mounted &&
+            reserved == _sessionSlot &&
+            verified != null &&
+            journal.slot(SessionSlot.session) == verified) {
+          _sessionSlot = verified;
+          saved = true;
+        }
+      }
+    } on Object {
+      // A late keyring reply must not publish after the caller's deadline.
+      final entry = _sessionSlot;
+      if (active.mounted && journal != null && entry != null) {
+        if (entry.state == SlotState.suspended) {
+          _forgetSession();
+        }
+      }
+    } finally {
+      if (active.mounted) _saving = false;
+    }
+    if (!active.mounted ||
+        target != _target ||
+        state.connected?.credential != credential) {
+      return;
+    }
+    notices._report(
+      saved
+          ? (retry ? SessionSave.saved : SessionSave.none)
+          : (retry ? SessionSave.failed : SessionSave.temporary),
+    );
+  }
+
+  Future<SlotFence?> _beforeReplacement(NativeInstallation native) async {
+    final journal = native.store;
+    if (journal == null) {
+      if (await native.sessionAbsent?.call().timeout(storageDeadline) == true) {
+        return null;
+      }
+      throw StateError('Cannot rule out a previous session');
+    }
+    const key = SessionSlot.session;
+    final previous = journal.slot(key);
+    if (_sessionSlot != null && _sessionSlot != previous) {
+      throw StateError('Session changed');
+    }
+    _sessionSlot = previous;
+    if (previous.state != SlotState.eligible) return null;
+    final fence = await journal.fence(key, previous).timeout(storageDeadline);
+    if (fence == null) throw StateError('Cannot suspend saved session');
+    return fence;
+  }
+
+  bool _retrying = false;
+
+  /// Retry storage or the viewer without starting another browser flow.
+  Future<void> retryRestore() async {
+    final native = ref.read(nativeInstallationProvider);
+    if (native == null ||
+        state is! AccountIdle ||
+        state.connected != null ||
+        native.changing != null) {
+      return;
+    }
+    if (_retrying) return;
+    _retrying = true;
+    final active = ref;
+    try {
+      await _restore(native, ++_epoch, retry: true);
+    } finally {
+      if (active.mounted) _retrying = false;
+    }
+  }
+
+  Future<void> _restore(
+    NativeInstallation native,
+    int epoch, {
+    bool retry = false,
+  }) async {
+    if (!_current(epoch)) return;
+    final api = _api!;
+    final base = (_target! as ConfiguredServer).uri;
+    const key = SessionSlot.session;
+    try {
+      var journal = native.store;
+      if (journal == null) {
+        try {
+          journal = await native.reopen!().timeout(storageDeadline);
+        } on Object {
+          final absent = await native.sessionAbsent?.call().timeout(
+            storageDeadline,
+          );
+          if (_current(epoch)) {
+            state = AccountIdle(
+              check: absent == true ? NativeCheck.ready : NativeCheck.blocked,
+            );
+          }
+          return;
+        }
+        native.store = journal;
+        if (!_current(epoch)) return;
+        native.prepare(base);
+      } else if (retry) {
+        await journal.retryLease().timeout(storageDeadline);
+        await native.changing;
+        if (!_current(epoch)) return;
+      }
+      final original = _sessionSlot = journal.slot(key);
+      final recovery = original.state == SlotState.revokeOnly;
+      final record = await journal
+          .restore(
+            key,
+            base,
+            state: recovery ? SlotState.revokeOnly : SlotState.eligible,
+          )
+          .timeout(storageDeadline);
+      await native.changing;
+      if (!_current(epoch)) return;
+      final entry = _sessionSlot = journal.slot(key);
+      if (record is SavedSession && recovery && entry == original) {
+        final pending = AccountUnlinkRecovery._(
+          _Revocation.reloaded(base, BearerCredential(record.bearer)),
+        );
+        _pendingUnlinks[base] = pending;
+        state = pending;
+        await recoverUnlink();
+        return;
+      }
+      if (record is! SavedSession ||
+          entry.state != SlotState.eligible ||
+          original != entry) {
+        state = const AccountIdle();
+        return;
+      }
+      final reply = await api.confirmBearer(record.bearer);
+      await native.changing;
+      if (!_current(epoch)) return;
+      if (journal.slot(key) != _sessionSlot) {
+        state = const AccountIdle();
+        return;
+      }
+      switch (reply) {
+        case ViewerRefreshUpdated(:final session):
+          state = AccountIdle(connected: session);
+        case ViewerRefreshInvalid():
+          _forgetSession();
+          state = const AccountIdle(sessionEnded: true);
+        case ViewerRefreshUnavailable() || ViewerRefreshReplaced():
+          state = const AccountIdle(check: NativeCheck.unreachable);
+      }
+    } on Object {
+      if (_current(epoch)) {
+        state = AccountIdle(
+          check: _sessionSlot == null
+              ? NativeCheck.blocked
+              : NativeCheck.locked,
+        );
+      }
+    }
   }
 
   /// Whether connected auth may send credentials to the configured origin.
   bool get canConnect => _api?.secure ?? false;
 
-  /// Starts identity sign-in or requests the scopes for the existing viewer.
-  Future<void> start({bool scoped = false}) =>
-      _start(scoped: scoped, link: false);
-
-  /// Starts a separate identity-only browser attempt for an alt.
-  Future<void> linkCharacter() => _start(scoped: false, link: true);
-
-  Future<void> _start({required bool scoped, required bool link}) async {
-    if (state is! AccountIdle) return;
-    final connected = state.connected;
-    final api = _api;
-    if (api == null || !api.secure || (scoped || link) && connected == null) {
-      state = AccountIdle(
-        connected: connected,
-        rosterAction: link,
-        notice: AccountNotice.unavailable,
-      );
-      return;
+  /// Reserves on the captured server. Only the flow owner launches a browser.
+  Future<(AccountNotice, ConnectedAttempt?)> reserve({
+    required NativeDelivery delivery,
+    int? port,
+    bool link = false,
+    PermissionTarget? target,
+    void Function()? unsupported,
+  }) async {
+    final before = state;
+    final actor = before.connected;
+    final api = actor?.authority ?? _api;
+    if (before is! AccountIdle ||
+        before.check == NativeCheck.checking ||
+        before.check == NativeCheck.unreachable ||
+        before.check == NativeCheck.blocked ||
+        ref.read(nativeInstallationProvider)?.changing != null ||
+        api == null ||
+        !api.secure ||
+        (link || target != null) && actor == null) {
+      return (AccountNotice.unavailable, null);
     }
-    if (scoped &&
-        connected != null &&
-        hasDesktopHolder &&
-        !(ref
-                .read(desktopAccountProvider)
-                .value
-                ?.permitsServerGrant(connected.pilot.characterId) ??
-            false)) {
-      state = AccountIdle(connected: connected, notice: AccountNotice.blocked);
-      return;
-    }
-    final epoch = ++_epoch;
-    state = AccountWorking(connected);
-    final (outcome, attempt) = await api.start(
-      session: scoped || link ? connected : null,
+    final epoch = _epoch;
+    final (notice, attempt) = await api.start(
+      delivery: delivery,
+      port: port,
       link: link,
+      session: link || target != null ? actor : null,
+      target: target,
+      unsupported: unsupported,
     );
-    if (!_current(epoch)) return;
-    _nextComplete = null;
-    var notice = outcome;
-    if (connected != null &&
-        _isWeb(connected) &&
-        outcome == AccountNotice.signedOut) {
-      return _refusedBySession(connected, epoch);
+    if (attempt == null &&
+        _current(epoch) &&
+        link &&
+        actor != null &&
+        _linkRefused(notice)) {
+      final checked = await _checkViewerAfterRefusal(actor, notice);
+      if (_current(epoch)) {
+        final lost = checked == AccountNotice.signedOut;
+        if (lost) _forgetSession();
+        state = AccountIdle(
+          connected: lost ? null : actor,
+          rosterAction: true,
+          sessionEnded: lost,
+          notice: checked,
+        );
+      }
+      return (checked, null);
     }
-    if (link &&
-        attempt == null &&
-        connected != null &&
-        !_isWeb(connected) &&
-        _linkRefused(outcome)) {
-      notice = await _checkViewerAfterRefusal(connected, outcome);
-      if (!_current(epoch)) return;
-    }
-    state = attempt == null
-        ? AccountIdle(
-            rosterAction: link,
-            sessionEnded:
-                link && connected != null && notice == AccountNotice.signedOut,
-            connected: link && notice == AccountNotice.signedOut
-                ? null
-                : connected,
-            notice: notice,
-          )
-        : AccountBrowser(connected, attempt);
+    return (notice, attempt);
   }
 
   static bool _linkRefused(AccountNotice notice) =>
@@ -546,56 +832,115 @@ final class AccountNotifier extends Notifier<AccountState> {
     _ => outcome,
   };
 
-  /// Completes the active browser attempt. Early requests never start a poll loop.
-  Future<void> complete({String? code}) async {
+  /// Submits the matching proof; the waiting owner admits just one answer.
+  Future<void> complete(
+    ConnectedAttempt attempt, {
+    required String code,
+    NativeReceipt? receipt,
+    bool Function()? canSubmit,
+  }) async {
     final before = state;
-    final api = _api;
-    if (before is! AccountBrowser || api == null) return;
-    final next = _nextComplete;
-    if (next != null && DateTime.now().isBefore(next)) return;
+    final api = before.connected?.authority ?? _api;
+    if (before is! AccountIdle || api == null) return;
+    final native = before.connected == null
+        ? ref.read(nativeInstallationProvider)
+        : null;
+    if (native?.changing != null) return;
+    if (native != null) {
+      ref.read(sessionSaveProvider.notifier)._report(SessionSave.none);
+    }
     final epoch = ++_epoch;
     state = AccountWorking(before.connected);
+    SlotFence? predecessor;
+    if (native != null && native.persists((_target! as ConfiguredServer).uri)) {
+      try {
+        predecessor = await _beforeReplacement(native);
+        await native.changing;
+        if (!_current(epoch)) return;
+        if (predecessor != null) _sessionSlot = predecessor.entry;
+      } on Object {
+        if (_current(epoch)) {
+          state = const AccountIdle(check: NativeCheck.blocked);
+        }
+        return;
+      }
+    }
+    if (canSubmit?.call() == false) {
+      if (predecessor != null) {
+        try {
+          if (predecessor.rollback()) {
+            _sessionSlot = native!.store!.slot(SessionSlot.session);
+          }
+        } on Object {
+          state = const AccountIdle(check: NativeCheck.blocked);
+          return;
+        }
+      }
+      state = before;
+      return;
+    }
     AccountAddition? addition;
     final (outcome, updated) = await api.complete(
-      before.attempt,
+      attempt,
       code: code,
+      receipt: receipt,
       session: before.connected,
       onAddition: (answer) => addition = answer,
     );
+    await native?.changing;
     if (!_current(epoch)) return;
+    var restored = false;
+    if (predecessor != null &&
+        (outcome == AccountNotice.pending ||
+            outcome == AccountNotice.blocked)) {
+      try {
+        if (predecessor.rollback()) {
+          _sessionSlot = native!.store!.slot(SessionSlot.session);
+          restored = true;
+        }
+      } on Object {
+        // A failed rollback is not evidence that the old session is usable.
+        state = const AccountIdle(check: NativeCheck.blocked);
+        return;
+      }
+    }
     var notice = outcome;
     final session = before.connected;
-    if (session != null && before.attempt.linking && _linkRefused(outcome)) {
+    if (session != null && attempt.linking && _linkRefused(outcome)) {
       notice = await _checkViewerAfterRefusal(session, outcome);
       if (!_current(epoch)) return;
     }
-    final unknownLink =
-        before.attempt.linking && notice == AccountNotice.unavailable;
+    if (session != null && notice == AccountNotice.signedOut) _forgetSession();
+    final unknownLink = attempt.linking && notice == AccountNotice.unavailable;
     if (notice == AccountNotice.memberLinked ||
         unknownLink ||
         addition is RefusedAddition &&
             (addition! as RefusedAddition).changedOwner) {
       ref.read(membershipEpochProvider.notifier).advance();
     }
-    _nextComplete = DateTime.now().add(const Duration(seconds: 2));
     state = switch (notice) {
-      AccountNotice.pending => AccountBrowser(
-        before.connected,
-        before.attempt,
-        notice: notice,
-      ),
       AccountNotice.signedOut => AccountIdle(
         sessionEnded: before.connected != null,
         notice: AccountNotice.signedOut,
       ),
       _ => AccountIdle(
         connected: updated ?? before.connected,
-        notice: notice,
+        check: restored ? before.check : NativeCheck.ready,
+        notice:
+            attempt.linking &&
+                notice == AccountNotice.blocked &&
+                _nativeRefusal(receipt?.decision) != null
+            ? AccountNotice.none
+            : notice,
         addition: addition,
         unknownLink: unknownLink,
-        rosterAction: before.attempt.linking,
+        rosterAction: attempt.linking,
       ),
     };
+    if (updated != null) receipt?.takeIssued();
+    if (native != null && updated != null) {
+      await _save(native, updated);
+    }
   }
 
   /// Changes the designated main without changing the connected bearer.
@@ -786,6 +1131,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     final credential = session.credentialFor(target.uri);
     if (credential == null) return null;
     final epoch = ++_epoch;
+    SlotFence? protection;
     if (unlink) {
       _failures = 0;
       // The marker is the only thing a reload keeps of an unlink in flight, so
@@ -799,7 +1145,32 @@ final class AccountNotifier extends Notifier<AccountState> {
         );
         return null;
       }
-      _pendingUnlinks[session.origin] = AccountUnlinkRecovery._(
+      if (credential is BearerCredential) {
+        final native = ref.read(nativeInstallationProvider);
+        if (native?.changing != null || _saving) return null;
+        final entry = _sessionSlot;
+        if (entry != null && entry.state == SlotState.eligible) {
+          state = AccountWorking(session, membershipWrite: true);
+          try {
+            protection = await native!.store!
+                .fence(SessionSlot.session, entry, state: SlotState.revokeOnly)
+                .timeout(storageDeadline);
+            await native.changing;
+            if (!_current(epoch)) return null;
+            if (protection == null) throw StateError('Session changed');
+            _sessionSlot = protection.entry;
+          } on Object {
+            if (_current(epoch)) {
+              state = AccountIdle(
+                connected: session,
+                notice: AccountNotice.unavailable,
+              );
+            }
+            return null;
+          }
+        }
+      }
+      _pendingUnlinks[session.base] = AccountUnlinkRecovery._(
         _Revocation(session, effect!),
       );
     }
@@ -848,8 +1219,22 @@ final class AccountNotifier extends Notifier<AccountState> {
           : MemberAccountStatus.unavailable;
     }
     if (unlink && result != MemberAccountStatus.unavailable) {
-      _pendingUnlinks.remove(session.origin);
+      _pendingUnlinks.remove(session.base);
       _web?.markers.clear();
+      if (result == MemberAccountStatus.selfUnlinked ||
+          result == MemberAccountStatus.denied) {
+        _forgetSession();
+      } else if (protection != null) {
+        final journal = ref.read(nativeInstallationProvider)!.store!;
+        try {
+          if (protection.rollback()) {
+            _sessionSlot = journal.slot(SessionSlot.session);
+          }
+        } on Object {
+          // The session remains disarmed. Do not retry the membership write.
+          _forgetSession();
+        }
+      }
     }
     ref.read(membershipEpochProvider.notifier).advance();
     if (replacement != null) {
@@ -873,7 +1258,7 @@ final class AccountNotifier extends Notifier<AccountState> {
           sessionEnded: true,
           localDeletionDenied: true,
         ),
-      MemberAccountStatus.denied => _ended,
+      MemberAccountStatus.denied => _confirmedLoss(),
       MemberAccountStatus.mainRequired => AccountIdle(
         connected: session,
         notice: AccountNotice.memberMainRequired,
@@ -886,7 +1271,7 @@ final class AccountNotifier extends Notifier<AccountState> {
             : AccountNotice.memberRefused,
       ),
       MemberAccountStatus.unavailable when unlink =>
-        _pendingUnlinks[session.origin]!,
+        _pendingUnlinks[session.base]!,
       MemberAccountStatus.unavailable => AccountIdle(
         connected: session,
         rosterAction: true,
@@ -917,7 +1302,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     final before = state;
     if (before is! AccountUnlinkRecovery || before.revoking) return;
     final target = before._target;
-    final pending = _pendingUnlinks[target.origin];
+    final pending = _pendingUnlinks[target.base];
     if (pending == null ||
         pending.revoking ||
         !identical(pending._target, target)) {
@@ -926,28 +1311,35 @@ final class AccountNotifier extends Notifier<AccountState> {
     _retryTimer?.cancel();
     _epoch++;
     final revoking = AccountUnlinkRecovery._(target, revoking: true);
-    _pendingUnlinks[target.origin] = revoking;
+    _pendingUnlinks[target.base] = revoking;
     state = AccountUnlinkRecovery._(
       target,
       revoking: true,
       desktopAction: before._desktopAction,
     );
-    final client = _web?.routeClient() ?? http.Client();
+    final active = ref;
+    final client =
+        _web?.routeClient() ?? ref.read(connectedTransportProvider)();
     final bool revoked;
     try {
       revoked = await target.revoke(client);
     } finally {
       client.close();
     }
-    if (!ref.mounted) return;
+    if (!active.mounted && target.credential is BearerCredential) return;
+    if (!ref.mounted || _pendingUnlinks[target.base]?._target != target) return;
     if (revoked) {
-      _pendingUnlinks.remove(target.origin);
-      if (target.credential is BrowserCookieCredential) _web?.markers.clear();
+      _pendingUnlinks.remove(target.base);
+      if (target.credential is BrowserCookieCredential) {
+        _web?.markers.clear();
+      } else {
+        _forgetSession();
+      }
     } else {
-      _pendingUnlinks[target.origin] = pending;
+      _pendingUnlinks[target.base] = pending;
     }
     if (ref.read(serverTargetProvider) case ConfiguredServer(:final uri)
-        when uri.origin == target.origin) {
+        when uri == target.base) {
       if (state case final AccountUnlinkRecovery current
           when identical(current._target, target)) {
         if (!revoked) {
@@ -979,16 +1371,9 @@ final class AccountNotifier extends Notifier<AccountState> {
     }
   }
 
-  /// Releases this app's browser attempt or asks the native listener to stop.
+  /// Stops local PKCE. Connected attempts belong to [NativeFlow].
   void cancel() {
-    if (state case AccountBrowser(:final attempt)) {
-      _epoch++;
-      state = AccountIdle(
-        connected: state.connected,
-        rosterAction: attempt.linking,
-        notice: AccountNotice.cancelled,
-      );
-    } else if (_nativeState case AccountWorking(native: true)) {
+    if (_nativeState case AccountWorking(native: true)) {
       ref.read(desktopAccountProvider).value?.cancel();
     }
   }
@@ -1009,48 +1394,71 @@ final class AccountNotifier extends Notifier<AccountState> {
     _epoch++;
     final former = state.connected;
     ref.read(desktopAccountProvider).value?.cancel();
-    if (former?.credential case BrowserCookieCredential(:final sessionRef)) {
-      _failures = 0;
-      return _endSession(sessionRef);
+    if (former == null) {
+      state = const AccountIdle();
+      return;
     }
-    state = const AccountIdle();
-    await former?.signOut();
+    _failures = 0;
+    await _endSession(former.credential);
   }
 
-  /// Asks the server again to end the session an unconfirmed sign-out named.
+  /// Asks the original server to end only the named credential.
   Future<void> retrySignOut() {
     if (state case AccountSignOutUnconfirmed(
-      :final sessionRef,
+      :final _credential,
       sending: false,
     )) {
-      return _endSession(sessionRef);
+      return _endSession(_credential);
     }
     return Future.value();
   }
 
-  Future<void> _endSession(String sessionRef) async {
+  // retire disarms synchronously, then queues exact cleanup. Keep the matching
+  // entry for a retry if neither store is writable. Never wait for OS cleanup
+  // before requesting revocation from the original server.
+  void _forgetSession() {
+    final current = _sessionSlot;
+    if (current == null || current.state == SlotState.empty) return;
+    final journal = ref.read(nativeInstallationProvider)?.store;
+    if (journal == null) return;
+    // Retirement already compares the exact generation. A failed local read
+    // must not prevent revocation on the server or adopt a successor's token.
+    journal.retire(SessionSlot.session, current).ignore();
+    try {
+      final next = journal.slot(SessionSlot.session);
+      if (next.state == SlotState.empty) _sessionSlot = next;
+    } on Object {
+      // Keep the original generation for a retry if revocation also fails.
+    }
+  }
+
+  Future<void> _endSession(SessionCredential credential) async {
     final api = _api;
     _retryTimer?.cancel();
-    state = AccountSignOutUnconfirmed._(sessionRef, sending: true);
-    final ended =
-        api != null &&
-        await api.revokeCredential(BrowserCookieCredential(sessionRef));
+    state = AccountSignOutUnconfirmed._(credential, sending: true);
+    if (credential is BearerCredential) _forgetSession();
+    final ended = api != null && await api.revokeCredential(credential);
     bool waiting() =>
         ref.mounted &&
         identical(api, _api) &&
         switch (state) {
-          AccountSignOutUnconfirmed(sessionRef: final named) =>
-            named == sessionRef,
+          AccountSignOutUnconfirmed(_credential: final named) =>
+            named == credential,
           _ => false,
         };
     if (!waiting()) return;
     if (!ended) {
-      state = AccountSignOutUnconfirmed._(sessionRef);
-      _armRetry(retrySignOut);
+      state = AccountSignOutUnconfirmed._(credential);
+      if (credential is BrowserCookieCredential) _armRetry(retrySignOut);
       return;
     }
     _failures = 0;
-    await _settleOnViewer(waiting, signedOut: AccountNotice.none);
+    if (credential is BearerCredential) {
+      _sessionSlot = null;
+      state = const AccountIdle();
+    } else {
+      await _settleOnViewer(waiting, signedOut: AccountNotice.none);
+    }
   }
 
   /// After the server confirmed a session ended, a fresh viewer check decides
@@ -1078,19 +1486,22 @@ final class AccountNotifier extends Notifier<AccountState> {
   }
 
   ({ConnectedSession actor, Object marker})? _erasure;
-  AccountIdle get _ended => AccountIdle(
-    loss: switch (_erasure) {
-      (:final actor, :final marker) when _shown(actor) => marker,
-      _ => null,
-    },
-    notice: AccountNotice.signedOut,
-    sessionEnded: true,
-  );
+  AccountIdle _confirmedLoss() {
+    _forgetSession();
+    return AccountIdle(
+      loss: switch (_erasure) {
+        (:final actor, :final marker) when _shown(actor) => marker,
+        _ => null,
+      },
+      notice: AccountNotice.signedOut,
+      sessionEnded: true,
+    );
+  }
 
   bool _shown(ConnectedSession captured) {
     final shown = state.connected;
     return shown != null &&
-        shown.origin == captured.origin &&
+        shown.base == captured.base &&
         shown.credential == captured.credential;
   }
 
@@ -1098,7 +1509,7 @@ final class AccountNotifier extends Notifier<AccountState> {
   void rejectConnected(ConnectedSession captured) {
     if (_shown(captured)) {
       _epoch++;
-      state = _pendingUnlinks[captured.origin] ?? _ended;
+      state = _pendingUnlinks[captured.base] ?? _confirmedLoss();
     }
   }
 
@@ -1146,7 +1557,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     switch (result) {
       case ViewerRefreshInvalid():
         _epoch++;
-        state = _pendingUnlinks[captured.origin] ?? _ended;
+        state = _pendingUnlinks[captured.base] ?? _confirmedLoss();
       case ViewerRefreshReplaced(:final session):
         _epoch++;
         state = AccountIdle(connected: session);
@@ -1168,7 +1579,7 @@ final class AccountNotifier extends Notifier<AccountState> {
   /// marker, and a refusal of its own settles it.
   bool get _unlinkInFlight => switch (state) {
     AccountWorking(:final connected?, membershipWrite: true) =>
-      _pendingUnlinks.containsKey(connected.origin),
+      _pendingUnlinks.containsKey(connected.base),
     _ => false,
   };
 
@@ -1205,7 +1616,7 @@ final class AccountNotifier extends Notifier<AccountState> {
         state = switch (state) {
           AccountIdle(sessionEnded: true) ||
           AccountIdle(removedSigner: != null) => state,
-          AccountIdle(connected: != null) => _ended,
+          AccountIdle(connected: != null) => _confirmedLoss(),
           AccountViewerUnconfirmed(_removal: final effect?) ||
           AccountIdle(unconfirmedRemoval: final effect?) => AccountIdle(
             notice: AccountNotice.signedOut,
@@ -1256,7 +1667,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     switch (result) {
       case ViewerRefreshInvalid():
         _epoch++;
-        state = _pendingUnlinks[captured.origin] ?? _ended;
+        state = _pendingUnlinks[captured.base] ?? _confirmedLoss();
       case ViewerRefreshReplaced(:final session):
         _epoch++;
         state = AccountIdle(connected: session);
@@ -1355,6 +1766,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     if (_isWeb(session) && notice == AccountNotice.signedOut) {
       return _refusedBySession(session, epoch);
     }
+    if (notice == AccountNotice.signedOut) _forgetSession();
     state = AccountIdle(
       connected: notice == AccountNotice.signedOut ? null : session,
       sessionEnded: notice == AccountNotice.signedOut,
@@ -1396,6 +1808,7 @@ final class AccountNotifier extends Notifier<AccountState> {
       if (!_current(epoch)) return;
       if (notice != result.$1) result = (notice, null, null);
     }
+    if (result.$1 == AccountNotice.signedOut) _forgetSession();
     state = _skillsState(connected, result, solo: false);
   }
 
@@ -1570,7 +1983,7 @@ final class AccountNotifier extends Notifier<AccountState> {
         connected: session,
         notice: handoffNotice,
       ),
-      ViewerRefreshInvalid() => _ended,
+      ViewerRefreshInvalid() => _confirmedLoss(),
       ViewerRefreshUnavailable() => AccountIdle(
         connected: connected,
         notice: handoffNotice,

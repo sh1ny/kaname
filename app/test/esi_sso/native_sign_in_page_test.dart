@@ -10,7 +10,9 @@ import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/data/device_store.dart';
 import 'package:kaname_app/esi_sso/data/native_account.dart';
+import 'package:kaname_app/esi_sso/data/native_installation.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/logic/native_installation.dart';
 import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/esi_sso/logic/session_platform.dart';
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
@@ -26,6 +28,8 @@ import '../server/fake_server_address_store.dart';
 import '../server/fake_server_health.dart';
 import '../support/pump_shell.dart';
 import '../support/test_sessions.dart';
+import 'support/native_browser.dart' show Browser;
+import 'support/native_installation.dart';
 import 'support/web_session_support.dart';
 
 final _server = Uri.parse('https://kaname.test/api/');
@@ -63,6 +67,7 @@ Future<ShellHarness> _pump(
   FakeServerAddressStore? store,
   FakeServerHealth? health,
   DesktopAccount? desktop,
+  SavedApp? saved,
   ConnectedSession? session,
 }) => pumpShell(
   tester,
@@ -72,9 +77,15 @@ Future<ShellHarness> _pump(
   health: health ?? FakeServerHealth(),
   realGate: true,
   extraOverrides: <Override>[
+    desktopListenerProvider.overrideWithValue(Browser()..blocked = true),
+    nativeLauncherProvider.overrideWithValue((_) async => true),
     webSessionPlatformProvider.overrideWithValue(null),
     signInChannelProvider.overrideWithValue(null),
     desktopAccountProvider.overrideWith((_) async => desktop),
+    if (saved != null)
+      nativeInstallationProvider.overrideWithValue(
+        NativeInstallation(store: saved.store, phone: false, localTest: false),
+      ),
     serverAddressInputsProvider.overrideWithValue(_inputs),
     serverAddressStoreProvider.overrideWithValue(
       store ?? FakeServerAddressStore(),
@@ -100,31 +111,198 @@ bool _enabled(WidgetTester tester) =>
     null;
 
 void main() {
+  for (final standing in ['member', 'guest', 'noAccess']) {
+    testWidgets('Sign-in succeeds: $standing only after confirmation', (
+      t,
+    ) async {
+      final b = Browser();
+      await b.pump(t);
+      b.app.standing = standing;
+      final viewer = Completer<http.Response>();
+      b.reply = (r) =>
+          r.url.path.endsWith('/viewer') ? viewer.future : b.app.auth(r);
+      await b.start();
+      final receipt = b.answer();
+      await t.pump();
+      expect(b.shell.container.read(accountProvider).connected, isNull);
+      expect(find.byType(AppFrame), findsNothing);
+      viewer.complete(b.app.viewer(standing: standing));
+      final page = await receipt;
+      await t.pumpAndSettle();
+      expect(page.html, contains('Native'));
+      expect(b.app.store.slot(SessionSlot.session).state, SlotState.eligible);
+      if (standing == 'noAccess') {
+        expect(find.text('Check again'), findsOneWidget);
+        expect(find.text('Sign out'), findsOneWidget);
+      } else {
+        expect(
+          b.shell.router.routeInformationProvider.value.uri.path,
+          '/settings/appearance',
+        );
+        expect(
+          find.text(
+            standing == 'guest'
+                ? 'Signed in as Native as a guest'
+                : 'Signed in as Native',
+          ),
+          findsOneWidget,
+        );
+      }
+      await b.answer();
+      expect(b.events.where((e) => e == 'complete'), hasLength(1));
+    });
+  }
+  for (final (status, words) in [
+    ('cancelled', 'Sign-in cancelled. Nothing changed.'),
+    ('refused', "Kaname couldn't finish signing you in. Nothing was saved."),
+    (
+      'unavailable',
+      "EVE Online's sign-in isn't answering. Try again when it's back.",
+    ),
+  ]) {
+    testWidgets('EVE cancels or fails: $status', (t) async {
+      final b = Browser();
+      await b.pump(t);
+      b.reply = (_) async => http.Response(jsonEncode({'status': status}), 200);
+      await b.start();
+      await b.answer();
+      await t.pumpAndSettle();
+      expect(find.bySemanticsLabel(words), findsOneWidget);
+      expect(b.shell.container.read(accountProvider).connected, isNull);
+      expect(b.events, isNot(contains('viewer')));
+      await b.start();
+      expect(b.starts, 2);
+      await b.press('Cancel');
+    });
+  }
+  for (final lost in [false, true]) {
+    testWidgets('Sign-in confirmation is uncertain: lost=$lost', (t) async {
+      final b = Browser();
+      await b.pump(t);
+      b.reply = (_) async {
+        if (lost) throw http.ClientException('lost');
+        return http.Response('{"status":"busy"}', 429);
+      };
+      await b.start();
+      await b.answer();
+      await t.pumpAndSettle();
+      expect(
+        find.text("Kaname can't reach the server to finish"),
+        findsOneWidget,
+      );
+      b.reply = (_) async => http.Response('{"status":"ended"}', 400);
+      await b.press('Try again');
+      expect(
+        find.bySemanticsLabel(
+          "Kaname couldn't confirm the sign-in. Try again.",
+        ),
+        findsOneWidget,
+      );
+      final bodies = b.requests
+          .where((r) => r.url.path.endsWith('/complete'))
+          .map((r) => r.body)
+          .toList();
+      expect(bodies, [bodies.first, bodies.first]);
+      expect(b.starts, 1);
+    });
+  }
+  testWidgets(
+    'Sign-in confirmation is uncertain: one budget and no second issuance',
+    (t) async {
+      final b = Browser();
+      await b.pump(t);
+      final issue = Completer<http.Response>();
+      final viewer = Completer<http.Response>();
+      b.reply = (r) =>
+          r.url.path.endsWith('/complete') ? issue.future : viewer.future;
+      await b.start();
+      final receipt = b.answer();
+      await t.pump();
+      await t.pump(const Duration(seconds: 7));
+      issue.complete(b.app.viewer(overrides: {'session': b.app.token}));
+      await t.pump();
+      expect(b.events.last, 'viewer');
+      await t.pump(const Duration(seconds: 3));
+      await t.pumpAndSettle();
+      expect(
+        find.text("Kaname can't reach the server to finish"),
+        findsOneWidget,
+      );
+      expect((await receipt).html, contains('confirm the sign-in'));
+      b.reply = null;
+      await b.press('Try again');
+      viewer.complete(http.Response('{}', 401));
+      await t.pumpAndSettle();
+      expect(b.events.where((e) => e == 'complete'), hasLength(1));
+      expect(b.events.where((e) => e == 'viewer'), hasLength(2));
+      expect(
+        b.shell.container.read(accountProvider).connected?.pilot.name,
+        'Native',
+      );
+      expect(b.events, isNot(contains('sign-out')));
+    },
+  );
+  for (final reason in ['cancel', 'expiry', 'address']) {
+    testWidgets('A pilot abandons an issued but unconfirmed session: $reason', (
+      t,
+    ) async {
+      final b = Browser();
+      await b.pump(t);
+      final revoke = Completer<http.Response>();
+      b.reply = (r) => switch (r.url.pathSegments.last) {
+        'viewer' => Future.value(http.Response('{}', 503)),
+        'sign-out' => revoke.future,
+        _ => b.app.auth(r),
+      };
+      await b.start();
+      await b.answer();
+      await t.pumpAndSettle();
+      if (reason == 'cancel') {
+        await b.press('Cancel');
+      } else if (reason == 'expiry') {
+        await t.pump(const Duration(minutes: 5));
+        await t.pumpAndSettle();
+        expect(
+          find.textContaining("couldn't confirm the sign-in"),
+          findsOneWidget,
+        );
+      } else {
+        await b.shell.container
+            .read(serverTargetProvider.notifier)
+            .change('https://new.test/api/');
+        await t.pump();
+        b.app.up();
+        await t.pumpAndSettle();
+      }
+      final request = b.requests.singleWhere(
+        (r) => r.url.path.endsWith('/sign-out'),
+      );
+      expect(request.url.origin, b.app.base.origin);
+      expect(request.headers['authorization'], 'Bearer ${b.app.token}');
+      expect(b.app.store.slot(SessionSlot.session).state, SlotState.empty);
+      if (reason != 'address') {
+        await b.start();
+        expect(b.starts, 2);
+        await b.press('Cancel');
+      }
+      revoke.complete(http.Response('{}', 503));
+      await t.pump();
+      expect(b.events.where((e) => e == 'sign-out'), hasLength(1));
+    });
+  }
   testWidgets('Restart a connected native app', (tester) async {
-    final initial = FakeServerHealth();
-    final first = await _pump(
-      tester,
-      target: ConfiguredServer(_server),
-      session: await testSession(),
-      health: initial,
-    );
-    await tester.pump();
-    _answerHealth(initial);
+    final app = await SavedApp.create(tester);
+    await app.restart(tester);
+    final second = await app.pump(tester, (_) async => app.viewer());
+    app.up();
     await tester.pumpAndSettle();
-    expect(first.container.read(gateProvider), isA<GateOpen>());
-    await tester.pumpWidget(const SizedBox.shrink());
-    final health = FakeServerHealth();
-    final second = await _pump(
-      tester,
-      target: ConfiguredServer(_server),
-      health: health,
-    );
-    await tester.pump();
-    _answerHealth(health);
-    await tester.pumpAndSettle();
-    expect(second.container.read(gateProvider), isA<GateSignIn>());
+    expect(second.container.read(gateProvider), isA<GateOpen>());
     expect(find.text("You've been signed out."), findsNothing);
-    expect(second.container.read(accountProvider).connected, isNull);
+    expect(
+      second.container.read(accountProvider).connected!.pilot.name,
+      'Native',
+    );
+    expect(app.requests.single.url.path, '/auth/esi/viewer');
   });
 
   for (final change in [
@@ -149,6 +327,8 @@ void main() {
           case 'begin':
             return json({
               'attemptId': 'a' * 43,
+              'nativeReturn': 1,
+              'delivery': 'code',
               'authorizationUrl': 'https://login.eveonline.com/oauth',
             });
           case 'complete':
@@ -175,8 +355,10 @@ void main() {
         _answerHealth(health);
         await t.pumpAndSettle();
         final account = app.container.read(accountProvider.notifier);
-        await account.start();
-        await account.complete();
+        await account.complete(
+          (await account.reserve(delivery: NativeDelivery.code)).$2!,
+          code: 'a' * 22,
+        );
         await t.pumpAndSettle();
         checking = true;
         await t.tap(find.text('Check again'));
@@ -192,8 +374,10 @@ void main() {
           checking = false;
           token = 'c' * 43;
           await account.signOut();
-          await account.start();
-          await account.complete();
+          await account.complete(
+            (await account.reserve(delivery: NativeDelivery.code)).$2!,
+            code: 'a' * 22,
+          );
         }
         held.complete(
           json({
@@ -485,6 +669,8 @@ void main() {
             case 'begin':
               return json({
                 'attemptId': 'a' * 43,
+                'nativeReturn': 1,
+                'delivery': 'code',
                 'authorizationUrl': 'https://login.eveonline.com/oauth',
               });
             case 'complete':
@@ -523,8 +709,8 @@ void main() {
         });
         addTearDown(client.close);
         final api = ConnectedAccount(_server, client, native: true);
-        final (_, attempt) = await api.start();
-        final (_, session) = await api.complete(attempt!);
+        final (_, attempt) = await api.start(delivery: NativeDelivery.code);
+        final (_, session) = await api.complete(attempt!, code: 'a' * 22);
         final target = session!.moveFor(session.pilot, '7');
         expect(
           await desktop.take(target),
@@ -537,6 +723,8 @@ void main() {
         expect(desktop.canReturnTo('https://other.test', '123'), isFalse);
         expect(desktop.canReturnTo(session.origin, '456'), isFalse);
         lostAccess = true;
+        final saved = await SavedApp.create(tester, saved: false);
+        saved.keys.locked = true;
         final health = FakeServerHealth();
         final harness = await http.runWithClient(
           () => _pump(
@@ -544,14 +732,17 @@ void main() {
             target: ConfiguredServer(_server),
             health: health,
             desktop: desktop,
+            saved: saved,
           ),
           () => client,
         );
         await tester.pump();
         await http.runWithClient(() async {
           final login = harness.container.read(accountProvider.notifier);
-          await login.start();
-          await login.complete();
+          await login.complete(
+            (await login.reserve(delivery: NativeDelivery.code)).$2!,
+            code: 'a' * 22,
+          );
         }, () => client);
         _answerHealth(health);
         await tester.pumpAndSettle();
@@ -559,6 +750,16 @@ void main() {
         expect(find.byKey(SignInKeys.noAccess), findsOne);
         expect(find.byKey(SignInKeys.noAccessSignOut), findsOne);
         expect(find.byKey(SignInKeys.noAccessReturn), findsOne);
+        expect(
+          tester
+              .getTopLeft(
+                find.text('This sign-in lasts until you close Kaname.'),
+              )
+              .dy,
+          greaterThan(
+            tester.getBottomLeft(find.byKey(SignInKeys.noAccessReturn)).dy,
+          ),
+        );
         expect(find.byType(AppFrame), findsNothing);
         final lateCheck = duringCheck = Completer<http.Response>();
         await tester.tap(find.text('Check again'));
@@ -594,8 +795,11 @@ void main() {
         'admin': false,
       };
       return switch (request.url.pathSegments.last) {
+        'native-return' => json({'nativeReturn': 1}),
         'begin' => json({
           'attemptId': 'a' * 43,
+          'nativeReturn': 1,
+          'delivery': 'code',
           'authorizationUrl': 'https://login.eveonline.com/oauth',
         }),
         'complete' => json({...viewer, 'session': 'b' * 43}),
@@ -616,18 +820,14 @@ void main() {
 
       await tester.tap(find.byKey(SignInKeys.button));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Use a code instead'));
+      await tester.pumpAndSettle();
       // The frame stays unmounted while the typed-code flow runs.
       expect(find.byType(AppFrame), findsNothing);
       expect(find.byKey(SignInKeys.code), findsOne);
       expect(find.byKey(SignInKeys.finish), findsOne);
 
-      await tester.enterText(
-        find.descendant(
-          of: find.byKey(SignInKeys.code),
-          matching: find.byType(TextField),
-        ),
-        'typed-code',
-      );
+      await tester.enterText(find.byKey(SignInKeys.code), 'typed-code');
       await tester.tap(find.byKey(SignInKeys.finish));
       await tester.pumpAndSettle();
 
@@ -642,8 +842,11 @@ void main() {
   ) async {
     final client = MockClient((request) async {
       return switch (request.url.pathSegments.last) {
+        'native-return' => json({'nativeReturn': 1}),
         'begin' => json({
           'attemptId': 'a' * 43,
+          'nativeReturn': 1,
+          'delivery': 'code',
           'authorizationUrl': 'https://login.eveonline.com/oauth',
         }),
         'complete' => json({'status': 'refused'}, 403),
@@ -664,13 +867,9 @@ void main() {
 
       await tester.tap(find.byKey(SignInKeys.button));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.descendant(
-          of: find.byKey(SignInKeys.code),
-          matching: find.byType(TextField),
-        ),
-        'typed-code',
-      );
+      await tester.tap(find.text('Use a code instead'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(SignInKeys.code), 'typed-code');
       await tester.tap(find.byKey(SignInKeys.finish));
       await tester.pumpAndSettle();
 
@@ -684,7 +883,9 @@ void main() {
         ),
       );
       expect(
-        find.text(lookupAppLocalizations(const Locale('en')).esiBlocked),
+        find.bySemanticsLabel(
+          lookupAppLocalizations(const Locale('en')).gateWordsFailed,
+        ),
         findsOne,
       );
     }, () => client);

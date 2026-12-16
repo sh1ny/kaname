@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/character_access.dart';
 import 'package:kaname_app/esi_sso/ui/account_page.dart';
@@ -40,6 +41,8 @@ void main() {
           return http.Response(
             jsonEncode({
               'attemptId': 'a' * 43,
+              'nativeReturn': 1,
+              'delivery': 'code',
               'authorizationUrl': 'https://login.eveonline.com/authorize',
             }),
             200,
@@ -115,8 +118,10 @@ void main() {
         tester.element(find.byType(Scaffold)),
       );
       final account = scope.read(accountProvider.notifier);
-      await account.start();
-      await account.complete(code: '123456');
+      await account.complete(
+        (await account.reserve(delivery: NativeDelivery.code)).$2!,
+        code: '123456',
+      );
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Details'));
       await tester.tap(find.text('Details'));

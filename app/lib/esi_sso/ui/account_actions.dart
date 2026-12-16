@@ -10,11 +10,13 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../settings/settings_sections.dart';
 import '../data/account_types.dart';
 import '../data/connected_account.dart';
+import '../data/native_records.dart';
 import '../logic/account.dart';
 import '../logic/account_actions.dart';
 import '../logic/member_roster.dart';
 import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
+import 'native_status.dart';
 
 /// Every entry uses the same explanation. Open the EVE tab on the press,
 /// not after the dialog's exit animation (browsers block the latter).
@@ -22,7 +24,10 @@ Future<void> showAccountAdd(BuildContext context, WidgetRef ref) async {
   final actor = ref.read(connectedAccountBindingProvider);
   if (actor == null) return;
   final l = AppLocalizations.of(context);
-  final router = GoRouter.maybeOf(context);
+  final location =
+      GoRouter.maybeOf(context)?.routeInformationProvider.value.uri
+          .toString() ??
+      accountPath;
   await showDialog<void>(
     context: context,
     builder: (dialog) => Consumer(
@@ -69,13 +74,10 @@ Future<void> showAccountAdd(BuildContext context, WidgetRef ref) async {
                         );
                       } else {
                         unawaited(
-                          view.read(accountProvider.notifier).linkCharacter(),
+                          view
+                              .read(nativeFlowProvider.notifier)
+                              .start(NativeAction.link, destination: location),
                         );
-                        if (router != null &&
-                            router.routeInformationProvider.value.uri.path !=
-                                accountPath) {
-                          router.go(accountPath);
-                        }
                       }
                       Navigator.pop(dialog);
                     },
@@ -120,6 +122,7 @@ class _NoticeState extends ConsumerState<_Notice> with WidgetsBindingObserver {
   Duration? _start;
   bool _focus = false, _hover = false, _active = true;
   late final Duration Function() _elapsed;
+  bool get _timed => _undoable || widget.message is GrantMessage;
   bool get _undoable => switch (widget.message) {
     LinkMessage(outcome: AddedCharacter()) => true,
     _ => false,
@@ -127,10 +130,11 @@ class _NoticeState extends ConsumerState<_Notice> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    if (_undoable) {
+    if (_timed) {
+      if (!_undoable) _budget = const Duration(milliseconds: 2600);
       _elapsed = ref.read(activeTimeProvider);
       WidgetsBinding.instance.addObserver(this);
-      FocusManager.instance.addEarlyKeyEventHandler(_next);
+      if (_undoable) FocusManager.instance.addEarlyKeyEventHandler(_next);
       final phase = WidgetsBinding.instance.lifecycleState;
       _active = phase == null || phase == AppLifecycleState.resumed;
       _resume();
@@ -144,9 +148,9 @@ class _NoticeState extends ConsumerState<_Notice> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    if (_undoable) {
+    if (_timed) {
       WidgetsBinding.instance.removeObserver(this);
-      FocusManager.instance.removeEarlyKeyEventHandler(_next);
+      if (_undoable) FocusManager.instance.removeEarlyKeyEventHandler(_next);
     }
     _timer?.cancel();
     _undo.dispose();
@@ -178,7 +182,7 @@ class _NoticeState extends ConsumerState<_Notice> with WidgetsBindingObserver {
   }
 
   void _resume() {
-    if (!_undoable || !mounted) return;
+    if (!_timed || !mounted) return;
     final run = _active && !_focus && !_hover;
     if (run == (_start != null)) return;
     if (run) {
@@ -210,6 +214,8 @@ class _NoticeState extends ConsumerState<_Notice> with WidgetsBindingObserver {
     var alert = false;
     final String text;
     switch (message) {
+      case GrantMessage(:final name):
+        text = l.characterApproved(name);
       case RemovedMessage(:final effect):
         text = (effect.server || effect.local) && !effect.independent
             ? l.unlinkDoneWithAccess(effect.name)
@@ -257,6 +263,9 @@ class _NoticeState extends ConsumerState<_Notice> with WidgetsBindingObserver {
           return const SizedBox.shrink();
         }
         final ok = roster is MemberRosterReady;
+        if (ok && ref.watch(webSessionPlatformProvider) == null) {
+          return const SizedBox.shrink();
+        }
         alert = true;
         text = ok
             ? '${l.accountAddUnknown} ${l.accountBeforeRetry}'
@@ -309,7 +318,7 @@ class _NoticeState extends ConsumerState<_Notice> with WidgetsBindingObserver {
                   _resume();
                 },
                 child: Focus(
-                  autofocus: alert,
+                  autofocus: alert && appHasFocus,
                   skipTraversal: true,
                   onFocusChange: (value) {
                     _focus = value;
@@ -321,10 +330,9 @@ class _NoticeState extends ConsumerState<_Notice> with WidgetsBindingObserver {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Semantics(
-                          liveRegion: true,
-                          label: spoken,
-                          excludeSemantics: spoken != null,
+                        NativeStatus(
+                          spoken ?? text,
+                          alert: alert,
                           child: Text(
                             text,
                             style: EmberType.body.copyWith(color: colors.ink),

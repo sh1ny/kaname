@@ -38,6 +38,8 @@ void main() {
         'revision': '0',
         'permission': 'skills',
         'native': true,
+        'nativeReturn': 1,
+        'delivery': 'code',
         'proofDigest': ssoDigest(newOAuthProof()),
       });
       expect(allow.statusCode, 403);

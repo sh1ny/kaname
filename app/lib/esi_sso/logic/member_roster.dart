@@ -656,7 +656,7 @@ final class MemberRosterNotifier extends Notifier<MemberRosterState> {
 
   void _pump() {
     if (!ref.mounted || _work.isEmpty) return;
-    final origin = ref.read(connectedAccountBindingProvider)?.origin;
+    final origin = ref.read(connectedAccountBindingProvider)?.base.origin;
     if (origin == null) return;
     while (_active < 4 && _work.isNotEmpty) {
       final row = _work.removeFirst();

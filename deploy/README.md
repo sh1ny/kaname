@@ -183,10 +183,8 @@ open Details on that computer to continue it.
 One sign-in lets a pilot request Skills access for a linked character.
 EVE must approve the request as that character. If the pilot approves as
 someone else or EVE omits Skills, retry the permission request, not sign-in.
-A native app still asks for the code on a refusal page. The code reports
-what went wrong. It cannot grant access. Only the app that started the
-request can show the other character's name, and only if that character
-is still on the same account.
+Only the app that started the request can show the other character's name,
+and only if that character is still on the same account.
 
 **Read skills** uses the selected character's permission, even if another
 character signed in. Kaname records the call under the character and account
@@ -217,6 +215,113 @@ WHERE "linkDigest" IS NOT NULL;
 Keep the extra columns and the current account data. Start the previous
 server version before reopening the site. Do not restore an older roster.
 
+### Updating connected desktop and phone sign-in
+
+Update the server and apps together. Deploy the server first, then update
+all desktop and phone apps before anyone starts a new sign-in. Finish or
+cancel pending requests before the upgrade. An old app cannot start a
+request on the new server. On an old server, a new app asks for a server
+update before it opens EVE. Retry after the update. A code cannot bridge
+versions. Web sign-in still returns to the web app. Keep the registered EVE
+callback on the server. Never register the phone link or the computer's
+return address with EVE.
+
+Approve only a sign-in you started in Kaname. Another app on the device
+could start its own request and send you to a genuine EVE page. If you
+approved an unexpected request, open **Account and characters → Devices**
+in a trusted session and end the unfamiliar session there. Check Devices
+again if a connection failed just as you finished signing in. The server
+may have created a session even if the answer never reached the app.
+
+For sign-in, adding a character, signing a character in again or allowing
+a server permission, leave Kaname open while you approve on EVE. On a
+computer, return to Kaname after the browser reports the result. On a
+phone, press **Open Kaname** if the browser stays open. Approval alone
+doesn't mean the app signed you in.
+
+For sign-in, **Open the page again** reopens the same request. For the
+other three actions, **Open EVE Online** does the same. Neither extends
+the five minutes. If the browser still doesn't return, choose
+**The browser didn't hand back to Kaname?**, then
+**Open EVE Online**. This abandons the old request. Approve the new one
+and enter the code only in the app that started it. Never share the code.
+If the request has ended, start again in Kaname.
+
+A phone can resume an approval only over HTTPS, on the same installation,
+with unlocked secure storage and time left in the original five minutes.
+For a change to an account, the phone also needs the same saved session.
+A code you typed is never saved. A computer cannot resume after it exits.
+
+If the app closes after sending a change, check your account when you
+reopen it. Kaname reloads rather than sending the change twice. If a
+sign-in answer went missing, check **Devices** for a session you don't
+need. Unlock the phone and reopen Kaname to clear expired approvals that
+couldn't be removed while it was locked.
+
+### Checking the desktop return
+
+On Windows, Linux and a signed, sandboxed Mac build, use a test account,
+the default browser and an HTTPS server. Start a sign-in and choose **Open
+the page again**. Approve in one tab and leave the browser in front.
+Kaname should not take focus. When you return to the app, check the name
+and the destination. The other tab must not sign you in again. Repeat,
+this time cancelling in Kaname and starting a new sign-in before approving
+in the old tab. The new request must still be waiting. After you quit
+Kaname the browser may show its own connection error.
+
+On Linux, lock the keyring before launch. Unlock it and choose **Try
+again**. Check that the saved account returns. Lock it while signing in
+and check for the temporary session warning. Unlock it, choose **Try
+saving again** and restart. You should have the same session.
+
+On the Mac, keep an existing local EVE approval on the test computer.
+Check that the signed app can receive the browser result, restart with the
+same server session and still read locally. Signing out of Kaname must not
+remove that local approval from Keychain. For the Windows restart check,
+use the `KANAME_LOCAL_SESSION_TEST` command below from the Windows checkout.
+
+### Checking the phone return
+
+Use signed builds on an iPhone with Safari and an Android phone with Chrome.
+Use an HTTPS installation and a test account. Start a sign-in, leave the
+app running and approve on EVE. Check that the app returns to the intended
+page once. Repeat after closing the app while EVE is open. If the browser
+blocks the automatic return, press **Open Kaname**. Press it again after
+sign-in. It must not start another session or change the page.
+
+Cancel a request and open its old tab while a new one waits. Check that the
+old tab cannot finish or cancel the new request. Try a blocked link with
+**Use a code instead**. Check that neither Back nor a restored screen shows
+the return address. Do not copy real addresses into a terminal or a report.
+
+Repeat on both phones with a test character. Decline on EVE and check
+that nothing changes. Approve Skills as a different character and check
+that Kaname names the mismatch. Retry as the selected character and check
+that only that character gains access. Block the browser launch, then
+restore it and retry. The original request should still work.
+
+Use a disposable test account for these checks. If another app handles
+the return link, it must not be able to finish Kaname's request. Forward
+the approval page to a second test phone. The second phone must not sign
+in, and the original should still be waiting. Lock secure storage before
+returning to a stopped app. Check that it does not open private data.
+Try reinstalling the app and restoring a backup to a second device. Neither
+installation should inherit an unfinished approval or a saved session.
+
+### Checking keyboard and screen reader behavior
+
+Open sign-in with the keyboard. In the waiting sheet, Tab should reach
+help, Cancel and the reopen button in order. Escape goes back from help,
+closes a wait and does nothing while Kaname checks an answer. After Cancel,
+check that focus returns to the button you used. On a phone, enlarge text
+and check that the last action stays reachable above the keyboard.
+
+Use VoiceOver on iPhone and TalkBack on Android. Leave the browser in
+front until Kaname has an answer. The app should not take focus. When
+you return, listen for one current result, not earlier steps or a countdown.
+A check that finishes in under a second should be silent. Try again with
+secure storage locked and check that you hear the warning.
+
 ### Hostname and session cookie
 
 On the web, sign-in sets the session as the `__Host-kaname-session` cookie.
@@ -232,12 +337,18 @@ accepts that one callback when `KANAME_ESI_SSO_ALLOW_LOCAL_HTTP=true`. A
 production install uses an HTTPS origin and leaves that setting unset.
 
 The browser callback and completion replies use `no-store` and `no-referrer`.
-Do not log callbacks, their query strings, or authentication request bodies
-and headers at any reverse proxy. That includes the `Cookie` header, the
-`x-kaname-session` header and the callback URI. The shipped Caddyfile deletes
-`request>uri`, `request>headers>Cookie` and `request>headers>X-Kaname-Session`
-from every log, including the error log that a failed proxy request reaches.
-The outer TLS proxy is yours to configure the same way.
+Do not log authentication requests or responses at any proxy. Exclude
+`/auth/esi` and its subpaths from access logs. Remove the URI, all request
+and response headers and both bodies from traces and error logs too. A
+`Referer` can carry the callback URL. A `Location` can carry a one-time
+answer. The shipped Caddyfile removes `request>uri`, `request>headers` and
+`resp_headers` even when it cannot reach Kaname. Configure the outer TLS
+proxy to do the same, then test with synthetic values and the server down.
+
+These headers do not erase browser history. The browser or operating system
+can retain the address after the tab closes. Never share callback or return
+addresses, screenshots of codes or network traces. The answer expires with
+the request and cannot finish it without the originating app's proof.
 Skip access logs for access control, member roster and account RPCs. The
 shipped Caddy config covers `/api/accessControl`, `/api/memberRoster` and
 `/api/memberAccount`, including their method paths.
@@ -254,7 +365,42 @@ Each character can have eight active sessions. A ninth sign-in ends the one
 used least recently. Unknown activity comes first, then the oldest session
 on a tie. Kaname records the client and system families and approximate use
 in five-minute intervals. It does not store a device name, address or raw
-user agent for the list. Native apps still require sign-in after a restart.
+user agent for the list.
+
+Desktop and phone apps save one session in the device's secure storage. On
+restart, the app checks that session with the same server before showing
+private data. If the server is offline, use **Try again**. Changing the
+server, including its port or API path, forgets the old sign-in on this
+device. It does not sign out your other devices.
+
+If secure storage is locked, unlock it and choose **Try again**. You can
+also sign in again. If the app cannot save the new sign-in, you can still
+use it until you close Kaname. Unlock storage and choose **Try saving
+again** to keep that session. **Dismiss** hides the warning without saving.
+
+Normal builds never save sessions at `http://localhost`. To test restart
+against the local stack on Windows, run this from the Windows checkout:
+
+```sh
+mise exec -C app -- flutter run -d windows --dart-define=KANAME_SERVER_URL=http://localhost/api/ --dart-define=KANAME_LOCAL_SESSION_TEST=true
+```
+
+Sign in, close the app, then run the same command. Check that the same
+character returns without another EVE sign-in or a new entry in the list.
+Sign out and restart once more to check that the sign-in page returns.
+Use this flag only on a trusted test computer. Another local service could
+listen on that address and receive the saved session. The flag has no effect
+on phones or other HTTP addresses.
+
+**Sign-out not confirmed** means Kaname has hidden private data but cannot
+confirm the server ended the session. Keep the app open and choose **Sign out
+again** when the connection returns. Closing the app can lose the ability to
+retry. If both local storage and the server were unavailable, a saved
+sign-in may still work. You can also end it from another device.
+
+If you close the app while removing a character or using **Undo**, Kaname
+may need to end that session before you can sign in again. It never repeats
+the removal. Check the character list after signing in.
 
 Open **Settings → Account and characters → Where you're signed in** to see your browsers and apps,
 including sign-ins with your other characters. **This browser** or **This
@@ -473,19 +619,43 @@ check before activation.
    On Windows, run the corresponding `-d windows` command from the Windows
    checkout of the PR branch. In **Settings → EVE on this computer**, enter the
    native app's public ID in **Native SSO client ID** and save it. Sign in
-   to the connected server as the same character. Return to Kaname and enter
-   the confirmation code shown in the browser, then finish sign-in.
+   to the connected server as the same character. Check that the browser
+   names that character and Kaname signs you in without asking for a code.
 5. Open **Details** for the same character. Choose **Move reading to this
    computer**, confirm the move and approve on EVE. This approval needs no
    typed code. Choose **Read skills** and check the count and total skill
    points. Reopen Details in the web app. It should show **Another computer**
    and no read button. Back on the desktop, choose **Let your Kaname server
    read it**, then **Stop reading here**. Approve server access on EVE and
-   enter the code in Kaname.
+   check that Kaname receives the result without a code.
 
 After Redis starts or loses its scheduler state, the first eligible skills
 read can go through immediately. If another request is already checking the
 same EVE rate limit, Settings shows the refusal and the time you can retry.
+
+### Storage on a connected device
+
+The app needs both the saved credential and its matching local installation
+record to restore a session. A locked store or a second app instance can leave
+sign-in available only for the current run. Never copy a keyring or a database
+to move a session between installations. Sign in again on the other device.
+
+- Windows uses the current user's DPAPI store. On Linux install libsecret and
+  unlock a Secret Service keyring. On macOS sign the sandboxed build with a
+  provisioning profile that allows Keychain access and local connections.
+  Updating the binary can retain a session if both the app data and the OS
+  store survive. Removing app data invalidates the saved copy.
+- Sign iOS builds with the app ID and Keychain Sharing in Debug, Profile and
+  Release. The app uses device-only Keychain items and excludes the local
+  record from backup. Uninstalling need not erase the Keychain item.
+- Android keeps the record under the no-backup directory. Exclude the secure
+  preferences, wrapped key and configuration from cloud and device transfers.
+  This build does not register for Android-to-iOS transfer. If you register a
+  signed pair, exclude those same three files from cross-platform transfer.
+
+Reinstalling on a phone requires a new sign-in. If the phone cannot exclude
+its installation record from backup, the app cannot save a session or resume
+an interrupted approval.
 
 ### Desktop holder and recovery
 

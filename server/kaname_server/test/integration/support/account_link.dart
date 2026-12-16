@@ -12,6 +12,7 @@ extension AccountLink on CharacterFixture {
     final proof = newOAuthProof();
     final r = await post('begin', {
       'native': native,
+      if (native) ...{'nativeReturn': 1, 'delivery': 'code'},
       'link': true,
       'proofDigest': ssoDigest(proof),
       if (current) 'accountVersion': 1,

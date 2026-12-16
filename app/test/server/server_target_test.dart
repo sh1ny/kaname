@@ -51,6 +51,26 @@ Matcher _configuredAt(String uri) =>
     isA<ConfiguredServer>().having((s) => s.uri, 'uri', Uri.parse(uri));
 
 void main() {
+  test('A server changes during a check', () async {
+    final opened = _open(define: 'https://one.test/api/');
+    final notifier = opened.container.read(serverTargetProvider.notifier);
+    final old = opened.container.read(serverTargetProvider);
+    expect(
+      await notifier.change('https://one.test/api'),
+      isA<AddressChanged>(),
+    );
+    expect(opened.container.read(serverTargetProvider), same(old));
+    expect(opened.store.saves, isEmpty);
+    final changing = notifier.change('https://one.test/other/');
+    final second = notifier.change('https://two.test/');
+    expect(await changing, isA<AddressChanged>());
+    expect(await second, isA<AddressRefused>());
+    expect(opened.store.saves, ['https://one.test/other/']);
+    expect(
+      opened.container.read(serverTargetProvider),
+      _configuredAt('https://one.test/other/'),
+    );
+  });
   test('a stored address wins over the define', () {
     final open = _open(
       define: 'http://define.example:1/',

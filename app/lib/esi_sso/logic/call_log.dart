@@ -18,8 +18,8 @@ final callLogAccessProvider = Provider<CallLogAccess?>((ref) {
   final bound = ref.watch(connectedAccountBindingProvider);
   final server = ref.watch(serverTargetProvider);
   if (bound == null || server is! ConfiguredServer) return null;
-  final (:origin, :credential) = bound;
-  if (origin != server.uri.origin) return null;
+  final (:base, :credential) = bound;
+  if (base != server.uri) return null;
   final client = ClientCallLog(
     server.uri,
     credential,

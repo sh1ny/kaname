@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="kaname_connected.xml" />
+        <exclude domain="sharedpref" path="FlutterSecureKeyStorage:kaname_connected.xml" />
+        <exclude domain="sharedpref" path="FlutterSecureStorageConfiguration:kaname_connected.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="kaname_connected.xml" />
+        <exclude domain="sharedpref" path="FlutterSecureKeyStorage:kaname_connected.xml" />
+        <exclude domain="sharedpref" path="FlutterSecureStorageConfiguration:kaname_connected.xml" />
+    </device-transfer>
+    <!-- No cross-platform transfer registration. Never export these preferences. -->
+</data-extraction-rules>

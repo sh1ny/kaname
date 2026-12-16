@@ -61,6 +61,8 @@ void main() {
       'revision': '1',
       'proofDigest': 'a' * 64,
       'native': true,
+      'nativeReturn': 1,
+      'delivery': 'code',
     });
     expect(jsonDecode(stale.body), {'status': 'staleTarget'});
     expect((await f.details())['permission'], 'none');
@@ -95,6 +97,10 @@ void main() {
     expect((await f.complete(a, code: code, bearer: f.alt)).statusCode, 403);
     expect((await f.details())['permission'], 'none');
     expect((await f.details(id: 409))['permission'], 'none');
+    // Rejecting another session must not consume the initiating app's grant.
+    expect((await f.complete(a, code: code)).statusCode, 200);
+    final revision = (await f.details())['revision']! as String;
+    expect((await f.readSkills(revision: revision)).statusCode, 200);
   });
 
   Future<void> unchanged({int sessions = 2}) async {
@@ -123,7 +129,9 @@ void main() {
         );
         expect(
           response.body,
-          contains('Do not share it with anyone or enter it anywhere else.'),
+          contains(
+            'Enter this code only in the Kaname app that started sign-in. Do not share it.',
+          ),
         );
         expect(response.body, isNot(contains('Name in JWT')));
         expect(response.body, isNot(contains('refresh-secret')));
@@ -264,6 +272,11 @@ void main() {
       final forged = await f.complete(a, code: code, bearer: f.alt);
       expect(forged.statusCode, 403);
       expect(forged.body, isNot(contains('Fixture')));
+      final correct = await f.complete(a, code: code);
+      expect(jsonDecode(correct.body), {
+        'status': 'wrongCharacter',
+        'characterName': 'Fixture',
+      });
       await unchanged();
     },
   );

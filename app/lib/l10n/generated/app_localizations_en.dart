@@ -4834,6 +4834,276 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gateUnreachableTitle => 'Kaname can\'t be reached';
 
   @override
+  String get nativeStillSaved =>
+      'Check your connection and try again. Your sign-in is still saved.';
+
+  @override
+  String nativeForgetDesktop(String host) {
+    return 'Using another server forgets your sign-in to $host on this computer.';
+  }
+
+  @override
+  String nativeForgetPhone(String host) {
+    return 'Using another server forgets your sign-in to $host on this phone.';
+  }
+
+  @override
+  String nativeTemporary(String name) {
+    return 'Signed in as $name, until you close Kaname.';
+  }
+
+  @override
+  String nativeTemporaryGuest(String name) {
+    return 'Signed in as $name as a guest, until you close Kaname.';
+  }
+
+  @override
+  String get nativeTemporaryDenied =>
+      'This sign-in lasts until you close Kaname.';
+
+  @override
+  String get nativeSaved => 'Sign-in saved';
+
+  @override
+  String get nativeRetrySave => 'Try saving again';
+
+  @override
+  String get nativeStillLocked => 'Kaname still can\'t save it.';
+
+  @override
+  String get nativeLockedHelp =>
+      'If you were signed in, that sign-in is in there. Unlock the storage, then try again. You can also sign in again now.';
+
+  @override
+  String get nativeLockedDesktop =>
+      'Kaname can\'t open this computer\'s secure storage.';
+
+  @override
+  String get nativeTemporaryDesktop =>
+      'Kaname can\'t save your sign-in, because this computer\'s secure storage is locked or missing. You\'ll have to sign in again each time you open Kaname. Nothing on your account changes.';
+
+  @override
+  String get nativeLockedPhone =>
+      'Kaname can\'t open this phone\'s secure storage.';
+
+  @override
+  String get nativeTemporaryPhone =>
+      'Kaname can\'t save your sign-in, because this phone\'s secure storage is locked or missing. You\'ll have to sign in again each time you open Kaname. Nothing on your account changes.';
+
+  @override
+  String get nativeTemporaryLocal =>
+      'Kaname doesn\'t save sign-ins to http://localhost, because that address is only for testing on one device. You\'ll have to sign in again each time you open Kaname. Nothing on your account changes.';
+
+  @override
+  String get nativeWait => 'Finish on EVE Online in your browser';
+
+  @override
+  String get nativeExpect => 'Kaname will notice when you approve.';
+
+  @override
+  String get nativeExpectPhone =>
+      'When you approve, the page there brings you back to Kaname.';
+
+  @override
+  String get nativeHelp => 'The browser didn\'t hand back to Kaname?';
+
+  @override
+  String get nativeReopen => 'Open the page again';
+
+  @override
+  String get nativeReopened => 'The page is open in your browser again.';
+
+  @override
+  String get nativeLaunch => 'Kaname couldn\'t open your browser.';
+
+  @override
+  String get nativeDefault =>
+      'Check that this computer has a default browser, then try again.';
+
+  @override
+  String get nativeDefaultPhone =>
+      'Check that this phone has a default browser, then try again.';
+
+  @override
+  String get nativeChecking => 'Checking your sign-in…';
+
+  @override
+  String get nativeTimeout => 'Nothing came back from EVE Online';
+
+  @override
+  String get nativeApproveHere =>
+      'Approve on this computer. Kaname can\'t take an approval made on another one.';
+
+  @override
+  String get nativeApprovePhone =>
+      'Approve on this phone. Kaname can\'t take an approval made on another device.';
+
+  @override
+  String get nativeBusy => 'Kaname is busy right now.';
+
+  @override
+  String get nativeOffline => 'Kaname can\'t be reached to sign in.';
+
+  @override
+  String get nativeInstead => 'Use a code instead';
+
+  @override
+  String get nativeBind => 'The browser can\'t hand back to Kaname here';
+
+  @override
+  String get nativeBindHelp =>
+      'Something on this computer is in the way. You can sign in with a code from the browser page instead.';
+
+  @override
+  String get nativeUpdate =>
+      'This Kaname server can\'t sign you in from this app yet.';
+
+  @override
+  String get nativeUpdateLink =>
+      'This Kaname server can\'t add characters from this app yet.';
+
+  @override
+  String get nativeUpdateRenew =>
+      'This Kaname server can\'t sign characters in again from this app yet.';
+
+  @override
+  String get nativeUpdateAllow =>
+      'This Kaname server can\'t add permissions from this app yet.';
+
+  @override
+  String get nativeUpdateHelp => 'It needs an update from whoever runs it.';
+
+  @override
+  String get nativeFinish =>
+      'Finish on EVE Online in your browser. Kaname will notice.';
+
+  @override
+  String get nativeFinishPhone =>
+      'Finish on EVE Online in your browser. When you approve, the page there brings you back to Kaname.';
+
+  @override
+  String nativeAs(String name) {
+    return 'Approve as $name. If EVE Online signs you in as another character, choose Switch character first.';
+  }
+
+  @override
+  String get nativeEarlier => 'That page was from an earlier sign-in.';
+
+  @override
+  String get nativeExplain =>
+      'Kaname opens EVE Online once more. After you approve, the page shows a code. Copy it and enter it here.';
+
+  @override
+  String get nativeExplainPhone =>
+      'If the page in your browser shows Open Kaname, press that instead.';
+
+  @override
+  String get nativeBack => 'Back';
+
+  @override
+  String get nativeEnter =>
+      'Approve in your browser, then enter the code it shows.';
+
+  @override
+  String get nativeEmpty => 'Enter the code from your browser.';
+
+  @override
+  String get nativeMismatch =>
+      'That code doesn\'t match. Copy it again from the browser page.';
+
+  @override
+  String get nativeEnded => 'This code no longer works';
+
+  @override
+  String get nativeValidity =>
+      'A code works once, for about 5 minutes. Get a new one, or close this and sign in without a code.';
+
+  @override
+  String get nativeFresh => 'Get a new code';
+
+  @override
+  String get nativeRetryFinish => 'Kaname can\'t reach the server to finish';
+
+  @override
+  String get nativeRetryHelp =>
+      'You approved on EVE Online. Check your connection, then try again.';
+
+  @override
+  String get nativeUnconfirmed => 'Kaname couldn\'t confirm the sign-in.';
+
+  @override
+  String get nativeLostLink => 'The character wasn\'t added.';
+
+  @override
+  String get nativeLostGrant => 'The permission wasn\'t granted.';
+
+  @override
+  String get nativeForeign => 'This sign-in can\'t finish here.';
+
+  @override
+  String get nativeEndedWait => 'This sign-in ended before it finished.';
+
+  @override
+  String get nativeRetryRead =>
+      'Kaname couldn\'t confirm the change. It couldn\'t reload your account either. Check your account before trying again.';
+
+  @override
+  String get nativeUpdateAccountHelp =>
+      'It needs an update from whoever runs it. Your characters and permissions stay as they are.';
+
+  @override
+  String get nativeEarlierDetail =>
+      'Finish in the newest one. Open the page again brings it up.';
+
+  @override
+  String get nativeBusyDetail => 'Try again in a moment.';
+
+  @override
+  String get nativeForeignDetail =>
+      'It was started in Kaname on another device, or it has ended. Nothing changed.';
+
+  @override
+  String get nativeCancelled => 'Sign-in cancelled.';
+
+  @override
+  String get nativeFailed => 'Kaname couldn\'t finish signing you in.';
+
+  @override
+  String get nativeFailedDetail => 'Nothing was saved.';
+
+  @override
+  String get nativeEveDown => 'EVE Online\'s sign-in isn\'t answering.';
+
+  @override
+  String get nativeEveDownDetail => 'Try again when it\'s back.';
+
+  @override
+  String get nativeReloaded => 'Kaname couldn\'t confirm the change.';
+
+  @override
+  String get nativeReloadedDetail => 'Your account has been reloaded.';
+
+  @override
+  String nativeWrong(String name) {
+    return 'That wasn\'t $name.';
+  }
+
+  @override
+  String nativeWrongDetail(String other) {
+    return 'You approved as $other on EVE Online.';
+  }
+
+  @override
+  String get nativeSignInRetry => 'Sign in and try again.';
+
+  @override
+  String get nativeTryAgain => 'Try again.';
+
+  @override
+  String get nativeBlockedHelp =>
+      'Kaname can’t check for a previous sign-in. Unlock secure storage, then try again before signing in.';
+
+  @override
   String get gateUnreachableBody => 'Check your connection and try again.';
 
   @override

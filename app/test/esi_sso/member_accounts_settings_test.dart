@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:intl/intl.dart';
 import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/data/call_log_client.dart';
+import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/data/desktop_platform.dart';
 import 'package:kaname_app/esi_sso/data/session_credential.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
@@ -18,6 +19,7 @@ import 'package:kaname_app/esi_sso/ui/account_page.dart';
 import 'package:kaname_app/esi_sso/ui/call_log_panel.dart';
 import 'package:kaname_app/esi_sso/ui/esi_account_section.dart';
 import 'package:kaname_app/esi_sso/ui/gate_page.dart';
+import 'package:kaname_app/esi_sso/ui/native_waiting_sheet.dart';
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/server/data/server_address.dart';
@@ -28,6 +30,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../support/pump_shell.dart';
 import 'support/gate_support.dart' show AnsweringHealth;
+import 'support/native_browser.dart' show Browser;
 
 const _next = 'Next characters';
 const _unlink = 'Unlink';
@@ -93,7 +96,7 @@ void main() {
       final oldPage = history.pages.last;
 
       await _tap(tester, 'Add a character', settle: false);
-      await _tap(tester, 'Finish linking', settle: false);
+      await _tap(tester, 'Finish sign-in', settle: false);
       await tester.pump();
       expect(find.text('Signed in as: Alt Pilot'), findsOneWidget);
       expect(
@@ -550,14 +553,7 @@ void main() {
     }, () => MockClient(server.call));
   });
 
-  for (final fault in [
-    'begin',
-    'complete',
-    'pending',
-    'main',
-    'refused',
-    'linked',
-  ]) {
+  for (final fault in ['begin', 'complete', 'main', 'refused', 'linked']) {
     testWidgets('Native account route reports $fault without Settings', (
       t,
     ) async {
@@ -569,12 +565,18 @@ void main() {
           health: AnsweringHealth(),
           target: ConfiguredServer(Uri.parse('https://kaname.test/api/')),
           extraOverrides: [
+            desktopListenerProvider.overrideWithValue(
+              Browser()..blocked = true,
+            ),
+            nativeLauncherProvider.overrideWithValue((_) async => true),
             desktopAccountProvider.overrideWith((_) async => null),
           ],
         );
         final account = app.container.read(accountProvider.notifier);
-        await account.start();
-        await account.complete(code: '123456');
+        await account.complete(
+          (await account.reserve(delivery: NativeDelivery.code)).$2!,
+          code: '123456',
+        );
         await t.pumpAndSettle();
         expect(find.byType(EsiAccountSection), findsNothing);
         if (fault == 'refused') {
@@ -598,13 +600,8 @@ void main() {
         server
           ..refuseLinkStart = fault == 'begin'
           ..refuseLink = fault == 'complete';
-        if (fault == 'pending') {
-          server
-            ..refusedRoute = 'complete'
-            ..refusedResponse = () => _json({'status': 'pending'}, 202);
-        }
         await _tap(t, 'Add a character');
-        if (fault != 'begin') await _tap(t, 'Finish linking');
+        if (fault != 'begin') await _tap(t, 'Finish sign-in');
         if (fault == 'linked') {
           expect(
             find.text('The character you chose is on your account.'),
@@ -615,16 +612,11 @@ void main() {
         }
         expect(
           find.text(
-            fault == 'pending'
-                ? 'Approve in your browser, then return here.'
-                : 'This account, device, or scope cannot perform the request.',
+            'This account, device, or scope cannot perform the request.',
           ),
           findsOneWidget,
         );
-        expect(
-          find.text('Finish linking'),
-          fault == 'pending' ? findsOneWidget : findsNothing,
-        );
+        expect(find.text('Finish sign-in'), findsNothing);
       }, () => MockClient(server.call));
     });
   }
@@ -658,7 +650,7 @@ void main() {
               ..viewerFailure = status == 200 ? null : status;
             await _tap(
               tester,
-              atStart ? 'Add a character' : 'Finish linking',
+              atStart ? 'Add a character' : 'Finish sign-in',
               settle: false,
             );
             expect(server.viewerBearers, ['Bearer ${'b' * 43}']);
@@ -749,7 +741,10 @@ void main() {
             ..viewerFailure = status == 200 ? null : status
             ..refusedRoute = route
             ..refusedResponse = response;
-          await _tap(tester, route == 'complete' ? 'Continue' : 'Read skills');
+          await _tap(
+            tester,
+            route == 'complete' ? 'Finish sign-in' : 'Read skills',
+          );
           await _closeDetails(tester);
           expect(server.viewerBearers, ['Bearer ${'b' * 43}']);
           if (status == 401) {
@@ -797,7 +792,10 @@ void main() {
             ..viewerHolder = 'deviceReserved'
             ..refusedRoute = route
             ..refusedResponse = () => _json({'status': 'notAuthorized'}, 403);
-          await _tap(tester, route == 'complete' ? 'Continue' : 'Read skills');
+          await _tap(
+            tester,
+            route == 'complete' ? 'Finish sign-in' : 'Read skills',
+          );
           await _closeDetails(tester);
           expect(server.viewerBearers, ['Bearer ${'b' * 43}']);
           expect(find.text('Original receipt'), findsOneWidget);
@@ -1006,6 +1004,8 @@ Future<ProviderContainer> _open(
 }) async {
   final scope = ProviderContainer(
     overrides: [
+      desktopListenerProvider.overrideWithValue(Browser()..blocked = true),
+      nativeLauncherProvider.overrideWithValue((_) async => true),
       serverTargetProvider.overrideWithBuild((ref, _) => ref.watch(_target)),
       desktopAccountProvider.overrideWith((_) async => desktop),
       if (history != null)
@@ -1013,7 +1013,7 @@ Future<ProviderContainer> _open(
           final bound = ref.watch(connectedAccountBindingProvider);
           final target = ref.watch(serverTargetProvider);
           final credential =
-              target is ConfiguredServer && target.uri.origin == bound?.origin
+              target is ConfiguredServer && target.uri == bound?.base
               ? bound?.credential
               : null;
           return credential is BearerCredential
@@ -1033,6 +1033,7 @@ Future<ProviderContainer> _open(
           ...GlobalMaterialLocalizations.delegates,
         ],
         supportedLocales: AppLocalizations.supportedLocales,
+        builder: (_, child) => NativeFlowHost(child: child!),
         home: Consumer(
           builder: (context, ref, _) {
             final account = ref.watch(accountProvider);
@@ -1082,8 +1083,10 @@ Future<void> _signIn(WidgetTester tester) async {
     tester.element(find.byType(Scaffold).first),
   );
   final account = scope.read(accountProvider.notifier);
-  await account.start();
-  await account.complete(code: '123456');
+  await account.complete(
+    (await account.reserve(delivery: NativeDelivery.code)).$2!,
+    code: '123456',
+  );
   await tester.pumpAndSettle();
 }
 
@@ -1103,6 +1106,22 @@ Future<void> _tap(
     await tester.tap(find.text('Sign in with EVE Online'));
     await tester.pump();
     await tester.pump(dialog.reverseTransitionDuration);
+  }
+  if (label == 'Add a character' || label == 'Allow on EVE Online') {
+    await tester.pump();
+    final code = find.text('Use a code instead');
+    if (code.evaluate().isNotEmpty) {
+      await tester.tap(code);
+      await tester.pump();
+      await tester.pump();
+    }
+    if (label == 'Add a character' &&
+        find.text('Finish sign-in').evaluate().isNotEmpty) {
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Code shown in your browser'),
+        'a' * 22,
+      );
+    }
   }
   if (label == _unlink) {
     // The old call-history page may still be loading behind the confirmation.
@@ -1332,6 +1351,8 @@ final class _Server {
       return refuse();
     }
     switch (request.url.pathSegments.last) {
+      case 'native-return':
+        return _json({'nativeReturn': 1});
       case 'character-allow':
       case 'begin':
         if ((jsonDecode(request.body) as Map<String, Object?>)['link'] ==
@@ -1341,6 +1362,8 @@ final class _Server {
         }
         return _json({
           'attemptId': 'a' * 43,
+          'nativeReturn': 1,
+          'delivery': 'code',
           'authorizationUrl': 'https://login.eveonline.com/authorize',
         });
       case 'complete':

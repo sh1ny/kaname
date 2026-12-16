@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../access_control/logic/access_visibility.dart';
 import '../../l10n/generated/app_localizations.dart';
@@ -15,12 +14,16 @@ import '../../shell/logic/area_visibility.dart';
 import '../data/account_types.dart';
 import '../data/connected_account.dart';
 import '../data/desktop_platform.dart';
+import '../data/native_records.dart';
 import '../logic/account.dart';
+import '../logic/native_installation.dart';
 import '../logic/session_gate.dart';
 import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
 import 'account_actions.dart';
 import 'character_unlink_dialog.dart';
+import 'native_panel.dart';
+import 'native_status.dart';
 import 'sign_in_keys.dart';
 
 /// The widest the gate's column grows, in logical pixels.
@@ -47,10 +50,35 @@ class GateHost extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final gate = ref.watch(gateProvider);
     if (gate is! GateOpen) return GatePage(gate: gate, location: location);
-    final notice = ref.watch(signInProvider.select((state) => state.notice));
+    final native = ref.watch(nativeFlowProvider);
+    final confirmed = native?.step == NativeStep.confirmed;
+    final pilot = confirmed
+        ? ref.watch(accountProvider).connected?.pilot
+        : null;
+    final nativeNotice = switch (native?.step) {
+      NativeStep.offline ||
+      NativeStep.busy ||
+      NativeStep.cancelled ||
+      NativeStep.refused ||
+      NativeStep.eveDown ||
+      NativeStep.endedWait ||
+      NativeStep.foreign ||
+      NativeStep.lostActor => native,
+      _ => null,
+    };
+    final notice = pilot == null
+        ? ref.watch(signInProvider.select((state) => state.notice))
+        : SignedInNotice(
+            pilot.name,
+            guest: pilot.standing == AccountStanding.guest,
+          );
     return Column(
       children: [
-        if (notice != null &&
+        const _SaveNotice(),
+        if (nativeNotice != null)
+          GateNoticeBar.native(nativeNotice, key: SignInKeys.noticeBar)
+        else if (notice != null &&
+            ref.watch(sessionSaveProvider) == SessionSave.none &&
             !(notice is WriteNotice &&
                 (notice.addition != null || notice.unknownLink)))
           GateNoticeBar(key: SignInKeys.noticeBar, notice: notice),
@@ -72,21 +100,42 @@ class GateHost extends ConsumerWidget {
 /// The notice over the frame, naming something that just happened.
 class GateNoticeBar extends ConsumerWidget {
   /// Creates the bar for [notice].
-  const GateNoticeBar({required this.notice, super.key});
+  const GateNoticeBar({required GateNotice this.notice, super.key})
+    : native = null;
+
+  /// A phone result that cannot interrupt the current account.
+  const GateNoticeBar.native(this.native, {super.key}) : notice = null;
+
+  /// A native return that carries no new identity.
+  final NativeView? native;
 
   /// What to say.
-  final GateNotice notice;
+  final GateNotice? notice;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final colors = EmberColors.of(context);
+    final message = switch (native?.step) {
+      NativeStep.lostActor ||
+      NativeStep.endedWait ||
+      NativeStep.foreign => _returnNotice(l10n, native!),
+      _ => null,
+    };
     final text = switch (notice) {
       SignedInNotice(:final name, guest: true) => l10n.gateSignedInAsGuest(
         name,
       ),
       SignedInNotice(:final name) => l10n.gateSignedInAs(name),
       ReplacedNotice() => l10n.gateReplaced,
+      null => switch (native!.step) {
+        NativeStep.offline => l10n.writeUnavailable,
+        NativeStep.busy => l10n.writeBusy,
+        NativeStep.cancelled => l10n.writeCancelled,
+        NativeStep.refused => l10n.writeFailed,
+        NativeStep.eveDown => l10n.writeEveDown,
+        _ => message!.spoken,
+      },
       WriteNotice(:final words) => _writeText(l10n, words),
     };
     return Material(
@@ -101,17 +150,25 @@ class GateNoticeBar extends ConsumerWidget {
           child: Row(
             children: [
               Expanded(
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    text,
-                    style: EmberType.body.copyWith(color: colors.ink),
-                  ),
+                child: NativeStatus(
+                  text,
+                  alert: native != null,
+                  child: message == null
+                      ? Text(
+                          text,
+                          style: EmberType.body.copyWith(color: colors.ink),
+                        )
+                      : NativePanel(NativeTone.information, child: message),
                 ),
               ),
               TextButton(
                 key: SignInKeys.noticeDismiss,
-                onPressed: ref.read(signInProvider.notifier).dismissNotice,
+                onPressed:
+                    native != null ||
+                        ref.watch(nativeFlowProvider)?.step ==
+                            NativeStep.confirmed
+                    ? ref.read(nativeFlowProvider.notifier).cancel
+                    : ref.read(signInProvider.notifier).dismissNotice,
                 child: Text(l10n.gateNoticeDismiss),
               ),
             ],
@@ -121,6 +178,66 @@ class GateNoticeBar extends ConsumerWidget {
     );
   }
 }
+
+Widget _returnStatus(AppLocalizations l10n, NativeView native) {
+  final message = switch (native.step) {
+    NativeStep.unsupported => NativeMessage(
+      l10n.nativeUpdate,
+      l10n.nativeUpdateHelp,
+    ),
+    NativeStep.cancelled => NativeMessage(
+      l10n.nativeCancelled,
+      l10n.characterUnchanged,
+    ),
+    NativeStep.refused => NativeMessage(
+      l10n.nativeFailed,
+      l10n.nativeFailedDetail,
+    ),
+    NativeStep.eveDown => NativeMessage(
+      l10n.nativeEveDown,
+      l10n.nativeEveDownDetail,
+    ),
+    NativeStep.unconfirmed => NativeMessage(
+      l10n.nativeUnconfirmed,
+      l10n.nativeTryAgain,
+    ),
+    NativeStep.foreign ||
+    NativeStep.endedWait ||
+    NativeStep.lostActor => _returnNotice(l10n, native),
+    NativeStep.busy => NativeMessage(l10n.nativeBusy, l10n.nativeBusyDetail),
+    _ => NativeMessage(l10n.nativeOffline, l10n.nativeTryAgain),
+  };
+  return NativeStatus(
+    message.spoken,
+    alert:
+        native.step != NativeStep.cancelled &&
+        native.step != NativeStep.foreign,
+    child: NativePanel(switch (native.step) {
+      NativeStep.foreign ||
+      NativeStep.endedWait ||
+      NativeStep.cancelled ||
+      NativeStep.unsupported => NativeTone.information,
+      NativeStep.lostActor => NativeTone.warning,
+      _ => NativeTone.error,
+    }, child: message),
+  );
+}
+
+NativeMessage _returnNotice(AppLocalizations l, NativeView view) =>
+    switch (view.step) {
+      NativeStep.foreign => NativeMessage(
+        l.nativeForeign,
+        l.nativeForeignDetail,
+      ),
+      NativeStep.endedWait => NativeMessage(
+        l.nativeEndedWait,
+        l.characterUnchanged,
+      ),
+      _ => NativeMessage(
+        view.action == NativeAction.link ? l.nativeLostLink : l.nativeLostGrant,
+        l.nativeSignInRetry,
+      ),
+    };
 
 String _writeText(AppLocalizations l10n, WriteWords words) => switch (words) {
   WriteWords.added => l10n.writeAdded,
@@ -191,6 +308,118 @@ class GatePage extends ConsumerWidget {
   }
 }
 
+class _SaveNotice extends ConsumerStatefulWidget {
+  const _SaveNotice();
+  @override
+  ConsumerState<_SaveNotice> createState() => _SaveNoticeState();
+}
+
+class _SaveNoticeState extends ConsumerState<_SaveNotice> {
+  final _retry = FocusNode();
+  @override
+  void dispose() {
+    _retry.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = ref.watch(sessionSaveProvider);
+    final pilot = ref.watch(accountProvider.select((a) => a.connected?.pilot));
+    if (status == SessionSave.none || pilot == null) {
+      return const SizedBox.shrink();
+    }
+    final l10n = AppLocalizations.of(context);
+    final denied = pilot.standing == AccountStanding.noAccess;
+    final local = status == SessionSave.local;
+    final phone = ref.watch(nativeInstallationProvider)!.phone;
+    final heading = switch (pilot.standing) {
+      AccountStanding.noAccess => l10n.nativeTemporaryDenied,
+      AccountStanding.guest => l10n.nativeTemporaryGuest(pilot.name),
+      AccountStanding.member => l10n.nativeTemporary(pilot.name),
+    };
+    final body = local
+        ? l10n.nativeTemporaryLocal
+        : phone
+        ? l10n.nativeTemporaryPhone
+        : l10n.nativeTemporaryDesktop;
+    final colors = EmberColors.of(context);
+    final content = Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: denied ? 0 : EmberSpace.lg,
+        vertical: EmberSpace.md,
+      ),
+      child: status == SessionSave.saved
+          ? NativeStatus(
+              l10n.nativeSaved,
+              child: Row(
+                children: [
+                  Icon(Icons.check_circle_outline, color: colors.ok, size: 16),
+                  const SizedBox(width: 8),
+                  Flexible(child: Text(l10n.nativeSaved)),
+                ],
+              ),
+            )
+          : NativePanel(
+              local ? NativeTone.information : NativeTone.warning,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ...[
+                    NativeStatus(
+                      status == SessionSave.failed
+                          ? l10n.nativeStillLocked
+                          : '$heading $body',
+                      alert: true,
+                      child: NativeMessage(heading, body),
+                    ),
+                    if (status == SessionSave.failed)
+                      Text(l10n.nativeStillLocked),
+                    Wrap(
+                      spacing: EmberSpace.sm,
+                      children: [
+                        if (!local)
+                          OutlinedButton(
+                            focusNode: _retry,
+                            onPressed: () {
+                              _retry.requestFocus();
+                              unawaited(
+                                ref.read(accountProvider.notifier).retrySave(),
+                              );
+                            },
+                            child: Text(l10n.nativeRetrySave),
+                          ),
+                        if (!denied)
+                          OutlinedButton(
+                            onPressed: ref
+                                .read(sessionSaveProvider.notifier)
+                                .dismiss,
+                            child: Text(l10n.gateNoticeDismiss),
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+    );
+    if (denied) return content;
+    return Material(
+      color: colors.panel,
+      child: SafeArea(
+        bottom: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .45,
+          ),
+          child: SingleChildScrollView(child: content),
+        ),
+      ),
+    );
+  }
+}
+
 class _Heading extends StatelessWidget {
   const _Heading(this.text, {this.widgetKey});
 
@@ -232,8 +461,9 @@ class _Confirming extends StatelessWidget {
   const _Confirming();
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    liveRegion: true,
+  Widget build(BuildContext context) => NativeStatus(
+    AppLocalizations.of(context).gateConfirming,
+    delay: true,
     child: _Body(
       AppLocalizations.of(context).gateConfirming,
       widgetKey: SignInKeys.confirming,
@@ -248,19 +478,25 @@ class _Unreachable extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final native = ref.watch(webSessionPlatformProvider) == null;
+    final saved = switch (ref.watch(accountProvider)) {
+      AccountIdle(check: NativeCheck.unreachable) => true,
+      _ => false,
+    };
     return Column(
       key: SignInKeys.unreachable,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _Heading(l10n.gateUnreachableTitle),
         const SizedBox(height: EmberSpace.sm),
-        _Body(l10n.gateUnreachableBody),
+        _Body(saved ? l10n.nativeStillSaved : l10n.gateUnreachableBody),
         const SizedBox(height: EmberSpace.lg),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: FilledButton(
             key: SignInKeys.tryAgain,
-            onPressed: () => native
+            onPressed: () => saved
+                ? unawaited(ref.read(accountProvider.notifier).retryRestore())
+                : native
                 ? unawaited(ref.read(serverStatusProvider.notifier).check())
                 : unawaited(ref.read(signInProvider.notifier).tryAgain()),
             child: Text(l10n.gateTryAgain),
@@ -275,11 +511,25 @@ class _Unreachable extends ConsumerWidget {
   }
 }
 
-class _NoAccess extends ConsumerWidget {
+class _NoAccess extends ConsumerStatefulWidget {
   const _NoAccess();
+  @override
+  ConsumerState<_NoAccess> createState() => _NoAccessState();
+}
+
+class _NoAccessState extends ConsumerState<_NoAccess> {
+  final _heading = FocusNode(skipTraversal: true);
+  @override
+  void dispose() {
+    _heading.dispose();
+    super.dispose();
+  }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    ref.listen(sessionSaveProvider, (_, next) {
+      if (next == SessionSave.saved && appHasFocus) _heading.requestFocus();
+    });
     final l10n = AppLocalizations.of(context);
     final account = ref.read(accountProvider.notifier);
     final check = ref.watch(gateCheckProvider);
@@ -306,7 +556,7 @@ class _NoAccess extends ConsumerWidget {
         ],
         Focus(
           autofocus: true,
-          skipTraversal: true,
+          focusNode: _heading,
           child: _Heading(l10n.gateNoAccessTitle),
         ),
         const SizedBox(height: EmberSpace.sm),
@@ -360,6 +610,7 @@ class _NoAccess extends ConsumerWidget {
               ),
           ],
         ),
+        const _SaveNotice(),
       ],
     );
   }
@@ -438,14 +689,6 @@ class SignInPage extends ConsumerStatefulWidget {
 }
 
 class _SignInPageState extends ConsumerState<SignInPage> {
-  final _code = TextEditingController();
-
-  @override
-  void dispose() {
-    _code.dispose();
-    super.dispose();
-  }
-
   String? _pageName(AppLocalizations l10n) {
     final location = widget.location;
     final path = location.path;
@@ -479,20 +722,16 @@ class _SignInPageState extends ConsumerState<SignInPage> {
       final window = ref.read(windowOpenerProvider).open();
       unawaited(ref.read(signInProvider.notifier).press(window, _returnTo));
     } else {
-      unawaited(ref.read(accountProvider.notifier).start());
+      unawaited(
+        ref
+            .read(nativeFlowProvider.notifier)
+            .start(NativeAction.signIn, destination: _returnTo),
+      );
     }
   }
 
   void _reopen(WebAttempt attempt) {
     ref.read(windowOpenerProvider).open()?.navigate(attempt.url);
-  }
-
-  Future<void> _openNative(Uri uri) async {
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } on Object {
-      // The page keeps its instruction; no internal detail is shown.
-    }
   }
 
   @override
@@ -508,10 +747,15 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     final usable = web || target is ConfiguredServer && notifier.canConnect;
     final working = account is AccountWorking;
     final waiting = flow.signInAttempt?.shown ?? false;
-    final enabled = usable && !working && !waiting && !flow.starting;
-    final browser = account is AccountBrowser ? account : null;
+    final blocked =
+        account is AccountIdle && account.check == NativeCheck.blocked;
+    final enabled =
+        usable && !blocked && !working && !waiting && !flow.starting;
+    final lockedHelp = blocked ? l10n.nativeBlockedHelp : l10n.nativeLockedHelp;
+    final native = web ? null : ref.watch(nativeFlowProvider);
     final words = flow.words;
     final ended =
+        native?.step != NativeStep.lostActor &&
         account is AccountIdle &&
         (account.sessionEnded || account.removedSigner != null);
     final endedText = switch (account) {
@@ -575,7 +819,40 @@ class _SignInPageState extends ConsumerState<SignInPage> {
             _Body(l10n.gateSessionExpiry),
           ],
         ] else
-          heading,
+          Focus(autofocus: true, skipTraversal: true, child: heading),
+        if (account case AccountIdle(
+          check: NativeCheck.locked || NativeCheck.blocked,
+        )) ...[
+          const SizedBox(height: EmberSpace.md),
+          NativePanel(
+            NativeTone.warning,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                NativeStatus(
+                  '${ref.watch(nativeInstallationProvider)!.phone ? l10n.nativeLockedPhone : l10n.nativeLockedDesktop} $lockedHelp',
+                  alert: true,
+                  child: NativeMessage(
+                    ref.watch(nativeInstallationProvider)!.phone
+                        ? l10n.nativeLockedPhone
+                        : l10n.nativeLockedDesktop,
+                    lockedHelp,
+                  ),
+                ),
+                OutlinedButton(
+                  key: SignInKeys.tryAgain,
+                  onPressed: () => unawaited(notifier.retryRestore()),
+                  child: Text(l10n.gateTryAgain),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (native != null && native.inline)
+          Padding(
+            padding: const EdgeInsets.only(top: EmberSpace.md),
+            child: _returnStatus(l10n, native),
+          ),
         const SizedBox(height: EmberSpace.lg),
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -598,8 +875,9 @@ class _SignInPageState extends ConsumerState<SignInPage> {
             onCancel: ref.read(signInProvider.notifier).cancel,
           ),
         if (!web) ...[
-          if (browser != null) _nativeBrowser(l10n, browser, notifier),
-          if (account is AccountIdle && _nativeNotice(l10n, account) != null)
+          if (native == null &&
+              account is AccountIdle &&
+              _nativeNotice(l10n, account) != null)
             Padding(
               padding: const EdgeInsets.only(top: EmberSpace.md),
               child: Semantics(
@@ -622,59 +900,6 @@ class _SignInPageState extends ConsumerState<SignInPage> {
         AccountNotice.blocked => l10n.esiBlocked,
         _ => null,
       };
-
-  Widget _nativeBrowser(
-    AppLocalizations l10n,
-    AccountBrowser browser,
-    AccountNotifier notifier,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(top: EmberSpace.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _Body(l10n.esiBrowserInstruction),
-          const SizedBox(height: EmberSpace.sm),
-          Wrap(
-            spacing: EmberSpace.sm,
-            children: [
-              OutlinedButton(
-                key: SignInKeys.openEve,
-                onPressed: () => unawaited(_openNative(browser.attempt.url)),
-                child: Text(l10n.esiOpenBrowser),
-              ),
-              TextButton(
-                key: SignInKeys.cancel,
-                onPressed: notifier.cancel,
-                child: Text(l10n.esiCancel),
-              ),
-            ],
-          ),
-          const SizedBox(height: EmberSpace.sm),
-          KeyedSubtree(
-            key: SignInKeys.code,
-            child: TextField(
-              controller: _code,
-              obscureText: true,
-              enableSuggestions: false,
-              autocorrect: false,
-              decoration: InputDecoration(labelText: l10n.esiCompletionCode),
-            ),
-          ),
-          const SizedBox(height: EmberSpace.sm),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: FilledButton.tonal(
-              key: SignInKeys.finish,
-              onPressed: () =>
-                  unawaited(notifier.complete(code: _code.text.trim())),
-              child: Text(l10n.esiFinishSignIn),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// The waiting note: what to do in the other tab, a link to EVE's page and
@@ -827,6 +1052,15 @@ class _ServerBlockState extends ConsumerState<ServerBlock> {
               onSubmitted: (_) => unawaited(_confirm()),
             ),
           ),
+          if (target case ConfiguredServer(:final uri))
+            if (ref.watch(accountProvider) case AccountIdle(
+              check: NativeCheck.unreachable,
+            ))
+              _Body(
+                ref.watch(nativeInstallationProvider)!.phone
+                    ? l10n.nativeForgetPhone(uri.host)
+                    : l10n.nativeForgetDesktop(uri.host),
+              ),
           if (_refusal case final refusal?) ...[
             const SizedBox(height: EmberSpace.sm),
             Semantics(

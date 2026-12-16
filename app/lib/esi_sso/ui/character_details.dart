@@ -339,7 +339,7 @@ final class _DetailsState extends ConsumerState<_Details> {
     final device =
         hasDesktopHolder && ref.watch(webSessionPlatformProvider) == null;
     final address = Uri.parse(
-      ref.watch(connectedAccountBindingProvider)!.origin,
+      ref.watch(connectedAccountBindingProvider)!.base.origin,
     ).authority;
     final local = view.local;
     final here = view.localControl;
