@@ -7,6 +7,7 @@ import 'access_control/logic/access_visibility.dart';
 import 'access_control/logic/connected_access.dart';
 import 'esi_sso/logic/session_gate.dart';
 import 'esi_sso/ui/gate_page.dart';
+import 'esi_sso/ui/native_waiting_sheet.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'server/data/server_address.dart';
 import 'server/logic/server_target.dart';
@@ -103,6 +104,7 @@ class _KanameAppState extends ConsumerState<KanameApp> {
       child: MaterialApp.router(
         onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
         routerConfig: _router,
+        builder: (_, child) => NativeFlowHost(child: child!),
         theme: EmberTheme.light(),
         darkTheme: EmberTheme.dark(),
         themeMode: choice.themeMode,

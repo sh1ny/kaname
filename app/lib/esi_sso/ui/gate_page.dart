@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../access_control/logic/access_visibility.dart';
 import '../../l10n/generated/app_localizations.dart';
@@ -15,6 +14,7 @@ import '../../shell/logic/area_visibility.dart';
 import '../data/account_types.dart';
 import '../data/connected_account.dart';
 import '../data/desktop_platform.dart';
+import '../data/native_records.dart';
 import '../logic/account.dart';
 import '../logic/native_installation.dart';
 import '../logic/session_gate.dart';
@@ -571,14 +571,6 @@ class SignInPage extends ConsumerStatefulWidget {
 }
 
 class _SignInPageState extends ConsumerState<SignInPage> {
-  final _code = TextEditingController();
-
-  @override
-  void dispose() {
-    _code.dispose();
-    super.dispose();
-  }
-
   String? _pageName(AppLocalizations l10n) {
     final location = widget.location;
     final path = location.path;
@@ -612,20 +604,16 @@ class _SignInPageState extends ConsumerState<SignInPage> {
       final window = ref.read(windowOpenerProvider).open();
       unawaited(ref.read(signInProvider.notifier).press(window, _returnTo));
     } else {
-      unawaited(ref.read(accountProvider.notifier).start());
+      unawaited(
+        ref
+            .read(nativeFlowProvider.notifier)
+            .start(NativeAction.signIn, destination: _returnTo),
+      );
     }
   }
 
   void _reopen(WebAttempt attempt) {
     ref.read(windowOpenerProvider).open()?.navigate(attempt.url);
-  }
-
-  Future<void> _openNative(Uri uri) async {
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } on Object {
-      // The page keeps its instruction; no internal detail is shown.
-    }
   }
 
   @override
@@ -642,7 +630,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     final working = account is AccountWorking;
     final waiting = flow.signInAttempt?.shown ?? false;
     final enabled = usable && !working && !waiting && !flow.starting;
-    final browser = account is AccountBrowser ? account : null;
+    final native = web ? null : ref.watch(nativeFlowProvider);
     final words = flow.words;
     final ended =
         account is AccountIdle &&
@@ -754,8 +742,21 @@ class _SignInPageState extends ConsumerState<SignInPage> {
             onCancel: ref.read(signInProvider.notifier).cancel,
           ),
         if (!web) ...[
-          if (browser != null) _nativeBrowser(l10n, browser, notifier),
-          if (account is AccountIdle && _nativeNotice(l10n, account) != null)
+          if (native != null && native.inline)
+            Padding(
+              padding: const EdgeInsets.only(top: EmberSpace.md),
+              child: Semantics(
+                liveRegion: true,
+                child: _Body(switch (native.step) {
+                  NativeStep.unsupported =>
+                    '${l10n.nativeUpdate} ${l10n.nativeUpdateHelp}',
+                  NativeStep.busy => l10n.nativeBusy,
+                  _ => l10n.nativeOffline,
+                }),
+              ),
+            )
+          else if (account is AccountIdle &&
+              _nativeNotice(l10n, account) != null)
             Padding(
               padding: const EdgeInsets.only(top: EmberSpace.md),
               child: Semantics(
@@ -778,59 +779,6 @@ class _SignInPageState extends ConsumerState<SignInPage> {
         AccountNotice.blocked => l10n.esiBlocked,
         _ => null,
       };
-
-  Widget _nativeBrowser(
-    AppLocalizations l10n,
-    AccountBrowser browser,
-    AccountNotifier notifier,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(top: EmberSpace.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _Body(l10n.esiBrowserInstruction),
-          const SizedBox(height: EmberSpace.sm),
-          Wrap(
-            spacing: EmberSpace.sm,
-            children: [
-              OutlinedButton(
-                key: SignInKeys.openEve,
-                onPressed: () => unawaited(_openNative(browser.attempt.url)),
-                child: Text(l10n.esiOpenBrowser),
-              ),
-              TextButton(
-                key: SignInKeys.cancel,
-                onPressed: notifier.cancel,
-                child: Text(l10n.esiCancel),
-              ),
-            ],
-          ),
-          const SizedBox(height: EmberSpace.sm),
-          KeyedSubtree(
-            key: SignInKeys.code,
-            child: TextField(
-              controller: _code,
-              obscureText: true,
-              enableSuggestions: false,
-              autocorrect: false,
-              decoration: InputDecoration(labelText: l10n.esiCompletionCode),
-            ),
-          ),
-          const SizedBox(height: EmberSpace.sm),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: FilledButton.tonal(
-              key: SignInKeys.finish,
-              onPressed: () =>
-                  unawaited(notifier.complete(code: _code.text.trim())),
-              child: Text(l10n.esiFinishSignIn),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// The waiting note: what to do in the other tab, a link to EVE's page and

@@ -10,6 +10,7 @@ import 'package:kaname_esi/kaname_esi.dart' show EsiRefusalReason;
 
 import 'account_types.dart';
 import 'character_access.dart';
+import 'native_records.dart';
 import 'session_credential.dart';
 
 part 'sessions_client.dart';
@@ -114,6 +115,12 @@ final class AddedCharacter extends AccountAddition {
   final String _proof;
 }
 
+/// Negotiated delivery. A code is never chosen on behalf of the pilot.
+enum NativeDelivery { desktop, phone, code }
+
+/// The result of a capability probe, before reserving a slot.
+enum NativeSupport { ready, update, busy, unavailable }
+
 /// A new browser attempt. The proof stays in the initiating app's memory.
 final class ConnectedAttempt {
   const ConnectedAttempt._(
@@ -128,6 +135,34 @@ final class ConnectedAttempt {
   final Uri url;
   final String _id;
   final String _proof;
+
+  /// Opaque selector for matching the incoming browser answer.
+  String get id => _id;
+
+  /// Captures the proof only for the OS-protected phone slot.
+  SavedApproval save(
+    Uri base,
+    NativeAction action, {
+    required DateTime started,
+    required DateTime deadline,
+    required bool typed,
+    required String destination,
+    String? generation,
+    PermissionTarget? target,
+  }) => SavedApproval(
+    base,
+    id: _id,
+    proof: _proof,
+    launch: url,
+    action: action,
+    started: started,
+    deadline: deadline,
+    typed: typed,
+    destination: destination,
+    sessionGeneration: generation,
+    character: target?.characterId,
+    revision: target?.revision,
+  );
 
   /// Whether completion enables scopes rather than replacing the session.
   final bool scoped;
@@ -339,6 +374,9 @@ final class ConnectedSession implements HolderRemote {
   const ConnectedSession._(this._api, this.pilot, this.credential);
   final ConnectedAccount _api;
 
+  /// The original transport and API prefix for this credential.
+  ConnectedAccount get authority => _api;
+
   /// How this session authenticates its calls (design D8).
   final SessionCredential credential;
 
@@ -524,11 +562,6 @@ final class ConnectedSession implements HolderRemote {
           'revision': target.revision,
         }),
       );
-
-  /// Starts a native server approval. The completion code stays with the pilot.
-  Future<(AccountNotice, ConnectedAttempt?)> allowCharacter(
-    PermissionTarget target,
-  ) => _api.start(session: this, target: target);
 
   /// Consumes the single-use result, including a refusal-only code.
   Future<ApprovalResult> completeCharacter(
@@ -943,8 +976,32 @@ final class ConnectedAccount {
   /// Whether this client may send an authentication proof or credential.
   bool get secure => _base.scheme == 'https' || origin == 'http://localhost';
 
+  /// A missing route or marker is not a request for the old code flow.
+  Future<NativeSupport> support() async {
+    final r = await _request('native-return', const {}, sessionControl: true);
+    return switch ((r.code, r.body)) {
+      (200, {'nativeReturn': 1} && Map(length: 1))
+          when (r.body as Map<String, Object?>)['nativeReturn'] is int =>
+        NativeSupport.ready,
+      (404 || 200, _) => NativeSupport.update,
+      (429, _) => NativeSupport.busy,
+      _ => NativeSupport.unavailable,
+    };
+  }
+
+  /// Abandons the reservation, never a session or a submitted change.
+  Future<void> release(ConnectedAttempt attempt) async {
+    await _request('native-cancel', {
+      'attemptId': attempt._id,
+      'proof': attempt._proof,
+    });
+  }
+
   /// Reserves sign-in, scope authorization, or a link for this exact session.
   Future<(AccountNotice, ConnectedAttempt?)> start({
+    required NativeDelivery delivery,
+    int? port,
+    void Function()? unsupported,
     ConnectedSession? session,
     bool link = false,
     PermissionTarget? target,
@@ -956,6 +1013,11 @@ final class ConnectedAccount {
         .replaceAll('=', '');
     final reply = await _request(target == null ? 'begin' : 'character-allow', {
       'native': _native,
+      if (_native) ...{
+        'nativeReturn': 1,
+        'delivery': delivery.name,
+        'port': ?port,
+      },
       'proofDigest': sha256.convert(utf8.encode(proof)).toString(),
       if (link && session!.pilot.orderedAccount) 'accountVersion': 1,
       if (link)
@@ -974,10 +1036,26 @@ final class ConnectedAccount {
         'authorizationUrl': final String authorization,
       },
     )) {
+      if (_native &&
+          !switch (reply.body) {
+            {
+              'nativeReturn': final int version,
+              'delivery': final String mode,
+            } =>
+              version == 1 && mode == delivery.name,
+            _ => false,
+          }) {
+        unsupported?.call();
+        return (AccountNotice.unavailable, null);
+      }
       final uri = Uri.tryParse(authorization);
       if (_shape.hasMatch(id) &&
-          uri?.origin == 'https://login.eveonline.com' &&
-          uri!.userInfo.isEmpty) {
+          uri != null &&
+          uri.scheme == 'https' &&
+          uri.host == 'login.eveonline.com' &&
+          uri.port == 443 &&
+          !uri.hasFragment &&
+          uri.userInfo.isEmpty) {
         return (
           AccountNotice.none,
           ConnectedAttempt._(
@@ -991,8 +1069,13 @@ final class ConnectedAccount {
       }
       return (AccountNotice.unavailable, null);
     }
+    if (reply.body case {'status': 'updateRequired'}) unsupported?.call();
     return (
-      reply.code == 200 ? AccountNotice.unavailable : _notice(reply),
+      reply.code == 429
+          ? AccountNotice.busy
+          : reply.code == 200
+          ? AccountNotice.unavailable
+          : _notice(reply),
       null,
     );
   }
@@ -1092,7 +1175,7 @@ final class ConnectedAccount {
   /// Redeems a matching browser binding or user-entered native code once.
   Future<(AccountNotice, ConnectedSession?)> complete(
     ConnectedAttempt attempt, {
-    String? code,
+    required String code,
     ConnectedSession? session,
     void Function(AccountAddition)? onAddition,
   }) async {
@@ -1101,7 +1184,7 @@ final class ConnectedAccount {
       {
         'attemptId': attempt._id,
         'proof': attempt._proof,
-        'code': ?code,
+        'code': code,
         if (_native && !attempt.linking && !attempt.scoped)
           'system': switch (defaultTargetPlatform) {
             TargetPlatform.android => 'android',
@@ -1116,6 +1199,12 @@ final class ConnectedAccount {
       credential: session?.credentialFor(_base),
       keepAuthStatus: attempt.scoped,
     );
+    if (reply.body case {'status': 'invalidCode'} when reply.code == 400) {
+      return (AccountNotice.pending, null);
+    }
+    if (reply.body case {'status': 'ended'} when reply.code == 400) {
+      return (AccountNotice.cancelled, null);
+    }
     if (attempt.scoped) {
       if (reply.code != 200 && reply.code != 401 && reply.code != 403) {
         return (_notice(reply), null);
@@ -1292,7 +1381,12 @@ final class ConnectedAccount {
       // A web tab's calls carry the cookie marker even when no cookie may
       // exist, so a recovery with no cookie is still a cookie call.
       if (!_native) request.headers[authModeHeader] = authModeCookie;
-      final response = await _http.send(request);
+      final response = await Future.any([
+        _http.send(request),
+        abort.future.then<http.StreamedResponse>(
+          (_) => throw TimeoutException('SSO'),
+        ),
+      ]);
       if ((sessionControl &&
               (response.statusCode == 401 ||
                   response.statusCode == 409 ||

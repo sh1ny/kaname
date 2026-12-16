@@ -248,6 +248,8 @@ void main() {
       (request) async => switch (request.url.pathSegments.last) {
         'begin' => json({
           'attemptId': 'a' * 43,
+          'nativeReturn': 1,
+          'delivery': 'code',
           'authorizationUrl': 'https://login.eveonline.com/oauth',
         }),
         'complete' => json({...viewer, 'session': 'b' * 43}),
@@ -257,7 +259,7 @@ void main() {
     );
     addTearDown(client.close);
     final api = ConnectedAccount(webServerBase, client, native: true);
-    final (_, attempt) = await api.start();
+    final (_, attempt) = await api.start(delivery: NativeDelivery.code);
     final (_, session) = await api.complete(attempt!, code: '123456');
     rows = [signInRow(0, client: 'app'), signInRow(1)];
     server.routes[_end] = (_) => json({'status': 'revoked'});

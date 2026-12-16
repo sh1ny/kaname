@@ -28,6 +28,7 @@ import '../server/fake_server_address_store.dart';
 import '../server/fake_server_health.dart';
 import '../support/pump_shell.dart';
 import '../support/test_sessions.dart';
+import 'support/native_browser.dart' show Browser;
 import 'support/native_installation.dart';
 import 'support/web_session_support.dart';
 
@@ -76,6 +77,8 @@ Future<ShellHarness> _pump(
   health: health ?? FakeServerHealth(),
   realGate: true,
   extraOverrides: <Override>[
+    desktopListenerProvider.overrideWithValue(Browser()..blocked = true),
+    nativeLauncherProvider.overrideWithValue((_) async => true),
     webSessionPlatformProvider.overrideWithValue(null),
     signInChannelProvider.overrideWithValue(null),
     desktopAccountProvider.overrideWith((_) async => desktop),
@@ -145,6 +148,8 @@ void main() {
           case 'begin':
             return json({
               'attemptId': 'a' * 43,
+              'nativeReturn': 1,
+              'delivery': 'code',
               'authorizationUrl': 'https://login.eveonline.com/oauth',
             });
           case 'complete':
@@ -171,8 +176,10 @@ void main() {
         _answerHealth(health);
         await t.pumpAndSettle();
         final account = app.container.read(accountProvider.notifier);
-        await account.start();
-        await account.complete();
+        await account.complete(
+          (await account.reserve(delivery: NativeDelivery.code)).$2!,
+          code: 'a' * 22,
+        );
         await t.pumpAndSettle();
         checking = true;
         await t.tap(find.text('Check again'));
@@ -188,8 +195,10 @@ void main() {
           checking = false;
           token = 'c' * 43;
           await account.signOut();
-          await account.start();
-          await account.complete();
+          await account.complete(
+            (await account.reserve(delivery: NativeDelivery.code)).$2!,
+            code: 'a' * 22,
+          );
         }
         held.complete(
           json({
@@ -481,6 +490,8 @@ void main() {
             case 'begin':
               return json({
                 'attemptId': 'a' * 43,
+                'nativeReturn': 1,
+                'delivery': 'code',
                 'authorizationUrl': 'https://login.eveonline.com/oauth',
               });
             case 'complete':
@@ -519,8 +530,8 @@ void main() {
         });
         addTearDown(client.close);
         final api = ConnectedAccount(_server, client, native: true);
-        final (_, attempt) = await api.start();
-        final (_, session) = await api.complete(attempt!);
+        final (_, attempt) = await api.start(delivery: NativeDelivery.code);
+        final (_, session) = await api.complete(attempt!, code: 'a' * 22);
         final target = session!.moveFor(session.pilot, '7');
         expect(
           await desktop.take(target),
@@ -549,8 +560,10 @@ void main() {
         await tester.pump();
         await http.runWithClient(() async {
           final login = harness.container.read(accountProvider.notifier);
-          await login.start();
-          await login.complete();
+          await login.complete(
+            (await login.reserve(delivery: NativeDelivery.code)).$2!,
+            code: 'a' * 22,
+          );
         }, () => client);
         _answerHealth(health);
         await tester.pumpAndSettle();
@@ -603,8 +616,11 @@ void main() {
         'admin': false,
       };
       return switch (request.url.pathSegments.last) {
+        'native-return' => json({'nativeReturn': 1}),
         'begin' => json({
           'attemptId': 'a' * 43,
+          'nativeReturn': 1,
+          'delivery': 'code',
           'authorizationUrl': 'https://login.eveonline.com/oauth',
         }),
         'complete' => json({...viewer, 'session': 'b' * 43}),
@@ -625,18 +641,14 @@ void main() {
 
       await tester.tap(find.byKey(SignInKeys.button));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Use a code instead'));
+      await tester.pumpAndSettle();
       // The frame stays unmounted while the typed-code flow runs.
       expect(find.byType(AppFrame), findsNothing);
       expect(find.byKey(SignInKeys.code), findsOne);
       expect(find.byKey(SignInKeys.finish), findsOne);
 
-      await tester.enterText(
-        find.descendant(
-          of: find.byKey(SignInKeys.code),
-          matching: find.byType(TextField),
-        ),
-        'typed-code',
-      );
+      await tester.enterText(find.byKey(SignInKeys.code), 'typed-code');
       await tester.tap(find.byKey(SignInKeys.finish));
       await tester.pumpAndSettle();
 
@@ -651,8 +663,11 @@ void main() {
   ) async {
     final client = MockClient((request) async {
       return switch (request.url.pathSegments.last) {
+        'native-return' => json({'nativeReturn': 1}),
         'begin' => json({
           'attemptId': 'a' * 43,
+          'nativeReturn': 1,
+          'delivery': 'code',
           'authorizationUrl': 'https://login.eveonline.com/oauth',
         }),
         'complete' => json({'status': 'refused'}, 403),
@@ -673,13 +688,9 @@ void main() {
 
       await tester.tap(find.byKey(SignInKeys.button));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.descendant(
-          of: find.byKey(SignInKeys.code),
-          matching: find.byType(TextField),
-        ),
-        'typed-code',
-      );
+      await tester.tap(find.text('Use a code instead'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(SignInKeys.code), 'typed-code');
       await tester.tap(find.byKey(SignInKeys.finish));
       await tester.pumpAndSettle();
 

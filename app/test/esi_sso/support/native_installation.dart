@@ -5,9 +5,11 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/data/device_store.dart';
 import 'package:kaname_app/esi_sso/data/native_installation.dart';
 import 'package:kaname_app/esi_sso/data/native_records.dart';
+import 'package:kaname_app/esi_sso/data/native_return.dart';
 import 'package:kaname_app/esi_sso/data/native_session_store.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/native_installation.dart';
@@ -37,6 +39,8 @@ final class SavedApp {
         'begin' => http.Response(
           jsonEncode({
             'attemptId': 'a' * 43,
+            'nativeReturn': 1,
+            'delivery': 'code',
             'authorizationUrl': 'https://login.eveonline.com/oauth',
           }),
           200,
@@ -50,8 +54,10 @@ final class SavedApp {
       };
   Future<void> login(WidgetTester t, ShellHarness h) async {
     final owner = h.container.read(accountProvider.notifier);
-    await owner.start();
-    await owner.complete();
+    await owner.complete(
+      (await owner.reserve(delivery: NativeDelivery.code)).$2!,
+      code: 'a' * 22,
+    );
     await t.pumpAndSettle();
   }
 
@@ -138,6 +144,8 @@ final class SavedApp {
     ServerTarget? target,
     bool phone = false,
     bool localTest = false,
+    DesktopListener? browser,
+    Future<bool> Function(Uri)? launch,
   }) async {
     health = FakeServerHealth();
     final h = await pumpShell(
@@ -148,6 +156,8 @@ final class SavedApp {
       health: health,
       target: target ?? ConfiguredServer(base),
       extraOverrides: [
+        if (browser != null) desktopListenerProvider.overrideWithValue(browser),
+        if (launch != null) nativeLauncherProvider.overrideWithValue(launch),
         nativeInstallationProvider.overrideWithValue(
           NativeInstallation(store: store, phone: phone, localTest: localTest),
         ),

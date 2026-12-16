@@ -61,6 +61,8 @@ Future<ConnectedSession> _login({
     (r) async => switch (r.url.pathSegments.last) {
       'begin' => _json({
         'attemptId': _token,
+        'nativeReturn': 1,
+        'delivery': 'code',
         'authorizationUrl': 'https://login.eveonline.com/oauth',
       }),
       'complete' => _json({...viewer, 'session': token}),
@@ -70,8 +72,8 @@ Future<ConnectedSession> _login({
   );
   addTearDown(client.close);
   final account = ConnectedAccount(_origin, client, native: false);
-  final (_, attempt) = await account.start();
-  final (_, session) = await account.complete(attempt!);
+  final (_, attempt) = await account.start(delivery: NativeDelivery.code);
+  final (_, session) = await account.complete(attempt!, code: 'a' * 22);
   return session!;
 }
 
@@ -754,8 +756,10 @@ void main() {
               const CustomScrollView(slivers: [AccountCharacters()]),
             );
             final account = container.read(accountProvider.notifier);
-            await account.start();
-            await account.complete(code: 'sign-in');
+            await account.complete(
+              (await account.reserve(delivery: NativeDelivery.code)).$2!,
+              code: 'sign-in',
+            );
             await tester.pumpAndSettle();
             expect(find.text(_account), findsNothing);
             expect(
@@ -764,8 +768,11 @@ void main() {
             );
             expect(find.text('Copy account ID'), findsNothing);
 
-            await account.linkCharacter();
-            final completing = account.complete(code: 'link-alt');
+            final (_, attempt) = await account.reserve(
+              delivery: NativeDelivery.code,
+              link: true,
+            );
+            final completing = account.complete(attempt!, code: 'link-alt');
             await Future.any([
               linkSent.future,
               completing.then((_) => fail('The link reply was not held')),
@@ -789,6 +796,8 @@ void main() {
             (request) async => switch (_method(request)) {
               'begin' => _json({
                 'attemptId': _token,
+                'nativeReturn': 1,
+                'delivery': 'code',
                 'authorizationUrl': 'https://login.eveonline.com/oauth',
               }),
               'complete'

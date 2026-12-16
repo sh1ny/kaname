@@ -23,18 +23,18 @@ Count data rows from 1. `red` means new or changed coverage, not a result from p
 | native-session → Sign-out and interrupted removal exclude the old session | Sign-out is unconfirmed | `app/test/esi_sso/account_recovery_test.dart` | Sign-out is unconfirmed | green |
 | native-session → Sign-out and interrupted removal exclude the old session | Neither store can record sign-out | `app/test/esi_sso/account_recovery_test.dart` | Neither store can record sign-out | green |
 | native-session → Sign-out and interrupted removal exclude the old session | Restart during a membership change | `app/test/esi_sso/account_recovery_test.dart` | Restart during a membership change | green |
-| native-session → Start one native browser attempt | Start and reopen | `app/test/esi_sso/native_waiting_sheet_test.dart` | Start and reopen | red |
-| native-session → Start one native browser attempt | A new client reaches an older server | `app/test/esi_sso/native_waiting_sheet_test.dart` | A new client reaches an older server | red |
-| native-session → Start one native browser attempt | Start fails | `app/test/esi_sso/native_waiting_sheet_test.dart` | Start fails | red |
-| native-session → Start one native browser attempt | Browser launch fails | `app/test/esi_sso/native_waiting_sheet_test.dart` | Browser launch fails | red |
-| native-session → Start one native browser attempt | Cancel or replace the attempt | `app/test/esi_sso/native_waiting_sheet_test.dart` | Cancel or replace the attempt | red |
-| native-session → Start one native browser attempt | Repeated cancellations free capacity | `app/test/esi_sso/native_attempt_test.dart`; `server/kaname_server/test/integration/esi/native_cancel_test.dart` | Repeated cancellations free capacity | red |
-| native-session → Start one native browser attempt | No answer arrives | `app/test/esi_sso/native_waiting_sheet_test.dart` | No answer arrives | red |
-| native-session → Use a code only by request | A computer cannot listen | `app/test/esi_sso/native_waiting_sheet_test.dart` | A computer cannot listen | red |
-| native-session → Use a code only by request | The first answer wins while the pilot considers a code | `app/test/esi_sso/native_waiting_sheet_test.dart` | The first answer wins while the pilot considers a code | red |
-| native-session → Use a code only by request | Start a code attempt | `app/test/esi_sso/native_waiting_sheet_test.dart` | Start a code attempt | red |
-| native-session → Use a code only by request | Correct a code | `app/test/esi_sso/native_waiting_sheet_test.dart` | Correct a code | red |
-| native-session → Use a code only by request | A code no longer works | `app/test/esi_sso/native_waiting_sheet_test.dart` | A code no longer works | red |
+| native-session → Start one native browser attempt | Start and reopen | `app/test/esi_sso/native_waiting_sheet_test.dart` | Start and reopen | green |
+| native-session → Start one native browser attempt | A new client reaches an older server | `app/test/esi_sso/native_waiting_sheet_test.dart` | A new client reaches an older server | green |
+| native-session → Start one native browser attempt | Start fails | `app/test/esi_sso/native_waiting_sheet_test.dart` | Start fails | green |
+| native-session → Start one native browser attempt | Browser launch fails | `app/test/esi_sso/native_waiting_sheet_test.dart` | Browser launch fails | green |
+| native-session → Start one native browser attempt | Cancel or replace the attempt | `app/test/esi_sso/native_waiting_sheet_test.dart` | Cancel or replace the attempt | green |
+| native-session → Start one native browser attempt | Repeated cancellations free capacity | `app/test/esi_sso/native_attempt_test.dart`; `server/kaname_server/test/integration/esi/native_cancel_test.dart` | Repeated cancellations free capacity | green |
+| native-session → Start one native browser attempt | No answer arrives | `app/test/esi_sso/native_waiting_sheet_test.dart` | No answer arrives | green |
+| native-session → Use a code only by request | A computer cannot listen | `app/test/esi_sso/native_waiting_sheet_test.dart` | A computer cannot listen | green |
+| native-session → Use a code only by request | The first answer wins while the pilot considers a code | `app/test/esi_sso/native_waiting_sheet_test.dart` | The first answer wins while the pilot considers a code | green |
+| native-session → Use a code only by request | Start a code attempt | `app/test/esi_sso/native_waiting_sheet_test.dart` | Start a code attempt | green |
+| native-session → Use a code only by request | Correct a code | `app/test/esi_sso/native_waiting_sheet_test.dart` | Correct a code | green |
+| native-session → Use a code only by request | A code no longer works | `app/test/esi_sso/native_waiting_sheet_test.dart` | A code no longer works | green |
 | native-session → Complete only the current action | Sign-in succeeds | `app/test/esi_sso/native_sign_in_page_test.dart` | Sign-in succeeds | red |
 | native-session → Complete only the current action | EVE cancels or fails | `app/test/esi_sso/native_sign_in_page_test.dart` | EVE cancels or fails | red |
 | native-session → Complete only the current action | Sign-in confirmation is uncertain | `app/test/esi_sso/native_sign_in_page_test.dart` | Sign-in confirmation is uncertain | red |
@@ -183,11 +183,11 @@ Use the row number to find the test and run the whole file, not just the named e
 
 ## 10. Own the attempt and show the waiting sheet
 
-- [ ] 10.1 Write failing rows 18 to 25, including the client half of 23. Exercise all four entry points, repeated presses, failure before launch, return before launch settles, cancellation during begin or storage, release timeout and late success. Assert browser and server call order, exact URL reuse, retries and focus.
-- [ ] 10.2 Implement one native attempt owner, the support probe, echoed choice check, launcher and localized waiting sheet. Keep the sheet independent of Settings and of web sign-in. Handle unsupported, disabled, busy, offline, bind and launch failures. Write C9 into "Start one native browser attempt". Pass rows 18 to 21 and mark them green. Pass the bind failure, cancel and retry cases of row 25.
-- [ ] 10.3 Invalidate locally before release. Send one bounded request to the original server, including for a late reservation. Serialize a new start behind that release. Retain the five-minute deadline through reopen and distinguish obsolete pages from current answers. Pass rows 22 and 24 and mark them green. Repeat row 4 during browser return. Verify storage and target changes cannot resurrect a wait.
-- [ ] 10.4 Write failing rows 26 to 29 and complete the code-switch cases in 23 and 25. Race a return against Back, confirmation and Enter. Exercise a failed release, expired original wait, empty entry, paste with whitespace, incorrect code, spent code and fresh approval.
-- [ ] 10.5 Implement the explanation, explicit switch, obscured field and correction states. Write C15 into "Use a code only by request". Pass rows 23 and 25 to 29 and mark them green. Retire the implicit typed flow and update all affected callers and tests. Verify the approved wording and keyboard actions against the code help in `deploy/README.md`.
+- [x] 10.1 Write failing rows 18 to 25, including the client half of 23. Exercise all four entry points, repeated presses, failure before launch, return before launch settles, cancellation during begin or storage, release timeout and late success. Assert browser and server call order, exact URL reuse, retries and focus.
+- [x] 10.2 Implement one native attempt owner, the support probe, echoed choice check, launcher and localized waiting sheet. Keep the sheet independent of Settings and of web sign-in. Handle unsupported, disabled, busy, offline, bind and launch failures. Write C9 into "Start one native browser attempt". Pass rows 18 to 21 and mark them green. Pass the bind failure, cancel and retry cases of row 25.
+- [x] 10.3 Invalidate locally before release. Send one bounded request to the original server, including for a late reservation. Serialize a new start behind that release. Retain the five-minute deadline through reopen and distinguish obsolete pages from current answers. Pass rows 22 and 24 and mark them green. Repeat row 4 during browser return. Verify storage and target changes cannot resurrect a wait.
+- [x] 10.4 Write failing rows 26 to 29 and complete the code-switch cases in 23 and 25. Race a return against Back, confirmation and Enter. Exercise a failed release, expired original wait, empty entry, paste with whitespace, incorrect code, spent code and fresh approval.
+- [x] 10.5 Implement the explanation, explicit switch, obscured field and correction states. Write C15 into "Use a code only by request". Pass rows 23 and 25 to 29 and mark them green. Retire the implicit typed flow and update all affected callers and tests. Verify the approved wording and keyboard actions against the code help in `deploy/README.md`.
 
 ## 11. Confirm sign-in and reconcile character actions
 

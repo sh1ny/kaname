@@ -1,4 +1,8 @@
 import 'native_installation.dart';
+import 'native_return.dart';
+
+/// Creates the process listener when a desktop request needs one.
+DesktopListener? desktopListener() => null;
 
 /// Web and browser sessions are connected-only.
 const hasDesktopHolder = false;

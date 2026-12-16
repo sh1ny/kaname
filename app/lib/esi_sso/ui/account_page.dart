@@ -1,13 +1,11 @@
 import 'dart:async';
 import 'dart:math' show max;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kaname_client/kaname_client.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../settings/settings_sections.dart';
@@ -108,7 +106,6 @@ final class _AccountCharactersState extends ConsumerState<AccountCharacters> {
   final _heading = FocusNode(skipTraversal: true);
   final _notice = FocusNode(skipTraversal: true);
   final _more = FocusNode();
-  final _code = TextEditingController();
   final _firstNew = GlobalKey();
   int? _newRow;
   Timer? _timer;
@@ -131,7 +128,6 @@ final class _AccountCharactersState extends ConsumerState<AccountCharacters> {
     _heading.dispose();
     _notice.dispose();
     _more.dispose();
-    _code.dispose();
     _timer?.cancel();
     super.dispose();
   }
@@ -237,15 +233,11 @@ final class _AccountCharactersState extends ConsumerState<AccountCharacters> {
         }
       });
     }
-    ref.listen(accountProvider, (_, next) {
-      if (next is AccountIdle) _code.clear();
-    });
     if (state is MemberRosterLoading) _loading();
     final busy = ref.watch(signInProvider);
     final tracked = busy.attempt;
     final writing = busy.starting || tracked != null;
     final web = ref.watch(webSessionPlatformProvider) != null;
-    final notifier = ref.read(accountProvider.notifier);
     final complete = batch?.next == null;
     final count = batch?.characters.length ?? 0;
     final total = batch?.total ?? 0;
@@ -305,44 +297,6 @@ final class _AccountCharactersState extends ConsumerState<AccountCharacters> {
                     ),
                 ],
               ),
-              if (account case AccountBrowser(attempt: final attempt)
-                  when attempt.linking) ...[
-                Text(l.esiRosterLinkInstruction),
-                if (account.notice != AccountNotice.none)
-                  AccountNoticeLine(account.notice, browser: true),
-                Wrap(
-                  children: [
-                    FilledButton(
-                      onPressed: () => launchUrl(
-                        attempt.url,
-                        mode: LaunchMode.externalApplication,
-                      ),
-                      child: Text(l.esiOpenBrowser),
-                    ),
-                    TextButton(
-                      onPressed: notifier.cancel,
-                      child: Text(l.esiCancel),
-                    ),
-                  ],
-                ),
-                if (!kIsWeb)
-                  TextField(
-                    controller: _code,
-                    obscureText: true,
-                    enableSuggestions: false,
-                    autocorrect: false,
-                    decoration: InputDecoration(labelText: l.esiCompletionCode),
-                  ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilledButton.tonal(
-                    onPressed: () => notifier.complete(
-                      code: kIsWeb ? null : _code.text.trim(),
-                    ),
-                    child: Text(l.esiRosterFinishLink),
-                  ),
-                ),
-              ],
               if (web && tracked != null && ready != null && idle)
                 Semantics(
                   liveRegion: true,

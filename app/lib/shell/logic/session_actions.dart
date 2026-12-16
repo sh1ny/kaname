@@ -13,7 +13,7 @@ final accountBusyProvider = Provider<bool>((ref) {
   final state = ref.watch(accountProvider);
   if (state is AccountUnlinkRecovery ||
       state is AccountWorking ||
-      state is AccountBrowser) {
+      ref.watch(nativeFlowProvider.select((s) => s != null && !s.inline))) {
     return true;
   }
   if (state.connected == null) return false;

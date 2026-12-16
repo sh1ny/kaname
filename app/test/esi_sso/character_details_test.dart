@@ -7,11 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kaname_app/esi_sso/data/account_types.dart';
+import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/data/desktop_platform.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/character_access.dart';
 import 'package:kaname_app/esi_sso/ui/account_page.dart';
 import 'package:kaname_app/esi_sso/ui/esi_account_section.dart';
+import 'package:kaname_app/esi_sso/ui/native_waiting_sheet.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/server/logic/server_status.dart';
@@ -22,6 +24,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../support/pump_shell.dart';
 import 'support/gate_support.dart' show AnsweringHealth;
+import 'support/native_browser.dart' show Browser;
 import 'support/web_session_support.dart';
 
 const _allow = 'Allow on EVE Online';
@@ -162,11 +165,15 @@ final class _Scene {
       requests.add(args);
     }
     switch (action) {
+      case 'native-return':
+        return json({'nativeReturn': 1});
       case 'begin':
       case 'character-allow':
         await beginHold?.future;
         return json({
           'attemptId': 'a' * 43,
+          'nativeReturn': 1,
+          'delivery': 'code',
           'authorizationUrl': 'https://login.eveonline.com/authorize',
         });
       case 'complete':
@@ -256,6 +263,8 @@ final class _Scene {
     await http.runWithClient(() async {
       final c = ProviderContainer.test(
         overrides: [
+          desktopListenerProvider.overrideWithValue(Browser()..blocked = true),
+          nativeLauncherProvider.overrideWithValue((_) async => true),
           desktopAccountProvider.overrideWith(
             (_) async => noComputer ? null : computer,
           ),
@@ -266,8 +275,10 @@ final class _Scene {
         ],
       );
       final account = c.read(accountProvider.notifier);
-      await account.start();
-      await account.complete(code: '');
+      await account.complete(
+        (await account.reserve(delivery: NativeDelivery.code)).$2!,
+        code: '',
+      );
       await t.pumpWidget(
         UncontrolledProviderScope(
           container: c,
@@ -281,7 +292,7 @@ final class _Scene {
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context)
                   .copyWith(textScaler: TextScaler.linear(scale)),
-              child: child!,
+              child: NativeFlowHost(child: child!),
             ),
             home: const Scaffold(
               body: SingleChildScrollView(
@@ -318,11 +329,17 @@ Future<void> _press(WidgetTester t, String label) async {
   await t.ensureVisible(finder);
   await t.tap(finder);
   await t.pumpAndSettle();
+  if (find
+      .widgetWithText(FilledButton, 'Use a code instead')
+      .evaluate()
+      .isNotEmpty) {
+    await _press(t, 'Use a code instead');
+  }
 }
 
 Future<void> _codePress(WidgetTester t) async {
   await t.enterText(find.widgetWithText(TextField, _code), 'a' * 22);
-  await _press(t, 'Continue');
+  await _press(t, 'Finish sign-in');
 }
 
 Future<void> _allowPress(WidgetTester t) async {
@@ -756,8 +773,10 @@ void main() {
         ],
       );
       final account = app.container.read(accountProvider.notifier);
-      await account.start();
-      await account.complete(code: '');
+      await account.complete(
+        (await account.reserve(delivery: NativeDelivery.code)).$2!,
+        code: '',
+      );
       await t.pumpAndSettle();
       await _press(t, 'Details');
       expect(find.text(_take), findsNothing);
@@ -1050,7 +1069,7 @@ void main() {
   }
   for (final step in ['begin', 'invalid', 'success']) {
     testWidgets(
-      'Escape during native approval leaves no hidden code prompt: $step',
+      'Escape cancels before submission but not during checking: $step',
       (t) async {
         final s = _Scene()..permission = 'none';
         final hold = Completer<void>();
@@ -1071,6 +1090,11 @@ void main() {
           await t.pumpAndSettle();
           hold.complete();
           await t.pumpAndSettle();
+          if (step == 'invalid') {
+            expect(find.textContaining("code doesn't match"), findsOneWidget);
+            await t.sendKeyEvent(LogicalKeyboardKey.escape);
+            await t.pumpAndSettle();
+          }
           expect(find.widgetWithText(TextField, _code), findsNothing);
           expect(c.read(characterAccessProvider).work, AccessWork.idle);
           if (step == 'success') {

@@ -4895,6 +4895,134 @@ class AppLocalizationsEn extends AppLocalizations {
       'Kaname doesn\'t save sign-ins to http://localhost, because that address is only for testing on one device. You\'ll have to sign in again each time you open Kaname. Nothing on your account changes.';
 
   @override
+  String get nativeWait => 'Finish on EVE Online in your browser';
+
+  @override
+  String get nativeExpect => 'Kaname will notice when you approve.';
+
+  @override
+  String get nativeExpectPhone =>
+      'When you approve, the page there brings you back to Kaname.';
+
+  @override
+  String get nativeHelp => 'The browser didn\'t hand back to Kaname?';
+
+  @override
+  String get nativeReopen => 'Open the page again';
+
+  @override
+  String get nativeReopened => 'The page is open in your browser again.';
+
+  @override
+  String get nativeLaunch => 'Kaname couldn\'t open your browser.';
+
+  @override
+  String get nativeDefault =>
+      'Check that this computer has a default browser, then try again.';
+
+  @override
+  String get nativeDefaultPhone =>
+      'Check that this phone has a default browser, then try again.';
+
+  @override
+  String get nativeChecking => 'Checking your sign-in…';
+
+  @override
+  String get nativeTimeout => 'Nothing came back from EVE Online';
+
+  @override
+  String get nativeApproveHere =>
+      'Approve on this computer. Kaname can\'t take an approval made on another one.';
+
+  @override
+  String get nativeApprovePhone =>
+      'Approve on this phone. Kaname can\'t take an approval made on another device.';
+
+  @override
+  String get nativeBusy => 'Kaname is busy right now. Try again in a moment.';
+
+  @override
+  String get nativeOffline => 'Kaname can\'t be reached to sign in. Try again.';
+
+  @override
+  String get nativeInstead => 'Use a code instead';
+
+  @override
+  String get nativeBind => 'The browser can\'t hand back to Kaname here';
+
+  @override
+  String get nativeBindHelp =>
+      'Something on this computer is in the way. You can sign in with a code from the browser page instead.';
+
+  @override
+  String get nativeUpdate =>
+      'This Kaname server can\'t sign you in from this app yet.';
+
+  @override
+  String get nativeUpdateLink =>
+      'This Kaname server can\'t add characters from this app yet.';
+
+  @override
+  String get nativeUpdateRenew =>
+      'This Kaname server can\'t sign characters in again from this app yet.';
+
+  @override
+  String get nativeUpdateAllow =>
+      'This Kaname server can\'t add permissions from this app yet.';
+
+  @override
+  String get nativeUpdateHelp => 'It needs an update from whoever runs it.';
+
+  @override
+  String get nativeFinish =>
+      'Finish on EVE Online in your browser. Kaname will notice.';
+
+  @override
+  String get nativeFinishPhone =>
+      'Finish on EVE Online in your browser. When you approve, the page there brings you back to Kaname.';
+
+  @override
+  String nativeAs(String name) {
+    return 'Approve as $name. If EVE Online signs you in as another character, choose Switch character first.';
+  }
+
+  @override
+  String get nativeEarlier =>
+      'That page was from an earlier sign-in. Finish in the newest one. Open the page again brings it up.';
+
+  @override
+  String get nativeExplain =>
+      'Kaname opens EVE Online once more. After you approve, the page shows a code. Copy it and enter it here.';
+
+  @override
+  String get nativeExplainPhone =>
+      'If the page in your browser shows Open Kaname, press that instead.';
+
+  @override
+  String get nativeBack => 'Back';
+
+  @override
+  String get nativeEnter =>
+      'Approve in your browser, then enter the code it shows.';
+
+  @override
+  String get nativeEmpty => 'Enter the code from your browser.';
+
+  @override
+  String get nativeMismatch =>
+      'That code doesn\'t match. Copy it again from the browser page.';
+
+  @override
+  String get nativeEnded => 'This code no longer works';
+
+  @override
+  String get nativeValidity =>
+      'A code works once, for about 5 minutes. Get a new one, or close this and sign in without a code.';
+
+  @override
+  String get nativeFresh => 'Get a new code';
+
+  @override
   String get gateUnreachableBody => 'Check your connection and try again.';
 
   @override

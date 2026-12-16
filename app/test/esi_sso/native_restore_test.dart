@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/data/native_installation.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/session_gate.dart';
@@ -34,8 +35,12 @@ void main() {
         final h = await app.pump(t, app.auth);
         app.up();
         final owner = h.container.read(accountProvider.notifier);
-        if (pendingSave) await owner.start();
-        final issued = pendingSave ? owner.complete() : null;
+        final issued = pendingSave
+            ? owner.complete(
+                (await owner.reserve(delivery: NativeDelivery.code)).$2!,
+                code: 'a' * 22,
+              )
+            : null;
         await blocked.future;
         final target = h.container.read(serverTargetProvider.notifier);
         await target.change('https://kaname.test/other/');

@@ -10,6 +10,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../settings/settings_sections.dart';
 import '../data/account_types.dart';
 import '../data/connected_account.dart';
+import '../data/native_records.dart';
 import '../logic/account.dart';
 import '../logic/account_actions.dart';
 import '../logic/member_roster.dart';
@@ -22,7 +23,10 @@ Future<void> showAccountAdd(BuildContext context, WidgetRef ref) async {
   final actor = ref.read(connectedAccountBindingProvider);
   if (actor == null) return;
   final l = AppLocalizations.of(context);
-  final router = GoRouter.maybeOf(context);
+  final location =
+      GoRouter.maybeOf(context)?.routeInformationProvider.value.uri
+          .toString() ??
+      accountPath;
   await showDialog<void>(
     context: context,
     builder: (dialog) => Consumer(
@@ -69,13 +73,10 @@ Future<void> showAccountAdd(BuildContext context, WidgetRef ref) async {
                         );
                       } else {
                         unawaited(
-                          view.read(accountProvider.notifier).linkCharacter(),
+                          view
+                              .read(nativeFlowProvider.notifier)
+                              .start(NativeAction.link, destination: location),
                         );
-                        if (router != null &&
-                            router.routeInformationProvider.value.uri.path !=
-                                accountPath) {
-                          router.go(accountPath);
-                        }
                       }
                       Navigator.pop(dialog);
                     },

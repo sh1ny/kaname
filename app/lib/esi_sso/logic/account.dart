@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:kaname_client/kaname_client.dart';
 import 'package:kaname_esi/kaname_esi.dart' show EsiRefusalReason;
+import 'package:kaname_esi_sso/kaname_esi_sso.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
@@ -14,10 +16,14 @@ import '../data/desktop_platform.dart';
 import '../data/member_account_client.dart';
 import '../data/native_installation.dart';
 import '../data/native_records.dart';
+import '../data/native_return.dart';
+import '../data/phone_return.dart';
 import '../data/session_credential.dart';
 import '../data/web_session_platform.dart';
 import 'native_installation.dart';
 import 'session_platform.dart';
+
+part 'native_attempt.dart';
 
 /// A confirmed request's effects. On a lost reply only the local half is known.
 typedef RemovalEffect = ({
@@ -295,22 +301,6 @@ final class ViewerCheckSkipped extends ViewerCheck {
   const ViewerCheckSkipped();
 }
 
-/// The current app must complete the same CCP attempt with the browser proof.
-final class AccountBrowser extends AccountState {
-  /// Stores the attempt for this app only.
-  const AccountBrowser(
-    super.connected,
-    this.attempt, {
-    this.notice = AccountNotice.none,
-  });
-
-  /// Read-only URL and private proof kept by the data boundary.
-  final ConnectedAttempt attempt;
-
-  /// Fixed outcome from attempting to complete early.
-  final AccountNotice notice;
-}
-
 /// One in-memory session and sign-in flow per app instance.
 final accountProvider = NotifierProvider<AccountNotifier, AccountState>(
   AccountNotifier.new,
@@ -457,7 +447,6 @@ final class AccountNotifier extends Notifier<AccountState> {
   ServerTarget? _target;
   WebSessionPlatform? _web;
   int _epoch = 0;
-  DateTime? _nextComplete;
   ({String origin, SessionCredential credential, Future<void> check})?
   _checking;
   Timer? _retryTimer;
@@ -472,7 +461,6 @@ final class AccountNotifier extends Notifier<AccountState> {
     _epoch++;
     _api = null;
     _erasure = null;
-    _nextComplete = null;
     _checking = null;
     _failures = 0;
     _retryTimer?.cancel();
@@ -725,80 +713,54 @@ final class AccountNotifier extends Notifier<AccountState> {
   /// Whether connected auth may send credentials to the configured origin.
   bool get canConnect => _api?.secure ?? false;
 
-  /// Starts identity sign-in or requests the scopes for the existing viewer.
-  Future<void> start({bool scoped = false}) =>
-      _start(scoped: scoped, link: false);
-
-  /// Starts a separate identity-only browser attempt for an alt.
-  Future<void> linkCharacter() => _start(scoped: false, link: true);
-
-  Future<void> _start({required bool scoped, required bool link}) async {
-    if (state is! AccountIdle ||
-        ref.read(nativeInstallationProvider)?.changing != null) {
-      return;
+  /// Reserves on the captured server. Only the flow owner launches a browser.
+  Future<(AccountNotice, ConnectedAttempt?)> reserve({
+    required NativeDelivery delivery,
+    int? port,
+    bool link = false,
+    PermissionTarget? target,
+    void Function()? unsupported,
+  }) async {
+    final before = state;
+    final actor = before.connected;
+    final api = actor?.authority ?? _api;
+    if (before is! AccountIdle ||
+        before.check == NativeCheck.checking ||
+        before.check == NativeCheck.unreachable ||
+        ref.read(nativeInstallationProvider)?.changing != null ||
+        api == null ||
+        !api.secure ||
+        (link || target != null) && actor == null) {
+      return (AccountNotice.unavailable, null);
     }
-    if (state case AccountIdle(
-      check: NativeCheck.checking || NativeCheck.unreachable,
-    )) {
-      return;
-    }
-    final connected = state.connected;
-    final api = _api;
-    if (api == null || !api.secure || (scoped || link) && connected == null) {
-      state = AccountIdle(
-        connected: connected,
-        rosterAction: link,
-        notice: AccountNotice.unavailable,
-      );
-      return;
-    }
-    if (scoped &&
-        connected != null &&
-        hasDesktopHolder &&
-        !(ref
-                .read(desktopAccountProvider)
-                .value
-                ?.permitsServerGrant(connected.pilot.characterId) ??
-            false)) {
-      state = AccountIdle(connected: connected, notice: AccountNotice.blocked);
-      return;
-    }
-    final epoch = ++_epoch;
-    state = AccountWorking(connected);
-    final (outcome, attempt) = await api.start(
-      session: scoped || link ? connected : null,
+    final epoch = _epoch;
+    final (notice, attempt) = await api.start(
+      delivery: delivery,
+      port: port,
       link: link,
+      session: link || target != null ? actor : null,
+      target: target,
+      unsupported: unsupported,
     );
-    if (!_current(epoch)) return;
-    _nextComplete = null;
-    var notice = outcome;
-    if (connected != null &&
-        _isWeb(connected) &&
-        outcome == AccountNotice.signedOut) {
-      return _refusedBySession(connected, epoch);
+    if (attempt == null &&
+        _current(epoch) &&
+        link &&
+        actor != null &&
+        _linkRefused(notice)) {
+      final checked = await _checkViewerAfterRefusal(actor, notice);
+      if (_current(epoch)) {
+        final lost = checked == AccountNotice.signedOut;
+        if (lost) _forgetSession();
+        state = AccountIdle(
+          connected: lost ? null : actor,
+          rosterAction: true,
+          sessionEnded: lost,
+          notice: checked,
+        );
+      }
+      return (checked, null);
     }
-    if (link &&
-        attempt == null &&
-        connected != null &&
-        !_isWeb(connected) &&
-        _linkRefused(outcome)) {
-      notice = await _checkViewerAfterRefusal(connected, outcome);
-      if (!_current(epoch)) return;
-    }
-    if (connected != null && notice == AccountNotice.signedOut) {
-      _forgetSession();
-    }
-    state = attempt == null
-        ? AccountIdle(
-            rosterAction: link,
-            sessionEnded:
-                link && connected != null && notice == AccountNotice.signedOut,
-            connected: link && notice == AccountNotice.signedOut
-                ? null
-                : connected,
-            notice: notice,
-          )
-        : AccountBrowser(connected, attempt);
+    return (notice, attempt);
   }
 
   static bool _linkRefused(AccountNotice notice) =>
@@ -814,13 +776,14 @@ final class AccountNotifier extends Notifier<AccountState> {
     _ => outcome,
   };
 
-  /// Completes the active browser attempt. Early requests never start a poll loop.
-  Future<void> complete({String? code}) async {
+  /// Submits the matching proof; the waiting owner admits just one answer.
+  Future<void> complete(
+    ConnectedAttempt attempt, {
+    required String code,
+  }) async {
     final before = state;
-    final api = _api;
-    if (before is! AccountBrowser || api == null) return;
-    final next = _nextComplete;
-    if (next != null && DateTime.now().isBefore(next)) return;
+    final api = before.connected?.authority ?? _api;
+    if (before is! AccountIdle || api == null) return;
     final native = before.connected == null
         ? ref.read(nativeInstallationProvider)
         : null;
@@ -846,7 +809,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     }
     AccountAddition? addition;
     final (outcome, updated) = await api.complete(
-      before.attempt,
+      attempt,
       code: code,
       session: before.connected,
       onAddition: (answer) => addition = answer,
@@ -861,26 +824,19 @@ final class AccountNotifier extends Notifier<AccountState> {
     }
     var notice = outcome;
     final session = before.connected;
-    if (session != null && before.attempt.linking && _linkRefused(outcome)) {
+    if (session != null && attempt.linking && _linkRefused(outcome)) {
       notice = await _checkViewerAfterRefusal(session, outcome);
       if (!_current(epoch)) return;
     }
     if (session != null && notice == AccountNotice.signedOut) _forgetSession();
-    final unknownLink =
-        before.attempt.linking && notice == AccountNotice.unavailable;
+    final unknownLink = attempt.linking && notice == AccountNotice.unavailable;
     if (notice == AccountNotice.memberLinked ||
         unknownLink ||
         addition is RefusedAddition &&
             (addition! as RefusedAddition).changedOwner) {
       ref.read(membershipEpochProvider.notifier).advance();
     }
-    _nextComplete = DateTime.now().add(const Duration(seconds: 2));
     state = switch (notice) {
-      AccountNotice.pending => AccountBrowser(
-        before.connected,
-        before.attempt,
-        notice: notice,
-      ),
       AccountNotice.signedOut => AccountIdle(
         sessionEnded: before.connected != null,
         notice: AccountNotice.signedOut,
@@ -890,7 +846,7 @@ final class AccountNotifier extends Notifier<AccountState> {
         notice: notice,
         addition: addition,
         unknownLink: unknownLink,
-        rosterAction: before.attempt.linking,
+        rosterAction: attempt.linking,
       ),
     };
     if (native != null && updated != null) {
@@ -1326,16 +1282,9 @@ final class AccountNotifier extends Notifier<AccountState> {
     }
   }
 
-  /// Releases this app's browser attempt or asks the native listener to stop.
+  /// Stops local PKCE. Connected attempts belong to [NativeFlow].
   void cancel() {
-    if (state case AccountBrowser(:final attempt)) {
-      _epoch++;
-      state = AccountIdle(
-        connected: state.connected,
-        rosterAction: attempt.linking,
-        notice: AccountNotice.cancelled,
-      );
-    } else if (_nativeState case AccountWorking(native: true)) {
+    if (_nativeState case AccountWorking(native: true)) {
       ref.read(desktopAccountProvider).value?.cancel();
     }
   }

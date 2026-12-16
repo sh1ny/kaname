@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kaname_app/esi_sso/data/account_types.dart';
+import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/ui/gate_page.dart';
 import 'package:kaname_app/esi_sso/ui/member_roster_panel.dart';
@@ -97,6 +98,8 @@ final class _Scene {
       case 'begin':
         return json({
           'attemptId': 'a' * 43,
+          'nativeReturn': 1,
+          'delivery': 'code',
           'authorizationUrl': 'https://login.eveonline.com/authorize',
         });
       case 'complete':
@@ -168,8 +171,10 @@ final class _Scene {
         ],
       );
       final a = c.read(accountProvider.notifier);
-      await a.start();
-      await a.complete(code: '');
+      await a.complete(
+        (await a.reserve(delivery: NativeDelivery.code)).$2!,
+        code: '',
+      );
       await t.pumpWidget(
         UncontrolledProviderScope(
           container: c,
@@ -466,8 +471,10 @@ void main() {
           expect(find.textContaining('Alt'), findsNothing);
           expect(find.text('Try again'), findsNothing);
           final account = c.read(accountProvider.notifier);
-          await account.start();
-          await account.complete(code: '');
+          await account.complete(
+            (await account.reserve(delivery: NativeDelivery.code)).$2!,
+            code: '',
+          );
           await t.pumpAndSettle();
           expect(
             find.textContaining('already deleted its EVE permission'),
@@ -491,8 +498,10 @@ void main() {
           owner.rejectConnected(c.read(accountProvider).connected!);
           await t.pumpAndSettle();
           if (replace) {
-            await owner.start();
-            await owner.complete(code: '');
+            await owner.complete(
+              (await owner.reserve(delivery: NativeDelivery.code)).$2!,
+              code: '',
+            );
             await t.pumpAndSettle();
           }
           hold.complete();

@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../data/account_types.dart';
@@ -56,8 +55,6 @@ final class _Sheet extends ConsumerStatefulWidget {
 enum _Stage { ask, transfer, ready, approve, remove, error, checking }
 
 final class _SheetState extends ConsumerState<_Sheet> {
-  final _code = TextEditingController();
-  final _field = FocusNode();
   final _heading = FocusNode(skipTraversal: true);
   final _cancel = FocusNode();
   final _error = FocusNode(skipTraversal: true);
@@ -89,8 +86,6 @@ final class _SheetState extends ConsumerState<_Sheet> {
 
   @override
   void dispose() {
-    _code.dispose();
-    _field.dispose();
     _heading.dispose();
     _cancel.dispose();
     _error.dispose();
@@ -219,13 +214,8 @@ final class _SheetState extends ConsumerState<_Sheet> {
     } else if (_local) {
       await _owner.allowLocal();
     } else {
-      await _owner.allowNative();
-      if (_current && _state.attempt != null) {
-        _sent = false;
-        _focus(_field);
-        await _openBrowser();
-        return;
-      }
+      await _owner.allowNative(renewal: widget.renewal);
+      return;
     }
     _approved();
   }
@@ -235,34 +225,9 @@ final class _SheetState extends ConsumerState<_Sheet> {
       await _owner.reopenLocal();
       return;
     }
-    final native = _state.attempt;
-    if (native != null) {
-      try {
-        await launchUrl(native.url, mode: LaunchMode.externalApplication);
-      } on Exception {
-        // Keep the original attempt and the explicit Open button.
-      }
-    } else if (ref.read(signInProvider).attempt case final source?) {
+    if (ref.read(signInProvider).attempt case final source?) {
       ref.read(windowOpenerProvider).open()?.navigate(source.attempt.url);
     }
-  }
-
-  Future<void> _complete() async {
-    if (_sent || _state.attempt == null) return;
-    _sent = true;
-    await _owner.complete(_code.text.trim());
-    if (!_current) return;
-    if (_state.result == AccessResult.invalidCode) {
-      _sent = false;
-      _code.selection = TextSelection(
-        baseOffset: 0,
-        extentOffset: _code.text.length,
-      );
-      _focus(_field);
-      return;
-    }
-    _code.clear();
-    _approved();
   }
 
   void _approved() {
@@ -299,14 +264,18 @@ final class _SheetState extends ConsumerState<_Sheet> {
     }
     final web = ref.watch(webSessionPlatformProvider) != null;
     final flow = ref.watch(signInProvider);
-    if (web &&
+    if ((web || !_local) &&
         _stage == _Stage.approve &&
         state.work == AccessWork.idle &&
         _sent &&
         !_opened) {
       _opened = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _approved();
+        if (!web && state.result == AccessResult.none) {
+          _close();
+        } else {
+          _approved();
+        }
       });
     }
     final l = AppLocalizations.of(context);
@@ -464,27 +433,6 @@ final class _SheetState extends ConsumerState<_Sheet> {
           if (_local) line(l.characterSwitch);
           button(_move ? l.characterFinish : l.esiCancel, _close);
           button(l.gateOpenEve, _openBrowser, primary: true);
-        } else if (state.attempt != null) {
-          line(l.characterCode(_name));
-          body.add(
-            TextField(
-              controller: _code,
-              focusNode: _field,
-              autocorrect: false,
-              enableSuggestions: false,
-              onSubmitted: (_) => _complete(),
-              decoration: InputDecoration(
-                labelText: l.esiCompletionCode,
-                errorMaxLines: 4,
-                errorText: state.result == AccessResult.invalidCode
-                    ? l.characterCodeError
-                    : null,
-              ),
-            ),
-          );
-          button(_move ? l.characterFinish : l.esiCancel, _close);
-          button(l.gateOpenEve, _openBrowser);
-          button(l.characterContinue, _complete, primary: true);
         } else {
           line(l.esiBrowserInstruction, live: true);
         }

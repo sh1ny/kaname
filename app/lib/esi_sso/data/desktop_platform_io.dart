@@ -9,10 +9,15 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'account_types.dart';
+import 'desktop_return.dart';
 import 'device_store.dart';
 import 'native_account.dart';
 import 'native_installation.dart';
+import 'native_return.dart';
 import 'native_session_store.dart';
+
+/// Creates the process listener when a desktop request needs one.
+DesktopListener? desktopListener() => DesktopReturn();
 
 /// Returns only a directory the runner has excluded from device transfers.
 /// Failure disables saving. Never retry under a backup-eligible directory.

@@ -368,7 +368,7 @@ final signOutHereBusyProvider = Provider<bool>((ref) {
   final account = ref.watch(accountProvider);
   if (account is AccountUnlinkRecovery ||
       account is AccountWorking ||
-      account is AccountBrowser) {
+      ref.watch(nativeFlowProvider.select((s) => s != null && !s.inline))) {
     return true;
   }
   if (account.connected == null) return false;

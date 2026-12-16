@@ -15,6 +15,7 @@ import 'package:kaname_app/server/logic/server_target.dart';
 
 import 'support/character_server.dart';
 import 'support/gate_support.dart';
+import 'support/native_browser.dart' show Browser;
 import 'support/web_session_support.dart';
 
 void main() {
@@ -316,6 +317,7 @@ void main() {
 
   for (final returning in [false, true]) {
     test(returning ? 'An approval fails after the computer gives control back' : 'A native server approval returns the wrong character or too little access', () async {
+      final browser = Browser();
       var controls = returning;
       var releases = 0;
       var begins = 0;
@@ -345,10 +347,14 @@ void main() {
             desktop.returned = true;
             releases++;
             return json({'status': 'released'});
+          case 'native-return':
+            return json({'nativeReturn': 1});
           case 'character-allow':
             begins++;
             return json({
               'attemptId': 'a' * 43,
+              'delivery': 'desktop',
+              'nativeReturn': 1,
               'authorizationUrl': 'https://login.eveonline.com/authorize',
             });
           case 'complete':
@@ -369,19 +375,21 @@ void main() {
             (_, _) => AccountIdle(connected: session),
           ),
           desktopAccountProvider.overrideWith((_) async => desktop),
+          desktopListenerProvider.overrideWithValue(browser),
+          nativeLauncherProvider.overrideWithValue(browser.open),
         ],
       );
       access = container.read(characterAccessProvider.notifier);
       await access.open(alt);
       if (returning) await access.giveBack();
       await access.allowNative();
-      await access.complete('a' * 22);
+      await browser.answer(attempt: 'a' * 43);
       expect(getState().result, AccessResult.wrongCharacter);
       expect(getState().approvedName, 'Known');
       expect(getState().returned, returning);
-      expect(getState().attempt, isNull);
+      expect(browser.armed, isNull);
       await access.allowNative();
-      await access.complete('b' * 22);
+      await browser.answer(attempt: 'a' * 43);
       expect(getState().result, AccessResult.missingSkills);
       expect(getState().approvedName, isNull);
       expect(getState().returned, returning);

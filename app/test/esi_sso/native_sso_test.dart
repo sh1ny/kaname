@@ -650,8 +650,10 @@ END
     await http.runWithClient(() async {
       await container.read(desktopAccountProvider.future);
       final account = container.read(accountProvider.notifier);
-      await account.start();
-      await account.complete();
+      await account.complete(
+        (await account.reserve(delivery: NativeDelivery.code)).$2!,
+        code: 'a' * 22,
+      );
       expect(
         container.read(accountProvider).connected?.pilot.holder,
         'serverHeld',
@@ -1719,8 +1721,10 @@ BEGIN UPDATE setting SET value = OLD.value WHERE name = NEW.name; END
           }
           expect(await device.store.read(123), isNull);
           if (stop != 'cancel') {
-            await account.start();
-            await account.complete();
+            await account.complete(
+              (await account.reserve(delivery: NativeDelivery.code)).$2!,
+              code: 'a' * 22,
+            );
           } else {
             expect(
               (container.read(accountProvider) as AccountIdle).notice,
@@ -1950,10 +1954,17 @@ BEGIN UPDATE setting SET value = OLD.value WHERE name = NEW.name; END
       final server = _TakeServer();
       final api = ConnectedAccount(server.origin, server.client, native: true);
       final session = await server.signIn();
-      final (_, attempt) = await api.start(session: session);
+      final (_, attempt) = await api.start(
+        delivery: NativeDelivery.code,
+        session: session,
+      );
       server.viewerReply = () => http.Response('{"status":"unavailable"}', 503);
 
-      final (notice, updated) = await api.complete(attempt!, session: session);
+      final (notice, updated) = await api.complete(
+        attempt!,
+        code: 'a' * 22,
+        session: session,
+      );
 
       expect(notice, AccountNotice.unavailable);
       expect(updated, isNull);
@@ -2031,8 +2042,10 @@ Future<void> _withConnectedDesktop(
   await http.runWithClient(() async {
     await container.read(desktopAccountProvider.future);
     final account = container.read(accountProvider.notifier);
-    await account.start();
-    await account.complete();
+    await account.complete(
+      (await account.reserve(delivery: NativeDelivery.code)).$2!,
+      code: 'a' * 22,
+    );
     expect(
       container.read(accountProvider).connected?.pilot.holder,
       'serverHeld',
@@ -2137,8 +2150,8 @@ final class _TakeServer {
 
   Future<ConnectedSession> signIn() async {
     final api = ConnectedAccount(origin, client, native: true);
-    final (_, attempt) = await api.start();
-    final (_, session) = await api.complete(attempt!);
+    final (_, attempt) = await api.start(delivery: NativeDelivery.code);
+    final (_, session) = await api.complete(attempt!, code: 'a' * 22);
     return session!;
   }
 
@@ -2148,6 +2161,8 @@ final class _TakeServer {
         return http.Response(
           jsonEncode({
             'attemptId': 'a' * 43,
+            'nativeReturn': 1,
+            'delivery': 'code',
             'authorizationUrl': '$_ccp/authorize',
           }),
           200,

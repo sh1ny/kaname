@@ -295,8 +295,13 @@ void main() {
       final container = h.container;
       Future<void> perform() async {
         if (mode == 'undo') {
-          await owner.linkCharacter();
-          await owner.complete();
+          await owner.complete(
+            (await owner.reserve(
+              delivery: NativeDelivery.code,
+              link: true,
+            )).$2!,
+            code: 'a' * 22,
+          );
           final idle = container.read(accountProvider) as AccountIdle;
           await owner.undo(idle.addition! as AddedCharacter);
         } else {

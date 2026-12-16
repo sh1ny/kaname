@@ -118,7 +118,7 @@ The app SHALL drop local authority and try to delete its saved session before re
 
 ### Requirement: Start one native browser attempt
 
-The app SHALL use the same return flow for sign-in, linking, signing a character in again and giving server permission, including after giving reading back. It SHALL confirm server support before opening EVE. One attempt may wait at a time. Reopening its page SHALL NOT extend the five minutes or start another attempt.
+The app SHALL use the same return flow for sign-in, linking, signing a character in again and giving server permission, including after giving reading back. It SHALL confirm server support before opening EVE. One attempt may wait at a time. Reopening its page SHALL NOT extend the five minutes or start another attempt. Operators must upgrade the server and apps together. If the server lacks support, the app SHALL NOT fall back to a code.
 
 #### Scenario: Start and reopen
 
@@ -163,7 +163,7 @@ The app SHALL use the same return flow for sign-in, linking, signing a character
 
 ### Requirement: Use a code only by request
 
-The app SHALL offer a separate typed-code attempt if the browser cannot hand back. Only the pilot's explicit choice SHALL start it. The app SHALL obscure the field, allow paste, trim outer whitespace and distinguish a correctable entry from an ended attempt.
+The app SHALL offer a separate typed-code attempt if the browser cannot hand back. Only the pilot's explicit choice SHALL start it. The app SHALL obscure the field, allow paste, trim outer whitespace and distinguish a correctable entry from an ended attempt. The browser SHALL require a fresh approval and SHALL NOT reveal the earlier answer.
 
 #### Scenario: A computer cannot listen
 

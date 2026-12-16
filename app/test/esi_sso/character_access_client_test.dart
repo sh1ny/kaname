@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/data/character_access.dart';
+import 'package:kaname_app/esi_sso/data/connected_account.dart';
 
 import 'support/character_server.dart';
 
@@ -70,7 +71,14 @@ void main() {
     expect((await session.details('456')).failure, AccessResult.unsupported);
     expect((await session.readCharacter(target)).$1, AccountNotice.unavailable);
     expect(await session.removePermission(target), AccessResult.unsupported);
-    expect((await session.allowCharacter(target)).$2, isNull);
+    expect(
+      (await session.authority.start(
+        session: session,
+        target: target,
+        delivery: NativeDelivery.code,
+      )).$2,
+      isNull,
+    );
     expect(requests, [
       'character-move',
       'character-move',
