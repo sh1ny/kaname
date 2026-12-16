@@ -64,7 +64,11 @@ final class Browser implements DesktopListener {
   }
 
   @override
-  void arm(String id, Future<NativeReturnPage> Function(NativeAnswer) receive) {
+  void arm(
+    String id,
+    Future<NativeReturnPage> Function(NativeAnswer) receive, {
+    required bool signingIn,
+  }) {
     armed = id;
     callback = receive;
   }

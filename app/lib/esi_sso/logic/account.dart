@@ -573,18 +573,25 @@ final class AccountNotifier extends Notifier<AccountState> {
     var saved = false;
     _saving = true;
     try {
-      if (retry && journal == null && native.reopen != null) {
-        journal = await native.reopen!().timeout(storageDeadline);
+      if (retry) {
+        if (journal == null) {
+          journal = await native.reopen!().timeout(storageDeadline);
+        } else {
+          await journal.retryLease().timeout(storageDeadline);
+        }
         await native.changing;
         if (!active.mounted ||
             target != _target ||
             state.connected?.credential != credential) {
           return;
         }
-        final slot = journal.slot(SessionSlot.session);
-        if (slot.state != SlotState.empty) throw StateError('Storage changed');
-        native.store = journal;
-        _sessionSlot = slot;
+        if (native.store == null) {
+          final slot = journal.slot(SessionSlot.session);
+          if (slot.state != SlotState.empty)
+            throw StateError('Storage changed');
+          native.store = journal;
+          _sessionSlot = slot;
+        }
       }
       final expected = _sessionSlot;
       if (journal != null &&
@@ -664,13 +671,17 @@ final class AccountNotifier extends Notifier<AccountState> {
     _retrying = true;
     final active = ref;
     try {
-      await _restore(native, ++_epoch);
+      await _restore(native, ++_epoch, retry: true);
     } finally {
       if (active.mounted) _retrying = false;
     }
   }
 
-  Future<void> _restore(NativeInstallation native, int epoch) async {
+  Future<void> _restore(
+    NativeInstallation native,
+    int epoch, {
+    bool retry = false,
+  }) async {
     if (!_current(epoch)) return;
     final api = _api!;
     final base = (_target! as ConfiguredServer).uri;
@@ -694,6 +705,10 @@ final class AccountNotifier extends Notifier<AccountState> {
         native.store = journal;
         if (!_current(epoch)) return;
         native.prepare(base);
+      } else if (retry) {
+        await journal.retryLease().timeout(storageDeadline);
+        await native.changing;
+        if (!_current(epoch)) return;
       }
       final original = _sessionSlot = journal.slot(key);
       final recovery = original.state == SlotState.revokeOnly;
@@ -858,10 +873,12 @@ final class AccountNotifier extends Notifier<AccountState> {
     );
     await native?.changing;
     if (!_current(epoch)) return;
-    if (predecessor != null &&
+    final restored =
+        predecessor != null &&
         (outcome == AccountNotice.pending ||
             outcome == AccountNotice.blocked) &&
-        predecessor.rollback()) {
+        predecessor.rollback();
+    if (restored) {
       _sessionSlot = native!.store!.slot(SessionSlot.session);
     }
     var notice = outcome;
@@ -885,6 +902,7 @@ final class AccountNotifier extends Notifier<AccountState> {
       ),
       _ => AccountIdle(
         connected: updated ?? before.connected,
+        check: restored ? before.check : NativeCheck.ready,
         notice:
             attempt.linking &&
                 notice == AccountNotice.blocked &&

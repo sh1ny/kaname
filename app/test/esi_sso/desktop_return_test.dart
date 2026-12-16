@@ -73,7 +73,7 @@ void main() {
         NativeDesktopResult.signedIn,
         name: 'Aster <Vey>',
       );
-    });
+    }, signingIn: true);
   });
   test('The computer answers the browser', () async {
     await expectLater(
@@ -182,16 +182,16 @@ void main() {
       server.arm(_id, (answer) {
         received.add(answer.code);
         return done.future;
-      });
+      }, signingIn: true);
       final pending = get(request());
       await clock.wait(settle, 1);
       expect(await get(request()), contains('ended'));
       expect(received, [_answer]);
       clock.fire(settle);
-      expect(await pending, contains("couldn't confirm"));
+      expect(await pending, contains("couldn't confirm the sign-in"));
       done.complete(NativeReturnPage.ended);
       final settled = Completer<NativeReturnPage>();
-      server.arm(_id, (_) => settled.future);
+      server.arm(_id, (_) => settled.future, signingIn: true);
       final s = await connect();
       s.write(request());
       await s.flush();
@@ -200,6 +200,18 @@ void main() {
       settled.complete(NativeReturnPage.ended);
     },
   );
+  test('An overdue character approval reports an uncertain change, even after a new sign-in arms', () async {
+    final done = Completer<NativeReturnPage>();
+    server.arm(_id, (_) => done.future, signingIn: false);
+    final pending = get(request());
+    await clock.wait(settle, 1);
+    server.arm('n' * 43, (_) async => NativeReturnPage.ended, signingIn: true);
+    clock.fire(settle);
+    final page = await pending;
+    done.complete(NativeReturnPage.ended);
+    expect(page, contains("couldn't confirm the change"));
+    expect(page, isNot(contains("couldn't confirm the sign-in")));
+  });
   test('A desktop process exits', () async {
     server.retire(_id);
     expect(await get(request()), contains('ended'));

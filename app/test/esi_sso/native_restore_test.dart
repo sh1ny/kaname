@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/data/native_installation.dart';
+import 'package:kaname_app/esi_sso/data/native_session_store.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
@@ -17,6 +18,94 @@ import 'support/native_browser.dart';
 import 'support/native_installation.dart';
 
 void main() {
+  for (final result in ['cancelled', 'refused', 'invalidCode']) {
+    testWidgets(
+      'A $result replacement keeps Try again for the locked sign-in',
+      (t) async {
+        final app = await SavedApp.create(t);
+        app.keys.locked = true;
+        const slot = SessionSlot.session;
+        final original = app.store.slot(slot);
+        final h = await app.pump(
+          t,
+          (r) async => r.url.path.endsWith('/complete')
+              ? http.Response(
+                  '{"status":"$result"}',
+                  result == 'invalidCode' ? 400 : 200,
+                )
+              : app.auth(r),
+        );
+        app.up();
+        await t.pumpAndSettle();
+        await app.login(t, h);
+        expect(app.store.slot(slot), original);
+        expect(find.byKey(SignInKeys.tryAgain), findsOneWidget);
+        app.keys.locked = false;
+        await t.tap(find.byKey(SignInKeys.tryAgain));
+        await t.pumpAndSettle();
+        expect(
+          h.container.read(accountProvider).connected?.pilot.name,
+          'Native',
+        );
+        expect(
+          app.requests.last.headers['authorization'],
+          'Bearer ${app.token}',
+        );
+      },
+    );
+  }
+  for (final restore in [true, false]) {
+    testWidgets(
+      'Retry ${restore ? "restore" : "save"} after another instance releases its lock',
+      (t) async {
+        final app = await SavedApp.create(t, saved: restore);
+        var busy = true;
+        final journal = (await t.runAsync(
+          () => NativeSessionStore.open(
+            app.directory,
+            app.keys,
+            acquire: () async {
+              if (busy) throw StateError('Another instance owns the lock');
+              return app.store.lease!;
+            },
+          ),
+        ))!;
+        addTearDown(journal.close);
+        final h = await app.pump(
+          t,
+          app.auth,
+          installation: NativeInstallation(
+            store: journal,
+            phone: false,
+            localTest: false,
+          ),
+        );
+        app.up();
+        await t.pumpAndSettle();
+        if (!restore) {
+          await app.login(t, h);
+          expect(find.text('Try saving again'), findsOneWidget);
+        }
+        busy = false;
+        await t.tap(
+          restore
+              ? find.byKey(SignInKeys.tryAgain)
+              : find.text('Try saving again'),
+        );
+        await t.pumpAndSettle();
+        if (!restore) expect(find.text('Sign-in saved'), findsOneWidget);
+        expect(
+          h.container.read(accountProvider).connected?.pilot.name,
+          'Native',
+        );
+        expect(journal.slot(SessionSlot.session).state, SlotState.eligible);
+        expect(
+          app.requests.where((r) => r.url.path.endsWith('/begin')),
+          hasLength(restore ? 0 : 1),
+        );
+      },
+    );
+  }
   for (final failure in ['empty', 'unknown', 'malformed']) {
     testWidgets('Unavailable installation: $failure', (t) async {
       final b = Browser()..tester = t;

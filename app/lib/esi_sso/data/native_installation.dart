@@ -66,6 +66,9 @@ abstract interface class SessionJournal {
   /// Disarms any slot belonging to a different configuration.
   void matchTarget(Uri? base);
 
+  /// Retry a contended installation lock without changing slot generations.
+  Future<void> retryLease();
+
   /// Opens only a matching, eligible entry.
   Future<SavedEntry?> restore(
     SessionSlot key,

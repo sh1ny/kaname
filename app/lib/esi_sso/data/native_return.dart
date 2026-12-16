@@ -30,7 +30,11 @@ abstract interface class DesktopListener {
   Future<int> listen(DateTime until);
 
   /// Replace the previous recipient without retaining any earlier proof.
-  void arm(String id, Future<NativeReturnPage> Function(NativeAnswer) receive);
+  void arm(
+    String id,
+    Future<NativeReturnPage> Function(NativeAnswer) receive, {
+    required bool signingIn,
+  });
 
   /// Stop delivering to this wait without closing still-live browser tabs.
   void retire(String id);

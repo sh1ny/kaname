@@ -69,6 +69,7 @@ final class DesktopReturn implements DesktopListener {
   bool _disposed = false;
   final _clients = <Socket>{};
   String? _current;
+  late NativeDesktopResult _timeout;
   Future<NativeReturnPage> Function(NativeAnswer)? _receive;
   Future<void> _closed = Future.value();
 
@@ -122,8 +123,15 @@ final class DesktopReturn implements DesktopListener {
   }
 
   @override
-  void arm(String id, Future<NativeReturnPage> Function(NativeAnswer) receive) {
+  void arm(
+    String id,
+    Future<NativeReturnPage> Function(NativeAnswer) receive, {
+    required bool signingIn,
+  }) {
     _current = id;
+    _timeout = signingIn
+        ? NativeDesktopResult.uncertain
+        : NativeDesktopResult.uncertainChange;
     _receive = receive;
   }
 
@@ -161,12 +169,11 @@ final class DesktopReturn implements DesktopListener {
       return NativeReturnPage.ended;
     }
     _receive = null;
+    final timeout = _timeout;
     final elapsed = Completer<NativeReturnPage>();
     final cancel = _schedule(
       const Duration(seconds: 10),
-      () => elapsed.complete(
-        NativeReturnPage.desktop(NativeDesktopResult.uncertain),
-      ),
+      () => elapsed.complete(NativeReturnPage.desktop(timeout)),
     );
     try {
       return await Future.any([receive(answer), elapsed.future]);

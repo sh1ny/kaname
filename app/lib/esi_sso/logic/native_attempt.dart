@@ -560,7 +560,11 @@ final class NativeFlow extends Notifier<NativeView?> {
       gate.complete();
     }
     final attempt = w.attempt!;
-    w.listener?.arm(attempt.id, receive);
+    w.listener?.arm(
+      attempt.id,
+      receive,
+      signingIn: w.intent.action == NativeAction.signIn,
+    );
     final store = w.native?.store;
     if (w.phone && store != null && base.scheme == 'https') {
       const key = SessionSlot.attempt;

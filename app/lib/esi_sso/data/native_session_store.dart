@@ -14,11 +14,27 @@ import 'native_records.dart';
 /// One private eligibility row per installation. The OS keyring alone never
 /// authorizes a restore, including after a phone reinstall or backup transfer.
 final class NativeSessionStore implements SessionJournal {
-  NativeSessionStore._(this._db, this.lease);
+  NativeSessionStore._(this._db, this._acquire);
   final Database _db;
+  final Future<InstallationLease> Function() _acquire;
+  Future<void>? _acquiring;
+  InstallationLease? _lease;
 
   /// Null under contention. Invalidation remains available without the lock.
-  final InstallationLease? lease;
+  InstallationLease? get lease => _lease;
+
+  @override
+  Future<void> retryLease() {
+    if (_closed) throw StateError('Installation closed');
+    if (_lease != null) return Future.value();
+    return _acquiring ??= _acquire()
+        .then((value) {
+          _lease = value;
+        })
+        .whenComplete(() {
+          _acquiring = null;
+        });
+  }
 
   /// Opens only in the platform's verified private directory. New installations
   /// receive independent random generations before any secrets can be saved.
@@ -50,17 +66,18 @@ PRAGMA user_version=1;
         throw StateError('Unknown installation format');
       }
       db.execute('COMMIT');
-      InstallationLease? lease;
+      final store = NativeSessionStore._(
+        db,
+        acquire ?? () => InstallationLease.acquire(directory, secrets),
+      );
       try {
-        lease =
-            await (acquire?.call() ??
-                InstallationLease.acquire(directory, secrets));
+        await store.retryLease();
       } on FileSystemException {
         // Another process may hold the installation lock.
       } on StateError {
         // Another owner in this process holds the lease.
       }
-      return NativeSessionStore._(db, lease);
+      return store;
     } on Object {
       db.close();
       rethrow;
@@ -330,6 +347,7 @@ PRAGMA user_version=1;
   Future<void> close() async {
     _closed = true;
     try {
+      await _acquiring;
       await lease?.close();
     } finally {
       _db.close();
