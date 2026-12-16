@@ -7,7 +7,7 @@ Signs a pilot in to a connected Kaname with one press and keeps them signed in: 
 
 ### Requirement: Signed out, every address shows the sign-in page
 
-An app connected to a server SHALL show only the sign-in page while no session is confirmed: on the web always, and in a desktop or phone app whenever a server address is configured. The page SHALL have no rail, search, character chip or bottom bar. No area page SHALL be built behind it, and nothing else SHALL be reachable from it. The address SHALL stay as opened, including `/`, unknown paths, queries and fragments.
+Until a session is confirmed, the web app and any desktop or phone app with a configured server SHALL show only the sign-in page. On desktop and phone, saved sign-in checks and recovery from inconclusive checks SHALL stay on that page. It SHALL have no rail, search, character chip or bottom bar. No area page SHALL be built behind it, and nothing else SHALL be reachable. The address SHALL stay as opened, including `/`, unknown paths, queries and fragments.
 
 #### Scenario: A deep link opened signed out
 - **WHEN** the web app opens the Settings path with no session cookie
@@ -28,6 +28,10 @@ An app connected to a server SHALL show only the sign-in page while no session i
 #### Scenario: A desktop or phone app with no server
 - **WHEN** a desktop or phone app has no configured server
 - **THEN** it shows the frame; a signed-out desktop offers Sign in through EVE on this computer in Settings, and a phone shows a non-interactive Standalone label in the chip position
+
+#### Scenario: A native app cannot confirm the saved sign-in
+- **WHEN** a connected desktop or phone app opens a protected address and its initial viewer check or a retry is inconclusive
+- **THEN** the check and retry states keep that address and expose neither the signed-in frame nor an area page
 
 ### Requirement: The sign-in page names where the address leads
 

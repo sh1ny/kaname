@@ -35,7 +35,7 @@ The server SHALL bind each connected attempt to its initiator before identity, s
 
 #### Scenario: Web and native connected completion
 
-- **WHEN** the callback for a live web attempt arrives with the attempt cookie of the browser that started it, or a native app presents the completion code the user obtained in the callback browser together with the matching attempt proof
+- **WHEN** the callback for a live web attempt arrives with the attempt cookie of the browser that started it, or a native app presents the completion code returned from the callback browser automatically or by explicit request together with the matching attempt proof
 - **THEN** the server completes that attempt once: every web attempt on the callback, and a native attempt in the app's completion reply, with no web session credential in the redirect URL, the callback page or a JSON reply
 
 #### Scenario: The starting session ends before the write is admitted
@@ -623,7 +623,7 @@ Web attempts SHALL keep the earlier guarantees on the callback route: the attemp
 
 ### Requirement: Connected sessions have a fixed lifetime
 
-A new connected session SHALL expire 30 days after issuance by database UTC unless ended earlier. Use SHALL NOT renew it. An upgrade SHALL preserve credentials, signers and deadlines. At eight live sessions per signing character, another sign-in SHALL end that character's least recently used session by approximate activity, unknown first and oldest first on ties. Native apps SHALL keep the credential only in memory.
+A new connected session SHALL expire 30 days after issuance by database UTC unless ended earlier. Use SHALL NOT renew it. An upgrade SHALL preserve credentials, signers and deadlines. At eight live sessions per signing character, another sign-in SHALL end that character's least recently used session by approximate activity, unknown first and oldest first on ties. Native apps SHALL resume a saved session only after confirmation by its server.
 
 #### Scenario: An active browser and app both reach expiry
 
@@ -653,8 +653,8 @@ A new connected session SHALL expire 30 days after issuance by database UTC unle
 
 #### Scenario: Restart a connected native app
 
-- **WHEN** a native app exits and reopens before the end of the session
-- **THEN** it has no saved credential to resume that session
+- **WHEN** a native app saves a session, exits and reopens before the end of the session
+- **THEN** it can resume the same confirmed session without a new issuance, eviction or change of deadline
 
 ### Requirement: Session descriptions protect device privacy
 
@@ -707,13 +707,13 @@ A grant or renewal SHALL require fresh EVE approval for the selected character a
 #### Scenario: A native server approval returns the wrong character or too little access
 
 - **WHEN** a pilot approves server access from a native app, and EVE returns another character or omits the requested permission
-- **THEN** the browser page gives that outcome without naming the approved character and issues a completion code, and the server keeps no CCP credential from that approval
-- **AND** entering the code in the initiating app reports the specific outcome under the original session and offers a fresh attempt, with no change to a grant, consent, assignment or membership
+- **THEN** the browser page gives that outcome without naming the approved character and delivers a refusal-only code by the chosen method, and the server keeps no CCP credential from that approval
+- **AND** redeeming the code in the initiating app reports the specific outcome under the original session and offers a fresh attempt, with no change to a grant, consent, assignment or membership
 - **AND** a refusal code cannot authorize a write, be replayed or reveal a name to a different session
 
 #### Scenario: The native refusal page tells the pilot to enter the code
 
-- **WHEN** the server returns a refusal code after verifying an approval for another character, even if Skills is also missing
+- **WHEN** the pilot chose typed return and the server returns a refusal code after verifying an approval for another character, even if Skills is also missing
 - **THEN** above the code the page says "You approved as another character. Enter this code in Kaname, then try again there."
 - **AND** for the selected character with missing Skills it says "EVE didn't give Kaname the Skills permission. Enter this code in Kaname, then try again there." instead
 
@@ -897,7 +897,7 @@ A connected desktop MAY move reading for a linked, unblocked character other tha
 
 - **WHEN** the original computer parks an alt's local authority, and a pilot signed in as another character on the alt's current account returns the completed reservation with its original proof
 - **THEN** the server accepts only the matching target, proof and generation and still cannot read until fresh server authorization as the alt
-- **AND** the connected native app uses the server's typed completion code for that approval
+- **AND** the connected native app uses the native return flow for that approval, with a typed code only if the pilot asks for one
 
 #### Scenario: Wrong computer or server
 
@@ -1151,3 +1151,93 @@ Only the original computer SHALL add its own verified rejections to the known re
 
 - **WHEN** the journal belongs to another origin, the assignment changed, the character is read independently or a different device opens this account
 - **THEN** the app does not expose a rejected local grant as a connected renewal there, transmit local character IDs for ordering or infer another computer's activity
+
+### Requirement: Native return has a fixed destination
+
+The server SHALL accept exactly one explicit native return choice when the attempt starts: its fixed HTTP IPv4 loopback path on an unprivileged port, its fixed phone link or a requested code page. It SHALL construct the destination itself, confirm the choice to the app and never accept a replacement from the browser. The web return address SHALL NOT select a native destination.
+
+#### Scenario: An app names a return
+
+- **WHEN** a connected app starts sign-in, a link or permission approval with a valid return choice
+- **THEN** the server confirms the choice for that attempt and delivers only to that destination, including when EVE cancels or refuses
+- **AND** no native callback issues a session cookie or admits a membership or grant write
+
+#### Scenario: The return is ambiguous or unsafe
+
+- **WHEN** a start omits the native choice, repeats a field, supplies an address, mixes modes, names an unknown choice, gives a port outside 1024 through 65535 or gives a port for a non-desktop choice
+- **THEN** the server refuses before reserving an attempt or launching EVE and returns no location, distinguishing a client needing an update from invalid input
+
+#### Scenario: A callback asks for another target
+
+- **WHEN** a callback adds a destination, repeats state or mixes approval with an error
+- **THEN** the server neither redirects nor opens an app link, reflects no supplied value and performs no exchange or write
+
+#### Scenario: No live return remains
+
+- **WHEN** a native callback is repeated, arrives at or after expiry, or arrives after server restart or successful release
+- **THEN** it gives a fixed finished-or-ended page with no code, redirect, action or claim of success and exchanges nothing
+
+### Requirement: Only the initiating app can redeem a returned answer
+
+The automatic return SHALL carry only a random ID and one-use code as variable data. The server alone checks admission and grants. It SHALL require a matching attempt, app proof, action, code and any required live initiating session within five minutes of start. Only that proof may release a native attempt, never interrupting an admitted completion. Neither a refusal, polling nor an intercepted address SHALL authorize a write.
+
+#### Scenario: Intercept or substitute an answer
+
+- **WHEN** another app receives the link or local request but lacks the app proof, or a caller swaps attempts, actions, codes or acting sessions
+- **THEN** it gets no private result, session, membership or permission, and cannot use a refusal to perform a write
+- **AND** an incorrect proof or code does not consume a correct pending answer
+- **AND** with the correct proof, a wrong code on a live automatic or typed attempt is reported as incorrect, distinct from an ended attempt
+
+#### Scenario: Only the initiating app releases a pending attempt
+
+- **WHEN** the server receives a release request for a native attempt with its ID and the original app proof before completion is admitted
+- **THEN** it frees the attempt slot once, discards any held answer and prevents a late EVE exchange from returning or storing a new answer
+- **AND** a different proof, a web attempt or a repeated release changes nothing and gets the same acknowledgment
+
+#### Scenario: Release races completion
+
+- **WHEN** a valid release arrives after completion has claimed the attempt but before its write settles
+- **THEN** the server keeps the slot through settlement, does not interrupt the write and returns no completion information to the release caller
+
+#### Scenario: Redeem at most once
+
+- **WHEN** two matching completions arrive together, or a pilot retries after losing the first response
+- **THEN** at most one completion can issue the session or commit the change, no later reply discloses the issued credential and the admission limits still apply
+
+#### Scenario: Correctable entry versus gone
+
+- **WHEN** the initiating app submits a wrong typed code while its attempt is live, then asks after expiry or consumption
+- **THEN** the first answer allows correction, the second reports the attempt gone and neither reveals the expected code
+
+#### Scenario: The refusal reaches the app
+
+- **WHEN** the browser cancels, EVE is unavailable, proof verification fails or the verified grant is unsuitable
+- **THEN** on automatic return the initiating app can redeem the specific safe result once, without retaining an EVE grant from the refusal
+- **AND** the app does not take a reason, name or success claim from the link itself
+
+### Requirement: Native browser pages describe only confirmed facts
+
+Native pages SHALL use responsive light and dark colors, one hashed style, no script, external requests, caching or referrers. Treat names, EVE errors and app links as untrusted. Escape names. Never reflect upstream text or expose proofs, bearers or EVE tokens. Neither Kaname nor its proxy SHALL log sensitive URLs, redirects, headers, bodies or answers. A phone page SHALL NOT claim that approval opened Kaname or signed the pilot in.
+
+#### Scenario: The computer answers the browser
+
+- **WHEN** the browser reaches the listening app with the right answer
+- **THEN** the page names a confirmed sign-in, guest or no-access result, addition or grant only after confirmation, otherwise distinguishes cancellation, failure, uncertainty or an ended wait and tells the pilot to return to Kaname
+- **AND** an invalid host, path, method, parameter set or unsolicited request cannot disclose a result or displace the real answer
+
+#### Scenario: The phone browser stays open
+
+- **WHEN** EVE approves a phone attempt and the server verifies the identity
+- **THEN** the page says Approved rather than Signed in, tries the link once and keeps Open Kaname available as a full-width link at least 44 pixels high if the browser requires a press
+- **AND** a refusal explains what happened without naming a wrong character and provides the return link without claiming the app opened
+
+#### Scenario: A requested code is shown once
+
+- **WHEN** a pilot approves a fresh typed-code attempt
+- **THEN** the browser shows approval, a selectable code and a warning to enter it only in the initiating app, and reloading cannot show it again
+- **AND** cancellation or failed verification gives no code or link and directs the pilot to cancel in the app
+
+#### Scenario: Unsafe content reaches the callback
+
+- **WHEN** a verified name includes markup, an upstream failure includes sensitive text or the proxy cannot reach the server
+- **THEN** no supplied markup executes, the error reflects no sensitive value, no secret appears in logs, and every native page and redirect forbids caching and referrers
