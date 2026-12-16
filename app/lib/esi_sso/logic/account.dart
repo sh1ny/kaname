@@ -587,8 +587,9 @@ final class AccountNotifier extends Notifier<AccountState> {
         }
         if (native.store == null) {
           final slot = journal.slot(SessionSlot.session);
-          if (slot.state != SlotState.empty)
+          if (slot.state != SlotState.empty) {
             throw StateError('Storage changed');
+          }
           native.store = journal;
           _sessionSlot = slot;
         }
