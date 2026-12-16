@@ -527,29 +527,23 @@ class Client extends _isc.ServerpodClientShared {
          disconnectStreamsOnLostInternetConnection:
              disconnectStreamsOnLostInternetConnection,
          httpClientOverride: httpClientOverride,
-       ) {
-    accessControl = EndpointAccessControl(this);
-    esiCallLog = EndpointEsiCallLog(this);
-    memberAccount = EndpointMemberAccount(this);
-    memberRoster = EndpointMemberRoster(this);
-    health = EndpointHealth(this);
-    staticDataAdmin = EndpointStaticDataAdmin(this);
-    staticData = EndpointStaticData(this);
-  }
+       );
 
-  late final EndpointAccessControl accessControl;
+  late final EndpointAccessControl accessControl = EndpointAccessControl(this);
 
-  late final EndpointEsiCallLog esiCallLog;
+  late final EndpointEsiCallLog esiCallLog = EndpointEsiCallLog(this);
 
-  late final EndpointMemberAccount memberAccount;
+  late final EndpointMemberAccount memberAccount = EndpointMemberAccount(this);
 
-  late final EndpointMemberRoster memberRoster;
+  late final EndpointMemberRoster memberRoster = EndpointMemberRoster(this);
 
-  late final EndpointHealth health;
+  late final EndpointHealth health = EndpointHealth(this);
 
-  late final EndpointStaticDataAdmin staticDataAdmin;
+  late final EndpointStaticDataAdmin staticDataAdmin = EndpointStaticDataAdmin(
+    this,
+  );
 
-  late final EndpointStaticData staticData;
+  late final EndpointStaticData staticData = EndpointStaticData(this);
 
   @override
   Map<String, _isc.EndpointRef> get endpointRefLookup => {

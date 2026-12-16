@@ -2,6 +2,11 @@
 # they publish. The database and Redis passwords come from
 # config/passwords.yaml, which `mise run server:setup` creates (design D11).
 
+# The dart:io HTTP adapter, not relic_native. Serverpod 4.2 made relic_native
+# the default, and the owner keeps the old adapter until Serverpod allows
+# relic_native 2.0.1 or later. Remove this setting then.
+httpAdapter: io
+
 # Configuration for the main API server.
 apiServer:
   port: 8080

@@ -64,9 +64,10 @@
     },
     {
       "repository": "https://github.com/serverpod/serverpod",
-      "commit": "d69332c112d6a5ab3388464ea721a230984a34b3",
+      "commit": "e11bfc92eafc8f0f88816107b5d423495609be07",
       "license": "LICENSE.serverpod",
       "skills": [
+        "serverpod-app-publishing",
         "serverpod-auth",
         "serverpod-caching",
         "serverpod-configuration",
@@ -80,6 +81,7 @@
         "serverpod-migrations",
         "serverpod-models",
         "serverpod-modules",
+        "serverpod-offline-sync",
         "serverpod-overview",
         "serverpod-scheduling",
         "serverpod-server-events",
@@ -90,7 +92,7 @@
         "serverpod-webserver"
       ],
       "path": "packages/serverpod/skills",
-      "version": "4.1.1",
+      "version": "4.2.0",
       "repository_license": "LICENSE.serverpod-root",
       "license_id": "SSPL-1.0",
       "note": "Unmodified package skills are a separate third-party aggregate under SSPL, not AGPL. The root BSD-3-Clause licence is retained for Serverpod copyright attribution. Owner approved redistribution with both notices."

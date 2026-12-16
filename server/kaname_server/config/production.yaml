@@ -4,6 +4,11 @@
 # Secrets come from the environment (SERVERPOD_PASSWORD_*), never from this
 # file. Insights and the web server are off (design D8).
 
+# The dart:io HTTP adapter, not relic_native. Serverpod 4.2 made relic_native
+# the default, and the owner keeps the old adapter until Serverpod allows
+# relic_native 2.0.1 or later. Remove this setting then.
+httpAdapter: io
+
 # Configuration for the main API server.
 apiServer:
   port: 8080
