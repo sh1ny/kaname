@@ -22,6 +22,7 @@ abstract class AccessGroupRow
     required this.label,
     this.systemKey,
     this.archivedAt,
+    this.creationDigest,
   });
 
   factory AccessGroupRow({
@@ -29,6 +30,7 @@ abstract class AccessGroupRow
     required String label,
     String? systemKey,
     DateTime? archivedAt,
+    String? creationDigest,
   }) = _AccessGroupRowImpl;
 
   factory AccessGroupRow.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -39,6 +41,7 @@ abstract class AccessGroupRow
       archivedAt: jsonSerialization['archivedAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['archivedAt']),
+      creationDigest: jsonSerialization['creationDigest'] as String?,
     );
   }
 
@@ -55,6 +58,9 @@ abstract class AccessGroupRow
 
   DateTime? archivedAt;
 
+  /// Locates one creation after a lost reply, even after a rename.
+  String? creationDigest;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -66,6 +72,7 @@ abstract class AccessGroupRow
     String? label,
     String? systemKey,
     DateTime? archivedAt = const _is.$UndefinedDateTime(),
+    String? creationDigest,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -75,6 +82,7 @@ abstract class AccessGroupRow
       'label': label,
       if (systemKey != null) 'systemKey': systemKey,
       if (archivedAt != null) 'archivedAt': archivedAt?.toJson(),
+      if (creationDigest != null) 'creationDigest': creationDigest,
     };
   }
 
@@ -119,11 +127,13 @@ class _AccessGroupRowImpl extends AccessGroupRow {
     required String label,
     String? systemKey,
     DateTime? archivedAt,
+    String? creationDigest,
   }) : super._(
          id: id,
          label: label,
          systemKey: systemKey,
          archivedAt: archivedAt,
+         creationDigest: creationDigest,
        );
 
   /// Returns a shallow copy of this [AccessGroupRow]
@@ -135,6 +145,7 @@ class _AccessGroupRowImpl extends AccessGroupRow {
     String? label,
     Object? systemKey = _Undefined,
     DateTime? archivedAt = const _is.$UndefinedDateTime(),
+    Object? creationDigest = _Undefined,
   }) {
     return AccessGroupRow(
       id: id is int? ? id : this.id,
@@ -143,6 +154,9 @@ class _AccessGroupRowImpl extends AccessGroupRow {
       archivedAt: archivedAt is _is.UndefinedSentinel
           ? this.archivedAt
           : archivedAt,
+      creationDigest: creationDigest is String?
+          ? creationDigest
+          : this.creationDigest,
     );
   }
 }
@@ -158,6 +172,9 @@ class AccessGroupRowUpdateTable extends _is.UpdateTable<AccessGroupRowTable> {
 
   _is.ColumnValue<DateTime, DateTime> archivedAt(DateTime? value) =>
       _is.ColumnValue(table.archivedAt, value);
+
+  _is.ColumnValue<String, String> creationDigest(String? value) =>
+      _is.ColumnValue(table.creationDigest, value);
 }
 
 class AccessGroupRowTable extends _is.Table<int?> {
@@ -167,6 +184,7 @@ class AccessGroupRowTable extends _is.Table<int?> {
     label = _is.ColumnString('label', this);
     systemKey = _is.ColumnString('systemKey', this);
     archivedAt = _is.ColumnDateTime('archivedAt', this);
+    creationDigest = _is.ColumnString('creationDigest', this);
   }
 
   late final AccessGroupRowUpdateTable updateTable;
@@ -177,8 +195,17 @@ class AccessGroupRowTable extends _is.Table<int?> {
 
   late final _is.ColumnDateTime archivedAt;
 
+  /// Locates one creation after a lost reply, even after a rename.
+  late final _is.ColumnString creationDigest;
+
   @override
-  List<_is.Column> get columns => [id, label, systemKey, archivedAt];
+  List<_is.Column> get columns => [
+    id,
+    label,
+    systemKey,
+    archivedAt,
+    creationDigest,
+  ];
 }
 
 class AccessGroupRowInclude extends _is.IncludeObject {

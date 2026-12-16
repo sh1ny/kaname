@@ -88,11 +88,11 @@ Use `member`, `guest`, or `none` and positive decimal IDs. An empty or unset
 setting assigns no state. An invalid value, duplicate selector, or value over
 16 KiB prevents startup and names the setting.
 
-Connected ESI Settings shows the account's strongest state across its linked,
-unblocked characters. It also shows each character's stored corporation and
-alliance IDs and observation time. A failed ESI lookup keeps the last valid
-observation. Refresh the roster to read the latest saved result. These rules
-do not control sign-in or ESI authorization.
+**Account and characters** shows the strongest state among the account's
+linked, unblocked characters. It names the characters that give the pilot
+that status and lists active group memberships. A failed ESI lookup keeps
+the last valid affiliation. These rules do not control sign-in or ESI
+authorization.
 
 ### Permissions from member state
 
@@ -161,17 +161,18 @@ eligible ordinary sign-in creates the group and its first membership together.
 Later changes to the list do not change who is an administrator. A character
 known to have transferred cannot claim first-administrator access.
 
-Use **Settings → Access → Manage access groups → Administrators** to appoint
-a second active account.
-Keep a second administrator: removing the last active administrator is
-refused, but a verified CCP transfer can still leave the installation with
-no administrator who can sign in. The server does not re-open first-time
-setup, and assignments never follow a character through transfer.
+Open **Corp → Groups and access → Administrators**. Search for a character
+on a second account, check the main and portrait, then choose **Add** and
+**Make administrator**. The account needs a character that can sign in.
+Adding or removing an administrator requires confirmation. Neither has Undo.
+Keep two active administrators. Kaname refuses to remove the last one, but
+a verified CCP transfer can still leave nobody able to administer the install.
+First-time setup stays closed. Assignments never follow a transferred character.
 
 ESI permissions come from `KANAME_ESI_SCOPE_POLICY`; a missing or invalid
 policy permits identity sign-in but does not grant a skills scope.
 
-In **Settings → EVE account**, open **Details** beside a linked character.
+In **Account and characters**, open the linked character's details.
 Use **Allow** to request Skills for that character, or **Allow again** to
 renew it. **Remove** stops new reads even if the server requires Skills.
 It clears the permission in Kaname, not at EVE Online. To change where a
@@ -192,6 +193,29 @@ character signed in. Kaname records the call under the character and account
 that made it, not whoever owns the character when EVE replies. Call history
 keeps metadata for seven days, not the Skills response. Removing permission
 stops new reads. It does not erase those records.
+
+### Upgrading account actions
+
+Upgrade the database and all servers that can change an account before
+serving the new app. Do not mix server versions. Older apps may lack Undo
+and display account IDs. A new app on an older server can add a character
+without Undo. Group management requires matching builds.
+
+Only the session that added a character can undo it. Undo keeps the
+character's permissions. It cannot restore a retired account. The app
+offers Undo for eight active seconds. The server refuses it after five
+minutes, a main change or a change to that link.
+
+Before rolling back, stop all account writers and invalidate pending
+Undo requests in Postgres:
+
+```sql
+UPDATE esi_identity SET "linkDigest" = NULL, "linkExpiresAt" = NULL
+WHERE "linkDigest" IS NOT NULL;
+```
+
+Keep the extra columns and the current account data. Start the previous
+server version before reopening the site. Do not restore an older roster.
 
 ### Hostname and session cookie
 
@@ -232,7 +256,7 @@ on a tie. Kaname records the client and system families and approximate use
 in five-minute intervals. It does not store a device name, address or raw
 user agent for the list. Native apps still require sign-in after a restart.
 
-Open **Settings → Where you're signed in** to see your browsers and apps,
+Open **Settings → Account and characters → Where you're signed in** to see your browsers and apps,
 including sign-ins with your other characters. **This browser** or **This
 app** marks the one you're using. Its end date uses your local time.
 **Sign out** on another row ends just that sign-in, without asking you to
@@ -242,7 +266,7 @@ confirm. The next time you use that browser or app, sign in again.
 your account, including any you haven't loaded. It asks for confirmation.
 A sign-in that finishes after the server accepts your request stays active.
 If Kaname can't confirm the result, **Check again** only reads the list.
-It doesn't send another sign-out request. Return to Settings to see the
+It doesn't send another sign-out request. Return to Account and characters to see the
 result if you left while waiting. Reloading the tab or closing the app
 clears the reminder.
 
@@ -260,31 +284,33 @@ in the EVE application registration.
    its first administrator, or start with an existing administrator account.
    For a first claim, set `KANAME_ESI_SSO_ADMIN_CHARACTERS` to the main's CCP
    character ID. Run `mise run stack:up` and open `http://localhost/`.
-2. Sign in as the main in **Settings → EVE account** and link an alt using
-   **Link character**. After the server observes affiliation, select
-   **Refresh characters** in **Linked characters**. Check that the roster
+2. Sign in as the main. In **Settings → Account and characters**, choose
+   **Add a character** and approve the alt. After the server checks the
+   affiliation, reload the page. Check that the roster
    marks the main and lists the alt, that the main's saved affiliation is
    inside the tree, and that the account state is **Member**.
-   Copy the account ID, then sign in as the alt in another browser
-   profile. Confirm the same account ID, roster and account state.
-3. Use a separate profile to sign in as a different in-tree account. Copy
-   its account ID. Confirm it has **No access permissions** and no
-   **Auto-update** switch under **Static data**. In the administrator's
-   Settings, choose **Access → Manage access groups → Create group**.
-   Give the group **Manage static data**, save it, open it and add the
-   target account ID under **Members**.
-4. In the target profile, stay signed in and choose **Refresh access**.
-   Confirm **Manage static data** and the **Auto-update** switch appear.
-   Toggle **Auto-update**, wait for the confirmed value, then restore the
-   original value. In the administrator profile, remove that account from
-   the group. In the target profile, refresh access again and check that
-   the switch and permission are gone. Public static-data status is still
-   visible.
+   Sign in as the alt in another browser profile. Confirm that both sign-ins
+   have the same roster, access and group assignments.
+3. In a separate profile, sign in with a different in-tree account. Confirm
+   that the Admin area is absent and the **Static data** bookmark shows no
+   build controls. In the administrator's profile, open **Corp → Groups and
+   access → New group**. Name the group and choose **Create group**. Turn
+   on **Manage static data**. Under **Members**, search for the signing
+   character by name. Check the portrait and main before adding the pilot.
+   Membership covers every character on that account.
+4. In the target profile, reload Kaname while signed in. Open
+   **Admin → Static data**, toggle **Auto-update**, wait for the confirmed
+   value, then restore it. In the administrator's profile, remove that
+   account from the group. Reload Kaname in the target profile and confirm
+   the Admin area is absent again and the **Static data** bookmark refuses
+   access. The device bundle is still visible under **Settings → Server
+   connection**.
 5. In another profile, sign in with an unlinked character outside the tree.
-   After an affiliation observation, select **Refresh characters** and
-   **Refresh access**. Verify there is no member state, no access permission, no
-   group-management action, no static-data controls and no ESI route
-   totals. **My calls** is still available.
+   After the server checks the character’s affiliation, reload the page.
+   If that account has no other access, check that Kaname shows the no-access
+   page. If it can still open Settings, reload the app and verify
+   that the character does not confer member access. Check any remaining
+   permissions against the account’s other characters and groups.
 
 ### Before the M4 owner walk
 
@@ -298,13 +324,64 @@ character's account read as a member.
    [Member states](#member-states). Recreate the server container.
 3. Sign in in the browser. The server reads the character's affiliation
    after the first sign-in, so the first page can be the no-access page.
-   Wait a moment, then switch away from the tab and back, or reload it: the
-   web app checks the session again when its tab regains focus, and opens
-   once the account reads as a member. In a desktop or phone app, sign out
-   and sign in again.
+   Choose **Check again** after the affiliation check finishes. If you
+   still have no access, give your Kaname admin the character name on that
+   page. Once they grant access, choose **Check again** without signing out.
 
-A character outside the tree, or one that no rule matches, has no state and
-sees the no-access page.
+A character outside the tree or without a matching rule gives the account
+no state. Other characters, group rights or delegation may still allow access.
+
+### Managing groups
+
+Open **Corp → Groups and access**. The old `/settings/access` bookmark
+opens the same page. Settings no longer lists it. Only access administrators
+and group managers see Corp.
+
+- **Access administrators** can create, rename and archive groups. Use a
+  distinct name. Capitalization alone doesn't distinguish two names.
+  Each change to a right saves separately. Archiving clears the group's
+  rights, members and managers. You can't undo it.
+- **Managers** can add and remove members of their own groups. To delegate,
+  open a group as an administrator and choose **Add a manager**. Managing a
+  group doesn't make you a member or grant you its rights.
+- **Both roles** add the whole account, even when they search for an alt.
+  Check the name and portrait first. Undo is available for eight seconds
+  after adding a new member or manager. If a change has an uncertain result,
+  choose **Check** before trying it again.
+
+Administrators can search from three letters at the start of any word.
+They see up to five matches with the main and member state. If names match,
+compare the mains and portraits. The numbers distinguish characters, including
+matches outside the five shown. In a membership list, numbers count only
+rows in that list. When in doubt, search for another character on the account.
+
+Managers need the full name, ignoring capitals. They see only the matching
+name and portrait. Two matches mean nobody can be added by that name. Ask
+for another character name. Managers see the character used to add the member,
+not a replacement main. An old membership or a character that has left the
+account may show **No name to show**. Ask an administrator before removing
+an unidentified member.
+
+An administrator can discover who has registered by trying prefixes.
+A manager who knows two names may infer that they belong to the same account
+from an existing membership. Kaname allows each searching account 30 searches
+in any 60 seconds across all devices, groups and roles.
+
+### Upgrading Groups and access
+
+Back up Postgres and stop all servers that can change groups. Run the stack's
+`migrate` service, then deploy the matching server and app builds together.
+Existing memberships and manager assignments keep their rights. A manager may
+see an unnamed member if the original assignment did not record a character.
+
+Check that an administrator can open **Corp → Groups and access** and that a
+delegated manager sees only their own groups. An older app cannot manage groups
+on the new server. If the app asks for a server update, check both builds.
+
+If the upgrade fails, keep group management offline. Restore the backup if
+needed, apply the migration and start matching builds before reopening access.
+Do not bring back a server that accepts assignments by account number, even
+temporarily. It would let callers bypass the character and account checks.
 
 ### Upgrading M2 sign-ins to member accounts
 
@@ -316,7 +393,7 @@ It does not link characters based on matching owner hashes.
 It removes sessions that have already expired by Postgres UTC and sessions
 with no signing identity.
 
-In connected ESI Settings, sign in and choose **Link character**. Complete
+Sign in, open **Settings → Account and characters** and choose **Add a character**. Complete
 CCP sign-in with the alt and finish the link in Kaname. You can select a
 different main or unlink any other character. Switching main does not grant
 administrator access. Unlink signs out every session that used the removed
@@ -381,11 +458,11 @@ check before activation.
    ```
 
 3. Run `mise run stack:up` and open `http://localhost/`, not `127.0.0.1`.
-   Sign in through EVE. Back in Kaname, open **Settings → EVE account**
-   and choose **Details** beside the character. Choose **Allow**, then
+   Sign in through EVE. Back in Kaname, open **Settings → Account and characters**
+   and choose **More** on the character's card. Choose **Allow**, then
    **Allow on EVE Online**. Approve as that character and return to Kaname.
    **Read skills** shows a skill count and total skill points. Close Details
-   and check **Settings → ESI call log → My calls** for a successful
+   and check **Settings → Your EVE requests** for a successful
    `GetCharactersCharacterIdSkills` entry.
 4. In a Linux desktop session with an unlocked keyring, start the native app:
 
@@ -394,7 +471,7 @@ check before activation.
    ```
 
    On Windows, run the corresponding `-d windows` command from the Windows
-   checkout of the PR branch. In **Settings → EVE account**, enter the
+   checkout of the PR branch. In **Settings → EVE on this computer**, enter the
    native app's public ID in **Native SSO client ID** and save it. Sign in
    to the connected server as the same character. Return to Kaname and enter
    the confirmation code shown in the browser, then finish sign-in.
@@ -547,10 +624,12 @@ server keeps running with no active build, and the next start tries again.
 There is no import from a local zip for self-hosted installs yet; a later
 change adds one.
 
-Open **Settings → Static data** to see the bundle this device is using, the
-builds on the server and the latest check, import and switch. **View change
-report** compares the active and previous builds. Record counts cover the
-whole comparison; a cut-off mark means some record keys are not shown.
+Open **Settings → Server connection** to see the bundle this device uses.
+Administrators with **Manage static data** can open **Admin → Static data**
+to see the server builds and the latest check, import and switch. Open
+**What changed** to compare the active and previous builds. Record counts
+cover the whole comparison. Corporation and alliance records are counted
+but not listed.
 
 With a signed-in server admin account, **Update now** asks the server to check
 for a newer build. Turn **Auto-update** off to stage a newer build without switching.
@@ -558,6 +637,12 @@ for a newer build. Turn **Auto-update** off to stage a newer build without switc
 build it replaced so it is not immediately reactivated.
 
 ## Web app
+
+Connected apps load character portraits and corporation and alliance logos
+directly from `images.evetech.net`. EVE's image host sees the pilot's IP
+address and the requested character, corporation or alliance ID. It may also
+see your Kaname site's address. Kaname sends no credentials with these
+requests. If the host is blocked, the app uses initials or tickers instead.
 
 The web app is one `--wasm` build that holds two builds of the same code, and
 Flutter's loader picks one per browser:

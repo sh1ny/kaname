@@ -67,6 +67,8 @@ final class CharacterInfo {
     this.canRead,
     this.canAllow,
     this.canRemove,
+    this.consequence,
+    this.needsRenewal,
   );
 
   /// Name and number of the linked target, not the session's signer.
@@ -93,11 +95,17 @@ final class CharacterInfo {
   /// This server can admit a read or a new Take.
   final bool canRead;
 
+  /// Whether EVE rejected an otherwise current grant. Older servers omit it.
+  final bool? needsRenewal;
+
   /// This server can ask EVE for fresh Skills approval.
   final bool canAllow;
 
   /// Remove erases server authority only.
   final bool canRemove;
+
+  /// Compared again on removal. An older response has no consequence fields.
+  final ({String rank, String remaining, String? name})? consequence;
 
   /// The revision to present when acting on this choice.
   PermissionTarget get target =>
@@ -124,6 +132,8 @@ final class CharacterInfo {
       'canAllow': final bool allow,
       'canRemove': final bool remove,
     }) {
+      final rejected = body['needsRenewal'];
+      if (body.containsKey('needsRenewal') && rejected is! bool) return null;
       final mode = SkillsPolicy.values.asNameMap()[rule];
       final permission = ServerPermission.values.asNameMap()[stored];
       final phase = ReadingPhase.values.asNameMap()[reader];
@@ -138,6 +148,10 @@ final class CharacterInfo {
           phase == null ||
           permission == null ||
           move != read ||
+          rejected == true &&
+              (!allow ||
+                  permission != ServerPermission.renew ||
+                  phase != ReadingPhase.serverHeld) ||
           (phase == ReadingPhase.unassigned) != (generation == '0') ||
           phase == ReadingPhase.deviceReserved &&
               permission != ServerPermission.none ||
@@ -154,6 +168,28 @@ final class CharacterInfo {
                   phase == ReadingPhase.toDevice)) {
         return null;
       }
+      final consequence = switch (body) {
+        {
+          'rank': final String rank,
+          'remainingRank': final String remaining,
+          'remainingName': final String name,
+        }
+            when rank == 'member' &&
+                remaining == 'guest' &&
+                name.isNotEmpty &&
+                name.length <= 200 =>
+          (rank: rank, remaining: remaining, name: name),
+        {'rank': final String rank, 'remainingRank': final String remaining}
+            when !body.containsKey('remainingName') &&
+                switch ((rank, remaining)) {
+                  ('none', 'none') ||
+                  ('guest', 'none' || 'guest') ||
+                  ('member', 'member' || 'none') => true,
+                  _ => false,
+                } =>
+          (rank: rank, remaining: remaining, name: null),
+        _ => null,
+      };
       return CharacterInfo._(
         AccountPilot(characterId: id, name: name),
         revision,
@@ -165,6 +201,8 @@ final class CharacterInfo {
         read,
         allow,
         remove,
+        consequence,
+        rejected as bool?,
       );
     }
     return null;

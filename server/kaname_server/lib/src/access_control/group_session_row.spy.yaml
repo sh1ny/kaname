@@ -1,0 +1,8 @@
+### Per-session key and submission fence. Never exported to the client.
+class: GroupSessionRow
+table: access_group_session
+serverOnly: true
+fields:
+  sessionId: int, relation(parent=esi_session, onDelete=Cascade), unique
+  secret: ByteData
+  revision: int, default=0

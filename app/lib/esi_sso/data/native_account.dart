@@ -76,7 +76,13 @@ final class NativeAccount implements CharacterDesktop {
   );
 
   @override
-  String? get clientId => _store.setting('ccp-native-client-id');
+  String? get clientId {
+    try {
+      return _store.setting(DeviceStore.registrationSetting);
+    } on Object {
+      return null;
+    }
+  }
 
   DeviceCharacter? get _selected {
     final id = int.tryParse(
@@ -144,20 +150,35 @@ final class NativeAccount implements CharacterDesktop {
       characterId: row.characterId.toString(),
       name: row.name,
       holder: row.phase.name,
+      desktopSkills: _desktopSkills(row),
     );
   }
 
+  DesktopSkills _desktopSkills(DeviceCharacter row) {
+    if (row.phase != DevicePhase.solo || row.optInRevision.isEven) {
+      return DesktopSkills.notAllowed;
+    }
+    final generation = row.vaultGeneration;
+    return generation != null &&
+            _store.needsSkillsApproval(row.characterId, generation)
+        ? DesktopSkills.reauthorize
+        : DesktopSkills.authorized;
+  }
+
   @override
-  AccountNotice configure(String clientId) {
+  DesktopRegistrationResult configure(String clientId) {
+    if (!_registration.hasMatch(clientId)) {
+      return DesktopRegistrationResult.invalid;
+    }
+    if (_running != null || _closing) {
+      return DesktopRegistrationResult.unconfirmed;
+    }
     try {
-      if (!_registration.hasMatch(clientId) || _running != null || _closing) {
-        return AccountNotice.unavailable;
-      }
-      if (!_store.canConfigure(clientId)) return AccountNotice.blocked;
-      _store.setSetting('ccp-native-client-id', clientId);
-      return AccountNotice.none;
+      return _store.configureRegistration(clientId)
+          ? DesktopRegistrationResult.saved
+          : DesktopRegistrationResult.inUse;
     } on Object {
-      return AccountNotice.unavailable;
+      return DesktopRegistrationResult.unconfirmed;
     }
   }
 
@@ -374,7 +395,11 @@ final class NativeAccount implements CharacterDesktop {
     revision: row?.optInRevision ?? 0,
     generation: entry?.authorization.generation,
     canRemove: removable,
-    needsApproval: entry?.status == VaultStatus.dead,
+    needsApproval:
+        phase == LocalPhase.reserved &&
+        entry?.status == VaultStatus.dead &&
+        row != null &&
+        _matchesGrant(row, entry),
   );
 
   static bool _parked(DeviceCharacter row, VaultRecord? entry) => entry == null
@@ -424,14 +449,18 @@ final class NativeAccount implements CharacterDesktop {
     }
   }
 
+  // A rejection is attached to one assignment and opt-in, not the character
+  // number alone. Use the same evidence as an active grant (C3).
+  static bool _matchesGrant(DeviceCharacter row, VaultRecord? entry) =>
+      entry != null &&
+      entry.authorization.generation == row.vaultGeneration &&
+      row.phase == DevicePhase.solo &&
+      row.optInRevision.isOdd &&
+      row.grantRevision == row.optInRevision;
+
   static LocalReading _reading(DeviceCharacter row, VaultRecord? entry) {
     final active =
-        entry != null &&
-        entry.status == VaultStatus.active &&
-        entry.authorization.generation == row.vaultGeneration &&
-        row.phase == DevicePhase.solo &&
-        row.optInRevision.isOdd &&
-        row.grantRevision == row.optInRevision;
+        entry?.status == VaultStatus.active && _matchesGrant(row, entry);
     return _status(
       row.phase == DevicePhase.blocked
           ? LocalPhase.blocked

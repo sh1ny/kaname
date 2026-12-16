@@ -9,7 +9,8 @@ apiServer:
   publicPort: 0
   publicScheme: http
 
-# Embedded PostgreSQL. Port 0 lets it use an available port with no conflicts.
+# Embedded PostgreSQL. The server test command replaces dataPath in its child
+# with the path to a fresh cluster. Direct test runs use the durable default.
 database:
   host: localhost
   port: 0

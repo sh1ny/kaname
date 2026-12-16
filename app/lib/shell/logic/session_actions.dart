@@ -4,19 +4,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../esi_sso/data/connected_account.dart';
 import '../../esi_sso/logic/account.dart';
+import '../../esi_sso/logic/sessions.dart';
+import '../../esi_sso/logic/sign_in.dart';
 
-/// Whether an account change is finishing: an unlink being recovered or a
-/// membership write in flight, while the account's sign-out does nothing.
-final accountBusyProvider = Provider<bool>(
-  (ref) => switch (ref.watch(accountProvider)) {
-    AccountUnlinkRecovery() || AccountWorking(membershipWrite: true) => true,
-    AccountIdle() ||
-    AccountWorking() ||
-    AccountBrowser() ||
-    AccountSignOutUnconfirmed() ||
-    AccountViewerUnconfirmed() => false,
-  },
-);
+/// Even a cancelled web approval can still finish. Do not start a second
+/// change before it settles. Sign out has its own admission rule.
+final accountBusyProvider = Provider<bool>((ref) {
+  final state = ref.watch(accountProvider);
+  if (state is AccountUnlinkRecovery ||
+      state is AccountWorking ||
+      state is AccountBrowser) {
+    return true;
+  }
+  if (state.connected == null) return false;
+  return ref.watch(
+    signInProvider.select((flow) => flow.starting || flow.attempt != null),
+  );
+});
 
 /// Ends the current session as the account section's sign-out does.
 ///
@@ -47,7 +51,8 @@ final class SessionActions {
   /// first `await`, so no other session can become current in between. When
   /// [session] is no longer current it does nothing.
   void signOutSession(ConnectedSession session) {
-    if (!identical(_ref.read(connectedAccountSessionProvider), session)) {
+    if (!identical(_ref.read(connectedAccountSessionProvider), session) ||
+        _ref.read(signOutHereBusyProvider)) {
       return;
     }
     unawaited(_ref.read(signOutActionProvider)());

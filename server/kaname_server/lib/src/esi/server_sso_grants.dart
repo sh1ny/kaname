@@ -24,6 +24,9 @@ final class ServerSsoGrants {
   final SsoSessions _sessions;
   final SsoCharacterGate _gate;
   final ScopePolicy? _policy;
+
+  /// The same immutable policy used to project ordered account cards.
+  ScopePolicy? get policy => _policy;
   final ServerEsiVault _vault;
   final CcpOAuth _oauth;
   final CcpJwtVerifier _verifier;
@@ -49,7 +52,7 @@ final class ServerSsoGrants {
       false;
 
   /// Evaluates only the selected character's current policy and consent.
-  ({String policy, bool allow, bool read}) capabilities(
+  ({String policy, bool allow, bool read, bool needsRenewal}) capabilities(
     CharacterPermission permission,
   ) {
     final target = permission.identity;
@@ -78,9 +81,10 @@ final class ServerSsoGrants {
       _ => null,
     };
     final allow = !target.blocked && enabled && permission.serverControlled;
-    final read =
+    final current =
         allow &&
-        permission.saved == SavedPermission.saved &&
+        (permission.saved == SavedPermission.saved ||
+            permission.saved == SavedPermission.renew) &&
         row?.phase == 'serverHeld' &&
         fingerprint != null &&
         row!.grantFingerprint == fingerprint &&
@@ -88,14 +92,21 @@ final class ServerSsoGrants {
           optional,
           row.requestedScopes?.toSet() ?? const {},
         );
-    return (policy: mode, allow: allow, read: read);
+    return (
+      policy: mode,
+      allow: allow,
+      read: current && permission.saved == SavedPermission.saved,
+      needsRenewal: current && permission.saved == SavedPermission.renew,
+    );
   }
 
   /// Projects only the current character's non-secret permission state.
   Map<String, Object?> details(CharacterPermission permission) {
     final target = permission.identity;
     final row = permission.assignment;
-    final (policy: mode, :allow, :read) = capabilities(permission);
+    final (policy: mode, :allow, :read, :needsRenewal) = capabilities(
+      permission,
+    );
     return {
       'characterId': '${target.characterId}',
       'characterName': target.characterName,
@@ -106,6 +117,7 @@ final class ServerSsoGrants {
       'phase': row?.phase ?? 'unassigned',
       'generation': '${row?.generation ?? 0}',
       'canRead': read,
+      'needsRenewal': needsRenewal,
       'canMove': read,
       'canAllow': allow,
       'canRemove': permission.canRemove,

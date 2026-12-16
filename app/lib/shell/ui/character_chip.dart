@@ -1,15 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kaname_client/kaname_client.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../esi_sso/data/connected_account.dart';
 import '../../esi_sso/logic/account.dart';
-import '../../esi_sso/ui/character_monogram.dart';
+import '../../esi_sso/logic/account_destination.dart';
+import '../../esi_sso/logic/member_roster.dart';
+import '../../esi_sso/logic/session_platform.dart';
+import '../../esi_sso/logic/sessions.dart';
+import '../../esi_sso/logic/sign_in.dart';
+import '../../esi_sso/ui/account_actions.dart';
+import '../../esi_sso/ui/account_character_card.dart';
 import '../../l10n/generated/app_localizations.dart';
-import '../../settings/logic/section_requests.dart';
+import '../../server/data/server_address.dart';
+import '../../server/logic/server_target.dart';
 import '../../settings/settings_sections.dart';
 import '../logic/session_actions.dart';
+import 'character_renewals.dart';
 import 'shell_keys.dart';
 import 'shell_menus.dart';
 
@@ -20,11 +31,8 @@ const double _narrowNameWidth = 96;
 /// The character chip at the end of the top bar (spec "The character chip
 /// is on every screen").
 ///
-/// Signed in, it shows the character's initials and name and opens a menu
-/// with Settings and Sign out; Sign out is disabled, with a line saying why,
-/// while an account change is finishing. A character with no name shows
-/// "Signed in" and no initials. Signed out, it reads "Sign in" and opens the
-/// account section of Settings. It never shows an account or character id.
+/// Only a confirmed main supplies the name, never the signing character as
+/// a substitute. Signed out, the chip opens the account section of Settings.
 ///
 /// When the session the menu was opened for ends or is replaced, even by a
 /// session of the same character, the menu closes and focus returns to the
@@ -83,57 +91,174 @@ class _CharacterChipState extends ConsumerState<CharacterChip>
     final l10n = AppLocalizations.of(context);
     final session = ref.watch(connectedAccountSessionProvider);
     if (session == null) {
+      final standalone = ref.watch(serverTargetProvider) is NoServer;
+      if (standalone && !ref.watch(desktopHolderSupportedProvider)) {
+        return Text(l10n.settingsStandalone);
+      }
       return _ChipFace(
         key: ShellKeys.chip,
         focusNode: _focus,
         name: l10n.chipSignIn,
-        onPressed: () {
-          ref
-              .read(settingsSectionRequestProvider.notifier)
-              .request(SettingsSectionId.account);
-          context.go(accountSectionLocation);
-        },
+        onPressed: () =>
+            context.go(standalone ? thisComputerPath : accountPath),
       );
     }
-    final name = session.pilot.name.trim();
+    final view = ref.watch(memberRosterProvider);
+    final ready = view is MemberRosterReady ? view : null;
+    final main = ready?.page.main;
+    final name = main?.name.trim() ?? '';
+    final text = name.isEmpty ? l10n.chipSignedIn : name;
     final busy = ref.watch(accountBusyProvider);
+    final endingBlocked = ref.watch(signOutHereBusyProvider);
+    final waiting = ref.watch(
+      signInProvider.select((flow) => flow.attempt?.shown),
+    );
+    final web = ref.watch(webSessionPlatformProvider) != null;
+    final rows = ready?.page.characters ?? const <MemberCharacter>[];
+    final warn = ready != null && ready.renewals > 0;
     final actions = ref.watch(sessionActionsProvider);
     final colors = EmberColors.of(context);
+    bool current() =>
+        mounted &&
+        identical(ref.read(connectedAccountSessionProvider), session);
+    void account() {
+      if (current()) context.go(accountPath);
+    }
+
+    Future<void> select(
+      MemberCharacter item,
+      OrderedCharacter? row,
+      bool renew,
+    ) async {
+      if (!current() || !identical(ref.read(memberRosterProvider), ready)) {
+        return;
+      }
+      if (renew && row != null) {
+        await renewFromShell(context, ref, row);
+        if (current()) _focus.requestFocus();
+        return;
+      }
+      ref.read(accountDestinationProvider.notifier).select(item);
+      account();
+    }
+
     return MenuAnchor(
       controller: _menu,
       childFocusNode: _focus,
       onClose: () => _menuSession = null,
       menuChildren: [
-        MenuItemButton(
-          key: ShellKeys.chipSettings,
-          focusNode: _firstItem,
-          onPressed: () => context.go(settingsPath),
-          child: Text(l10n.navSettings),
+        Padding(
+          padding: const EdgeInsets.all(EmberSpace.md),
+          child: Semantics(
+            header: true,
+            child: Text(l10n.menuCharacters, style: EmberType.uiHeading),
+          ),
         ),
-        MenuItemButton(
-          key: ShellKeys.chipSignOut,
-          onPressed: busy ? null : () => actions.signOutSession(session),
-          child: Text(l10n.chipSignOut),
-        ),
-        if (busy)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              EmberSpace.md,
-              EmberSpace.xs,
-              EmberSpace.md,
-              EmberSpace.sm,
+        if (ready != null) ...[
+          for (final (i, item) in rows.take(6).indexed)
+            CharacterMenuRow(
+              item: item,
+              roster: ready,
+              row: ready.ordered?.characters[i],
+              focusNode: i == 0 ? _firstItem : null,
+              press: busy && ready.needsRenewal(item.characterId)
+                  ? null
+                  : () => unawaited(
+                      select(
+                        item,
+                        ready.ordered?.characters[i],
+                        ready.needsRenewal(item.characterId),
+                      ),
+                    ),
             ),
-            child: Text(
-              l10n.chipSignOutBusy,
-              style: EmberType.label.copyWith(color: colors.inkSecondary),
+          if (rows.length > 6 || ready.page.next != null)
+            MenuItemButton(onPressed: account, child: Text(l10n.menuAll)),
+        ] else if (view is MemberRosterFailed) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: EmberSpace.md),
+            child: Semantics(
+              liveRegion: true,
+              child: MenuCaption(l10n.menuReadFailed),
             ),
           ),
+          MenuItemButton(
+            closeOnActivate: false,
+            onPressed: () => ref.read(memberRosterProvider.notifier).refresh(),
+            child: Text(l10n.gateTryAgain),
+          ),
+        ] else
+          for (var i = 0; i < 2; i++)
+            ExcludeSemantics(
+              child: Container(
+                width: 220,
+                height: 30,
+                margin: const EdgeInsets.all(EmberSpace.sm),
+                color: colors.hover,
+              ),
+            ),
+        const Divider(),
+        MenuItemButton(
+          onPressed: busy
+              ? null
+              : () {
+                  if (current() && !ref.read(accountBusyProvider)) {
+                    unawaited(showAccountAdd(context, ref));
+                  }
+                },
+          leadingIcon: const Icon(Icons.add),
+          child: MenuCaption(
+            l10n.accountAdd,
+            note: busy
+                ? switch (waiting) {
+                    true => l10n.menuAddBusy,
+                    false => l10n.accountCancelledApproval,
+                    null => l10n.chipSignOutBusy,
+                  }
+                : rows.length == 1
+                ? l10n.menuAddHint
+                : '',
+          ),
+        ),
+        MenuItemButton(
+          focusNode: rows.isEmpty ? _firstItem : null,
+          onPressed: account,
+          leadingIcon: const Icon(Icons.manage_accounts_outlined),
+          child: Text(l10n.accountTitle),
+        ),
+        MenuItemButton(
+          key: ShellKeys.chipSettings,
+          onPressed: () {
+            if (current()) context.go(settingsPath);
+          },
+          leadingIcon: const Icon(Icons.settings_outlined),
+          child: Text(l10n.navSettings),
+        ),
+        const Divider(),
+        MenuItemButton(
+          key: ShellKeys.chipSignOut,
+          onPressed: endingBlocked
+              ? null
+              : () => actions.signOutSession(session),
+          leadingIcon: const Icon(Icons.logout),
+          child: MenuCaption(
+            l10n.chipSignOut,
+            note: endingBlocked
+                ? l10n.chipSignOutBusy
+                : web
+                ? l10n.menuBrowser
+                : l10n.menuApp,
+          ),
+        ),
       ],
       builder: (context, controller, _) => _ChipFace(
         key: ShellKeys.chip,
         focusNode: _focus,
-        showInitials: name.isNotEmpty,
-        name: name.isEmpty ? l10n.chipSignedIn : name,
+        main: name.isEmpty ? null : main,
+        name: text,
+        warning: warn,
+        spoken: warn
+            ? l10n.menuWithCount(text, renewalCount(l10n, ready, spoken: true))
+            : l10n.menuLabel(text),
         selected: controller.isOpen,
         onPressed: () => _toggle(session),
       ),
@@ -148,14 +273,18 @@ class _ChipFace extends StatefulWidget {
     required this.focusNode,
     required this.name,
     required this.onPressed,
-    this.showInitials = false,
+    this.main,
+    this.warning = false,
+    this.spoken,
     this.selected = false,
     super.key,
   });
 
   final FocusNode focusNode;
   final String name;
-  final bool showInitials;
+  final MemberCharacter? main;
+  final bool warning;
+  final String? spoken;
   final bool selected;
   final VoidCallback onPressed;
 
@@ -173,7 +302,7 @@ class _ChipFaceState extends State<_ChipFace> {
     final narrow = MediaQuery.sizeOf(context).width <= 760;
     final active = widget.selected || _hovered;
     final foreground = widget.selected ? colors.accentText : colors.ink;
-    final showInitials = widget.showInitials;
+    final showInitials = widget.main != null;
     final face = DecoratedBox(
       decoration: ShapeDecoration(
         color: widget.selected
@@ -195,13 +324,13 @@ class _ChipFaceState extends State<_ChipFace> {
         child: Padding(
           padding: EdgeInsetsDirectional.only(
             start: !showInitials ? EmberSpace.md : 3,
-            end: EmberSpace.md,
+            end: showInitials ? EmberSpace.sm : EmberSpace.md,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (showInitials) ...[
-                CharacterMonogram(widget.name, size: 22),
+                AccountPortrait(widget.main!, size: 22),
                 const SizedBox(width: EmberSpace.xs + 2),
               ],
               ConstrainedBox(
@@ -216,6 +345,18 @@ class _ChipFaceState extends State<_ChipFace> {
                   style: EmberType.control.copyWith(color: foreground),
                 ),
               ),
+              if (showInitials || widget.warning) ...[
+                const SizedBox(width: EmberSpace.xs + 2),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: widget.warning ? colors.warnStrong : colors.ok,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const SizedBox.square(dimension: 7),
+                ),
+                const SizedBox(width: EmberSpace.xs),
+                Icon(Icons.expand_more, size: 14, color: colors.inkSecondary),
+              ],
             ],
           ),
         ),
@@ -224,7 +365,8 @@ class _ChipFaceState extends State<_ChipFace> {
     return Semantics(
       container: true,
       button: true,
-      label: widget.name,
+      label: widget.spoken ?? widget.name,
+      liveRegion: widget.warning,
       child: FocusableActionDetector(
         focusNode: widget.focusNode,
         mouseCursor: SystemMouseCursors.click,

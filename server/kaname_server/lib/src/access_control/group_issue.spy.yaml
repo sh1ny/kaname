@@ -1,0 +1,10 @@
+### A definite group refusal requiring a specific recovery.
+enum: GroupIssue
+serialized: byName
+values:
+  - taken
+  - stale
+  - moved
+  - ambiguous
+  - ineligible
+  - replaced

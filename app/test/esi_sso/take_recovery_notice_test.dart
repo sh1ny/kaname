@@ -7,7 +7,7 @@ import 'package:http/testing.dart';
 import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/data/desktop_platform.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
-import 'package:kaname_app/esi_sso/ui/esi_account_section.dart';
+import 'package:kaname_app/esi_sso/ui/account_page.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/server/logic/server_status.dart';
@@ -147,15 +147,29 @@ Future<void> _openSettings(
         ],
         supportedLocales: AppLocalizations.supportedLocales,
         home: const Scaffold(
-          body: SingleChildScrollView(child: EsiAccountSection()),
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                CustomScrollView(
+                  shrinkWrap: true,
+                  primary: false,
+                  physics: NeverScrollableScrollPhysics(),
+                  slivers: [AccountCharacters()],
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Sign in to server'));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Finish sign-in'));
+  final scope = ProviderScope.containerOf(
+    tester.element(find.byType(Scaffold)),
+  );
+  final account = scope.read(accountProvider.notifier);
+  await account.start();
+  await account.complete(code: '123456');
   await tester.pumpAndSettle();
   await tester.ensureVisible(find.text('Details'));
   await tester.tap(find.text('Details'));
@@ -232,7 +246,8 @@ final class _RecoveringDesktop implements CharacterDesktop {
       fail('Return must not run');
 
   @override
-  AccountNotice configure(String clientId) => fail('unexpected configure');
+  DesktopRegistrationResult configure(String clientId) =>
+      fail('unexpected configure');
 
   @override
   Future<AccountNotice> identify() => fail('unexpected identify');

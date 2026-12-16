@@ -84,280 +84,349 @@ The section SHALL offer "Download now" while the app waits to retry a download, 
 - **THEN** "Download now" is not offered
 
 ### Requirement: The section shows the server's build status
-With a server address, the section SHALL show the server's status: the active, previous, staged and held builds, CCP's latest build with the time of the check that learned it, the newest check with its time, outcome and reason, the last import with its outcome, reason and file counts, the last switch or rollback, auto-update on or off, and whether static-data work is running. Each outcome SHALL be shown in text, not by colour alone.
+
+Admin Static data SHALL show active, previous, staged and held builds, the latest CCP build and when it was learned, the latest check, import and switch or rollback, import file counts, auto-update and whether work is running. It SHALL show each outcome in words. The public status interface SHALL remain unchanged.
 
 #### Scenario: Status shown
-- **WHEN** the status names build N+1 active, build N previous, CCP's latest N+1 and the newest check `switched`
-- **THEN** the section shows those builds, CCP's latest build, the check's time and "switched" in text
+- **WHEN** the server names N+1 active, N previous, CCP's latest N+1 and the latest check `switched`
+- **THEN** authorized Admin shows those builds and the check's time and result in words
 
 #### Scenario: Newer build waiting
-- **WHEN** the status names build N active and build N+1 staged, with auto-update off
-- **THEN** the section shows build N+1 as waiting to be switched to, and auto-update off
+- **WHEN** the server names N active, N+1 staged and auto-update off
+- **THEN** Admin shows N+1 waiting to switch and auto-update off
 
 #### Scenario: Status unavailable
-- **WHEN** the first status read after Settings is shown fails or the server is unreachable
-- **THEN** the section shows that the server status is unavailable with a "Refresh" control, shows no exception text, host name or port, and still shows this app's bundle
+- **WHEN** a first status read fails or the server is unreachable
+- **THEN** Admin Static data shows that status is unavailable and offers a refresh without showing exception text or internal addresses
+- **AND** the separate device bundle section remains available
 
 #### Scenario: Worker stuck
-- **WHEN** the status says the worker is stuck
-- **THEN** the section shows "Worker stuck, restart the server"
+- **WHEN** the status reports that the worker is stuck
+- **THEN** Admin tells the operator to restart the server because the worker is stuck
 
 #### Scenario: Recovery stuck
-- **WHEN** the status says recovery is stuck
-- **THEN** the section shows "Recovery stuck, restart the server"
+- **WHEN** the status reports that recovery is stuck
+- **THEN** Admin tells the operator to restart the server because recovery is stuck
 
 #### Scenario: Start-up stuck
-- **WHEN** the status says start-up is stuck
-- **THEN** the section shows "Start-up stuck, restart the server"
+- **WHEN** the status reports that startup is stuck
+- **THEN** Admin tells the operator to restart the server because startup is stuck
 
 #### Scenario: Settlement stuck
-- **WHEN** the status says settlement is stuck
-- **THEN** the section shows "Settlement stuck, restart the server"
+- **WHEN** the status reports that settlement is stuck
+- **THEN** Admin tells the operator to restart the server because settlement is stuck
 
 ### Requirement: The server status stays current
-While the app is in the foreground and its location's path is exactly `/settings`, whatever its query, the section SHALL read the status when shown, on each build-change announcement and on "Refresh", one read at a time; a trigger during a read SHALL queue one more read. It SHALL read every 5 seconds while the last read said busy, and every 30 seconds otherwise. Three failed reads in a row SHALL stop polling until "Refresh". Child pages of Settings SHALL NOT poll.
+
+While the authorized Admin Static data page is foreground, it SHALL read when shown, on build announcements and on Refresh, one read at a time with one queued reread. It SHALL poll every 5 seconds while busy and every 30 seconds otherwise. Three failed reads stop polling until Refresh. The change report and other pages SHALL NOT drive status or operation polling.
 
 #### Scenario: Import finishes while watched
-- **WHEN** Settings is shown, the status says busy, and the server switches to build N+1 40 seconds later
-- **THEN** the first status answer whose server-side read began after the switch shows build N+1 active, an earlier answer joined or reused from a read that began before it may still show build N, and after its first answer that says not busy the section reads every 30 seconds
+- **WHEN** the page is shown and the server switches a build while work is busy
+- **THEN** the first status read begun after the switch reports the new build and polling returns to 30 seconds after the first not-busy result
+- **AND** an answer joined to a read that began before the switch may still show the old build
 
 #### Scenario: Another destination shown
-- **WHEN** the status says busy and the user switches to another destination
-- **THEN** no further status read is made until Settings is shown again, and then one read is made at once
+- **WHEN** the user switches away while work is busy, backgrounds the app, or loses permission to see the page
+- **THEN** no further polling starts until the page is again foreground and authorized
+
+#### Scenario: The active build has no confirmed activation time
+- **WHEN** the latest switch failed, is missing or did not make the reported active build active
+- **THEN** the page shows the active build without an activation time
 
 #### Scenario: Work starts between reads
-- **WHEN** Settings is shown, a read at time T said not busy, a check starts at T+2 s and its `staged` record commits at T+10 s, with no announcement
-- **THEN** the read made at T+30 s shows the `staged` check
+- **WHEN** a read at T said not busy and a check stages a build at T+10 seconds without announcing it
+- **THEN** the read at T+30 seconds shows the staged check
 
 #### Scenario: Quick search open on Settings
-- **WHEN** Settings is shown and the quick search opens, so the location becomes `/settings?search`
-- **THEN** the section keeps reading the status as at `/settings`
+- **WHEN** the quick search adds only its query marker to the Admin Static data address
+- **THEN** the same polling cadence continues without an extra open read
 
 #### Scenario: Report page open
-- **WHEN** the status says busy, the section follows a job, and the user opens the change-report page from the section
-- **THEN** no status or operation read is made while the report is shown, and both resume when Back returns to `/settings`
+- **WHEN** the page is following a job and the user opens the report
+- **THEN** status and operation polling pause and resume on returning to authorized Admin Static data
 
 #### Scenario: Announcement during a read
-- **WHEN** a status read is in flight and a build-change announcement arrives
-- **THEN** one more read starts after the first ends, and no two reads are in flight
+- **WHEN** a build announcement arrives during a status read
+- **THEN** one further read starts after that one settles and reads do not overlap
 
 #### Scenario: Reads fail while busy
-- **WHEN** the status said busy and the next three reads fail
-- **THEN** polling stops and the section shows that the server status is unavailable with "Refresh"
+- **WHEN** three consecutive reads fail after busy status
+- **THEN** polling stops and the page offers Refresh
 
 ### Requirement: The section follows the admin's own job
-From an update now or roll back press, before its call is sent, the section SHALL hold that job, and once the call leaves it open or has no answer SHALL follow its operation id with one operation call at a time, every 5 seconds while Settings is shown, until the job has ended or 10 minutes pass, and SHALL show its outcome in text. Only the job's end, a final answer, or the 10 minutes SHALL release it; no other press SHALL replace it.
+
+The app SHALL reserve the job before sending Update now or Roll back and, for an open or unanswered call, follow the same ID with one operation read at a time every 5 seconds while authorized Admin Static data is foreground. Only the existing final-answer, job-end or 10-minute rules SHALL release a job on the same connection. No later press SHALL replace it.
 
 #### Scenario: Late start after an early answer
-- **WHEN** update now X answered "no answer yet" and its check starts 20 seconds later and ends `up to date`
-- **THEN** the section keeps following X and shows "Up to date" for it, without an announcement
+- **WHEN** job X answers no answer yet and starts 20 seconds later, then ends up to date without a build announcement
+- **THEN** the page keeps following X and shows its outcome
 
 #### Scenario: Unrelated work ends first
-- **WHEN** update now X answered "no answer yet", and a bundle repair holds the lock and ends before X starts
-- **THEN** the section keeps following X until it ends
+- **WHEN** a bundle repair starts and ends before X starts
+- **THEN** the page keeps following X until X ends or the limit is reached
 
 #### Scenario: Another admin acts
-- **WHEN** update now X ended `switched`, and before the section's next read another admin's rollback Y starts and ends
-- **THEN** the section shows X's own outcome, `switched`
+- **WHEN** X ended switched and another admin's rollback Y then ends
+- **THEN** the next read for X shows X's own outcome
 
 #### Scenario: Second press while following
-- **WHEN** the section follows update now X
-- **THEN** "Update now" and "Roll back" are not offered, and the section shows "Waiting for the last action"
+- **WHEN** the page is following X
+- **THEN** it shows that it is waiting and offers neither Update now nor Roll back
 
 #### Scenario: Second press before the answer
-- **WHEN** the admin pressed "Update now" and its call has not answered
-- **THEN** "Update now" and "Roll back" are not offered
+- **WHEN** the admin presses Update now and it has not answered
+- **THEN** the page offers neither Update now nor Roll back
 
 #### Scenario: Slow operation read
-- **WHEN** an operation read takes 8 seconds
-- **THEN** no second operation read starts until it ends
+- **WHEN** an operation read remains in flight after 5 seconds
+- **THEN** no second operation read starts before it settles
 
 #### Scenario: Back with a read still out
-- **WHEN** the section follows X, an operation read is still out, and the user opens another destination and returns
-- **THEN** no second operation read starts until that read ends, and its answer is shown, being for X, under the 10-minute rule
+- **WHEN** the page follows X, the user opens another destination and returns while its read is still out
+- **THEN** no second operation read starts until the first settles and its answer is processed for X under the 10-minute rule
 
 #### Scenario: Outstanding read says running
-- **WHEN** the user returns within 10 minutes of the press while an operation read for X is out, and it answers running before the 10 minutes have passed
-- **THEN** the section keeps following X, and the next read starts 5 seconds after that answer, unless that is 10 minutes or more after the press
+- **WHEN** the viewer returns before the limit and the outstanding read says running before 10 minutes have passed
+- **THEN** the next read starts 5 seconds after the answer if the page is still authorized and foreground and it has not reached that limit
 
 #### Scenario: Running just before the limit
-- **WHEN** an operation read for X answers running 3 seconds before 10 minutes have passed since the press
-- **THEN** no further operation read starts, and at 10 minutes following stops and the section shows "Outcome unknown, check the builds"
+- **WHEN** a read answers running 3 seconds before the 10-minute limit
+- **THEN** no further read starts and at the limit the page says the outcome is unknown
 
 #### Scenario: Outstanding read answers after the limit
-- **WHEN** an operation read for X that is out answers after 10 minutes have passed since the press
-- **THEN** the section shows X's outcome if it answered ended, and otherwise stops following and shows "Outcome unknown, check the builds"
+- **WHEN** a read already in flight answers after the limit
+- **THEN** an ended answer shows X's outcome and any other answer leaves the outcome unknown
 
 #### Scenario: Reply lost
-- **WHEN** a roll back call with id X gets no answer before the app's timeout
-- **THEN** the section shows "No answer yet, watching the server" and follows X
+- **WHEN** a rollback with ID X gets no answer before its deadline
+- **THEN** the page says there is no answer yet and follows X
 
 #### Scenario: Server has no record yet
-- **WHEN** the section follows X and the operation call answers "unknown operation" for 30 seconds
-- **THEN** the section shows "The server has no record of this action yet" with "Try again", which sends the same call with id X and starts no second job
+- **WHEN** the operation reader answers unknown for 30 seconds
+- **THEN** an authorized original viewer can try again with the same operation ID and not start a second job
 
 #### Scenario: Job never ends
-- **WHEN** the section follows X and X has not ended after 10 minutes
-- **THEN** following stops and the section shows "Outcome unknown, check the builds"
+- **WHEN** X has not ended after 10 minutes
+- **THEN** the page stops following and tells the admin to check the builds
 
 ### Requirement: An admin can act from the section
-For a signed-in viewer with the static-data administration capability, the section SHALL offer "Update now", "Roll back" when a previous build exists, and the auto-update switch. "Roll back" SHALL ask for confirmation naming both builds and SHALL send the revision shown. Update now and roll back SHALL each carry a new operation id. Each action SHALL show while it runs and its answer in text. "Update now" and "Roll back" SHALL NOT be offered while busy or following a job.
+
+Admin Static data SHALL offer Update now and auto-update with confirmed static-data authority, and Roll back only if a previous build exists. Roll back SHALL name both builds and send the reviewed revision. Update and rollback SHALL each use a new operation ID. The page SHALL show progress and outcome in words and SHALL NOT offer a new job while busy or following one.
 
 #### Scenario: Update now
-- **WHEN** the admin presses "Update now" and the server answers "started"
-- **THEN** the section shows static-data work running, offers neither "Update now" nor "Roll back", and follows the job until it ends
+- **WHEN** Update now answers started
+- **THEN** the page shows work running, follows the job and offers neither new job action
 
 #### Scenario: Resent action answers ended
-- **WHEN** a resent "Roll back" with id X answers "ended" with the stored outcome "rolled back"
-- **THEN** the section shows "Rolled back" as the final answer, releases the job and follows nothing
+- **WHEN** the retry of rollback X answers that X ended rolled back
+- **THEN** the page shows Rolled back, releases X and stops following it
 
 #### Scenario: No answer yet
-- **WHEN** "Update now" answers "no answer yet"
-- **THEN** the section shows "No answer yet, watching the server" and follows the job
+- **WHEN** Update now answers no answer yet
+- **THEN** the page says so and follows the submitted ID
+
+#### Scenario: Confirming a rollback to an older or held newer build
+- **WHEN** the admin opens the rollback question from the currently shown builds
+- **THEN** it names both builds, focuses Cancel and derives direction by comparing build numbers, not the held flag
+- **AND** a rollback to an older build explains that scheduled checks do not restore the build being left; a switch to the newer build uses Switch for confirmation, progress and result
+- **AND** if auto-update is on, it explains that a later EVE build activates automatically; if off, it explains that a later EVE build waits for Update now; if unconfirmed, it reports that uncertainty
+
+#### Scenario: An active build has no previous build
+- **WHEN** an authorized admin views static data and the server has no previous build
+- **THEN** Roll back is absent
 
 #### Scenario: Roll back confirmed
-- **WHEN** build N+1 is active, build N is previous, and the admin presses "Roll back" and confirms
-- **THEN** the call carries the revision shown with builds N+1 and N, the server rolls back, and the section shows build N active and build N+1 held
+- **WHEN** N+1 is active and N is previous and the admin confirms rollback
+- **THEN** the request carries the reviewed revision and the successful result shows N active and N+1 held
 
 #### Scenario: Builds changed
-- **WHEN** a confirmed rollback answers "builds changed"
-- **THEN** the section shows "The builds changed, check them and try again" and reads the status at once
+- **WHEN** the server refuses rollback because the builds changed
+- **THEN** the page says to check the builds and reads status again
 
 #### Scenario: Rollback outcome unknown
-- **WHEN** a confirmed rollback X answers "outcome unknown"
-- **THEN** the section shows "Outcome unknown, watching the server" and follows job X until it ends or 10 minutes pass
+- **WHEN** rollback X answers outcome unknown
+- **THEN** the page says so and follows X until it ends or the limit is reached
 
 #### Scenario: Rollback failed
-- **WHEN** a confirmed rollback answers "rollback failed" with a reason
-- **THEN** the section shows "Rollback failed" and the reason in text, and the builds shown are unchanged
+- **WHEN** the server confirms failure
+- **THEN** the page shows failure and its public reason without falsely changing the shown builds
+
+#### Scenario: Builds change during rollback confirmation
+- **WHEN** the current snapshot reports a different build-state revision or auto-update setting while the prompt is open
+- **THEN** the prompt closes with the builds-changed notice, and continuing requires a fresh confirmation of the current snapshot
+
+#### Scenario: A rollback question stays open when the visible window loses focus
+- **WHEN** the desktop app stays visible without focus and an admin returns to its open rollback question
+- **THEN** the question still shows its original builds and revision
+- **AND** if the server revoked the grant, confirming does not start a rollback
 
 #### Scenario: Roll back cancelled
-- **WHEN** the admin presses "Roll back" and cancels the confirmation
-- **THEN** no admin call is made
+- **WHEN** the admin cancels the confirmation
+- **THEN** the app sends no mutation
 
 #### Scenario: Action refused
-- **WHEN** "Update now" answers "import running", "worker not running" or "update failed" with a reason
-- **THEN** the section shows that answer and reason in text, the builds shown are unchanged, and the actions are offered again when the status is not busy
+- **WHEN** the server answers import running, worker not running, or update failed with a reason
+- **THEN** the page shows the answer and reason, leaves builds unchanged, and offers actions when not busy
 
 #### Scenario: Toggle not saved
-- **WHEN** the admin turns auto-update off and the server answers "setting not saved"
-- **THEN** the switch shows auto-update on again and the section shows "Setting not saved"
+- **WHEN** the server says a requested auto-update change was not saved
+- **THEN** the page shows the prior setting and the failure
 
 #### Scenario: Stale status after a toggle
-- **WHEN** the admin turns auto-update off and gets "off", and a status read that began before that answer arrives afterwards saying on
-- **THEN** the switch stays off until a status read that began after the answer arrives
+- **WHEN** a status read that began before a confirmed off reply arrives afterwards saying on
+- **THEN** the setting stays off until a read that began after the reply arrives
 
 #### Scenario: Status read in flight across a toggle
-- **WHEN** a server status read took its snapshot with auto-update on, the admin's "off" then commits and answers, and the section then starts a new status read
-- **THEN** the new read never joins the old one or gets its answer: the server returns a cached answer of the new generation, else joins a new-generation read in flight when a waiter place is free, else starts one when a waiter place and a work token are free; either way it shows auto-update off, and when neither is possible it shows "status unavailable", never the old snapshot
+- **WHEN** status already sampled on, the off write returns committed, and the page starts another status read
+- **THEN** it does not join the older generation and sees the new setting or status unavailable
 
 #### Scenario: Admin busy
-- **WHEN** "Update now" answers "admin busy"
-- **THEN** the section shows "The server is busy, try again", releases the press and follows nothing
+- **WHEN** Update now answers admin busy
+- **THEN** the page reports busy, releases the press and does not follow a job
 
 #### Scenario: Late toggle answer after a new toggle
-- **WHEN** the admin's "off" W1 is not confirmed and its Retry is out, a status read above W1's revision settles W1, the admin turns auto-update on as W2, and W1's Retry then answers confirmed or "admin busy"
-- **THEN** W2's pending value, "Not confirmed" state, Retry and message are unchanged, and only W1's revision may raise the kept revision
+- **WHEN** the retry of unconfirmed W1 is still out, a newer revision settles W1, the admin submits W2 and then W1's retry answers
+- **THEN** W2's pending value, message and retry state do not change, and only W1's revision can advance the kept revision
 
 #### Scenario: Key check unanswered
-- **WHEN** the app opens the section without an authenticated admin session on a server whose legacy key check no longer exists
-- **THEN** it sends no key check, offers no key input or retry for it, hides mutation controls and still shows public status
+- **WHEN** the pilot opens the Admin address without confirmed static-data authority
+- **THEN** the app sends no key check or mutation and shows no key input, retry or mutation controls
+- **AND** the public status interface remains callable independently of the page
 
 #### Scenario: Late resend answer after a new press
-- **WHEN** a resend of X is still out, X is shown ended by the operation read, the admin presses update now Y, and the resend of X then answers "ended" or "no answer yet"
-- **THEN** that answer is dropped: Y stays reserved and followed, and the section's controls and shown answer are Y's
+- **WHEN** X has ended by operation read, Y has started, and a pending resend of X answers afterwards
+- **THEN** that response cannot replace Y's reservation, follow state or outcome
 
 #### Scenario: Toggle Retry refused
-- **WHEN** the admin turns auto-update off, the write commits but its answer is lost, and the Retry answers "admin busy"
-- **THEN** the section keeps "Not confirmed" with "Retry", shows the refusal beside it, and does not show auto-update as on; a later Retry answers off as confirmed
+- **WHEN** a toggle's response is lost after it commits and Retry answers admin busy
+- **THEN** the page keeps the setting unconfirmed, shows the busy result, and a later same-write Retry can confirm the setting
 
 #### Scenario: Status read at the old revision
-- **WHEN** auto-update is on at revision R, the admin's "off" times out, its Retry answers "admin busy", and a later status read shows on at revision R
-- **THEN** the section shows on as the stored value but keeps "Not confirmed" with "Retry", and clears it only on a confirmed answer, "setting changed", or a status read above revision R
+- **WHEN** a write at R is unconfirmed, Retry answers busy and a later read still reports R
+- **THEN** the page shows the stored value without declaring the write settled
+- **AND** settlement requires a confirmed answer, a changed-setting refusal or a read above R
 
 #### Scenario: Setting changed elsewhere
-- **WHEN** the admin turns auto-update off from a status showing it on, and the server answers "setting changed" with on
-- **THEN** the switch shows auto-update on and the section shows "The setting was changed elsewhere"
+- **WHEN** a toggle answers setting changed with the current value
+- **THEN** the page shows that value and says the setting changed elsewhere
 
 #### Scenario: Toggle refused as busy
-- **WHEN** the admin turns auto-update off and the server answers "admin busy"
-- **THEN** the switch shows auto-update on again and the section shows "The server is busy, try again"
+- **WHEN** the first toggle press answers admin busy
+- **THEN** the page keeps the prior value and reports busy
 
 #### Scenario: Resend refused while following
-- **WHEN** the section follows X after "unknown operation", the admin presses "Try again", and the resend answers "admin busy"
-- **THEN** the section keeps following X, shows the refusal beside "Waiting for the last action", and offers no new press until X has ended or 10 minutes have passed
+- **WHEN** an operation resend answers admin busy after an unknown-operation read
+- **THEN** the page reports the refusal, keeps following the original ID, and offers no new job until it ends or the limit is reached
 
 #### Scenario: Toggle answer lost
-- **WHEN** the admin turns auto-update off, the server stores it, and the answer is lost or is "setting not confirmed"
-- **THEN** the section shows "Not confirmed" with "Retry", which sends "off" again with the same write id and revision, and does not show auto-update as on until a status read above the write's revision says so
+- **WHEN** an auto-update write is not confirmed or the answer is lost
+- **THEN** the page says Not confirmed and Retry sends the same requested value, write ID and revision
+- **AND** a status below or at the unconfirmed revision does not prove the write failed
 
 ### Requirement: The change report has its own page
-The section SHALL open a change-report page showing the server's report between its active and previous builds: both builds, and per file its added, removed and changed counts, its changed fields with their counts, new or removed files, and its keys, marking each key list and field list that was cut off. When there is no report, the page SHALL show the server's reason. Its back control SHALL return to Settings, also when the page was opened directly by its address.
+
+Admin Static data SHALL link to the report for the active and previous build. It SHALL show both builds, per-file changes, field counts and keys with cut-off markers. A missing report SHALL show its known reason. The in-app back control SHALL open Admin Static data. The old report address SHALL use the same access checks and destination.
 
 #### Scenario: Report shown
-- **WHEN** the report for build N+1 against build N shows the types file with 2 added, 1 removed and 3 changed, field `volume` in 3 records
-- **THEN** the page shows builds N and N+1, the types file with those counts and field `volume` with 3, and its keys
+- **WHEN** the report shows two added, one removed and three changed types and a `volume` change in three records
+- **THEN** the page shows the builds, counts, field count and associated keys
 
 #### Scenario: Keys cut off
-- **WHEN** the server's answer holds 1,000 keys of a file's changed list marked cut off, with a count of 5,000
-- **THEN** the page shows those 1,000 keys and says the list was cut off, with the count 5,000
+- **WHEN** a changed list contains 1,000 returned keys and a cut-off marker with a total of 5,000
+- **THEN** the page reports the truncation and the full count
 
 #### Scenario: No report
-- **WHEN** the server answers with no report and the reason "no previous build", "comparison failed", "report missing" or "report too large"
-- **THEN** the page shows "No previous build to compare", "The comparison failed" with its reason, "No report was stored", or "The report is too large to show"
+- **WHEN** the server answers no previous build, comparison failed, report missing or report too large
+- **THEN** the page distinguishes each reason and shows the public comparison failure reason if supplied
 
 #### Scenario: Server unreachable
-- **WHEN** the report request fails, answers 503 or "report busy", returns a body the app cannot decode, or the server cannot be reached
-- **THEN** the page shows "The report is unavailable" with a "Try again" control, distinct from "No report was stored", and no exception text, host name or port
+- **WHEN** a request fails, returns an unreadable body, answers busy or cannot reach the server
+- **THEN** the page offers Try again with a report-unavailable message distinct from a confirmed missing report, and shows no exception or internal address
 
 #### Scenario: Narrow window
-- **WHEN** the report page is shown at 390 pixels wide with a 120-character file name and a 120-character field name
-- **THEN** it shows in one column with no horizontal scrolling and no overflow
+- **WHEN** a report at 390 pixels contains a 120-character filename and field name
+- **THEN** it fits in one column without horizontal overflow
+
+#### Scenario: A file opens beside the report or over it
+- **WHEN** a pilot opens file details on a wide layout or at phone width
+- **THEN** details appear beside the list or over it respectively and the file heading takes focus
+- **AND** Close restores focus to that file's row, and no record identifier is added to the route
 
 #### Scenario: Long key lists
-- **WHEN** the report holds 20,000 keys
-- **THEN** the page builds only the key rows on screen, and each file's counts stay visible above its keys
+- **WHEN** a report includes 20,000 keys
+- **THEN** only visible key rows are built and each file's counts remain above its keys
 
 #### Scenario: Report request stalls
-- **WHEN** the report request gets no headers, or its body stops arriving, for 30 seconds
-- **THEN** the app aborts it and the page shows "The report is unavailable" with "Try again", and "Try again" sends a new request that shows the report when the server answers
+- **WHEN** no headers or body progress arrives for 30 seconds
+- **THEN** the app aborts the request, reports unavailable and can start a new read on Try again
 
 #### Scenario: Back from the report
-- **WHEN** the user opened the report page from the section and leaves it with the back control or the browser's back button
-- **THEN** the Settings screen is shown again
+- **WHEN** the user opened the report from Admin Static data and uses Back
+- **THEN** Admin Static data is shown
 
 #### Scenario: Opened by its address
-- **WHEN** the report page was opened directly at `/settings/static-data/report` and the user presses its back control
-- **THEN** the Settings screen is shown, and the browser's back button still behaves as the browser does
+- **WHEN** the pilot opens the new or old report address directly and presses its in-app back control
+- **THEN** Admin Static data opens and browser Back still follows history
 
 ### Requirement: Static-data controls follow the current admin session
 
-The Static data section SHALL show mutation controls for the current authenticated viewer with the static-data administration capability confirmed by a live access read only over HTTPS or over HTTP to this machine (`127.0.0.1`, `::1`, `localhost`). It SHALL NOT ask for an install key. Sign-out, revocation or a different connection SHALL remove stale authority without hiding the public status. Losing authority SHALL NOT cancel an already submitted job on the same server.
+Static-data controls SHALL require the existing capability and a live session on HTTPS or loopback HTTP. Loss of access SHALL hide the page and stale controls without cancelling admitted server work or changing public status, report or operation interfaces. A replacement viewer SHALL NOT inherit a prior viewer's mutation confirmation or retry.
 
 #### Scenario: Signed-in admin sees controls
-- **WHEN** the current server confirms the static-data administration capability on a secure connection
-- **THEN** the app shows the available admin controls and no key prompt
+- **WHEN** the current server confirms static-data capability on a secure connection
+- **THEN** Admin Static data shows the available controls and no key prompt
 
 #### Scenario: Sign-out or revoked scope
-- **WHEN** the viewer signs out or the server denies the current session's static-data administration capability
-- **THEN** the app hides mutation controls, keeps public status readable and can still follow a submitted job on that server
+- **WHEN** the viewer signs out or the server denies the capability
+- **THEN** Admin Static data and its report no longer show the former viewer's controls or page data, and admitted server work is not cancelled
+- **AND** the public interfaces remain callable
 
 #### Scenario: Insecure remote connection
-- **WHEN** the app is connected to a remote server over plain HTTP
-- **THEN** it offers no sign-in or admin mutation there, transmits no credentials, shows "Admin actions need a secure connection", and still displays public status
+- **WHEN** the app has a remote server target over plain HTTP
+- **THEN** it transmits no admin credential and offers no install mutation
+- **AND** the public status interface remains callable
 
 #### Scenario: Delayed denial from an older session
-- **WHEN** an earlier session's mutation returns unauthorized after a new session has signed in
-- **THEN** the old response cannot remove the new session's admin authority
+- **WHEN** an earlier session's mutation returns unauthorized after a replacement session gained confirmed access
+- **THEN** the old response cannot remove the new session's authority
 
 #### Scenario: Server cannot grant admin access
-- **WHEN** the public status says connected sign-in is disabled
-- **THEN** the section shows that admin actions are not configured, offers no mutation controls, and still displays the public status
+- **WHEN** the server confirms that connected sign-in is disabled in its public status
+- **THEN** the app offers no mutation on that evidence, and the public status remains available to callers
 
 #### Scenario: Local stack
-- **WHEN** the server address is `http://localhost/api/` and the server confirms the current session has the static-data administration capability
-- **THEN** the section shows the admin controls
+- **WHEN** the target is `http://localhost/api/` and the server confirms the static-data capability for the current session
+- **THEN** Admin Static data shows its available controls
 
 #### Scenario: Permission changes on the same connection
-- **WHEN** the server grants or revokes the capability and the viewer reopens Static data or refreshes access with the same bearer
-- **THEN** the section uses the refreshed capability without asking the viewer to sign in again, and the public status remains readable
+- **WHEN** the server grants or revokes the capability and the viewer reopens Admin Static data or refreshes access with the same credential
+- **THEN** the page applies the refreshed access without another EVE sign-in
+
+#### Scenario: Old action or report settles for a different viewer or route
+- **WHEN** a previous viewer's pending result, report request or rollback confirmation survives a session, server, permission or report-visit change
+- **THEN** it cannot open details, retry a mutation or repopulate the new view from that obsolete context
+
+### Requirement: Device bundle recovery stays in personal Settings
+
+The app SHALL show the device bundle, announcement, connection, retry and last-download information on Server connection without requiring Admin. About SHALL summarize the bundle in use. The Admin Static data page SHALL show server build data and controls, not device download controls.
+
+#### Scenario: An ordinary pilot needs to retry a download
+- **WHEN** an ordinary pilot's bundle is waiting to retry and they follow a game-data problem or `/settings#game-data`
+- **THEN** Server connection focuses the device bundle section and offers Download now without exposing install controls
+
+#### Scenario: No Admin page or server
+- **WHEN** a viewer has no Admin capabilities, including on an app with no server configured
+- **THEN** the device bundle status still describes what the app has in use, and About does not substitute an announced build for the installed one
+
+### Requirement: The in-app report does not list organisation IDs
+
+The app SHALL omit corporation and alliance record key lists from the change report. It SHALL keep their counts and field changes and explain that those records are counted but not listed. Other key lists, change counts, and the public report response SHALL remain unchanged.
+
+#### Scenario: The report contains a corporation record change
+- **WHEN** a file includes corporation record keys alongside its change and field counts
+- **THEN** the app shows the counts, field changes and the explanation, but not those keys in displayed or spoken text
+- **AND** an ordinary type record elsewhere in the report still has its key shown
+
+#### Scenario: Keys omitted in the app remain in the public report
+- **WHEN** a client reads the public report independently of the app
+- **THEN** the response still carries its stored keys, counts and cut-off flags under the existing limits

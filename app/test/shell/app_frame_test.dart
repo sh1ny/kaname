@@ -202,7 +202,10 @@ void main() {
       unorderedEquals([
         'quickSearch.page.settings',
         'quickSearch.page.licences',
-        'quickSearch.page.static-data-report',
+        'quickSearch.page.server-connection',
+        'quickSearch.page.keyboard',
+        'quickSearch.page.about',
+        'quickSearch.page.this-computer',
       ]),
     );
   });

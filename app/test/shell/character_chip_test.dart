@@ -1,10 +1,11 @@
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/logic/member_roster.dart';
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
 import 'package:kaname_app/settings/ui/settings_screen.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
+import 'package:kaname_client/kaname_client.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../esi_sso/support/gate_support.dart';
@@ -13,7 +14,6 @@ import '../support/pump_shell.dart';
 import '../support/test_sessions.dart';
 
 const _wide = Size(1440, 900);
-const _phone = Size(390, 800);
 
 Finder get _chip => find.byKey(ShellKeys.chip);
 
@@ -34,16 +34,21 @@ TestAccount _account(ShellHarness harness) =>
     harness.container.read(testAccountProvider.notifier);
 
 void main() {
-  testWidgets('signed in shows initials and name', (tester) async {
+  testWidgets('without a confirmed main the signer is not substituted', (
+    tester,
+  ) async {
     final session = await testSession();
     final harness = await _pump(tester);
     _account(harness).use(session);
     await tester.pumpAndSettle();
 
-    expect(find.descendant(of: _chip, matching: find.text('AV')), findsOne);
+    expect(
+      find.descendant(of: _chip, matching: find.text('Signed in')),
+      findsOne,
+    );
     expect(
       find.descendant(of: _chip, matching: find.text('Aster Vey')),
-      findsOne,
+      findsNothing,
     );
 
     await tester.tap(_chip);
@@ -56,6 +61,47 @@ void main() {
       isTrue,
     );
   });
+
+  testWidgets(
+    'A name too long for the bar keeps its complete accessible name',
+    (tester) async {
+      const name = 'Aster Vey With a Name Wider than the Phone Header';
+      final session = await testSession();
+      final main = MemberCharacter(
+        characterId: '2112000001',
+        name: name,
+        blocked: false,
+      );
+      final semantics = tester.ensureSemantics();
+      try {
+        final harness = await pumpShell(
+          tester,
+          size: const Size(390, 844),
+          extraOverrides: [
+            ...testAccountOverrides,
+            memberRosterProvider.overrideWithBuild(
+              (_, _) => MemberRosterReady(
+                MemberRosterPage(
+                  status: MemberRosterStatus.ok,
+                  main: main,
+                  signing: main,
+                  characters: [main],
+                ),
+              ),
+            ),
+          ],
+        );
+        _account(harness).use(session);
+        await tester.pumpAndSettle();
+        final title = find.descendant(of: _chip, matching: find.text(name));
+        expect(tester.widget<Text>(title).overflow, TextOverflow.ellipsis);
+        expect(tester.getSize(title).width, lessThan(150));
+        expect(find.bySemanticsLabel('$name, character menu'), findsOneWidget);
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
 
   testWidgets('Sign out is disabled with a reason while the account is busy', (
     tester,
@@ -70,11 +116,19 @@ void main() {
     await tester.tap(_chip);
     await tester.pumpAndSettle();
 
-    expect(
-      tester.widget<MenuItemButton>(find.byKey(ShellKeys.chipSignOut)).enabled,
-      isFalse,
-    );
-    expect(find.text('An account change is finishing.'), findsOne);
+    for (final row in [
+      find.widgetWithText(MenuItemButton, 'Add a character'),
+      find.byKey(ShellKeys.chipSignOut),
+    ]) {
+      expect(tester.widget<MenuItemButton>(row).enabled, isFalse);
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.text('An account change is finishing.'),
+        ),
+        findsOneWidget,
+      );
+    }
   });
 
   testWidgets('a replaced session closes the menu, focuses the chip, and the '
@@ -107,7 +161,10 @@ void main() {
     final state = harness.container.read(testAccountProvider);
     expect(identical(state.session, second), isTrue);
     expect(state.signOuts, 0);
-    expect(find.descendant(of: _chip, matching: find.text('AV')), findsOne);
+    expect(
+      find.descendant(of: _chip, matching: find.text('Signed in')),
+      findsOne,
+    );
   });
 
   testWidgets('Sign out from the menu signs out and shows Sign in', (
@@ -144,30 +201,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final uri = harness.router.routeInformationProvider.value.uri;
-    expect(uri.path, '/settings');
-    expect(uri.fragment, 'account');
+    expect(uri.path, '/settings/this-computer');
+    expect(uri.fragment, isEmpty);
     expect(find.byType(SettingsScreen), findsOne);
-  });
-
-  testWidgets('a long name ends in an ellipsis and stays the semantic label', (
-    tester,
-  ) async {
-    const long = 'Commander Aster Vey of the Outer Reaches';
-    final semantics = tester.ensureSemantics();
-    final session = await testSession(name: long);
-    final harness = await _pump(tester, size: _phone);
-    _account(harness).use(session);
-    await tester.pumpAndSettle();
-
-    expect(tester.takeException(), isNull);
-    final text = find.descendant(of: _chip, matching: find.text(long));
-    expect(
-      tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
-      isTrue,
-    );
-    expect(find.descendant(of: _chip, matching: find.text('CR')), findsOne);
-    expect(tester.getSemantics(_chip).label, long);
-    semantics.dispose();
   });
 
   testWidgets('an empty name shows Signed in with no initials or ID', (
@@ -207,11 +243,11 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
-    final signOut = find.byKey(ShellKeys.chipSignOut);
+    final settings = find.byKey(ShellKeys.chipSettings);
     expect(
       Focus.of(
         tester.element(
-          find.descendant(of: signOut, matching: find.byType(Text)),
+          find.descendant(of: settings, matching: find.byType(Text)),
         ),
       ).hasPrimaryFocus,
       isTrue,
@@ -226,7 +262,10 @@ void main() {
   testWidgets('signing out from the chip', (tester) async {
     final rig = GateRig()..server.signIn(refOf('a'));
     final harness = await rig.pump(tester, location: '/settings');
-    expect(find.descendant(of: _chip, matching: find.text('AV')), findsOne);
+    expect(
+      find.descendant(of: _chip, matching: find.text('Signed in')),
+      findsOne,
+    );
 
     await tester.tap(_chip);
     await tester.pumpAndSettle();
@@ -240,7 +279,10 @@ void main() {
     expect(harness.container.read(accountProvider).connected, isNull);
     expect(find.byKey(SignInKeys.page), findsOne);
     expect(_chip, findsNothing);
-    expect(harness.router.routeInformationProvider.value.uri.path, '/settings');
+    expect(
+      harness.router.routeInformationProvider.value.uri.path,
+      '/settings/appearance',
+    );
   });
 
   testWidgets('signing out from the chip shows another tab\'s session', (
@@ -262,7 +304,10 @@ void main() {
       'Bo Kaner',
     );
     expect(find.byKey(SignInKeys.page), findsNothing);
-    expect(find.descendant(of: _chip, matching: find.text('BK')), findsOne);
+    expect(
+      find.descendant(of: _chip, matching: find.text('Signed in')),
+      findsOne,
+    );
   });
 
   testWidgets('signed out', (tester) async {
@@ -272,7 +317,7 @@ void main() {
     expect(find.byKey(SignInKeys.page), findsOne);
     expect(_chip, findsNothing);
 
-    // A desktop or phone app with no server keeps its chip reading "Sign in".
+    // A standalone desktop offers its local sign-in page.
     await tester.pumpWidget(const SizedBox());
     final harness = await pumpShell(
       tester,
@@ -288,7 +333,7 @@ void main() {
     await tester.tap(_chip);
     await tester.pumpAndSettle();
     final uri = harness.router.routeInformationProvider.value.uri;
-    expect(uri.path, '/settings');
-    expect(uri.fragment, 'account');
+    expect(uri.path, '/settings/this-computer');
+    expect(uri.fragment, isEmpty);
   });
 }

@@ -6,3 +6,5 @@ fields:
   label: String
   systemKey: String?, unique
   archivedAt: DateTime?
+  ### Locates one creation after a lost reply, even after a rename.
+  creationDigest: String?, unique

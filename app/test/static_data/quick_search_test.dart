@@ -1157,7 +1157,7 @@ void main() {
     // With search closed, the next Back pops the page as usual.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(path(), '/settings');
+    expect(path(), '/settings/about');
   });
 
   group('in a browser', () {
@@ -1176,7 +1176,7 @@ void main() {
       harness = await Rig(kept: copyN).pump(
         tester,
         size: _narrow,
-        location: '/settings',
+        location: settingsPath,
         browserHistory: history,
       );
       harness.router.go('/settings/licences');
@@ -1185,7 +1185,7 @@ void main() {
       await tester.pumpAndSettle();
       await typeQuery(tester, 'jita');
       expect(history.entries, [
-        '/settings',
+        settingsPath,
         '/settings/licences',
         '/settings/licences?search',
       ], reason: 'opening the search adds its own history entry');
@@ -1207,7 +1207,7 @@ void main() {
 
       await history.pressBack();
       await tester.pumpAndSettle();
-      expect(location(), '/settings');
+      expect(location(), settingsPath);
     });
 
     testWidgets('Escape steps back over the search entry, so the next Back '
@@ -1225,7 +1225,7 @@ void main() {
 
       await history.pressBack();
       await tester.pumpAndSettle();
-      expect(location(), '/settings', reason: 'no dead search entry is left');
+      expect(location(), settingsPath, reason: 'no dead search entry is left');
     });
 
     testWidgets('two closes before the browser reports Back step back once '
@@ -1250,7 +1250,7 @@ void main() {
       harness = await Rig(kept: copyN).pump(
         tester,
         size: _narrow,
-        location: '/settings',
+        location: settingsPath,
         browserHistory: history,
       );
       harness.router.go('/settings/licences');
@@ -1285,7 +1285,7 @@ void main() {
       harness = await Rig(kept: copyN).pump(
         tester,
         size: _narrow,
-        location: '/settings',
+        location: settingsPath,
         browserHistory: history,
       );
       harness.router.go('/settings/licences');
@@ -1308,7 +1308,7 @@ void main() {
       expect(location(), '/settings/licences', reason: 'the page stays');
       await history.pressBack();
       await tester.pumpAndSettle();
-      expect(location(), '/settings', reason: 'no repeated page entry');
+      expect(location(), settingsPath, reason: 'no repeated page entry');
     });
 
     testWidgets('opening again while the close\'s Back is still pending '
@@ -1326,7 +1326,7 @@ void main() {
       expect(find.byKey(QuickSearchKeys.field), findsOneWidget);
       expect(location(), '/settings/licences?search');
       expect(history.entries, [
-        '/settings',
+        settingsPath,
         '/settings/licences',
         '/settings/licences?search',
       ], reason: 'one page-and-search pair, no repeated search entry');
@@ -1336,7 +1336,7 @@ void main() {
       expect(location(), '/settings/licences');
       await history.pressBack();
       await tester.pumpAndSettle();
-      expect(location(), '/settings', reason: 'no repeated page entry');
+      expect(location(), settingsPath, reason: 'no repeated page entry');
     });
 
     // Pre-ship round 39: the reopen that waited for the Back rechecks the
@@ -1362,7 +1362,7 @@ void main() {
       );
       await history.pressBack();
       await tester.pumpAndSettle();
-      expect(location(), '/settings');
+      expect(location(), settingsPath);
     });
 
     testWidgets('after Back and Forward reopen the search, closing it steps '
@@ -1382,7 +1382,7 @@ void main() {
       expect(location(), '/settings/licences');
       await history.pressBack();
       await tester.pumpAndSettle();
-      expect(location(), '/settings', reason: 'no repeated page entry');
+      expect(location(), settingsPath, reason: 'no repeated page entry');
     });
 
     testWidgets('widening the window with the search open steps back over '
@@ -1396,7 +1396,7 @@ void main() {
       expect(location(), '/settings/licences');
       await history.pressBack();
       await tester.pumpAndSettle();
-      expect(location(), '/settings', reason: 'no repeated page entry');
+      expect(location(), settingsPath, reason: 'no repeated page entry');
     });
 
     // Pre-ship round 38: resizing back and forth before the browser answers
@@ -1425,7 +1425,7 @@ void main() {
       expect(find.byType(LicensePage), findsOneWidget);
       await history.pressBack();
       await tester.pumpAndSettle();
-      expect(location(), '/settings', reason: 'no repeated page entry');
+      expect(location(), settingsPath, reason: 'no repeated page entry');
     });
 
     testWidgets('a branch switched away from with the search open comes '
@@ -1470,7 +1470,7 @@ void main() {
       expect(location(), '/settings/licences');
       await history.pressBack();
       await tester.pumpAndSettle();
-      expect(location(), '/settings', reason: 'no repeated page entry');
+      expect(location(), settingsPath, reason: 'no repeated page entry');
     });
 
     testWidgets('returning to a branch whose search was open, from a branch '
@@ -1496,16 +1496,17 @@ void main() {
     testWidgets('a marked page loaded on a wide window is unmarked, and '
         'narrowing then opens no search', (tester) async {
       history = FakeBrowserHistory(tester);
-      harness = await Rig(kept: copyN)
-          .pump(tester, location: '/settings?search', browserHistory: history);
-      expect(history.entries, ['/settings']);
+      harness = await Rig(
+        kept: copyN,
+      ).pump(tester, location: '$settingsPath?search', browserHistory: history);
+      expect(history.entries, [settingsPath]);
 
       setWindowSize(tester, _narrow);
       await tester.pumpAndSettle();
 
       expect(find.byKey(QuickSearchKeys.field), findsNothing);
       expect(history.backCalls, 0);
-      expect(location(), '/settings');
+      expect(location(), settingsPath);
     });
 
     testWidgets('a shared link with the marker opens the page unmarked with '
@@ -1514,31 +1515,31 @@ void main() {
       harness = await Rig(kept: copyN).pump(
         tester,
         size: _narrow,
-        location: '/settings?search',
+        location: '$settingsPath?search',
         browserHistory: history,
       );
 
       expect(find.byKey(QuickSearchKeys.field), findsNothing);
-      expect(history.entries, ['/settings']);
+      expect(history.entries, [settingsPath]);
       expect(history.backCalls, 0);
-      expect(location(), '/settings');
+      expect(location(), settingsPath);
     });
 
     testWidgets('a reloaded page with the search open keeps its history, and '
         'closing the search steps back to the same page', (tester) async {
       history = FakeBrowserHistory(
         tester,
-        restored: ['/home', '/settings', '/settings?search'],
+        restored: ['/home', settingsPath, '$settingsPath?search'],
         restoredTagged: true,
       );
       harness = await Rig(kept: copyN).pump(
         tester,
         size: _narrow,
-        location: '/settings?search',
+        location: '$settingsPath?search',
         browserHistory: history,
       );
       expect(find.byKey(QuickSearchKeys.field), findsOneWidget);
-      expect(history.entries, ['/home', '/settings', '/settings?search']);
+      expect(history.entries, ['/home', settingsPath, '$settingsPath?search']);
       expect(
         history.currentTagged,
         isTrue,
@@ -1552,7 +1553,7 @@ void main() {
 
       expect(find.byKey(QuickSearchKeys.field), findsNothing);
       expect(history.backCalls, 1);
-      expect(location(), '/settings');
+      expect(location(), settingsPath);
       await history.pressBack();
       await tester.pumpAndSettle();
       expect(location(), '/home', reason: 'no repeated page entry');
@@ -1562,17 +1563,17 @@ void main() {
         'page unmarked with the search closed', (tester) async {
       history = FakeBrowserHistory(
         tester,
-        restored: ['/home', '/settings?search'],
+        restored: ['/home', '$settingsPath?search'],
       );
       harness = await Rig(kept: copyN).pump(
         tester,
         size: _narrow,
-        location: '/settings?search',
+        location: '$settingsPath?search',
         browserHistory: history,
       );
 
       expect(find.byKey(QuickSearchKeys.field), findsNothing);
-      expect(history.entries, ['/home', '/settings']);
+      expect(history.entries, ['/home', settingsPath]);
       await history.pressBack();
       await tester.pumpAndSettle();
       expect(location(), '/home');
@@ -1583,11 +1584,12 @@ void main() {
         'through resizing and steps back once', (tester) async {
       history = FakeBrowserHistory(
         tester,
-        restored: ['/home', '/settings', '/settings?search'],
+        restored: ['/home', settingsPath, '$settingsPath?search'],
         restoredTagged: true,
       )..holdBacks = true;
-      harness = await Rig(kept: copyN)
-          .pump(tester, location: '/settings?search', browserHistory: history);
+      harness = await Rig(
+        kept: copyN,
+      ).pump(tester, location: '$settingsPath?search', browserHistory: history);
       expect(history.backCalls, 1);
 
       setWindowSize(tester, _narrow);
@@ -1603,8 +1605,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(history.backCalls, 1);
-      expect(location(), '/settings');
-      expect(history.current, '/settings');
+      expect(location(), settingsPath);
+      expect(history.current, settingsPath);
     });
 
     // Pre-ship round 46: the bar asks for the frame its deferred work waits
@@ -1614,12 +1616,12 @@ void main() {
     ) async {
       history = FakeBrowserHistory(
         tester,
-        restored: ['/home', '/settings', '/settings?search'],
+        restored: ['/home', settingsPath, '$settingsPath?search'],
         restoredTagged: true,
       );
       harness = await Rig(kept: copyN).pump(
         tester,
-        location: '/settings?search',
+        location: '$settingsPath?search',
         browserHistory: history,
         settle: false,
       );
@@ -1630,28 +1632,29 @@ void main() {
       }
 
       expect(history.backCalls, 1);
-      expect(history.current, '/settings');
+      expect(history.current, settingsPath);
     });
 
     testWidgets('a reloaded page with the search open on a wide window steps '
         'back over its entry', (tester) async {
       history = FakeBrowserHistory(
         tester,
-        restored: ['/home', '/settings', '/settings?search'],
+        restored: ['/home', settingsPath, '$settingsPath?search'],
         restoredTagged: true,
       );
-      harness = await Rig(kept: copyN)
-          .pump(tester, location: '/settings?search', browserHistory: history);
+      harness = await Rig(
+        kept: copyN,
+      ).pump(tester, location: '$settingsPath?search', browserHistory: history);
 
       expect(history.backCalls, 1);
-      expect(location(), '/settings');
-      expect(history.current, '/settings');
+      expect(location(), settingsPath);
+      expect(history.current, settingsPath);
 
       // Pre-ship round 43: Forward returns to the entry left, and a reload
       // there must still find the pair the bar tagged.
       await history.pressForward();
       await tester.pumpAndSettle();
-      expect(history.current, '/settings?search');
+      expect(history.current, '$settingsPath?search');
       expect(
         history.currentTagged,
         isTrue,
@@ -1672,15 +1675,15 @@ void main() {
     // The home page's search entry, then the settings page after it.
     await tester.tap(find.byKey(QuickSearchKeys.openButton));
     await tester.pumpAndSettle();
-    harness.router.go('/settings');
+    harness.router.go(settingsPath);
     await tester.pumpAndSettle();
-    expect(history.entries, ['/home', '/home?search', '/settings']);
+    expect(history.entries, ['/home', '/home?search', settingsPath]);
 
     await tester.tap(find.byKey(QuickSearchKeys.openButton));
     // One frame: the field is built and the router reports the push, but
     // the timer that tags the entry has not run.
     await tester.pump();
-    expect(history.current, '/settings?search');
+    expect(history.current, '$settingsPath?search');
     await tester.tap(find.byKey(QuickSearchKeys.closeButton));
     await tester.pump();
     // Before the timer, the browser goes back twice, onto the search entry

@@ -5,8 +5,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../access_control/logic/access_visibility.dart';
 import '../../esi_sso/logic/account.dart';
+import '../../esi_sso/logic/sessions.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../server/data/server_address.dart';
 import '../../server/logic/server_status.dart';
 import '../../settings/data/theme_choice.dart';
 import '../../settings/logic/theme_choice_notifier.dart';
@@ -24,10 +27,23 @@ final List<ShellCommand> shellCommands = [
     id: 'account.sign-in',
     label: (l10n) => l10n.chipSignIn,
     synonyms: (l10n) => [l10n.commandSynonymsAccount],
-    // A page choice: it opens the account section (design D12).
-    offer: (ref) => ref.watch(connectedAccountSessionProvider) == null
-        ? const OpenLocation(accountSectionLocation)
+    offer: (ref) =>
+        ref.watch(connectedAccountSessionProvider) == null &&
+            ref.watch(serverTargetProvider) is NoServer &&
+            ref.watch(desktopHolderSupportedProvider)
+        ? const OpenLocation(thisComputerPath)
         : null,
+  ),
+  ShellCommand(
+    id: 'account.add',
+    label: (l) => l.accountAdd,
+    synonyms: (l) => [l.commandSynonymsAccount],
+    offer: (ref) {
+      final actor = ref.watch(connectedAccountSessionProvider);
+      return actor == null || ref.watch(accountBusyProvider)
+          ? null
+          : AccountPrompt(actor);
+    },
   ),
   ShellCommand(
     id: 'account.sign-out',
@@ -35,13 +51,13 @@ final List<ShellCommand> shellCommands = [
     synonyms: (l10n) => [l10n.commandSynonymsAccount],
     offer: (ref) {
       final session = ref.watch(connectedAccountSessionProvider);
-      if (session == null || ref.watch(accountBusyProvider)) return null;
+      if (session == null || ref.watch(signOutHereBusyProvider)) return null;
       final actions = ref.watch(sessionActionsProvider);
       // Bound to the session it is listed for (design D16).
       return RunNow(
         target: session,
         run: () async {
-          actions.signOutSession(session);
+          if (ref.mounted) actions.signOutSession(session);
           return null;
         },
       );
@@ -72,7 +88,12 @@ ShellCommand _theme(String id, ThemeChoice choice, ShellLabel label) =>
           // as Appearance tells them (design D12).
           run: () async => switch (await notifier.select(choice)) {
             ThemeSaveResult.saved => null,
-            ThemeSaveResult.notSaved => _themeNotSaved,
+            ThemeSaveResult.notSaved =>
+              ref.mounted &&
+                      ref.read(connectedAccessVisibilityProvider) !=
+                          settingsPath
+                  ? _themeNotSaved
+                  : null,
           },
         );
       },

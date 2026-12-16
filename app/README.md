@@ -6,8 +6,9 @@ repository README for setup.
 
 ## Running against a server
 
-The app reads the server's health endpoint and shows the answer in the status
-bar and in Settings → Server.
+The status bar and Settings → Server connection show whether the app can reach
+the server and whether part of it is down. Viewers with `access.admin` can see
+the server version and individual dependencies in Admin → Install health.
 
 - **Web through the self-host stack** (`mise run stack:up`): the app calls its
   own origin's `/api/`. Release web builds always do this and ignore any

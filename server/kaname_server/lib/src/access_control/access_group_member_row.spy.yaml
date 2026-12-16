@@ -5,6 +5,8 @@ serverOnly: true
 fields:
   groupId: int, relation(parent=access_group, onDelete=Restrict)
   accountId: int, relation(parent=member_account, onDelete=Restrict)
+  ### Display only. The assignment always stays with accountId.
+  addedIdentityId: int?, relation(parent=esi_identity, onDelete=SetNull)
 indexes:
   access_group_member_unique:
     fields: groupId, accountId

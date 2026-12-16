@@ -1,0 +1,11 @@
+### The displayed character and controls for one assignment.
+class: GroupPerson
+fields:
+  key: String
+  own: bool
+  name: String?
+  portrait: String?
+  position: int?
+  equalNames: int?
+  account: GroupAccount?
+  remove: String

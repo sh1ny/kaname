@@ -68,13 +68,14 @@ void main() {
     await tester.pump();
 
     expect(renderedCanvasOf(tester), EmberColors.light.canvas);
-    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.text('It lasts until you close Kaname.'), findsOneWidget);
     expect(find.text('Your theme choice was not saved.'), findsOneWidget);
     expect(store.saved, isEmpty);
-    // Non-blocking: the shell still navigates while the message shows.
+    store.failSaves = false;
     await tester.tap(find.byKey(SettingsKeys.themeOption(ThemeChoice.dark)));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(renderedCanvasOf(tester), EmberColors.dark.canvas);
-    await tester.pumpAndSettle(const Duration(seconds: 10));
+    expect(find.text('Your theme choice was not saved.'), findsNothing);
+    expect(store.saved, [ThemeChoice.dark]);
   });
 }

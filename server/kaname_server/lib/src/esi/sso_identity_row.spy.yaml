@@ -18,6 +18,9 @@ fields:
   ### Runtime and high-water mark of browser attempts at the last transfer.
   transferRuntime: String?
   transferAttempt: int?
+  ### Session-bound verifier for the exact link, never its clear proof.
+  linkDigest: String?
+  linkExpiresAt: DateTime?
 indexes:
   esi_identity_account_character_idx:
     fields: accountId, characterId

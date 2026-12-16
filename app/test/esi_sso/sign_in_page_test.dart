@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/esi_sso/logic/sign_in.dart';
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
+import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/shell/ui/app_frame.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -41,15 +43,68 @@ void main() {
     expect(find.byKey(SignInKeys.change), findsNothing);
   });
 
-  testWidgets('an unknown address', (tester) async {
-    final rig = GateRig();
-    await rig.pump(tester, location: '/no-such-area');
-
-    expect(find.byKey(SignInKeys.headingGeneric), findsOne);
-    expect(find.byKey(SignInKeys.headingPage), findsNothing);
-    expect(find.byKey(SignInKeys.pageName), findsNothing);
-    expect(find.textContaining('no-such-area'), findsNothing);
+  testWidgets('A connected desktop app names its server and offers Change', (
+    tester,
+  ) async {
+    final server = Uri.parse('https://desktop-fixture.test/api/');
+    await pumpShell(
+      tester,
+      location: '/settings/server',
+      size: const Size(1440, 900),
+      realGate: true,
+      target: ConfiguredServer(server),
+      health: AnsweringHealth(),
+      extraOverrides: [desktopAccountProvider.overrideWith((_) async => null)],
+    );
+    expect(
+      tester.widget<Text>(find.byKey(SignInKeys.serverName)).data,
+      server.toString(),
+    );
+    expect(find.byKey(SignInKeys.change), findsOneWidget);
+    expect(find.byType(AppFrame), findsNothing);
+    await tester.tap(find.byKey(SignInKeys.change));
+    await tester.pumpAndSettle();
+    expect(find.byKey(SignInKeys.changeField), findsOneWidget);
   });
+
+  for (final (address, page) in const [
+    ('/settings?pane=one#server', 'Server connection'),
+    ('/settings/access?group=8#members', 'Corp'),
+    ('/corp/access', 'Corp'),
+    ('/corp/access?group=42', 'Corp'),
+    ('/admin/health', 'Admin'),
+    ('/settings/static-data/report', 'Admin'),
+  ]) {
+    testWidgets(
+      'old and current Corp destinations say only Corp and retain the original URI: a signed-out bookmark to $address names only $page',
+      (tester) async {
+        final rig = GateRig();
+        final app = await rig.pump(tester, location: address);
+        expect(tester.widget<Text>(find.byKey(SignInKeys.pageName)).data, page);
+        expect(
+          app.router.routeInformationProvider.value.uri,
+          Uri.parse(address),
+        );
+      },
+    );
+  }
+
+  for (final path in [
+    '/no-such-area',
+    '/admin/no-such-page',
+    '/corp/unknown',
+  ]) {
+    testWidgets('an unknown address $path', (tester) async {
+      final rig = GateRig();
+      final app = await rig.pump(tester, location: path);
+
+      expect(find.byKey(SignInKeys.headingGeneric), findsOne);
+      expect(find.byKey(SignInKeys.headingPage), findsNothing);
+      expect(find.byKey(SignInKeys.pageName), findsNothing);
+      expect(find.textContaining(path), findsNothing);
+      expect(app.router.routeInformationProvider.value.uri.path, path);
+    });
+  }
 
   testWidgets('the pilot presses the button', (tester) async {
     final rig = GateRig();

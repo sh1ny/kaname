@@ -1007,7 +1007,7 @@ packages:
     source: hosted
     version: "4.1.2"
   serverpod_embedded_postgres:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: serverpod_embedded_postgres
       sha256: "25bf07868dea8cbc26a463bcc59cd42711d4c24ce9e4376701b44778032a011b"

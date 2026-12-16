@@ -30,6 +30,13 @@ Matcher _connected(HealthReport report) =>
 
 final _configured = ConfiguredServer(Uri.parse('http://127.0.0.1:8080/api/'));
 
+final class _ChangingTarget extends ServerTargetNotifier {
+  @override
+  ServerTarget build() => _configured;
+
+  void replace(ServerTarget target) => state = target;
+}
+
 ProviderContainer containerFor(
   FakeServerHealth fake, {
   ServerTarget? target,
@@ -52,7 +59,7 @@ void main() {
 
     final harness = await pumpShell(
       tester,
-      location: '/settings',
+      location: '/settings/server',
       size: const Size(1440, 900),
       health: fake,
     );
@@ -68,7 +75,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(SettingsKeys.server),
-        matching: find.text('No server configured'),
+        matching: find.text("This app isn't connected to a Kaname server."),
       ),
       findsOneWidget,
     );
@@ -83,7 +90,7 @@ void main() {
 
     await pumpShell(
       tester,
-      location: '/settings',
+      location: '/settings/server',
       size: const Size(1440, 900),
       target: const InvalidServer('localhost'),
       health: fake,
@@ -92,7 +99,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(SettingsKeys.server),
-        matching: find.text('The configured server address is invalid.'),
+        matching: find.text("The server address can't be used."),
       ),
       findsOneWidget,
     );
@@ -105,6 +112,33 @@ void main() {
     expect(container.read(serverStatusProvider), isA<Checking>());
     expect(fake.calls, 1);
     fake.answer(_up);
+    await pumpEventQueue();
+    expect(container.read(serverStatusProvider), _connected(_up));
+  });
+
+  test('The target changes while checking', () async {
+    final old = FakeServerHealth();
+    final current = FakeServerHealth();
+    final origin = Uri.parse('https://replacement.test/api/');
+    final container = ProviderContainer.test(
+      overrides: [
+        serverTargetProvider.overrideWith(_ChangingTarget.new),
+        serverHealthFactoryProvider.overrideWithValue(
+          (uri) => uri == origin ? current : old,
+        ),
+      ],
+    );
+    container.listen(serverStatusProvider, (_, _) {});
+    expect(old.calls, 1);
+    (container.read(serverTargetProvider.notifier) as _ChangingTarget).replace(
+      ConfiguredServer(origin),
+    );
+    expect(container.read(serverStatusProvider), isA<Checking>());
+    expect(current.calls, 1);
+    current.answer(_up);
+    await pumpEventQueue();
+    expect(container.read(serverStatusProvider), _connected(_up));
+    old.answer(_redisDown);
     await pumpEventQueue();
     expect(container.read(serverStatusProvider), _connected(_up));
   });
@@ -181,7 +215,7 @@ void main() {
     final shownFake = FakeServerHealth();
     final harness = await pumpShell(
       tester,
-      location: '/settings',
+      location: '/settings/server',
       size: const Size(1440, 900),
       target: _configured,
       health: shownFake,

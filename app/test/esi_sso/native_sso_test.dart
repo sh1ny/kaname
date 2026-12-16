@@ -38,6 +38,7 @@ void main() {
   late DateTime grantTime;
   var approved = 123;
   var omitSkills = false;
+  var rejectRefresh = false;
   Future<void> Function()? beforeRefresh;
   late http.Client upstream;
 
@@ -46,6 +47,7 @@ void main() {
     authorizedScopes = {};
     approved = 123;
     omitSkills = false;
+    rejectRefresh = false;
     beforeRefresh = null;
     posts = [];
     owner = 'VEVTVCBPTkxZ';
@@ -85,6 +87,9 @@ void main() {
           posts.add(request);
           if (request.bodyFields['grant_type'] == 'refresh_token') {
             await beforeRefresh?.call();
+            if (rejectRefresh) {
+              return http.Response('{"error":"invalid_grant"}', 400);
+            }
           }
           final builder = JsonWebSignatureBuilder()
             ..stringContent = jsonEncode({
@@ -221,7 +226,7 @@ void main() {
     );
     var runtime = open(store);
     addTearDown(() => runtime.close());
-    expect(runtime.configure(_clientId), AccountNotice.none);
+    expect(runtime.configure(_clientId), DesktopRegistrationResult.saved);
     expect(await runtime.identify(), AccountNotice.none);
     expect(authorizedScopes, isEmpty);
     expect((await runtime.skills()).$2, isNull);
@@ -267,6 +272,44 @@ void main() {
     await runtime.close();
     keyring.values.clear();
     await expectLater(DeviceStore.open(directory, keyring), throwsStateError);
+  });
+
+  test('A reopened solo grant shows the rejection and can be disabled or reauthorized', () async {
+    var clock = _now;
+    final directory = await Directory.systemTemp.createTemp('kaname-native-');
+    addTearDown(() => directory.delete(recursive: true));
+    final keyring = _MemoryKeyring();
+    Future<NativeAccount> open() async => NativeAccount(
+      store: await DeviceStore.open(directory, keyring),
+      httpClient: upstream,
+      testPort: 0,
+      now: () => clock,
+      launch: approve,
+    );
+    var runtime = await open();
+    addTearDown(() => runtime.close());
+    expect(runtime.configure(_clientId), DesktopRegistrationResult.saved);
+    expect(await runtime.identify(), AccountNotice.none);
+    expect(await runtime.authorizeSkills(), AccountNotice.none);
+    await runtime.close();
+
+    runtime = await open();
+    expect(runtime.pilot?.desktopSkills, DesktopSkills.authorized);
+    clock = grantTime = _now.add(const Duration(minutes: 16));
+    rejectRefresh = true;
+    expect((await runtime.skills()).$1, AccountNotice.reauthorize);
+    expect(runtime.pilot?.desktopSkills, DesktopSkills.reauthorize);
+    expect(runtime.canDisableSoloFor('123'), isTrue);
+    await runtime.close();
+
+    runtime = await open();
+    expect(runtime.pilot?.desktopSkills, DesktopSkills.reauthorize);
+    expect(await runtime.disableSkills(), AccountNotice.none);
+    expect(runtime.pilot?.desktopSkills, DesktopSkills.notAllowed);
+    expect(runtime.canDisableSoloFor('123'), isFalse);
+    expect((await runtime.skills()).$1, AccountNotice.blocked);
+    expect(await runtime.authorizeSkills(), AccountNotice.none);
+    expect(runtime.pilot?.desktopSkills, DesktopSkills.authorized);
   });
 
   test('A definitive refusal restores the desktop state', () async {
@@ -1073,6 +1116,34 @@ END
         }
       };
     });
+    test(
+      'A rejected grant matches only its original journal generation',
+      () async {
+        await fresh();
+        Future<bool?> reject(int offset) => device.store.withCharacter<bool>(
+          456,
+          wait: true,
+          update: (entry) async => (
+            value: true,
+            next: VaultRecord(
+              authorization: (
+                character: 456,
+                holder: entry!.authorization.holder,
+                generation: entry.authorization.generation + offset,
+              ),
+              status: VaultStatus.dead,
+              sealedCredential: null,
+              fence: entry.fence,
+              leaseUntil: null,
+            ),
+          ),
+        );
+        await reject(0);
+        expect((await local()).needsApproval, true);
+        await reject(1);
+        expect((await local()).needsApproval, false);
+      },
+    );
     test('A session change while checking a solo join keeps the original character', () async {
       final solo = _character(456, phase: DevicePhase.solo);
       device.store.save(solo);
@@ -1303,12 +1374,32 @@ END
         await start();
         device.store.save(_character(123));
         device.store.setSetting(DeviceStore.selectedCharacterSetting, '123');
-        expect(device.account.configure('other'), AccountNotice.blocked);
+        expect(
+          device.account.configure('other'),
+          DesktopRegistrationResult.inUse,
+        );
         expect(device.account.clientId, _clientId);
         expect(await device.account.returnTo(remote), AccountNotice.none);
-        expect(device.account.configure('other'), AccountNotice.none);
+        expect(
+          device.account.configure('other'),
+          DesktopRegistrationResult.saved,
+        );
       },
     );
+    test('A registration write that cannot be read back leaves the prior ID intact', () {
+      device.alterJournal(
+        (db) => db.execute('''
+CREATE TRIGGER return_old_registration AFTER UPDATE ON setting
+WHEN NEW.name = 'ccp-native-client-id'
+BEGIN UPDATE setting SET value = OLD.value WHERE name = NEW.name; END
+'''),
+      );
+      expect(
+        device.account.configure('next'),
+        DesktopRegistrationResult.unconfirmed,
+      );
+      expect(device.account.clientId, _clientId);
+    });
     test(
       'a local unlink keeps proof and excludes new grants through dispatch',
       () async {
@@ -1484,7 +1575,10 @@ END
       expect(await device.account.returnTo(remote), AccountNotice.blocked);
       expect(requests.last, requests[3]);
       expect((await local()).phase, LocalPhase.stopped);
-      expect(device.account.configure('other'), AccountNotice.blocked);
+      expect(
+        device.account.configure('other'),
+        DesktopRegistrationResult.inUse,
+      );
     });
     test('activation and local decision are one durable write', () async {
       await start();
@@ -2145,7 +2239,10 @@ final class _TakeDevice {
     );
     await device._open(createAccount: createAccount);
     addTearDown(() => device.account.close());
-    expect(device.account.configure(_clientId), AccountNotice.none);
+    expect(
+      device.account.configure(_clientId),
+      DesktopRegistrationResult.saved,
+    );
     return device;
   }
 

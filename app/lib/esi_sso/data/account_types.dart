@@ -13,6 +13,18 @@ enum AccountStanding {
   noAccess,
 }
 
+/// The selected desktop pilot's saved solo skills permission.
+enum DesktopSkills {
+  /// No current opt-in to read skills on this computer.
+  notAllowed,
+
+  /// The app has an opted-in grant that EVE has not rejected.
+  authorized,
+
+  /// EVE rejected the grant. The pilot can authorize again or disable it.
+  reauthorize,
+}
+
 /// A viewer from a verified Kaname or native authorization. No CCP secret.
 final class AccountPilot {
   /// Public projection used by app state.
@@ -21,7 +33,9 @@ final class AccountPilot {
     required this.name,
     this.memberId,
     this.holder,
+    this.desktopSkills = DesktopSkills.notAllowed,
     this.standing = AccountStanding.member,
+    this.orderedAccount = false,
   });
 
   /// String representation preserves the full ID on web.
@@ -36,8 +50,14 @@ final class AccountPilot {
   /// Fixed server or native holder state; never an upstream diagnostic.
   final String? holder;
 
+  /// The local solo permission, independent of the stored holder phase.
+  final DesktopSkills desktopSkills;
+
   /// What the account may use, as the server reported it.
   final AccountStanding standing;
+
+  /// Set only by a checked viewer reply, never inferred from a failed call.
+  final bool orderedAccount;
 
   /// Decodes a trusted app RPC response; invalid values have no authority.
   ///
@@ -59,9 +79,15 @@ final class AccountPilot {
         'noAccess' => AccountStanding.noAccess,
         _ => null,
       };
-      if (standing == null) return null;
+      final version = result['accountVersion'];
+      if (standing == null ||
+          result.containsKey('accountVersion') &&
+              (version is! int || version != 1)) {
+        return null;
+      }
       return AccountPilot(
         standing: standing,
+        orderedAccount: version == 1,
         characterId: id,
         name: name,
         memberId: member,
@@ -260,6 +286,21 @@ abstract interface class CheckedJoinRemote implements HolderRemote {
   bool get isCurrent;
 }
 
+/// Local evidence after attempting to save the desktop's public client ID.
+enum DesktopRegistrationResult {
+  /// The requested ID was committed and read back.
+  saved,
+
+  /// The input is not a valid native SSO client ID.
+  invalid,
+
+  /// A local character still depends on the existing registration.
+  inUse,
+
+  /// Storage did not confirm the requested ID.
+  unconfirmed,
+}
+
 /// Credential-only surface available on the supported desktop platforms.
 abstract interface class DesktopAccount {
   /// Stored public ID, not a client secret.
@@ -280,7 +321,7 @@ abstract interface class DesktopAccount {
   AccountPilot? get pilot;
 
   /// Sets the owner-provided native application ID when safe to do so.
-  AccountNotice configure(String clientId);
+  DesktopRegistrationResult configure(String clientId);
 
   /// Runs an unscoped native identity check.
   Future<AccountNotice> identify();
@@ -376,7 +417,11 @@ extension SoloSelection on DesktopAccount {
   bool canDisableSoloFor(String character) =>
       clientId != null &&
       switch (pilot) {
-        AccountPilot(characterId: final id, holder: 'solo') => id == character,
+        AccountPilot(
+          characterId: final id,
+          desktopSkills: DesktopSkills.authorized || DesktopSkills.reauthorize,
+        ) =>
+          id == character,
         _ => false,
       };
 }

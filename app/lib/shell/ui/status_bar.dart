@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../settings/logic/section_requests.dart';
+import '../logic/breakpoint.dart';
 import '../logic/problems.dart';
+import 'character_renewals.dart';
 import 'shell_keys.dart';
 import 'shell_menus.dart';
 
@@ -88,10 +90,17 @@ class _ShellStatusBarState extends ConsumerState<ShellStatusBar>
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              if (problems.isEmpty)
-                const SizedBox.shrink()
-              else
-                _problemCount(l10n, colors, problems),
+              if (problems.isNotEmpty) _problemCount(l10n, colors, problems),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child:
+                      ShellBreakpoint.of(MediaQuery.sizeOf(context).width) ==
+                          ShellBreakpoint.narrow
+                      ? null
+                      : RenewalStatus(mainFocus: widget.mainFocus),
+                ),
+              ),
               ?widget.trailing,
             ],
           ),

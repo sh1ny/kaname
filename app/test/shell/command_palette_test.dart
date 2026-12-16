@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../server/fake_server_health.dart';
 import '../support/fake_theme_store.dart';
+import '../support/install_admin_harness.dart';
 import '../support/manual_static_data.dart';
 import '../support/pump_shell.dart';
 import '../support/test_sessions.dart';
@@ -23,11 +26,14 @@ const _phone = Size(390, 800);
 
 final _server = ConfiguredServer(Uri.parse('https://kaname.test/'));
 
-AccessReady _ready({required bool managesGroups}) => AccessReady(
+AccessReady _ready({
+  required bool managesGroups,
+  List<String> grants = const [],
+}) => AccessReady(
   AccessSummary(
     status: AccessStatus.ok,
     accountId: '4',
-    capabilityIds: const [],
+    capabilityIds: grants,
     managesGroups: managesGroups,
     ordinaryCapabilities: const [],
   ),
@@ -186,56 +192,172 @@ void main() {
     expect(find.byKey(QuickSearchKeys.panel), findsNothing);
   });
 
-  testWidgets('access management is not listed for unconfirmed or no-groups '
-      'access', (tester) async {
+  testWidgets('uncertain or ordinary access offers no Corp or Admin result', (
+    tester,
+  ) async {
     await _pump(tester);
-    await _type(tester, 'access');
-    expect(find.byKey(QuickSearchKeys.page('access-management')), findsNothing);
+    for (final query in ['access', 'management']) {
+      await _type(tester, query);
+      expect(
+        find.byKey(QuickSearchKeys.page('access-management')),
+        findsNothing,
+      );
+    }
   });
 
   testWidgets('access management is not listed for confirmed access that '
       'manages no groups', (tester) async {
     await _pump(tester, overrides: [_access(_ready(managesGroups: false))]);
-    await _type(tester, 'access');
-    expect(find.byKey(QuickSearchKeys.page('access-management')), findsNothing);
+    for (final query in ['access', 'management']) {
+      await _type(tester, query);
+      expect(
+        find.byKey(QuickSearchKeys.page('access-management')),
+        findsNothing,
+      );
+    }
   });
 
-  testWidgets('access management is listed for a delegated group manager', (
-    tester,
-  ) async {
-    final harness = await _pump(
-      tester,
-      overrides: [_access(_ready(managesGroups: true))],
-    );
-    await _type(tester, 'access');
+  for (final (label, grants) in [
+    ('without access', const <String>[]),
+    (
+      'with static-data administration',
+      [staticDataAdminPermission, accessAdminPermission],
+    ),
+  ]) {
+    testWidgets('Moved pages keep their search wording $label', (tester) async {
+      await _pump(
+        tester,
+        overrides: [_access(_ready(managesGroups: false, grants: grants))],
+      );
+      await _type(tester, 'game data changes');
+      final report = find.byKey(QuickSearchKeys.page('static-data-report'));
+      expect(report, grants.isEmpty ? findsNothing : findsOneWidget);
+      await _type(tester, 'server');
+      final connection = find.byKey(QuickSearchKeys.page('server-connection'));
+      final install = find.byKey(QuickSearchKeys.page('install-health'));
+      expect(connection, findsOneWidget);
+      if (grants.isEmpty) {
+        expect(install, findsNothing);
+      } else {
+        expect(install, findsOneWidget);
+        expect(
+          tester.getTopLeft(connection).dy,
+          lessThan(tester.getTopLeft(install).dy),
+        );
+      }
+    });
+  }
 
-    final row = find.byKey(QuickSearchKeys.page('access-management'));
-    expect(_inPanel(row), findsOne);
-    await tester.tap(row);
-    await tester.pumpAndSettle();
-    expect(_uri(harness).path, accessManagementPath);
-  });
+  testWidgets(
+    'Enter on a highlighted Sign out cannot sign out a replacement viewer',
+    (tester) async {
+      final earlier = await testSession();
+      final replacement = await testSession(token: 'b' * 43);
+      final harness = await _pump(tester);
+      final viewer = harness.container.read(testAccountProvider.notifier);
+      viewer.use(earlier);
+      await tester.pumpAndSettle();
+      await _type(tester, 'sign out');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      viewer.use(replacement);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(
+        harness.container.read(testAccountProvider).session,
+        same(replacement),
+      );
+      expect(harness.container.read(testAccountProvider).signOuts, 0);
+      expect(find.byKey(QuickSearchKeys.panel), findsOneWidget);
+    },
+  );
 
-  testWidgets('an unlisted page opened directly is named by its own label', (
-    tester,
-  ) async {
-    await _pump(tester, location: accessManagementPath);
+  testWidgets(
+    'a delegated search opens one Corp result for every former alias',
+    (tester) async {
+      final harness = await _pump(
+        tester,
+        overrides: [_access(_ready(managesGroups: true))],
+      );
+      final row = find.byKey(QuickSearchKeys.page('access-management'));
+      for (final query in [
+        'Corp',
+        'Groups and access',
+        'access',
+        'management',
+        'access management',
+      ]) {
+        await _type(tester, query);
+        expect(_inPanel(row), findsOne, reason: 'query: $query');
+      }
+      expect(find.byKey(QuickSearchKeys.page('install-health')), findsNothing);
+      expect(find.byKey(ShellKeys.rail('admin')), findsNothing);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(_uri(harness).path, corpPath);
+    },
+  );
 
-    String crumb(int index) => tester
-        .widget<Text>(
-          find.descendant(
-            of: find.byKey(ShellKeys.crumb(index)),
-            matching: find.byType(Text),
-          ),
-        )
-        .data!;
-    expect(crumb(0), 'Settings');
-    expect(crumb(1), 'Access management');
-
-    await _type(tester, 'access');
-    expect(find.byKey(QuickSearchKeys.page('access-management')), findsNothing);
-  });
-
+  testWidgets(
+    'an admin finds one Corp destination and no matching people or groups',
+    (t) async {
+      await withInstallAdmin(
+        t,
+        location: settingsPath,
+        run: (f) async {
+          await t.pumpAndSettle();
+          for (final query in [
+            'Corp',
+            'Groups and access',
+            'access management',
+          ]) {
+            await _type(t, query);
+            expect(_inPanel(find.text('Groups and access')), findsOneWidget);
+            expect(_inPanel(find.text('Corp')), findsOneWidget);
+            expect(_inPanel(find.text('Data team')), findsNothing);
+            expect(f.count('groupIndex'), 0);
+            expect(f.count('groupSearch'), 0);
+          }
+        },
+      );
+    },
+  );
+  testWidgets(
+    'revocation cancels the highlighted Corp choice before activation',
+    (t) async {
+      await withInstallAdmin(
+        t,
+        location: settingsPath,
+        grants: [],
+        run: (f) async {
+          await t.pumpAndSettle();
+          await _type(t, 'access');
+          expect(_inPanel(find.text('Groups and access')), findsOneWidget);
+          await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await t.pumpAndSettle();
+          final waiting = Completer<void>();
+          f.summary = () async {
+            await waiting.future;
+            return f.accessAnswer(manages: false);
+          };
+          final check = f.shell.container
+              .read(connectedAccessProvider.notifier)
+              .refresh();
+          await t.pumpAndSettle();
+          expect(find.byKey(ShellKeys.rail('corp')), findsOneWidget);
+          expect(_inPanel(find.text('Groups and access')), findsNothing);
+          await t.sendKeyEvent(LogicalKeyboardKey.enter);
+          expect(_uri(f.shell).path, settingsPath);
+          waiting.complete();
+          await check;
+          await t.pumpAndSettle();
+          expect(_uri(f.shell).path, settingsPath);
+          expect(_inPanel(find.text('Groups and access')), findsNothing);
+          expect(f.count('groupIndex'), 0);
+        },
+      );
+    },
+  );
   testWidgets('no page or command match shows only game data', (tester) async {
     await _pump(tester);
     await _type(tester, 'jita');
@@ -298,8 +420,8 @@ void main() {
     await tester.tap(find.byKey(QuickSearchKeys.command('account.sign-in')));
     await tester.pumpAndSettle();
 
-    expect(_uri(harness).path, settingsPath);
-    expect(_uri(harness).fragment, 'account');
+    expect(_uri(harness).path, '/settings/this-computer');
+    expect(_uri(harness).fragment, isEmpty);
     expect(find.byKey(QuickSearchKeys.panel), findsNothing);
   });
 

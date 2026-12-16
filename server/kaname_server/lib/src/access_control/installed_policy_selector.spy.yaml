@@ -1,0 +1,7 @@
+### A declared subject or the in-tree member-state rule.
+enum: InstalledPolicySelector
+serialized: byName
+values:
+  - corporation
+  - alliance
+  - inTree

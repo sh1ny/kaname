@@ -10,14 +10,18 @@ import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/data/desktop_platform.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/character_access.dart';
+import 'package:kaname_app/esi_sso/ui/account_page.dart';
 import 'package:kaname_app/esi_sso/ui/esi_account_section.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/server/logic/server_status.dart';
+import 'package:kaname_app/settings/settings_sections.dart';
 import 'package:kaname_client/kaname_client.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/pump_shell.dart';
+import 'support/gate_support.dart' show AnsweringHealth;
 import 'support/web_session_support.dart';
 
 const _allow = 'Allow on EVE Online';
@@ -280,7 +284,19 @@ final class _Scene {
               child: child!,
             ),
             home: const Scaffold(
-              body: SingleChildScrollView(child: EsiAccountSection()),
+              body: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    EsiAccountSection(),
+                    CustomScrollView(
+                      shrinkWrap: true,
+                      primary: false,
+                      physics: NeverScrollableScrollPhysics(),
+                      slivers: [AccountCharacters()],
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -394,7 +410,11 @@ void main() {
       expect(find.text('Remove'), findsNothing);
       s.error = 404;
       await _press(t, 'Try again');
-      expect(find.textContaining('needs an update'), findsOneWidget);
+      expect(
+        find.textContaining("can't show each character's permissions yet"),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Open a character to see'), findsNothing);
       expect(find.text('Try again'), findsNothing);
     });
   });
@@ -722,22 +742,47 @@ void main() {
       });
     },
   );
-  testWidgets('Desktop not ready', (t) async {
-    final s = _Scene();
-    s.computer.clientId = null;
-    await s.open(t, (c) async {
+  testWidgets('A connected desktop pilot needs local registration', (t) async {
+    final s = _Scene()..computer.clientId = null;
+    await http.runWithClient(() async {
+      final app = await pumpShell(
+        t,
+        location: accountPath,
+        size: const Size(1440, 900),
+        target: ConfiguredServer(Uri.parse('https://kaname.test/api/')),
+        health: AnsweringHealth(),
+        extraOverrides: [
+          desktopAccountProvider.overrideWith((_) async => s.computer),
+        ],
+      );
+      final account = app.container.read(accountProvider.notifier);
+      await account.start();
+      await account.complete(code: '');
+      await t.pumpAndSettle();
+      await _press(t, 'Details');
       expect(find.text(_take), findsNothing);
       await _press(t, 'Enter the client ID');
+
       expect(
-        t
-            .widget<TextField>(
-              find.widgetWithText(TextField, 'Native SSO client ID'),
-            )
-            .focusNode!
-            .hasFocus,
-        true,
+        app.router.routeInformationProvider.value.uri.path,
+        thisComputerPath,
       );
-    });
+      final field = t.widget<TextField>(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is TextField &&
+              widget.decoration?.labelText == 'Native SSO client ID',
+        ),
+      );
+      expect(field.focusNode!.hasFocus, isTrue);
+      expect(
+        find.text(
+          'When the client ID is saved, open the character again and choose Move reading to this computer.',
+        ),
+        findsOne,
+      );
+      expect(s.events, isNot(contains('local approval')));
+    }, () => MockClient(s.call));
   }, skip: !hasDesktopHolder);
   testWidgets('the keyring is locked', (t) async {
     final s = _Scene()..noComputer = true;
@@ -871,6 +916,7 @@ void main() {
             characterId: selected,
             name: 'Pilot',
             holder: 'solo',
+            desktopSkills: DesktopSkills.authorized,
           );
         await s.open(t, (c) async {
           expect(

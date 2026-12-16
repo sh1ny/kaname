@@ -55,6 +55,27 @@ final class CharacterPermission {
     _ => false,
   };
 
+  /// The choice to offer approval is not proof of rejection (C5). Project
+  /// only matching, actionable server grants as needing renewal. Never read
+  /// credential bytes or forward owner fingerprints to the viewer.
+  static const rosterFacts = '''
+    CASE
+      WHEN h."vaultGeneration" IS NULL AND v.status IS NULL OR
+          (v.status='parked' AND v."sealedCredential" IS NULL AND v."leaseUntil" IS NULL)
+        THEN CASE WHEN o.id IS NULL THEN 'none' ELSE 'consent' END
+      WHEN h."vaultGeneration"=v.generation AND h.phase IN ('serverHeld','toDevice')
+        AND v."holderKind"='server' AND v."holderId"='server'
+        THEN CASE WHEN v.status='dead' THEN 'renew'
+                  WHEN v.status='active' AND v."sealedCredential" IS NOT NULL THEN 'saved' END
+    END AS permission,
+    COALESCE(NOT i.blocked AND NOT i."awaitingSignIn" AND h.phase='serverHeld'
+      AND h."grantFingerprint"=CASE WHEN @mode::text='required' THEN @fingerprint::text
+        WHEN @mode::text='optional' AND o."policyFingerprint"=@fingerprint::text
+        THEN @fingerprint::text || ':' || o.id::text END
+      AND to_jsonb(h."requestedScopes") @> @scopes::jsonb
+      AND @scopes::jsonb @> to_jsonb(h."requestedScopes"),false) AS current_grant
+  ''';
+
   /// Reads only vault metadata. A missing or inconsistent credential for a
   /// current assignment is a storage error, not evidence that access is gone.
   static Future<CharacterPermission> read(

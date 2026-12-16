@@ -11,6 +11,18 @@ final class AccessControlIngress {
   static const _bodyDeadline = Duration(seconds: 10);
   static const _methods = {
     'summary',
+    'installedPolicy',
+    'affiliationSweep',
+    'groupIndex',
+    'groupPeople',
+    'groupSearch',
+    'groupCreate',
+    'groupRename',
+    'groupRight',
+    'groupArchive',
+    'groupCheck',
+    'groupAssignment',
+    'groupAssignmentCheck',
     'groups',
     'assignments',
     'create',

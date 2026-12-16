@@ -46,6 +46,39 @@ final class MemberRosterEndpoint extends Endpoint {
     }
   }
 
+  /// Ordered account cards. The legacy endpoint competes for the same slot.
+  Future<OrderedRosterPage> ordered(Session session, String? after) async {
+    final account = session.authenticated?.userIdentifier;
+    if (account == null) return _empty(OrderedRosterStatus.denied);
+    if (!_reading.add(account)) return _empty(OrderedRosterStatus.busy);
+    try {
+      final page = await session.db.transaction(
+        (tx) async {
+          await session.db.unsafeExecute(
+            SsoSessions.rosterStatementBudget,
+            transaction: tx,
+          );
+          return _roster.ordered(session, tx, after);
+        },
+        settings: const TransactionSettings(
+          isolationLevel: IsolationLevel.repeatableRead,
+        ),
+      );
+      return _roster.withLabels(session, page);
+    } on Exception {
+      return _empty(OrderedRosterStatus.unavailable);
+    } finally {
+      _reading.remove(account);
+    }
+  }
+
+  /// Collects already scheduled public facts. Accepts no EVE subject IDs.
+  Future<List<OrganisationLabel>> labels(Session session, String reference) =>
+      _roster.labels(session, reference);
+
+  static OrderedRosterPage _empty(OrderedRosterStatus status) =>
+      OrderedRosterPage(status: status, characters: []);
+
   static MemberRosterPage _failure(MemberRosterStatus status) =>
       MemberRosterPage(status: status, characters: []);
 }
@@ -56,6 +89,7 @@ final class MemberRosterIngress {
   static const _envelopeTime = Duration(seconds: 10);
 
   int _active = 0;
+  int _collecting = 0;
 
   /// Shares one slot across bearer authentication and page work.
   Middleware get middleware =>
@@ -68,20 +102,32 @@ final class MemberRosterIngress {
         }
         final validated = await _validate(request);
         if (validated == null) return _rejected(400, 'badRequest');
-        if (_active == 4) return _rejected(429, 'busy');
-        ++_active;
+        final collecting = validated.collecting;
+        if (collecting) {
+          if (_collecting == 4) return _rejected(429, 'busy');
+          ++_collecting;
+        } else {
+          if (_active == 4) return _rejected(429, 'busy');
+          ++_active;
+        }
         try {
           return await next(
             request.copyWith(
-              body: Body.fromData(validated, mimeType: MimeType.json),
+              body: Body.fromData(validated.body, mimeType: MimeType.json),
             ),
           );
         } finally {
-          --_active;
+          if (collecting) {
+            --_collecting;
+          } else {
+            --_active;
+          }
         }
       };
 
-  static Future<Uint8List?> _validate(Request request) async {
+  static Future<({Uint8List body, bool collecting})?> _validate(
+    Request request,
+  ) async {
     // Serverpod's generated web client sends JSON as text/plain.
     final mediaType = request.headers['content-type']?.singleOrNull
         ?.split(';')
@@ -94,33 +140,68 @@ final class MemberRosterIngress {
       return null;
     }
     final path = request.url.pathSegments.join('/');
-    if (path != 'memberRoster' && path != 'memberRoster/page') return null;
+    if (!const {
+      'memberRoster',
+      'memberRoster/page',
+      'memberRoster/ordered',
+      'memberRoster/labels',
+    }.contains(path)) {
+      return null;
+    }
     final body = await _readEnvelope(request);
     if (body == null) return null;
     try {
+      final keys = <String>{};
       final Object? decoded = body.isEmpty
           ? <String, Object?>{}
-          : jsonDecode(utf8.decode(body));
-      if (decoded is! Map<String, Object?> ||
+          : jsonDecode(
+              utf8.decode(body),
+              reviver: (key, value) {
+                if (key is String && !keys.add(key)) {
+                  throw const FormatException();
+                }
+                return value;
+              },
+            );
+      if (decoded is! Map<String, Object?>) return null;
+      final method = path == 'memberRoster'
+          ? decoded['method'] ?? request.url.queryParameters['method']
+          : path.substring('memberRoster/'.length);
+      if (decoded.containsKey('method') && decoded['method'] != method) {
+        return null;
+      }
+      if (method == 'ordered' || method == 'labels') {
+        if (request.url.hasQuery) return null;
+        final collecting = method == 'labels';
+        final field = collecting ? 'reference' : 'after';
+        if (decoded.keys.any((key) => key != 'method' && key != field)) {
+          return null;
+        }
+        final value = decoded[field];
+        if ((collecting || value != null) &&
+            (value is! String ||
+                !RegExp(r'^[A-Za-z0-9._-]{1,256}$').hasMatch(value))) {
+          return null;
+        }
+        return (body: body, collecting: collecting);
+      }
+      if (method != 'page' ||
           decoded.keys.any((key) => key != 'method' && key != 'after')) {
         return null;
       }
       for (final entry in request.url.queryParametersAll.entries) {
         if ((entry.key != 'method' && entry.key != 'after') ||
-            entry.value.length != 1) {
+            entry.value.length != 1 ||
+            (entry.key == 'method' && entry.value.single != 'page')) {
           return null;
         }
         decoded[entry.key] = entry.value.single;
-      }
-      final method = decoded['method'];
-      if (method != 'page' && (method != null || path == 'memberRoster')) {
-        return null;
       }
       final after = decoded['after'];
       if (after != null && (after is! String || memberWireId(after) == null)) {
         return null;
       }
-      return body;
+      return (body: body, collecting: false);
     } on FormatException {
       return null;
     }

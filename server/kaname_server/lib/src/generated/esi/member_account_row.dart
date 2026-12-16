@@ -17,15 +17,20 @@ import 'package:serverpod/serverpod.dart' as _is;
 /// The stable Kaname account, independent of the current signing character.
 abstract class MemberAccountRow
     implements _is.TableRow<int?>, _is.ProtocolSerialization {
-  MemberAccountRow._({this.id, this.mainIdentityId});
+  MemberAccountRow._({this.id, this.mainIdentityId, int? mainGeneration})
+    : mainGeneration = mainGeneration ?? 0;
 
-  factory MemberAccountRow({int? id, int? mainIdentityId}) =
-      _MemberAccountRowImpl;
+  factory MemberAccountRow({
+    int? id,
+    int? mainIdentityId,
+    int? mainGeneration,
+  }) = _MemberAccountRowImpl;
 
   factory MemberAccountRow.fromJson(Map<String, dynamic> jsonSerialization) {
     return MemberAccountRow(
       id: jsonSerialization['id'] as int?,
       mainIdentityId: jsonSerialization['mainIdentityId'] as int?,
+      mainGeneration: jsonSerialization['mainGeneration'] as int?,
     );
   }
 
@@ -39,19 +44,27 @@ abstract class MemberAccountRow
   /// Null only when transfer leaves no characters in the account.
   int? mainIdentityId;
 
+  /// Changes even when a later choice restores the former main.
+  int mainGeneration;
+
   @override
   _is.Table<int?> get table => t;
 
   /// Returns a shallow copy of this [MemberAccountRow]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
-  MemberAccountRow copyWith({int? id, int? mainIdentityId});
+  MemberAccountRow copyWith({
+    int? id,
+    int? mainIdentityId,
+    int? mainGeneration,
+  });
   @override
   Map<String, dynamic> toJson() {
     return {
       '__className__': 'MemberAccountRow',
       if (id != null) 'id': id,
       if (mainIdentityId != null) 'mainIdentityId': mainIdentityId,
+      'mainGeneration': mainGeneration,
     };
   }
 
@@ -91,8 +104,12 @@ abstract class MemberAccountRow
 class _Undefined {}
 
 class _MemberAccountRowImpl extends MemberAccountRow {
-  _MemberAccountRowImpl({int? id, int? mainIdentityId})
-    : super._(id: id, mainIdentityId: mainIdentityId);
+  _MemberAccountRowImpl({int? id, int? mainIdentityId, int? mainGeneration})
+    : super._(
+        id: id,
+        mainIdentityId: mainIdentityId,
+        mainGeneration: mainGeneration,
+      );
 
   /// Returns a shallow copy of this [MemberAccountRow]
   /// with some or all fields replaced by the given arguments.
@@ -101,12 +118,14 @@ class _MemberAccountRowImpl extends MemberAccountRow {
   MemberAccountRow copyWith({
     Object? id = _Undefined,
     Object? mainIdentityId = _Undefined,
+    int? mainGeneration,
   }) {
     return MemberAccountRow(
       id: id is int? ? id : this.id,
       mainIdentityId: mainIdentityId is int?
           ? mainIdentityId
           : this.mainIdentityId,
+      mainGeneration: mainGeneration ?? this.mainGeneration,
     );
   }
 }
@@ -117,6 +136,9 @@ class MemberAccountRowUpdateTable
 
   _is.ColumnValue<int, int> mainIdentityId(int? value) =>
       _is.ColumnValue(table.mainIdentityId, value);
+
+  _is.ColumnValue<int, int> mainGeneration(int value) =>
+      _is.ColumnValue(table.mainGeneration, value);
 }
 
 class MemberAccountRowTable extends _is.Table<int?> {
@@ -124,6 +146,7 @@ class MemberAccountRowTable extends _is.Table<int?> {
     : super(tableName: 'member_account') {
     updateTable = MemberAccountRowUpdateTable(this);
     mainIdentityId = _is.ColumnInt('mainIdentityId', this);
+    mainGeneration = _is.ColumnInt('mainGeneration', this, hasDefault: true);
   }
 
   late final MemberAccountRowUpdateTable updateTable;
@@ -131,8 +154,11 @@ class MemberAccountRowTable extends _is.Table<int?> {
   /// Null only when transfer leaves no characters in the account.
   late final _is.ColumnInt mainIdentityId;
 
+  /// Changes even when a later choice restores the former main.
+  late final _is.ColumnInt mainGeneration;
+
   @override
-  List<_is.Column> get columns => [id, mainIdentityId];
+  List<_is.Column> get columns => [id, mainIdentityId, mainGeneration];
 }
 
 class MemberAccountRowInclude extends _is.IncludeObject {

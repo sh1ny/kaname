@@ -30,6 +30,16 @@ Members use Kaname with or without an org server. A device in solo mode uses Kan
   - alts can stay solo.
 - The local-store technology is chosen at M4 after a spike (strategy R32).
 
+### 2026-12-13: public account pictures
+
+The owner approved one exception to the connected app's network boundary.
+The app may fetch character portraits and corporation and alliance logos
+directly from `images.evetech.net` without Kaname credentials. It must not
+follow redirects. Any other picture or host needs a new owner decision.
+The host can see the pilot's IP address, the requested character, corporation
+or alliance ID and possibly the address of the Kaname install. This decision
+does not change who holds a token or who calls ESI.
+
 ## Consequences
 - Domain, ESI, SSO, sync, job and static-data packages stay pure Dart (ADR 0003).
 - Writes to the game (waypoints, fits, contacts) for server-held characters go through the server.

@@ -5,3 +5,6 @@ fields:
   label: String
   isProtected: bool
   grants: List<String>?
+  memberCount: int, default=0
+  managerCount: int?
+  activeAdmins: int?

@@ -45,7 +45,7 @@ flowchart LR
 
 | Component | Responsibility | Owns (state) | Talks to via (contract) |
 |---|---|---|---|
-| App (Flutter) | All UI on six platforms; offline cache of own data and org records only (ADR 0006); presentation state (ADR 0010) | Local store, the static-data bundle in use | Server via Serverpod RPC and streams; nothing else when connected (ADR 0005) |
+| App (Flutter) | All UI on six platforms; offline cache of own data and org records only (ADR 0006); presentation state (ADR 0010) | Local store, the static-data bundle in use | Kaname server, plus credential-free character portraits and corporation and alliance logos from `images.evetech.net` only (ADR 0005). The host sees the pilot's IP address and requested IDs and may see the install address. |
 | Solo engine | Personal modules without a server (desktop solo, mobile solo-lite) | Device tokens, local copies of the member's data | ESI and SSO directly, through the same scheduler and job code with an in-process adapter (ADR 0007, ADR 0009) |
 | Server main isolate | Endpoints, capabilities, privacy scope, future-call adapter for jobs, sync change log | Postgres data, token vault | Postgres, Redis, CCP services through the scheduler, workers via messages (ADR 0009) |
 | Realtime worker | Location, fleet and killmail loops, within the loop bounds (ADR 0007) | In-memory loop state only | ESI via the scheduler; reports changes to the main isolate as typed replies, and the main isolate publishes them on the RealtimeBus (only the main isolate publishes, ADR 0014); events reach subscribers through the delivery scope |
@@ -132,3 +132,4 @@ Accepted, not superseded. Proposed ADRs are drafts and are not listed.
 | [0022](../docs/adr/0022-account-capabilities.md) | Module capabilities use live account and exact-session checks; manual groups and state policy grant access | [0018](../docs/adr/0018-scoped-static-data-administration.md) |
 | [0023](../docs/adr/0023-identity-only-sign-in-and-web-session-cookie.md) | Sign-in and linking ask for identity only; the web session lives only in an HttpOnly same-origin cookie, native apps keep the bearer; web callback writes act as the stored session | [0006](../docs/adr/0006-privacy-in-the-data-access-layer.md) in part (login scopes) |
 | [0024](../docs/adr/0024-account-character-authority.md) | One session manages linked characters. Each EVE grant and read belongs to the selected character. | [0020](../docs/adr/0020-character-ownership-and-account-data.md) in part (signer-only authority and ordinary unlink) |
+| [0025](../docs/adr/0025-group-assignment-privacy.md) | Find a character to assign the account. Limit search and member details to the authorized group and role. | Qualifies 0006, 0021 and 0022 for assignment reads only |
