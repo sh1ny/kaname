@@ -186,6 +186,54 @@ void main() {
       List.filled(2, 'Bearer ${app.token}'),
     );
   });
+  for (final failure in ['busy', 'damaged', 'after retirement']) {
+    testWidgets(
+      'Sign-out still revokes when the local session row is unreadable: $failure',
+      (t) async {
+        final app = await SavedApp.create(t);
+        var revocations = 0;
+        final h = await app.pump(t, (request) async {
+          if (request.url.path.endsWith('/viewer')) return app.viewer();
+          expect(request.url.path, '/auth/esi/sign-out');
+          expect(request.headers['authorization'], 'Bearer ${app.token}');
+          return ++revocations == 1 ? http.Response('{}', 503) : ack();
+        });
+        app.up();
+        await t.pumpAndSettle();
+        final db = sqlite3.open(p.join(app.directory.path, 'connected.sqlite'));
+        addTearDown(db.close);
+        switch (failure) {
+          case 'busy':
+            db.execute('BEGIN EXCLUSIVE');
+          case 'damaged':
+            db.execute("UPDATE installation SET session_generation='x'");
+          case 'after retirement':
+            db.execute(
+              "CREATE TRIGGER damage AFTER UPDATE ON installation BEGIN UPDATE installation SET session_generation='x'; END",
+            );
+        }
+        final owner = h.container.read(accountProvider.notifier);
+        await owner.signOut();
+        expect(revocations, 1);
+        expect(
+          h.container.read(accountProvider),
+          isA<AccountSignOutUnconfirmed>().having(
+            (s) => s.sending,
+            'sending',
+            isFalse,
+          ),
+        );
+        if (failure == 'busy') db.execute('ROLLBACK');
+        await owner.retrySignOut();
+        expect(revocations, 2);
+        expect(h.container.read(gateProvider), isA<GateSignIn>());
+        if (failure == 'busy') {
+          expect(app.store.slot(key).state, SlotState.empty);
+        }
+      },
+    );
+  }
+
   testWidgets('Neither store can record sign-out', (t) async {
     final app = await SavedApp.create(t);
     final h = await app.pump(

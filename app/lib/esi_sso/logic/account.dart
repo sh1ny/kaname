@@ -1399,10 +1399,15 @@ final class AccountNotifier extends Notifier<AccountState> {
     if (current == null || current.state == SlotState.empty) return;
     final journal = ref.read(nativeInstallationProvider)?.store;
     if (journal == null) return;
-    if (journal.slot(SessionSlot.session) != current) return;
+    // Retirement already compares the exact generation. A failed local read
+    // must not prevent revocation on the server or adopt a successor's token.
     journal.retire(SessionSlot.session, current).ignore();
-    // Follow our synchronous retirement, never a successor's eligible row.
-    _sessionSlot = journal.slot(SessionSlot.session);
+    try {
+      final next = journal.slot(SessionSlot.session);
+      if (next.state == SlotState.empty) _sessionSlot = next;
+    } on Object {
+      // Keep the original generation for a retry if revocation also fails.
+    }
   }
 
   Future<void> _endSession(SessionCredential credential) async {
