@@ -2,6 +2,11 @@
 # find free ports and tests can run concurrently. Passwords come from
 # config/passwords.yaml. Insights and the web server are off (design D8).
 
+# The dart:io HTTP adapter, not relic_native. Serverpod 4.2 made relic_native
+# the default, and the owner keeps the old adapter until Serverpod allows
+# relic_native 2.0.1 or later. Remove this setting then.
+httpAdapter: io
+
 # Configuration for the main API test server.
 apiServer:
   port: 0

@@ -81,20 +81,113 @@ class Log {
 // Processes.
 
 const children = new Set();
-const profiles = new Set();
+const groups = new Set();
+const profiles = new Map();
+const chromeStops = new WeakMap();
+let cleanupFailed = false;
 let caddyName = null;
 
 function spawnTracked(command, args, options) {
   const child = spawn(command, args, options);
-  children.add(child);
-  child.once('exit', () => children.delete(child));
+  if (child.pid) {
+    children.add(child);
+    if (options.detached && process.platform !== 'win32') groups.add(child);
+    child.once('exit', () => children.delete(child));
+  }
   return child;
 }
 
 const exited = (child) =>
-  child.exitCode !== null || child.signalCode !== null
+  !child.pid || child.exitCode !== null || child.signalCode !== null
     ? Promise.resolve()
     : new Promise((done) => child.once('exit', done));
+
+/**
+ * Signals the whole process group of [child], when it leads one.
+ *
+ * Chrome runs its helper processes in the browser's process group, so a
+ * signal to the group reaches them too.
+ */
+function signalGroup(child, signal) {
+  try {
+    process.kill(-child.pid, signal);
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
+}
+
+/** Whether any process of [child]'s group is still running. */
+function groupAlive(child) {
+  try {
+    process.kill(-child.pid, 0);
+    return true;
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+    return false;
+  }
+}
+
+/**
+ * Waits until no process of [child]'s group is left, for at most [seconds].
+ *
+ * Returns whether the group is empty.
+ */
+async function waitForEmptyGroup(child, seconds) {
+  for (let attempt = 0; attempt < seconds * 10; attempt++) {
+    if (!groupAlive(child)) return true;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  return !groupAlive(child);
+}
+
+/**
+ * Stops Chrome and waits until its helper processes are gone.
+ *
+ * Chrome spawns helpers that keep writing to the profile directory after
+ * the browser process itself has exited, and deleting the profile while one
+ * of them is still alive fails with ENOTEMPTY. A returned kill does not mean
+ * the children are gone, so the group is waited for.
+ */
+async function stopChrome(child) {
+  if (!groups.has(child)) {
+    if (children.has(child)) child.kill('SIGKILL');
+    await exited(child);
+    return;
+  }
+
+  for (const signal of ['SIGTERM', 'SIGKILL']) {
+    signalGroup(child, signal);
+    if (await waitForEmptyGroup(child, 10)) {
+      groups.delete(child);
+      await exited(child);
+      return;
+    }
+  }
+
+  throw new Error(`Chrome process group ${child.pid} is not empty after SIGKILL`);
+}
+
+function reportCleanupError(error) {
+  cleanupFailed = true;
+  console.error(error);
+}
+
+// Share the stop with final cleanup if a signal arrives during browser.close().
+function removeChrome(child) {
+  if (!chromeStops.has(child)) {
+    chromeStops.set(child, (async () => {
+      const profile = profiles.get(child);
+      try {
+        await stopChrome(child);
+        rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+        profiles.delete(child);
+      } catch (error) {
+        reportCleanupError(new Error(`Could not clean up Chrome profile ${profile}`, { cause: error }));
+      }
+    })());
+  }
+  return chromeStops.get(child);
+}
 
 /** Resolves with the first match of [pattern] in the child's [stream]. */
 function outputMatch(child, stream, pattern, what) {
@@ -106,6 +199,7 @@ function outputMatch(child, stream, pattern, what) {
       const match = buffer.match(pattern);
       if (match) resolveMatch(match);
     });
+    child.once('error', reject);
     child.once('exit', (code) =>
       reject(new Error(`${what}: the process exited (${code}) before it was ready:\n${buffer}`)),
     );
@@ -194,10 +288,12 @@ const caddy = {
     await outputMatch(this.child, 'stderr', /serving initial configuration/, 'caddy');
   },
   async stop() {
-    if (!this.child) return;
-    await new Promise((done) =>
-      spawn('docker', ['stop', '--time', '2', caddyName], { stdio: 'ignore' }).once('exit', done),
-    );
+    if (!this.child?.pid) return;
+    await new Promise((done, reject) => {
+      const stop = spawn('docker', ['stop', '--time', '2', caddyName], { stdio: 'ignore' });
+      stop.once('error', reject);
+      stop.once('exit', done);
+    });
     await exited(this.child);
   },
 };
@@ -211,7 +307,6 @@ const caddy = {
  */
 async function launchBrowser(size = '1000,800') {
   const profile = mkdtempSync(join(tmpdir(), 'kaname-browser-check-'));
-  profiles.add(profile);
   const child = spawnTracked(
     chromePath,
     [
@@ -220,8 +315,11 @@ async function launchBrowser(size = '1000,800') {
       '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
       `--window-size=${size}`, 'about:blank',
     ],
-    { stdio: ['ignore', 'ignore', 'pipe'] },
+    // Its own process group, so the helpers can be signalled and waited for
+    // when Chrome is stopped.
+    { stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32' },
   );
+  profiles.set(child, profile);
   const [, wsUrl] = await outputMatch(child, 'stderr', /DevTools listening on (ws:\S+)/, 'chrome');
   const ws = new WebSocket(wsUrl);
   await new Promise((open, fail) => {
@@ -377,10 +475,7 @@ async function launchBrowser(size = '1000,800') {
     try {
       ws.close();
     } catch {}
-    child.kill('SIGTERM');
-    await exited(child);
-    rmSync(profile, { recursive: true, force: true });
-    profiles.delete(profile);
+    await removeChrome(child);
   };
   return browser;
 }
@@ -987,11 +1082,28 @@ scenario('an EVE tab that lands after another sign-in replaced the cookie says s
 // ---------------------------------------------------------------------------
 // Run.
 
-async function cleanup() {
-  await Promise.allSettled([harness.stop(), caddy.stop()]);
-  for (const child of children) child.kill('SIGKILL');
-  for (const child of children) await exited(child);
-  for (const profile of profiles) rmSync(profile, { recursive: true, force: true });
+let cleanupJob;
+function cleanup() {
+  return cleanupJob ??= (async () => {
+    const results = await Promise.allSettled([
+      harness.stop(),
+      caddy.stop(),
+      ...Array.from(profiles.keys(), removeChrome),
+    ]);
+    for (const result of results) {
+      if (result.status === 'rejected') reportCleanupError(result.reason);
+    }
+    await Promise.allSettled(Array.from(children, async (child) => {
+      // Chrome's group stop already ran, even if it could not confirm exit.
+      if (profiles.has(child)) return;
+      try {
+        child.kill('SIGKILL');
+        await exited(child);
+      } catch (error) {
+        reportCleanupError(error);
+      }
+    }));
+  })();
 }
 
 const guard = setTimeout(async () => {
@@ -1039,4 +1151,4 @@ try {
   clearTimeout(guard);
   await cleanup();
 }
-process.exit(failed === 0 ? 0 : 1);
+process.exit(failed === 0 && !cleanupFailed ? 0 : 1);

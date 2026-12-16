@@ -28,8 +28,9 @@ import '../static_data/static_data_check_call.dart' as _i66h21ix;
 /// Invokes a future call.
 typedef _InvokeFutureCall = Future<void> Function(
   String name,
-  _is.SerializableModel? object,
-);
+  _is.SerializableModel? object, {
+  _is.FutureCallRetryPolicy? retryPolicy,
+});
 
 extension ServerpodFutureCallsGetter on _is.Serverpod {
   /// Generated future calls.
@@ -82,26 +83,28 @@ class FutureCalls extends _is.FutureCallDispatch<_FutureCallRef> {
 
   @override
   _FutureCallRef callAtTime(DateTime time, {String? identifier}) {
-    return _FutureCallRef((name, object) {
+    return _FutureCallRef((name, object, {retryPolicy}) {
       return _effectiveFutureCallManager.scheduleFutureCall(
         name,
         object,
         time,
         _effectiveServerId,
         identifier,
+        retryPolicy: retryPolicy,
       );
     });
   }
 
   @override
   _FutureCallRef callWithDelay(Duration delay, {String? identifier}) {
-    return _FutureCallRef((name, object) {
+    return _FutureCallRef((name, object, {retryPolicy}) {
       return _effectiveFutureCallManager.scheduleFutureCall(
         name,
         object,
         DateTime.now().toUtc().add(delay),
         _effectiveServerId,
         identifier,
+        retryPolicy: retryPolicy,
       );
     });
   }
@@ -139,7 +142,7 @@ class _RecurringFutureCallDispatchImpl
 
   @override
   _FutureCallRef cron(String cronExpression) {
-    return _FutureCallRef((name, object) {
+    return _FutureCallRef((name, object, {retryPolicy}) {
       return _futureCallManager.scheduleFutureCall(
         name,
         object,
@@ -147,6 +150,7 @@ class _RecurringFutureCallDispatchImpl
         _serverId,
         _identifier,
         scheduling: _is.CronFutureCallScheduling(cron: cronExpression),
+        retryPolicy: retryPolicy,
       );
     });
   }
@@ -154,7 +158,7 @@ class _RecurringFutureCallDispatchImpl
   @override
   _FutureCallRef every(Duration interval, {DateTime? start}) {
     final now = _io0w16m8.clock.now().toUtc();
-    return _FutureCallRef((name, object) {
+    return _FutureCallRef((name, object, {retryPolicy}) {
       return _futureCallManager.scheduleFutureCall(
         name,
         object,
@@ -165,13 +169,14 @@ class _RecurringFutureCallDispatchImpl
           interval: interval,
           start: start,
         ),
+        retryPolicy: retryPolicy,
       );
     });
   }
 }
 
-class _FutureCallRef {
-  _FutureCallRef(this._invokeFutureCall);
+class _FutureCallRefBase {
+  _FutureCallRefBase(this._invokeFutureCall);
 
   final _InvokeFutureCall _invokeFutureCall;
 
@@ -190,6 +195,19 @@ class _FutureCallRef {
   late final staticDataCheckCall = _StaticDataCheckCallFutureCallDispatcher(
     _invokeFutureCall,
   );
+}
+
+class _FutureCallRef extends _FutureCallRefBase {
+  _FutureCallRef(_InvokeFutureCall invokeFutureCall) : super(invokeFutureCall);
+
+  /// Retries the future call according to [retryPolicy] when it fails.
+  _FutureCallRefBase withRetryPolicy(_is.FutureCallRetryPolicy retryPolicy) {
+    final policy = retryPolicy;
+    return _FutureCallRefBase(
+      (name, object, {retryPolicy}) =>
+          _invokeFutureCall(name, object, retryPolicy: policy),
+    );
+  }
 }
 
 class _AffiliationCallFutureCallDispatcher {
@@ -247,6 +265,12 @@ class AffiliationCallSweepFutureCall
   ) async {
     await _i4ka63n8.AffiliationCall().sweep(session, args!);
   }
+
+  @override
+  _ida.FutureOr<bool> shouldRetry(
+    _is.Session session,
+    _is.FutureCallRetryContext context,
+  ) => _i4ka63n8.AffiliationCall().shouldRetry(session, context);
 }
 
 /// Refreshes an identity that committed before this call was registered.
@@ -260,6 +284,12 @@ class AffiliationCallFirstKnownFutureCall
   ) async {
     await _i4ka63n8.AffiliationCall().firstKnown(session, args!);
   }
+
+  @override
+  _ida.FutureOr<bool> shouldRetry(
+    _is.Session session,
+    _is.FutureCallRetryContext context,
+  ) => _i4ka63n8.AffiliationCall().shouldRetry(session, context);
 }
 
 /// Sweeps old rows without overlapping another local sweep.
@@ -272,6 +302,12 @@ class EsiCallLogPruneCallRunFutureCall extends _is.FutureCall
   ) async {
     await _iowjp61k.EsiCallLogPruneCall().run(session);
   }
+
+  @override
+  _ida.FutureOr<bool> shouldRetry(
+    _is.Session session,
+    _is.FutureCallRetryContext context,
+  ) => _iowjp61k.EsiCallLogPruneCall().shouldRetry(session, context);
 }
 
 /// Removes one indexed batch. The next run handles any backlog.
@@ -284,6 +320,12 @@ class SsoSessionPruneCallRunFutureCall extends _is.FutureCall
   ) async {
     await _isn4qq34.SsoSessionPruneCall().run(session);
   }
+
+  @override
+  _ida.FutureOr<bool> shouldRetry(
+    _is.Session session,
+    _is.FutureCallRetryContext context,
+  ) => _isn4qq34.SsoSessionPruneCall().shouldRetry(session, context);
 }
 
 /// Sends the check to the worker and returns without waiting for it.
@@ -296,4 +338,10 @@ class StaticDataCheckCallRunFutureCall extends _is.FutureCall
   ) async {
     await _i66h21ix.StaticDataCheckCall().run(session);
   }
+
+  @override
+  _ida.FutureOr<bool> shouldRetry(
+    _is.Session session,
+    _is.FutureCallRetryContext context,
+  ) => _i66h21ix.StaticDataCheckCall().shouldRetry(session, context);
 }
