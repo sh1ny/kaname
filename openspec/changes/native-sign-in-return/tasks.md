@@ -15,9 +15,9 @@ Count data rows from 1. `red` means new or changed coverage, not a result from p
 | native-session → Storage failure cannot restore an older pilot | Storage cannot open at launch | `app/test/esi_sso/native_restore_test.dart` | Storage cannot open at launch | red |
 | native-session → Storage failure cannot restore an older pilot | A save fails for a signed-in pilot | `app/test/esi_sso/native_save_notice_test.dart` | A save fails for a signed-in pilot | red |
 | native-session → Storage failure cannot restore an older pilot | An unsaved pilot has no access | `app/test/esi_sso/native_save_notice_test.dart` | An unsaved pilot has no access | red |
-| native-session → Storage failure cannot restore an older pilot | Storage unlocks after replacement | `app/test/esi_sso/native_session_store_test.dart` | Storage unlocks after replacement | red |
-| native-session → Storage failure cannot restore an older pilot | An old save finishes last | `app/test/esi_sso/native_session_store_test.dart` | An old save finishes last | red |
-| native-session → Storage failure cannot restore an older pilot | A different installation has the storage bytes | `app/test/esi_sso/native_session_store_test.dart` | A different installation has the storage bytes | red |
+| native-session → Storage failure cannot restore an older pilot | Storage unlocks after replacement | `app/test/esi_sso/native_session_store_test.dart` | Storage unlocks after replacement | green |
+| native-session → Storage failure cannot restore an older pilot | An old save finishes last | `app/test/esi_sso/native_session_store_test.dart` | An old save finishes last | green |
+| native-session → Storage failure cannot restore an older pilot | A different installation has the storage bytes | `app/test/esi_sso/native_session_store_test.dart` | A different installation has the storage bytes | green |
 | native-session → Storage failure cannot restore an older pilot | The desktop also holds EVE access | `app/test/esi_sso/device_store_test.dart` | The desktop also holds EVE access | green |
 | native-session → Sign-out and interrupted removal exclude the old session | Sign out this device | `app/test/esi_sso/account_recovery_test.dart` | Sign out this device | red |
 | native-session → Sign-out and interrupted removal exclude the old session | Sign-out is unconfirmed | `app/test/esi_sso/account_recovery_test.dart` | Sign-out is unconfirmed | red |
@@ -134,9 +134,9 @@ Use the row number to find the test and run the whole file, not just the named e
 
 ## 3. Make restart eligibility independent of secret storage
 
-- [ ] 3.1 Write failing rows 10 to 12 with a real temporary SQLite file, controlled keyring and reopen at each boundary. Include lock loss, superseded operation, missing or malformed metadata, restore onto a new phone and failure before or after write, read-back, publication and deletion.
-- [ ] 3.2 Implement D2's single eligibility row and bounded versioned session and phone records. Check exact fields, generation, full base and local destination. Verify the database contains no secret, URL or identity, the secure entries exclude typed and returned codes, and invalid or oversized values fail closed. Pass row 12 and mark it green.
-- [ ] 3.3 Implement suspend, compare-and-publish, verified retry and exact orphan removal. Coalesce pending work by slot. Verify cancellation before submission, rollback only after definite refusal, crash or uncertainty, a late deletion behind a replacement, and refusal to replace if neither store can invalidate the predecessor. Pass rows 10 and 11 and mark them green. Document recovery and deletion limits alongside the store.
+- [x] 3.1 Write failing rows 10 to 12 with a real temporary SQLite file, controlled keyring and reopen at each boundary. Include lock loss, superseded operation, missing or malformed metadata, restore onto a new phone and failure before or after write, read-back, publication and deletion.
+- [x] 3.2 Implement D2's single eligibility row and bounded versioned session and phone records. Check exact fields, generation, full base and local destination. Verify the database contains no secret, URL or identity, the secure entries exclude typed and returned codes, and invalid or oversized values fail closed. Pass row 12 and mark it green.
+- [x] 3.3 Implement suspend, compare-and-publish, verified retry and exact orphan removal. Coalesce pending work by slot. Verify cancellation before submission, rollback only after definite refusal, crash or uncertainty, a late deletion behind a replacement, and refusal to replace if neither store can invalidate the predecessor. Pass rows 10 and 11 and mark them green. Document recovery and deletion limits alongside the store.
 
 ## 4. Restore only at the configured address
 
