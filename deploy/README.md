@@ -487,6 +487,30 @@ After Redis starts or loses its scheduler state, the first eligible skills
 read can go through immediately. If another request is already checking the
 same EVE rate limit, Settings shows the refusal and the time you can retry.
 
+### Storage on a connected device
+
+The app needs both the saved credential and its matching local installation
+record to restore a session. A locked store or a second app instance can leave
+sign-in available only for the current run. Never copy a keyring or a database
+to move a session between installations. Sign in again on the other device.
+
+- Windows uses the current user's DPAPI store. On Linux install libsecret and
+  unlock a Secret Service keyring. On macOS sign the sandboxed build with a
+  provisioning profile that allows Keychain access and local connections.
+  Updating the binary can retain a session if both the app data and the OS
+  store survive. Removing app data invalidates the saved copy.
+- Sign iOS builds with the app ID and Keychain Sharing in Debug, Profile and
+  Release. The app uses device-only Keychain items and excludes the local
+  record from backup. Uninstalling need not erase the Keychain item.
+- Android keeps the record under the no-backup directory. Exclude the secure
+  preferences, wrapped key and configuration from cloud and device transfers.
+  This build does not register for Android-to-iOS transfer. If you register a
+  signed pair, exclude those same three files from cross-platform transfer.
+
+Reinstalling on a phone requires a new sign-in. If the phone cannot exclude
+its installation record from backup, the app cannot save a session or resume
+an interrupted approval.
+
 ### Desktop holder and recovery
 
 Native solo uses a separate credential database and the system keyring.

@@ -2,6 +2,8 @@
     <!-- The app calls its Kaname server (the health check). -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="kaname_app"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

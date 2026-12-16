@@ -5,6 +5,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_secure_storage_windows/flutter_secure_storage_windows.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_app/esi_sso/data/desktop_platform_io.dart';
+import 'package:kaname_app/esi_sso/data/device_store.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
@@ -16,6 +18,43 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 /// never touches the user's keyring.
 void main() {
   const invalidData = [1, 2, 3];
+
+  test(
+    'Windows preserves the holder and session across interleaved writes',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('kaname-dpapi-');
+      addTearDown(() => directory.delete(recursive: true));
+      final previousStorage = FlutterSecureStoragePlatform.instance;
+      final previousPaths = PathProviderPlatform.instance;
+      addTearDown(() {
+        FlutterSecureStoragePlatform.instance = previousStorage;
+        PathProviderPlatform.instance = previousPaths;
+        debugDefaultTargetPlatformOverride = null;
+      });
+      FlutterSecureStorageWindows.registerWith();
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      PathProviderPlatform.instance = _FixtureSupportPath(directory.path);
+      final lease = await InstallationLease.acquire(
+        directory,
+        const PlatformKeyring(),
+      );
+      addTearDown(lease.close);
+      final store = await lease.openHolder();
+      const key = 'kaname/connected/session-v1';
+      final digest = store.newProof(47);
+      await lease.run((keys) => keys.write(key, 'session'));
+      final proofKey = 'kaname/esi-proof/47/${await digest}';
+      await lease.run((keys) async {
+        expect(await keys.read(key), 'session');
+        final proof = await keys.read(proofKey);
+        expect(proof, isNotNull);
+        await keys.delete(key);
+        expect(await keys.read(proofKey), proof);
+        expect(await keys.read('kaname/esi-install-key'), store.installKey);
+      });
+    },
+    skip: !Platform.isWindows,
+  );
 
   test(
     'An unreadable committed Windows credential file stays intact',
