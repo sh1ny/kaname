@@ -258,6 +258,28 @@ sign-in answer went missing, check **Devices** for a session you don't
 need. Unlock the phone and reopen Kaname to clear expired approvals that
 couldn't be removed while it was locked.
 
+### Checking the desktop return
+
+On Windows, Linux and a signed, sandboxed Mac build, use a test account,
+the default browser and an HTTPS server. Start a sign-in and choose **Open
+the page again**. Approve in one tab and leave the browser in front.
+Kaname should not take focus. When you return to the app, check the name
+and the destination. The other tab must not sign you in again. Repeat,
+this time cancelling in Kaname and starting a new sign-in before approving
+in the old tab. The new request must still be waiting. After you quit
+Kaname the browser may show its own connection error.
+
+On Linux, lock the keyring before launch. Unlock it and choose **Try
+again**. Check that the saved account returns. Lock it while signing in
+and check for the temporary session warning. Unlock it, choose **Try
+saving again** and restart. You should have the same session.
+
+On the Mac, keep an existing local EVE approval on the test computer.
+Check that the signed app can receive the browser result, restart with the
+same server session and still read locally. Signing out of Kaname must not
+remove that local approval from Keychain. For the Windows restart check,
+use the `KANAME_LOCAL_SESSION_TEST` command below from the Windows checkout.
+
 ### Checking the phone return
 
 Use signed builds on an iPhone with Safari and an Android phone with Chrome.
@@ -272,6 +294,20 @@ old tab cannot finish or cancel the new request. Try a blocked link with
 **Use a code instead**. Check that neither Back nor a restored screen shows
 the return address. Do not copy real addresses into a terminal or a report.
 
+Repeat on both phones with a test character. Decline on EVE and check
+that nothing changes. Approve Skills as a different character and check
+that Kaname names the mismatch. Retry as the selected character and check
+that only that character gains access. Block the browser launch, then
+restore it and retry. The original request should still work.
+
+Use a disposable test account for these checks. If another app handles
+the return link, it must not be able to finish Kaname's request. Forward
+the approval page to a second test phone. The second phone must not sign
+in, and the original should still be waiting. Lock secure storage before
+returning to a stopped app. Check that it does not open private data.
+Try reinstalling the app and restoring a backup to a second device. Neither
+installation should inherit an unfinished approval or a saved session.
+
 ### Checking keyboard and screen reader behavior
 
 Open sign-in with the keyboard. In the waiting sheet, Tab should reach
@@ -280,11 +316,11 @@ closes a wait and does nothing while Kaname checks an answer. After Cancel,
 check that focus returns to the button you used. On a phone, enlarge text
 and check that the last action stays reachable above the keyboard.
 
-With a screen reader running, leave the browser in front until Kaname has
-an answer. The app should not take focus. When you return, listen for one
-current result, not earlier steps or a countdown. A check that finishes in
-under a second should be silent. Try again with secure storage locked and
-check that you hear the warning.
+Use VoiceOver on iPhone and TalkBack on Android. Leave the browser in
+front until Kaname has an answer. The app should not take focus. When
+you return, listen for one current result, not earlier steps or a countdown.
+A check that finishes in under a second should be silent. Try again with
+secure storage locked and check that you hear the warning.
 
 ### Hostname and session cookie
 

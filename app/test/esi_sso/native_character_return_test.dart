@@ -1,17 +1,22 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:kaname_app/esi_sso/data/character_access.dart';
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/data/native_records.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/account_actions.dart';
 import 'package:kaname_app/esi_sso/logic/character_access.dart';
+import 'package:kaname_app/esi_sso/ui/permission_sheet.dart';
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/native_browser.dart';
+import 'support/ordered_account.dart';
 import 'support/returning_computer.dart';
 
 http.Response _json(Object body, [int status = 200]) =>
@@ -170,6 +175,9 @@ void main() {
         await a.finish(t, typed);
         expect(a.view.result, AccessResult.granted);
         expect(find.text("Kaname may now read Alt's skills"), findsOneWidget);
+        expect(find.byKey(SignInKeys.noticeDismiss), findsNothing);
+        await t.pump(const Duration(seconds: 3));
+        expect(find.text("Kaname may now read Alt's skills"), findsNothing);
         expect(a.b.events.where((e) => e == 'complete'), hasLength(1));
       });
     }
@@ -330,4 +338,77 @@ void main() {
       },
     );
   }
+  testWidgets(
+    'After a successful Add reload, Close has focus and there is no second write',
+    (t) async {
+      await http.runWithClient(
+        () async {
+          final a = _Actions()..outcome = 'lost';
+          await a.start(t, NativeAction.link);
+          await a.finish(t, false);
+          expect(
+            find.bySemanticsLabel(
+              "Kaname couldn't confirm the change. Your account has been reloaded.",
+            ),
+            findsOneWidget,
+          );
+          expect(Focus.of(t.element(find.text('Close'))).hasFocus, isTrue);
+          await t.sendKeyEvent(LogicalKeyboardKey.escape);
+          await t.pumpAndSettle();
+          expect(find.textContaining('confirm the change'), findsNothing);
+          expect(a.b.events.where((e) => e == 'complete'), hasLength(1));
+        },
+        () => MockClient(
+          (request) async => request.url.path == orderedPath
+              ? _json(
+                  accountBatch(
+                    1,
+                    total: 1,
+                    card: (_) => accountCard(31, name: 'Native'),
+                  ).toJson(),
+                )
+              : _json({}, 404),
+        ),
+      );
+    },
+  );
+  testWidgets(
+    'A wrong grant returns focus to retry for the selected character',
+    (t) async {
+      final a = _Actions()..outcome = 'wrongCharacter';
+      final b = a.b..reply = a.reply;
+      await b.pump(t, saved: true);
+      t.view.physicalSize = const Size(390, 844);
+      await a.owner.open('32');
+      await t.pumpAndSettle();
+      unawaited(
+        showPermissionSheet(
+          t.element(find.byType(Scaffold).first),
+          PermissionAction.allow,
+        ),
+      );
+      await t.pumpAndSettle();
+      await b.press('Allow on EVE Online');
+      expect(find.text('A').hitTestable(), findsOneWidget);
+      await a.finish(t, false);
+      expect(
+        Focus.of(t.element(find.text('Try again as Alt'))).hasFocus,
+        isTrue,
+      );
+      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Not now'), findsOneWidget);
+      expectPhoneTargets(t, ['Not now', 'Try again as Alt']);
+      expect(
+        find.bySemanticsLabel(
+          RegExp(
+            r"That wasn't Alt\. You approved as .* on EVE Online\. Nothing changed\.",
+          ),
+        ),
+        findsOneWidget,
+      );
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(b.starts, 1);
+    },
+  );
 }

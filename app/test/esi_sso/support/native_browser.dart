@@ -8,9 +8,28 @@ import 'package:kaname_app/esi_sso/data/native_return.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../support/pump_shell.dart';
 import 'native_installation.dart';
+
+/// Check the hit boxes, not the glyphs inside the buttons.
+void expectPhoneTargets(WidgetTester t, List<String> labels) {
+  for (final label in labels) {
+    final button = find
+        .ancestor(
+          of: find.text(label).last,
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        )
+        .first;
+    final size = t.getSize(button);
+    expect(
+      size.shortestSide,
+      greaterThanOrEqualTo(48),
+      reason: '$label has size $size',
+    );
+  }
+}
 
 final class Browser implements DesktopListener {
   final launches = <Uri>[];

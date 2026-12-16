@@ -7988,13 +7988,13 @@ abstract class AppLocalizations {
   /// Connected native approval: busy.
   ///
   /// In en, this message translates to:
-  /// **'Kaname is busy right now. Try again in a moment.'**
+  /// **'Kaname is busy right now.'**
   String get nativeBusy;
 
   /// Connected native approval: offline.
   ///
   /// In en, this message translates to:
-  /// **'Kaname can\'t be reached to sign in. Try again.'**
+  /// **'Kaname can\'t be reached to sign in.'**
   String get nativeOffline;
 
   /// Connected native approval: instead.
@@ -8066,7 +8066,7 @@ abstract class AppLocalizations {
   /// Connected native approval: earlier.
   ///
   /// In en, this message translates to:
-  /// **'That page was from an earlier sign-in. Finish in the newest one. Open the page again brings it up.'**
+  /// **'That page was from an earlier sign-in.'**
   String get nativeEarlier;
 
   /// Connected native approval: explain.
@@ -8138,31 +8138,31 @@ abstract class AppLocalizations {
   /// Connected native approval: unconfirmed.
   ///
   /// In en, this message translates to:
-  /// **'Kaname couldn\'t confirm the sign-in. Try again.'**
+  /// **'Kaname couldn\'t confirm the sign-in.'**
   String get nativeUnconfirmed;
 
   /// Connected native approval: lost link.
   ///
   /// In en, this message translates to:
-  /// **'The character wasn\'t added. Sign in and try again.'**
+  /// **'The character wasn\'t added.'**
   String get nativeLostLink;
 
   /// Connected native approval: lost grant.
   ///
   /// In en, this message translates to:
-  /// **'The permission wasn\'t granted. Sign in and try again.'**
+  /// **'The permission wasn\'t granted.'**
   String get nativeLostGrant;
 
   /// Connected native approval: foreign.
   ///
   /// In en, this message translates to:
-  /// **'This sign-in can\'t finish here. It was started in Kaname on another device, or it has ended. Nothing changed.'**
+  /// **'This sign-in can\'t finish here.'**
   String get nativeForeign;
 
   /// Connected native approval: ended wait.
   ///
   /// In en, this message translates to:
-  /// **'This sign-in ended before it finished. Nothing changed.'**
+  /// **'This sign-in ended before it finished.'**
   String get nativeEndedWait;
 
   /// Connected native approval: retry read.
@@ -8170,6 +8170,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Kaname couldn\'t confirm the change. It couldn\'t reload your account either. Check your account before trying again.'**
   String get nativeRetryRead;
+
+  /// Connected native approval: update account help.
+  ///
+  /// In en, this message translates to:
+  /// **'It needs an update from whoever runs it. Your characters and permissions stay as they are.'**
+  String get nativeUpdateAccountHelp;
+
+  /// Explanation under the native approval result.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish in the newest one. Open the page again brings it up.'**
+  String get nativeEarlierDetail;
+
+  /// Explanation under the native approval result.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again in a moment.'**
+  String get nativeBusyDetail;
+
+  /// Explanation under the native approval result.
+  ///
+  /// In en, this message translates to:
+  /// **'It was started in Kaname on another device, or it has ended. Nothing changed.'**
+  String get nativeForeignDetail;
+
+  /// Heading on the native approval result.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in cancelled.'**
+  String get nativeCancelled;
+
+  /// Heading on the native approval result.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t finish signing you in.'**
+  String get nativeFailed;
+
+  /// Explanation under the native approval result.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was saved.'**
+  String get nativeFailedDetail;
+
+  /// Heading on the native approval result.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE Online\'s sign-in isn\'t answering.'**
+  String get nativeEveDown;
+
+  /// Explanation under the native approval result.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again when it\'s back.'**
+  String get nativeEveDownDetail;
+
+  /// Heading on the native approval result.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm the change.'**
+  String get nativeReloaded;
+
+  /// Explanation under the native approval result.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has been reloaded.'**
+  String get nativeReloadedDetail;
+
+  /// Heading on the native approval result.
+  ///
+  /// In en, this message translates to:
+  /// **'That wasn\'t {name}.'**
+  String nativeWrong(String name);
+
+  /// Explanation under the native approval result.
+  ///
+  /// In en, this message translates to:
+  /// **'You approved as {other} on EVE Online.'**
+  String nativeWrongDetail(String other);
+
+  /// Recovery after the original sign-in expired.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in and try again.'**
+  String get nativeSignInRetry;
+
+  /// Recovery after the server stopped responding.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again.'**
+  String get nativeTryAgain;
 
   /// Body of the unreachable page.
   ///

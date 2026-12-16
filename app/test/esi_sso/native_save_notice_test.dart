@@ -7,6 +7,7 @@ import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/native_browser.dart';
 import 'support/native_installation.dart';
 
 final _retry = find.text('Try saving again');
@@ -15,6 +16,17 @@ final _short = find.textContaining('until you close Kaname.');
 final _localhost = ConfiguredServer(Uri.parse('http://localhost/api/'));
 
 void main() {
+  testWidgets('Phone save and dismiss buttons have full touch areas', (
+    t,
+  ) async {
+    final b = Browser();
+    await b.pump(t, phone: true);
+    t.view.physicalSize = const Size(390, 844);
+    await t.pump();
+    b.app.keys.locked = true;
+    await b.app.login(t, b.shell);
+    expectPhoneTargets(t, ['Try saving again', 'Dismiss']);
+  });
   testWidgets(
     'Replacement saves only the new viewer when storage unlocks during approval',
     (t) async {
@@ -185,6 +197,18 @@ void main() {
       await t.pump();
       expect(find.text('Sign-in saved'), findsOneWidget);
       expect(_retry, findsNothing);
+      if (standing != 'noAccess') {
+        final surface = find
+            .ancestor(
+              of: find.text('Sign-in saved'),
+              matching: find.byType(Material),
+            )
+            .first;
+        expect(
+          t.getSize(surface).width,
+          t.view.physicalSize.width / t.view.devicePixelRatio,
+        );
+      }
       if (standing == 'noAccess') {
         expect(
           Focus.of(

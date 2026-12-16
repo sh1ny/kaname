@@ -54,6 +54,9 @@ enum NativeStep {
 
 /// Only presentation data crosses into the widget tree.
 final class NativeView {
+  /// A fresh roster, not the response to a second write, settled an Add.
+  const NativeView.reloadedLink()
+    : this._(NativeStep.reloaded, NativeAction.link, null, false);
   const NativeView._(
     this.step,
     this.action,

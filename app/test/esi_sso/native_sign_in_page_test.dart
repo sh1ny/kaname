@@ -167,7 +167,7 @@ void main() {
       await b.start();
       await b.answer();
       await t.pumpAndSettle();
-      expect(find.text(words), findsOneWidget);
+      expect(find.bySemanticsLabel(words), findsOneWidget);
       expect(b.shell.container.read(accountProvider).connected, isNull);
       expect(b.events, isNot(contains('viewer')));
       await b.start();
@@ -193,7 +193,9 @@ void main() {
       b.reply = (_) async => http.Response('{"status":"ended"}', 400);
       await b.press('Try again');
       expect(
-        find.text("Kaname couldn't confirm the sign-in. Try again."),
+        find.bySemanticsLabel(
+          "Kaname couldn't confirm the sign-in. Try again.",
+        ),
         findsOneWidget,
       );
       final bodies = b.requests
@@ -881,7 +883,9 @@ void main() {
         ),
       );
       expect(
-        find.text(lookupAppLocalizations(const Locale('en')).gateWordsFailed),
+        find.bySemanticsLabel(
+          lookupAppLocalizations(const Locale('en')).gateWordsFailed,
+        ),
         findsOne,
       );
     }, () => client);

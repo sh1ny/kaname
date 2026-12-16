@@ -13,6 +13,7 @@ import '../logic/character_access.dart';
 import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
 import 'character_monogram.dart';
+import 'native_panel.dart';
 import 'native_status.dart';
 
 /// The action the pilot chose, never inferred from the session's signer.
@@ -59,6 +60,7 @@ enum _Stage { ask, transfer, ready, approve, remove, error, checking }
 final class _SheetState extends ConsumerState<_Sheet> {
   final _heading = FocusNode(skipTraversal: true);
   final _cancel = FocusNode();
+  final _retryApproval = FocusNode();
   final _error = FocusNode(skipTraversal: true);
   late final _owner = ref.read(characterAccessProvider.notifier);
   late _Stage _stage = widget.resume ? _Stage.transfer : _Stage.ask;
@@ -90,6 +92,7 @@ final class _SheetState extends ConsumerState<_Sheet> {
   void dispose() {
     _heading.dispose();
     _cancel.dispose();
+    _retryApproval.dispose();
     _error.dispose();
     super.dispose();
   }
@@ -117,7 +120,14 @@ final class _SheetState extends ConsumerState<_Sheet> {
   void _show(_Stage stage) {
     if (!_current) return;
     setState(() => _stage = stage);
-    _focus(stage == _Stage.error ? _error : _heading);
+    _focus(
+      stage != _Stage.error
+          ? _heading
+          : _state.result == AccessResult.wrongCharacter &&
+                _state.details != null
+          ? _retryApproval
+          : _error,
+    );
   }
 
   CharacterAccessState? _pendingMove;
@@ -318,7 +328,19 @@ final class _SheetState extends ConsumerState<_Sheet> {
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: primary
-              ? FilledButton(onPressed: press, child: label)
+              ? FilledButton(
+                  focusNode:
+                      _stage == _Stage.error &&
+                          state.result == AccessResult.wrongCharacter
+                      ? _retryApproval
+                      : null,
+                  onPressed: press,
+                  child: label,
+                )
+              : !web &&
+                    _stage == _Stage.error &&
+                    state.result == AccessResult.wrongCharacter
+              ? OutlinedButton(onPressed: press, child: label)
               : TextButton(
                   focusNode: cancel ? _cancel : null,
                   autofocus: cancel,
@@ -520,20 +542,37 @@ final class _SheetState extends ConsumerState<_Sheet> {
           button(l.unlinkClose, _close);
           if (!lost) button(l.gateTryAgain, _retry, primary: true);
         } else {
-          line(switch (result) {
-            AccessResult.wrongCharacter => l.characterWrong(
-              _name,
-              state.approvedName ?? l.characterUnnamed,
-            ),
-            AccessResult.missingSkills => l.characterMissing,
-            AccessResult.cancelled => l.characterCancelled,
-            AccessResult.expired => l.characterExpired,
-            AccessResult.transferred => l.characterTransferred(_name),
-            AccessResult.refused ||
-            AccessResult.denied ||
-            AccessResult.stale => l.characterRefused(_name),
-            _ => l.characterUnavailable,
-          }, alert: true);
+          if (wrong && !web) {
+            final message = NativeMessage(
+              l.nativeWrong(_name),
+              '${l.nativeWrongDetail(state.approvedName ?? l.characterUnnamed)}${state.returned || _take ? '' : ' ${l.characterUnchanged}'}',
+            );
+            body.add(
+              Focus(
+                focusNode: _error,
+                child: NativeStatus(
+                  message.spoken,
+                  alert: true,
+                  child: NativePanel(NativeTone.warning, child: message),
+                ),
+              ),
+            );
+          } else {
+            line(switch (result) {
+              AccessResult.wrongCharacter => l.characterWrong(
+                _name,
+                state.approvedName ?? l.characterUnnamed,
+              ),
+              AccessResult.missingSkills => l.characterMissing,
+              AccessResult.cancelled => l.characterCancelled,
+              AccessResult.expired => l.characterExpired,
+              AccessResult.transferred => l.characterTransferred(_name),
+              AccessResult.refused ||
+              AccessResult.denied ||
+              AccessResult.stale => l.characterRefused(_name),
+              _ => l.characterUnavailable,
+            }, alert: true);
+          }
           if (state.returned) {
             line(joining ? l.characterJoinPartial(_name) : l.characterPartial);
           } else if (result == AccessResult.transferred) {
@@ -542,7 +581,7 @@ final class _SheetState extends ConsumerState<_Sheet> {
             line(l.characterMovePending(_name));
           } else if (result == AccessResult.missingSkills) {
             line(l.characterIncomplete);
-          } else if (wrong ||
+          } else if (wrong && web ||
               result == AccessResult.cancelled ||
               result == AccessResult.expired) {
             line(l.characterUnchanged);

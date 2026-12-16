@@ -1084,10 +1084,22 @@ void main() {
           }
           await _press(t, 'Allow');
           await _press(t, _allow);
-          if (step != 'begin') await _codePress(t);
+          if (step != 'begin') {
+            await t.enterText(find.widgetWithText(TextField, _code), 'a' * 22);
+            await t.tap(find.text('Finish sign-in'));
+            // Settling the busy indicator would advance the fake deadline.
+            await t.pump();
+            expect(s.events, contains('approve'));
+          }
           expect(c.read(characterAccessProvider).work, AccessWork.authorizing);
           await t.sendKeyEvent(LogicalKeyboardKey.escape);
-          await t.pumpAndSettle();
+          await t.pump();
+          if (step != 'begin') {
+            expect(
+              c.read(characterAccessProvider).work,
+              AccessWork.authorizing,
+            );
+          }
           hold.complete();
           await t.pumpAndSettle();
           if (step == 'invalid') {

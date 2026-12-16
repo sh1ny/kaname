@@ -21,6 +21,12 @@ final class LinkMessage extends AccountMessage {
   final AccountAddition outcome;
 }
 
+/// A Skills approval verified against the selected character.
+final class GrantMessage extends AccountMessage {
+  const GrantMessage(this.name);
+  final String name;
+}
+
 /// Refresh the account before describing an ambiguous Add.
 final class LostLink extends AccountMessage {
   const LostLink();
@@ -63,6 +69,11 @@ final class AccountMessages extends Notifier<AccountMessage?> {
         if (removed != null && actor.pilot.orderedAccount) {
           state = RemovedMessage(removed);
         }
+      }
+    });
+    ref.listen(nativeFlowProvider, (_, view) {
+      if (view case NativeView(step: NativeStep.granted, name: final name?)) {
+        state = GrantMessage(name);
       }
     });
     ref.listen(signInProvider.select((s) => s.notice), (_, value) {

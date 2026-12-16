@@ -4939,10 +4939,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Approve on this phone. Kaname can\'t take an approval made on another device.';
 
   @override
-  String get nativeBusy => 'Kaname is busy right now. Try again in a moment.';
+  String get nativeBusy => 'Kaname is busy right now.';
 
   @override
-  String get nativeOffline => 'Kaname can\'t be reached to sign in. Try again.';
+  String get nativeOffline => 'Kaname can\'t be reached to sign in.';
 
   @override
   String get nativeInstead => 'Use a code instead';
@@ -4987,8 +4987,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get nativeEarlier =>
-      'That page was from an earlier sign-in. Finish in the newest one. Open the page again brings it up.';
+  String get nativeEarlier => 'That page was from an earlier sign-in.';
 
   @override
   String get nativeExplain =>
@@ -5030,28 +5029,75 @@ class AppLocalizationsEn extends AppLocalizations {
       'You approved on EVE Online. Check your connection, then try again.';
 
   @override
-  String get nativeUnconfirmed =>
-      'Kaname couldn\'t confirm the sign-in. Try again.';
+  String get nativeUnconfirmed => 'Kaname couldn\'t confirm the sign-in.';
 
   @override
-  String get nativeLostLink =>
-      'The character wasn\'t added. Sign in and try again.';
+  String get nativeLostLink => 'The character wasn\'t added.';
 
   @override
-  String get nativeLostGrant =>
-      'The permission wasn\'t granted. Sign in and try again.';
+  String get nativeLostGrant => 'The permission wasn\'t granted.';
 
   @override
-  String get nativeForeign =>
-      'This sign-in can\'t finish here. It was started in Kaname on another device, or it has ended. Nothing changed.';
+  String get nativeForeign => 'This sign-in can\'t finish here.';
 
   @override
-  String get nativeEndedWait =>
-      'This sign-in ended before it finished. Nothing changed.';
+  String get nativeEndedWait => 'This sign-in ended before it finished.';
 
   @override
   String get nativeRetryRead =>
       'Kaname couldn\'t confirm the change. It couldn\'t reload your account either. Check your account before trying again.';
+
+  @override
+  String get nativeUpdateAccountHelp =>
+      'It needs an update from whoever runs it. Your characters and permissions stay as they are.';
+
+  @override
+  String get nativeEarlierDetail =>
+      'Finish in the newest one. Open the page again brings it up.';
+
+  @override
+  String get nativeBusyDetail => 'Try again in a moment.';
+
+  @override
+  String get nativeForeignDetail =>
+      'It was started in Kaname on another device, or it has ended. Nothing changed.';
+
+  @override
+  String get nativeCancelled => 'Sign-in cancelled.';
+
+  @override
+  String get nativeFailed => 'Kaname couldn\'t finish signing you in.';
+
+  @override
+  String get nativeFailedDetail => 'Nothing was saved.';
+
+  @override
+  String get nativeEveDown => 'EVE Online\'s sign-in isn\'t answering.';
+
+  @override
+  String get nativeEveDownDetail => 'Try again when it\'s back.';
+
+  @override
+  String get nativeReloaded => 'Kaname couldn\'t confirm the change.';
+
+  @override
+  String get nativeReloadedDetail => 'Your account has been reloaded.';
+
+  @override
+  String nativeWrong(String name) {
+    return 'That wasn\'t $name.';
+  }
+
+  @override
+  String nativeWrongDetail(String other) {
+    return 'You approved as $other on EVE Online.';
+  }
+
+  @override
+  String get nativeSignInRetry => 'Sign in and try again.';
+
+  @override
+  String get nativeTryAgain => 'Try again.';
 
   @override
   String get gateUnreachableBody => 'Check your connection and try again.';

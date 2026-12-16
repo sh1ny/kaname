@@ -9,7 +9,9 @@ import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/server/logic/server_status.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'support/native_browser.dart';
 import 'support/native_installation.dart';
 
 void main() {
@@ -63,6 +65,7 @@ void main() {
     final app = await SavedApp.create(t);
     app.keys.locked = true;
     final h = await app.pump(t, (_) async => app.viewer(), phone: true);
+    t.view.physicalSize = const Size(390, 844);
     app.up();
     await t.pumpAndSettle();
     expect(
@@ -70,6 +73,12 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('If you were signed in'), findsOneWidget);
+    expectPhoneTargets(t, ['Try again']);
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    expect(
+      t.getTopLeft(find.byKey(SignInKeys.tryAgain)).dy,
+      lessThan(t.getTopLeft(find.byKey(SignInKeys.button)).dy),
+    );
     expect(find.byKey(SignInKeys.button), findsOneWidget);
     expect(app.requests, isEmpty);
     app.keys.locked = false;

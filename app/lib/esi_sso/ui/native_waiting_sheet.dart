@@ -8,6 +8,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../data/native_records.dart';
 import '../logic/account.dart';
+import '../logic/account_actions.dart';
+import '../logic/member_roster.dart';
+import '../logic/session_platform.dart';
+import 'character_monogram.dart';
+import 'native_panel.dart';
 import 'native_status.dart';
 import 'sign_in_keys.dart';
 
@@ -20,6 +25,15 @@ class NativeFlowHost extends ConsumerStatefulWidget {
   final Widget child;
   @override
   ConsumerState<NativeFlowHost> createState() => _NativeFlowHostState();
+}
+
+LostLink? _reloadedAdd(WidgetRef ref) {
+  if (ref.watch(webSessionPlatformProvider) != null) return null;
+  final message = ref.watch(accountMessagesProvider);
+  return message is LostLink &&
+          ref.watch(memberRosterProvider) is MemberRosterReady
+      ? message
+      : null;
 }
 
 class _NativeFlowHostState extends ConsumerState<NativeFlowHost> {
@@ -37,8 +51,9 @@ class _NativeFlowHostState extends ConsumerState<NativeFlowHost> {
   @override
   Widget build(BuildContext context) {
     final view = ref.watch(nativeFlowProvider);
-    final visible =
-        view != null && !view.inline && view.step != NativeStep.starting;
+    final visible = view == null
+        ? _reloadedAdd(ref) != null
+        : !view.inline && view.step != NativeStep.starting;
     if (visible != _covered) {
       _covered = visible;
       if (visible) {
@@ -74,9 +89,15 @@ class _NativeFlowHostState extends ConsumerState<NativeFlowHost> {
                 builder: (_) => Consumer(
                   builder: (_, ref, _) {
                     final current = ref.watch(nativeFlowProvider);
-                    return current == null
-                        ? const SizedBox.shrink()
-                        : _Sheet(current, _scope);
+                    if (current != null) return _Sheet(current, _scope);
+                    final add = _reloadedAdd(ref);
+                    if (add == null) return const SizedBox.shrink();
+                    return _Sheet(
+                      const NativeView.reloadedLink(),
+                      _scope,
+                      close: () =>
+                          ref.read(accountMessagesProvider.notifier).close(add),
+                    );
                   },
                 ),
               ),
@@ -89,7 +110,8 @@ class _NativeFlowHostState extends ConsumerState<NativeFlowHost> {
 }
 
 class _Sheet extends ConsumerStatefulWidget {
-  const _Sheet(this.view, this.scope);
+  const _Sheet(this.view, this.scope, {this.close});
+  final VoidCallback? close;
   final FocusScopeNode scope;
   final NativeView view;
   @override
@@ -99,6 +121,7 @@ class _Sheet extends ConsumerStatefulWidget {
 class _SheetState extends ConsumerState<_Sheet> {
   final _heading = FocusNode(skipTraversal: true);
   final _primary = FocusNode();
+  final _reopen = FocusNode();
   final _field = FocusNode();
   final _code = TextEditingController();
   NativeFlow get _owner => ref.read(nativeFlowProvider.notifier);
@@ -134,6 +157,12 @@ class _SheetState extends ConsumerState<_Sheet> {
   @override
   void didUpdateWidget(_Sheet oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.view.obsolete &&
+        !oldWidget.view.obsolete &&
+        widget.scope.hasFocus &&
+        appHasFocus) {
+      _reopen.requestFocus();
+    }
     if (oldWidget.view.step != widget.view.step && widget.scope.hasFocus) {
       _focus();
     }
@@ -143,6 +172,7 @@ class _SheetState extends ConsumerState<_Sheet> {
   void dispose() {
     _heading.dispose();
     _primary.dispose();
+    _reopen.dispose();
     _field.dispose();
     _code.dispose();
     super.dispose();
@@ -163,26 +193,52 @@ class _SheetState extends ConsumerState<_Sheet> {
       NativeAction.renew => l.menuRenewAsk(name),
       NativeAction.permission => l.characterApproval(name),
     };
+    NativeMessage? message;
     final body = <Widget>[];
     final actions = <Widget>[];
-    void line(String text) => body.add(
-      Text(text, style: EmberType.body.copyWith(color: c.inkSecondary)),
-    );
+    void line(String text) =>
+        body.add(Text(text, style: EmberType.body.copyWith(color: c.ink)));
     void button(
       String text,
       VoidCallback press, {
       bool primary = false,
       Key? key,
+      bool external = false,
+      bool close = false,
     }) {
+      final label = external
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.open_in_new, size: 14),
+                const SizedBox(width: 8),
+                Flexible(child: Text(text, textAlign: TextAlign.center)),
+              ],
+            )
+          : Text(text, textAlign: TextAlign.center);
+      final style = narrow
+          ? const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(0, 44)))
+          : null;
       actions.add(
         primary
             ? FilledButton(
                 key: key,
+                style: style,
                 focusNode: _primary,
                 onPressed: press,
-                child: Text(text),
+                child: label,
               )
-            : OutlinedButton(key: key, onPressed: press, child: Text(text)),
+            : OutlinedButton(
+                key: key,
+                style: style,
+                focusNode: close
+                    ? _primary
+                    : key == SignInKeys.openEve
+                    ? _reopen
+                    : null,
+                onPressed: press,
+                child: label,
+              ),
       );
     }
 
@@ -193,6 +249,18 @@ class _SheetState extends ConsumerState<_Sheet> {
       case NativeStep.reserving:
         cancel();
       case NativeStep.waiting:
+        if (view.obsolete) {
+          body.add(
+            NativePanel(
+              NativeTone.information,
+              child: message = NativeMessage(
+                l.nativeEarlier,
+                l.nativeEarlierDetail,
+              ),
+            ),
+          );
+        }
+        if (view.reopened) line(l.nativeReopened);
         if (signIn) {
           line(phone ? l.nativeExpectPhone : l.nativeExpect);
         } else {
@@ -203,16 +271,23 @@ class _SheetState extends ConsumerState<_Sheet> {
                 : l.nativeAs(name),
           );
         }
-        if (view.obsolete) line(l.nativeEarlier);
-        if (view.reopened) line(l.nativeReopened);
         body.add(
-          TextButton(onPressed: _owner.explain, child: Text(l.nativeHelp)),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: c.accentText,
+              padding: EdgeInsets.zero,
+              alignment: AlignmentDirectional.centerStart,
+            ),
+            onPressed: _owner.explain,
+            child: Text(l.nativeHelp),
+          ),
         );
         cancel();
         button(
           signIn ? l.nativeReopen : l.gateOpenEve,
           _owner.retry,
           key: SignInKeys.openEve,
+          external: true,
         );
       case NativeStep.bindFailed:
         title = l.nativeBind;
@@ -221,8 +296,11 @@ class _SheetState extends ConsumerState<_Sheet> {
         button(l.gateTryAgain, _owner.retry);
         button(l.nativeInstead, _owner.useCode, primary: true);
       case NativeStep.launchFailed:
-        line(l.nativeLaunch);
-        line(phone ? l.nativeDefaultPhone : l.nativeDefault);
+        message = NativeMessage(
+          l.nativeLaunch,
+          phone ? l.nativeDefaultPhone : l.nativeDefault,
+        );
+        body.add(NativePanel(NativeTone.error, child: message));
         cancel();
         retry();
       case NativeStep.timeout:
@@ -235,7 +313,7 @@ class _SheetState extends ConsumerState<_Sheet> {
         if (phone) line(l.nativeExplainPhone);
         line(l.nativeExplain);
         button(l.nativeBack, _owner.back);
-        button(l.gateOpenEve, _owner.useCode, primary: true);
+        button(l.gateOpenEve, _owner.useCode, primary: true, external: true);
       case NativeStep.enter || NativeStep.empty || NativeStep.incorrect:
         title = l.nativeInstead;
         line(l.nativeEnter);
@@ -260,7 +338,7 @@ class _SheetState extends ConsumerState<_Sheet> {
           ),
         );
         cancel();
-        button(l.gateOpenEve, _owner.retry);
+        button(l.gateOpenEve, _owner.retry, external: true);
         button(
           l.esiFinishSignIn,
           () => unawaited(_owner.submit(_code.text)),
@@ -279,6 +357,27 @@ class _SheetState extends ConsumerState<_Sheet> {
         retry();
       case NativeStep.checking:
         title = l.nativeChecking;
+        body.add(
+          ExcludeSemantics(
+            child: MediaQuery.disableAnimationsOf(context)
+                ? SizedBox(
+                    height: 4,
+                    width: double.infinity,
+                    child: ColoredBox(
+                      color: c.hairlineStrong,
+                      child: FractionallySizedBox(
+                        widthFactor: .35,
+                        child: ColoredBox(color: c.accent),
+                      ),
+                    ),
+                  )
+                : LinearProgressIndicator(
+                    color: c.accent,
+                    backgroundColor: c.hairlineStrong,
+                    minHeight: 4,
+                  ),
+          ),
+        );
       case NativeStep.unsupported:
         final text = switch (view.action) {
           NativeAction.link => l.nativeUpdateLink,
@@ -286,14 +385,31 @@ class _SheetState extends ConsumerState<_Sheet> {
           NativeAction.permission => l.nativeUpdateAllow,
           NativeAction.signIn => l.nativeUpdate,
         };
-        line('$text ${l.nativeUpdateHelp}');
-        button(l.unlinkClose, _owner.cancel, primary: true);
+        body.add(
+          NativePanel(
+            NativeTone.information,
+            child: message = NativeMessage(text, l.nativeUpdateAccountHelp),
+          ),
+        );
+        button(l.unlinkClose, _owner.cancel, close: true);
       case NativeStep.reloadFailed:
         title = l.nativeRetryRead;
         button(l.unlinkClose, _owner.cancel, primary: true);
       case NativeStep.reloaded:
-        title = l.writeUnconfirmed;
-        button(l.unlinkClose, _owner.cancel, primary: true);
+        if (name.isEmpty && view.action != NativeAction.link) {
+          title = l.writeUnconfirmed;
+        } else {
+          body.add(
+            NativePanel(
+              NativeTone.warning,
+              child: message = NativeMessage(
+                l.nativeReloaded,
+                l.nativeReloadedDetail,
+              ),
+            ),
+          );
+        }
+        button(l.unlinkClose, widget.close ?? _owner.cancel, close: true);
       case NativeStep.foreign ||
           NativeStep.endedWait ||
           NativeStep.granted ||
@@ -308,16 +424,16 @@ class _SheetState extends ConsumerState<_Sheet> {
           NativeStep.busy:
         return const SizedBox.shrink();
     }
-    final spoken = switch (view.step) {
-      NativeStep.waiting when view.obsolete => l.nativeEarlier,
-      NativeStep.waiting when view.reopened => l.nativeReopened,
-      NativeStep.waiting when signIn =>
-        '$title. ${phone ? l.nativeExpectPhone : l.nativeExpect}',
-      NativeStep.launchFailed => l.nativeLaunch,
-      NativeStep.empty => l.nativeEmpty,
-      NativeStep.incorrect => l.nativeMismatch,
-      _ => title,
-    };
+    final spoken =
+        message?.spoken ??
+        switch (view.step) {
+          NativeStep.waiting when view.reopened => l.nativeReopened,
+          NativeStep.waiting when signIn =>
+            '$title. ${phone ? l.nativeExpectPhone : l.nativeExpect}',
+          NativeStep.empty => l.nativeEmpty,
+          NativeStep.incorrect => l.nativeMismatch,
+          _ => title,
+        };
     final alert = switch (view.step) {
       NativeStep.launchFailed ||
       NativeStep.bindFailed ||
@@ -335,7 +451,10 @@ class _SheetState extends ConsumerState<_Sheet> {
         ? const BorderRadius.vertical(top: Radius.circular(16))
         : BorderRadius.circular(12);
     return CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _owner.back},
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape):
+            widget.close ?? _owner.back,
+      },
       child: FocusScope(
         node: widget.scope,
         child: Padding(
@@ -349,7 +468,7 @@ class _SheetState extends ConsumerState<_Sheet> {
                 color: c.panel,
                 elevation: 12,
                 shape: RoundedRectangleBorder(
-                  side: BorderSide(color: c.hairline),
+                  side: BorderSide(color: c.hairlineStrong),
                   borderRadius: radius,
                 ),
                 child: SizedBox(
@@ -370,9 +489,25 @@ class _SheetState extends ConsumerState<_Sheet> {
                               header: true,
                               alert: alert,
                               delay: view.step == NativeStep.checking,
-                              child: Text(
-                                title,
-                                style: EmberType.title.copyWith(color: c.ink),
+                              child: Row(
+                                children: [
+                                  if (name.isNotEmpty &&
+                                      view.step != NativeStep.checking &&
+                                      view.step != NativeStep.enter &&
+                                      view.step != NativeStep.empty &&
+                                      view.step != NativeStep.incorrect) ...[
+                                    CharacterMonogram(name, size: 36),
+                                    const SizedBox(width: 12),
+                                  ],
+                                  Expanded(
+                                    child: Text(
+                                      title,
+                                      style: EmberType.title.copyWith(
+                                        color: c.ink,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),

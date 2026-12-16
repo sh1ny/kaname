@@ -16,6 +16,48 @@ import 'support/native_browser.dart';
 import 'support/native_installation.dart';
 
 void main() {
+  testWidgets(
+    'Phone buttons cover at least 48 by 48 through both delivery choices',
+    (t) async {
+      final b = Browser()..opens = false;
+      await b.pump(t, phone: true);
+      t.view.physicalSize = const Size(390, 844);
+      await t.pump();
+      await b.start();
+      expectPhoneTargets(t, [cancel, retry]);
+      b.opens = true;
+      await b.press(retry);
+      expectPhoneTargets(t, [help, cancel, reopen]);
+      await b.press(help);
+      expectPhoneTargets(t, ['Back', 'Open EVE Online']);
+      await b.press('Open EVE Online');
+      expectPhoneTargets(t, [cancel, 'Open EVE Online', 'Finish sign-in']);
+      await t.pump(const Duration(minutes: 5));
+      await t.pumpAndSettle();
+      expectPhoneTargets(t, ['Close', 'Get a new code']);
+      await b.press('Close');
+      await b.start();
+      await t.pump(const Duration(minutes: 5));
+      await t.pumpAndSettle();
+      expectPhoneTargets(t, ['Close', retry]);
+    },
+  );
+  testWidgets(
+    'A previous desktop return cannot mark a fresh wait as reopened',
+    (t) async {
+      final b = Browser();
+      await b.pump(t);
+      await b.start();
+      await b.answer(attempt: 'z' * 43);
+      await t.pump();
+      expect(find.text(waiting), findsOneWidget);
+      expect(
+        find.text('The page is open in your browser again.'),
+        findsNothing,
+      );
+      expect(b.events, isNot(contains('complete')));
+    },
+  );
   testWidgets('Start and reopen', (t) async {
     final b = Browser();
     await b.pump(t);
@@ -61,6 +103,12 @@ void main() {
         );
         await t.pumpAndSettle();
         expect(find.textContaining('needs an update'), findsOneWidget);
+        expect(
+          find.textContaining(
+            'Your characters and permissions stay as they are.',
+          ),
+          findsOneWidget,
+        );
         expect(find.text('Close'), findsOneWidget);
         await t.sendKeyEvent(LogicalKeyboardKey.escape);
         await t.pumpAndSettle();
@@ -417,12 +465,27 @@ void main() {
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pump(const Duration(milliseconds: 999));
       expect(find.text('Checking your sign-in…'), findsOneWidget);
+      final bar = find.byType(LinearProgressIndicator);
+      expect(t.widget<LinearProgressIndicator>(bar).value, isNull);
+      expect(
+        find.ancestor(of: bar, matching: find.byType(ExcludeSemantics)),
+        findsWidgets,
+      );
       expect(t.takeAnnouncements(), isEmpty);
       await t.pump(const Duration(milliseconds: 1));
       await t.pump();
       final checking = t.takeAnnouncements().single;
       expect(checking.message, 'Checking your sign-in…');
       expect(checking.assertiveness, Assertiveness.polite);
+      t.binding.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(
+            supportsAnnounce: true,
+            disableAnimations: true,
+          );
+      await t.pump();
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      // Drain the accessibility change. An active ticker would never settle.
+      await t.pumpAndSettle();
       expect(b.events, isNot(contains('native-cancel')));
       hold.complete(await b.app.auth(b.requests.last));
       await done;
@@ -489,5 +552,76 @@ void main() {
     expect(alert.assertiveness, Assertiveness.assertive);
     expect(alert.message, contains('Native'));
     expect(alert.message, contains("can't save"));
+  });
+  testWidgets(
+    'A reopened approval prioritizes confirmation above the external action',
+    (t) async {
+      final b = Browser();
+      await b.pump(t);
+      await b.start();
+      await b.press(reopen);
+      expect(
+        t.getTopLeft(find.text('The page is open in your browser again.')).dy,
+        lessThan(
+          t.getTopLeft(find.text('Kaname will notice when you approve.')).dy,
+        ),
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(SignInKeys.openEve),
+          matching: find.byIcon(Icons.open_in_new),
+        ),
+        findsOneWidget,
+      );
+      await b.press(cancel);
+    },
+  );
+  testWidgets(
+    'A refused sign-in explains the failure before offering another sign-in',
+    (t) async {
+      final b = Browser();
+      await b.pump(t);
+      b.reply = (_) async => http.Response('{"status":"refused"}', 200);
+      await b.start();
+      await b.answer();
+      await t.pumpAndSettle();
+      final failure = find.textContaining("couldn't finish signing you in");
+      expect(
+        t.getTopLeft(failure).dy,
+        lessThan(t.getTopLeft(find.byKey(SignInKeys.button)).dy),
+      );
+      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'Browser launch failure shows a warning instead of ordinary instructions',
+    (t) async {
+      final b = Browser()..opens = false;
+      await b.pump(t);
+      await b.start();
+      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+      expect(find.text(help), findsNothing);
+      await b.press(cancel);
+    },
+  );
+  testWidgets('Code fallback stays readable on the dark panel', (t) async {
+    t.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);
+    final b = Browser();
+    await b.pump(t);
+    await b.start();
+    final label = t.element(find.text(help));
+    final ink = DefaultTextStyle.of(label).style.color!;
+    final panel = t
+        .widget<Material>(
+          find
+              .ancestor(of: find.text(waiting), matching: find.byType(Material))
+              .first,
+        )
+        .color!;
+    final contrast =
+        (ink.computeLuminance() + .05) / (panel.computeLuminance() + .05);
+    expect(contrast, greaterThanOrEqualTo(4.5));
+    await b.press(cancel);
   });
 }

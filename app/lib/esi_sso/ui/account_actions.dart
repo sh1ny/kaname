@@ -122,6 +122,7 @@ class _NoticeState extends ConsumerState<_Notice> with WidgetsBindingObserver {
   Duration? _start;
   bool _focus = false, _hover = false, _active = true;
   late final Duration Function() _elapsed;
+  bool get _timed => _undoable || widget.message is GrantMessage;
   bool get _undoable => switch (widget.message) {
     LinkMessage(outcome: AddedCharacter()) => true,
     _ => false,
@@ -129,10 +130,11 @@ class _NoticeState extends ConsumerState<_Notice> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    if (_undoable) {
+    if (_timed) {
+      if (!_undoable) _budget = const Duration(milliseconds: 2600);
       _elapsed = ref.read(activeTimeProvider);
       WidgetsBinding.instance.addObserver(this);
-      FocusManager.instance.addEarlyKeyEventHandler(_next);
+      if (_undoable) FocusManager.instance.addEarlyKeyEventHandler(_next);
       final phase = WidgetsBinding.instance.lifecycleState;
       _active = phase == null || phase == AppLifecycleState.resumed;
       _resume();
@@ -146,9 +148,9 @@ class _NoticeState extends ConsumerState<_Notice> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    if (_undoable) {
+    if (_timed) {
       WidgetsBinding.instance.removeObserver(this);
-      FocusManager.instance.removeEarlyKeyEventHandler(_next);
+      if (_undoable) FocusManager.instance.removeEarlyKeyEventHandler(_next);
     }
     _timer?.cancel();
     _undo.dispose();
@@ -180,7 +182,7 @@ class _NoticeState extends ConsumerState<_Notice> with WidgetsBindingObserver {
   }
 
   void _resume() {
-    if (!_undoable || !mounted) return;
+    if (!_timed || !mounted) return;
     final run = _active && !_focus && !_hover;
     if (run == (_start != null)) return;
     if (run) {
@@ -212,6 +214,8 @@ class _NoticeState extends ConsumerState<_Notice> with WidgetsBindingObserver {
     var alert = false;
     final String text;
     switch (message) {
+      case GrantMessage(:final name):
+        text = l.characterApproved(name);
       case RemovedMessage(:final effect):
         text = (effect.server || effect.local) && !effect.independent
             ? l.unlinkDoneWithAccess(effect.name)
@@ -259,6 +263,9 @@ class _NoticeState extends ConsumerState<_Notice> with WidgetsBindingObserver {
           return const SizedBox.shrink();
         }
         final ok = roster is MemberRosterReady;
+        if (ok && ref.watch(webSessionPlatformProvider) == null) {
+          return const SizedBox.shrink();
+        }
         alert = true;
         text = ok
             ? '${l.accountAddUnknown} ${l.accountBeforeRetry}'
