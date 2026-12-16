@@ -61,6 +61,12 @@ flowchart LR
 | State | Sole writer | Lifetime | Invalidation / rebuild | Authoritative copy |
 |---|---|---|---|---|
 | Member accounts, signing identities and sessions | Server main isolate | Stable account ID; bearer lifetime follows the signing identity and membership | Transfer detaches the character and revokes its signing sessions without moving the old account or clearing a device holder (ADR 0020) | Postgres |
+| Native target and generation | Server target notifier | Configuration | Serialize changes and retire previous work before publishing a different address | Resolved API base including path |
+| Connected account, standing and character results | Account and character notifiers | Exact credential and membership | Refresh on loss, sign-out, target change or uncertain write. Offer Undo only on confirmation. | Server viewer, confirmed replies and fresh reads |
+| Native restart eligibility | Installation store | Install | Invalidate before replacement or removal. Drain the secure queue before releasing the desktop holder lock. | Local generation and matching OS entry together (ADR 0026) |
+| Pending native action | Native flow notifier | One attempt | Cancel, replace, expire, lose actor or settle. Only an eligible phone wait can resume. | Current generation and optional matching phone record |
+| Phone inbox and desktop socket | Platform adapter | Process | Drain on readiness or close on deadline and disposal | Delivery only, no account authority |
+| Approval, held answer and admission counts | SSO route | Begin to removal | Claim once, expire or lose on restart | Server memory. Existing transactions govern durable grants and revocation. |
 | Character permissions | Server or original reading computer | The session authenticates the account. The selected character supplies the grant and receipt. | Reject stale approvals using the character's authority revision. Removing a grant does not release a computer's assignment (ADR 0024). | Postgres and the original computer's vault |
 | Member state | No stored result | One server read | Derive again from deployment rules, current account links and stored public affiliation (ADR 0021) | Deployment policy and Postgres |
 | Manual groups and administrator assignments | Main-isolate access control; ordinary verified sign-in can make the first admin claim | Install lifetime; archive clears ordinary group assignments | Recheck current group membership and the exact session on each admission (ADR 0022) | Postgres |
@@ -81,10 +87,10 @@ flowchart LR
 ## Boundaries and contracts
 
 - **ESI:** OpenAPI 3.1 spec at one pinned compatibility date. The generated client and route catalogue are regenerated only by a deliberate bump PR with contract tests (ADR 0007).
-- **SSO v2:** confidential web flow for the server, PKCE for devices. JWTs are checked offline against CCP's JWKS.
+- **SSO v2:** the server runs the confidential flow for connected apps. Web uses its same-origin HttpOnly cookie. Native completion requires the initiating secret and a one-use answer delivered to a fixed address or entered by request (ADR 0026). Standalone EVE access keeps device PKCE. JWTs are checked offline against CCP's JWKS.
 - **SDE:** CCP's build-numbered JSONL. Known columns are typed and the full record is kept as JSON. Never generated code (ADR 0004).
 - **Client data bundle:** one gzip JSON Lines file per static-data build, with a major and minor format version; readers accept any minor of a major they know (ADR 0013).
-- **Server ↔ app:** Serverpod `.spy.yaml` models and RPC endpoints through the generated client, plus two plain HTTP routes: `GET /static-data/bundle/<build>/<sha256>` for the client data bundle (ADR 0013) and `GET /static-data/report` for the static-data change report. Additive-first schema changes; a server refuses to start on a database from a newer version.
+- **Server ↔ app:** Serverpod `.spy.yaml` models and RPC endpoints through the generated client, plus HTTP routes under `/auth/esi/`, `GET /static-data/bundle/<build>/<sha256>` for the client data bundle (ADR 0013) and `GET /static-data/report` for the static-data change report. Update server and native apps together for automatic return. Additive-first schema changes; a server refuses to start on a database from a newer version.
 - **Sync protocol:** per-user change log with sequence; field-level merge for personal records (ADR 0008). Defined in M4 and versioned with the server.
 - **Cross-isolate messages:** typed, serializable models (ADR 0009). Workers reach Postgres through their own per-job connections from a typed start message (ADR 0012).
 - **FitEngine:** Kaname's Dart interface. The pinned engine is reached over its C ABI or WASM build (ADR 0011).
@@ -133,3 +139,4 @@ Accepted, not superseded. Proposed ADRs are drafts and are not listed.
 | [0023](../docs/adr/0023-identity-only-sign-in-and-web-session-cookie.md) | Sign-in and linking ask for identity only; the web session lives only in an HttpOnly same-origin cookie, native apps keep the bearer; web callback writes act as the stored session | [0006](../docs/adr/0006-privacy-in-the-data-access-layer.md) in part (login scopes) |
 | [0024](../docs/adr/0024-account-character-authority.md) | One session manages linked characters. Each EVE grant and read belongs to the selected character. | [0020](../docs/adr/0020-character-ownership-and-account-data.md) in part (signer-only authority and ordinary unlink) |
 | [0025](../docs/adr/0025-group-assignment-privacy.md) | Find a character to assign the account. Limit search and member details to the authorized group and role. | Qualifies 0006, 0021 and 0022 for assignment reads only |
+| [0026](../docs/adr/0026-native-return-and-saved-sessions.md) | Require both proofs for native return. Restore only an eligible session confirmed at its original server. | Qualifies 0023 for native persistence only |
