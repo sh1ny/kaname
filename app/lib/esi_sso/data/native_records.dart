@@ -137,7 +137,7 @@ sealed class SavedEntry {
             (action == NativeAction.signIn
                 ? actor != null
                 : !_proof.hasMatch(actor ?? '')) ||
-            (action == NativeAction.permission
+            (action == NativeAction.permission || action == NativeAction.renew
                 ? !_decimal.hasMatch(character ?? '') ||
                       !_decimal.hasMatch(revision ?? '')
                 : character != null || revision != null)) {

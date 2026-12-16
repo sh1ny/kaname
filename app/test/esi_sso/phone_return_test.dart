@@ -1,8 +1,19 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:kaname_app/esi_sso/data/native_installation.dart';
+import 'package:kaname_app/esi_sso/data/native_records.dart';
 import 'package:kaname_app/esi_sso/data/phone_return.dart';
+import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
+import 'package:kaname_app/server/data/server_address.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/native_browser.dart' show Browser;
+import 'support/native_installation.dart';
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
@@ -38,7 +49,18 @@ void main() {
     messenger.setMockMethodCallHandler(channel, null);
     messenger.setMockMethodCallHandler(SystemChannels.navigation, null);
     messenger.setMockMethodCallHandler(SystemChannels.restoration, null);
-    expect(navigation, isEmpty);
+    for (final call in navigation) {
+      expect(
+        call.method,
+        anyOf('selectMultiEntryHistory', 'routeInformationUpdated'),
+      );
+      if (call.method == 'routeInformationUpdated') {
+        expect(call.arguments, containsPair('uri', '/settings/appearance'));
+        expect('${call.arguments}', isNot(contains('kaname://')));
+        expect('${call.arguments}', isNot(contains(code)));
+        expect('${call.arguments}', isNot(contains(id)));
+      }
+    }
   });
   Future<void> warm() => messenger.handlePlatformMessage(
     channel.name,
@@ -114,4 +136,355 @@ void main() {
       expect(delivered.length, 4);
     },
   );
+  group('Fresh phone process', () {
+    final start = DateTime.utc(2026, 1, 1);
+    late DateTime now;
+    late List<String> launches;
+    late SavedApp app;
+    late WidgetTester t;
+    late List<http.Request> calls;
+    Future<http.Response> Function(http.Request)? reply;
+    Future<http.Response> send(http.Request r) {
+      calls.add(r);
+      return (reply ?? app.auth)(r);
+    }
+
+    Future<void> put({
+      NativeAction action = NativeAction.signIn,
+      bool typed = false,
+      String? generation,
+    }) async {
+      final saved = await app.store.save(
+        app.store.slot(SessionSlot.attempt),
+        SavedApproval(
+          app.base,
+          id: id,
+          proof: 'p' * 43,
+          launch: Uri.parse('https://login.eveonline.com/authorize'),
+          action: action,
+          typed: typed,
+          started: start,
+          deadline: start.add(const Duration(minutes: 5)),
+          destination: '/settings/appearance',
+          sessionGeneration: generation,
+          character:
+              action == NativeAction.permission || action == NativeAction.renew
+              ? '32'
+              : null,
+          revision:
+              action == NativeAction.permission || action == NativeAction.renew
+              ? '8'
+              : null,
+        ),
+      );
+      expect(saved?.state, SlotState.eligible);
+    }
+
+    Future<void> create(WidgetTester tester, {bool saved = false}) async {
+      t = tester;
+      now = start;
+      calls = [];
+      reply = null;
+      launches = [];
+      app = await SavedApp.create(t, saved: saved);
+      messenger.setMockMethodCallHandler(channel, (_) async {
+        final result = launches;
+        launches = [];
+        return result;
+      });
+    }
+
+    Future<void> cold({bool answer = true, Uri? base}) async {
+      await app.restart(t);
+      if (answer) launches.add(link);
+      await app.pump(
+        t,
+        send,
+        phone: true,
+        target: ConfiguredServer(base ?? app.base),
+        clock: () => now,
+        location: '/settings',
+        launch: (_) async => true,
+      );
+      app.up();
+      await t.pumpAndSettle();
+    }
+
+    Iterable<http.Request> completions() =>
+        calls.where((r) => r.url.path.endsWith('/complete'));
+    testWidgets('The phone closes the app during approval', (tester) async {
+      await create(tester);
+      await put();
+      await cold();
+      launches.add(link);
+      await warm();
+      await t.pumpAndSettle();
+      expect(completions(), hasLength(1));
+      final body = jsonDecode(completions().single.body);
+      expect(body, containsPair('attemptId', id));
+      expect(body, containsPair('proof', 'p' * 43));
+      expect(body, containsPair('code', code));
+      expect(find.text('Signed in as Native'), findsOneWidget);
+      expect(app.store.alreadyHandled(id), isTrue);
+      await cold();
+      expect(completions(), hasLength(1));
+      expect(find.textContaining("can't finish here"), findsNothing);
+    });
+    testWidgets('The phone closes the app during a requested code wait', (
+      tester,
+    ) async {
+      await create(tester);
+      await put(typed: true);
+      await cold(answer: false);
+      expect(find.byKey(SignInKeys.code), findsOneWidget);
+      expect(completions(), isEmpty);
+      await t.enterText(find.byKey(SignInKeys.code), 'secret');
+      await cold(answer: false);
+      expect(
+        t.widget<TextField>(find.byKey(SignInKeys.code)).controller!.text,
+        isEmpty,
+      );
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(app.store.slot(SessionSlot.attempt).state, SlotState.empty);
+    });
+    for (final why in [
+      'expired',
+      'clock back',
+      'missing proof',
+      'missing actor',
+      'changed actor',
+    ]) {
+      testWidgets('A phone cannot recover: $why', (tester) async {
+        final actor = why.endsWith('actor');
+        await create(tester, saved: actor);
+        await put(
+          action: actor ? NativeAction.link : NativeAction.signIn,
+          generation: actor
+              ? app.store.slot(SessionSlot.session).generation
+              : null,
+        );
+        switch (why) {
+          case 'expired':
+            now = start.add(const Duration(minutes: 5));
+          case 'clock back':
+            now = start.subtract(const Duration(seconds: 1));
+          case 'missing proof':
+            app.keys.values.remove(SessionSlot.attempt.key);
+          case 'missing actor':
+            app.keys.values.remove(SessionSlot.session.key);
+          case 'changed actor':
+            await app.save();
+        }
+        await cold();
+        expect(completions(), isEmpty);
+        expect(app.store.slot(SessionSlot.attempt).state, SlotState.empty);
+        expect(
+          find.textContaining(
+            actor
+                ? "The character wasn't added."
+                : 'This sign-in ended before it finished.',
+          ),
+          findsOneWidget,
+        );
+      });
+    }
+    for (final local in [true, false]) {
+      testWidgets('A phone cannot save the attempt: localhost=$local', (
+        tester,
+      ) async {
+        await create(tester);
+        final base = local ? Uri.parse('http://localhost/api/') : app.base;
+        app.keys.locked = !local;
+        final b = Browser()..app = app;
+        final h = await app.pump(
+          t,
+          b.send,
+          phone: true,
+          target: ConfiguredServer(base),
+          launch: b.open,
+        );
+        app.up();
+        await t.pumpAndSettle();
+        await h.container
+            .read(nativeFlowProvider.notifier)
+            .start(NativeAction.signIn);
+        await t.pumpAndSettle();
+        expect(b.launches, hasLength(1));
+        expect(
+          app.store.slot(SessionSlot.attempt).state,
+          isNot(SlotState.eligible),
+        );
+        await cold(base: base);
+        expect(completions(), isEmpty);
+        expect(
+          find.textContaining("This sign-in can't finish here."),
+          findsOneWidget,
+        );
+        if (local) expect(app.keys.operations, 0);
+      });
+    }
+    http.Response details() => http.Response(
+      jsonEncode({
+        'characterId': '32',
+        'characterName': 'Alt',
+        'blocked': false,
+        'phase': 'serverReserved',
+        'generation': '2',
+        'revision': '8',
+        'permission': 'none',
+        'policy': 'optional',
+        'canAllow': true,
+        'canMove': false,
+        'canRead': false,
+        'canRemove': false,
+      }),
+      200,
+    );
+    for (final action in NativeAction.values) {
+      testWidgets(
+        'Only a definitive incorrect answer resumes the same $action',
+        (tester) async {
+          final write = action != NativeAction.signIn;
+          await create(tester, saved: write);
+          await put(
+            action: action,
+            generation: write
+                ? app.store.slot(SessionSlot.session).generation
+                : null,
+          );
+          const key = SessionSlot.attempt;
+          final original = app.store.slot(key);
+          SlotState? atDispatch;
+          reply = (r) async {
+            switch (r.url.pathSegments.last) {
+              case 'character-access':
+                return details();
+              case 'complete':
+                atDispatch = app.store.slot(key).state;
+                return http.Response('{"status":"invalidCode"}', 400);
+              default:
+                return app.auth(r);
+            }
+          };
+          await cold();
+          expect(atDispatch, write ? SlotState.submitted : SlotState.suspended);
+          expect(app.store.slot(key), original);
+          await cold(answer: false);
+          expect(completions(), hasLength(1));
+          expect(find.byKey(SignInKeys.cancel), findsOneWidget);
+          await t.tap(find.byKey(SignInKeys.cancel));
+          await t.pumpAndSettle();
+          expect(app.store.slot(key).state, SlotState.empty);
+        },
+      );
+    }
+    for (final action in [
+      NativeAction.link,
+      NativeAction.permission,
+      NativeAction.signIn,
+    ]) {
+      testWidgets('Process death after fencing $action cannot submit again', (
+        tester,
+      ) async {
+        final write = action != NativeAction.signIn;
+        await create(tester, saved: write);
+        await put(
+          action: action,
+          generation: write
+              ? app.store.slot(SessionSlot.session).generation
+              : null,
+        );
+        const key = SessionSlot.attempt;
+        await app.store.fence(
+          key,
+          app.store.slot(key),
+          state: write ? SlotState.submitted : SlotState.suspended,
+        );
+        reply = (r) async =>
+            r.url.path.endsWith('/character-access') ? details() : app.auth(r);
+        await cold();
+        expect(completions(), isEmpty);
+        expect(app.store.slot(key).state, SlotState.empty);
+        if (write) {
+          expect(
+            find.textContaining('Your account has been reloaded'),
+            findsOneWidget,
+          );
+          expect(
+            calls.where((r) => r.url.path.endsWith('/viewer')),
+            hasLength(2),
+          );
+          if (action == NativeAction.permission) {
+            expect(calls.last.url.path, endsWith('/character-access'));
+          }
+        } else {
+          expect(find.textContaining("couldn't confirm"), findsOneWidget);
+        }
+      });
+    }
+    testWidgets('The saved generation cannot dispatch after local revocation', (
+      tester,
+    ) async {
+      await create(tester);
+      await put();
+      await cold(answer: false);
+      const slot = SessionSlot.attempt;
+      await app.store.retire(slot, app.store.slot(slot));
+      launches.add(link);
+      await warm();
+      await t.pumpAndSettle();
+      expect(completions(), isEmpty);
+      expect(find.textContaining('ended before it finished'), findsOneWidget);
+    });
+    testWidgets('An ambiguous rejection cannot rearm a submitted phone write', (
+      tester,
+    ) async {
+      await create(tester, saved: true);
+      await put(
+        action: NativeAction.link,
+        generation: app.store.slot(SessionSlot.session).generation,
+      );
+      reply = (r) async => r.url.path.endsWith('/complete')
+          ? http.Response('{"status":"invalidCode","other":true}', 400)
+          : app.auth(r);
+      await cold();
+      expect(
+        app.store.slot(SessionSlot.attempt).state,
+        isNot(SlotState.eligible),
+      );
+      await cold();
+      expect(completions(), hasLength(1));
+    });
+    testWidgets('Another phone receives the answer', (tester) async {
+      await create(tester, saved: true);
+      await cold();
+      expect(completions(), isEmpty);
+      expect(
+        find.textContaining("This sign-in can't finish here."),
+        findsOneWidget,
+      );
+      expect(calls.map((r) => r.url.pathSegments.last), ['viewer']);
+      await t.tap(find.text('Dismiss'));
+      await t.pumpAndSettle();
+      expect(find.textContaining("can't finish here"), findsNothing);
+      expect(app.store.slot(SessionSlot.session).state, SlotState.eligible);
+    });
+    testWidgets('A different link leaves the current phone wait intact', (
+      tester,
+    ) async {
+      await create(tester);
+      await put();
+      await cold(answer: false);
+      launches.add(link.replaceFirst(id, 'z' * 43));
+      await warm();
+      await t.pumpAndSettle();
+      expect(find.textContaining('earlier sign-in'), findsOneWidget);
+      expect(completions(), isEmpty);
+      launches.add(link);
+      await warm();
+      await t.pumpAndSettle();
+      expect(completions(), hasLength(1));
+    });
+  });
 }

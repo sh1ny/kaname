@@ -5042,6 +5042,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'The permission wasn\'t granted. Sign in and try again.';
 
   @override
+  String get nativeForeign =>
+      'This sign-in can\'t finish here. It was started in Kaname on another device, or it has ended. Nothing changed.';
+
+  @override
+  String get nativeEndedWait =>
+      'This sign-in ended before it finished. Nothing changed.';
+
+  @override
+  String get nativeRetryRead =>
+      'Kaname couldn\'t confirm the change. It couldn\'t reload your account either. Check your account before trying again.';
+
+  @override
   String get gateUnreachableBody => 'Check your connection and try again.';
 
   @override

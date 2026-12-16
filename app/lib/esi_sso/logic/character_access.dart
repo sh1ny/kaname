@@ -521,7 +521,10 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
   }
 
   /// Keep the original target when server permission follows a holder return.
-  Future<void> allowNative({bool renewal = false}) async {
+  Future<void> allowNative({
+    bool renewal = false,
+    String destination = '/',
+  }) async {
     final info = state.details;
     if (info == null || !_canAsk(info)) return;
     final op = _begin(info.pilot.characterId, AccessWork.authorizing);
@@ -530,6 +533,7 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
         .read(nativeFlowProvider.notifier)
         .start(
           renewal ? NativeAction.renew : NativeAction.permission,
+          destination: destination,
           name: info.pilot.name,
           target: info.target,
           current: () => _current(op) && state.details?.target == info.target,

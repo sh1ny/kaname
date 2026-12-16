@@ -237,7 +237,7 @@ The app SHALL check one answer at a time for the current server, attempt, action
 
 ### Requirement: Resume an interrupted phone attempt
 
-A phone SHALL save a pending attempt only in secure storage, for use within five minutes of starting it. It SHALL require a matching return or the requested typed code and, for writes, the original live session. A computer SHALL NOT resume an attempt after exit.
+A phone SHALL save a pending attempt only in secure storage, for use within five minutes of starting it. It SHALL require a matching return or the requested typed code and, for writes, the original live session. A computer SHALL NOT resume an attempt after exit. A phone without accessible secure storage SHALL NOT resume an approval.
 
 #### Scenario: The phone closes the app during approval
 

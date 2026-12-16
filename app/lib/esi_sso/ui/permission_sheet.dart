@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -214,7 +215,14 @@ final class _SheetState extends ConsumerState<_Sheet> {
     } else if (_local) {
       await _owner.allowLocal();
     } else {
-      await _owner.allowNative(renewal: widget.renewal);
+      final location = GoRouter.maybeOf(context)
+          ?.routeInformationProvider
+          .value
+          .uri;
+      await _owner.allowNative(
+        renewal: widget.renewal,
+        destination: location?.toString() ?? '/',
+      );
       return;
     }
     _approved();

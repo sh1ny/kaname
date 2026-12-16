@@ -145,6 +145,8 @@ final class SavedApp {
     ServerTarget? target,
     bool phone = false,
     bool localTest = false,
+    String location = '/settings/appearance',
+    DateTime Function()? clock,
     DesktopAccount? desktop,
     DesktopListener? browser,
     Future<bool> Function(Uri)? launch,
@@ -152,12 +154,13 @@ final class SavedApp {
     health = FakeServerHealth();
     final h = await pumpShell(
       tester,
-      location: '/settings/appearance',
+      location: location,
       realGate: true,
       settle: false,
       health: health,
       target: target ?? ConfiguredServer(base),
       extraOverrides: [
+        if (clock != null) nativeClockProvider.overrideWithValue(clock),
         if (desktop != null)
           desktopAccountProvider.overrideWith((_) async => desktop),
         if (browser != null) desktopListenerProvider.overrideWithValue(browser),

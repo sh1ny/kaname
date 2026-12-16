@@ -247,6 +247,17 @@ the five minutes. If the browser still doesn't return, choose
 and enter the code only in the app that started it. Never share the code.
 If the request has ended, start again in Kaname.
 
+A phone can resume an approval only over HTTPS, on the same installation,
+with unlocked secure storage and time left in the original five minutes.
+For a change to an account, the phone also needs the same saved session.
+A code you typed is never saved. A computer cannot resume after it exits.
+
+If the app closes after sending a change, check your account when you
+reopen it. Kaname reloads rather than sending the change twice. If a
+sign-in answer went missing, check **Devices** for a session you don't
+need. Unlock the phone and reopen Kaname to clear expired approvals that
+couldn't be removed while it was locked.
+
 ### Checking the phone return
 
 Use signed builds on an iPhone with Safari and an Android phone with Chrome.

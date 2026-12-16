@@ -153,6 +153,15 @@ final class NativeReceipt {
 
 /// A new browser attempt. The proof stays in the initiating app's memory.
 final class ConnectedAttempt {
+  /// Reopens only a validated, still-eligible record. The OS link supplies
+  /// neither the action nor the proof.
+  factory ConnectedAttempt.resume(SavedApproval saved) => ConnectedAttempt._(
+    saved.launch,
+    saved.id,
+    saved.proof,
+    scoped: saved.character != null,
+    linking: saved.action == NativeAction.link,
+  );
   const ConnectedAttempt._(
     this.url,
     this._id,
@@ -1310,11 +1319,13 @@ final class ConnectedAccount {
       receipt.decision = NativeDecision.values.byName(status);
       return (AccountNotice.blocked, null);
     }
-    if (reply.body case {'status': 'invalidCode'} when reply.code == 400) {
+    if (reply.body case {'status': 'invalidCode'} && Map(length: 1)
+        when reply.code == 400) {
       receipt.decision = NativeDecision.invalid;
       return (AccountNotice.pending, null);
     }
-    if (reply.body case {'status': 'ended'} when reply.code == 400) {
+    if (reply.body case {'status': 'ended'} && Map(length: 1)
+        when reply.code == 400) {
       receipt.decision = NativeDecision.ended;
       return (AccountNotice.cancelled, null);
     }

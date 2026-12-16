@@ -74,6 +74,7 @@ class _SheetState extends ConsumerState<_Sheet> {
         case NativeStep.retryConfirmation ||
             NativeStep.launchFailed ||
             NativeStep.timeout ||
+            NativeStep.reloadFailed ||
             NativeStep.reloaded ||
             NativeStep.unsupported:
           _primary.requestFocus();
@@ -257,10 +258,15 @@ class _SheetState extends ConsumerState<_Sheet> {
         };
         line('$text ${l.nativeUpdateHelp}');
         button(l.unlinkClose, _owner.cancel, primary: true);
+      case NativeStep.reloadFailed:
+        title = l.nativeRetryRead;
+        button(l.unlinkClose, _owner.cancel, primary: true);
       case NativeStep.reloaded:
         title = l.writeUnconfirmed;
         button(l.unlinkClose, _owner.cancel, primary: true);
-      case NativeStep.granted ||
+      case NativeStep.foreign ||
+          NativeStep.endedWait ||
+          NativeStep.granted ||
           NativeStep.lostActor ||
           NativeStep.confirmed ||
           NativeStep.cancelled ||

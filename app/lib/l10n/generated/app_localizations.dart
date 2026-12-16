@@ -8153,6 +8153,24 @@ abstract class AppLocalizations {
   /// **'The permission wasn\'t granted. Sign in and try again.'**
   String get nativeLostGrant;
 
+  /// Connected native approval: foreign.
+  ///
+  /// In en, this message translates to:
+  /// **'This sign-in can\'t finish here. It was started in Kaname on another device, or it has ended. Nothing changed.'**
+  String get nativeForeign;
+
+  /// Connected native approval: ended wait.
+  ///
+  /// In en, this message translates to:
+  /// **'This sign-in ended before it finished. Nothing changed.'**
+  String get nativeEndedWait;
+
+  /// Connected native approval: retry read.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm the change. It couldn\'t reload your account either. Check your account before trying again.'**
+  String get nativeRetryRead;
+
   /// Body of the unreachable page.
   ///
   /// In en, this message translates to:

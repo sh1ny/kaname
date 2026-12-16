@@ -42,10 +42,10 @@ Count data rows from 1. `red` means new or changed coverage, not a result from p
 | native-session → Complete only the current action | Confirm a character action | `app/test/esi_sso/native_character_return_test.dart` | Confirm a character action | green |
 | native-session → Complete only the current action | A character action cannot finish | `app/test/esi_sso/native_character_return_test.dart` | A character action cannot finish | green |
 | native-session → Complete only the current action | A character write might have committed | `app/test/esi_sso/native_character_return_test.dart` | A character write might have committed | green |
-| native-session → Resume an interrupted phone attempt | The phone closes the app during approval | `app/test/esi_sso/phone_return_test.dart` | The phone closes the app during approval | red |
-| native-session → Resume an interrupted phone attempt | A phone cannot recover | `app/test/esi_sso/phone_return_test.dart` | A phone cannot recover | red |
-| native-session → Resume an interrupted phone attempt | A phone cannot save the attempt | `app/test/esi_sso/phone_return_test.dart` | A phone cannot save the attempt | red |
-| native-session → Resume an interrupted phone attempt | Another phone receives the answer | `app/test/esi_sso/phone_return_test.dart` | Another phone receives the answer | red |
+| native-session → Resume an interrupted phone attempt | The phone closes the app during approval | `app/test/esi_sso/phone_return_test.dart` | The phone closes the app during approval | green |
+| native-session → Resume an interrupted phone attempt | A phone cannot recover | `app/test/esi_sso/phone_return_test.dart` | A phone cannot recover | green |
+| native-session → Resume an interrupted phone attempt | A phone cannot save the attempt | `app/test/esi_sso/phone_return_test.dart` | A phone cannot save the attempt | green |
+| native-session → Resume an interrupted phone attempt | Another phone receives the answer | `app/test/esi_sso/phone_return_test.dart` | Another phone receives the answer | green |
 | native-session → Resume an interrupted phone attempt | A desktop process exits | `app/test/esi_sso/desktop_return_test.dart` | A desktop process exits | green |
 | native-session → The waiting sheet is accessible | Keyboard and phone controls | `app/test/esi_sso/native_waiting_sheet_test.dart` | Keyboard and phone controls | red |
 | native-session → The waiting sheet is accessible | A result arrives in the background | `app/test/esi_sso/native_waiting_sheet_test.dart` | A result arrives in the background | red |
@@ -198,10 +198,10 @@ Use the row number to find the test and run the whole file, not just the named e
 
 ## 12. Resume only the original phone attempt
 
-- [ ] 12.1 Write failing rows 37 to 40 with a fresh process state and persisted records. Cover launch before startup, startup plus warm duplicate, phone death before and after submission, the original signer disappearing, a completed link after restart, locked storage, localhost, expired proof, backward clock movement and an unknown phone.
-- [ ] 12.2 Save only eligible HTTPS attempts before launch. Recover the exact actor, purpose, destination, attempt and deadline. Resume a typed wait without submitting. Retire on cancellation, loss or replacement. Record only the last completed ID digest for duplicate suppression. Write C7 into "Resume an interrupted phone attempt". Pass rows 37 to 40 and mark them green.
-- [ ] 12.3 Write failing interruption cases in the phone return suite at each submission boundary. Verify a crash does not turn a possibly committed write into a fresh submission and a definitive incorrect answer permits only the same wait to resume.
-- [ ] 12.4 Persist submitted or suspended disposition before dispatch. Restore eligibility only for a matching definitive invalid code. Reconcile a submitted write without posting again. Verify row 36 across restart, repeat rows 4, 5, 10 to 12, 22, 30 and 37 to 41 and document recovery limits and cleanup after unlock in `deploy/README.md`.
+- [x] 12.1 Write failing rows 37 to 40 with a fresh process state and persisted records. Cover launch before startup, startup plus warm duplicate, phone death before and after submission, the original signer disappearing, a completed link after restart, locked storage, localhost, expired proof, backward clock movement and an unknown phone.
+- [x] 12.2 Save only eligible HTTPS attempts before launch. Recover the exact actor, purpose, destination, attempt and deadline. Resume a typed wait without submitting. Retire on cancellation, loss or replacement. Record only the last completed ID digest for duplicate suppression. Write C7 into "Resume an interrupted phone attempt". Pass rows 37 to 40 and mark them green.
+- [x] 12.3 Write failing interruption cases in the phone return suite at each submission boundary. Verify a crash does not turn a possibly committed write into a fresh submission and a definitive incorrect answer permits only the same wait to resume.
+- [x] 12.4 Persist submitted or suspended disposition before dispatch. Restore eligibility only for a matching definitive invalid code. Reconcile a submitted write without posting again. Verify row 36 across restart, repeat rows 4, 5, 10 to 12, 22, 30 and 37 to 41 and document recovery limits and cleanup after unlock in `deploy/README.md`.
 
 ## 13. Check interaction, focus and announcements
 

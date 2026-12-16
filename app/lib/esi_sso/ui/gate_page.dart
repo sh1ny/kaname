@@ -53,9 +53,14 @@ class GateHost extends ConsumerWidget {
     final pilot = confirmed
         ? ref.watch(accountProvider).connected?.pilot
         : null;
-    final notice = native?.step == NativeStep.granted
-        ? const WriteNotice(WriteWords.granted)
-        : pilot == null
+    final nativeNotice = switch (native?.step) {
+      NativeStep.granted ||
+      NativeStep.endedWait ||
+      NativeStep.foreign ||
+      NativeStep.lostActor => native,
+      _ => null,
+    };
+    final notice = pilot == null
         ? ref.watch(signInProvider.select((state) => state.notice))
         : SignedInNotice(
             pilot.name,
@@ -64,7 +69,9 @@ class GateHost extends ConsumerWidget {
     return Column(
       children: [
         const _SaveNotice(),
-        if (notice != null &&
+        if (nativeNotice != null)
+          GateNoticeBar.native(nativeNotice, key: SignInKeys.noticeBar)
+        else if (notice != null &&
             ref.watch(sessionSaveProvider) == SessionSave.none &&
             !(notice is WriteNotice &&
                 (notice.addition != null || notice.unknownLink)))
@@ -87,10 +94,17 @@ class GateHost extends ConsumerWidget {
 /// The notice over the frame, naming something that just happened.
 class GateNoticeBar extends ConsumerWidget {
   /// Creates the bar for [notice].
-  const GateNoticeBar({required this.notice, super.key});
+  const GateNoticeBar({required GateNotice this.notice, super.key})
+    : native = null;
+
+  /// A phone result that cannot interrupt the current account.
+  const GateNoticeBar.native(this.native, {super.key}) : notice = null;
+
+  /// A native return that carries no new identity.
+  final NativeView? native;
 
   /// What to say.
-  final GateNotice notice;
+  final GateNotice? notice;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -102,9 +116,7 @@ class GateNoticeBar extends ConsumerWidget {
       ),
       SignedInNotice(:final name) => l10n.gateSignedInAs(name),
       ReplacedNotice() => l10n.gateReplaced,
-      WriteNotice(words: WriteWords.granted)
-          when ref.watch(nativeFlowProvider)?.step == NativeStep.granted =>
-        l10n.characterApproved(ref.read(nativeFlowProvider)!.name!),
+      null => _returnNotice(l10n, native!),
       WriteNotice(:final words) => _writeText(l10n, words),
     };
     return Material(
@@ -130,10 +142,9 @@ class GateNoticeBar extends ConsumerWidget {
               TextButton(
                 key: SignInKeys.noticeDismiss,
                 onPressed:
-                    ref.watch(nativeFlowProvider)?.step ==
-                            NativeStep.confirmed ||
+                    native != null ||
                         ref.watch(nativeFlowProvider)?.step ==
-                            NativeStep.granted
+                            NativeStep.confirmed
                     ? ref.read(nativeFlowProvider.notifier).cancel
                     : ref.read(signInProvider.notifier).dismissNotice,
                 child: Text(l10n.gateNoticeDismiss),
@@ -145,6 +156,15 @@ class GateNoticeBar extends ConsumerWidget {
     );
   }
 }
+
+String _returnNotice(AppLocalizations l, NativeView view) =>
+    switch (view.step) {
+      NativeStep.granted => l.characterApproved(view.name!),
+      NativeStep.foreign => l.nativeForeign,
+      NativeStep.endedWait => l.nativeEndedWait,
+      _ =>
+        view.action == NativeAction.link ? l.nativeLostLink : l.nativeLostGrant,
+    };
 
 String _writeText(AppLocalizations l10n, WriteWords words) => switch (words) {
   WriteWords.added => l10n.writeAdded,
@@ -775,10 +795,9 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                   NativeStep.refused => l10n.gateWordsFailed,
                   NativeStep.eveDown => l10n.gateWordsEveDown,
                   NativeStep.unconfirmed => l10n.nativeUnconfirmed,
-                  NativeStep.lostActor =>
-                    native.action == NativeAction.link
-                        ? l10n.nativeLostLink
-                        : l10n.nativeLostGrant,
+                  NativeStep.foreign ||
+                  NativeStep.endedWait ||
+                  NativeStep.lostActor => _returnNotice(l10n, native),
                   NativeStep.busy => l10n.nativeBusy,
                   _ => l10n.nativeOffline,
                 }),
