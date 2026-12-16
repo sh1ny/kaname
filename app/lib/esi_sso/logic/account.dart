@@ -602,6 +602,7 @@ final class AccountNotifier extends Notifier<AccountState> {
           expected,
           SavedSession(session.base, credential.token),
         );
+        pending.ignore(); // The reservation read can itself fail.
         final reserved = _sessionSlot = journal.slot(SessionSlot.session);
         final verified = await pending.timeout(storageDeadline);
         await native.changing;
@@ -618,8 +619,7 @@ final class AccountNotifier extends Notifier<AccountState> {
       final entry = _sessionSlot;
       if (active.mounted && journal != null && entry != null) {
         if (entry.state == SlotState.suspended) {
-          journal.retire(SessionSlot.session, entry).ignore();
-          _sessionSlot = journal.slot(SessionSlot.session);
+          _forgetSession();
         }
       }
     } finally {
@@ -837,6 +837,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     ConnectedAttempt attempt, {
     required String code,
     NativeReceipt? receipt,
+    bool Function()? canSubmit,
   }) async {
     final before = state;
     final api = before.connected?.authority ?? _api;
@@ -864,6 +865,20 @@ final class AccountNotifier extends Notifier<AccountState> {
         return;
       }
     }
+    if (canSubmit?.call() == false) {
+      if (predecessor != null) {
+        try {
+          if (predecessor.rollback()) {
+            _sessionSlot = native!.store!.slot(SessionSlot.session);
+          }
+        } on Object {
+          state = const AccountIdle(check: NativeCheck.blocked);
+          return;
+        }
+      }
+      state = before;
+      return;
+    }
     AccountAddition? addition;
     final (outcome, updated) = await api.complete(
       attempt,
@@ -874,13 +889,20 @@ final class AccountNotifier extends Notifier<AccountState> {
     );
     await native?.changing;
     if (!_current(epoch)) return;
-    final restored =
-        predecessor != null &&
+    var restored = false;
+    if (predecessor != null &&
         (outcome == AccountNotice.pending ||
-            outcome == AccountNotice.blocked) &&
-        predecessor.rollback();
-    if (restored) {
-      _sessionSlot = native!.store!.slot(SessionSlot.session);
+            outcome == AccountNotice.blocked)) {
+      try {
+        if (predecessor.rollback()) {
+          _sessionSlot = native!.store!.slot(SessionSlot.session);
+          restored = true;
+        }
+      } on Object {
+        // A failed rollback is not evidence that the old session is usable.
+        state = const AccountIdle(check: NativeCheck.blocked);
+        return;
+      }
     }
     var notice = outcome;
     final session = before.connected;

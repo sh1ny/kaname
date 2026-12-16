@@ -39,6 +39,7 @@ enum NativeStep {
   incorrect,
   spent,
   retryConfirmation,
+  storageRetry,
   unconfirmed,
   cancelled,
   refused,
@@ -162,7 +163,21 @@ final class _Wait {
   bool released = false;
   final receipt = NativeReceipt();
   String? answer;
+  late DateTime deadline;
+  SlotFence? claim;
   bool uncertain = false;
+}
+
+final class _StorageUnavailable implements Exception {
+  const _StorageUnavailable();
+}
+
+SlotEntry _recoverySlot(SessionJournal store, SessionSlot key) {
+  try {
+    return store.slot(key);
+  } on Object {
+    throw const _StorageUnavailable();
+  }
 }
 
 /// Holds one revocable capability for all four native browser actions.
@@ -170,6 +185,8 @@ final class NativeFlow extends Notifier<NativeView?> {
   _Wait? _active;
   final _tails = <Uri, Future<void>>{};
   PhoneReturnInbox? _pendingInbox;
+  Future<void> Function()? _retryRead;
+  SlotEntry? _reading;
   String? _handled;
   int _revision = 0;
   static const _window = Duration(minutes: 5);
@@ -192,6 +209,7 @@ final class NativeFlow extends Notifier<NativeView?> {
       _pendingInbox = inbox;
       void ready(AccountState value) {
         if (_pendingInbox == null ||
+            _retryRead != null ||
             value is! AccountIdle ||
             value.check == NativeCheck.checking ||
             value.check == NativeCheck.blocked ||
@@ -210,17 +228,34 @@ final class NativeFlow extends Notifier<NativeView?> {
             return;
           }
         }
-        _pendingInbox = null;
         final version = _revision;
-        unawaited(
-          Future.microtask(() async {
-            if (!ref.mounted) return;
-            if (version == _revision) {
-              await _recoverPhone(native, value, version);
+        final membership = ref.read(membershipEpochProvider);
+        bool current() =>
+            ref.mounted &&
+            version == _revision &&
+            membership == ref.read(membershipEpochProvider) &&
+            ref.read(accountProvider).connected?.credential ==
+                value.connected?.credential;
+        Future<void> recover() async {
+          _pendingInbox = null;
+          _retryRead = null;
+          if (!ref.mounted) return;
+          try {
+            if (current()) await _recoverPhone(native, value, version);
+          } on _StorageUnavailable {
+            if (current()) {
+              _pendingInbox = inbox;
+              _retryRead = recover;
+              _phoneNotice(NativeStep.storageRetry);
+              return;
             }
-            if (ref.mounted) await inbox.start();
-          }),
-        );
+          }
+          _reading = null;
+          if (ref.mounted) await inbox.start();
+        }
+
+        _pendingInbox = null;
+        unawaited(Future.microtask(recover));
       }
 
       ref.listen(accountProvider, (_, next) => ready(next));
@@ -260,12 +295,12 @@ final class NativeFlow extends Notifier<NativeView?> {
         revision == _revision &&
         _active == null &&
         ref.read(accountProvider).connected?.credential == actor?.credential;
-    final SlotEntry slot;
-    try {
-      slot = store.slot(key);
-    } on Object {
+    final slot = _recoverySlot(store, key);
+    if (slot.state == SlotState.empty ||
+        (_reading != null && slot != _reading)) {
       return;
     }
+    _reading = slot;
     final SavedEntry? value;
     try {
       value = await store
@@ -285,7 +320,7 @@ final class NativeFlow extends Notifier<NativeView?> {
       }
       return;
     } on Object {
-      return;
+      throw const _StorageUnavailable();
     }
     if (!current()) return;
     if (value is! SavedApproval) {
@@ -296,7 +331,7 @@ final class NativeFlow extends Notifier<NativeView?> {
       }
       return;
     }
-    if (store.slot(key) != slot) return;
+    if (_recoverySlot(store, key) != slot) return;
     final write = value.action != NativeAction.signIn;
     final submitted = slot.state == SlotState.submitted;
     final saved = value;
@@ -307,7 +342,7 @@ final class NativeFlow extends Notifier<NativeView?> {
     }
 
     if (write) {
-      final session = store.slot(SessionSlot.session);
+      final session = _recoverySlot(store, SessionSlot.session);
       if (actor == null ||
           session.state != SlotState.eligible ||
           session.generation != value.sessionGeneration ||
@@ -335,7 +370,7 @@ final class NativeFlow extends Notifier<NativeView?> {
       final details = await actor!.details(target.characterId);
       await native.changing;
       if (!current() ||
-          store.slot(key) != slot ||
+          _recoverySlot(store, key) != slot ||
           ref.read(membershipEpochProvider) != membership) {
         return;
       }
@@ -385,6 +420,7 @@ final class NativeFlow extends Notifier<NativeView?> {
       return;
     }
     w.attempt = ConnectedAttempt.resume(value);
+    w.deadline = value.deadline;
     w.expiry = Timer(remaining, () => _expire(w));
     state = NativeView._(
       value.typed ? NativeStep.enter : NativeStep.waiting,
@@ -431,7 +467,8 @@ final class NativeFlow extends Notifier<NativeView?> {
   }
 
   void _invalidate() {
-    if (_active?.submitting == false ||
+    if (_retryRead != null ||
+        _active?.submitting == false ||
         state?.step == NativeStep.confirmed ||
         state?.step == NativeStep.granted) {
       _drop();
@@ -534,6 +571,7 @@ final class NativeFlow extends Notifier<NativeView?> {
     if (!_current(w)) return;
     final started = ref.read(nativeClockProvider)().toUtc();
     final deadline = started.add(_window);
+    w.deadline = deadline;
     w.expiry = Timer(_window, () => _expire(w));
     final gate = Completer<void>();
     _track(base, gate.future);
@@ -614,6 +652,7 @@ final class NativeFlow extends Notifier<NativeView?> {
     final inbox = _pendingInbox;
     if (inbox != null) {
       _pendingInbox = null;
+      _retryRead = null;
       unawaited(inbox.start());
     }
     await _launch(w, again: false);
@@ -658,7 +697,8 @@ final class NativeFlow extends Notifier<NativeView?> {
   }
 
   void _retire(_Wait w) {
-    final entry = w.saved;
+    final entry = w.claim?.entry ?? w.saved;
+    w.claim = null;
     final completed = w.submitting ? w.attempt?.id : null;
     if (completed != null && w.phone) _handled = completed;
     w.saved = null;
@@ -698,6 +738,18 @@ final class NativeFlow extends Notifier<NativeView?> {
   }
 
   void _drop() {
+    if (_retryRead != null) {
+      _retryRead = null;
+      final slot = _reading;
+      _reading = null;
+      if (slot != null) {
+        ref
+            .read(nativeInstallationProvider)
+            ?.store
+            ?.retire(SessionSlot.attempt, slot)
+            .ignore();
+      }
+    }
     final w = _active;
     _active = null;
     if (w != null) _end(w, release: !w.submitting);
@@ -725,8 +777,20 @@ final class NativeFlow extends Notifier<NativeView?> {
 
   /// Retry launch with the original URL. A timeout instead needs a new attempt.
   Future<void> retry() async {
+    final recover = _retryRead;
+    if (recover != null) {
+      state = null;
+      await recover();
+      return;
+    }
     final w = _active;
     if (w == null || !_current(w) || w.submitting) return;
+    if (state?.step == NativeStep.storageRetry) {
+      final code = w.answer!;
+      w.answer = null;
+      await _submit(w, code);
+      return;
+    }
     if (state?.step == NativeStep.retryConfirmation) {
       await _submit(w, w.answer ?? '');
       return;
@@ -771,7 +835,7 @@ final class NativeFlow extends Notifier<NativeView?> {
   Future<NativeReturnPage> receive(NativeAnswer answer) async {
     final w = _active;
     final native = ref.read(nativeInstallationProvider);
-    if (native != null && native.phone) {
+    if (native != null && native.phone && w?.attempt?.id != answer.id) {
       if (_handled == answer.id) return NativeReturnPage.ended;
       try {
         if (native.store?.alreadyHandled(answer.id) ?? false) {
@@ -793,6 +857,7 @@ final class NativeFlow extends Notifier<NativeView?> {
         !_current(w) ||
         w.typed ||
         w.uncertain ||
+        w.answer != null ||
         w.submitting ||
         w.attempt == null) {
       return NativeReturnPage.ended;
@@ -863,13 +928,32 @@ final class NativeFlow extends Notifier<NativeView?> {
     }
     w.submitting = true;
     _show(w, NativeStep.checking);
-    // The durable marker must precede even a forged automatic completion.
-    // Only the operation that obtained it may restore the old generation.
+    bool canSubmit() =>
+        _current(w) &&
+        w.intent.current?.call() != false &&
+        w.expiry?.isActive == true &&
+        ref.read(nativeClockProvider)().toUtc().isBefore(w.deadline);
+    NativeReturnPage stopped({bool retry = false}) {
+      if (!_owns(w)) return NativeReturnPage.ended;
+      w.submitting = false;
+      if (retry && w.phone && !w.typed && canSubmit()) {
+        // No request left the phone. Keep only the original in-memory answer.
+        w.answer = code;
+        _show(w, NativeStep.storageRetry);
+      } else {
+        _end(w, release: true);
+        _failed(w, NativeStep.endedWait);
+      }
+      return NativeReturnPage.ended;
+    }
+
+    // Claim once, even when the predecessor check needs a second try. A
+    // different generation always ends the wait, never adopts its answer.
     final entry = w.saved;
-    SlotFence? fence;
     if (entry != null && !w.uncertain) {
+      final store = w.native!.store!;
       try {
-        fence = await w.native!.store!
+        w.claim ??= await store
             .fence(
               SessionSlot.attempt,
               entry,
@@ -878,27 +962,26 @@ final class NativeFlow extends Notifier<NativeView?> {
                   : SlotState.submitted,
             )
             .timeout(storageDeadline);
-        if (fence != null) w.saved = fence.entry;
         await w.native!.changing;
+        if (!_owns(w)) return NativeReturnPage.ended;
+        if (w.claim == null ||
+            store.slot(SessionSlot.attempt) != w.claim!.entry ||
+            (w.intent.actor != null &&
+                store.slot(SessionSlot.session) !=
+                    ref.read(accountProvider.notifier)._sessionSlot)) {
+          return stopped();
+        }
       } on Object {
-        fence = null;
-      }
-      if (!_owns(w)) return NativeReturnPage.ended;
-      if (fence == null ||
-          !_current(w) ||
-          w.intent.current?.call() == false ||
-          w.expiry?.isActive != true) {
-        w.submitting = false;
-        _end(w, release: true);
-        _failed(w, NativeStep.endedWait);
-        return NativeReturnPage.ended;
+        return stopped(retry: true);
       }
     }
+    if (!canSubmit()) return stopped();
     void incorrect() {
+      final fence = w.claim;
       if (fence != null) {
         try {
           if (fence.rollback()) {
-            w.saved = entry;
+            w.claim = null;
           } else {
             _retire(w);
           }
@@ -977,9 +1060,15 @@ final class NativeFlow extends Notifier<NativeView?> {
         name: outcome.named ? w.intent.name : null,
       );
     }
+    var admitted = false;
     await ref
         .read(accountProvider.notifier)
-        .complete(attempt, code: code, receipt: w.receipt);
+        .complete(
+          attempt,
+          code: code,
+          receipt: w.receipt,
+          canSubmit: () => admitted = canSubmit(),
+        );
     if (!_owns(w)) {
       _abandon(w);
       return NativeReturnPage.ended;
@@ -989,6 +1078,7 @@ final class NativeFlow extends Notifier<NativeView?> {
       final result = w.receipt.decision;
       if (account.connected == null) {
         if (account case AccountIdle(check: NativeCheck.blocked)) {
+          if (!admitted && w.phone && !w.typed) return stopped(retry: true);
           _end(w, release: true);
           _drop();
           return NativeReturnPage.ended;

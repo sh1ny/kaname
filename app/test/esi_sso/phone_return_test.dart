@@ -290,6 +290,172 @@ void main() {
       expect(h.container.read(accountProvider).connected?.pilot.name, 'Native');
     });
 
+    for (final (point, timing) in [
+      ('session read', 'before'),
+      ('proof read', 'before'),
+      ('proof check', 'before'),
+      ('attempt fence', 'before'),
+      ('session check', 'before'),
+      ('reserve session', 'after'),
+      ('session before save', 'after'),
+      ('session write', 'after'),
+      ('read back', 'after'),
+      ('publish session', 'after'),
+      ('proof cleanup', 'cleanup'),
+    ]) {
+      for (final fault in [
+        if (!{
+          'session check',
+          'reserve session',
+          'publish session',
+          'proof check',
+        }.contains(point))
+          'timeout',
+        'failure',
+        if (timing == 'before') 'expired',
+      ]) {
+        testWidgets('Phone return storage boundary: $point $fault', (
+          tester,
+        ) async {
+          await create(tester);
+          await put();
+          final db = sqlite3.open(
+            p.join(app.directory.path, 'connected.sqlite'),
+          );
+          addTearDown(db.close);
+          final generation = app.store.slot(SessionSlot.session).generation;
+          final held = Completer<void>();
+          var hit = false;
+          Future<void> failOperation() async {
+            if (hit) return;
+            hit = true;
+            if (fault == 'timeout') {
+              await held.future;
+              return;
+            }
+            throw StateError('Storage unavailable');
+          }
+
+          var reads = 0;
+          app.keys.beforeRead = () async {
+            reads++;
+            if ((point == 'session read' && reads == 1) ||
+                (point == 'proof read' && reads == 2) ||
+                (point == 'session before save' && reads == 3) ||
+                (point == 'read back' && reads == 4)) {
+              await failOperation();
+            }
+            if (point == 'proof check' && reads == 2) {
+              hit = true;
+              db.execute('BEGIN EXCLUSIVE');
+            }
+          };
+          if (point == 'session write') app.keys.beforeWrite = failOperation;
+          if (point == 'proof cleanup' || point == 'attempt fence') {
+            app.keys.beforeDelete = failOperation;
+          }
+          if (point == 'attempt fence') {
+            db.execute(
+              "CREATE TRIGGER blocked BEFORE UPDATE OF attempt_state ON installation WHEN NEW.attempt_state='suspended' BEGIN SELECT RAISE(FAIL,'busy'); END",
+            );
+          }
+          if (point == 'reserve session' || point == 'publish session') {
+            final state = point == 'reserve session' ? 'suspended' : 'eligible';
+            db.execute(
+              "CREATE TRIGGER blocked BEFORE UPDATE OF session_state ON installation WHEN NEW.session_state='$state' BEGIN SELECT RAISE(FAIL,'busy'); END",
+            );
+          }
+          await cold(answer: false);
+          if (point == 'session check') {
+            hit = true;
+            db.execute("UPDATE installation SET session_generation='x'");
+          }
+          launches.add(link);
+          await warm();
+          await t.pumpAndSettle();
+          if (fault == 'timeout') {
+            await t.pump(storageDeadline);
+            held.complete();
+            await t.pumpAndSettle();
+          }
+          if (point != 'reserve session' && point != 'publish session') {
+            expect(hit, isTrue, reason: point);
+          }
+          if (timing == 'before') {
+            expect(completions(), isEmpty);
+            expect(find.text('Try again').hitTestable(), findsOneWidget);
+          } else {
+            expect(completions(), hasLength(1));
+            if (timing == 'after') {
+              expect(find.text('Try saving again'), findsOneWidget);
+            }
+          }
+          if (point == 'session check') {
+            db.execute('UPDATE installation SET session_generation=?', [
+              generation,
+            ]);
+          }
+          if (point == 'attempt fence' ||
+              point == 'reserve session' ||
+              point == 'publish session') {
+            db.execute('DROP TRIGGER blocked');
+          }
+          if (point == 'proof check') db.execute('ROLLBACK');
+          await t.pumpAndSettle();
+          if (fault == 'expired') now = start.add(const Duration(minutes: 5));
+          if (timing != 'cleanup') {
+            await t.tap(
+              find
+                  .text(timing == 'before' ? 'Try again' : 'Try saving again')
+                  .hitTestable(),
+            );
+            await t.pumpAndSettle();
+          }
+          if (fault == 'expired') {
+            expect(completions(), isEmpty);
+            expect(find.textContaining('Signed in as'), findsNothing);
+          } else {
+            expect(completions(), hasLength(1));
+            expect(
+              jsonDecode(completions().single.body),
+              containsPair('proof', 'p' * 43),
+            );
+            expect(
+              app.store.slot(SessionSlot.session).state,
+              SlotState.eligible,
+            );
+            expect(
+              app.store.slot(SessionSlot.attempt).state,
+              isNot(SlotState.eligible),
+            );
+          }
+        });
+      }
+    }
+    testWidgets('A different session cannot retry the saved account approval', (
+      tester,
+    ) async {
+      await create(tester, saved: true);
+      await put(
+        action: NativeAction.link,
+        generation: app.store.slot(SessionSlot.session).generation,
+      );
+      var reads = 0;
+      app.keys.beforeRead = () async {
+        if (++reads == 2) throw StateError('locked proof');
+      };
+      await cold();
+      expect(find.text('Try again'), findsOneWidget);
+      await app.save();
+      await t.tap(find.text('Try again'));
+      await t.pumpAndSettle();
+      expect(completions(), isEmpty);
+      expect(
+        find.textContaining("The character wasn't added."),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('The phone closes the app during approval', (tester) async {
       await create(tester);
       await put();

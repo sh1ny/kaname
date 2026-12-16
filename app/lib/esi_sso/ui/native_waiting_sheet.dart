@@ -152,6 +152,7 @@ class _SheetState extends ConsumerState<_Sheet> {
       if (!mounted || !appHasFocus) return;
       switch (widget.view.step) {
         case NativeStep.retryConfirmation ||
+            NativeStep.storageRetry ||
             NativeStep.launchFailed ||
             NativeStep.timeout ||
             NativeStep.recoveredRefusal ||
@@ -373,6 +374,10 @@ class _SheetState extends ConsumerState<_Sheet> {
         line(l.nativeValidity);
         button(l.unlinkClose, _owner.cancel);
         button(l.nativeFresh, _owner.useCode, primary: true);
+      case NativeStep.storageRetry:
+        title = l.nativeLockedPhone;
+        cancel();
+        retry();
       case NativeStep.retryConfirmation:
         title = l.nativeRetryFinish;
         line(l.nativeRetryHelp);
@@ -487,6 +492,7 @@ class _SheetState extends ConsumerState<_Sheet> {
       NativeStep.incorrect ||
       NativeStep.spent ||
       NativeStep.retryConfirmation ||
+      NativeStep.storageRetry ||
       NativeStep.recoveredRefusal ||
       NativeStep.reloadFailed ||
       NativeStep.reloaded ||
