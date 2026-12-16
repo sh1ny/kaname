@@ -155,9 +155,9 @@ Use the row number to find the test and run the whole file, not just the named e
 
 ## 6. Render native browser outcomes and document the paired upgrade
 
-- [ ] 6.1 Write failing renderer cases in `packages/kaname_esi_sso/test/native_return_page_test.dart` for rows 96 to 99. Parse generated pages, recompute the hash from the single style block, exercise hostile text and attributes, bound the page size and reject network requests, scripts and extra navigation.
-- [ ] 6.2 Implement D8 in `kaname_esi_sso`. Render only verified facts, include the licensed font and notice, escape each context and use an inert failure page. Pass the renderer tests for every outcome in both themes. Re-run `mise run test:esi_sso`, licence and notice checks. Keep the boundary rows red until their actual handlers pass.
-- [ ] 6.3 Document the upgrade order and failure modes in `deploy/README.md`. Explain how to return, reopen, request a fresh code and end an unexpected session from Devices. Include "Approve only a sign-in you started in Kaname." Check the advice against D5, the four actions and the unchanged web flow. Do not add a question or warning to the app.
+- [x] 6.1 Write failing renderer cases in `packages/kaname_esi_sso/test/native_return_page_test.dart` for rows 96 to 99. Parse generated pages, recompute the hash from the single style block, exercise hostile text and attributes, bound the page size and reject network requests, scripts and extra navigation.
+- [x] 6.2 Implement D8 in `kaname_esi_sso`. Render only verified facts, include the licensed font and notice, escape each context and use an inert failure page. Pass the renderer tests for every outcome in both themes. Re-run `mise run test:esi_sso`, licence and notice checks. Keep the boundary rows red until their actual handlers pass.
+- [x] 6.3 Document the upgrade order and failure modes in `deploy/README.md`. Explain how to return, reopen, request a fresh code and end an unexpected session from Devices. Include "Approve only a sign-in you started in Kaname." Check the advice against D5, the four actions and the unchanged web flow. Do not add a question or warning to the app.
 
 ## 7. Negotiate a fixed destination and deliver the browser answer
 

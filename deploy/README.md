@@ -183,10 +183,8 @@ open Details on that computer to continue it.
 One sign-in lets a pilot request Skills access for a linked character.
 EVE must approve the request as that character. If the pilot approves as
 someone else or EVE omits Skills, retry the permission request, not sign-in.
-A native app still asks for the code on a refusal page. The code reports
-what went wrong. It cannot grant access. Only the app that started the
-request can show the other character's name, and only if that character
-is still on the same account.
+Only the app that started the request can show the other character's name,
+and only if that character is still on the same account.
 
 **Read skills** uses the selected character's permission, even if another
 character signed in. Kaname records the call under the character and account
@@ -216,6 +214,36 @@ WHERE "linkDigest" IS NOT NULL;
 
 Keep the extra columns and the current account data. Start the previous
 server version before reopening the site. Do not restore an older roster.
+
+### Updating connected desktop and phone sign-in
+
+Update the server and apps together. Deploy the server first, then update
+all desktop and phone apps before anyone starts a new sign-in. Finish or
+cancel pending requests before the upgrade. An old app cannot start a
+request on the new server. On an old server, a new app asks for a server
+update before it opens EVE. Retry after the update. A code cannot bridge
+versions. Web sign-in still returns to the web app. Keep the registered EVE
+callback on the server. Never register the phone link or the computer's
+return address with EVE.
+
+Approve only a sign-in you started in Kaname. Another app on the device
+could start its own request and send you to a genuine EVE page. If you
+approved an unexpected request, open **Account and characters → Devices**
+in a trusted session and end the unfamiliar session there. Check Devices
+again if a connection failed just as you finished signing in. The server
+may have created a session even if the answer never reached the app.
+
+For sign-in, adding a character, signing a character in again or allowing
+a server permission, leave Kaname open while you approve on EVE. On a
+computer, return to Kaname after the browser reports the result. On a
+phone, press **Open Kaname** if the browser stays open. Approval alone
+doesn't mean the app signed you in.
+
+**Open the page again** reopens the same request. If the browser still
+doesn't return, choose **The browser didn't hand back to Kaname?**, then
+**Open EVE Online**. This abandons the old request. Approve the new one
+and enter the code only in the app that started it. Never share the code.
+If the request has ended, start again in Kaname.
 
 ### Hostname and session cookie
 
@@ -508,15 +536,15 @@ check before activation.
    On Windows, run the corresponding `-d windows` command from the Windows
    checkout of the PR branch. In **Settings → EVE on this computer**, enter the
    native app's public ID in **Native SSO client ID** and save it. Sign in
-   to the connected server as the same character. Return to Kaname and enter
-   the confirmation code shown in the browser, then finish sign-in.
+   to the connected server as the same character. Check that the browser
+   names that character and Kaname signs you in without asking for a code.
 5. Open **Details** for the same character. Choose **Move reading to this
    computer**, confirm the move and approve on EVE. This approval needs no
    typed code. Choose **Read skills** and check the count and total skill
    points. Reopen Details in the web app. It should show **Another computer**
    and no read button. Back on the desktop, choose **Let your Kaname server
    read it**, then **Stop reading here**. Approve server access on EVE and
-   enter the code in Kaname.
+   check that Kaname receives the result without a code.
 
 After Redis starts or loses its scheduler state, the first eligible skills
 read can go through immediately. If another request is already checking the
