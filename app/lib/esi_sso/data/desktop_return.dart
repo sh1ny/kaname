@@ -31,8 +31,8 @@ NativeAnswer? parseDesktopRequest(String raw, int port, InternetAddress peer) {
           if (field[2]!.trim() != '127.0.0.1:$port') return null;
         case 'content-length':
           if (field[2]!.trim() != '0') return null;
-        case 'cookie' ||
-            'authorization' ||
+        // Browsers send unrelated loopback cookies across ports. Ignore them.
+        case 'authorization' ||
             'proxy-authorization' ||
             'transfer-encoding' ||
             'upgrade' ||

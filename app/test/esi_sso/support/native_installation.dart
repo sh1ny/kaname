@@ -149,6 +149,7 @@ final class SavedApp {
     DateTime Function()? clock,
     DesktopAccount? desktop,
     DesktopListener? browser,
+    NativeInstallation? installation,
     Future<bool> Function(Uri)? launch,
   }) async {
     health = FakeServerHealth();
@@ -166,7 +167,12 @@ final class SavedApp {
         if (browser != null) desktopListenerProvider.overrideWithValue(browser),
         if (launch != null) nativeLauncherProvider.overrideWithValue(launch),
         nativeInstallationProvider.overrideWithValue(
-          NativeInstallation(store: store, phone: phone, localTest: localTest),
+          installation ??
+              NativeInstallation(
+                store: store,
+                phone: phone,
+                localTest: localTest,
+              ),
         ),
         connectedTransportProvider.overrideWithValue(
           () => MockClient((request) {

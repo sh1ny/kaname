@@ -36,14 +36,35 @@ LostLink? _reloadedAdd(WidgetRef ref) {
       : null;
 }
 
-class _NativeFlowHostState extends ConsumerState<NativeFlowHost> {
+class _NativeFlowHostState extends ConsumerState<NativeFlowHost>
+    with WidgetsBindingObserver {
   FocusNode? _opener;
   final _scope = FocusScopeNode(
     traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
   );
   bool _covered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Register before the child Router installs its back dispatcher.
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  Future<bool> didPopRoute() async {
+    if (!_covered) return false;
+    if (ref.read(nativeFlowProvider) != null) {
+      ref.read(nativeFlowProvider.notifier).back();
+    } else if (ref.read(accountMessagesProvider) case final LostLink pending) {
+      ref.read(accountMessagesProvider.notifier).close(pending);
+    }
+    return true;
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _scope.dispose();
     super.dispose();
   }

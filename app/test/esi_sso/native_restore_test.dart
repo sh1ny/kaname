@@ -10,11 +10,81 @@ import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/server/logic/server_status.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart';
 
 import 'support/native_browser.dart';
 import 'support/native_installation.dart';
 
 void main() {
+  for (final failure in ['empty', 'unknown', 'malformed']) {
+    testWidgets('Unavailable installation: $failure', (t) async {
+      final b = Browser()..tester = t;
+      final app = b.app = await SavedApp.create(t, saved: failure != 'empty');
+      if (failure == 'malformed') {
+        final db = sqlite3.open(p.join(app.directory.path, 'connected.sqlite'));
+        try {
+          db.execute("UPDATE installation SET session_generation='x'");
+        } finally {
+          db.close();
+        }
+      }
+      var available = false;
+      final installation = NativeInstallation(
+        store: failure == 'malformed' ? app.store : null,
+        phone: false,
+        localTest: false,
+        sessionAbsent: () async =>
+            !await app.keys.contains(SessionSlot.session.key),
+        reopen: () async =>
+            available ? app.store : throw StateError('unavailable'),
+      );
+      b.shell = await app.pump(
+        t,
+        b.send,
+        browser: b,
+        launch: b.open,
+        installation: installation,
+      );
+      app.up();
+      await t.pumpAndSettle();
+      if (failure == 'empty') {
+        await b.start();
+        await b.answer();
+        await t.pumpAndSettle();
+        expect(
+          b.shell.container.read(accountProvider).connected?.pilot.name,
+          'Native',
+        );
+        expect(find.text('Try saving again'), findsOneWidget);
+        available = true;
+        await b.press('Try saving again');
+        expect(find.text('Sign-in saved'), findsOneWidget);
+        expect(app.store.slot(SessionSlot.session).state, SlotState.eligible);
+        expect(b.starts, 1);
+      } else {
+        expect(
+          t.widget<FilledButton>(find.byKey(SignInKeys.button)).onPressed,
+          isNull,
+        );
+        expect(find.textContaining('Unlock'), findsOneWidget);
+        expect(
+          find.textContaining('You can also sign in again now.'),
+          findsNothing,
+        );
+        expect(b.launches, isEmpty);
+        expect(b.events, isEmpty);
+        if (failure == 'unknown') {
+          available = true;
+          await b.press('Try again');
+          expect(
+            b.shell.container.read(accountProvider).connected?.pilot.name,
+            'Native',
+          );
+        }
+      }
+    });
+  }
   for (final pendingSave in [true, false]) {
     testWidgets(
       'A server changes during a check: paused storage save=$pendingSave',

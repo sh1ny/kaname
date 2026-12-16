@@ -130,6 +130,65 @@ final class _Actions {
 }
 
 void main() {
+  for (final action in [
+    NativeAction.link,
+    NativeAction.permission,
+    NativeAction.renew,
+  ]) {
+    for (final busy in [true, false]) {
+      testWidgets('Start fails on an open page: $action busy=$busy', (t) async {
+        final a = _Actions();
+        a.b.support = busy ? 429 : 0;
+        await a.start(t, action);
+        expect(
+          find.textContaining(
+            busy ? 'busy right now' : "can't be reached to start",
+          ),
+          findsOneWidget,
+        );
+        expect(a.b.launches, isEmpty);
+        await a.b.press('Dismiss');
+        expect(
+          find.textContaining(
+            busy ? 'busy right now' : "can't be reached to start",
+          ),
+          findsNothing,
+        );
+      });
+    }
+  }
+  for (final (status, words, page) in [
+    ('cancelled', 'Cancelled. Nothing changed.', 'Sign-in cancelled.'),
+    (
+      'unavailable',
+      "EVE Online isn't answering. Try again when it's back.",
+      "EVE Online's sign-in isn't answering.",
+    ),
+    (
+      'busy',
+      'Kaname is busy right now. Try again in a moment.',
+      "EVE Online's sign-in isn't answering.",
+    ),
+    (
+      'refused',
+      "Kaname couldn't finish. Nothing was saved.",
+      "Kaname couldn't finish signing you in.",
+    ),
+  ]) {
+    testWidgets('Add reports $status on the originating page and desktop tab', (
+      t,
+    ) async {
+      final a = _Actions()..outcome = status;
+      await a.start(t, NativeAction.link);
+      final result = await a.b.answer();
+      await t.pumpAndSettle();
+      expect(find.bySemanticsLabel(words), findsOneWidget);
+      expect(result.html, contains(page));
+      expect(a.b.shell.container.read(accountProvider).connected, isNotNull);
+      await a.b.press('Dismiss');
+      expect(find.bySemanticsLabel(words), findsNothing);
+    });
+  }
   for (final typed in [false, true]) {
     for (final result in [
       'added',

@@ -2541,6 +2541,8 @@
   "@nativeSignInRetry": {"description": "Recovery after the original sign-in expired."},
   "nativeTryAgain": "Try again.",
   "@nativeTryAgain": {"description": "Recovery after the server stopped responding."},
+  "nativeBlockedHelp": "Kaname can’t check for a previous sign-in. Unlock secure storage, then try again before signing in.",
+  "@nativeBlockedHelp": {"description": "Why the app must wait rather than replace an unknown saved session."},
   "gateUnreachableBody": "Check your connection and try again.",
   "@gateUnreachableBody": {"description": "Body of the unreachable page."},
   "gateTryAgain": "Try again",

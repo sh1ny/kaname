@@ -56,6 +56,11 @@ class GateHost extends ConsumerWidget {
         ? ref.watch(accountProvider).connected?.pilot
         : null;
     final nativeNotice = switch (native?.step) {
+      NativeStep.offline ||
+      NativeStep.busy ||
+      NativeStep.cancelled ||
+      NativeStep.refused ||
+      NativeStep.eveDown ||
       NativeStep.endedWait ||
       NativeStep.foreign ||
       NativeStep.lostActor => native,
@@ -111,14 +116,26 @@ class GateNoticeBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final colors = EmberColors.of(context);
-    final message = native == null ? null : _returnNotice(l10n, native!);
+    final message = switch (native?.step) {
+      NativeStep.lostActor ||
+      NativeStep.endedWait ||
+      NativeStep.foreign => _returnNotice(l10n, native!),
+      _ => null,
+    };
     final text = switch (notice) {
       SignedInNotice(:final name, guest: true) => l10n.gateSignedInAsGuest(
         name,
       ),
       SignedInNotice(:final name) => l10n.gateSignedInAs(name),
       ReplacedNotice() => l10n.gateReplaced,
-      null => message!.spoken,
+      null => switch (native!.step) {
+        NativeStep.offline => l10n.writeUnavailable,
+        NativeStep.busy => l10n.writeBusy,
+        NativeStep.cancelled => l10n.writeCancelled,
+        NativeStep.refused => l10n.writeFailed,
+        NativeStep.eveDown => l10n.writeEveDown,
+        _ => message!.spoken,
+      },
       WriteNotice(:final words) => _writeText(l10n, words),
     };
     return Material(
@@ -730,7 +747,11 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     final usable = web || target is ConfiguredServer && notifier.canConnect;
     final working = account is AccountWorking;
     final waiting = flow.signInAttempt?.shown ?? false;
-    final enabled = usable && !working && !waiting && !flow.starting;
+    final blocked =
+        account is AccountIdle && account.check == NativeCheck.blocked;
+    final enabled =
+        usable && !blocked && !working && !waiting && !flow.starting;
+    final lockedHelp = blocked ? l10n.nativeBlockedHelp : l10n.nativeLockedHelp;
     final native = web ? null : ref.watch(nativeFlowProvider);
     final words = flow.words;
     final ended =
@@ -799,7 +820,9 @@ class _SignInPageState extends ConsumerState<SignInPage> {
           ],
         ] else
           Focus(autofocus: true, skipTraversal: true, child: heading),
-        if (account case AccountIdle(check: NativeCheck.locked)) ...[
+        if (account case AccountIdle(
+          check: NativeCheck.locked || NativeCheck.blocked,
+        )) ...[
           const SizedBox(height: EmberSpace.md),
           NativePanel(
             NativeTone.warning,
@@ -807,13 +830,13 @@ class _SignInPageState extends ConsumerState<SignInPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 NativeStatus(
-                  '${ref.watch(nativeInstallationProvider)!.phone ? l10n.nativeLockedPhone : l10n.nativeLockedDesktop} ${l10n.nativeLockedHelp}',
+                  '${ref.watch(nativeInstallationProvider)!.phone ? l10n.nativeLockedPhone : l10n.nativeLockedDesktop} $lockedHelp',
                   alert: true,
                   child: NativeMessage(
                     ref.watch(nativeInstallationProvider)!.phone
                         ? l10n.nativeLockedPhone
                         : l10n.nativeLockedDesktop,
-                    l10n.nativeLockedHelp,
+                    lockedHelp,
                   ),
                 ),
                 OutlinedButton(

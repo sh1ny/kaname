@@ -170,7 +170,11 @@ final gateProvider = Provider<GateState>((ref) {
   if (account case AccountIdle(:final check, :final sessionEnded)) {
     if (check == NativeCheck.checking) return const GateConfirming();
     if (check == NativeCheck.unreachable) return const GateUnreachable();
-    if (check == NativeCheck.locked || sessionEnded) return const GateSignIn();
+    if (check == NativeCheck.locked ||
+        check == NativeCheck.blocked ||
+        sessionEnded) {
+      return const GateSignIn();
+    }
   }
   if (target is ConfiguredServer && status is Unreachable) {
     return const GateUnreachable();

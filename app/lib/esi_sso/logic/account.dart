@@ -104,6 +104,9 @@ enum NativeCheck {
 
   /// Secure storage could not be read.
   locked,
+
+  /// No safe way to exclude an existing saved sign-in.
+  blocked,
 }
 
 /// Nothing running; contains the last fixed notice and optional skills result.
@@ -491,7 +494,7 @@ final class AccountNotifier extends Notifier<AccountState> {
           native.prepare(base);
         } on Object {
           if (base != null && native.persists(base)) {
-            return const AccountIdle(check: NativeCheck.locked);
+            return const AccountIdle(check: NativeCheck.blocked);
           }
         }
         if (base != null && native.persists(base)) {
@@ -566,11 +569,24 @@ final class AccountNotifier extends Notifier<AccountState> {
       notices._report(SessionSave.local);
       return;
     }
-    final journal = native.store;
-    final expected = _sessionSlot;
+    var journal = native.store;
     var saved = false;
     _saving = true;
     try {
+      if (retry && journal == null && native.reopen != null) {
+        journal = await native.reopen!().timeout(storageDeadline);
+        await native.changing;
+        if (!active.mounted ||
+            target != _target ||
+            state.connected?.credential != credential) {
+          return;
+        }
+        final slot = journal.slot(SessionSlot.session);
+        if (slot.state != SlotState.empty) throw StateError('Storage changed');
+        native.store = journal;
+        _sessionSlot = slot;
+      }
+      final expected = _sessionSlot;
       if (journal != null &&
           expected != null &&
           journal.slot(SessionSlot.session) == expected) {
@@ -615,7 +631,12 @@ final class AccountNotifier extends Notifier<AccountState> {
 
   Future<SlotFence?> _beforeReplacement(NativeInstallation native) async {
     final journal = native.store;
-    if (journal == null) throw StateError('Cannot rule out a previous session');
+    if (journal == null) {
+      if (await native.sessionAbsent?.call().timeout(storageDeadline) == true) {
+        return null;
+      }
+      throw StateError('Cannot rule out a previous session');
+    }
     const key = SessionSlot.session;
     final previous = journal.slot(key);
     if (_sessionSlot != null && _sessionSlot != previous) {
@@ -657,7 +678,19 @@ final class AccountNotifier extends Notifier<AccountState> {
     try {
       var journal = native.store;
       if (journal == null) {
-        journal = await native.reopen!().timeout(storageDeadline);
+        try {
+          journal = await native.reopen!().timeout(storageDeadline);
+        } on Object {
+          final absent = await native.sessionAbsent?.call().timeout(
+            storageDeadline,
+          );
+          if (_current(epoch)) {
+            state = AccountIdle(
+              check: absent == true ? NativeCheck.ready : NativeCheck.blocked,
+            );
+          }
+          return;
+        }
         native.store = journal;
         if (!_current(epoch)) return;
         native.prepare(base);
@@ -706,7 +739,13 @@ final class AccountNotifier extends Notifier<AccountState> {
           state = const AccountIdle(check: NativeCheck.unreachable);
       }
     } on Object {
-      if (_current(epoch)) state = const AccountIdle(check: NativeCheck.locked);
+      if (_current(epoch)) {
+        state = AccountIdle(
+          check: _sessionSlot == null
+              ? NativeCheck.blocked
+              : NativeCheck.locked,
+        );
+      }
     }
   }
 
@@ -727,6 +766,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     if (before is! AccountIdle ||
         before.check == NativeCheck.checking ||
         before.check == NativeCheck.unreachable ||
+        before.check == NativeCheck.blocked ||
         ref.read(nativeInstallationProvider)?.changing != null ||
         api == null ||
         !api.secure ||
@@ -803,7 +843,7 @@ final class AccountNotifier extends Notifier<AccountState> {
         if (predecessor != null) _sessionSlot = predecessor.entry;
       } on Object {
         if (_current(epoch)) {
-          state = const AccountIdle(notice: AccountNotice.unavailable);
+          state = const AccountIdle(check: NativeCheck.blocked);
         }
         return;
       }
@@ -845,7 +885,12 @@ final class AccountNotifier extends Notifier<AccountState> {
       ),
       _ => AccountIdle(
         connected: updated ?? before.connected,
-        notice: notice,
+        notice:
+            attempt.linking &&
+                notice == AccountNotice.blocked &&
+                _nativeRefusal(receipt?.decision) != null
+            ? AccountNotice.none
+            : notice,
         addition: addition,
         unknownLink: unknownLink,
         rosterAction: attempt.linking,

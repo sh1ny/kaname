@@ -17,6 +17,25 @@ import 'support/native_installation.dart';
 
 void main() {
   testWidgets(
+    'Platform Back leaves help before cancelling, without popping the destination',
+    (t) async {
+      final b = Browser();
+      await b.pump(t, phone: true);
+      final destination = b.shell.router.routeInformationProvider.value.uri;
+      await b.start();
+      await b.press(help);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.text(waiting), findsOneWidget);
+      expect(b.events, isNot(contains('native-cancel')));
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.text(waiting), findsNothing);
+      expect(b.events.where((e) => e == 'native-cancel'), hasLength(1));
+      expect(b.shell.router.routeInformationProvider.value.uri, destination);
+    },
+  );
+  testWidgets(
     'Phone buttons cover at least 48 by 48 through both delivery choices',
     (t) async {
       final b = Browser()..opens = false;
@@ -463,6 +482,7 @@ void main() {
       final done = b.answer();
       await t.pump();
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.binding.handlePopRoute();
       await t.pump(const Duration(milliseconds: 999));
       expect(find.text('Checking your sign-in…'), findsOneWidget);
       final bar = find.byType(LinearProgressIndicator);

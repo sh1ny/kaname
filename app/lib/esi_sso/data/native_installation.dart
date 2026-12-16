@@ -100,6 +100,7 @@ final class NativeInstallation {
     required this.localTest,
     this.openHolder,
     this.reopen,
+    this.sessionAbsent,
   });
 
   /// No journal when the private directory is unavailable.
@@ -113,6 +114,10 @@ final class NativeInstallation {
 
   /// Opens only the separate EVE vault.
   final Future<DesktopAccount?> Function()? openHolder;
+
+  /// Verifies absence independently if the installation journal cannot open.
+  /// A missing probe or an uncertain answer must block replacement.
+  final Future<bool> Function()? sessionAbsent;
 
   /// Explicit user retry after a platform open failure.
   final Future<SessionJournal> Function()? reopen;

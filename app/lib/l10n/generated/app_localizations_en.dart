@@ -5100,6 +5100,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nativeTryAgain => 'Try again.';
 
   @override
+  String get nativeBlockedHelp =>
+      'Kaname can’t check for a previous sign-in. Unlock secure storage, then try again before signing in.';
+
+  @override
   String get gateUnreachableBody => 'Check your connection and try again.';
 
   @override

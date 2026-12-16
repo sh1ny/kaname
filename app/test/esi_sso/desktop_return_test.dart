@@ -108,6 +108,17 @@ void main() {
     expect(reply, isNot(contains(_id)));
     expect(reply, isNot(contains(_answer)));
   });
+  test('Another loopback service has a cookie on the same host', () async {
+    final html = await get(
+      request().replaceFirst(
+        'Host: ',
+        'Cookie: unrelated=local-secret\r\nHost: ',
+      ),
+    );
+    expect(received, [_answer]);
+    expect(html, startsWith('HTTP/1.1 200 OK'));
+    expect(html, isNot(contains('local-secret')));
+  });
   test('Unsafe content reaches the callback', () async {
     final valid = request();
     expect(
@@ -125,7 +136,6 @@ void main() {
       valid.replaceFirst('Host: ', ' Host: '),
       valid.replaceFirst('Host: ', 'Host : '),
       valid.replaceFirst('HTTP/1.1', 'HTTP/1.0'),
-      valid.replaceFirst('Host: ', 'Cookie: secret\r\nHost: '),
       valid.replaceFirst('Host: ', 'Authorization: Bearer x\r\nHost: '),
       valid.replaceFirst('Host: ', 'Transfer-Encoding: chunked\r\nHost: '),
       valid.replaceFirst('Host: ', 'Content-Length: 4\r\nHost: '),

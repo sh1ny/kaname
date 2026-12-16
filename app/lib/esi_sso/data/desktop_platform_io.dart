@@ -37,17 +37,17 @@ bool get hasDesktopHolder =>
 /// Open the installation once, before either credential owner starts work.
 Future<NativeInstallation> openNativeInstallation() async {
   NativeSessionStore? opened;
+  Future<Directory> location() async => hasDesktopHolder
+      ? Directory(
+          p.join(
+            (await getApplicationSupportDirectory()).path,
+            'esi-credentials',
+          ),
+        )
+      : await phoneInstallationDirectory();
   Future<NativeSessionStore> open() async {
-    final directory = hasDesktopHolder
-        ? Directory(
-            p.join(
-              (await getApplicationSupportDirectory()).path,
-              'esi-credentials',
-            ),
-          )
-        : await phoneInstallationDirectory();
     return opened = await NativeSessionStore.open(
-      directory,
+      await location(),
       const PlatformKeyring(),
     );
   }
@@ -62,6 +62,17 @@ Future<NativeInstallation> openNativeInstallation() async {
     phone: !hasDesktopHolder,
     localTest: const bool.fromEnvironment('KANAME_LOCAL_SESSION_TEST'),
     reopen: open,
+    sessionAbsent: () async {
+      const keys = PlatformKeyring();
+      final key = SessionSlot.session.key;
+      if (!hasDesktopHolder) return !await keys.contains(key);
+      final lease = await InstallationLease.acquire(await location(), keys);
+      try {
+        return !await lease.run((keys) => keys.contains(key));
+      } finally {
+        await lease.close();
+      }
+    },
     openHolder: hasDesktopHolder ? () => _holder(opened) : null,
   );
 }

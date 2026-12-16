@@ -52,6 +52,24 @@ enum NativeStep {
   reloadFailed,
 }
 
+(NativeStep, NativeDesktopResult)? _nativeRefusal(NativeDecision? decision) =>
+    switch (decision) {
+      NativeDecision.cancelled => (
+        NativeStep.cancelled,
+        NativeDesktopResult.cancelled,
+      ),
+      NativeDecision.refused => (
+        NativeStep.refused,
+        NativeDesktopResult.refused,
+      ),
+      NativeDecision.unavailable => (
+        NativeStep.eveDown,
+        NativeDesktopResult.unavailable,
+      ),
+      NativeDecision.busy => (NativeStep.busy, NativeDesktopResult.unavailable),
+      _ => null,
+    };
+
 /// Only presentation data crosses into the widget tree.
 final class NativeView {
   /// A fresh roster, not the response to a second write, settled an Add.
@@ -914,6 +932,11 @@ final class NativeFlow extends Notifier<NativeView?> {
     if (w.intent.action == NativeAction.signIn) {
       final result = w.receipt.decision;
       if (account.connected == null) {
+        if (account case AccountIdle(check: NativeCheck.blocked)) {
+          _end(w, release: true);
+          _drop();
+          return NativeReturnPage.ended;
+        }
         if (result == NativeDecision.invalid &&
             !w.uncertain &&
             w.expiry!.isActive) {
@@ -939,29 +962,11 @@ final class NativeFlow extends Notifier<NativeView?> {
           _expire(w);
           return NativeReturnPage.ended;
         }
-        final (step, page) = switch (result) {
-          NativeDecision.cancelled => (
-            NativeStep.cancelled,
-            NativeDesktopResult.cancelled,
-          ),
-          NativeDecision.refused => (
-            NativeStep.refused,
-            NativeDesktopResult.refused,
-          ),
-          NativeDecision.unavailable => (
-            NativeStep.eveDown,
-            NativeDesktopResult.unavailable,
-          ),
-          NativeDecision.busy => (
-            NativeStep.busy,
-            NativeDesktopResult.unavailable,
-          ),
-          _
-              when account is AccountIdle &&
-                  account.notice == AccountNotice.blocked =>
-            (NativeStep.refused, NativeDesktopResult.refused),
-          _ => (NativeStep.unconfirmed, NativeDesktopResult.uncertain),
-        };
+        final (step, page) =
+            _nativeRefusal(result) ??
+            (account is AccountIdle && account.notice == AccountNotice.blocked
+                ? (NativeStep.refused, NativeDesktopResult.refused)
+                : (NativeStep.unconfirmed, NativeDesktopResult.uncertain));
         _end(w, release: false);
         _failed(w, step);
         return NativeReturnPage.desktop(page);
@@ -1000,6 +1005,12 @@ final class NativeFlow extends Notifier<NativeView?> {
       }
       return NativeReturnPage.ended;
     }
+    final failure = _nativeRefusal(w.receipt.decision);
+    if (failure != null) {
+      _end(w, release: false);
+      _failed(w, failure.$1);
+      return NativeReturnPage.desktop(failure.$2);
+    }
     _drop();
     if (account case AccountIdle(:final addition, :final unknownLink)) {
       return switch (addition) {
@@ -1008,8 +1019,6 @@ final class NativeFlow extends Notifier<NativeView?> {
         _ when unknownLink => NativeReturnPage.desktop(
           NativeDesktopResult.uncertainChange,
         ),
-        _ when w.receipt.decision == NativeDecision.cancelled =>
-          NativeReturnPage.desktop(NativeDesktopResult.cancelled),
         _ => NativeReturnPage.desktop(NativeDesktopResult.refused),
       };
     }

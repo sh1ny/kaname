@@ -8261,6 +8261,12 @@ abstract class AppLocalizations {
   /// **'Try again.'**
   String get nativeTryAgain;
 
+  /// Why the app must wait rather than replace an unknown saved session.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can’t check for a previous sign-in. Unlock secure storage, then try again before signing in.'**
+  String get nativeBlockedHelp;
+
   /// Body of the unreachable page.
   ///
   /// In en, this message translates to:
