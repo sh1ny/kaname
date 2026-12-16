@@ -341,6 +341,56 @@ void main() {
       }),
       200,
     );
+    for (final action in [NativeAction.permission, NativeAction.renew]) {
+      for (final (status, words) in [
+        ('wrongCharacter', 'You approved as Known'),
+        ('missingSkills', 'EVE Online left out Skills.'),
+        ('cancelled', 'Cancelled.'),
+        ('refused', "Alt can't be given a permission"),
+        ('ownershipChanged', 'Alt changed EVE accounts'),
+        ('unavailable', "EVE Online isn't answering"),
+        ('busy', 'Kaname is busy'),
+        ('lost', "It couldn't reload your account either"),
+      ]) {
+        testWidgets('Cold approval outcome: $action $status', (tester) async {
+          await create(tester, saved: true);
+          await put(
+            action: action,
+            generation: app.store.slot(SessionSlot.session).generation,
+          );
+          reply = (r) async {
+            switch (r.url.pathSegments.last) {
+              case 'character-access':
+                return status == 'lost' && completions().isNotEmpty
+                    ? http.Response('{}', 503)
+                    : details();
+              case 'complete':
+                return status == 'lost'
+                    ? http.Response('{}', 503)
+                    : http.Response(
+                        jsonEncode({
+                          'status': status,
+                          if (status == 'wrongCharacter')
+                            'characterName': 'Known',
+                        }),
+                        200,
+                      );
+              default:
+                return app.auth(r);
+            }
+          };
+          await cold();
+          expect(find.textContaining(words), findsOneWidget);
+          expect(find.textContaining('may now read'), findsNothing);
+          expect(completions(), hasLength(1));
+          await t.tap(find.text('Close'));
+          await t.pumpAndSettle();
+          expect(find.textContaining(words), findsNothing);
+          expect(completions(), hasLength(1));
+        });
+      }
+    }
+
     for (final beforeRead in [true, false]) {
       testWidgets(
         'Permission expires at the original deadline: before refresh=$beforeRead',

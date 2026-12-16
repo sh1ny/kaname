@@ -6,6 +6,7 @@ import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../data/character_access.dart';
 import '../data/native_records.dart';
 import '../logic/account.dart';
 import '../logic/account_actions.dart';
@@ -153,6 +154,7 @@ class _SheetState extends ConsumerState<_Sheet> {
         case NativeStep.retryConfirmation ||
             NativeStep.launchFailed ||
             NativeStep.timeout ||
+            NativeStep.recoveredRefusal ||
             NativeStep.reloadFailed ||
             NativeStep.reloaded ||
             NativeStep.unsupported:
@@ -413,6 +415,28 @@ class _SheetState extends ConsumerState<_Sheet> {
           ),
         );
         button(l.unlinkClose, _owner.cancel, close: true);
+      case NativeStep.recoveredRefusal:
+        final refusal = view.refusal!;
+        final text = switch (refusal.result) {
+          AccessResult.wrongCharacter => NativeMessage(
+            l.characterWrong(name, refusal.name ?? l.characterUnnamed),
+            l.characterUnchanged,
+          ),
+          AccessResult.missingSkills => NativeMessage(
+            l.characterMissing,
+            l.characterIncomplete,
+          ),
+          AccessResult.transferred => NativeMessage.single(
+            l.characterTransferred(name),
+          ),
+          AccessResult.cancelled => NativeMessage.single(l.writeCancelled),
+          AccessResult.busy => NativeMessage.single(l.writeBusy),
+          AccessResult.eveDown => NativeMessage.single(l.writeEveDown),
+          AccessResult.expired => NativeMessage.single(l.characterExpired),
+          _ => NativeMessage.single(l.characterRefused(name)),
+        };
+        body.add(NativePanel(NativeTone.warning, child: message = text));
+        button(l.unlinkClose, _owner.cancel, close: true);
       case NativeStep.reloadFailed:
         title = l.nativeRetryRead;
         button(l.unlinkClose, _owner.cancel, primary: true);
@@ -463,6 +487,7 @@ class _SheetState extends ConsumerState<_Sheet> {
       NativeStep.incorrect ||
       NativeStep.spent ||
       NativeStep.retryConfirmation ||
+      NativeStep.recoveredRefusal ||
       NativeStep.reloadFailed ||
       NativeStep.reloaded ||
       NativeStep.unsupported => true,

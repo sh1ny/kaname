@@ -221,7 +221,9 @@ void main() {
       final app = await SavedApp.create(t);
       final h = await app.pump(
         t,
-        (_) async => app.requests.length == 1
+        (r) async => app.replacement != null
+            ? app.auth(r)
+            : app.requests.length == 1
             ? app.viewer(standing: source == 'noAccess' ? 'noAccess' : 'member')
             : json({'status': 'signInRequired'}, 401),
       );
@@ -240,6 +242,7 @@ void main() {
       await t.pumpAndSettle();
       expect(h.container.read(accountProvider).connected, isNull);
       expect(app.store.slot(key).state, SlotState.empty);
+      await app.signInAgain(t, h);
     });
   }
   for (final mode in ['undo', 'unlink', 'refusal', 'self', 'blocked']) {
@@ -248,6 +251,7 @@ void main() {
       final write = Completer<http.Response>();
       final sent = <String>[];
       Future<http.Response> send(http.Request request) async {
+        if (app.replacement != null) return app.auth(request);
         final route = request.url.pathSegments.last;
         switch (route) {
           case 'viewer':
@@ -341,6 +345,7 @@ void main() {
           app.store.slot(key).state,
           mode == 'self' ? SlotState.empty : SlotState.eligible,
         );
+        if (mode == 'self') await app.signInAgain(t, h);
         return;
       }
       await app.restart(t);
@@ -358,6 +363,7 @@ void main() {
       write.complete(http.Response('', 503));
       await pending;
       expect(sent, hasLength(1));
+      await app.signInAgain(t, next);
     });
   }
   late GateRig rig;

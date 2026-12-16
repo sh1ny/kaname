@@ -186,20 +186,39 @@ void main() {
     final app = await SavedApp.create(t);
     final harness = await app.pump(
       t,
-      (_) async => http.Response('{"status":"signInRequired"}', 401),
+      (r) async => app.replacement == null
+          ? http.Response('{"status":"signInRequired"}', 401)
+          : app.auth(r),
     );
     app.up();
     await t.pumpAndSettle();
     expect(find.text("You've been signed out."), findsOneWidget);
     expect(harness.container.read(gateProvider), isA<GateSignIn>());
     expect(app.keys.values, isEmpty);
-    await app.restart(t);
-    await app.pump(t, (_) async => fail('A retired credential was sent'));
-    app.up();
-    await t.pumpAndSettle();
-    expect(find.text("You've been signed out."), findsNothing);
-    expect(find.byKey(SignInKeys.button), findsOneWidget);
+    await app.signInAgain(t, harness);
+    expect(
+      harness.router.routeInformationProvider.value.uri.path,
+      '/settings/appearance',
+    );
   });
+  testWidgets(
+    'Restart after confirmed session loss sends no retired credential',
+    (t) async {
+      final app = await SavedApp.create(t);
+      await app.pump(
+        t,
+        (_) async => http.Response('{"status":"signInRequired"}', 401),
+      );
+      app.up();
+      await t.pumpAndSettle();
+      await app.restart(t);
+      await app.pump(t, (_) async => fail('A retired credential was sent'));
+      app.up();
+      await t.pumpAndSettle();
+      expect(find.text("You've been signed out."), findsNothing);
+      expect(find.byKey(SignInKeys.button), findsOneWidget);
+    },
+  );
 
   testWidgets('Saved sign-in cannot be checked', (t) async {
     final app = await SavedApp.create(t);

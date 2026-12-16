@@ -50,6 +50,7 @@ enum NativeStep {
   foreign,
   endedWait,
   reloadFailed,
+  recoveredRefusal,
 }
 
 (NativeStep, NativeDesktopResult)? _nativeRefusal(NativeDecision? decision) =>
@@ -83,7 +84,11 @@ final class NativeView {
     this.reopened = false,
     this.obsolete = false,
     this.destination,
+    this.refusal,
   });
+
+  /// Authenticated refusal when no initiating permission sheet survived.
+  final ApprovalResult? refusal;
 
   /// A validated local route from a saved attempt. Never from a link.
   final String? destination;
@@ -135,7 +140,14 @@ typedef _Intent = ({
 });
 
 final class _Wait {
-  _Wait(this.intent, this.native, this.transport, this.typed);
+  _Wait(
+    this.intent,
+    this.native,
+    this.transport,
+    this.typed, {
+    this.recovered = false,
+  });
+  final bool recovered;
   final bool typed;
   final _Intent intent;
   final NativeInstallation? native;
@@ -340,6 +352,7 @@ final class NativeFlow extends Notifier<NativeView?> {
       native,
       ref.read(connectedTransportProvider),
       value.typed,
+      recovered: true,
     )..saved = slot;
     if (submitted) {
       w.submitting = true;
@@ -376,7 +389,11 @@ final class NativeFlow extends Notifier<NativeView?> {
   ) async {
     if (answer == null) return AccessResult.none;
     final ok = await _reconcile(actor, target);
-    if (!ok) return AccessResult.unknown;
+    if (!ok &&
+        (answer.result == AccessResult.granted ||
+            answer.result == AccessResult.unknown)) {
+      return AccessResult.unknown;
+    }
     return answer.result == AccessResult.unknown
         ? AccessResult.reloaded
         : answer.result;
@@ -899,10 +916,26 @@ final class NativeFlow extends Notifier<NativeView?> {
       if (settled == AccessResult.granted) {
         _end(w, release: false);
         _failed(w, NativeStep.granted);
-      } else if (settled == AccessResult.reloaded) {
+      } else if (settled == AccessResult.reloaded || w.recovered) {
         _end(w, release: false);
         w.submitting = false;
-        _show(w, NativeStep.reloaded);
+        if (settled == AccessResult.reloaded ||
+            settled == AccessResult.unknown) {
+          _show(
+            w,
+            settled == AccessResult.reloaded
+                ? NativeStep.reloaded
+                : NativeStep.reloadFailed,
+          );
+        } else {
+          state = NativeView._(
+            NativeStep.recoveredRefusal,
+            w.intent.action,
+            w.intent.name,
+            true,
+            refusal: result,
+          );
+        }
       } else {
         _drop();
       }

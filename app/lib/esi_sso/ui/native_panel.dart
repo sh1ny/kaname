@@ -7,9 +7,10 @@ enum NativeTone { information, warning, error }
 /// A single announcement, split visually at a translated boundary.
 final class NativeMessage extends StatelessWidget {
   const NativeMessage(this.heading, this.detail, {super.key});
+  const NativeMessage.single(this.heading, {super.key}) : detail = null;
   final String heading;
-  final String detail;
-  String get spoken => '$heading $detail';
+  final String? detail;
+  String get spoken => detail == null ? heading : '$heading $detail';
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +27,7 @@ final class NativeMessage extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
-        Text(detail),
+        if (detail case final String text) Text(text),
       ],
     );
   }

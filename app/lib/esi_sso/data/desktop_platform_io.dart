@@ -35,20 +35,38 @@ bool get hasDesktopHolder =>
     Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 
 /// Open the installation once, before either credential owner starts work.
-Future<NativeInstallation> openNativeInstallation() async {
+Future<NativeInstallation> openNativeInstallation({
+  Directory? directory,
+  DeviceSecrets keys = const PlatformKeyring(),
+}) async {
   NativeSessionStore? opened;
-  Future<Directory> location() async => hasDesktopHolder
-      ? Directory(
-          p.join(
-            (await getApplicationSupportDirectory()).path,
-            'esi-credentials',
-          ),
-        )
-      : await phoneInstallationDirectory();
+  Future<Directory> location() async =>
+      directory ??
+      (hasDesktopHolder
+          ? Directory(
+              p.join(
+                (await getApplicationSupportDirectory()).path,
+                'esi-credentials',
+              ),
+            )
+          : await phoneInstallationDirectory());
+  // Keep the lock even if SQLite fails before the holder or probe opens.
+  Future<InstallationLease>? acquiring;
+  Future<InstallationLease> acquire() async {
+    try {
+      return await InstallationLease.acquire(await location(), keys);
+    } on Object {
+      acquiring = null;
+      rethrow;
+    }
+  }
+
+  Future<InstallationLease> shared() => acquiring ??= acquire();
   Future<NativeSessionStore> open() async {
-    return opened = await NativeSessionStore.open(
+    return opened ??= await NativeSessionStore.open(
       await location(),
-      const PlatformKeyring(),
+      keys,
+      acquire: shared,
     );
   }
 
@@ -63,37 +81,24 @@ Future<NativeInstallation> openNativeInstallation() async {
     localTest: const bool.fromEnvironment('KANAME_LOCAL_SESSION_TEST'),
     reopen: open,
     sessionAbsent: () async {
-      const keys = PlatformKeyring();
       final key = SessionSlot.session.key;
       if (!hasDesktopHolder) return !await keys.contains(key);
-      final lease = await InstallationLease.acquire(await location(), keys);
-      try {
-        return !await lease.run((keys) => keys.contains(key));
-      } finally {
-        await lease.close();
-      }
+      final lease = await shared();
+      return !await lease.run((keys) => keys.contains(key));
     },
-    openHolder: hasDesktopHolder ? () => _holder(opened) : null,
+    openHolder: hasDesktopHolder ? () => _holder(shared) : null,
   );
 }
 
-Future<DesktopAccount?> _holder(NativeSessionStore? installation) async {
+Future<DesktopAccount?> _holder(
+  Future<InstallationLease> Function() shared,
+) async {
   DeviceStore? store;
   http.Client? client;
   void diagnostic(String message) =>
       developer.log(message, name: 'kaname.esi_sso');
   try {
-    if (installation == null) {
-      final support = await getApplicationSupportDirectory();
-      store = await DeviceStore.open(
-        Directory(p.join(support.path, 'esi-credentials')),
-        const PlatformKeyring(),
-        diagnostic: diagnostic,
-      );
-    } else {
-      store = await installation.lease?.openHolder(diagnostic: diagnostic);
-      if (store == null) return null;
-    }
+    store = await (await shared()).openHolder(diagnostic: diagnostic);
     client = http.Client();
     return NativeAccount(
       store: store,

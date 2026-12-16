@@ -62,6 +62,20 @@ final class SavedApp {
     await t.pumpAndSettle();
   }
 
+  Future<void> signInAgain(WidgetTester t, ShellHarness h) async {
+    final before = requests.where((r) => r.url.path.endsWith('/begin')).length;
+    replacement = 'r' * 43;
+    await login(t, h);
+    expect(h.container.read(accountProvider).connected?.pilot.name, 'Native');
+    expect(
+      requests.where((r) => r.url.path.endsWith('/begin')),
+      hasLength(before + 1),
+    );
+    expect(store.slot(SessionSlot.session).state, SlotState.eligible);
+    final value = await store.restore(SessionSlot.session, base);
+    expect((value! as SavedSession).bearer, replacement);
+  }
+
   late FakeServerHealth health;
   static Future<SavedApp> create(
     WidgetTester tester, {

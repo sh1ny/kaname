@@ -112,6 +112,37 @@ void main() {
       });
     },
   );
+  test(
+    'The holder and a repaired journal share the original installation lock',
+    () async {
+      final directory = await _directory();
+      final path = p.join(directory.path, 'connected.sqlite');
+      sqlite3.open(path)
+        ..userVersion = 99
+        ..close();
+      final keys = _Keyring();
+      final native = await openNativeInstallation(
+        directory: directory,
+        keys: keys,
+      );
+      expect(native.store, isNull);
+      final holder = await native.openHolder!();
+      expect(holder, isNotNull);
+      addTearDown(holder!.close);
+      expect(await native.sessionAbsent!(), isTrue);
+      sqlite3.open(path)
+        ..userVersion = 0
+        ..close();
+      final repaired = await native.reopen!() as NativeSessionStore;
+      addTearDown(repaired.close);
+      const slot = SessionSlot.session;
+      final base = Uri.parse('https://kaname.test/api/');
+      await repaired.save(repaired.slot(slot), SavedSession(base, 'b' * 43));
+      expect(await native.sessionAbsent!(), isFalse);
+      expect(await repaired.restore(slot, base), isA<SavedSession>());
+    },
+  );
+
   test('Malformed metadata cannot name an eligible generation', () async {
     final directory = await _directory();
     final keys = _Keyring();

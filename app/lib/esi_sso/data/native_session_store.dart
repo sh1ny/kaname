@@ -24,8 +24,9 @@ final class NativeSessionStore implements SessionJournal {
   /// receive independent random generations before any secrets can be saved.
   static Future<NativeSessionStore> open(
     Directory directory,
-    DeviceSecrets secrets,
-  ) async {
+    DeviceSecrets secrets, {
+    Future<InstallationLease> Function()? acquire,
+  }) async {
     await directory.create(recursive: true);
     final db = sqlite3.open(p.join(directory.path, 'connected.sqlite'));
     try {
@@ -51,7 +52,9 @@ PRAGMA user_version=1;
       db.execute('COMMIT');
       InstallationLease? lease;
       try {
-        lease = await InstallationLease.acquire(directory, secrets);
+        lease =
+            await (acquire?.call() ??
+                InstallationLease.acquire(directory, secrets));
       } on FileSystemException {
         // Another process may hold the installation lock.
       } on StateError {

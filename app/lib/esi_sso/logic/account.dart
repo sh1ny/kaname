@@ -733,7 +733,7 @@ final class AccountNotifier extends Notifier<AccountState> {
         case ViewerRefreshUpdated(:final session):
           state = AccountIdle(connected: session);
         case ViewerRefreshInvalid():
-          journal.retire(key, entry).ignore();
+          _forgetSession();
           state = const AccountIdle(sessionEnded: true);
         case ViewerRefreshUnavailable() || ViewerRefreshReplaced():
           state = const AccountIdle(check: NativeCheck.unreachable);
@@ -1380,7 +1380,10 @@ final class AccountNotifier extends Notifier<AccountState> {
     if (current == null || current.state == SlotState.empty) return;
     final journal = ref.read(nativeInstallationProvider)?.store;
     if (journal == null) return;
+    if (journal.slot(SessionSlot.session) != current) return;
     journal.retire(SessionSlot.session, current).ignore();
+    // Follow our synchronous retirement, never a successor's eligible row.
+    _sessionSlot = journal.slot(SessionSlot.session);
   }
 
   Future<void> _endSession(SessionCredential credential) async {
