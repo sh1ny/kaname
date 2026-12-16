@@ -16,6 +16,7 @@ import '../data/account_types.dart';
 import '../data/connected_account.dart';
 import '../data/desktop_platform.dart';
 import '../logic/account.dart';
+import '../logic/native_installation.dart';
 import '../logic/session_gate.dart';
 import '../logic/session_platform.dart';
 import '../logic/sign_in.dart';
@@ -50,7 +51,9 @@ class GateHost extends ConsumerWidget {
     final notice = ref.watch(signInProvider.select((state) => state.notice));
     return Column(
       children: [
+        const _SaveNotice(),
         if (notice != null &&
+            ref.watch(sessionSaveProvider) == SessionSave.none &&
             !(notice is WriteNotice &&
                 (notice.addition != null || notice.unknownLink)))
           GateNoticeBar(key: SignInKeys.noticeBar, notice: notice),
@@ -191,6 +194,115 @@ class GatePage extends ConsumerWidget {
   }
 }
 
+class _SaveNotice extends ConsumerStatefulWidget {
+  const _SaveNotice();
+  @override
+  ConsumerState<_SaveNotice> createState() => _SaveNoticeState();
+}
+
+class _SaveNoticeState extends ConsumerState<_SaveNotice> {
+  final _retry = FocusNode();
+  @override
+  void dispose() {
+    _retry.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = ref.watch(sessionSaveProvider);
+    final pilot = ref.watch(accountProvider.select((a) => a.connected?.pilot));
+    if (status == SessionSave.none || pilot == null) {
+      return const SizedBox.shrink();
+    }
+    final l10n = AppLocalizations.of(context);
+    final denied = pilot.standing == AccountStanding.noAccess;
+    final local = status == SessionSave.local;
+    final phone = ref.watch(nativeInstallationProvider)!.phone;
+    final heading = switch (pilot.standing) {
+      AccountStanding.noAccess => l10n.nativeTemporaryDenied,
+      AccountStanding.guest => l10n.nativeTemporaryGuest(pilot.name),
+      AccountStanding.member => l10n.nativeTemporary(pilot.name),
+    };
+    final body = local
+        ? l10n.nativeTemporaryLocal
+        : phone
+        ? l10n.nativeTemporaryPhone
+        : l10n.nativeTemporaryDesktop;
+    final colors = EmberColors.of(context);
+    final content = Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: denied ? 0 : EmberSpace.lg,
+        vertical: EmberSpace.md,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (status == SessionSave.saved)
+            Semantics(liveRegion: true, child: _Body(l10n.nativeSaved))
+          else ...[
+            Semantics(
+              liveRegion: true,
+              container: true,
+              excludeSemantics: true,
+              label: '$heading $body',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    heading,
+                    style: EmberType.label.copyWith(color: colors.ink),
+                  ),
+                  _Body(body),
+                ],
+              ),
+            ),
+            if (status == SessionSave.failed)
+              Semantics(
+                container: true,
+                liveRegion: true,
+                child: _Body(l10n.nativeStillLocked),
+              ),
+            Wrap(
+              spacing: EmberSpace.sm,
+              children: [
+                if (!local)
+                  TextButton(
+                    focusNode: _retry,
+                    onPressed: () {
+                      _retry.requestFocus();
+                      unawaited(ref.read(accountProvider.notifier).retrySave());
+                    },
+                    child: Text(l10n.nativeRetrySave),
+                  ),
+                if (!denied)
+                  TextButton(
+                    onPressed: ref.read(sessionSaveProvider.notifier).dismiss,
+                    child: Text(l10n.gateNoticeDismiss),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+    if (denied) return content;
+    return Material(
+      color: colors.panel,
+      child: SafeArea(
+        bottom: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .45,
+          ),
+          child: SingleChildScrollView(child: content),
+        ),
+      ),
+    );
+  }
+}
+
 class _Heading extends StatelessWidget {
   const _Heading(this.text, {this.widgetKey});
 
@@ -248,19 +360,25 @@ class _Unreachable extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final native = ref.watch(webSessionPlatformProvider) == null;
+    final saved = switch (ref.watch(accountProvider)) {
+      AccountIdle(check: NativeCheck.unreachable) => true,
+      _ => false,
+    };
     return Column(
       key: SignInKeys.unreachable,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _Heading(l10n.gateUnreachableTitle),
         const SizedBox(height: EmberSpace.sm),
-        _Body(l10n.gateUnreachableBody),
+        _Body(saved ? l10n.nativeStillSaved : l10n.gateUnreachableBody),
         const SizedBox(height: EmberSpace.lg),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: FilledButton(
             key: SignInKeys.tryAgain,
-            onPressed: () => native
+            onPressed: () => saved
+                ? unawaited(ref.read(accountProvider.notifier).retryRestore())
+                : native
                 ? unawaited(ref.read(serverStatusProvider.notifier).check())
                 : unawaited(ref.read(signInProvider.notifier).tryAgain()),
             child: Text(l10n.gateTryAgain),
@@ -275,11 +393,25 @@ class _Unreachable extends ConsumerWidget {
   }
 }
 
-class _NoAccess extends ConsumerWidget {
+class _NoAccess extends ConsumerStatefulWidget {
   const _NoAccess();
+  @override
+  ConsumerState<_NoAccess> createState() => _NoAccessState();
+}
+
+class _NoAccessState extends ConsumerState<_NoAccess> {
+  final _heading = FocusNode(skipTraversal: true);
+  @override
+  void dispose() {
+    _heading.dispose();
+    super.dispose();
+  }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    ref.listen(sessionSaveProvider, (_, next) {
+      if (next == SessionSave.saved) _heading.requestFocus();
+    });
     final l10n = AppLocalizations.of(context);
     final account = ref.read(accountProvider.notifier);
     final check = ref.watch(gateCheckProvider);
@@ -306,7 +438,7 @@ class _NoAccess extends ConsumerWidget {
         ],
         Focus(
           autofocus: true,
-          skipTraversal: true,
+          focusNode: _heading,
           child: _Heading(l10n.gateNoAccessTitle),
         ),
         const SizedBox(height: EmberSpace.sm),
@@ -360,6 +492,7 @@ class _NoAccess extends ConsumerWidget {
               ),
           ],
         ),
+        const _SaveNotice(),
       ],
     );
   }
@@ -575,7 +708,30 @@ class _SignInPageState extends ConsumerState<SignInPage> {
             _Body(l10n.gateSessionExpiry),
           ],
         ] else
-          heading,
+          Focus(autofocus: true, skipTraversal: true, child: heading),
+        if (account case AccountIdle(check: NativeCheck.locked)) ...[
+          const SizedBox(height: EmberSpace.md),
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _Body(
+                  ref.watch(nativeInstallationProvider)!.phone
+                      ? l10n.nativeLockedPhone
+                      : l10n.nativeLockedDesktop,
+                ),
+                _Body(l10n.nativeLockedHelp),
+              ],
+            ),
+          ),
+          TextButton(
+            key: SignInKeys.tryAgain,
+            onPressed: () => unawaited(notifier.retryRestore()),
+            child: Text(l10n.gateTryAgain),
+          ),
+        ],
         const SizedBox(height: EmberSpace.lg),
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -827,6 +983,15 @@ class _ServerBlockState extends ConsumerState<ServerBlock> {
               onSubmitted: (_) => unawaited(_confirm()),
             ),
           ),
+          if (target case ConfiguredServer(:final uri))
+            if (ref.watch(accountProvider) case AccountIdle(
+              check: NativeCheck.unreachable,
+            ))
+              _Body(
+                ref.watch(nativeInstallationProvider)!.phone
+                    ? l10n.nativeForgetPhone(uri.host)
+                    : l10n.nativeForgetDesktop(uri.host),
+              ),
           if (_refusal case final refusal?) ...[
             const SizedBox(height: EmberSpace.sm),
             Semantics(

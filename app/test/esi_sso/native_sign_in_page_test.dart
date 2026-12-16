@@ -10,7 +10,9 @@ import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/data/device_store.dart';
 import 'package:kaname_app/esi_sso/data/native_account.dart';
+import 'package:kaname_app/esi_sso/data/native_installation.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
+import 'package:kaname_app/esi_sso/logic/native_installation.dart';
 import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/esi_sso/logic/session_platform.dart';
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
@@ -26,6 +28,7 @@ import '../server/fake_server_address_store.dart';
 import '../server/fake_server_health.dart';
 import '../support/pump_shell.dart';
 import '../support/test_sessions.dart';
+import 'support/native_installation.dart';
 import 'support/web_session_support.dart';
 
 final _server = Uri.parse('https://kaname.test/api/');
@@ -63,6 +66,7 @@ Future<ShellHarness> _pump(
   FakeServerAddressStore? store,
   FakeServerHealth? health,
   DesktopAccount? desktop,
+  SavedApp? saved,
   ConnectedSession? session,
 }) => pumpShell(
   tester,
@@ -75,6 +79,10 @@ Future<ShellHarness> _pump(
     webSessionPlatformProvider.overrideWithValue(null),
     signInChannelProvider.overrideWithValue(null),
     desktopAccountProvider.overrideWith((_) async => desktop),
+    if (saved != null)
+      nativeInstallationProvider.overrideWithValue(
+        NativeInstallation(store: saved.store, phone: false, localTest: false),
+      ),
     serverAddressInputsProvider.overrideWithValue(_inputs),
     serverAddressStoreProvider.overrideWithValue(
       store ?? FakeServerAddressStore(),
@@ -101,30 +109,18 @@ bool _enabled(WidgetTester tester) =>
 
 void main() {
   testWidgets('Restart a connected native app', (tester) async {
-    final initial = FakeServerHealth();
-    final first = await _pump(
-      tester,
-      target: ConfiguredServer(_server),
-      session: await testSession(),
-      health: initial,
-    );
-    await tester.pump();
-    _answerHealth(initial);
+    final app = await SavedApp.create(tester);
+    await app.restart(tester);
+    final second = await app.pump(tester, (_) async => app.viewer());
+    app.up();
     await tester.pumpAndSettle();
-    expect(first.container.read(gateProvider), isA<GateOpen>());
-    await tester.pumpWidget(const SizedBox.shrink());
-    final health = FakeServerHealth();
-    final second = await _pump(
-      tester,
-      target: ConfiguredServer(_server),
-      health: health,
-    );
-    await tester.pump();
-    _answerHealth(health);
-    await tester.pumpAndSettle();
-    expect(second.container.read(gateProvider), isA<GateSignIn>());
+    expect(second.container.read(gateProvider), isA<GateOpen>());
     expect(find.text("You've been signed out."), findsNothing);
-    expect(second.container.read(accountProvider).connected, isNull);
+    expect(
+      second.container.read(accountProvider).connected!.pilot.name,
+      'Native',
+    );
+    expect(app.requests.single.url.path, '/auth/esi/viewer');
   });
 
   for (final change in [
@@ -537,6 +533,8 @@ void main() {
         expect(desktop.canReturnTo('https://other.test', '123'), isFalse);
         expect(desktop.canReturnTo(session.origin, '456'), isFalse);
         lostAccess = true;
+        final saved = await SavedApp.create(tester, saved: false);
+        saved.keys.locked = true;
         final health = FakeServerHealth();
         final harness = await http.runWithClient(
           () => _pump(
@@ -544,6 +542,7 @@ void main() {
             target: ConfiguredServer(_server),
             health: health,
             desktop: desktop,
+            saved: saved,
           ),
           () => client,
         );
@@ -559,6 +558,16 @@ void main() {
         expect(find.byKey(SignInKeys.noAccess), findsOne);
         expect(find.byKey(SignInKeys.noAccessSignOut), findsOne);
         expect(find.byKey(SignInKeys.noAccessReturn), findsOne);
+        expect(
+          tester
+              .getTopLeft(
+                find.text('This sign-in lasts until you close Kaname.'),
+              )
+              .dy,
+          greaterThan(
+            tester.getBottomLeft(find.byKey(SignInKeys.noAccessReturn)).dy,
+          ),
+        );
         expect(find.byType(AppFrame), findsNothing);
         final lateCheck = duringCheck = Completer<http.Response>();
         await tester.tap(find.text('Check again'));

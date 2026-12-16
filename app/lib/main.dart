@@ -5,6 +5,8 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 
 import 'app.dart';
+import 'esi_sso/data/desktop_platform.dart';
+import 'esi_sso/logic/native_installation.dart';
 import 'server/data/server_address.dart';
 import 'server/data/server_address_store.dart';
 import 'server/logic/server_status.dart';
@@ -41,6 +43,7 @@ Future<void> main() async {
     base: Uri.base,
   );
   final addressStore = await _openAddressStore();
+  final installation = await openNativeInstallation();
 
   final bundleOpener = createPlatformBundleOpener();
   final bundleStore = await _openBundleStore(bundleOpener);
@@ -48,6 +51,7 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [
+        nativeInstallationProvider.overrideWithValue(installation),
         serverAddressInputsProvider.overrideWithValue(addressInputs),
         serverAddressStoreProvider.overrideWithValue(addressStore),
         themePreferenceStoreProvider.overrideWithValue(store),

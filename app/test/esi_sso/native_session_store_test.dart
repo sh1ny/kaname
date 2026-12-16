@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_app/esi_sso/data/desktop_platform_io.dart';
 import 'package:kaname_app/esi_sso/data/device_store.dart';
+import 'package:kaname_app/esi_sso/data/native_installation.dart';
 import 'package:kaname_app/esi_sso/data/native_records.dart';
 import 'package:kaname_app/esi_sso/data/native_session_store.dart';
 import 'package:path/path.dart' as p;

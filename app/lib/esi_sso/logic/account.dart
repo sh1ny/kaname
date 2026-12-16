@@ -12,8 +12,11 @@ import '../data/character_access.dart';
 import '../data/connected_account.dart';
 import '../data/desktop_platform.dart';
 import '../data/member_account_client.dart';
+import '../data/native_installation.dart';
+import '../data/native_records.dart';
 import '../data/session_credential.dart';
 import '../data/web_session_platform.dart';
+import 'native_installation.dart';
 import 'session_platform.dart';
 
 /// A confirmed request's effects. On a lost reply only the local half is known.
@@ -82,6 +85,21 @@ sealed class AccountState {
   final ConnectedSession? connected;
 }
 
+/// Native startup status, independent of the public health endpoint.
+enum NativeCheck {
+  /// No restore is outstanding.
+  ready,
+
+  /// Reading the journal or confirming the viewer.
+  checking,
+
+  /// A saved credential exists but has not been confirmed.
+  unreachable,
+
+  /// Secure storage could not be read.
+  locked,
+}
+
 /// Nothing running; contains the last fixed notice and optional skills result.
 final class AccountIdle extends AccountState {
   /// Creates a displayable account state.
@@ -89,6 +107,7 @@ final class AccountIdle extends AccountState {
     ConnectedSession? connected,
     this.notice = AccountNotice.none,
     this.sessionEnded = false,
+    this.check = NativeCheck.ready,
     this.localDeletionDenied = false,
     this.interruptedDeletion = false,
     this.loss,
@@ -102,6 +121,9 @@ final class AccountIdle extends AccountState {
     this.refusal,
     this.solo = false,
   }) : super(connected);
+
+  /// A saved credential never appears in view state.
+  final NativeCheck check;
 
   /// Session ended while the original computer was erasing its grant.
   final bool interruptedDeletion;
@@ -317,7 +339,10 @@ final desktopHolderSupportedProvider = Provider<bool>(
 
 /// One credential runtime per desktop process, independent of server target.
 final desktopAccountProvider = FutureProvider<DesktopAccount?>((ref) async {
-  final desktop = await openDesktopHolder();
+  final desktop = await ref
+      .watch(nativeInstallationProvider)
+      ?.openHolder
+      ?.call();
   if (!ref.mounted) {
     await desktop?.close();
     return null;
@@ -334,12 +359,12 @@ final connectedAccountSessionProvider = Provider<ConnectedSession?>(
 /// The credential and origin of the connected session, which a reload of the
 /// same session's holder and permissions leaves equal.
 final connectedAccountBindingProvider =
-    Provider<({String origin, SessionCredential credential})?>(
+    Provider<({Uri base, SessionCredential credential})?>(
       (ref) => ref.watch(
         accountProvider.select(
           (state) => switch (state.connected) {
             final session? => (
-              origin: session.origin,
+              base: session.base,
               credential: session.credential,
             ),
             null => null,
@@ -383,8 +408,8 @@ final memberAccountClientProvider = Provider.autoDispose<MemberAccountClient?>((
   final bound = ref.watch(connectedAccountBindingProvider);
   final target = ref.watch(serverTargetProvider);
   if (bound == null || target is! ConfiguredServer) return null;
-  final (:origin, :credential) = bound;
-  if (origin != target.uri.origin) return null;
+  final (:base, :credential) = bound;
+  if (base != target.uri) return null;
   final client = MemberAccountClient(
     target.uri,
     credential,
@@ -393,6 +418,54 @@ final memberAccountClientProvider = Provider.autoDispose<MemberAccountClient?>((
   ref.onDispose(client.close);
   return client;
 });
+
+/// What the current installation can retain after the app closes.
+enum SessionSave {
+  /// No message for this viewer.
+  none,
+
+  /// Normal local-stack sessions are deliberately ephemeral.
+  local,
+
+  /// The app has a usable session but could not save it.
+  temporary,
+
+  /// A requested retry also failed.
+  failed,
+
+  /// Read-back succeeded after a manual retry.
+  saved,
+}
+
+/// Save notices survive viewer refresh, but never a change of identity.
+final sessionSaveProvider = NotifierProvider<SessionSaveNotice, SessionSave>(
+  SessionSaveNotice.new,
+);
+
+/// The notice belongs to the confirmed credential, not to an individual page.
+final class SessionSaveNotice extends Notifier<SessionSave> {
+  Timer? _timer;
+  @override
+  SessionSave build() {
+    ref.watch(serverTargetProvider);
+    ref.onDispose(() => _timer?.cancel());
+    return SessionSave.none;
+  }
+
+  /// Dismiss the whole result, including any guest wording.
+  void dismiss() => state = SessionSave.none;
+
+  void _report(SessionSave outcome) {
+    _timer?.cancel();
+    state = outcome;
+    if (outcome == SessionSave.saved) {
+      _timer = ref.read(accountTimersProvider)(
+        const Duration(milliseconds: 2600),
+        dismiss,
+      );
+    }
+  }
+}
 
 /// Owns viewer epochs across sign-out, changing servers and delayed reads.
 final class AccountNotifier extends Notifier<AccountState> {
@@ -425,9 +498,31 @@ final class AccountNotifier extends Notifier<AccountState> {
     final target = _target = ref.watch(serverTargetProvider);
     if (target case ConfiguredServer(:final uri)) {
       if (web == null || web.pageOrigin == uri.origin) {
-        final client = web?.routeClient() ?? http.Client();
+        final client =
+            web?.routeClient() ?? ref.watch(connectedTransportProvider)();
         ref.onDispose(client.close);
         _api = ConnectedAccount(uri, client, native: web == null);
+      }
+    }
+    _sessionSlot = null;
+    _saving = false;
+    _retrying = false;
+    if (web == null && _pendingUnlinks[_api?.origin] == null) {
+      final native = ref.watch(nativeInstallationProvider);
+      if (native != null) {
+        final base = target is ConfiguredServer ? target.uri : null;
+        try {
+          native.prepare(base);
+        } on Object {
+          if (base != null && native.persists(base)) {
+            return const AccountIdle(check: NativeCheck.locked);
+          }
+        }
+        if (base != null && native.persists(base)) {
+          final epoch = _epoch;
+          unawaited(Future.microtask(() => _restore(native, epoch)));
+          return const AccountIdle(check: NativeCheck.checking);
+        }
       }
     }
     var resume = false;
@@ -465,6 +560,162 @@ final class AccountNotifier extends Notifier<AccountState> {
     return _pendingUnlinks[_api?.origin] ?? const AccountIdle();
   }
 
+  SlotEntry? _sessionSlot;
+  bool _saving = false;
+
+  /// Retry this bearer only. A server or credential change cancels publication.
+  Future<void> retrySave() async {
+    final current = state.connected;
+    if (current == null || _saving || state is! AccountIdle) return;
+    final native = ref.read(nativeInstallationProvider);
+    if (native == null ||
+        native.changing != null ||
+        !native.persists(current.base)) {
+      return;
+    }
+    await _save(native, current, retry: true);
+  }
+
+  Future<void> _save(
+    NativeInstallation native,
+    ConnectedSession session, {
+    bool retry = false,
+  }) async {
+    final active = ref;
+    final target = _target;
+    final credential = session.credential;
+    if (credential is! BearerCredential) return;
+    final notices = ref.read(sessionSaveProvider.notifier);
+    if (!native.persists(session.base)) {
+      notices._report(SessionSave.local);
+      return;
+    }
+    final journal = native.store;
+    final expected = _sessionSlot;
+    var saved = false;
+    _saving = true;
+    try {
+      if (journal != null &&
+          expected != null &&
+          journal.slot(SessionSlot.session) == expected) {
+        final pending = journal.save(
+          expected,
+          SavedSession(session.base, credential.token),
+        );
+        final reserved = _sessionSlot = journal.slot(SessionSlot.session);
+        final verified = await pending.timeout(storageDeadline);
+        await native.changing;
+        if (active.mounted &&
+            reserved == _sessionSlot &&
+            verified != null &&
+            journal.slot(SessionSlot.session) == verified) {
+          _sessionSlot = verified;
+          saved = true;
+        }
+      }
+    } on Object {
+      // A late keyring reply must not publish after the caller's deadline.
+      final entry = _sessionSlot;
+      if (active.mounted && journal != null && entry != null) {
+        if (entry.state == SlotState.suspended) {
+          journal.retire(SessionSlot.session, entry).ignore();
+          _sessionSlot = journal.slot(SessionSlot.session);
+        }
+      }
+    } finally {
+      if (active.mounted) _saving = false;
+    }
+    if (!active.mounted ||
+        target != _target ||
+        state.connected?.credential != credential) {
+      return;
+    }
+    notices._report(
+      saved
+          ? (retry ? SessionSave.saved : SessionSave.none)
+          : (retry ? SessionSave.failed : SessionSave.temporary),
+    );
+  }
+
+  Future<SlotFence?> _beforeReplacement(NativeInstallation native) async {
+    final journal = native.store;
+    if (journal == null) throw StateError('Cannot rule out a previous session');
+    const key = SessionSlot.session;
+    final previous = journal.slot(key);
+    if (_sessionSlot != null && _sessionSlot != previous) {
+      throw StateError('Session changed');
+    }
+    _sessionSlot = previous;
+    if (previous.state != SlotState.eligible) return null;
+    final fence = await journal.fence(key, previous).timeout(storageDeadline);
+    if (fence == null) throw StateError('Cannot suspend saved session');
+    return fence;
+  }
+
+  bool _retrying = false;
+
+  /// Retry storage or the viewer without starting another browser flow.
+  Future<void> retryRestore() async {
+    final native = ref.read(nativeInstallationProvider);
+    if (native == null ||
+        state is! AccountIdle ||
+        state.connected != null ||
+        native.changing != null) {
+      return;
+    }
+    if (_retrying) return;
+    _retrying = true;
+    final active = ref;
+    try {
+      await _restore(native, ++_epoch);
+    } finally {
+      if (active.mounted) _retrying = false;
+    }
+  }
+
+  Future<void> _restore(NativeInstallation native, int epoch) async {
+    if (!_current(epoch)) return;
+    final api = _api!;
+    final base = (_target! as ConfiguredServer).uri;
+    const key = SessionSlot.session;
+    try {
+      var journal = native.store;
+      if (journal == null) {
+        journal = await native.reopen!().timeout(storageDeadline);
+        native.store = journal;
+        if (!_current(epoch)) return;
+        native.prepare(base);
+      }
+      _sessionSlot = journal.slot(key);
+      final record = await journal.restore(key, base).timeout(storageDeadline);
+      await native.changing;
+      if (!_current(epoch)) return;
+      final entry = _sessionSlot = journal.slot(key);
+      if (record is! SavedSession || entry.state != SlotState.eligible) {
+        state = const AccountIdle();
+        return;
+      }
+      final reply = await api.confirmBearer(record.bearer);
+      await native.changing;
+      if (!_current(epoch)) return;
+      if (journal.slot(key) != _sessionSlot) {
+        state = const AccountIdle();
+        return;
+      }
+      switch (reply) {
+        case ViewerRefreshUpdated(:final session):
+          state = AccountIdle(connected: session);
+        case ViewerRefreshInvalid():
+          journal.retire(key, entry).ignore();
+          state = const AccountIdle(sessionEnded: true);
+        case ViewerRefreshUnavailable() || ViewerRefreshReplaced():
+          state = const AccountIdle(check: NativeCheck.unreachable);
+      }
+    } on Object {
+      if (_current(epoch)) state = const AccountIdle(check: NativeCheck.locked);
+    }
+  }
+
   /// Whether connected auth may send credentials to the configured origin.
   bool get canConnect => _api?.secure ?? false;
 
@@ -476,7 +727,15 @@ final class AccountNotifier extends Notifier<AccountState> {
   Future<void> linkCharacter() => _start(scoped: false, link: true);
 
   Future<void> _start({required bool scoped, required bool link}) async {
-    if (state is! AccountIdle) return;
+    if (state is! AccountIdle ||
+        ref.read(nativeInstallationProvider)?.changing != null) {
+      return;
+    }
+    if (state case AccountIdle(
+      check: NativeCheck.checking || NativeCheck.unreachable,
+    )) {
+      return;
+    }
     final connected = state.connected;
     final api = _api;
     if (api == null || !api.secure || (scoped || link) && connected == null) {
@@ -553,8 +812,29 @@ final class AccountNotifier extends Notifier<AccountState> {
     if (before is! AccountBrowser || api == null) return;
     final next = _nextComplete;
     if (next != null && DateTime.now().isBefore(next)) return;
+    final native = before.connected == null
+        ? ref.read(nativeInstallationProvider)
+        : null;
+    if (native?.changing != null) return;
+    if (native != null) {
+      ref.read(sessionSaveProvider.notifier)._report(SessionSave.none);
+    }
     final epoch = ++_epoch;
     state = AccountWorking(before.connected);
+    SlotFence? predecessor;
+    if (native != null && native.persists((_target! as ConfiguredServer).uri)) {
+      try {
+        predecessor = await _beforeReplacement(native);
+        await native.changing;
+        if (!_current(epoch)) return;
+        if (predecessor != null) _sessionSlot = predecessor.entry;
+      } on Object {
+        if (_current(epoch)) {
+          state = const AccountIdle(notice: AccountNotice.unavailable);
+        }
+        return;
+      }
+    }
     AccountAddition? addition;
     final (outcome, updated) = await api.complete(
       before.attempt,
@@ -562,7 +842,14 @@ final class AccountNotifier extends Notifier<AccountState> {
       session: before.connected,
       onAddition: (answer) => addition = answer,
     );
+    await native?.changing;
     if (!_current(epoch)) return;
+    if (predecessor != null &&
+        (outcome == AccountNotice.pending ||
+            outcome == AccountNotice.blocked) &&
+        predecessor.rollback()) {
+      _sessionSlot = native!.store!.slot(SessionSlot.session);
+    }
     var notice = outcome;
     final session = before.connected;
     if (session != null && before.attempt.linking && _linkRefused(outcome)) {
@@ -596,6 +883,9 @@ final class AccountNotifier extends Notifier<AccountState> {
         rosterAction: before.attempt.linking,
       ),
     };
+    if (native != null && updated != null) {
+      await _save(native, updated);
+    }
   }
 
   /// Changes the designated main without changing the connected bearer.

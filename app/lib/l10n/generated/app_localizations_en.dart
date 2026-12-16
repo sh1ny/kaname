@@ -4834,6 +4834,67 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gateUnreachableTitle => 'Kaname can\'t be reached';
 
   @override
+  String get nativeStillSaved =>
+      'Check your connection and try again. Your sign-in is still saved.';
+
+  @override
+  String nativeForgetDesktop(String host) {
+    return 'Using another server forgets your sign-in to $host on this computer.';
+  }
+
+  @override
+  String nativeForgetPhone(String host) {
+    return 'Using another server forgets your sign-in to $host on this phone.';
+  }
+
+  @override
+  String nativeTemporary(String name) {
+    return 'Signed in as $name, until you close Kaname.';
+  }
+
+  @override
+  String nativeTemporaryGuest(String name) {
+    return 'Signed in as $name as a guest, until you close Kaname.';
+  }
+
+  @override
+  String get nativeTemporaryDenied =>
+      'This sign-in lasts until you close Kaname.';
+
+  @override
+  String get nativeSaved => 'Sign-in saved';
+
+  @override
+  String get nativeRetrySave => 'Try saving again';
+
+  @override
+  String get nativeStillLocked => 'Kaname still can\'t save it.';
+
+  @override
+  String get nativeLockedHelp =>
+      'If you were signed in, that sign-in is in there. Unlock the storage, then try again. You can also sign in again now.';
+
+  @override
+  String get nativeLockedDesktop =>
+      'Kaname can\'t open this computer\'s secure storage.';
+
+  @override
+  String get nativeTemporaryDesktop =>
+      'Kaname can\'t save your sign-in, because this computer\'s secure storage is locked or missing. You\'ll have to sign in again each time you open Kaname. Nothing on your account changes.';
+
+  @override
+  String get nativeLockedPhone =>
+      'Kaname can\'t open this phone\'s secure storage.';
+
+  @override
+  String get nativeTemporaryPhone =>
+      'Kaname can\'t save your sign-in, because this phone\'s secure storage is locked or missing. You\'ll have to sign in again each time you open Kaname. Nothing on your account changes.';
+
+  @override
+  String get nativeTemporaryLocal =>
+      'Kaname doesn\'t save sign-ins to http://localhost, because that address is only for testing on one device. You\'ll have to sign in again each time you open Kaname. Nothing on your account changes.';
+
+  @override
   String get gateUnreachableBody => 'Check your connection and try again.';
 
   @override

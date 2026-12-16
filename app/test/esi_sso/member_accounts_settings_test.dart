@@ -1013,7 +1013,7 @@ Future<ProviderContainer> _open(
           final bound = ref.watch(connectedAccountBindingProvider);
           final target = ref.watch(serverTargetProvider);
           final credential =
-              target is ConfiguredServer && target.uri.origin == bound?.origin
+              target is ConfiguredServer && target.uri == bound?.base
               ? bound?.credential
               : null;
           return credential is BearerCredential

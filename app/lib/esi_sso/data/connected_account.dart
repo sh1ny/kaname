@@ -389,9 +389,14 @@ final class ConnectedSession implements HolderRemote {
     bool Function()? isCurrent,
   }) => _CharacterMove(this, target, revision, isCurrent);
 
-  /// The credential for a client at [base], or null for another origin.
+  /// The configured API prefix, distinct from the root of the SSO routes.
+  Uri get base => _api._base;
+
+  /// A native session never authorizes another API prefix on the same origin.
   SessionCredential? credentialFor(Uri base) =>
-      base.origin == origin ? credential : null;
+      (_api._native ? base == this.base : base.origin == origin)
+      ? credential
+      : null;
 
   /// Rechecks viewer and holder state for this exact session.
   ///
@@ -1195,6 +1200,41 @@ final class ConnectedAccount {
     }
   }
 
+  /// Confirms a saved bearer at the configured base. A malformed response is
+  /// inconclusive, including a viewer naming a different session reference.
+  Future<ViewerRefresh> confirmBearer(String token) async {
+    if (!_native || !_shape.hasMatch(token)) {
+      return const ViewerRefreshUnavailable._();
+    }
+    final credential = BearerCredential(token);
+    final reply = await _request('viewer', const {}, credential: credential);
+    switch (reply) {
+      case (code: 401, body: final Map<String, Object?> body)
+          when body.length == 1 && body['status'] == 'signInRequired':
+        return const ViewerRefreshInvalid._();
+      case (code: 200, body: final Map<String, Object?> body):
+        final pilot = AccountPilot.parse(body, strictStanding: true);
+        final digest = sha256.convert(utf8.encode(token));
+        final reference = sha256
+            .convert(utf8.encode('kaname-session-ref-v1\n$digest'))
+            .toString()
+            .substring(0, 32);
+        if (pilot != null &&
+            pilot.characterId.isNotEmpty &&
+            pilot.memberId!.isNotEmpty &&
+            pilot.name.trim().isNotEmpty &&
+            body['sessionRef'] == reference &&
+            (!body.containsKey('holder') || pilot.holder?.isNotEmpty == true)) {
+          return ViewerRefreshUpdated(
+            ConnectedSession._(this, pilot, credential),
+          );
+        }
+      default:
+        break;
+    }
+    return const ViewerRefreshUnavailable._();
+  }
+
   /// Asks the server which session the browser's cookie holds, naming none.
   Future<WebViewer> cookieViewer() async {
     final reply = await _request('viewer', const {}, nameSession: false);
@@ -1262,7 +1302,8 @@ final class ConnectedAccount {
         refusalCode = response.statusCode;
       }
       if (response.statusCode >= 300 && response.statusCode < 400) {
-        await response.stream.listen(null).cancel();
+        // Discard the redirect even if the peer stalls stream teardown.
+        response.stream.listen(null).cancel().ignore();
         return (code: 0, body: null);
       }
       final bytes = <int>[];

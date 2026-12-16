@@ -7,6 +7,7 @@ import 'package:kaname_client/kaname_client.dart' show OrderedCharacter;
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../esi_sso/logic/account.dart' show SessionSave, sessionSaveProvider;
 import '../../esi_sso/ui/account_actions.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../settings/logic/section_requests.dart';
@@ -643,6 +644,9 @@ class _ShellTopBarState extends ConsumerState<ShellTopBar> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(sessionSaveProvider, (_, next) {
+      if (next == SessionSave.saved) _afterFrame(_focusOpenedPage);
+    });
     final l10n = AppLocalizations.of(context);
     final colors = EmberColors.of(context);
     ref.listen(settingsSectionRequestProvider, (_, next) {

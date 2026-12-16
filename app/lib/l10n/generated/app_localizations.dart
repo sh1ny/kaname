@@ -7817,6 +7817,96 @@ abstract class AppLocalizations {
   /// **'Kaname can\'t be reached'**
   String get gateUnreachableTitle;
 
+  /// An unconfirmed saved session is retained.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try again. Your sign-in is still saved.'**
+  String get nativeStillSaved;
+
+  /// Shown when changing away from a saved sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Using another server forgets your sign-in to {host} on this computer.'**
+  String nativeForgetDesktop(String host);
+
+  /// Shown when changing away from a saved sign-in on a phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Using another server forgets your sign-in to {host} on this phone.'**
+  String nativeForgetPhone(String host);
+
+  /// Native sign-in: temporary.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {name}, until you close Kaname.'**
+  String nativeTemporary(String name);
+
+  /// Native sign-in: temporary guest.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {name} as a guest, until you close Kaname.'**
+  String nativeTemporaryGuest(String name);
+
+  /// Native sign-in: temporary denied.
+  ///
+  /// In en, this message translates to:
+  /// **'This sign-in lasts until you close Kaname.'**
+  String get nativeTemporaryDenied;
+
+  /// Native sign-in: saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in saved'**
+  String get nativeSaved;
+
+  /// Native sign-in: retry save.
+  ///
+  /// In en, this message translates to:
+  /// **'Try saving again'**
+  String get nativeRetrySave;
+
+  /// Native sign-in: still locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname still can\'t save it.'**
+  String get nativeStillLocked;
+
+  /// Native sign-in: locked help.
+  ///
+  /// In en, this message translates to:
+  /// **'If you were signed in, that sign-in is in there. Unlock the storage, then try again. You can also sign in again now.'**
+  String get nativeLockedHelp;
+
+  /// Native sign-in: locked desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can\'t open this computer\'s secure storage.'**
+  String get nativeLockedDesktop;
+
+  /// Native sign-in: temporary desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can\'t save your sign-in, because this computer\'s secure storage is locked or missing. You\'ll have to sign in again each time you open Kaname. Nothing on your account changes.'**
+  String get nativeTemporaryDesktop;
+
+  /// Native sign-in: locked phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can\'t open this phone\'s secure storage.'**
+  String get nativeLockedPhone;
+
+  /// Native sign-in: temporary phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can\'t save your sign-in, because this phone\'s secure storage is locked or missing. You\'ll have to sign in again each time you open Kaname. Nothing on your account changes.'**
+  String get nativeTemporaryPhone;
+
+  /// Native sign-in: temporary local.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname doesn\'t save sign-ins to http://localhost, because that address is only for testing on one device. You\'ll have to sign in again each time you open Kaname. Nothing on your account changes.'**
+  String get nativeTemporaryLocal;
+
   /// Body of the unreachable page.
   ///
   /// In en, this message translates to:

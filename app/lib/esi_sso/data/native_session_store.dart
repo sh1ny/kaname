@@ -8,46 +8,12 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 import 'device_store.dart';
+import 'native_installation.dart';
 import 'native_records.dart';
-
-/// The only connected credentials managed by this installation (ADR 0026).
-enum SessionSlot {
-  /// One connected Kaname bearer, independent of EVE vault material.
-  session('kaname/connected/session-v1'),
-
-  /// One interrupted phone approval, never the returned answer.
-  attempt('kaname/connected/attempt-v1');
-
-  const SessionSlot(this.key);
-
-  /// Exact secure entry name. Never enumerate or clear the backend.
-  final String key;
-}
-
-/// What a matching generation may be used for after process death.
-enum SlotState {
-  /// No secure entry can be used.
-  empty,
-
-  /// May be checked against the configured server.
-  eligible,
-
-  /// Only the operation which suspended the slot can roll it back.
-  suspended,
-
-  /// An interrupted removal permits revocation only.
-  revokeOnly,
-
-  /// A phone write may have committed. Reconcile without replay.
-  submitted,
-}
-
-/// Non-secret metadata. The digest compares a target but cannot select one.
-typedef SlotEntry = ({String generation, String? target, SlotState state});
 
 /// One private eligibility row per installation. The OS keyring alone never
 /// authorizes a restore, including after a phone reinstall or backup transfer.
-final class NativeSessionStore {
+final class NativeSessionStore implements SessionJournal {
   NativeSessionStore._(this._db, this.lease);
   final Database _db;
 
@@ -105,6 +71,7 @@ PRAGMA user_version=1;
       (generation: newOAuthProof(), state: SlotState.empty, target: null);
 
   /// Reads the current generation, including invalidation by another process.
+  @override
   SlotEntry slot(SessionSlot slot) {
     final row = _db.select('SELECT * FROM installation WHERE id=1').single;
     final name = slot.name;
@@ -148,6 +115,7 @@ PRAGMA user_version=1;
   }
 
   /// The single last handled ID suppresses duplicate launches, not requests.
+  @override
   bool alreadyHandled(String id) =>
       _db
           .select('SELECT last_attempt FROM installation WHERE id=1')
@@ -155,6 +123,7 @@ PRAGMA user_version=1;
       _digest(id);
 
   /// Disarms a previous target before touching the keyring, even when locked.
+  @override
   void matchTarget(Uri? base) {
     final target = base == null ? null : _digest(base.toString());
     _db.execute('BEGIN IMMEDIATE');
@@ -189,6 +158,7 @@ PRAGMA user_version=1;
 
   /// Startup uses the exact local disposition. Suspended operations lost their
   /// live owner on exit. Only decodable, disqualified orphans can be removed.
+  @override
   Future<SavedEntry?> restore(
     SessionSlot key,
     Uri base, {
@@ -231,6 +201,7 @@ PRAGMA user_version=1;
 
   /// Invalidates the previous generation synchronously, then writes and reads
   /// back the whole value. A stale operation cannot publish a success.
+  @override
   Future<SlotEntry?> save(SlotEntry expected, SavedEntry value) async {
     final writer = _writer;
     final key = value is SavedSession
@@ -290,6 +261,7 @@ PRAGMA user_version=1;
   /// Fences a replacement, unlink or submitted phone write before dispatch.
   /// Only a live, definitive non-write may roll this exact change back. If
   /// SQLite fails, require verified deletion before letting the request out.
+  @override
   Future<SlotFence?> fence(
     SessionSlot key,
     SlotEntry current, {
@@ -309,15 +281,16 @@ PRAGMA user_version=1;
     );
     try {
       if (!_replace(key, current, fenced)) return null;
-      return SlotFence._(fenced, () => _replace(key, fenced, current));
+      return SlotFence(fenced, () => _replace(key, fenced, current));
     } on SqliteException {
       if (!await _erase(key, current, exact: true)) return null;
-      return SlotFence._(current, () => false);
+      return SlotFence(current, () => false);
     }
   }
 
   /// Disqualifies before deletion. A late cleanup never deletes a successor.
   /// If the metadata write fails, still try deleting the matching bytes.
+  @override
   Future<bool> retire(
     SessionSlot key,
     SlotEntry current, {
@@ -358,22 +331,6 @@ PRAGMA user_version=1;
     } finally {
       _db.close();
     }
-  }
-}
-
-/// The right to roll back one suspension, never recovered from disk.
-final class SlotFence {
-  SlotFence._(this.entry, this._rollback);
-
-  /// The disposition to match when retiring the predecessor.
-  final SlotEntry entry;
-  bool Function()? _rollback;
-
-  /// A later invalidation always wins, even on a delayed refusal.
-  bool rollback() {
-    final undo = _rollback;
-    _rollback = null;
-    return undo?.call() ?? false;
   }
 }
 

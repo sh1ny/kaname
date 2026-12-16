@@ -199,7 +199,7 @@ final class SessionsNotifier extends Notifier<SessionsState> {
     if (suspended ||
         binding == null ||
         target is! ConfiguredServer ||
-        target.uri.origin != binding.origin) {
+        target.uri != binding.base) {
       _original = false;
       return const SessionsHidden();
     }

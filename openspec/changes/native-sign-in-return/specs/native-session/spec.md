@@ -6,7 +6,7 @@ Let a connected pilot sign in on a computer or phone through the browser and kee
 
 ### Requirement: Restore one saved session for the configured server
 
-A connected native app SHALL save at most one session in OS secure storage. It SHALL bind it to the full resolved server address and check it there before showing any private view. It SHALL NOT send a credential through a redirect, derive a server from a return link, renew the session or restore EVE grants as part of sign-in.
+A connected native app SHALL save at most one session in OS secure storage. It SHALL bind it to the full resolved server address and check it there before showing any private view. It SHALL NOT send a credential through a redirect, derive a server from a return link, renew the session or restore EVE grants as part of sign-in. It SHALL ignore replies from an earlier target after a change, even on the same origin or after returning to the earlier address.
 
 #### Scenario: Confirm before opening the destination
 

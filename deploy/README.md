@@ -254,7 +254,32 @@ Each character can have eight active sessions. A ninth sign-in ends the one
 used least recently. Unknown activity comes first, then the oldest session
 on a tie. Kaname records the client and system families and approximate use
 in five-minute intervals. It does not store a device name, address or raw
-user agent for the list. Native apps still require sign-in after a restart.
+user agent for the list.
+
+Desktop and phone apps save one session in the device's secure storage. On
+restart, the app checks that session with the same server before showing
+private data. If the server is offline, use **Try again**. Changing the
+server, including its port or API path, forgets the old sign-in on this
+device. It does not sign out your other devices.
+
+If secure storage is locked, unlock it and choose **Try again**. You can
+also sign in again. If the app cannot save the new sign-in, you can still
+use it until you close Kaname. Unlock storage and choose **Try saving
+again** to keep that session. **Dismiss** hides the warning without saving.
+
+Normal builds never save sessions at `http://localhost`. To test restart
+against the local stack on Windows, run this from the Windows checkout:
+
+```sh
+mise exec -C app -- flutter run -d windows --dart-define=KANAME_SERVER_URL=http://localhost/api/ --dart-define=KANAME_LOCAL_SESSION_TEST=true
+```
+
+Sign in, close the app, then run the same command. Check that the same
+character returns without another EVE sign-in or a new entry in the list.
+Sign out and restart once more to check that the sign-in page returns.
+Use this flag only on a trusted test computer. Another local service could
+listen on that address and receive the saved session. The flag has no effect
+on phones or other HTTP addresses.
 
 Open **Settings → Account and characters → Where you're signed in** to see your browsers and apps,
 including sign-ins with your other characters. **This browser** or **This

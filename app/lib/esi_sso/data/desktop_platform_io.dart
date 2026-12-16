@@ -11,6 +11,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'account_types.dart';
 import 'device_store.dart';
 import 'native_account.dart';
+import 'native_installation.dart';
+import 'native_session_store.dart';
 
 /// Returns only a directory the runner has excluded from device transfers.
 /// Failure disables saving. Never retry under a backup-eligible directory.
@@ -27,18 +29,55 @@ Future<Directory> phoneInstallationDirectory() async {
 bool get hasDesktopHolder =>
     Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 
-/// Opens the OS-backed credential runtime and fails closed if it is locked.
-Future<DesktopAccount?> openDesktopHolder() async {
-  if (!hasDesktopHolder) return null;
+/// Open the installation once, before either credential owner starts work.
+Future<NativeInstallation> openNativeInstallation() async {
+  NativeSessionStore? opened;
+  Future<NativeSessionStore> open() async {
+    final directory = hasDesktopHolder
+        ? Directory(
+            p.join(
+              (await getApplicationSupportDirectory()).path,
+              'esi-credentials',
+            ),
+          )
+        : await phoneInstallationDirectory();
+    return opened = await NativeSessionStore.open(
+      directory,
+      const PlatformKeyring(),
+    );
+  }
+
+  try {
+    await open();
+  } on Object {
+    // The account can still be used in memory. An explicit retry reopens it.
+  }
+  return NativeInstallation(
+    store: opened,
+    phone: !hasDesktopHolder,
+    localTest: const bool.fromEnvironment('KANAME_LOCAL_SESSION_TEST'),
+    reopen: open,
+    openHolder: hasDesktopHolder ? () => _holder(opened) : null,
+  );
+}
+
+Future<DesktopAccount?> _holder(NativeSessionStore? installation) async {
   DeviceStore? store;
   http.Client? client;
+  void diagnostic(String message) =>
+      developer.log(message, name: 'kaname.esi_sso');
   try {
-    final support = await getApplicationSupportDirectory();
-    store = await DeviceStore.open(
-      Directory(p.join(support.path, 'esi-credentials')),
-      const PlatformKeyring(),
-      diagnostic: (message) => developer.log(message, name: 'kaname.esi_sso'),
-    );
+    if (installation == null) {
+      final support = await getApplicationSupportDirectory();
+      store = await DeviceStore.open(
+        Directory(p.join(support.path, 'esi-credentials')),
+        const PlatformKeyring(),
+        diagnostic: diagnostic,
+      );
+    } else {
+      store = await installation.lease?.openHolder(diagnostic: diagnostic);
+      if (store == null) return null;
+    }
     client = http.Client();
     return NativeAccount(
       store: store,

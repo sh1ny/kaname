@@ -248,7 +248,7 @@ final class SignInReplacement extends Notifier<bool> {
     final binding = ref.watch(connectedAccountBindingProvider);
     final before = _webOrigin;
     _webOrigin = binding?.credential is BrowserCookieCredential
-        ? binding?.origin
+        ? binding?.base.origin
         : null;
     final replaced = showingList && before != null && before == _webOrigin;
     showingList = false;

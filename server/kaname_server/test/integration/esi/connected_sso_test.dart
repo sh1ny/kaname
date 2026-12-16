@@ -4302,6 +4302,36 @@ void main() {
     },
   );
 
+  test('Restart a connected native app', () async {
+    final token = await nativeLogin();
+    final before = await metadata(token);
+    final initial = clock;
+    Future<Object?> count() => pod.pod.withSession(
+      (s) async =>
+          (await s.db.unsafeQuery('SELECT count(*) FROM esi_session'))
+              .single
+              .first,
+      enableLogging: false,
+    );
+    final issued = await count();
+    for (final minutes in [1, 5, 6]) {
+      clock = initial.add(Duration(minutes: minutes));
+      final reply = await post('viewer', {}, bearer: token);
+      expect(reply.statusCode, 200);
+      expect(
+        jsonDecode(reply.body),
+        containsPair('sessionRef', ssoSessionRef(ssoDigest(token))),
+      );
+      expect(await count(), issued);
+      final current = await metadata(token);
+      expect(current[3], before[3]);
+      expect(
+        current[2],
+        minutes < 5 ? before[2] : initial.add(const Duration(minutes: 5)),
+      );
+    }
+  });
+
   test('An active browser and app both reach expiry', () async {
     final start = clock;
     final web = (await signIn())['session'] as String;
