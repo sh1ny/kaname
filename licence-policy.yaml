@@ -54,7 +54,7 @@ exceptions:
     version: "0.3.2"
     licence: unrecognised
     reason: "BSD-3-Clause with an unfilled <organization> placeholder; dependency of jose"
-    approved: 2026-12-14
+    approved: 2026-12-16
   - package: x509
     version: "0.2.4+3"
     licence: unrecognised
@@ -66,4 +66,4 @@ exceptions:
     version: "1.1.0"
     licence: unrecognised
     reason: "BSD-3-Clause text that names 'Copyright 2026 The Serverpod authors' and numbers its clauses, so the matcher does not recognise it; dependency of serverpod_cli"
-    approved: 2026-12-14
+    approved: 2026-12-16
