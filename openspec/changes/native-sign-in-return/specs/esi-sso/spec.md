@@ -237,7 +237,7 @@ The server SHALL accept exactly one explicit native return choice when the attem
 
 ### Requirement: Only the initiating app can redeem a returned answer
 
-An automatic return SHALL carry only a random attempt identifier and single-use completion code as variable data. The server SHALL require the original app proof, matching attempt and action, valid code and any required live initiating session. Five minutes after start it SHALL admit no new completion. A refusal SHALL use a code that cannot authorize a write. Neither polling nor possession of a return address SHALL confer authority.
+The automatic return SHALL carry only a random ID and one-use code as variable data. The server alone checks admission and grants. It SHALL require a matching attempt, app proof, action, code and any required live initiating session within five minutes of start. Only that proof may release a native attempt, never interrupting an admitted completion. Neither a refusal, polling nor an intercepted address SHALL authorize a write.
 
 #### Scenario: Intercept or substitute an answer
 

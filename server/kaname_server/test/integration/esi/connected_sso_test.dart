@@ -545,7 +545,10 @@ void main() {
       )).statusCode,
       200,
     );
-    expect((await complete(attempt, bearer: session)).statusCode, 200);
+    expect(
+      (await complete(attempt, bearer: session, scoped: true)).statusCode,
+      200,
+    );
   }
 
   for (final phase in ['vault lock', 'vault write', 'holder write']) {
@@ -590,7 +593,7 @@ void main() {
           case 'holder write':
             beforeGrantCommit = barrier;
         }
-        final pending = complete(attempt, bearer: bearer);
+        final pending = complete(attempt, bearer: bearer, scoped: true);
         late http.Response reply;
         try {
           await Future.any<void>([
@@ -936,7 +939,10 @@ void main() {
       )).statusCode,
       200,
     );
-    expect((await complete(attempt, bearer: session)).statusCode, 200);
+    expect(
+      (await complete(attempt, bearer: session, scoped: true)).statusCode,
+      200,
+    );
     rateLimited = true;
     final upstream = await post('skills', {}, bearer: session);
     expect(jsonDecode(upstream.body), {'status': 'unavailable'});
@@ -965,7 +971,7 @@ void main() {
       query: 'code=$_scopedCode&state=${attempt.state}',
     );
     expect(callbackReply.statusCode, 200);
-    final granted = await complete(attempt, bearer: session);
+    final granted = await complete(attempt, bearer: session, scoped: true);
     expect(granted.statusCode, 200);
     expect(jsonDecode(granted.body), {'status': 'authorized'});
     clock = clock.add(const Duration(minutes: 21));
@@ -1087,7 +1093,7 @@ void main() {
     expect((await complete(web)).statusCode, 202);
     final native = await begin(native: true);
     expect((await callback(native)).statusCode, 200);
-    expect((await complete(native, typed: false)).statusCode, 202);
+    expect((await complete(native, typed: false)).statusCode, 400);
     expect((await complete(native, code: 'wrong')).statusCode, 400);
     expect(await counts(), [0, 0]);
     // The forwarded attempt stays live for the browser that started it, which
@@ -1624,7 +1630,10 @@ void main() {
     expect((await linkAlt(bearer, 411)).statusCode, 200);
     expect(await revisionOfAlt(), greaterThan(detached));
     expect(await saved(), before);
-    expect((await complete(pending, bearer: previous)).statusCode, 403);
+    expect(
+      (await complete(pending, bearer: previous, scoped: true)).statusCode,
+      403,
+    );
     final revision = '${await revisionOfAlt()}';
     final read = await post('character-skills', {
       'characterId': '411',
@@ -2294,7 +2303,7 @@ void main() {
             200,
           );
           refused = await expireAtCharacterLock(
-            () => complete(attempt, bearer: bearer),
+            () => complete(attempt, bearer: bearer, scoped: true),
             deadline,
           );
         }
@@ -2975,7 +2984,7 @@ void main() {
       final proof = refresh ? null : await scopedAttempt(old);
       final denied = refresh
           ? await post('skills', {}, bearer: old)
-          : await complete(proof!, bearer: old);
+          : await complete(proof!, bearer: old, scoped: true);
       expect(denied.statusCode, 403);
       expect(await ownership(), [_newOwner, 1, null, true]);
       expect(
@@ -3493,7 +3502,7 @@ void main() {
       ]);
       unboundedCharacterLock = true;
       extendDriverWait = true;
-      completion = complete(proof, bearer: actor);
+      completion = complete(proof, bearer: actor, scoped: true);
       await pod.pod.withSession(
         (s) => observePostgresLock(s, holder, completion!),
         enableLogging: false,
@@ -3991,6 +4000,7 @@ void main() {
                 start!,
                 bearer: mode == 'scope' ? old : actor,
                 link: actor != null,
+                scoped: mode == 'scope',
               );
         await pod.pod.withSession(
           (s) => observePostgresLock(s, holder, pending!),
@@ -4040,7 +4050,7 @@ void main() {
           };
           Future<http.Response> transfer() => callback(transferProof);
           Future<http.Response> write() => scoped
-              ? complete(grant!, bearer: old)
+              ? complete(grant!, bearer: old, scoped: true)
               : post('opt-in', {'enabled': true}, bearer: old);
           final first = transferFirst ? transfer() : write();
           Future<http.Response>? second;
@@ -4499,7 +4509,13 @@ void main() {
   });
 
   test('Old or unrecognised client', () async {
-    final app = await nativeLogin(system: 'PRIVATE-DEVICE-123');
+    final attempt = await begin(native: true);
+    await callback(attempt);
+    expect(
+      (await complete(attempt, system: 'PRIVATE-DEVICE-123')).statusCode,
+      400,
+    );
+    final app = await nativeLogin();
     expect((await metadata(app)).take(2), ['app', null]);
     for (final ua in [
       'Mystery/42',

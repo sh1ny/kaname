@@ -7,6 +7,7 @@ import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:test/test.dart';
 
 import '../support/character_fixture.dart';
+import '../support/native_attempt.dart';
 
 void main() {
   late CharacterFixture f;
@@ -253,6 +254,9 @@ void main() {
     final b = await start('phone');
     f.restart();
     await ended(b);
+    final released = await start('desktop');
+    await f.cancelNative(released);
+    await ended(released);
     expect(f.exchanges, 0);
   });
   test('Unsafe content reaches the callback', () async {

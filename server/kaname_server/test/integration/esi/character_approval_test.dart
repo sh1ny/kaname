@@ -268,6 +268,11 @@ void main() {
       final forged = await f.complete(a, code: code, bearer: f.alt);
       expect(forged.statusCode, 403);
       expect(forged.body, isNot(contains('Fixture')));
+      final correct = await f.complete(a, code: code);
+      expect(jsonDecode(correct.body), {
+        'status': 'wrongCharacter',
+        'characterName': 'Fixture',
+      });
       await unchanged();
     },
   );
