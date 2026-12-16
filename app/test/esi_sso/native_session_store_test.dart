@@ -154,6 +154,16 @@ void main() {
       addTearDown(() => store.close());
     });
 
+    test('An old keyring snapshot cannot replace a newer session at the same address', () async {
+      await save(old);
+      final stale = keys.values[session.key]!;
+      await save(fresh);
+      keys.values[session.key] = stale;
+      await restart();
+      await expectLater(read(), throwsFormatException);
+      expect(keys.values[session.key], stale);
+    });
+
     test('Storage unlocks after replacement', () async {
       final saved = (await save(old))!;
       final refused = await store.fence(session, saved);

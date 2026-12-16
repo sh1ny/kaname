@@ -97,6 +97,10 @@ void main() {
     expect((await f.complete(a, code: code, bearer: f.alt)).statusCode, 403);
     expect((await f.details())['permission'], 'none');
     expect((await f.details(id: 409))['permission'], 'none');
+    // Rejecting another session must not consume the initiating app's grant.
+    expect((await f.complete(a, code: code)).statusCode, 200);
+    final revision = (await f.details())['revision']! as String;
+    expect((await f.readSkills(revision: revision)).statusCode, 200);
   });
 
   Future<void> unchanged({int sessions = 2}) async {

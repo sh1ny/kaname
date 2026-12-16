@@ -341,6 +341,38 @@ void main() {
       }),
       200,
     );
+    for (final beforeRead in [true, false]) {
+      testWidgets(
+        'Permission expires at the original deadline: before refresh=$beforeRead',
+        (tester) async {
+          await create(tester, saved: true);
+          await put(
+            action: NativeAction.permission,
+            generation: app.store.slot(SessionSlot.session).generation,
+          );
+          final deadline = start.add(const Duration(minutes: 5));
+          if (beforeRead) now = deadline;
+          var reads = 0;
+          reply = (r) async {
+            if (r.url.path.endsWith('/character-access')) {
+              reads++;
+              now = deadline;
+              return details();
+            }
+            return app.auth(r);
+          };
+          await cold();
+          expect(reads, beforeRead ? 0 : 1);
+          expect(completions(), isEmpty);
+          expect(app.store.slot(SessionSlot.attempt).state, SlotState.empty);
+          expect(
+            find.textContaining('This sign-in ended before it finished.'),
+            findsOneWidget,
+          );
+        },
+      );
+    }
+
     for (final action in NativeAction.values) {
       testWidgets(
         'Only a definitive incorrect answer resumes the same $action',
