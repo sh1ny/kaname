@@ -96,6 +96,52 @@ const exited = (child) =>
     ? Promise.resolve()
     : new Promise((done) => child.once('exit', done));
 
+/**
+ * Signals the whole process group of [child], when it leads one.
+ *
+ * Chrome runs its helper processes in the browser's process group, so a
+ * signal to the group reaches them too.
+ */
+function signalGroup(child, signal) {
+  if (!child.pid) return;
+  try {
+    process.kill(-child.pid, signal);
+  } catch {
+    // No group of that id, or the group is already gone.
+  }
+}
+
+/** Whether any process of [child]'s group is still running. */
+function groupAlive(child) {
+  if (!child.pid) return false;
+  try {
+    process.kill(-child.pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Stops Chrome and waits until its helper processes are gone.
+ *
+ * Chrome spawns helpers that keep writing to the profile directory after
+ * the browser process itself has exited, and deleting the profile while one
+ * of them is still alive fails with ENOTEMPTY. A returned kill does not mean
+ * the children are gone, so the group is waited for.
+ */
+async function stopChrome(child) {
+  signalGroup(child, 'SIGTERM');
+  child.kill('SIGTERM');
+  await exited(child);
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (!groupAlive(child)) return;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  signalGroup(child, 'SIGKILL');
+  await exited(child);
+}
+
 /** Resolves with the first match of [pattern] in the child's [stream]. */
 function outputMatch(child, stream, pattern, what) {
   return new Promise((resolveMatch, reject) => {
@@ -220,7 +266,9 @@ async function launchBrowser(size = '1000,800') {
       '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
       `--window-size=${size}`, 'about:blank',
     ],
-    { stdio: ['ignore', 'ignore', 'pipe'] },
+    // Its own process group, so the helpers can be signalled and waited for
+    // when Chrome is stopped.
+    { stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32' },
   );
   const [, wsUrl] = await outputMatch(child, 'stderr', /DevTools listening on (ws:\S+)/, 'chrome');
   const ws = new WebSocket(wsUrl);
@@ -377,9 +425,8 @@ async function launchBrowser(size = '1000,800') {
     try {
       ws.close();
     } catch {}
-    child.kill('SIGTERM');
-    await exited(child);
-    rmSync(profile, { recursive: true, force: true });
+    await stopChrome(child);
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     profiles.delete(profile);
   };
   return browser;
@@ -989,9 +1036,12 @@ scenario('an EVE tab that lands after another sign-in replaced the cookie says s
 
 async function cleanup() {
   await Promise.allSettled([harness.stop(), caddy.stop()]);
+  for (const child of children) signalGroup(child, 'SIGKILL');
   for (const child of children) child.kill('SIGKILL');
   for (const child of children) await exited(child);
-  for (const profile of profiles) rmSync(profile, { recursive: true, force: true });
+  for (const profile of profiles) {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
 }
 
 const guard = setTimeout(async () => {
