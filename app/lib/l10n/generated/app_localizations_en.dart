@@ -5023,6 +5023,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nativeFresh => 'Get a new code';
 
   @override
+  String get nativeRetryFinish => 'Kaname can\'t reach the server to finish';
+
+  @override
+  String get nativeRetryHelp =>
+      'You approved on EVE Online. Check your connection, then try again.';
+
+  @override
+  String get nativeUnconfirmed =>
+      'Kaname couldn\'t confirm the sign-in. Try again.';
+
+  @override
+  String get nativeLostLink =>
+      'The character wasn\'t added. Sign in and try again.';
+
+  @override
+  String get nativeLostGrant =>
+      'The permission wasn\'t granted. Sign in and try again.';
+
+  @override
   String get gateUnreachableBody => 'Check your connection and try again.';
 
   @override

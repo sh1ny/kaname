@@ -35,13 +35,13 @@ Count data rows from 1. `red` means new or changed coverage, not a result from p
 | native-session → Use a code only by request | Start a code attempt | `app/test/esi_sso/native_waiting_sheet_test.dart` | Start a code attempt | green |
 | native-session → Use a code only by request | Correct a code | `app/test/esi_sso/native_waiting_sheet_test.dart` | Correct a code | green |
 | native-session → Use a code only by request | A code no longer works | `app/test/esi_sso/native_waiting_sheet_test.dart` | A code no longer works | green |
-| native-session → Complete only the current action | Sign-in succeeds | `app/test/esi_sso/native_sign_in_page_test.dart` | Sign-in succeeds | red |
-| native-session → Complete only the current action | EVE cancels or fails | `app/test/esi_sso/native_sign_in_page_test.dart` | EVE cancels or fails | red |
-| native-session → Complete only the current action | Sign-in confirmation is uncertain | `app/test/esi_sso/native_sign_in_page_test.dart` | Sign-in confirmation is uncertain | red |
-| native-session → Complete only the current action | A pilot abandons an issued but unconfirmed session | `app/test/esi_sso/native_sign_in_page_test.dart` | A pilot abandons an issued but unconfirmed session | red |
-| native-session → Complete only the current action | Confirm a character action | `app/test/esi_sso/native_character_return_test.dart` | Confirm a character action | red |
-| native-session → Complete only the current action | A character action cannot finish | `app/test/esi_sso/native_character_return_test.dart` | A character action cannot finish | red |
-| native-session → Complete only the current action | A character write might have committed | `app/test/esi_sso/native_character_return_test.dart` | A character write might have committed | red |
+| native-session → Complete only the current action | Sign-in succeeds | `app/test/esi_sso/native_sign_in_page_test.dart` | Sign-in succeeds | green |
+| native-session → Complete only the current action | EVE cancels or fails | `app/test/esi_sso/native_sign_in_page_test.dart` | EVE cancels or fails | green |
+| native-session → Complete only the current action | Sign-in confirmation is uncertain | `app/test/esi_sso/native_sign_in_page_test.dart` | Sign-in confirmation is uncertain | green |
+| native-session → Complete only the current action | A pilot abandons an issued but unconfirmed session | `app/test/esi_sso/native_sign_in_page_test.dart` | A pilot abandons an issued but unconfirmed session | green |
+| native-session → Complete only the current action | Confirm a character action | `app/test/esi_sso/native_character_return_test.dart` | Confirm a character action | green |
+| native-session → Complete only the current action | A character action cannot finish | `app/test/esi_sso/native_character_return_test.dart` | A character action cannot finish | green |
+| native-session → Complete only the current action | A character write might have committed | `app/test/esi_sso/native_character_return_test.dart` | A character write might have committed | green |
 | native-session → Resume an interrupted phone attempt | The phone closes the app during approval | `app/test/esi_sso/phone_return_test.dart` | The phone closes the app during approval | red |
 | native-session → Resume an interrupted phone attempt | A phone cannot recover | `app/test/esi_sso/phone_return_test.dart` | A phone cannot recover | red |
 | native-session → Resume an interrupted phone attempt | A phone cannot save the attempt | `app/test/esi_sso/phone_return_test.dart` | A phone cannot save the attempt | red |
@@ -81,7 +81,7 @@ Count data rows from 1. `red` means new or changed coverage, not a result from p
 | esi-sso → A connected desktop can move reading for a linked character | Take an alt to this computer | `app/test/esi_sso/native_sso_test.dart`; `server/kaname_server/test/integration/esi/holder_handoff_test.dart` | Take an alt to this computer | green |
 | esi-sso → A connected desktop can move reading for a linked character | The wrong approval returns to the computer | `app/test/esi_sso/native_sso_test.dart` | The wrong approval returns to the computer: $fault | green |
 | esi-sso → A connected desktop can move reading for a linked character | Reservation confirmation loses authority | `app/test/esi_sso/native_sso_test.dart`; `server/kaname_server/test/integration/esi/holder_handoff_test.dart` | Reservation confirmation loses authority | green |
-| esi-sso → A connected desktop can move reading for a linked character | Move back under a different signer | `app/test/esi_sso/native_sso_test.dart`; `server/kaname_server/test/integration/esi/holder_handoff_test.dart`; `app/test/esi_sso/native_character_return_test.dart` | Move back under a different signer | red |
+| esi-sso → A connected desktop can move reading for a linked character | Move back under a different signer | `app/test/esi_sso/native_sso_test.dart`; `server/kaname_server/test/integration/esi/holder_handoff_test.dart`; `app/test/esi_sso/native_character_return_test.dart` | Move back under a different signer | green |
 | esi-sso → A connected desktop can move reading for a linked character | Wrong computer or server | `app/test/esi_sso/native_sso_test.dart`; `server/kaname_server/test/integration/esi/holder_handoff_test.dart` | Wrong computer or server | green |
 | esi-sso → A connected desktop can move reading for a linked character | Lost move response and restart | `app/test/esi_sso/native_sso_test.dart`; `server/kaname_server/test/integration/esi/holder_handoff_test.dart` | Lost move response and restart | green |
 | esi-sso → A connected desktop can move reading for a linked character | A desktop removes a local permission | `app/test/esi_sso/native_sso_test.dart` | A desktop removes a local permission | green |
@@ -191,10 +191,10 @@ Use the row number to find the test and run the whole file, not just the named e
 
 ## 11. Confirm sign-in and reconcile character actions
 
-- [ ] 11.1 Write failing rows 30 to 33 for member, guest, no access, EVE cancellation, refusal and outage. Interleave lost completion, delayed viewer, timeout, retry, duplicate answer, actor change and cancellation after issuance. Prove a viewer retry does not repeat issuance.
-- [ ] 11.2 Connect completion to the account owner and saved-session rules. Share one foreground budget across completion and viewer. Keep only the necessary retry material in memory. Attempt exact revocation once for an abandoned, unadopted session. Pass rows 30 to 33 and mark them green. Re-run rows 1 to 17, 49 and 63 through the new path.
-- [ ] 11.3 Write failing rows 34 to 36 and extend row 76 with a failing test for the new approval after Return. Exercise Add, repeated link, sign in again and permission via automatic and requested code paths. Interleave actor replacement, membership, target, ownership, revision and grant changes with completion, disclosure and reload.
-- [ ] 11.4 Route every connected character entry point through the same owner. Reuse existing disclosure, transfer and Undo rules. Preserve confirmed moves. Carry C6 into "Complete only the current action". On uncertain writes invalidate and reload once without replay, distinguishing successful reload from refresh failure. Pass rows 34 to 36 and 76 and mark them green. Re-run 64 to 75 and 77 to 85. Check the help for all four actions and correct any mismatch in this group.
+- [x] 11.1 Write failing rows 30 to 33 for member, guest, no access, EVE cancellation, refusal and outage. Interleave lost completion, delayed viewer, timeout, retry, duplicate answer, actor change and cancellation after issuance. Prove a viewer retry does not repeat issuance.
+- [x] 11.2 Connect completion to the account owner and saved-session rules. Share one foreground budget across completion and viewer. Keep only the necessary retry material in memory. Attempt exact revocation once for an abandoned, unadopted session. Pass rows 30 to 33 and mark them green. Re-run rows 1 to 17, 49 and 63 through the new path.
+- [x] 11.3 Write failing rows 34 to 36 and extend row 76 with a failing test for the new approval after Return. Exercise Add, repeated link, sign in again and permission via automatic and requested code paths. Interleave actor replacement, membership, target, ownership, revision and grant changes with completion, disclosure and reload.
+- [x] 11.4 Route every connected character entry point through the same owner. Reuse existing disclosure, transfer and Undo rules. Preserve confirmed moves. Carry C6 into "Complete only the current action". On uncertain writes invalidate and reload once without replay, distinguishing successful reload from refresh failure. Pass rows 34 to 36 and 76 and mark them green. Re-run 64 to 75 and 77 to 85. Check the help for all four actions and correct any mismatch in this group.
 
 ## 12. Resume only the original phone attempt
 

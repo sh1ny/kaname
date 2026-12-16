@@ -71,8 +71,10 @@ class _SheetState extends ConsumerState<_Sheet> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       switch (widget.view.step) {
-        case NativeStep.launchFailed ||
+        case NativeStep.retryConfirmation ||
+            NativeStep.launchFailed ||
             NativeStep.timeout ||
+            NativeStep.reloaded ||
             NativeStep.unsupported:
           _primary.requestFocus();
         case NativeStep.enter || NativeStep.empty || NativeStep.incorrect:
@@ -239,6 +241,11 @@ class _SheetState extends ConsumerState<_Sheet> {
         line(l.nativeValidity);
         button(l.unlinkClose, _owner.cancel);
         button(l.nativeFresh, _owner.useCode, primary: true);
+      case NativeStep.retryConfirmation:
+        title = l.nativeRetryFinish;
+        line(l.nativeRetryHelp);
+        cancel();
+        retry();
       case NativeStep.checking:
         title = l.nativeChecking;
       case NativeStep.unsupported:
@@ -250,7 +257,19 @@ class _SheetState extends ConsumerState<_Sheet> {
         };
         line('$text ${l.nativeUpdateHelp}');
         button(l.unlinkClose, _owner.cancel, primary: true);
-      case NativeStep.starting || NativeStep.offline || NativeStep.busy:
+      case NativeStep.reloaded:
+        title = l.writeUnconfirmed;
+        button(l.unlinkClose, _owner.cancel, primary: true);
+      case NativeStep.granted ||
+          NativeStep.lostActor ||
+          NativeStep.confirmed ||
+          NativeStep.cancelled ||
+          NativeStep.refused ||
+          NativeStep.eveDown ||
+          NativeStep.unconfirmed ||
+          NativeStep.starting ||
+          NativeStep.offline ||
+          NativeStep.busy:
         return const SizedBox.shrink();
     }
     final radius = narrow

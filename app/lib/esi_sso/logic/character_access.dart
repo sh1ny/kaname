@@ -532,10 +532,11 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
           renewal ? NativeAction.renew : NativeAction.permission,
           name: info.pilot.name,
           target: info.target,
+          current: () => _current(op) && state.details?.target == info.target,
           settle: (answer) async {
             if (answer == null) {
               _report(op, AccessResult.none);
-              return;
+              return AccessResult.none;
             }
             await _settle(
               op,
@@ -545,6 +546,9 @@ final class CharacterAccessNotifier extends Notifier<CharacterAccessState> {
                   answer.result == AccessResult.transferred ||
                   answer.result == AccessResult.unknown,
             );
+            return _same(op) && state.character == op.id
+                ? state.result
+                : AccessResult.stale;
           },
         );
   }

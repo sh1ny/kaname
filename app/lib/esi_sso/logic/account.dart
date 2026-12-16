@@ -780,6 +780,7 @@ final class AccountNotifier extends Notifier<AccountState> {
   Future<void> complete(
     ConnectedAttempt attempt, {
     required String code,
+    NativeReceipt? receipt,
   }) async {
     final before = state;
     final api = before.connected?.authority ?? _api;
@@ -811,6 +812,7 @@ final class AccountNotifier extends Notifier<AccountState> {
     final (outcome, updated) = await api.complete(
       attempt,
       code: code,
+      receipt: receipt,
       session: before.connected,
       onAddition: (answer) => addition = answer,
     );
@@ -849,6 +851,7 @@ final class AccountNotifier extends Notifier<AccountState> {
         rosterAction: attempt.linking,
       ),
     };
+    if (updated != null) receipt?.takeIssued();
     if (native != null && updated != null) {
       await _save(native, updated);
     }

@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/data/character_access.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/logic/character_access.dart';
@@ -16,6 +15,7 @@ import 'package:kaname_app/server/logic/server_target.dart';
 import 'support/character_server.dart';
 import 'support/gate_support.dart';
 import 'support/native_browser.dart' show Browser;
+import 'support/returning_computer.dart';
 import 'support/web_session_support.dart';
 
 void main() {
@@ -322,7 +322,7 @@ void main() {
       var releases = 0;
       var begins = 0;
       var submits = 0;
-      final desktop = _ReturningComputer();
+      final desktop = ReturningComputer();
       final session = await characterLogin((request) async {
         final body = jsonDecode(request.body) as Map<String, Object?>;
         switch (request.url.pathSegments.last) {
@@ -398,25 +398,4 @@ void main() {
       expect(submits, 2);
     });
   }
-}
-
-final class _ReturningComputer implements CharacterDesktop {
-  bool returned = false;
-  @override
-  Future<LocalReading> localReading(String origin, String character) async => (
-    phase: returned ? LocalPhase.absent : LocalPhase.reserved,
-    assignment: returned ? null : 2,
-    revision: 0,
-    generation: null,
-    canRemove: false,
-    needsApproval: false,
-  );
-  @override
-  Future<AccountNotice> returnTo(HolderRemote remote) =>
-      remote.release('a' * 43, '2');
-  @override
-  bool permitsServerGrant(String characterId) => true;
-  @override
-  Object? noSuchMethod(Invocation invocation) =>
-      throw StateError('Unexpected desktop command: ${invocation.memberName}');
 }

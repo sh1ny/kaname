@@ -239,8 +239,10 @@ computer, return to Kaname after the browser reports the result. On a
 phone, press **Open Kaname** if the browser stays open. Approval alone
 doesn't mean the app signed you in.
 
-**Open the page again** reopens the same request. If the browser still
-doesn't return, choose **The browser didn't hand back to Kaname?**, then
+For sign-in, **Open the page again** reopens the same request. For the
+other three actions, **Open EVE Online** does the same. Neither extends
+the five minutes. If the browser still doesn't return, choose
+**The browser didn't hand back to Kaname?**, then
 **Open EVE Online**. This abandons the old request. Approve the new one
 and enter the code only in the app that started it. Never share the code.
 If the request has ended, start again in Kaname.

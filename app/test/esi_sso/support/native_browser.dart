@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/data/native_return.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
@@ -67,12 +68,20 @@ final class Browser implements DesktopListener {
   );
   Future<void> pump(
     WidgetTester t, {
+    DesktopAccount? desktop,
     bool saved = false,
     bool phone = false,
   }) async {
     tester = t;
     app = await SavedApp.create(t, saved: saved);
-    shell = await app.pump(t, send, phone: phone, browser: this, launch: open);
+    shell = await app.pump(
+      t,
+      send,
+      phone: phone,
+      browser: this,
+      launch: open,
+      desktop: desktop,
+    );
     app.up();
     await t.pumpAndSettle();
   }

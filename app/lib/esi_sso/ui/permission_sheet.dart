@@ -271,7 +271,9 @@ final class _SheetState extends ConsumerState<_Sheet> {
         !_opened) {
       _opened = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!web && state.result == AccessResult.none) {
+        if (!web &&
+            (state.result == AccessResult.none ||
+                state.result == AccessResult.reloaded)) {
           _close();
         } else {
           _approved();

@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kaname_app/esi_sso/data/account_types.dart';
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/data/device_store.dart';
 import 'package:kaname_app/esi_sso/data/native_installation.dart';
@@ -144,6 +145,7 @@ final class SavedApp {
     ServerTarget? target,
     bool phone = false,
     bool localTest = false,
+    DesktopAccount? desktop,
     DesktopListener? browser,
     Future<bool> Function(Uri)? launch,
   }) async {
@@ -156,6 +158,8 @@ final class SavedApp {
       health: health,
       target: target ?? ConfiguredServer(base),
       extraOverrides: [
+        if (desktop != null)
+          desktopAccountProvider.overrideWith((_) async => desktop),
         if (browser != null) desktopListenerProvider.overrideWithValue(browser),
         if (launch != null) nativeLauncherProvider.overrideWithValue(launch),
         nativeInstallationProvider.overrideWithValue(

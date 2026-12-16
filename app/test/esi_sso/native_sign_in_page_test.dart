@@ -111,6 +111,183 @@ bool _enabled(WidgetTester tester) =>
     null;
 
 void main() {
+  for (final standing in ['member', 'guest', 'noAccess']) {
+    testWidgets('Sign-in succeeds: $standing only after confirmation', (
+      t,
+    ) async {
+      final b = Browser();
+      await b.pump(t);
+      b.app.standing = standing;
+      final viewer = Completer<http.Response>();
+      b.reply = (r) =>
+          r.url.path.endsWith('/viewer') ? viewer.future : b.app.auth(r);
+      await b.start();
+      final receipt = b.answer();
+      await t.pump();
+      expect(b.shell.container.read(accountProvider).connected, isNull);
+      expect(find.byType(AppFrame), findsNothing);
+      viewer.complete(b.app.viewer(standing: standing));
+      final page = await receipt;
+      await t.pumpAndSettle();
+      expect(page.html, contains('Native'));
+      expect(b.app.store.slot(SessionSlot.session).state, SlotState.eligible);
+      if (standing == 'noAccess') {
+        expect(find.text('Check again'), findsOneWidget);
+        expect(find.text('Sign out'), findsOneWidget);
+      } else {
+        expect(
+          b.shell.router.routeInformationProvider.value.uri.path,
+          '/settings/appearance',
+        );
+        expect(
+          find.text(
+            standing == 'guest'
+                ? 'Signed in as Native as a guest'
+                : 'Signed in as Native',
+          ),
+          findsOneWidget,
+        );
+      }
+      await b.answer();
+      expect(b.events.where((e) => e == 'complete'), hasLength(1));
+    });
+  }
+  for (final (status, words) in [
+    ('cancelled', 'Sign-in cancelled. Nothing changed.'),
+    ('refused', "Kaname couldn't finish signing you in. Nothing was saved."),
+    (
+      'unavailable',
+      "EVE Online's sign-in isn't answering. Try again when it's back.",
+    ),
+  ]) {
+    testWidgets('EVE cancels or fails: $status', (t) async {
+      final b = Browser();
+      await b.pump(t);
+      b.reply = (_) async => http.Response(jsonEncode({'status': status}), 200);
+      await b.start();
+      await b.answer();
+      await t.pumpAndSettle();
+      expect(find.text(words), findsOneWidget);
+      expect(b.shell.container.read(accountProvider).connected, isNull);
+      expect(b.events, isNot(contains('viewer')));
+      await b.start();
+      expect(b.starts, 2);
+      await b.press('Cancel');
+    });
+  }
+  for (final lost in [false, true]) {
+    testWidgets('Sign-in confirmation is uncertain: lost=$lost', (t) async {
+      final b = Browser();
+      await b.pump(t);
+      b.reply = (_) async {
+        if (lost) throw http.ClientException('lost');
+        return http.Response('{"status":"busy"}', 429);
+      };
+      await b.start();
+      await b.answer();
+      await t.pumpAndSettle();
+      expect(
+        find.text("Kaname can't reach the server to finish"),
+        findsOneWidget,
+      );
+      b.reply = (_) async => http.Response('{"status":"ended"}', 400);
+      await b.press('Try again');
+      expect(
+        find.text("Kaname couldn't confirm the sign-in. Try again."),
+        findsOneWidget,
+      );
+      final bodies = b.requests
+          .where((r) => r.url.path.endsWith('/complete'))
+          .map((r) => r.body)
+          .toList();
+      expect(bodies, [bodies.first, bodies.first]);
+      expect(b.starts, 1);
+    });
+  }
+  testWidgets(
+    'Sign-in confirmation is uncertain: one budget and no second issuance',
+    (t) async {
+      final b = Browser();
+      await b.pump(t);
+      final issue = Completer<http.Response>();
+      final viewer = Completer<http.Response>();
+      b.reply = (r) =>
+          r.url.path.endsWith('/complete') ? issue.future : viewer.future;
+      await b.start();
+      final receipt = b.answer();
+      await t.pump();
+      await t.pump(const Duration(seconds: 7));
+      issue.complete(b.app.viewer(overrides: {'session': b.app.token}));
+      await t.pump();
+      expect(b.events.last, 'viewer');
+      await t.pump(const Duration(seconds: 3));
+      await t.pumpAndSettle();
+      expect(
+        find.text("Kaname can't reach the server to finish"),
+        findsOneWidget,
+      );
+      expect((await receipt).html, contains('confirm the sign-in'));
+      b.reply = null;
+      await b.press('Try again');
+      viewer.complete(http.Response('{}', 401));
+      await t.pumpAndSettle();
+      expect(b.events.where((e) => e == 'complete'), hasLength(1));
+      expect(b.events.where((e) => e == 'viewer'), hasLength(2));
+      expect(
+        b.shell.container.read(accountProvider).connected?.pilot.name,
+        'Native',
+      );
+      expect(b.events, isNot(contains('sign-out')));
+    },
+  );
+  for (final reason in ['cancel', 'expiry', 'address']) {
+    testWidgets('A pilot abandons an issued but unconfirmed session: $reason', (
+      t,
+    ) async {
+      final b = Browser();
+      await b.pump(t);
+      final revoke = Completer<http.Response>();
+      b.reply = (r) => switch (r.url.pathSegments.last) {
+        'viewer' => Future.value(http.Response('{}', 503)),
+        'sign-out' => revoke.future,
+        _ => b.app.auth(r),
+      };
+      await b.start();
+      await b.answer();
+      await t.pumpAndSettle();
+      if (reason == 'cancel') {
+        await b.press('Cancel');
+      } else if (reason == 'expiry') {
+        await t.pump(const Duration(minutes: 5));
+        await t.pumpAndSettle();
+        expect(
+          find.textContaining("couldn't confirm the sign-in"),
+          findsOneWidget,
+        );
+      } else {
+        await b.shell.container
+            .read(serverTargetProvider.notifier)
+            .change('https://new.test/api/');
+        await t.pump();
+        b.app.up();
+        await t.pumpAndSettle();
+      }
+      final request = b.requests.singleWhere(
+        (r) => r.url.path.endsWith('/sign-out'),
+      );
+      expect(request.url.origin, b.app.base.origin);
+      expect(request.headers['authorization'], 'Bearer ${b.app.token}');
+      expect(b.app.store.slot(SessionSlot.session).state, SlotState.empty);
+      if (reason != 'address') {
+        await b.start();
+        expect(b.starts, 2);
+        await b.press('Cancel');
+      }
+      revoke.complete(http.Response('{}', 503));
+      await t.pump();
+      expect(b.events.where((e) => e == 'sign-out'), hasLength(1));
+    });
+  }
   testWidgets('Restart a connected native app', (tester) async {
     final app = await SavedApp.create(tester);
     await app.restart(tester);
@@ -704,7 +881,7 @@ void main() {
         ),
       );
       expect(
-        find.text(lookupAppLocalizations(const Locale('en')).esiBlocked),
+        find.text(lookupAppLocalizations(const Locale('en')).gateWordsFailed),
         findsOne,
       );
     }, () => client);

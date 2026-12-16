@@ -35,6 +35,15 @@ enum NativeStep {
   empty,
   incorrect,
   spent,
+  retryConfirmation,
+  unconfirmed,
+  cancelled,
+  refused,
+  eveDown,
+  confirmed,
+  granted,
+  reloaded,
+  lostActor,
 }
 
 /// Only presentation data crosses into the widget tree.
@@ -68,6 +77,13 @@ final class NativeView {
 
   /// Start errors leave the signed-out controls in place.
   bool get inline =>
+      step == NativeStep.granted ||
+      step == NativeStep.lostActor ||
+      step == NativeStep.confirmed ||
+      step == NativeStep.cancelled ||
+      step == NativeStep.refused ||
+      step == NativeStep.eveDown ||
+      step == NativeStep.unconfirmed ||
       step == NativeStep.busy ||
       step == NativeStep.offline ||
       step == NativeStep.unsupported && action == NativeAction.signIn;
@@ -81,7 +97,8 @@ typedef _Intent = ({
   ConnectedSession? actor,
   int membership,
   Uri base,
-  Future<void> Function(ApprovalResult?)? settle,
+  bool Function()? current,
+  Future<AccessResult> Function(ApprovalResult?)? settle,
 });
 
 final class _Wait {
@@ -98,6 +115,9 @@ final class _Wait {
   bool submitting = false;
   bool launching = false;
   bool released = false;
+  final receipt = NativeReceipt();
+  String? answer;
+  bool uncertain = false;
 }
 
 /// Holds one revocable capability for all four native browser actions.
@@ -127,7 +147,11 @@ final class NativeFlow extends Notifier<NativeView?> {
   }
 
   void _invalidate() {
-    if (_active?.submitting == false) _drop();
+    if (_active?.submitting == false ||
+        state?.step == NativeStep.confirmed ||
+        state?.step == NativeStep.granted) {
+      _drop();
+    }
   }
 
   bool _owns(_Wait w) => ref.mounted && identical(_active, w);
@@ -160,7 +184,8 @@ final class NativeFlow extends Notifier<NativeView?> {
     String? name,
     PermissionTarget? target,
     String destination = '/',
-    Future<void> Function(ApprovalResult?)? settle,
+    bool Function()? current,
+    Future<AccessResult> Function(ApprovalResult?)? settle,
   }) async {
     if (_active != null) return;
     final account = ref.read(accountProvider);
@@ -181,6 +206,7 @@ final class NativeFlow extends Notifier<NativeView?> {
       actor: actor,
       membership: ref.read(membershipEpochProvider),
       base: server.uri,
+      current: current,
       settle: settle,
     ));
   }
@@ -344,14 +370,32 @@ final class NativeFlow extends Notifier<NativeView?> {
     }
   }
 
+  void _abandon(_Wait w) {
+    final issued = w.receipt.takeIssued();
+    if (issued == null ||
+        ref.mounted &&
+            ref.read(accountProvider).connected?.credential ==
+                issued.credential) {
+      return;
+    }
+    final client = w.transport();
+    issued
+        .revoke(client: client)
+        .timeout(_call)
+        .whenComplete(client.close)
+        .ignore();
+  }
+
   void _end(_Wait w, {required bool release}) {
+    _abandon(w);
+    w.answer = null;
     w.expiry?.cancel();
     _retire(w);
     final attempt = w.attempt;
     w.attempt = null;
     if (attempt == null) return;
     w.listener?.retire(attempt.id);
-    if (release) _track(w.intent.base, _release(w, attempt));
+    if (release && !w.uncertain) _track(w.intent.base, _release(w, attempt));
   }
 
   void _drop() {
@@ -373,6 +417,10 @@ final class NativeFlow extends Notifier<NativeView?> {
   void _expire(_Wait w) {
     if (!_owns(w) || w.submitting) return;
     _end(w, release: false);
+    if (w.uncertain) {
+      _failed(w, NativeStep.unconfirmed);
+      return;
+    }
     _show(w, w.typed ? NativeStep.spent : NativeStep.timeout);
   }
 
@@ -380,6 +428,10 @@ final class NativeFlow extends Notifier<NativeView?> {
   Future<void> retry() async {
     final w = _active;
     if (w == null || !_current(w) || w.submitting) return;
+    if (state?.step == NativeStep.retryConfirmation) {
+      await _submit(w, w.answer ?? '');
+      return;
+    }
     if (w.attempt != null) {
       await _launch(w, again: state?.step == NativeStep.waiting);
       return;
@@ -403,7 +455,9 @@ final class NativeFlow extends Notifier<NativeView?> {
     } finally {
       w.launching = false;
     }
-    if (!_current(w) || w.attempt == null || w.submitting) return;
+    if (!_current(w) || w.attempt == null || w.submitting || w.uncertain) {
+      return;
+    }
     if (state?.step == NativeStep.explain) return;
     _show(
       w,
@@ -420,6 +474,7 @@ final class NativeFlow extends Notifier<NativeView?> {
     if (w == null ||
         !_current(w) ||
         w.typed ||
+        w.uncertain ||
         w.submitting ||
         w.attempt == null) {
       return NativeReturnPage.ended;
@@ -468,6 +523,7 @@ final class NativeFlow extends Notifier<NativeView?> {
   Future<void> submit(String entry) async {
     final w = _active;
     if (w == null ||
+        w.uncertain ||
         !w.typed ||
         !_current(w) ||
         w.submitting ||
@@ -483,29 +539,55 @@ final class NativeFlow extends Notifier<NativeView?> {
   }
 
   Future<NativeReturnPage> _submit(_Wait w, String code) async {
+    if (w.intent.current?.call() == false) {
+      cancel();
+      return NativeReturnPage.ended;
+    }
     w.submitting = true;
     _show(w, NativeStep.checking);
     final attempt = w.attempt!;
     if (w.intent.target != null) {
       final result = await w.intent.actor!.completeCharacter(attempt, code);
       if (!_owns(w)) return NativeReturnPage.ended;
-      if (w.typed &&
-          (result.result == AccessResult.invalidCode ||
-              result.result == AccessResult.expired)) {
+      if (result.result == AccessResult.invalidCode ||
+          w.typed && result.result == AccessResult.expired) {
         w.submitting = false;
         if (result.result == AccessResult.invalidCode && w.expiry!.isActive) {
-          _show(w, NativeStep.incorrect);
+          _show(w, w.typed ? NativeStep.incorrect : NativeStep.waiting);
         } else {
           _expire(w);
         }
         return NativeReturnPage.ended;
       }
-      await w.intent.settle?.call(result);
+      final settled = await w.intent.settle?.call(result);
       if (!_owns(w)) return NativeReturnPage.ended;
-      _drop();
+      final actor = ref.read(accountProvider).connected;
+      if (actor == null) {
+        _end(w, release: false);
+        _failed(w, NativeStep.lostActor);
+        return NativeReturnPage.ended;
+      }
+      if (actor.credential != w.intent.actor!.credential ||
+          settled == AccessResult.stale) {
+        _drop();
+        return NativeReturnPage.ended;
+      }
+      if (settled == AccessResult.granted) {
+        _end(w, release: false);
+        _failed(w, NativeStep.granted);
+      } else if (settled == AccessResult.reloaded) {
+        _end(w, release: false);
+        w.submitting = false;
+        _show(w, NativeStep.reloaded);
+      } else {
+        _drop();
+      }
       final outcome = switch (result.result) {
         AccessResult.granted => NativeDesktopResult.granted,
         AccessResult.wrongCharacter => NativeDesktopResult.wrongCharacter,
+        AccessResult.cancelled => NativeDesktopResult.cancelled,
+        AccessResult.eveDown ||
+        AccessResult.busy => NativeDesktopResult.unavailable,
         AccessResult.missingSkills => NativeDesktopResult.missingSkills,
         AccessResult.unknown => NativeDesktopResult.uncertainChange,
         _ => NativeDesktopResult.refused,
@@ -515,31 +597,116 @@ final class NativeFlow extends Notifier<NativeView?> {
         name: outcome.named ? w.intent.name : null,
       );
     }
-    await ref.read(accountProvider.notifier).complete(attempt, code: code);
-    if (!_owns(w)) return NativeReturnPage.ended;
+    await ref
+        .read(accountProvider.notifier)
+        .complete(attempt, code: code, receipt: w.receipt);
+    if (!_owns(w)) {
+      _abandon(w);
+      return NativeReturnPage.ended;
+    }
     final account = ref.read(accountProvider);
-    if (w.typed &&
-        account is AccountIdle &&
+    if (w.intent.action == NativeAction.signIn) {
+      final result = w.receipt.decision;
+      if (account.connected == null) {
+        if (result == NativeDecision.invalid &&
+            !w.uncertain &&
+            w.expiry!.isActive) {
+          w.submitting = false;
+          _show(w, w.typed ? NativeStep.incorrect : NativeStep.waiting);
+          return NativeReturnPage.ended;
+        }
+        if (result == NativeDecision.uncertain &&
+            account is AccountIdle &&
+            account.notice == AccountNotice.unavailable &&
+            w.expiry!.isActive) {
+          w.submitting = false;
+          w.uncertain = true;
+          w.answer = w.receipt.issued ? null : code;
+          _show(w, NativeStep.retryConfirmation);
+          return NativeReturnPage.desktop(NativeDesktopResult.uncertain);
+        }
+        if (!w.uncertain &&
+            w.typed &&
+            (result == NativeDecision.ended ||
+                result == NativeDecision.invalid)) {
+          w.submitting = false;
+          _expire(w);
+          return NativeReturnPage.ended;
+        }
+        final (step, page) = switch (result) {
+          NativeDecision.cancelled => (
+            NativeStep.cancelled,
+            NativeDesktopResult.cancelled,
+          ),
+          NativeDecision.refused => (
+            NativeStep.refused,
+            NativeDesktopResult.refused,
+          ),
+          NativeDecision.unavailable => (
+            NativeStep.eveDown,
+            NativeDesktopResult.unavailable,
+          ),
+          NativeDecision.busy => (
+            NativeStep.busy,
+            NativeDesktopResult.unavailable,
+          ),
+          _
+              when account is AccountIdle &&
+                  account.notice == AccountNotice.blocked =>
+            (NativeStep.refused, NativeDesktopResult.refused),
+          _ => (NativeStep.unconfirmed, NativeDesktopResult.uncertain),
+        };
+        _end(w, release: false);
+        _failed(w, step);
+        return NativeReturnPage.desktop(page);
+      }
+      if (ref.read(sessionSaveProvider) == SessionSave.none &&
+          account.connected!.pilot.standing != AccountStanding.noAccess) {
+        _end(w, release: false);
+        _failed(w, NativeStep.confirmed);
+      } else {
+        _drop();
+      }
+      final pilot = account.connected!.pilot;
+      return NativeReturnPage.desktop(switch (pilot.standing) {
+        AccountStanding.member => NativeDesktopResult.signedIn,
+        AccountStanding.guest => NativeDesktopResult.guest,
+        AccountStanding.noAccess => NativeDesktopResult.noAccess,
+      }, name: pilot.name);
+    }
+    if (account.connected == null) {
+      _end(w, release: false);
+      _failed(w, NativeStep.lostActor);
+      return NativeReturnPage.ended;
+    }
+    if (account.connected?.credential != w.intent.actor?.credential) {
+      _drop();
+      return NativeReturnPage.ended;
+    }
+    if (account is AccountIdle &&
         (account.notice == AccountNotice.pending ||
-            account.notice == AccountNotice.cancelled)) {
+            w.typed && w.receipt.decision == NativeDecision.ended)) {
       w.submitting = false;
       if (account.notice == AccountNotice.pending && w.expiry!.isActive) {
-        _show(w, NativeStep.incorrect);
+        _show(w, w.typed ? NativeStep.incorrect : NativeStep.waiting);
       } else {
         _expire(w);
       }
       return NativeReturnPage.ended;
     }
-    final session = account.connected;
     _drop();
-    if (session == null) {
-      return NativeReturnPage.desktop(NativeDesktopResult.uncertain);
+    if (account case AccountIdle(:final addition, :final unknownLink)) {
+      return switch (addition) {
+        AddedCharacter(:final name) || RepeatAddition(:final name) =>
+          NativeReturnPage.desktop(NativeDesktopResult.added, name: name),
+        _ when unknownLink => NativeReturnPage.desktop(
+          NativeDesktopResult.uncertainChange,
+        ),
+        _ when w.receipt.decision == NativeDecision.cancelled =>
+          NativeReturnPage.desktop(NativeDesktopResult.cancelled),
+        _ => NativeReturnPage.desktop(NativeDesktopResult.refused),
+      };
     }
-    final pilot = session.pilot;
-    return NativeReturnPage.desktop(switch (pilot.standing) {
-      AccountStanding.member => NativeDesktopResult.signedIn,
-      AccountStanding.guest => NativeDesktopResult.guest,
-      AccountStanding.noAccess => NativeDesktopResult.noAccess,
-    }, name: pilot.name);
+    return NativeReturnPage.ended;
   }
 }

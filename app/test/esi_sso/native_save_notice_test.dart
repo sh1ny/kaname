@@ -136,7 +136,10 @@ void main() {
         localTest: true,
       );
       app.up();
-      await app.login(t, h);
+      await h.container
+          .read(nativeFlowProvider.notifier)
+          .start(NativeAction.signIn);
+      await t.pumpAndSettle();
       expect(h.container.read(accountProvider).connected, isNull);
       expect(app.keys.operations, 0);
       expect(app.requests, isEmpty);

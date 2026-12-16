@@ -48,7 +48,19 @@ class GateHost extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final gate = ref.watch(gateProvider);
     if (gate is! GateOpen) return GatePage(gate: gate, location: location);
-    final notice = ref.watch(signInProvider.select((state) => state.notice));
+    final native = ref.watch(nativeFlowProvider);
+    final confirmed = native?.step == NativeStep.confirmed;
+    final pilot = confirmed
+        ? ref.watch(accountProvider).connected?.pilot
+        : null;
+    final notice = native?.step == NativeStep.granted
+        ? const WriteNotice(WriteWords.granted)
+        : pilot == null
+        ? ref.watch(signInProvider.select((state) => state.notice))
+        : SignedInNotice(
+            pilot.name,
+            guest: pilot.standing == AccountStanding.guest,
+          );
     return Column(
       children: [
         const _SaveNotice(),
@@ -90,6 +102,9 @@ class GateNoticeBar extends ConsumerWidget {
       ),
       SignedInNotice(:final name) => l10n.gateSignedInAs(name),
       ReplacedNotice() => l10n.gateReplaced,
+      WriteNotice(words: WriteWords.granted)
+          when ref.watch(nativeFlowProvider)?.step == NativeStep.granted =>
+        l10n.characterApproved(ref.read(nativeFlowProvider)!.name!),
       WriteNotice(:final words) => _writeText(l10n, words),
     };
     return Material(
@@ -114,7 +129,13 @@ class GateNoticeBar extends ConsumerWidget {
               ),
               TextButton(
                 key: SignInKeys.noticeDismiss,
-                onPressed: ref.read(signInProvider.notifier).dismissNotice,
+                onPressed:
+                    ref.watch(nativeFlowProvider)?.step ==
+                            NativeStep.confirmed ||
+                        ref.watch(nativeFlowProvider)?.step ==
+                            NativeStep.granted
+                    ? ref.read(nativeFlowProvider.notifier).cancel
+                    : ref.read(signInProvider.notifier).dismissNotice,
                 child: Text(l10n.gateNoticeDismiss),
               ),
             ],
@@ -750,6 +771,14 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                 child: _Body(switch (native.step) {
                   NativeStep.unsupported =>
                     '${l10n.nativeUpdate} ${l10n.nativeUpdateHelp}',
+                  NativeStep.cancelled => l10n.gateWordsCancelled,
+                  NativeStep.refused => l10n.gateWordsFailed,
+                  NativeStep.eveDown => l10n.gateWordsEveDown,
+                  NativeStep.unconfirmed => l10n.nativeUnconfirmed,
+                  NativeStep.lostActor =>
+                    native.action == NativeAction.link
+                        ? l10n.nativeLostLink
+                        : l10n.nativeLostGrant,
                   NativeStep.busy => l10n.nativeBusy,
                   _ => l10n.nativeOffline,
                 }),

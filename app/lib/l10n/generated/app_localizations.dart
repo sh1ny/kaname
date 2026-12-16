@@ -8123,6 +8123,36 @@ abstract class AppLocalizations {
   /// **'Get a new code'**
   String get nativeFresh;
 
+  /// Connected native approval: retry finish.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname can\'t reach the server to finish'**
+  String get nativeRetryFinish;
+
+  /// Connected native approval: retry help.
+  ///
+  /// In en, this message translates to:
+  /// **'You approved on EVE Online. Check your connection, then try again.'**
+  String get nativeRetryHelp;
+
+  /// Connected native approval: unconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t confirm the sign-in. Try again.'**
+  String get nativeUnconfirmed;
+
+  /// Connected native approval: lost link.
+  ///
+  /// In en, this message translates to:
+  /// **'The character wasn\'t added. Sign in and try again.'**
+  String get nativeLostLink;
+
+  /// Connected native approval: lost grant.
+  ///
+  /// In en, this message translates to:
+  /// **'The permission wasn\'t granted. Sign in and try again.'**
+  String get nativeLostGrant;
+
   /// Body of the unreachable page.
   ///
   /// In en, this message translates to:
