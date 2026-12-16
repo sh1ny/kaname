@@ -216,6 +216,34 @@ void main() {
       expect(store.slot(session), replacement);
     });
 
+    for (final saving in [true, false]) {
+      test(
+        'A contended restore leaves the live owner free to ${saving ? "save" : "roll back"}',
+        () async {
+          final original = (await save(old))!;
+          final other = await NativeSessionStore.open(directory, keys);
+          addTearDown(other.close);
+          if (saving) {
+            keys.pauseWrite();
+            final pending = save(fresh);
+            await keys.entered!.future;
+            try {
+              await expectLater(other.restore(session, base), throwsStateError);
+            } finally {
+              keys.release!.complete();
+            }
+            expect(await pending, isNotNull);
+            expect(await read(), fresh);
+          } else {
+            final fence = await store.fence(session, original);
+            await expectLater(other.restore(session, base), throwsStateError);
+            expect(fence!.rollback(), isTrue);
+            expect(await read(), old);
+          }
+        },
+      );
+    }
+
     test('An old save finishes last', () async {
       final initial = (await save(old))!;
       keys.pauseWrite();

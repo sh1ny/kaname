@@ -11,6 +11,8 @@ import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/esi_sso/ui/sign_in_keys.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart';
 
 import 'support/native_browser.dart' show Browser;
 import 'support/native_installation.dart';
@@ -151,6 +153,7 @@ void main() {
 
     Future<void> put({
       NativeAction action = NativeAction.signIn,
+      String? attemptId,
       bool typed = false,
       String? generation,
     }) async {
@@ -158,7 +161,7 @@ void main() {
         app.store.slot(SessionSlot.attempt),
         SavedApproval(
           app.base,
-          id: id,
+          id: attemptId ?? id,
           proof: 'p' * 43,
           launch: Uri.parse('https://login.eveonline.com/authorize'),
           action: action,
@@ -212,6 +215,81 @@ void main() {
 
     Iterable<http.Request> completions() =>
         calls.where((r) => r.url.path.endsWith('/complete'));
+    for (final mode in ['locked', 'blocked', 'expired']) {
+      testWidgets('An interrupted phone return waits for storage: $mode', (
+        tester,
+      ) async {
+        await create(tester);
+        await put();
+        final journal = sqlite3.open(
+          p.join(app.directory.path, 'connected.sqlite'),
+        );
+        addTearDown(journal.close);
+        final original = app.store.slot(SessionSlot.session);
+        if (mode == 'blocked') {
+          journal.execute("UPDATE installation SET session_generation='x'");
+        } else {
+          app.keys.locked = true;
+        }
+        await cold();
+        expect(completions(), isEmpty);
+        expect(find.textContaining("can't finish here"), findsNothing);
+        if (mode == 'blocked') {
+          journal.execute('UPDATE installation SET session_generation=?', [
+            original.generation,
+          ]);
+        } else {
+          app.keys.locked = false;
+        }
+        if (mode == 'expired') now = start.add(const Duration(minutes: 5));
+        await t.tap(find.byKey(SignInKeys.tryAgain));
+        await t.pumpAndSettle();
+        if (mode == 'expired') {
+          expect(completions(), isEmpty);
+          expect(
+            find.textContaining('This sign-in ended before it finished.'),
+            findsOneWidget,
+          );
+        } else {
+          expect(completions(), hasLength(1));
+          expect(
+            jsonDecode(completions().single.body),
+            containsPair('proof', 'p' * 43),
+          );
+          expect(find.text('Signed in as Native'), findsOneWidget);
+        }
+      });
+    }
+    testWidgets('A fresh sign-in while locked accepts only its own return', (
+      tester,
+    ) async {
+      await create(tester);
+      final earlier = 'z' * 43;
+      await put(attemptId: earlier);
+      app.keys.locked = true;
+      final b = Browser()..app = app;
+      final h = await app.pump(
+        t,
+        b.send,
+        phone: true,
+        clock: () => now,
+        launch: b.open,
+      );
+      app.up();
+      await t.pumpAndSettle();
+      await h.container
+          .read(nativeFlowProvider.notifier)
+          .start(NativeAction.signIn);
+      launches.add(link.replaceFirst(id, earlier));
+      await warm();
+      await t.pumpAndSettle();
+      expect(h.container.read(accountProvider).connected, isNull);
+      launches.add(link.replaceFirst(id, b.id));
+      await warm();
+      await t.pumpAndSettle();
+      expect(h.container.read(accountProvider).connected?.pilot.name, 'Native');
+    });
+
     testWidgets('The phone closes the app during approval', (tester) async {
       await create(tester);
       await put();

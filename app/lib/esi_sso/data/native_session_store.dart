@@ -184,6 +184,8 @@ PRAGMA user_version=1;
     Uri base, {
     SlotState state = SlotState.eligible,
   }) async {
+    // Only the lease owner can infer that a suspension outlived its writer.
+    final writer = _writer;
     var current = slot(key);
     if (current.state == SlotState.suspended) {
       final empty = _empty();
@@ -195,7 +197,7 @@ PRAGMA user_version=1;
             current.target != _digest(base.toString()))) {
       return null;
     }
-    return _writer.run((keys) async {
+    return writer.run((keys) async {
       if (slot(key) != current) return null;
       final value = await _existing(keys, key);
       if (slot(key) != current) return null;

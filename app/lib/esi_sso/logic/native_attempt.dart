@@ -169,7 +169,7 @@ final class _Wait {
 final class NativeFlow extends Notifier<NativeView?> {
   _Wait? _active;
   final _tails = <Uri, Future<void>>{};
-  bool _restoring = false;
+  PhoneReturnInbox? _pendingInbox;
   String? _handled;
   int _revision = 0;
   static const _window = Duration(minutes: 5);
@@ -189,15 +189,28 @@ final class NativeFlow extends Notifier<NativeView?> {
     if (native != null && native.phone) {
       final inbox = PhoneReturnInbox((answer) => unawaited(receive(answer)));
       ref.onDispose(inbox.close);
-      _restoring = true;
+      _pendingInbox = inbox;
       void ready(AccountState value) {
-        if (!_restoring ||
+        if (_pendingInbox == null ||
             value is! AccountIdle ||
             value.check == NativeCheck.checking ||
+            value.check == NativeCheck.blocked ||
             value.check == NativeCheck.unreachable) {
           return;
         }
-        _restoring = false;
+        if (value.check == NativeCheck.locked) {
+          // Leave cold launches with the OS until Try again can recover the
+          // proof. An empty slot has no proof, so foreign links can drain.
+          try {
+            if (native.store?.slot(SessionSlot.attempt).state !=
+                SlotState.empty) {
+              return;
+            }
+          } on Object {
+            return;
+          }
+        }
+        _pendingInbox = null;
         final version = _revision;
         unawaited(
           Future.microtask(() async {
@@ -597,6 +610,12 @@ final class NativeFlow extends Notifier<NativeView?> {
       if (!_current(w)) return;
     }
     _show(w, w.typed ? NativeStep.enter : NativeStep.waiting);
+    // A new wait supersedes a locked cold start. Its in-memory proof is ready.
+    final inbox = _pendingInbox;
+    if (inbox != null) {
+      _pendingInbox = null;
+      unawaited(inbox.start());
+    }
     await _launch(w, again: false);
   }
 
