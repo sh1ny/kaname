@@ -40,6 +40,12 @@ abstract final class Delivery {
     return _plain(value);
   }
 
+  /// Sends an assignment reply, built with [scope] (design D9).
+  ///
+  /// [value] holds only the fields [scope]'s role may see, because it was
+  /// built through [scope]. Throws an [ArgumentError] for a [Sealed] value.
+  static T assignment<T>(AssignmentScope scope, T value) => _plain(value);
+
   /// Sends the credential [sealed] holds, only to the request that started
   /// the sign-in that issued it (design D11).
   ///

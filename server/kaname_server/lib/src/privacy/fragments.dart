@@ -97,7 +97,7 @@ const _memberAccount = '''
 const _esiIdentity = '''
 (SELECT t."id", t."characterId", t."characterName", t."blocked",
     t."accountId", t."ownershipGeneration", t."authorityRevision",
-    t."awaitingSignIn"
+    t."membershipRevision", t."awaitingSignIn"
   FROM esi_identity AS t
   WHERE t."accountId" = @scope_account::bigint)''';
 

@@ -10,7 +10,6 @@ import '../privacy/privacy_scope.dart';
 import 'access_capabilities.dart';
 import 'capability_catalogue.dart';
 import 'capability_gate.dart';
-import 'group_references.dart';
 
 typedef _Assignment = ({
   bool admin,
@@ -18,7 +17,17 @@ typedef _Assignment = ({
   bool add,
   String reference,
 });
-typedef _Choice = ({int row, int account, int? character, String? proof});
+
+/// A preliminary admission and the session's reference context.
+typedef _Prepared = ({CapabilityAdmission permit, ReferenceContext context});
+
+/// What a group command locked: its transaction, the live gate and the group
+/// row, or `null` for a new group.
+typedef _Locked = ({
+  Transaction tx,
+  CapabilityGate gate,
+  AccessGroupRow? group,
+});
 
 /// Owns reads and writes of access assignments (ADR 0022).
 final class AccessGroupStore {
@@ -84,14 +93,21 @@ final class AccessGroupStore {
     return _read(
       session,
       _noGroups,
-      (gate, tx, refs) => _admit(
+      (gate, tx, context) => _admit(
         session,
         gate,
         tx,
         group,
         null,
-        run: (permit, admin) =>
-            _groupPage(session, tx, permit, admin, group, after, refs),
+        run: (permit, admin) => _groupPage(
+          session,
+          tx,
+          permit,
+          admin,
+          group,
+          after,
+          _scope(permit, admin, context),
+        ),
       ),
       group: group,
     );
@@ -108,7 +124,7 @@ final class AccessGroupStore {
     return _read(
       s,
       _noPeople,
-      (gate, tx, refs) => _admit(
+      (gate, tx, context) => _admit(
         s,
         gate,
         tx,
@@ -123,13 +139,53 @@ final class AccessGroupStore {
           group,
           role,
           after,
-          refs,
+          _scope(permit, admin, context),
           pinned: null,
         ),
       ),
       group: group,
     );
   }
+
+  static AssignmentScope _scope(
+    CapabilityAdmission permit,
+    bool admin,
+    ReferenceContext context,
+  ) => AssignmentScopes.forAssignment(
+    permit,
+    admin ? AssignmentAuthority.administrator : AssignmentAuthority.manager,
+    context,
+  );
+
+  /// Admits the session for the operation and finds its reference context.
+  ///
+  /// The admission is preliminary: the operation admits again in its own
+  /// snapshot or under its locks.
+  static Future<CapabilityResult<_Prepared>> _prepare(
+    Session s,
+    CapabilityGate gate, {
+    int? group,
+    bool adminOnly = false,
+  }) => s.db.transaction((tx) async {
+    await CapabilityGate.bound(s, tx);
+    final capability = adminOnly
+        ? accessAdminCapability
+        : groupMembershipCapability;
+    return gate.authorize(
+      s,
+      s.authenticated,
+      capability,
+      groupId: group,
+      transaction: tx,
+      run: (permit) async {
+        permit.require(capability, groupId: group);
+        return (
+          permit: permit,
+          context: await AssignmentAdmission.reference(s, tx, permit),
+        );
+      },
+    );
+  });
 
   Future<CapabilityResult<T>> _admit<T>(
     Session s,
@@ -241,7 +297,7 @@ final class AccessGroupStore {
     return _read(
       s,
       _noSearch,
-      (gate, tx, refs) => _admit(
+      (gate, tx, context) => _admit(
         s,
         gate,
         tx,
@@ -260,7 +316,7 @@ final class AccessGroupStore {
             group,
             role,
             name,
-            refs,
+            _scope(permit, admin, context),
           );
         },
       ),
@@ -278,7 +334,7 @@ final class AccessGroupStore {
   // The delegate query stops at the second identity. It may check membership
   // only after it has established that the exact name is unambiguous.
   static const _exactQuery = '''
-    SELECT id,"accountId","characterName","characterId","ownershipGeneration","authorityRevision"
+    SELECT id,"accountId","characterName","characterId","ownershipGeneration","membershipRevision"
     FROM esi_identity
     WHERE "accountId" IS NOT NULL AND lower("characterName")=lower(@name)
     LIMIT 2
@@ -293,7 +349,7 @@ final class AccessGroupStore {
     int group,
     GroupRole role,
     String name,
-    GroupReferences refs,
+    AssignmentScope scope,
   ) async {
     permit.require(
       admin ? accessAdminCapability : groupMembershipCapability,
@@ -307,7 +363,7 @@ final class AccessGroupStore {
           ? '''
       WITH names AS (
         SELECT id,"accountId" AS account,"characterName" AS name,"characterId" AS portrait,
-          "ownershipGeneration" AS generation,"authorityRevision" AS revision,lower("characterName") AS folded
+          "ownershipGeneration" AS generation,"membershipRevision" AS revision,lower("characterName") AS folded
         FROM esi_identity WHERE "accountId" IS NOT NULL
       ), displayed AS (
         SELECT *, count(*) OVER (PARTITION BY folded) AS total,
@@ -357,15 +413,18 @@ final class AccessGroupStore {
       final duplicate = admin && (r[10] as int) > 1;
       final character = r[2] as String;
       hits.add(
-        GroupMatch(
+        scope.match(
           name: character,
           portrait: '${r[3]}',
           assigned: assigned,
           selection: assigned
               ? null
-              : await refs.seal(
-                  'add:$admin:$group:${role.name}',
-                  '${r[0]}:${r[1]}:${r[3]}:${r[4]}:${r[5]}:${ssoDigest(character)}',
+              : await scope.sealAdd(
+                  admin: admin,
+                  group: group,
+                  role: role,
+                  fields:
+                      '${r[0]}:${r[1]}:${r[3]}:${r[4]}:${r[5]}:${ssoDigest(character)}',
                 ),
           main: admin ? r[7] as String? : null,
           isMain: admin ? r[8] as bool? : null,
@@ -375,10 +434,13 @@ final class AccessGroupStore {
         ),
       );
     }
-    return GroupSearch(
-      status: AccessStatus.ok,
-      matches: hits,
-      more: rows.length > 5,
+    return Delivery.assignment(
+      scope,
+      GroupSearch(
+        status: AccessStatus.ok,
+        matches: hits,
+        more: rows.length > 5,
+      ),
     );
   }
 
@@ -396,7 +458,8 @@ final class AccessGroupStore {
     groupId,
     revision,
     naming: true,
-    run: (tx, gate, permit, group, refs, _) async {
+    run: (permit, scope, _, locked) async {
+      final (:tx, :gate, :group) = locked;
       final id = group?.id;
       permit.require(accessAdminCapability, groupId: id);
       final name = label.trim();
@@ -422,7 +485,7 @@ final class AccessGroupStore {
               s,
               AccessGroupRow(
                 label: name,
-                creationDigest: refs.digest('create:$revision:$request'),
+                creationDigest: scope.digest('create:$revision:$request'),
               ),
               transaction: tx,
             )
@@ -447,7 +510,8 @@ final class AccessGroupStore {
     s,
     groupId,
     revision,
-    run: (tx, gate, permit, group, refs, _) async {
+    run: (permit, scope, _, locked) async {
+      final (:tx, :gate, :group) = locked;
       final id = group!.id!;
       permit.require(accessAdminCapability, groupId: id);
       if (gate.catalogue.lookup(right)?.kind != CapabilityKind.ordinary) {
@@ -471,7 +535,8 @@ final class AccessGroupStore {
         groupId,
         revision,
         retiring: true,
-        run: (tx, gate, permit, group, refs, _) async {
+        run: (permit, scope, _, locked) async {
+          final (:tx, :gate, :group) = locked;
           final id = group!.id!;
           permit.require(accessAdminCapability, groupId: id);
           for (final table in [
@@ -508,7 +573,8 @@ final class AccessGroupStore {
     groupId,
     revision,
     checking: true,
-    run: (tx, gate, permit, group, refs, _) async {
+    run: (permit, scope, _, locked) async {
+      final (:tx, :gate, :group) = locked;
       permit.require(
         accessAdminCapability,
         groupId: groupId == null ? null : memberWireId(groupId),
@@ -525,7 +591,7 @@ final class AccessGroupStore {
       if (!_requestKey.hasMatch(request)) {
         return _mutation(AccessStatus.invalid);
       }
-      final digest = refs.digest('create:$revision:$request');
+      final digest = scope.digest('create:$revision:$request');
       final found = await AccessGroupRow.db.findFirstRow(
         s,
         transaction: tx,
@@ -558,7 +624,8 @@ final class AccessGroupStore {
       revision,
       checking: checking,
       assignment: (admin: admin, role: role, add: add, reference: reference),
-      run: (tx, gate, permit, group, refs, choice) async {
+      run: (permit, scope, choice, locked) async {
+        final (:tx, :gate, :group) = locked;
         final id = group!.id!;
         permit.require(
           admin ? accessAdminCapability : groupMembershipCapability,
@@ -633,7 +700,7 @@ final class AccessGroupStore {
           id,
           role,
           null,
-          refs,
+          scope,
           pinned: target,
         );
         return AccessMutation(
@@ -654,7 +721,7 @@ final class AccessGroupStore {
   static Future<GroupIssue?> _selectionIssue(
     Session s,
     Transaction tx,
-    _Choice choice,
+    AssignmentTarget choice,
     bool admin,
   ) async {
     final identity = await SsoIdentityRow.db.findById(
@@ -662,10 +729,12 @@ final class AccessGroupStore {
       choice.row,
       transaction: tx,
     );
-    if (identity == null ||
+    // A selection sealed before the membership revision cannot authorize Add.
+    if (choice.legacy ||
+        identity == null ||
         identity.accountId != choice.account ||
         identity.characterId != choice.character ||
-        '${identity.ownershipGeneration}:${identity.authorityRevision}:${ssoDigest(identity.characterName)}' !=
+        '${identity.ownershipGeneration}:${identity.membershipRevision}:${ssoDigest(identity.characterName)}' !=
             choice.proof) {
       return GroupIssue.moved;
     }
@@ -678,43 +747,6 @@ final class AccessGroupStore {
       if (exact.length != 1) return GroupIssue.ambiguous;
     }
     return null;
-  }
-
-  static Future<_Choice?> _decode(
-    GroupReferences refs,
-    int group,
-    _Assignment intent,
-  ) async {
-    final purpose = intent.add ? 'add' : 'remove';
-    final text = await refs.open(
-      '$purpose:${intent.admin}:$group:${intent.role.name}',
-      intent.reference,
-    );
-    if (text == null) return null;
-    return switch (text.split(':')) {
-      [final row, final account] when !intent.add => (
-        row: int.parse(row),
-        account: int.parse(account),
-        character: null,
-        proof: null,
-      ),
-      [
-        final identity,
-        final account,
-        final character,
-        final owner,
-        final revision,
-        final hash,
-      ]
-          when intent.add =>
-        (
-          row: int.parse(identity),
-          account: int.parse(account),
-          character: int.parse(character),
-          proof: '$owner:$revision:$hash',
-        ),
-      _ => null,
-    };
   }
 
   static AccessMutation _refusal(GroupIssue issue) =>
@@ -731,12 +763,10 @@ final class AccessGroupStore {
     bool retiring = false,
     _Assignment? assignment,
     required Future<AccessMutation> Function(
-      Transaction,
-      CapabilityGate,
       CapabilityAdmission,
-      AccessGroupRow?,
-      GroupReferences,
-      _Choice?,
+      AssignmentScope,
+      AssignmentTarget?,
+      _Locked,
     )
     run,
   }) async {
@@ -754,111 +784,144 @@ final class AccessGroupStore {
     }
     var started = false;
     try {
-      final preflight = await GroupReferences.prepare(
+      final preflight = await _prepare(
         s,
         gate,
         group: group,
         adminOnly: assignment?.admin ?? true,
       );
-      if (preflight is! CapabilityAllowed<GroupReferences>) {
+      if (preflight is! CapabilityAllowed<_Prepared>) {
         return _mutation(
-          preflight is CapabilityDenied<GroupReferences>
+          preflight is CapabilityDenied<_Prepared>
               ? AccessStatus.denied
               : AccessStatus.unavailable,
         );
       }
-      final refs = preflight.value;
-      final choice = assignment == null
-          ? null
-          : await _decode(refs, group!, assignment);
-      if (assignment != null && choice == null) {
-        return _mutation(AccessStatus.invalid);
-      }
+      final (:permit, :context) = preflight.value;
       final auth = s.authenticated!;
+      final session = int.parse(auth.authId);
       final result = await s.db.transaction((tx) async {
         await CapabilityGate.bound(s, tx);
-        if (choice?.character case final character?) {
-          await SsoSessions.lockCharacter(s, tx, character);
-        }
-        await SsoSessions.lockAccountMains(
-          s,
-          tx,
-          int.parse(auth.userIdentifier),
-          previous: choice?.account,
-        );
-        final session = int.parse(auth.authId);
-        if (!await SsoSessions.lockSession(s, tx, session)) {
-          return _mutation(AccessStatus.denied);
-        }
-        if (naming) {
-          // Separate from the two-int character lock space.
-          await s.db.unsafeQuery(
-            'SELECT pg_advisory_xact_lock(5422701468707014482::bigint)',
-            transaction: tx,
-          );
-        }
-        final row = group == null
-            ? null
-            : await AccessGroupRow.db.findById(
+        final ran =
+            await AssignmentCommand.run<
+              CapabilityResult<AccessMutation>,
+              _Locked,
+              AccessMutation,
+              CapabilityAdmission
+            >(
+              permit: permit,
+              context: context,
+              selection: assignment == null
+                  ? null
+                  : (
+                      admin: assignment.admin,
+                      group: group!,
+                      role: assignment.role,
+                      add: assignment.add,
+                      reference: assignment.reference,
+                    ),
+              lock: (target) async {
+                if (target?.character case final character?) {
+                  await SsoSessions.lockCharacter(s, tx, character);
+                }
+                await SsoSessions.lockAccountMains(
+                  s,
+                  tx,
+                  int.parse(auth.userIdentifier),
+                  previous: target?.account,
+                );
+                if (!await SsoSessions.lockSession(s, tx, session)) return null;
+                if (naming) {
+                  // Separate from the two-int character lock space.
+                  await s.db.unsafeQuery(
+                    'SELECT pg_advisory_xact_lock(5422701468707014482::bigint)',
+                    transaction: tx,
+                  );
+                }
+                final row = group == null
+                    ? null
+                    : await AccessGroupRow.db.findById(
+                        s,
+                        group,
+                        transaction: tx,
+                        lockMode: LockMode.forUpdate,
+                      );
+                return (tx: tx, gate: gate, group: row);
+              },
+              admit: (body) => _admit(
                 s,
+                gate,
+                tx,
                 group,
-                transaction: tx,
-                lockMode: LockMode.forUpdate,
-              );
-        final admitted = await _admit(
-          s,
-          gate,
-          tx,
-          group,
-          assignment?.role ?? GroupRole.manager,
-          run: (permit, admin) async {
-            if (admin != (assignment?.admin ?? true)) {
-              return _mutation(AccessStatus.denied);
-            }
-            if (group != null &&
-                (!checking || assignment != null) &&
-                (row == null || row.archivedAt != null)) {
-              return _mutation(AccessStatus.notFound);
-            }
-            if ((row?.systemKey == administratorsGroupKey) !=
-                (assignment?.role == GroupRole.administrator)) {
-              return _mutation(AccessStatus.invalid);
-            }
-            final current = int.parse(await refs.revision(s, tx));
-            if (expected > current || (!checking && expected != current)) {
-              return _refusal(GroupIssue.stale);
-            }
-            started = true;
-            final answer = await run(tx, gate, permit, row, refs, choice);
-            if (answer.status != AccessStatus.ok) return answer;
-            if (expected == current) {
-              await s.db.unsafeExecute(
-                'UPDATE access_group_session SET revision=revision+1 WHERE "sessionId"=@id',
-                parameters: QueryParameters.named({'id': session}),
-                transaction: tx,
-              );
-            }
-            final revision = '${expected == current ? current + 1 : current}';
-            // Keep the committed counts and grants if the subsequent read
-            // fails. A self-removal must recheck standing before any display.
-            final leaving =
-                assignment?.add == false && choice?.account == permit.accountId;
-            final receipt = group == null || checking || retiring || leaving
-                ? null
-                : (await _groupPage(
-                    s,
-                    tx,
-                    permit,
-                    admin,
-                    group,
-                    null,
-                    refs,
-                    revision: revision,
-                  )).groups.single;
-            return answer.copyWith(revision: revision, group: receipt);
-          },
-        );
-        return _project<AccessMutation>(admitted, _mutation);
+                assignment?.role ?? GroupRole.manager,
+                run: body,
+              ),
+              run: (fresh, scope, target, locked) async {
+                final row = locked.group;
+                final privileged =
+                    scope.authority == AssignmentAuthority.administrator;
+                if (privileged != (assignment?.admin ?? true)) {
+                  return _mutation(AccessStatus.denied);
+                }
+                if (group != null &&
+                    (!checking || assignment != null) &&
+                    (row == null || row.archivedAt != null)) {
+                  return _mutation(AccessStatus.notFound);
+                }
+                if ((row?.systemKey == administratorsGroupKey) !=
+                    (assignment?.role == GroupRole.administrator)) {
+                  return _mutation(AccessStatus.invalid);
+                }
+                final current = int.parse(await scope.revision(s, tx));
+                if (expected > current || (!checking && expected != current)) {
+                  return _refusal(GroupIssue.stale);
+                }
+                started = true;
+                final answer = await run(fresh, scope, target, locked);
+                if (answer.status != AccessStatus.ok) return answer;
+                if (expected == current) {
+                  await s.db.unsafeExecute(
+                    'UPDATE access_group_session SET revision=revision+1 WHERE "sessionId"=@id',
+                    parameters: QueryParameters.named({'id': session}),
+                    transaction: tx,
+                  );
+                }
+                final revision =
+                    '${expected == current ? current + 1 : current}';
+                // Keep the committed counts and grants if the subsequent read
+                // fails. A self-removal must recheck standing before any display.
+                final leaving =
+                    assignment?.add == false &&
+                    target?.account == fresh.accountId;
+                final receipt = group == null || checking || retiring || leaving
+                    ? null
+                    : (await _groupPage(
+                        s,
+                        tx,
+                        fresh,
+                        scope.authority == AssignmentAuthority.administrator,
+                        group,
+                        null,
+                        scope,
+                        revision: revision,
+                      )).groups.single;
+                return Delivery.assignment(
+                  scope,
+                  answer.copyWith(revision: revision, group: receipt),
+                );
+              },
+            );
+        return switch (ran) {
+          AssignmentRefused(refusal: AssignmentRefusal.undecodable) =>
+            _mutation(AccessStatus.invalid),
+          AssignmentRefused(refusal: AssignmentRefusal.lockedOut) => _mutation(
+            AccessStatus.denied,
+          ),
+          AssignmentRan(:final admitted) => _project<AccessMutation>(
+            admitted,
+            _mutation,
+          ),
+        };
       });
       return result;
     } on Exception {
@@ -874,7 +937,7 @@ final class AccessGroupStore {
     Future<CapabilityResult<T>> Function(
       CapabilityGate,
       Transaction,
-      GroupReferences,
+      ReferenceContext,
     )
     query, {
     int? group,
@@ -885,14 +948,10 @@ final class AccessGroupStore {
       return failed(AccessStatus.unavailable);
     }
     try {
-      final prepared = await GroupReferences.prepare(
-        session,
-        gate,
-        group: group,
-      );
-      if (prepared is! CapabilityAllowed<GroupReferences>) {
+      final prepared = await _prepare(session, gate, group: group);
+      if (prepared is! CapabilityAllowed<_Prepared>) {
         return failed(
-          prepared is CapabilityDenied<GroupReferences>
+          prepared is CapabilityDenied<_Prepared>
               ? AccessStatus.denied
               : AccessStatus.unavailable,
         );
@@ -904,7 +963,7 @@ final class AccessGroupStore {
       final result = await session.db.transaction(
         (tx) async {
           await CapabilityGate.bound(session, tx);
-          return query(gate, tx, prepared.value);
+          return query(gate, tx, prepared.value.context);
         },
         settings: const TransactionSettings(
           isolationLevel: IsolationLevel.repeatableRead,
@@ -928,17 +987,17 @@ final class AccessGroupStore {
     bool admin,
     int? group,
     String? after,
-    GroupReferences refs, {
+    AssignmentScope scope, {
     String? revision,
   }) async {
     permit.require(
       admin ? accessAdminCapability : groupMembershipCapability,
       groupId: group,
     );
-    final scope = 'index:$admin';
+    final purpose = 'index:$admin';
     final cursor = after == null
         ? 0
-        : memberWireId(await refs.open(scope, after) ?? '');
+        : memberWireId(await scope.open(purpose, after) ?? '');
     if (cursor == null || (group != null && after != null)) {
       return _noGroups(AccessStatus.invalid);
     }
@@ -977,7 +1036,7 @@ final class AccessGroupStore {
     }
     final groups = [
       for (final r in rows.take(_pageSize))
-        AccessGroup(
+        scope.group(
           id: '${r[0]}',
           label: r[1] as String,
           isProtected: r[2] as bool,
@@ -987,14 +1046,17 @@ final class AccessGroupStore {
           activeAdmins: admin ? r[6] as int? : null,
         ),
     ];
-    return AccessGroupPage(
-      status: AccessStatus.ok,
-      admin: admin,
-      groups: groups,
-      revision: revision ?? await refs.revision(s, tx),
-      next: rows.length > _pageSize
-          ? await refs.seal(scope, groups.last.id)
-          : null,
+    return Delivery.assignment(
+      scope,
+      AccessGroupPage(
+        status: AccessStatus.ok,
+        admin: admin,
+        groups: groups,
+        revision: revision ?? await scope.revision(s, tx),
+        next: rows.length > _pageSize
+            ? await scope.seal(purpose, groups.last.id)
+            : null,
+      ),
     );
   }
 
@@ -1026,7 +1088,7 @@ final class AccessGroupStore {
     int group,
     GroupRole role,
     String? after,
-    GroupReferences refs, {
+    AssignmentScope scope, {
     required int? pinned,
   }) async {
     permit.require(
@@ -1035,10 +1097,10 @@ final class AccessGroupStore {
     );
     final error = await _checkRole(s, tx, group, role);
     if (error != null) return _noPeople(error);
-    final scope = '$admin:$group:${role.name}';
+    final purpose = '$admin:$group:${role.name}';
     final cursor = after == null
         ? 0
-        : memberWireId(await refs.open('people:$scope', after) ?? '');
+        : memberWireId(await scope.open('people:$purpose', after) ?? '');
     if (cursor == null) return _noPeople(AccessStatus.invalid);
     final rank = admin ? gate.assignmentRank(permit, group) : null;
     final rows = await s.db.unsafeQuery(
@@ -1077,31 +1139,30 @@ final class AccessGroupStore {
     for (final r in rows.take(_pageSize)) {
       final duplicate = r[2] != null && (r[4] as int) > 1;
       people.add(
-        GroupPerson(
-          key: refs.digest('row:$scope:${r[0]}'),
+        scope.person(
+          key: scope.digest('row:$purpose:${r[0]}'),
           own: r[1] == permit.accountId,
           name: r[2] as String?,
           portrait: r[3]?.toString(),
           position: duplicate ? r[5] as int : null,
           equalNames: duplicate ? r[4] as int : null,
-          account: admin
-              ? GroupAccount(
-                  state: MemberState.values[r[6] as int],
-                  eligible: r[7] as bool,
-                )
-              : null,
-          remove: await refs.seal('remove:$scope', '${r[0]}:${r[1]}'),
+          state: admin ? MemberState.values[r[6] as int] : null,
+          eligible: admin ? r[7] as bool : null,
+          remove: await scope.seal('remove:$purpose', '${r[0]}:${r[1]}'),
         ),
       );
     }
-    return GroupPeople(
-      status: AccessStatus.ok,
-      admin: admin,
-      people: people,
-      revision: await refs.revision(s, tx),
-      next: rows.length > _pageSize
-          ? await refs.seal('people:$scope', '${rows[_pageSize - 1][0]}')
-          : null,
+    return Delivery.assignment(
+      scope,
+      GroupPeople(
+        status: AccessStatus.ok,
+        admin: admin,
+        people: people,
+        revision: await scope.revision(s, tx),
+        next: rows.length > _pageSize
+            ? await scope.seal('people:$purpose', '${rows[_pageSize - 1][0]}')
+            : null,
+      ),
     );
   }
 

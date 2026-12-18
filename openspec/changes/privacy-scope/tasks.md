@@ -24,18 +24,18 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 | privacy-scope → Own-only classes never reach another viewer | Stored secrets in any reply | integration/privacy/own_only_test.dart | no reply holds tokens, digests or a device-list session reference | green |
 | privacy-scope → Own-only classes never reach another viewer | Session reference to its own session | integration/privacy/own_only_test.dart | web sign-in and viewer carry the own session reference | green |
 | privacy-scope → Own-only classes never reach another viewer | Native sign-in keeps its reply | integration/privacy/own_only_test.dart | native sign-in reply keeps its shape | green |
-| privacy-scope → Assignment reads keep their narrow exception | Administrator search | integration/access_control/assignment_privacy_test.dart | administrator search fields | red |
-| privacy-scope → Assignment reads keep their narrow exception | Manager search of another group | integration/access_control/assignment_privacy_test.dart | manager search outside managed groups is denied | red |
-| privacy-scope → Assignment reads keep their narrow exception | Member without an assignment role | integration/access_control/assignment_privacy_test.dart | member without a role gets no people | red |
-| privacy-scope → Assignment reads keep their narrow exception | Add result for a manager | integration/access_control/assignment_privacy_test.dart | manager Add result holds only name, portrait and controls | red |
-| privacy-scope → Assignment reads keep their narrow exception | Receipt after an administrator renames a group | integration/access_control/assignment_privacy_test.dart | rename receipt holds member and manager counts only | red |
-| privacy-scope → Assignment reads keep their narrow exception | Administrators group in the index | integration/access_control/assignment_privacy_test.dart | protected group index holds member and active-admin counts | red |
-| privacy-scope → Assignment reads keep their narrow exception | Receipt after a delegated manager adds a member | integration/access_control/assignment_privacy_test.dart | delegated Add receipt holds the member count only | red |
-| privacy-scope → Assignment reads keep their narrow exception | Check after the pilot changes permissions | integration/access_control/assignment_privacy_test.dart | permission change between search and Check is invisible | red |
-| privacy-scope → Assignment reads keep their narrow exception | Check after the character leaves and rejoins | integration/access_control/assignment_privacy_test.dart | leave and rejoin makes the selection moved | red |
-| privacy-scope → Assignment reads keep their narrow exception | Selection from before the upgrade | integration/access_control/assignment_privacy_test.dart | pre-upgrade selection is refused and recovers only an existing assignment | red |
-| privacy-scope → Assignment reads keep their narrow exception | Delegated rename | integration/access_control/assignment_privacy_test.dart | delegated rename is denied with no group | red |
-| privacy-scope → Assignment reads keep their narrow exception | Member counts of a managed group | integration/access_control/assignment_privacy_test.dart | managed group of three shows its member count | red |
+| privacy-scope → Assignment reads keep their narrow exception | Administrator search | integration/access_control/assignment_privacy_test.dart | administrator search fields | green |
+| privacy-scope → Assignment reads keep their narrow exception | Manager search of another group | integration/access_control/assignment_privacy_test.dart | manager search outside managed groups is denied | green |
+| privacy-scope → Assignment reads keep their narrow exception | Member without an assignment role | integration/access_control/assignment_privacy_test.dart | member without a role gets no people | green |
+| privacy-scope → Assignment reads keep their narrow exception | Add result for a manager | integration/access_control/assignment_privacy_test.dart | manager Add result holds only name, portrait and controls | green |
+| privacy-scope → Assignment reads keep their narrow exception | Receipt after an administrator renames a group | integration/access_control/assignment_privacy_test.dart | rename receipt holds member and manager counts only | green |
+| privacy-scope → Assignment reads keep their narrow exception | Administrators group in the index | integration/access_control/assignment_privacy_test.dart | protected group index holds member and active-admin counts | green |
+| privacy-scope → Assignment reads keep their narrow exception | Receipt after a delegated manager adds a member | integration/access_control/assignment_privacy_test.dart | delegated Add receipt holds the member count only | green |
+| privacy-scope → Assignment reads keep their narrow exception | Check after the pilot changes permissions | integration/access_control/assignment_privacy_test.dart | permission change between search and Check is invisible | green |
+| privacy-scope → Assignment reads keep their narrow exception | Check after the character leaves and rejoins | integration/access_control/assignment_privacy_test.dart | leave and rejoin makes the selection moved | green |
+| privacy-scope → Assignment reads keep their narrow exception | Selection from before the upgrade | integration/access_control/assignment_privacy_test.dart | pre-upgrade selection is refused and recovers only an existing assignment | green |
+| privacy-scope → Assignment reads keep their narrow exception | Delegated rename | integration/access_control/assignment_privacy_test.dart | delegated rename is denied with no group | green |
+| privacy-scope → Assignment reads keep their narrow exception | Member counts of a managed group | integration/access_control/assignment_privacy_test.dart | managed group of three shows its member count | green |
 | privacy-scope → Aggregates need five distinct accounts | Five accounts contribute | integration/privacy/aggregate_threshold_test.dart | five distinct accounts release a route | green |
 | privacy-scope → Aggregates need five distinct accounts | Four accounts with many alts | integration/privacy/aggregate_threshold_test.dart | four accounts with alts leave the route absent | green |
 | privacy-scope → Aggregates need five distinct accounts | Shared character | integration/privacy/aggregate_threshold_test.dart | a shared character counts neither account | green |
@@ -115,8 +115,8 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 
 ## 6. Assignment reads and the membership revision
 
-- [ ] 6.1 Write failing tests for the `assignment_privacy_test.dart` rows, the per-writer membership-revision bump tests and the upgrade tests (old selection collision, pre-upgrade Check recovery); verify they fail for the right reason.
-- [ ] 6.2 Add `esi_identity.membershipRevision` with a migration through the Serverpod MCP; bump it in every A3 writer; seal selections under `add.v2:`; refuse old `add:` selections in Add and use them in Check only to find an existing assignment; move the capability boundary shape checks to `AssignmentCommand.run`. Verify: 6.1, `group_assignment_test.dart`, `group_check_test.dart` and `capability_boundary_test.dart` pass; flip the rows green.
+- [x] 6.1 Write failing tests for the `assignment_privacy_test.dart` rows, the per-writer membership-revision bump tests and the upgrade tests (old selection collision, pre-upgrade Check recovery); verify they fail for the right reason.
+- [x] 6.2 Add `esi_identity.membershipRevision` with a migration through the Serverpod MCP; bump it in every A3 writer; seal selections under `add.v2:`; refuse old `add:` selections in Add and use them in Check only to find an existing assignment; move the capability boundary shape checks to `AssignmentCommand.run`. Verify: 6.1, `group_assignment_test.dart`, `group_check_test.dart` and `capability_boundary_test.dart` pass; flip the rows green.
 
 ## 7. Scoped delivery and the settlement gate
 

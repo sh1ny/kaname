@@ -108,16 +108,56 @@ void main() {
     expect(
       _check(_groups, '''
       void work() => _command(session, capability,
-        run: (tx, gate, permit, group, refs, choice) =>
+        run: (permit, scope, choice, locked) =>
           _peoplePage(session, tx, permit, group, role));
       '''),
       isEmpty,
     );
     expect(
       _check(_groups, '''
-      void _command() => run(tx, gate, oldPermit, group, refs, choice);
+      void _command() => run(oldPermit, scope, choice, locked);
       '''),
       ['$_groups: group mutation callback without its live admission'],
+    );
+    expect(
+      _check(_groups, '''
+      Future<void> _command() => AssignmentCommand.run(
+        permit: permit,
+        context: context,
+        selection: null,
+        lock: (target) async => locked,
+        admit: (body) => _admit(s, gate, tx, group, role, run: body),
+        run: (fresh, scope, target, locked) async =>
+          run(fresh, scope, target, locked));
+      '''),
+      isEmpty,
+    );
+    expect(
+      _check(_groups, '''
+      Future<void> _command() => AssignmentCommand.run(
+        permit: permit,
+        context: context,
+        selection: null,
+        lock: (target) async => locked,
+        admit: (body) => _admit(s, gate, tx, group, role, run: body),
+        run: (fresh, scope, target, locked) async =>
+          run(oldPermit, scope, target, locked));
+      '''),
+      ['$_groups: group mutation callback without its live admission'],
+    );
+    expect(
+      _check(_groups, '''
+      Future<void> other() => AssignmentCommand.run(permit: permit);
+      '''),
+      ['$_groups: AssignmentCommand.run outside the group command'],
+    );
+    expect(
+      _check('lib/src/esi/foreign.dart', '''
+      Future<void> _command() => AssignmentCommand.run(permit: permit);
+      '''),
+      [
+        'lib/src/esi/foreign.dart: AssignmentCommand.run outside the group command',
+      ],
     );
   });
 
@@ -230,7 +270,7 @@ void main() {
       """,
       '''
       void bypass() => _command(session, capability,
-        run: (tx, gate, permit, group, refs, choice) async {
+        run: (permit, scope, choice, locked) async {
           await AccessGroupRow.db.updateRow(session, group, transaction: tx);
           await session.db.unsafeExecute('DELETE FROM access_group_grant',
             transaction: tx);
@@ -238,7 +278,7 @@ void main() {
       ''',
       '''
       void bypass() => _command(session, capability,
-        run: (tx, gate, permit, group, refs, choice) async {
+        run: (permit, scope, choice, locked) async {
           if (verify) permit.require(capability);
           await session.db.unsafeExecute('DELETE FROM access_group_grant',
             transaction: tx);
@@ -259,7 +299,7 @@ void main() {
     expect(
       _check(_groups, '''
       void edit() => _command(session, capability,
-        run: (tx, gate, permit, group, refs, choice) async {
+        run: (permit, scope, choice, locked) async {
           permit.require(capability, groupId: group.id);
           await AccessGroupRow.db.updateRow(session, group, transaction: tx);
           await session.db.unsafeExecute('DELETE FROM access_group_grant',
@@ -359,12 +399,7 @@ final class _Boundary extends RecursiveAstVisitor<void> {
   bool _groupWriter(AstNode node) {
     if (path == _bootstrap) return _member(node) == 'claimInitialAdministrator';
     if (path != _groups) return false;
-    final permit = _admissionParameter(
-      node,
-      gateMethod: '_command',
-      arity: 6,
-      permitIndex: 2,
-    );
+    final permit = _commandPermit(node);
     return permit != null && _checkedBeforeEffect(node, permit);
   }
 
@@ -513,13 +548,8 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     final admittedOwner = _admissionEffects[method];
     if (admittedOwner != null &&
         (path != admittedOwner ||
-            !(method == '_peoplePage' &&
-                    _usesAdmission(
-                      node,
-                      gateMethod: '_command',
-                      arity: 6,
-                      permitIndex: 2,
-                    ) ||
+            !(method == '_peoplePage' && _usesCommand(node) ||
+                method == '_groupPage' && _usesCommand(node) ||
                 (method == '_groupPage' ||
                         method == '_peoplePage' ||
                         method == '_assignmentMatches'
@@ -545,10 +575,48 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     if (path == _groups &&
         method == 'run' &&
         _member(node) == '_command' &&
-        !_usesAdmission(node, gateMethod: '_admit', arity: 2)) {
+        !_isAssignmentCommand(node) &&
+        !_usesCommand(node)) {
       _report('group mutation callback without its live admission');
     }
+    if (method == 'run' &&
+        _isAssignmentCommand(node) &&
+        (path != _groups || _member(node) != '_command')) {
+      _report('AssignmentCommand.run outside the group command');
+    }
     super.visitMethodInvocation(node);
+  }
+
+  static bool _isAssignmentCommand(MethodInvocation node) =>
+      node.methodName.name == 'run' &&
+      switch (node.target) {
+        SimpleIdentifier(name: 'AssignmentCommand') => true,
+        _ => false,
+      };
+
+  // The group command callback and the AssignmentCommand.run callback share
+  // one shape: (permit, scope, target, locked) with the permit first.
+  String? _commandPermit(AstNode node) =>
+      _admissionParameter(
+        node,
+        gateMethod: '_command',
+        arity: 4,
+        permitIndex: 0,
+      ) ??
+      _admissionParameter(
+        node,
+        gateMethod: 'run',
+        arity: 4,
+        permitIndex: 0,
+        assignmentCommand: true,
+      );
+
+  bool _usesCommand(MethodInvocation effect) {
+    final name = _commandPermit(effect);
+    return name != null &&
+        effect.argumentList.arguments.any(
+          (argument) => argument is SimpleIdentifier && argument.name == name,
+        );
   }
 
   bool _usesAdmission(
@@ -574,6 +642,7 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     required String gateMethod,
     required int arity,
     required int permitIndex,
+    bool assignmentCommand = false,
   }) {
     for (var parent = node.parent; parent != null; parent = parent.parent) {
       if (parent is! FunctionExpression) continue;
@@ -589,7 +658,8 @@ final class _Boundary extends RecursiveAstVisitor<void> {
       }
       final invocation = argument.parent?.parent;
       return invocation is MethodInvocation &&
-              invocation.methodName.name == gateMethod
+              invocation.methodName.name == gateMethod &&
+              (!assignmentCommand || _isAssignmentCommand(invocation))
           ? name
           : null;
     }

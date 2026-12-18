@@ -49,10 +49,11 @@ enum AccountStanding {
 }
 
 /// A one-operation permit issued only in [CapabilityGate.authorize].
-final class CapabilityAdmission {
+final class CapabilityAdmission implements AssignmentPermit {
   const CapabilityAdmission._(this.accountId, this._capability, this._groupId);
 
   /// Current Kaname account of the signing session, not a claimed target ID.
+  @override
   final int accountId;
   final Capability _capability;
   final int? _groupId;

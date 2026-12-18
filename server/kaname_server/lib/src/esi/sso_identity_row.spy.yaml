@@ -13,6 +13,9 @@ fields:
   ownershipGeneration: int, default=0
   ### Fences stale approvals across changes of membership, permission or reader.
   authorityRevision: int, default=0
+  ### Advances only when the character's account changes: detach, transfer,
+  ### absorption or relink. Fences assignment selections (ADR 0027).
+  membershipRevision: int, default=0
   ### Only ordinary connected sign-in can attach this identity after transfer.
   awaitingSignIn: bool, default=false
   ### Runtime and high-water mark of browser attempts at the last transfer.

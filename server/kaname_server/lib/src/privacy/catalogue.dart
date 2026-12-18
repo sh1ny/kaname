@@ -323,6 +323,7 @@ const Map<PersonalTable, PersonalTableEntry> personalTables = {
       'wasDetached': internal,
       'ownershipGeneration': _characters,
       'authorityRevision': _permissions,
+      'membershipRevision': _characters,
       'awaitingSignIn': _permissions,
       'transferRuntime': internal,
       'transferAttempt': internal,

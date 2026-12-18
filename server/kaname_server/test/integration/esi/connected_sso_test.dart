@@ -3002,6 +3002,31 @@ void main() {
     });
   }
 
+  Future<int> membershipRevision() async =>
+      (await rows(
+            'SELECT "membershipRevision" FROM esi_identity WHERE "characterId" = 410',
+          )).single.single!
+          as int;
+
+  for (final refresh in [false, true]) {
+    final path = refresh ? 'refresh' : 'grant approval';
+    test('$path transfer advances the membership revision once', () async {
+      final signed = await signIn();
+      final old = signed['session'] as String;
+      await authorize(old);
+      final before = await membershipRevision();
+      owner = _newOwner;
+      if (refresh) clock = clock.add(const Duration(minutes: 21));
+      final proof = refresh ? null : await scopedAttempt(old);
+      final denied = refresh
+          ? await post('skills', {}, bearer: old)
+          : await complete(proof!, bearer: old, scoped: true);
+      expect(denied.statusCode, 403);
+      expect((await ownership())[2], isNull);
+      expect(await membershipRevision(), before + 1);
+    });
+  }
+
   test('legacy block needs a fresh mismatching proof to transfer', () async {
     final signed = await signIn();
     await rows('UPDATE esi_identity SET blocked = true RETURNING id');

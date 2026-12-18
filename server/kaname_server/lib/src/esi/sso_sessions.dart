@@ -839,6 +839,17 @@ final class SsoSessions {
     return row.authorityRevision + 1;
   }
 
+  /// The membership revision of an identity whose account is changing.
+  ///
+  /// Every writer that sets or clears `accountId` passes this in the same
+  /// update (ADR 0027, design D13); nothing else advances it.
+  static int nextMembership(SsoIdentityRow row) {
+    if (row.membershipRevision == _maxGeneration) {
+      throw StateError('Character membership revision exhausted.');
+    }
+    return row.membershipRevision + 1;
+  }
+
   /// Checks the deadline of a verified identity or a consumed browser attempt.
   bool proofIsFresh(DateTime deadline) => _wallNow().isBefore(deadline);
 
@@ -996,6 +1007,7 @@ final class SsoSessions {
           linkExpiresAt: null,
           awaitingSignIn: false,
           authorityRevision: nextRevision(identity),
+          membershipRevision: nextMembership(identity),
         ),
         columns: (t) => [
           t.accountId,
@@ -1003,6 +1015,7 @@ final class SsoSessions {
           t.linkExpiresAt,
           t.awaitingSignIn,
           t.authorityRevision,
+          t.membershipRevision,
         ],
         transaction: transaction,
       );
@@ -1213,6 +1226,7 @@ final class SsoSessions {
         awaitingSignIn: true,
         ownershipGeneration: identity.ownershipGeneration + 1,
         authorityRevision: nextRevision(identity),
+        membershipRevision: nextMembership(identity),
       ),
       columns: (t) => [
         t.owner,
@@ -1225,6 +1239,7 @@ final class SsoSessions {
         t.awaitingSignIn,
         t.ownershipGeneration,
         t.authorityRevision,
+        t.membershipRevision,
       ],
       transaction: tx,
     );

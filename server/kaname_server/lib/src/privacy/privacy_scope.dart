@@ -14,7 +14,11 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+import 'package:cryptography/cryptography.dart' hide Hmac;
 import 'package:kaname_core/kaname_core.dart';
 import 'package:kaname_esi/kaname_esi.dart'
     show EsiDecodeException, EsiInvalidArgument;
@@ -22,11 +26,21 @@ import 'package:kaname_esi_sso/kaname_esi_sso.dart' show CcpVerifiedIdentity;
 import 'package:meta/meta.dart';
 import 'package:serverpod/serverpod.dart';
 
+import '../generated/protocol.dart'
+    show
+        AccessGroup,
+        GroupAccount,
+        GroupMatch,
+        GroupPerson,
+        GroupRole,
+        GroupSessionRow,
+        MemberState;
 import 'catalogue.dart';
 import 'fragments.dart';
 import 'privacy_threshold.dart';
 
 part 'aggregate.dart';
+part 'assignment.dart';
 part 'character_read.dart';
 part 'delivery.dart';
 part 'issuance.dart';
