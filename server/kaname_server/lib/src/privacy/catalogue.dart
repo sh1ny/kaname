@@ -836,3 +836,21 @@ const Map<String, ModelKind> protocolModels = {
   'StaticDataSwitchStatus': ModelKind.public,
   'WriteRevision': ModelKind.org,
 };
+
+/// Server types, not protocol models, that hold only the outcome of the
+/// caller's own mutation (design D8): enums, revision tokens and identifiers
+/// from the caller's own scope or fresh proof, never another account's
+/// values.
+///
+/// [protocolModels] of kind [ModelKind.outcome] are outcomes too.
+const Set<String> serverOutcomes = {
+  // Remote sign-out.
+  'SessionRevokeOutcome',
+  // Link after fresh proof.
+  'Linked',
+  'LinkOwnershipChanged',
+  'LinkRefused',
+  'OnAnotherAccount',
+  // Undo of a link.
+  'UndoResult',
+};

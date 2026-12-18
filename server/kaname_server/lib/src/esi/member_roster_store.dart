@@ -8,12 +8,25 @@ import '../access_control/access_group_store.dart';
 
 import '../affiliation/member_state_reader.dart';
 import '../generated/protocol.dart';
+import '../privacy/catalogue.dart';
+import '../privacy/privacy_scope.dart';
 import 'character_permission.dart';
 import 'member_account_endpoint.dart' show memberWireId;
 import 'organisation_labels.dart';
 import 'sso_sessions.dart';
 
-/// Viewer scope for the account roster and its affiliation data (ADR 0006).
+/// A roster read: the privacy scope it was made with, or `null` when no live
+/// session was found, and the reply.
+///
+/// A reply with a scope goes out through `Delivery.scoped`; one without
+/// holds an outcome only and goes out through `Delivery.status`.
+typedef RosterRead<T> = ({PrivacyScope? scope, T page});
+
+/// One own identity as the legacy roster page shows it.
+typedef _Identity = ({int id, int character, String name, bool blocked});
+
+/// Viewer scope for the account roster and its affiliation data (ADR 0006,
+/// ADR 0027).
 final class MemberRosterStore {
   /// Uses only the current server's exact session authority.
   const MemberRosterStore();
@@ -50,25 +63,20 @@ final class MemberRosterStore {
   /// Reads a bounded prefix extension in the caller's repeatable-read snapshot.
   /// Every authoritative fact affecting card content or order belongs in the
   /// digest (C8), not observation time or a cached public name.
-  Future<OrderedRosterPage> ordered(
+  ///
+  /// The scope comes from the exact session's live lookup in [tx]; every
+  /// personal row is read through it.
+  Future<RosterRead<OrderedRosterPage>> ordered(
     Session session,
     Transaction tx,
     String? after,
   ) async {
-    final auth = session.authenticated;
-    final account = auth == null ? null : memberWireId(auth.userIdentifier);
-    final actor = auth == null ? null : memberWireId(auth.authId);
-    final sessions = SsoSessions.forPod(session.serverpod);
-    if (account == null || actor == null || sessions == null) {
-      return _empty(OrderedRosterStatus.denied);
+    final scope = await _scope(session, tx);
+    if (scope == null) {
+      return (scope: null, page: _empty(OrderedRosterStatus.denied));
     }
-    final viewer = await sessions.viewerById(
-      session,
-      actor,
-      account,
-      transaction: tx,
-    );
-    if (viewer == null) return _empty(OrderedRosterStatus.denied);
+    final account = scope.account;
+    final actor = scope.sessionId;
     var offset = 0;
     String? expected;
     String sign(String body) => _digest('$account:$actor:$body');
@@ -79,22 +87,24 @@ final class MemberRosterStore {
         final hash,
         final signature,
       ]) {
-        if (boot != _incarnation) return _empty(OrderedRosterStatus.restart);
+        if (boot != _incarnation) {
+          return (scope: scope, page: _empty(OrderedRosterStatus.restart));
+        }
         final pos = memberWireId(slice);
         if (pos == null ||
             pos % _pageSize != 0 ||
             signature != sign('$boot.$slice.$hash')) {
-          return _empty(OrderedRosterStatus.denied);
+          return (scope: scope, page: _empty(OrderedRosterStatus.denied));
         }
         offset = pos;
         expected = hash;
       } else {
-        return _empty(OrderedRosterStatus.denied);
+        return (scope: scope, page: _empty(OrderedRosterStatus.denied));
       }
     }
     final reader = MemberStateReader.forPod(session.serverpod);
-    final rank = reader.rosterRanks;
-    final groups = await AccessGroupStore.ownMemberships(session, tx, account);
+    final rank = reader.scopedRanks(scope);
+    final groups = await AccessGroupStore.ownMemberships(session, tx, scope);
     final policy = _policies[session.serverpod];
     final mode = policy == null
         ? 'unavailable'
@@ -103,23 +113,25 @@ final class MemberRosterStore {
         : policy.requiresSkills
         ? 'required'
         : 'optional';
-    final signer = viewer.identity.id!;
-    final rows = await session.db.unsafeQuery(
+    final rows = await scope.query(
+      session,
       '''
       WITH ranks AS (${rank.sql}), facts AS (
         SELECT i.id,i."characterId" AS character,i."characterName" AS name,i.blocked,
           i."authorityRevision" AS revision,i."ownershipGeneration",i."awaitingSignIn",
-          m."mainIdentityId"=i.id AS is_main,i.id=@signer::bigint AS is_signer,
+          m."mainIdentityId"=i.id AS is_main,
+          i.id=(SELECT "identityId" FROM ${scope.table(PersonalTable.esiSession)} AS s
+            WHERE s.id=@session::bigint) AS is_signer,
           COALESCE(r.rank,0) AS rank,a."corporationId" AS corp,a."allianceId" AS alliance,a."observedAt" AS observed,
           h.phase,h.generation,h."vaultGeneration",o.id AS consent,v.generation AS credential_generation,
           ${CharacterPermission.rosterFacts}
-        FROM esi_identity i JOIN member_account m ON m.id=i."accountId"
+        FROM ${scope.table(PersonalTable.esiIdentity)} i
+          JOIN ${scope.table(PersonalTable.memberAccount)} m ON m.id=i."accountId"
           LEFT JOIN ranks r ON r.id=i.id
-          LEFT JOIN character_affiliation a ON a."identityId"=i.id
-          LEFT JOIN esi_holder_assignment h ON h."characterId"=i."characterId"
-          LEFT JOIN esi_scope_opt_in o ON o."identityId"=i.id AND o.owner=i.owner AND o."scopeClass"=@scope::text
-          LEFT JOIN esi_token_vault v ON v."characterId"=i."characterId"
-        WHERE i."accountId"=@account::bigint
+          LEFT JOIN ${scope.table(PersonalTable.characterAffiliation)} a ON a."identityId"=i.id
+          LEFT JOIN ${scope.table(PersonalTable.esiHolderAssignment)} h ON h."characterId"=i."characterId"
+          LEFT JOIN ${scope.table(PersonalTable.esiScopeOptIn)} o ON o."identityId"=i.id AND o."scopeClass"=@scope::text
+          LEFT JOIN ${scope.table(PersonalTable.esiTokenVault)} v ON v."characterId"=i."characterId"
       ), ordered AS (
         SELECT facts.*,row_number() OVER (ORDER BY is_main DESC,
           COALESCE(current_grant AND permission='renew',false) DESC,lower(name) COLLATE "C",character) AS pos,
@@ -140,10 +152,9 @@ final class MemberRosterStore {
          OR (rank=highest AND rank>0 AND contributor<=3)
       ORDER BY pos
     ''',
-      parameters: QueryParameters.named({
+      parameters: {
         ...rank.parameters,
-        'account': account,
-        'signer': signer,
+        'session': actor,
         'offset': offset,
         'end': offset + _pageSize,
         'mode': mode,
@@ -152,10 +163,12 @@ final class MemberRosterStore {
           policy?.reservationScopes.toList() ?? const <String>[],
         ),
         'scope': ScopeClass.characterSkills.name,
-      }),
+      },
       transaction: tx,
     );
-    if (rows.isEmpty) return _empty(OrderedRosterStatus.unavailable);
+    if (rows.isEmpty) {
+      return (scope: scope, page: _empty(OrderedRosterStatus.unavailable));
+    }
     final stats = rows.first;
     final total = stats[17] as int;
     final hash = _digest(
@@ -170,7 +183,7 @@ final class MemberRosterStore {
       ]),
     );
     if (expected != null && (hash != expected || offset >= total)) {
-      return _empty(OrderedRosterStatus.restart);
+      return (scope: scope, page: _empty(OrderedRosterStatus.restart));
     }
     final highest = stats[15] as int;
     OrderedCharacter? main, signing;
@@ -218,40 +231,46 @@ final class MemberRosterStore {
       }
     }
     if (main == null || signing == null) {
-      return _empty(OrderedRosterStatus.unavailable);
+      return (scope: scope, page: _empty(OrderedRosterStatus.unavailable));
     }
     final position = offset + characters.length;
     final body = '$_incarnation.$position.$hash';
-    return OrderedRosterPage(
-      status: OrderedRosterStatus.ok,
-      main: main,
-      signing: signing,
-      characters: characters,
-      total: total,
-      renewals: stats[18] as int,
-      next: position < total ? '$body.${sign(body)}' : null,
-      access: RosterAccess(
-        rank: MemberState.values[highest],
-        tree: reader.treeKind,
-        treeId: reader.treeId?.toString(),
-        contributors: [
-          for (var i = 1; i <= contributors.length; i++) contributors[i]!,
-        ],
-        contributorCount: stats[19] as int,
-        corporationCount: stats[20] as int,
-        groups: groups.names,
-        groupCount: groups.count,
+    return (
+      scope: scope,
+      page: OrderedRosterPage(
+        status: OrderedRosterStatus.ok,
+        main: main,
+        signing: signing,
+        characters: characters,
+        total: total,
+        renewals: stats[18] as int,
+        next: position < total ? '$body.${sign(body)}' : null,
+        access: RosterAccess(
+          rank: MemberState.values[highest],
+          tree: reader.treeKind,
+          treeId: reader.treeId?.toString(),
+          contributors: [
+            for (var i = 1; i <= contributors.length; i++) contributors[i]!,
+          ],
+          contributorCount: stats[19] as int,
+          corporationCount: stats[20] as int,
+          groups: groups.names,
+          groupCount: groups.count,
+        ),
       ),
     );
   }
 
   /// Start anonymous lookups only after the account transaction has closed.
-  OrderedRosterPage withLabels(Session session, OrderedRosterPage page) {
+  ///
+  /// The batch is bound to [scope]'s exact account and session.
+  OrderedRosterPage withLabels(
+    Session session,
+    PrivacyScope scope,
+    OrderedRosterPage page,
+  ) {
     final resolver = OrganisationLabels.forPod(session.serverpod);
-    final auth = session.authenticated;
-    if (resolver == null ||
-        page.status != OrderedRosterStatus.ok ||
-        auth == null) {
+    if (resolver == null || page.status != OrderedRosterStatus.ok) {
       return page;
     }
     final keys = <OrganisationKey>{
@@ -274,131 +293,197 @@ final class MemberRosterStore {
     for (final contributor in page.access!.contributors) {
       include(contributor.affiliation);
     }
-    final batch = resolver.start(
-      int.parse(auth.userIdentifier),
-      int.parse(auth.authId),
-      keys,
-    );
+    final batch = resolver.start(scope.account, scope.sessionId, keys);
     page.labels = batch.labels;
     page.labelRequest = batch.reference;
     return page;
   }
 
-  /// Collect only the authenticated session's outstanding batch, never arbitrary IDs.
-  Future<List<OrganisationLabel>> labels(
+  /// Collects only the request's own outstanding batch, never arbitrary IDs.
+  ///
+  /// The scope is the one authentication bound to this exact call
+  /// ([PrivacyScopes.ofRequest]); this makes no live lookup of its own, and
+  /// waits for the public lookups with no transaction open.
+  Future<RosterRead<List<OrganisationLabel>>> labels(
     Session session,
     String reference,
   ) async {
     final resolver = OrganisationLabels.forPod(session.serverpod);
+    final scope = PrivacyScopes.ofRequest(session);
+    if (resolver == null || scope == null) {
+      return (scope: null, page: <OrganisationLabel>[]);
+    }
+    final found = await resolver.collect(
+      scope.account,
+      scope.sessionId,
+      reference,
+    );
+    return (scope: scope, page: found ?? <OrganisationLabel>[]);
+  }
+
+  /// Makes the scope from the exact authenticated session's live lookup in
+  /// [tx], or returns `null` when it is gone.
+  static Future<PrivacyScope?> _scope(Session session, Transaction tx) {
     final auth = session.authenticated;
-    if (resolver == null || auth == null) return [];
-    return await resolver.collect(
-          int.parse(auth.userIdentifier),
-          int.parse(auth.authId),
-          reference,
-        ) ??
-        [];
+    final account = auth == null ? null : memberWireId(auth.userIdentifier);
+    final actor = auth == null ? null : memberWireId(auth.authId);
+    final sessions = SsoSessions.forPod(session.serverpod);
+    if (account == null || actor == null || sessions == null) {
+      return Future.value();
+    }
+    return PrivacyScopes.resolve(
+      session,
+      tx,
+      (open) => _live(open, sessions, actor, account),
+    );
+  }
+
+  static Future<LiveViewer?> _live(
+    Opener open,
+    SsoSessions sessions,
+    int actor,
+    int account,
+  ) async {
+    final live = await sessions.viewerById(
+      open.session,
+      actor,
+      account,
+      transaction: open.transaction,
+    );
+    return live == null
+        ? null
+        : (account: live.accountId, session: live.sessionId);
   }
 
   /// Reads the viewer's own page, affiliations and account state together.
   ///
   /// The caller owns the repeatable-read transaction and statement budget.
-  /// Rechecks the exact authenticated session and never widens scope for admins.
-  Future<MemberRosterPage> read(
+  /// Rechecks the exact authenticated session and never widens scope for
+  /// admins: every row is read through the scope that recheck makes.
+  Future<RosterRead<MemberRosterPage>> read(
     Session session,
     Transaction tx,
     int? cursor,
   ) async {
-    final auth = session.authenticated;
-    final sessions = SsoSessions.forPod(session.serverpod);
-    final accountId = auth == null ? null : memberWireId(auth.userIdentifier);
-    final sessionId = auth == null ? null : memberWireId(auth.authId);
-    if (sessions == null || accountId == null || sessionId == null) {
-      return _failure(MemberRosterStatus.denied);
+    final scope = await _scope(session, tx);
+    if (scope == null) {
+      return (scope: null, page: _failure(MemberRosterStatus.denied));
     }
-    final viewer = await sessions.viewerById(
+    RosterRead<MemberRosterPage> unavailable() =>
+        (scope: scope, page: _failure(MemberRosterStatus.unavailable));
+    final anchors = await scope.query(
       session,
-      sessionId,
-      accountId,
+      '''
+      SELECT m."mainIdentityId", s."identityId"
+      FROM ${scope.table(PersonalTable.memberAccount)} AS m
+      CROSS JOIN ${scope.table(PersonalTable.esiSession)} AS s
+      WHERE s.id = @session::bigint
+      ''',
+      parameters: {'session': scope.sessionId},
       transaction: tx,
     );
-    if (viewer == null) return _failure(MemberRosterStatus.denied);
-
-    final account = viewer.accountId;
-    final signing = viewer.identity;
-    final stored = await MemberAccountRow.db.findById(
+    if (anchors.isEmpty) return unavailable();
+    final mainId = anchors.single[0] as int?;
+    final signerId = anchors.single[1] as int;
+    if (mainId == null) return unavailable();
+    final named = {
+      for (final row in await _identities(
+        session,
+        tx,
+        scope,
+        'id IN (@main::bigint, @signer::bigint)',
+        {'main': mainId, 'signer': signerId},
+      ))
+        row.id: row,
+    };
+    final main = named[mainId];
+    final signing = named[signerId];
+    if (main == null || signing == null) return unavailable();
+    final rows = await _identities(
       session,
-      account,
-      transaction: tx,
-    );
-    final mainId = stored?.mainIdentityId;
-    if (mainId == null) return _failure(MemberRosterStatus.unavailable);
-    final main = signing.id == mainId
-        ? signing
-        : await SsoIdentityRow.db.findById(session, mainId, transaction: tx);
-    if (main == null || main.accountId != account) {
-      return _failure(MemberRosterStatus.unavailable);
-    }
-    final rows = await SsoIdentityRow.db.find(
-      session,
-      where: (t) =>
-          t.accountId.equals(account) & (t.characterId > (cursor ?? 0)),
-      orderBy: (t) => t.characterId,
-      limit: _pageSize + 1,
-      transaction: tx,
+      tx,
+      scope,
+      '"characterId" > @after::bigint ORDER BY "characterId" '
+      'LIMIT ${_pageSize + 1}',
+      {'after': cursor ?? 0},
     );
     final hasNext = rows.length > _pageSize;
     final visible = hasNext ? rows.take(_pageSize) : rows;
-    final affiliations = await _affiliations(session, tx, account, {
+    final affiliations = await _affiliations(session, tx, scope, {
       mainId,
-      signing.id!,
-      for (final row in visible) row.id!,
+      signerId,
+      for (final row in visible) row.id,
     });
     final state = await MemberStateReader.forPod(session.serverpod)
-        .readAccount(session, tx, account);
+        .readScope(session, tx, scope);
     final mainView = _project(main, affiliations[mainId]);
-    final signerView = signing.id == mainId
+    final signerView = signerId == mainId
         ? mainView
-        : _project(signing, affiliations[signing.id]);
-    return MemberRosterPage(
-      status: MemberRosterStatus.ok,
-      accountId: account.toString(),
-      accountState: state,
-      main: mainView,
-      signing: signerView,
-      characters: [
-        for (final row in visible)
-          if (row.id == mainId)
-            mainView
-          else if (row.id == signing.id)
-            signerView
-          else
-            _project(row, affiliations[row.id]),
-      ],
-      next: hasNext ? rows[_pageSize - 1].characterId.toString() : null,
+        : _project(signing, affiliations[signerId]);
+    return (
+      scope: scope,
+      page: MemberRosterPage(
+        status: MemberRosterStatus.ok,
+        accountId: scope.account.toString(),
+        accountState: state,
+        main: mainView,
+        signing: signerView,
+        characters: [
+          for (final row in visible)
+            if (row.id == mainId)
+              mainView
+            else if (row.id == signerId)
+              signerView
+            else
+              _project(row, affiliations[row.id]),
+        ],
+        next: hasNext ? rows[_pageSize - 1].character.toString() : null,
+      ),
     );
   }
+
+  /// Reads the scope's own identities that match [where].
+  static Future<List<_Identity>> _identities(
+    Session session,
+    Transaction tx,
+    PrivacyScope scope,
+    String where,
+    Map<String, Object?> parameters,
+  ) async => [
+    for (final row in await scope.query(
+      session,
+      '''
+      SELECT id, "characterId", "characterName", blocked
+      FROM ${scope.table(PersonalTable.esiIdentity)} AS i
+      WHERE $where
+      ''',
+      parameters: parameters,
+      transaction: tx,
+    ))
+      (
+        id: row[0] as int,
+        character: row[1] as int,
+        name: row[2] as String,
+        blocked: row[3] as bool,
+      ),
+  ];
 
   static Future<Map<int, MemberAffiliation>> _affiliations(
     Session session,
     Transaction tx,
-    int account,
+    PrivacyScope scope,
     Set<int> identities,
   ) async {
-    final rows = await session.db.unsafeQuery(
+    final rows = await scope.query(
+      session,
       '''
       SELECT a."identityId", a."corporationId", a."allianceId", a."observedAt"
-      FROM character_affiliation AS a
-      JOIN esi_identity AS i ON i.id = a."identityId"
-      WHERE i."accountId" = @account::bigint
-        AND a."identityId" IN (
-          SELECT value::bigint FROM jsonb_array_elements_text(@ids::jsonb)
-        )
+      FROM ${scope.table(PersonalTable.characterAffiliation)} AS a
+      WHERE a."identityId" IN (
+        SELECT value::bigint FROM jsonb_array_elements_text(@ids::jsonb)
+      )
       ''',
-      parameters: QueryParameters.named({
-        'account': account,
-        'ids': jsonEncode(identities.toList(growable: false)),
-      }),
+      parameters: {'ids': jsonEncode(identities.toList(growable: false))},
       transaction: tx,
     );
     return {
@@ -415,11 +500,11 @@ final class MemberRosterStore {
       MemberRosterPage(status: status, characters: []);
 
   static MemberCharacter _project(
-    SsoIdentityRow identity,
+    _Identity identity,
     MemberAffiliation? affiliation,
   ) => MemberCharacter(
-    characterId: identity.characterId.toString(),
-    name: identity.characterName,
+    characterId: identity.character.toString(),
+    name: identity.name,
     blocked: identity.blocked,
     affiliation: affiliation,
   );

@@ -13,6 +13,9 @@ final class Sealed<T> {
 
   final T _value;
 
+  /// The session of the request an issued credential belongs to.
+  Session? _recipient;
+
   @override
   String toString() => 'Sealed';
 }

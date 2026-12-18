@@ -15,6 +15,7 @@ import 'package:kaname_server/src/network/trusted_proxies.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
+import '../support/account_change.dart';
 import '../support/in_process_pod.dart';
 import '../support/observe_postgres_lock.dart';
 import '../support/observed_database_session.dart';
@@ -215,13 +216,15 @@ void main() {
   Future<void> link(_Pilot pilot, int id) async {
     final identity = await claims(id);
     final linked = await pod.pod.withSession(
-      (s) async => MemberAccounts(sessions, EsiCallLogStore()).link(
-        s,
-        await _actorOf(s, pilot),
-        identity,
-        _now.add(const Duration(minutes: 5)),
-        () => _now,
-        sessions.registerBrowserAttempt(),
+      (s) async => linkOf(
+        MemberAccounts(sessions, EsiCallLogStore()).link(
+          s,
+          await _actorOf(s, pilot),
+          identity,
+          _now.add(const Duration(minutes: 5)),
+          () => _now,
+          sessions.registerBrowserAttempt(),
+        ),
       ),
       enableLogging: false,
     );
@@ -323,10 +326,12 @@ void main() {
       expect(decode(reply), {'status': 'ended'});
       expect(reply.headers['set-cookie'], isNull);
       final arriving = await pod.pod.withSession(
-        (s) async => MemberAccounts(
-          sessions,
-          EsiCallLogStore(),
-        ).unlink(s, actor, 411, await keepAccess(s, 411)),
+        (s) async => statusOf(
+          MemberAccounts(
+            sessions,
+            EsiCallLogStore(),
+          ).unlink(s, byId(actor), 411, await keepAccess(s, 411)),
+        ),
         enableLogging: false,
       );
       expect(arriving, MemberAccountStatus.denied);
@@ -483,7 +488,9 @@ void main() {
             await settle.future;
           },
         );
-        return accounts.unlink(s, actor, 411, await keepAccess(s, 411));
+        return statusOf(
+          accounts.unlink(s, byId(actor), 411, await keepAccess(s, 411)),
+        );
       }, enableLogging: false);
       return (
         holder: locked.future,
@@ -547,11 +554,13 @@ void main() {
           pending.then((_) => fail('The end never reached its commit.')),
         ]);
         unlink = pod.pod.withSession(
-          (s) async => MemberAccounts(sessions, EsiCallLogStore()).unlink(
-            ObservedDatabaseSession(s, unboundedFirstLock: true),
-            actor,
-            411,
-            await keepAccess(s, 411),
+          (s) async => statusOf(
+            MemberAccounts(sessions, EsiCallLogStore()).unlink(
+              ObservedDatabaseSession(s, unboundedFirstLock: true),
+              byId(actor),
+              411,
+              await keepAccess(s, 411),
+            ),
           ),
           enableLogging: false,
         );

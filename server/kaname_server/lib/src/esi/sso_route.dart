@@ -8,6 +8,8 @@ import '../access_control/capability_gate.dart';
 import '../generated/protocol.dart' show MemberState, SsoIdentityRow;
 import '../network/client_identity.dart';
 import '../network/trusted_proxies.dart';
+import '../privacy/catalogue.dart';
+import '../privacy/privacy_scope.dart';
 import 'character_action.dart';
 import 'character_permission.dart';
 import 'closing_page.dart';
@@ -140,6 +142,8 @@ final class SsoRoute {
   /// Binds the handler to its configured install origin and trusted proxy set.
   /// [memberAccounts] lets integration tests hold a real link transaction at
   /// the acting-session lock without relying on a database timeout.
+  /// [afterMoveLookup] lets tests act after the handoff preparation's
+  /// live-session lookup, before anything reads the selected character.
   SsoRoute({
     required this._registration,
     required this._allowLocalHttp,
@@ -153,6 +157,7 @@ final class SsoRoute {
     this._handoff,
     this._skills,
     MemberAccounts? memberAccounts,
+    this._afterMoveLookup,
   }) : _sessions = sessions,
        _memberAccounts =
            memberAccounts ?? MemberAccounts(sessions, EsiCallLogStore()) {
@@ -169,6 +174,7 @@ final class SsoRoute {
   final CcpJwtVerifier _verifier;
   final SsoSessions _sessions;
   final MemberAccounts _memberAccounts;
+  final Future<void> Function()? _afterMoveLookup;
   final DateTime Function() _now;
   final Future<T> Function<T>(Future<T> Function(Session)) _withSession;
   final ServerSsoGrants? _grants;
@@ -340,6 +346,14 @@ final class SsoRoute {
     }
   }
 
+  /// The outcome of a link after fresh proof: a lapsed proof is a refusal,
+  /// anything else is opened as the catalogued outcome (design D8).
+  static MemberLinkResult _linkResult(AccountChange<MemberLinkResult> change) =>
+      switch (change) {
+        ChangeRefused() => const LinkRefused(),
+        ChangeSettled(:final outcome) => Delivery.outcome(outcome),
+      };
+
   Future<Response> _linkAction(
     Request request,
     bool undo,
@@ -368,6 +382,32 @@ final class SsoRoute {
     _targetWork++;
     try {
       final result = await _withSession((s) async {
+        if (id != null) {
+          // The actor lookup and the target fact run inside the undo's own
+          // transaction, ahead of any lock.
+          final change = await _memberAccounts.undo(
+            s,
+            SessionByKey(SessionKey.of(token)),
+            id,
+            proof,
+          );
+          return switch (change) {
+            ChangeRefused(denied: true) => _failure(401),
+            ChangeRefused() => _json(
+              200,
+              Delivery.status({'status': UndoResult.refused.name}),
+            ),
+            ChangeSettled(:final outcome) => switch (Delivery.outcome(
+              outcome,
+            )) {
+              UndoResult.denied => _failure(401),
+              final reply => _json(
+                200,
+                Delivery.status({'status': reply.name}),
+              ),
+            },
+          };
+        }
         final viewer = await _sessions.viewerForKey(s, SessionKey.of(token));
         if (viewer == null) return _failure(401);
         final actor = (
@@ -375,11 +415,6 @@ final class SsoRoute {
           session: viewer.sessionId,
           character: viewer.identity.characterId,
         );
-        if (id != null) {
-          final reply = await _memberAccounts.undo(s, actor, id, proof);
-          if (reply == UndoResult.denied) return _failure(401);
-          return _json(200, {'status': reply.name});
-        }
         final record = held
             .read(
               target,
@@ -504,8 +539,33 @@ final class SsoRoute {
       return await s.db.transaction(
         (tx) async {
           await budget.limit(s, tx);
-          final actor = await _sessions.viewerForKey(s, key, transaction: tx);
-          if (actor == null) return _failure(401);
+          // The scope comes from the actor lookup the operation already makes;
+          // whether the target is on the account is a column of it.
+          final found = await PrivacyScopes.resolveWithFacts<SsoViewer>(
+            s,
+            tx,
+            id,
+            (open) async {
+              final lookup = await _sessions.actorTargeting(
+                open.session,
+                open.transaction,
+                SessionByKey(key),
+                id,
+              );
+              return lookup == null
+                  ? null
+                  : (
+                      viewer: (
+                        account: lookup.viewer.accountId,
+                        session: lookup.viewer.sessionId,
+                      ),
+                      targetOwned: lookup.targetOwned,
+                      facts: lookup.viewer,
+                    );
+            },
+          );
+          if (found == null) return _failure(401);
+          final (:scope, facts: actor) = found;
           final SsoIdentityRow? target;
           if (operation is CharacterDetails) {
             target = await SsoIdentityRow.db.findFirstRow(
@@ -516,6 +576,9 @@ final class SsoRoute {
               transaction: tx,
             );
           } else {
+            // A foreign and a missing character are refused alike before any
+            // character lock is taken.
+            if (scope.ownCharacter(id) == null) return _failure(403);
             final access = await _sessions.lockAccess(
               s,
               tx,
@@ -550,14 +613,17 @@ final class SsoRoute {
                 target.id!,
               );
               budget.remaining();
-              return _json(200, {
-                ...grants.details(permission),
-                'rank': effect.rank.name,
-                'remainingRank': effect.remaining.name,
-                if (effect.rank == MemberState.member &&
-                    effect.remaining == MemberState.guest)
-                  'remainingName': effect.name,
-              });
+              return _json(
+                200,
+                Delivery.scoped(scope, {
+                  ...grants.details(permission),
+                  'rank': effect.rank.name,
+                  'remainingRank': effect.remaining.name,
+                  if (effect.rank == MemberState.member &&
+                      effect.remaining == MemberState.guest)
+                    'remainingName': effect.name,
+                }),
+              );
             case RemoveSkills(:final revision):
               if (revision != target.authorityRevision) return _staleTarget();
               if (!permission.canRemove) return _failure(403);
@@ -569,7 +635,7 @@ final class SsoRoute {
                 throw const CharacterSessionEnded();
               }
               budget.remaining();
-              return _json(200, {'status': 'removed'});
+              return _json(200, Delivery.status({'status': 'removed'}));
           }
         },
         settings: operation is CharacterDetails
@@ -774,15 +840,39 @@ final class SsoRoute {
           final failure = await _withSession(
             (session) => session.db.transaction(
               (tx) async {
-                final viewer = await _sessions.viewerForRefresh(
+                final requested = allow?.character;
+                // The scope comes from the viewer lookup; the selected
+                // character's account fact is a column of the same statement.
+                final found = await PrivacyScopes.resolveWithFacts<SsoViewer>(
                   session,
-                  bearer,
-                  transaction: tx,
+                  tx,
+                  requested ?? 0,
+                  (open) async {
+                    final lookup = await _sessions.viewerTargetingIn(
+                      open.session,
+                      open.transaction,
+                      bearer,
+                      requested,
+                    );
+                    return lookup == null
+                        ? null
+                        : (
+                            viewer: (
+                              account: lookup.viewer.accountId,
+                              session: lookup.viewer.sessionId,
+                            ),
+                            targetOwned: lookup.targetOwned,
+                            facts: lookup.viewer,
+                          );
+                  },
                 );
-                if (viewer == null) return _failure(401);
+                if (found == null) return _failure(401);
+                final (:scope, facts: viewer) = found;
                 if (scoped) {
                   final target = allow == null
                       ? viewer.identity
+                      : scope.ownCharacter(allow.character) == null
+                      ? null
                       : await SsoIdentityRow.db.findFirstRow(
                           session,
                           where: (t) =>
@@ -1329,14 +1419,16 @@ final class SsoRoute {
               actor?.accountId != link.account) {
             return const LinkRefused();
           }
-          return _memberAccounts.link(
-            session,
-            link,
-            identity,
-            attempt.expires,
-            _now,
-            attempt.order,
-            issueUndo: attempt.privateLink,
+          return _linkResult(
+            await _memberAccounts.link(
+              session,
+              link,
+              identity,
+              attempt.expires,
+              _now,
+              attempt.order,
+              issueUndo: attempt.privateLink,
+            ),
           );
         });
         if (result is Linked && attempt.privateLink) {
@@ -1627,14 +1719,16 @@ final class SsoRoute {
             actor?.accountId != link.account) {
           return const LinkRefused();
         }
-        return _memberAccounts.link(
-          session,
-          link,
-          identity,
-          attempt.expires,
-          _now,
-          attempt.order,
-          issueUndo: attempt.privateLink,
+        return _linkResult(
+          await _memberAccounts.link(
+            session,
+            link,
+            identity,
+            attempt.expires,
+            _now,
+            attempt.order,
+            issueUndo: attempt.privateLink,
+          ),
         );
       });
       if (attempt.privateLink) {
@@ -1697,29 +1791,43 @@ final class SsoRoute {
   Future<Response> _viewer(Request request) async {
     final bearer = _credential(request, named: false);
     if (bearer == null) return _failure(401);
-    final (viewer, holder) = await _withSession(
+    final read = await _withSession(
       (s) => s.db.transaction(
         (tx) async {
-          final viewer = await _sessions.viewerForRefresh(
+          final scope = await PrivacyScopes.resolve(
             s,
-            bearer,
+            tx,
+            (open) => _liveViewer(open, _sessions, bearer),
+          );
+          if (scope == null) return null;
+          final rows = await scope.query(
+            s,
+            '''
+            SELECT i."characterId", i."characterName", h.phase
+            FROM ${scope.table(PersonalTable.esiSession)} AS v
+            JOIN ${scope.table(PersonalTable.esiIdentity)} AS i
+              ON i.id = v."identityId"
+            LEFT JOIN ${scope.table(PersonalTable.esiHolderAssignment)} AS h
+              ON h."characterId" = i."characterId"
+            WHERE v.id = @session::bigint
+            ''',
+            parameters: {'session': scope.sessionId},
             transaction: tx,
           );
-          final row = viewer == null
-              ? null
-              : await ServerSsoGrants.assignment(
-                  s,
-                  viewer.identity.characterId,
-                  transaction: tx,
-                );
-          return (viewer, row?.phase);
+          final [character, name, holder] = rows.single.toList();
+          return (
+            scope: scope,
+            character: character! as int,
+            name: name! as String,
+            holder: holder as String?,
+          );
         },
         settings: const TransactionSettings(
           isolationLevel: IsolationLevel.repeatableRead,
         ),
       ),
     );
-    if (viewer == null) return _failure(401);
+    if (read == null) return _failure(401);
     final standing = await _standing(SessionKey.of(bearer));
     final shown = switch (standing) {
       CapabilityAllowed(:final value) => value,
@@ -1729,16 +1837,37 @@ final class SsoRoute {
     if (shown == null) {
       return _failure(standing is CapabilityDenied ? 401 : 503);
     }
-    return _json(200, {
-      'standing': shown.name,
-      'accountVersion': 1,
-      'memberId': viewer.accountId.toString(),
-      'characterId': viewer.identity.characterId.toString(),
-      'characterName': viewer.identity.characterName,
-      'admin': false, // Kept for older clients that require the boolean.
-      'sessionRef': ssoSessionRef(ssoDigest(bearer)),
-      'holder': ?holder,
-    });
+    final (:scope, :character, :name, :holder) = read;
+    return _json(
+      200,
+      Delivery.scoped(scope, {
+        'standing': shown.name,
+        'accountVersion': 1,
+        'memberId': scope.account.toString(),
+        'characterId': character.toString(),
+        'characterName': name,
+        'admin': false, // Kept for older clients that require the boolean.
+        // The reference of the request's own session (D11).
+        'sessionRef': ssoSessionRef(ssoDigest(bearer)),
+        'holder': ?holder,
+      }),
+    );
+  }
+
+  /// The viewer route's live lookup: the session [bearer] signs with.
+  static Future<LiveViewer?> _liveViewer(
+    Opener open,
+    SsoSessions sessions,
+    String bearer,
+  ) async {
+    final live = await sessions.viewerForRefresh(
+      open.session,
+      bearer,
+      transaction: open.transaction,
+    );
+    return live == null
+        ? null
+        : (account: live.accountId, session: live.sessionId);
   }
 
   /// The standing of the session named by [key] (design D7), read after the
@@ -1750,7 +1879,7 @@ final class SsoRoute {
     final bearer = _credential(request);
     if (bearer == null) return _failure(401);
     await _withSession((s) => _sessions.signOut(s, bearer));
-    return _json(200, {'status': 'signedOut'});
+    return _json(200, Delivery.status({'status': 'signedOut'}));
   }
 
   Future<Response> _manageSessions(
@@ -1788,21 +1917,21 @@ final class SsoRoute {
     try {
       final actor = SessionKey.of(bearer);
       return await _withSession((s) async {
-        final Map<String, Object?> result;
+        final Object result;
         if (listing) {
           final account = await _sessions.listAccount(s, actor);
           if (account == null) return _failure(401);
           if (!_readingAccounts.add(account)) return _failure(429);
           reservation = account;
-          final page = await _sessions.sessionPage(s, actor, cursor, account);
-          if (page == null) return _failure(401);
-          result = page;
+          final read = await _sessions.sessionPage(s, actor, cursor, account);
+          if (read == null) return _failure(401);
+          result = Delivery.scoped(read.scope, read.page);
         } else {
-          final status = action == 'revoke-others'
+          final sealed = action == 'revoke-others'
               ? await _sessions.revokeOthers(s, actor)
               : await _sessions.revokeSession(s, actor, entry!);
-          if (status == null) return _failure(401);
-          result = {'status': status};
+          if (sealed == null) return _failure(401);
+          result = Delivery.outcome(sealed);
         }
         await _sessions.sampleActivity(s, actor.digest);
         return _json(200, result);
@@ -1829,27 +1958,17 @@ final class SsoRoute {
     final ref = _endBody.firstMatch(raw)?.group(1);
     if (ref == null) return _failure(400);
     try {
-      await _withSession(
-        (session) => session.db.transaction((tx) async {
-          await session.db.unsafeExecute(
-            "SET LOCAL lock_timeout = '5s'",
-            transaction: tx,
-          );
-          await session.db.unsafeQuery(
-            'DELETE FROM esi_session WHERE ref = @ref::text RETURNING id',
-            parameters: QueryParameters.named({'ref': ref}),
-            transaction: tx,
-          );
-        }),
-      );
+      await _withSession((session) => SessionEnd.byReference(session, ref));
     } on Object {
       return _json(503, {'status': 'retry'});
     }
     final cookie = SsoCookieRequest.sessionValue(request);
     final names = cookie != null && ssoSessionRef(ssoDigest(cookie)) == ref;
-    return _json(200, {
-      'status': 'ended',
-    }, cookie: names ? SsoCookieRequest.clearing : null);
+    return _json(
+      200,
+      Delivery.status({'status': 'ended'}),
+      cookie: names ? SsoCookieRequest.clearing : null,
+    );
   }
 
   Future<Response> _optIn(Request request, Object? input) async {
@@ -1898,15 +2017,42 @@ final class SsoRoute {
     final handoff = _handoff;
     if (handoff == null) return _failure(503);
     return _withSession((s) async {
-      final viewer = await _sessions.viewerForKey(s, key);
-      if (viewer == null) return _failure(401);
-      final target = await SsoIdentityRow.db.findFirstRow(
-        s,
-        where: (t) =>
-            t.characterId.equals(move.character) &
-            t.accountId.equals(viewer.accountId),
+      // The live session and the selected character's facts come from one
+      // statement, so the refusal and the stale-target answer share a snapshot
+      // (design D6, handoff preparation). The row is read after it only for
+      // the handoff's authoritative checks.
+      final found = await s.db.transaction(
+        (tx) =>
+            PrivacyScopes.resolveWithFacts<
+              ({SsoViewer viewer, bool usable, int? revision})
+            >(s, tx, move.character, (open) async {
+              final lookup = await _sessions.actorTargeting(
+                open.session,
+                open.transaction,
+                SessionByKey(key),
+                move.character,
+              );
+              return lookup == null
+                  ? null
+                  : (
+                      viewer: (
+                        account: lookup.viewer.accountId,
+                        session: lookup.viewer.sessionId,
+                      ),
+                      targetOwned: lookup.targetOwned,
+                      facts: (
+                        viewer: lookup.viewer,
+                        usable: lookup.targetUsable,
+                        revision: lookup.targetRevision,
+                      ),
+                    );
+            }),
       );
-      if (target == null || target.blocked || target.awaitingSignIn) {
+      await _afterMoveLookup?.call();
+      if (found == null) return _failure(401);
+      final (:scope, :facts) = found;
+      final viewer = facts.viewer;
+      if (scope.ownCharacter(move.character) == null || !facts.usable) {
         return _failure(403);
       }
       final revision = switch (move) {
@@ -1916,6 +2062,18 @@ final class SsoRoute {
         TakeMove(:final revision) => revision,
         ReleaseMove() || JoinMove() => null,
       };
+      if (revision != null && facts.revision != revision) {
+        return _staleTarget();
+      }
+      final target = await SsoIdentityRow.db.findFirstRow(
+        s,
+        where: (t) =>
+            t.characterId.equals(move.character) &
+            t.accountId.equals(viewer.accountId),
+      );
+      if (target == null || target.blocked || target.awaitingSignIn) {
+        return _failure(403);
+      }
       if (revision != null && target.authorityRevision != revision) {
         return _staleTarget();
       }

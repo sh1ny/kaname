@@ -3,6 +3,7 @@ import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import '../privacy/privacy_scope.dart';
 import 'character_permission.dart';
 import 'server_esi_vault.dart';
 import 'sso_route.dart';
@@ -467,17 +468,27 @@ final class ServerSsoGrants {
   /// Ensures a credential can still be used under its recorded policy.
   Future<VaultAuthorization?> liveAuthorization(
     Session session,
-    SsoIdentityRow identity,
-  ) async {
+    SsoIdentityRow identity, {
+    Transaction? transaction,
+  }) async {
     final policy = _policy;
     if (identity.blocked || policy == null) return null;
-    final row = await assignment(session, identity.characterId);
+    final row = await assignment(
+      session,
+      identity.characterId,
+      transaction: transaction,
+    );
     if (row == null ||
         row.phase != 'serverHeld' ||
         row.vaultGeneration == null) {
       return null;
     }
-    final permitted = await _permitted(session, identity, policy);
+    final permitted = await _permitted(
+      session,
+      identity,
+      policy,
+      transaction: transaction,
+    );
     if (permitted == null ||
         row.grantFingerprint != permitted.fingerprint ||
         !matchesGrantedScopes(
@@ -499,14 +510,29 @@ final class ServerSsoGrants {
     VaultAuthorization authorization,
     String token,
   ) async {
-    final pinned = await SsoIdentityRow.db.findFirstRow(
-      session,
-      where: (t) => t.characterId.equals(authorization.character),
-    );
-    if (pinned == null ||
-        await liveAuthorization(session, pinned) != authorization) {
-      return const VaultRefreshUnverifiedGrant();
-    }
+    // Each database step is its own entry point and transaction; the EVE
+    // exchange runs in none (design D8, token refresh).
+    final read = PrivacyScopes.refreshOf(authorization.character);
+    final pinned = await read.refresh(session, 'esi-sso: refresh pin', (
+      open,
+    ) async {
+      final row = await SsoIdentityRow.db.findFirstRow(
+        open.session,
+        where: (t) => t.characterId.equals(authorization.character),
+        transaction: open.transaction,
+      );
+      if (row == null ||
+          await liveAuthorization(
+                open.session,
+                row,
+                transaction: open.transaction,
+              ) !=
+              authorization) {
+        return null;
+      }
+      return row;
+    });
+    if (pinned == null) return const VaultRefreshUnverifiedGrant();
     final exchange = await _oauth.refresh(_registration, token);
     switch (exchange) {
       case CcpExchangeFailure.rejected:
@@ -539,12 +565,29 @@ final class ServerSsoGrants {
               }
               return const VaultRefreshUnverifiedGrant();
             }
-            final permitted = _policy == null
+            final policy = _policy;
+            final permitted =
+                policy == null || result.characterId != pinned.characterId
                 ? null
-                : await _permitted(session, pinned, _policy);
-            if (result.characterId != pinned.characterId ||
-                permitted == null ||
-                await liveAuthorization(session, pinned) != authorization ||
+                : await read.refresh(session, 'esi-sso: refresh recheck', (
+                    open,
+                  ) async {
+                    final scopes = await _permitted(
+                      open.session,
+                      pinned,
+                      policy,
+                      transaction: open.transaction,
+                    );
+                    return await liveAuthorization(
+                              open.session,
+                              pinned,
+                              transaction: open.transaction,
+                            ) ==
+                            authorization
+                        ? scopes
+                        : null;
+                  });
+            if (permitted == null ||
                 !matchesGrantedScopes(permitted.scopes, result.scopes)) {
               return const VaultRefreshUnverifiedGrant();
             }

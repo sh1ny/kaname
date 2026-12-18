@@ -9,21 +9,21 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 | privacy-scope → Character-derived data has a data class | The current tables are classed | tools/kaname_tools/test/privacy_bypass_test.dart | every table column has exactly one class | red |
 | privacy-scope → Character-derived data has a data class | A new column has no class | tools/kaname_tools/test/privacy_bypass_test.dart | an unclassed column fails with table and column | red |
 | privacy-scope → Character-derived data has a data class | A catalogue entry names no column | tools/kaname_tools/test/privacy_bypass_test.dart | a stale catalogue entry fails | red |
-| privacy-scope → The scope is made from the live session | A signed-in member reads | integration/privacy/privacy_scope_test.dart | live session reads its own call log, roster, devices and permissions | red |
-| privacy-scope → The scope is made from the live session | The session was revoked before the read | integration/privacy/privacy_scope_test.dart | revoked bearer gets denied and no rows on every address | red |
-| privacy-scope → The scope is made from the live session | The character moved to another account | integration/privacy/privacy_scope_test.dart | transferred character's old session gets a denied roster | red |
+| privacy-scope → The scope is made from the live session | A signed-in member reads | integration/privacy/privacy_scope_test.dart | live session reads its own call log, roster, devices and permissions | green |
+| privacy-scope → The scope is made from the live session | The session was revoked before the read | integration/privacy/privacy_scope_test.dart | revoked bearer gets denied and no rows on every address | green |
+| privacy-scope → The scope is made from the live session | The character moved to another account | integration/privacy/privacy_scope_test.dart | transferred character's old session gets a denied roster | green |
 | privacy-scope → Without a policy a viewer sees own data and org records | Own call log only | integration/privacy/own_data_test.dart | administrator call log holds only own receipts | green |
-| privacy-scope → Without a policy a viewer sees own data and org records | A cursor from another member | integration/privacy/own_data_test.dart | borrowed cursors return own rows or denied | red |
-| privacy-scope → Without a policy a viewer sees own data and org records | Another account's characters | integration/privacy/own_data_test.dart | roster and counts hold only own account | red |
-| privacy-scope → Without a policy a viewer sees own data and org records | Skills for a character outside the account | integration/privacy/own_data_test.dart | foreign skills are notAuthorized with no EVE request | red |
-| privacy-scope → Without a policy a viewer sees own data and org records | Link refusal needs fresh proof | integration/privacy/own_data_test.dart | link refusal names another account only after fresh proof | red |
-| privacy-scope → Without a policy a viewer sees own data and org records | Proven link of a standalone account | integration/privacy/own_data_test.dart | proven link absorbs a standalone account | red |
-| privacy-scope → Without a policy a viewer sees own data and org records | Org records | integration/privacy/own_data_test.dart | org tree and group list are returned as before | red |
-| privacy-scope → Own-only classes never reach another viewer | Devices of another account | integration/privacy/own_only_test.dart | devices list and revoke stay on own account | red |
-| privacy-scope → Own-only classes never reach another viewer | Permissions of a group member | integration/privacy/own_only_test.dart | group people carry no permission, holder or token state | red |
-| privacy-scope → Own-only classes never reach another viewer | Stored secrets in any reply | integration/privacy/own_only_test.dart | no reply holds tokens, digests or a device-list session reference | red |
-| privacy-scope → Own-only classes never reach another viewer | Session reference to its own session | integration/privacy/own_only_test.dart | web sign-in and viewer carry the own session reference | red |
-| privacy-scope → Own-only classes never reach another viewer | Native sign-in keeps its reply | integration/privacy/own_only_test.dart | native sign-in reply keeps its shape | red |
+| privacy-scope → Without a policy a viewer sees own data and org records | A cursor from another member | integration/privacy/own_data_test.dart | borrowed cursors return own rows or denied | green |
+| privacy-scope → Without a policy a viewer sees own data and org records | Another account's characters | integration/privacy/own_data_test.dart | roster and counts hold only own account | green |
+| privacy-scope → Without a policy a viewer sees own data and org records | Skills for a character outside the account | integration/privacy/own_data_test.dart | foreign skills are notAuthorized with no EVE request | green |
+| privacy-scope → Without a policy a viewer sees own data and org records | Link refusal needs fresh proof | integration/privacy/own_data_test.dart | link refusal names another account only after fresh proof | green |
+| privacy-scope → Without a policy a viewer sees own data and org records | Proven link of a standalone account | integration/privacy/own_data_test.dart | proven link absorbs a standalone account | green |
+| privacy-scope → Without a policy a viewer sees own data and org records | Org records | integration/privacy/own_data_test.dart | org tree and group list are returned as before | green |
+| privacy-scope → Own-only classes never reach another viewer | Devices of another account | integration/privacy/own_only_test.dart | devices list and revoke stay on own account | green |
+| privacy-scope → Own-only classes never reach another viewer | Permissions of a group member | integration/privacy/own_only_test.dart | group people carry no permission, holder or token state | green |
+| privacy-scope → Own-only classes never reach another viewer | Stored secrets in any reply | integration/privacy/own_only_test.dart | no reply holds tokens, digests or a device-list session reference | green |
+| privacy-scope → Own-only classes never reach another viewer | Session reference to its own session | integration/privacy/own_only_test.dart | web sign-in and viewer carry the own session reference | green |
+| privacy-scope → Own-only classes never reach another viewer | Native sign-in keeps its reply | integration/privacy/own_only_test.dart | native sign-in reply keeps its shape | green |
 | privacy-scope → Assignment reads keep their narrow exception | Administrator search | integration/access_control/assignment_privacy_test.dart | administrator search fields | red |
 | privacy-scope → Assignment reads keep their narrow exception | Manager search of another group | integration/access_control/assignment_privacy_test.dart | manager search outside managed groups is denied | red |
 | privacy-scope → Assignment reads keep their narrow exception | Member without an assignment role | integration/access_control/assignment_privacy_test.dart | member without a role gets no people | red |
@@ -47,9 +47,9 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 | privacy-scope → One setting raises the threshold | Empty value | unit/privacy/privacy_threshold_test.dart | empty value means 5 | green |
 | privacy-scope → One setting raises the threshold | Value below five | unit/privacy/privacy_threshold_test.dart | value 3 stops start naming the setting | green |
 | privacy-scope → One setting raises the threshold | Not a number | unit/privacy/privacy_threshold_test.dart | value five stops start naming the setting | green |
-| privacy-scope → Data read without a scope stays sealed | Sign-in result goes to its own request | integration/privacy/sealed_test.dart | sign-in result reaches only its own request | red |
-| privacy-scope → Data read without a scope stays sealed | Outcome of a remote sign-out | integration/privacy/sealed_test.dart | foreign session number gets the missing-session reply | red |
-| privacy-scope → Data read without a scope stays sealed | Gate decision without the grants | integration/privacy/sealed_test.dart | denied group index names nothing | red |
+| privacy-scope → Data read without a scope stays sealed | Sign-in result goes to its own request | integration/privacy/sealed_test.dart | sign-in result reaches only its own request | green |
+| privacy-scope → Data read without a scope stays sealed | Outcome of a remote sign-out | integration/privacy/sealed_test.dart | foreign session number gets the missing-session reply | green |
+| privacy-scope → Data read without a scope stays sealed | Gate decision without the grants | integration/privacy/sealed_test.dart | denied group index names nothing | green |
 | privacy-scope → A check fails on any bypass | The current tree passes | tools/kaname_tools/test/privacy_bypass_test.dart | the server tree has no finding | red |
 | privacy-scope → A check fails on any bypass | A read without a scope | tools/kaname_tools/test/privacy_bypass_test.dart | unscoped personal SQL fails with file, line and table | red |
 | privacy-scope → A check fails on any bypass | A scoped read that drops the owner filter | tools/kaname_tools/test/privacy_bypass_test.dart | direct personal table in a scoped read fails | red |
@@ -61,7 +61,7 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 | privacy-scope → A check fails on any bypass | A direct subscription | tools/kaname_tools/test/privacy_bypass_test.dart | direct subscribe, addListener or createStream fails | red |
 | privacy-scope → A check fails on any bypass | SQL text the check cannot read | tools/kaname_tools/test/privacy_bypass_test.dart | unreadable SQL fails | red |
 | privacy-scope → Workers deliver nothing to people | Worker code reaching for delivery | tools/kaname_tools/test/privacy_bypass_test.dart | worker import of bus or reply fails | red |
-| privacy-scope → Workers deliver nothing to people | Affiliation update reaches a member | integration/privacy/own_data_test.dart | affiliation change reaches only the owner's roster | red |
+| privacy-scope → Workers deliver nothing to people | Affiliation update reaches a member | integration/privacy/own_data_test.dart | affiliation change reaches only the owner's roster | green |
 | realtime-bus → Every delivery passes the delivery scope | Public topic | packages/kaname_core/test/realtime_bus_test.dart | public topic scope passes every message | green |
 | realtime-bus → Every delivery passes the delivery scope | Scoped topic without a privacy scope | packages/kaname_core/test/realtime_bus_test.dart | scoped topic subscription is refused | green |
 | realtime-bus → Scoped messages reach only viewers the scope allows | Own wake-up | integration/privacy/scoped_delivery_test.dart | wake-up reaches only its own account | red |
@@ -109,9 +109,9 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 
 ## 5. Roster, member states, accounts, sessions, Skills and sign-in
 
-- [ ] 5.1 Verify A1 for the sign-in, session, account and handoff paths, as in 4.1.
-- [ ] 5.2 Write failing tests for the rows in `privacy_scope_test.dart`, `own_data_test.dart` (except call log), `own_only_test.dart` and `sealed_test.dart`, plus the D6 lookup-count tests (one bearer lookup, two cookie lookups for roster labels), the target-before-lock contention fixtures (main selection, unlink, Undo, permission removal, older forms, expired actor with a backward clock step) and the snapshot tests for Skills and handoff preparation; verify they fail for the right reason.
-- [ ] 5.3 Move the roster, roster labels (request-bound scope from authentication), member states, viewer, signed-in devices, Skills, permission details and requests, handoff and sign-in onto the scope, the named entry points and `Delivery`. Verify: 5.2 passes and the existing suites for these paths still pass; flip the rows green.
+- [x] 5.1 Verify A1 for the sign-in, session, account and handoff paths, as in 4.1.
+- [x] 5.2 Write failing tests for the rows in `privacy_scope_test.dart`, `own_data_test.dart` (except call log), `own_only_test.dart` and `sealed_test.dart`, plus the D6 lookup-count tests (one bearer lookup, two cookie lookups for roster labels), the target-before-lock contention fixtures (main selection, unlink, Undo, permission removal, older forms, expired actor with a backward clock step) and the snapshot tests for Skills and handoff preparation; verify they fail for the right reason.
+- [x] 5.3 Move the roster, roster labels (request-bound scope from authentication), member states, viewer, signed-in devices, Skills, permission details and requests, handoff and sign-in onto the scope, the named entry points and `Delivery`. Verify: 5.2 passes and the existing suites for these paths still pass; flip the rows green.
 
 ## 6. Assignment reads and the membership revision
 

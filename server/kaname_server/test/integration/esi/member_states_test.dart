@@ -16,6 +16,7 @@ import 'package:kaname_server/src/kaname_serverpod.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
+import '../support/account_change.dart';
 import '../support/observed_database_session.dart';
 import '../support/scratch_database.dart';
 import '../support/unlink_snapshot.dart';
@@ -538,30 +539,36 @@ final class _Install {
   Future<void> link(_Pilot pilot, int id) async {
     final claims = await _claims(id, 'owner');
     final linked = await db(
-      (s) async => MemberAccounts(sessions, EsiCallLogStore()).link(
-        s,
-        await _actor(s, pilot),
-        claims,
-        claims.expiresAt,
-        () => _sessionTime,
-        sessions.registerBrowserAttempt(),
+      (s) async => linkOf(
+        MemberAccounts(sessions, EsiCallLogStore()).link(
+          s,
+          await _actor(s, pilot),
+          claims,
+          claims.expiresAt,
+          () => _sessionTime,
+          sessions.registerBrowserAttempt(),
+        ),
       ),
     );
     expect(linked, isA<Linked>());
   }
 
   Future<MemberAccountStatus> makeMain(_Pilot pilot, int id) => db(
-    (s) async => MemberAccounts(
-      sessions,
-      EsiCallLogStore(),
-    ).makeMain(s, await _actor(s, pilot), id),
+    (s) async => statusOf(
+      MemberAccounts(
+        sessions,
+        EsiCallLogStore(),
+      ).makeMain(s, byId(await _actor(s, pilot)), id),
+    ),
   );
 
   Future<MemberAccountStatus> unlink(_Pilot pilot, int id) => db(
-    (s) async => MemberAccounts(
-      sessions,
-      EsiCallLogStore(),
-    ).unlink(s, await _actor(s, pilot), id, await keepAccess(s, id)),
+    (s) async => statusOf(
+      MemberAccounts(
+        sessions,
+        EsiCallLogStore(),
+      ).unlink(s, byId(await _actor(s, pilot)), id, await keepAccess(s, id)),
+    ),
   );
 
   Future<void> block(int id, bool blocked) => db((s) async {

@@ -18,6 +18,7 @@ import 'package:serverpod/src/server/serverpod.dart'
     show ServerpodInternalMethods;
 import 'package:test/test.dart';
 
+import '../support/account_change.dart';
 import 'affiliation_fixture.dart';
 
 const _startup = (boot: 'current', slot: 0);
@@ -126,24 +127,28 @@ void main() {
           final member = await actor(sessions, s, auth);
           final accounts = MemberAccounts(sessions, EsiCallLogStore());
           expect(
-            await accounts.link(
-              s,
-              member,
-              alt,
-              expiry,
-              () => f.now,
-              sessions.registerBrowserAttempt(),
+            await linkOf(
+              accounts.link(
+                s,
+                member,
+                alt,
+                expiry,
+                () => f.now,
+                sessions.registerBrowserAttempt(),
+              ),
             ),
             isA<Linked>(),
           );
           expect(
-            await accounts.link(
-              s,
-              member,
-              alt,
-              expiry,
-              () => f.now,
-              sessions.registerBrowserAttempt(),
+            await linkOf(
+              accounts.link(
+                s,
+                member,
+                alt,
+                expiry,
+                () => f.now,
+                sessions.registerBrowserAttempt(),
+              ),
             ),
             isA<Linked>(),
           );
@@ -209,13 +214,15 @@ void main() {
           ))!;
           await entered[101]!.future;
           expect(
-            await MemberAccounts(sessions, EsiCallLogStore()).link(
-              s,
-              await actor(sessions, s, auth),
-              await claims(102),
-              deadline,
-              () => f.now,
-              sessions.registerBrowserAttempt(),
+            await linkOf(
+              MemberAccounts(sessions, EsiCallLogStore()).link(
+                s,
+                await actor(sessions, s, auth),
+                await claims(102),
+                deadline,
+                () => f.now,
+                sessions.registerBrowserAttempt(),
+              ),
             ),
             isA<Linked>(),
           );
@@ -266,13 +273,15 @@ void main() {
           isNotNull,
         );
         expect(
-          await MemberAccounts(sessions, EsiCallLogStore()).link(
-            s,
-            await actor(sessions, s, auth),
-            login,
-            deadline,
-            () => f.now,
-            sessions.registerBrowserAttempt(),
+          await linkOf(
+            MemberAccounts(sessions, EsiCallLogStore()).link(
+              s,
+              await actor(sessions, s, auth),
+              login,
+              deadline,
+              () => f.now,
+              sessions.registerBrowserAttempt(),
+            ),
           ),
           isA<Linked>(),
         );
@@ -292,13 +301,15 @@ void main() {
           EXECUTE FUNCTION test_reject_new_link()
           ''');
         expect(
-          await MemberAccounts(sessions, EsiCallLogStore()).link(
-            s,
-            await actor(sessions, s, auth),
-            await claims(103),
-            deadline,
-            () => f.now,
-            sessions.registerBrowserAttempt(),
+          await linkOf(
+            MemberAccounts(sessions, EsiCallLogStore()).link(
+              s,
+              await actor(sessions, s, auth),
+              await claims(103),
+              deadline,
+              () => f.now,
+              sessions.registerBrowserAttempt(),
+            ),
           ),
           isA<LinkRefused>(),
         );

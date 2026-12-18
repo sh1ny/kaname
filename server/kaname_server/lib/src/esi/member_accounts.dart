@@ -2,6 +2,7 @@ import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import '../privacy/privacy_scope.dart';
 import 'character_permission.dart';
 import 'esi_call_log_store.dart';
 import 'member_roster_store.dart';
@@ -18,6 +19,35 @@ typedef UnlinkChoice = ({
   String phase,
   bool remove,
 });
+
+/// What an account change reached (design D8).
+///
+/// Either it was refused before any lock was taken, which says nothing about
+/// another account, or its locked body ran and its outcome is sealed for
+/// `Delivery.outcome`.
+sealed class AccountChange<T> {
+  const AccountChange();
+}
+
+/// Refused before any character lock: [denied] when the acting session was
+/// not live, otherwise the target was not the viewer's (a foreign and a
+/// missing character read alike) or the proof had already lapsed.
+final class ChangeRefused<T> extends AccountChange<T> {
+  /// Creates the refusal.
+  const ChangeRefused({required this.denied});
+
+  /// Whether the acting session was missing, expired or not the signer.
+  final bool denied;
+}
+
+/// The locked body ran; its outcome is sealed.
+final class ChangeSettled<T> extends AccountChange<T> {
+  /// Creates the result.
+  const ChangeSettled(this.outcome);
+
+  /// The outcome of the viewer's own write.
+  final Sealed<T> outcome;
+}
 
 /// How a link write ended.
 sealed class MemberLinkResult {
@@ -107,7 +137,12 @@ final class MemberAccounts {
   final Future<void> Function(Session, Transaction)? _afterActorLock;
 
   /// Links only verified claims to the original live actor before expiry.
-  Future<MemberLinkResult> link(
+  ///
+  /// The fresh proof is the target (design D8): the link runs as a mutation
+  /// on a [ProvenCharacter] in a transaction of its own, so a caller naming a
+  /// character without proof reaches none of it. A lapsed proof is refused
+  /// before any work.
+  Future<AccountChange<MemberLinkResult>> link(
     Session session,
     MemberActor actor,
     CcpVerifiedIdentity claims,
@@ -121,184 +156,224 @@ final class MemberAccounts {
       return at.isBefore(expires) && at.isBefore(claims.expiresAt);
     }
 
-    int? insertedIdentity;
-    try {
-      final result = await session.db.transaction<MemberLinkResult>((tx) async {
-        if (!fresh()) return const LinkRefused();
-        await SsoSessions.lockCharacters(
-          session,
-          tx,
-          actor.character,
-          claims.characterId,
-        );
-        final target = await _character(session, tx, claims.characterId);
-        if (!fresh() ||
-            target != null &&
-                !_sessions.browserProofIsCurrent(target, browserAttempt)) {
-          return const LinkRefused();
-        }
-        final previous = target?.accountId;
-        final mains = await SsoSessions.lockAccountMains(
-          session,
-          tx,
-          actor.account,
-          previous: previous,
-        );
-        if (!await _lockActor(session, tx, actor) ||
-            !fresh() ||
-            mains.actor == null) {
-          return const LinkRefused();
-        }
-        if (target != null) {
-          if (target.owner != claims.owner) {
-            final moved = (await SsoSessions.transferLocked(
-              session,
-              tx,
-              target,
-              claims,
-              mains.previous,
-              admit: fresh,
-            ))!;
-            await _sessions.recordTransferFence(
-              session,
-              tx,
-              moved.id!,
-              admit: fresh,
-            );
-            return const LinkOwnershipChanged();
-          }
-          if (target.blocked || target.awaitingSignIn) {
-            return const LinkRefused();
-          }
-          if (previous == actor.account) {
-            return Linked(character: claims.characterId, name: claims.name);
-          }
-        }
-        if (previous != null) {
-          final second = await SsoIdentityRow.db.findFirstRow(
-            session,
-            where: (t) =>
-                t.accountId.equals(previous) & t.id.notEquals(target!.id!),
-            transaction: tx,
-          );
-          if (second != null) return const OnAnotherAccount();
-        }
-        if (target?.wasDetached == true) {
-          // A first exclusion takes the release lock after the actor lock.
-          // Recheck proof freshness there, before writing either change.
-          if (!await _callLog.excludeAccount(
+    final proven = ProvenCharacter.fromProof(claims, now: now());
+    if (proven == null || !fresh()) return const ChangeRefused(denied: false);
+    final sealed = await PrivacyScopes.mutateProven<MemberLinkResult>(
+      session,
+      'esi-sso: link',
+      proven,
+      (open) async {
+        final session = open.session;
+        final tx = open.transaction;
+        try {
+          return await _link(
+            open,
             session,
             tx,
-            actor.account,
-            admit: fresh,
-          )) {
-            return const LinkRefused();
-          }
-        } else if (!fresh()) {
-          return const LinkRefused();
-        }
-        final SsoIdentityRow linked;
-        if (target == null) {
-          final inserted = await SsoIdentityRow.db.insertRow(
-            session,
-            SsoIdentityRow(
-              characterId: claims.characterId,
-              characterName: claims.name,
-              owner: claims.owner,
-              blocked: false,
-              accountId: actor.account,
-              authorityRevision: 1,
-            ),
-            transaction: tx,
+            actor,
+            claims,
+            fresh,
+            browserAttempt,
+            issueUndo: issueUndo,
+            now: now,
           );
-          insertedIdentity = inserted.id!;
-          linked = inserted;
-        } else {
-          linked = await SsoIdentityRow.db.updateRow(
-            session,
-            target.copyWith(
-              accountId: actor.account,
-              linkDigest: null,
-              linkExpiresAt: null,
-              characterName: claims.name,
-              authorityRevision: SsoSessions.nextRevision(target),
-            ),
-            columns: (t) => [
-              t.accountId,
-              t.characterName,
-              t.authorityRevision,
-              t.linkDigest,
-              t.linkExpiresAt,
-            ],
-            transaction: tx,
-          );
+        } on SsoProofExpired {
+          return abort(const LinkRefused());
         }
-        if (previous != null) {
-          await SsoSessionRow.db.deleteWhere(
-            session,
-            where: (t) => t.accountId.equals(previous),
-            transaction: tx,
-          );
-          // The restrictive delete is also the future product-data check.
-          await MemberAccountRow.db.deleteWhere(
-            session,
-            where: (t) => t.id.equals(previous),
-            transaction: tx,
-          );
-        }
-        if (!fresh()) throw const SsoProofExpired();
-        final proof = issueUndo ? newOAuthProof() : null;
-        DateTime? deadline;
-        if (proof != null) {
-          final hash = await _verifier(session, tx, actor, linked, proof);
-          deadline = now().toUtc().add(const Duration(minutes: 5));
-          await SsoIdentityRow.db.updateRow(
-            session,
-            linked.copyWith(linkDigest: hash, linkExpiresAt: deadline),
-            columns: (t) => [t.linkDigest, t.linkExpiresAt],
-            transaction: tx,
-          );
-        }
-        if (!fresh() ||
-            await _sessions.viewerById(
-                  session,
-                  actor.session,
-                  actor.account,
-                  transaction: tx,
-                ) ==
-                null) {
-          throw const SsoProofExpired();
-        }
-        return Linked(
-          character: claims.characterId,
-          name: claims.name,
-          absorbed: previous != null,
-          proof: proof,
-          expires: deadline,
-        );
-      });
-      final newIdentity = insertedIdentity;
-      if (result is Linked && newIdentity != null) {
-        await _sessions.identityCommitted(newIdentity);
-      }
-      return result;
-    } on DatabaseForeignKeyViolationException {
-      return const LinkRefused();
-    } on SsoProofExpired {
-      return const LinkRefused();
+      },
+      onForeignKeyViolation: const LinkRefused(),
+    );
+    return ChangeSettled(sealed);
+  }
+
+  Future<RunEnd<MemberLinkResult>> _link(
+    Opener open,
+    Session session,
+    Transaction tx,
+    MemberActor actor,
+    CcpVerifiedIdentity claims,
+    bool Function() fresh,
+    int browserAttempt, {
+    required bool issueUndo,
+    required DateTime Function() now,
+  }) async {
+    if (!fresh()) return commit(const LinkRefused());
+    await SsoSessions.lockCharacters(
+      session,
+      tx,
+      actor.character,
+      claims.characterId,
+    );
+    final target = await _character(session, tx, claims.characterId);
+    if (!fresh() ||
+        target != null &&
+            !_sessions.browserProofIsCurrent(target, browserAttempt)) {
+      return commit(const LinkRefused());
     }
+    final previous = target?.accountId;
+    final mains = await SsoSessions.lockAccountMains(
+      session,
+      tx,
+      actor.account,
+      previous: previous,
+    );
+    if (!await _lockActor(session, tx, actor) ||
+        !fresh() ||
+        mains.actor == null) {
+      return commit(const LinkRefused());
+    }
+    if (target != null) {
+      if (target.owner != claims.owner) {
+        open.beginWrite();
+        final moved = (await SsoSessions.transferLocked(
+          session,
+          tx,
+          target,
+          claims,
+          mains.previous,
+          admit: fresh,
+        ))!;
+        await _sessions.recordTransferFence(
+          session,
+          tx,
+          moved.id!,
+          admit: fresh,
+        );
+        return commit(const LinkOwnershipChanged());
+      }
+      if (target.blocked || target.awaitingSignIn) {
+        return commit(const LinkRefused());
+      }
+      if (previous == actor.account) {
+        return commit(Linked(character: claims.characterId, name: claims.name));
+      }
+    }
+    if (previous != null) {
+      final second = await SsoIdentityRow.db.findFirstRow(
+        session,
+        where: (t) =>
+            t.accountId.equals(previous) & t.id.notEquals(target!.id!),
+        transaction: tx,
+      );
+      if (second != null) return commit(const OnAnotherAccount());
+    }
+    if (target?.wasDetached == true) {
+      // A first exclusion takes the release lock after the actor lock.
+      // Recheck proof freshness there, before writing either change.
+      open.beginWrite();
+      if (!await _callLog.excludeAccount(
+        session,
+        tx,
+        actor.account,
+        admit: fresh,
+      )) {
+        return abort(const LinkRefused());
+      }
+    } else if (!fresh()) {
+      return commit(const LinkRefused());
+    }
+    open.beginWrite();
+    final SsoIdentityRow linked;
+    int? insertedIdentity;
+    if (target == null) {
+      final inserted = await SsoIdentityRow.db.insertRow(
+        session,
+        SsoIdentityRow(
+          characterId: claims.characterId,
+          characterName: claims.name,
+          owner: claims.owner,
+          blocked: false,
+          accountId: actor.account,
+          authorityRevision: 1,
+        ),
+        transaction: tx,
+      );
+      insertedIdentity = inserted.id!;
+      linked = inserted;
+    } else {
+      linked = await SsoIdentityRow.db.updateRow(
+        session,
+        target.copyWith(
+          accountId: actor.account,
+          linkDigest: null,
+          linkExpiresAt: null,
+          characterName: claims.name,
+          authorityRevision: SsoSessions.nextRevision(target),
+        ),
+        columns: (t) => [
+          t.accountId,
+          t.characterName,
+          t.authorityRevision,
+          t.linkDigest,
+          t.linkExpiresAt,
+        ],
+        transaction: tx,
+      );
+    }
+    if (previous != null) {
+      await SsoSessionRow.db.deleteWhere(
+        session,
+        where: (t) => t.accountId.equals(previous),
+        transaction: tx,
+      );
+      // The restrictive delete is also the future product-data check.
+      await MemberAccountRow.db.deleteWhere(
+        session,
+        where: (t) => t.id.equals(previous),
+        transaction: tx,
+      );
+    }
+    if (!fresh()) throw const SsoProofExpired();
+    final proof = issueUndo ? newOAuthProof() : null;
+    DateTime? deadline;
+    if (proof != null) {
+      final hash = await _verifier(session, tx, actor, linked, proof);
+      deadline = now().toUtc().add(const Duration(minutes: 5));
+      await SsoIdentityRow.db.updateRow(
+        session,
+        linked.copyWith(linkDigest: hash, linkExpiresAt: deadline),
+        columns: (t) => [t.linkDigest, t.linkExpiresAt],
+        transaction: tx,
+      );
+    }
+    if (!fresh() ||
+        await _sessions.viewerById(
+              session,
+              actor.session,
+              actor.account,
+              transaction: tx,
+            ) ==
+            null) {
+      throw const SsoProofExpired();
+    }
+    if (insertedIdentity != null) {
+      final identity = insertedIdentity;
+      open.afterCommit(() => _sessions.identityCommitted(identity));
+    }
+    return commit(
+      Linked(
+        character: claims.characterId,
+        name: claims.name,
+        absorbed: previous != null,
+        proof: proof,
+        expires: deadline,
+      ),
+    );
   }
 
   /// Makes a linked, unblocked character main without changing any session.
-  Future<MemberAccountStatus> makeMain(
+  ///
+  /// [viewer] names the acting session; the live lookup runs in the
+  /// operation's own transaction (see [_change]).
+  Future<AccountChange<MemberAccountStatus>> makeMain(
     Session session,
-    MemberActor actor,
+    SessionRef viewer,
     int character, {
     int? revision,
     int? expectedMain,
   }) => _change(
     session,
-    actor,
+    viewer,
     character,
     null,
     revision: revision,
@@ -306,108 +381,172 @@ final class MemberAccounts {
   );
 
   /// Detaches a non-main character and deletes its sessions atomically.
-  Future<MemberAccountStatus> unlink(
+  Future<AccountChange<MemberAccountStatus>> unlink(
     Session session,
-    MemberActor actor,
+    SessionRef viewer,
     int character,
     UnlinkChoice choice, {
     int? expectedMain,
     RemovalEffect? effect,
   }) => _change(
     session,
-    actor,
+    viewer,
     character,
     choice,
     expectedMain: expectedMain,
     effect: effect,
   );
 
-  Future<MemberAccountStatus> _change(
+  /// Resolves the acting session and whether [character] is on its account
+  /// in one statement, ahead of any lock (design D8).
+  ///
+  /// The actor is resolved first, as every live lookup does: a missing
+  /// session refuses, and an expired one has its exact row deleted and
+  /// committed before expiry is reported. A foreign and a missing target give
+  /// the same refusal before any character lock is taken.
+  Future<({PrivacyScope scope, int signer})?> _resolve(
     Session session,
-    MemberActor actor,
+    Transaction tx,
+    SessionRef viewer,
+    int character,
+  ) async {
+    final found = await PrivacyScopes.resolveWithFacts<int>(
+      session,
+      tx,
+      character,
+      (open) async {
+        final lookup = await _sessions.actorTargeting(
+          open.session,
+          open.transaction,
+          viewer,
+          character,
+        );
+        return lookup == null
+            ? null
+            : (
+                viewer: (
+                  account: lookup.viewer.accountId,
+                  session: lookup.viewer.sessionId,
+                ),
+                targetOwned: lookup.targetOwned,
+                facts: lookup.viewer.identity.characterId,
+              );
+      },
+    );
+    return found == null ? null : (scope: found.scope, signer: found.facts);
+  }
+
+  Future<AccountChange<MemberAccountStatus>> _change(
+    Session session,
+    SessionRef viewer,
     int character,
     UnlinkChoice? choice, {
     int? expectedMain,
     int? revision,
     RemovalEffect? effect,
   }) => session.db.transaction((tx) async {
-    await SsoSessions.lockCharacters(session, tx, actor.character, character);
-    final main = (await SsoSessions.lockAccountMains(
-      session,
-      tx,
-      actor.account,
-    )).actor;
-    if (main == null || !await _lockActor(session, tx, actor)) {
-      return MemberAccountStatus.denied;
-    }
-    final target = await _character(session, tx, character);
-    if (target == null ||
-        target.accountId != actor.account ||
-        (choice == null && target.blocked)) {
-      return MemberAccountStatus.refused;
-    }
-    final id = target.id!;
-    if (expectedMain != null) {
-      final current = await SsoIdentityRow.db.findById(
-        session,
-        main,
-        transaction: tx,
-      );
-      if (current?.characterId != expectedMain || target.awaitingSignIn) {
-        return MemberAccountStatus.refused;
-      }
-    }
-    if (choice == null) {
-      if (revision != null && target.authorityRevision != revision) {
-        return MemberAccountStatus.refused;
-      }
-      if (id != main) {
-        await SsoSessions.replaceMain(session, tx, actor.account, id);
-      }
-      return MemberAccountStatus.mainChanged;
-    }
-    if (id == main) return MemberAccountStatus.mainRequired;
-    if (target.authorityRevision != choice.revision) {
-      return MemberAccountStatus.refused;
-    }
-    final permission = await CharacterPermission.read(session, tx, target);
-    final assignment = permission.assignment;
-    if ((assignment?.phase ?? 'unassigned') != choice.phase ||
-        (assignment?.generation ?? 0) != choice.generation ||
-        choice.remove && !permission.canRemove) {
-      return MemberAccountStatus.refused;
-    }
-    if (effect != null) {
-      final actual = await MemberRosterStore.consequence(
-        session,
-        tx,
-        actor.account,
-        id,
-      );
-      final warn =
-          actual.rank == MemberState.member &&
-          actual.remaining == MemberState.guest;
-      if (effect.rank != actual.rank ||
-          effect.remaining != actual.remaining ||
-          effect.name != (warn ? actual.name : null)) {
-        return MemberAccountStatus.refused;
-      }
-    }
-    // Recheck after the vault lock wait, before either half of the write.
-    if (await _sessions.viewerById(
+    final found = await _resolve(session, tx, viewer, character);
+    if (found == null) return const ChangeRefused(denied: true);
+    final (:scope, :signer) = found;
+    final own = scope.own(character);
+    if (own == null) return const ChangeRefused(denied: false);
+    final actor = (
+      account: scope.account,
+      session: scope.sessionId,
+      character: signer,
+    );
+    return ChangeSettled(
+      await scope.mutate('esi-sso: account change', own, (open) async {
+        final session = open.session;
+        final tx = open.transaction;
+        await SsoSessions.lockCharacters(
           session,
-          actor.session,
+          tx,
+          actor.character,
+          character,
+        );
+        final main = (await SsoSessions.lockAccountMains(
+          session,
+          tx,
           actor.account,
-          transaction: tx,
-        ) ==
-        null) {
-      return MemberAccountStatus.denied;
-    }
-    if (choice.remove) await permission.erase(session, tx);
-    await _detach(session, tx, target);
-    return actor.character == character
-        ? MemberAccountStatus.selfUnlinked
-        : MemberAccountStatus.unlinked;
+        )).actor;
+        if (main == null || !await _lockActor(session, tx, actor)) {
+          return commit(MemberAccountStatus.denied);
+        }
+        final target = await _character(session, tx, character);
+        if (target == null ||
+            target.accountId != actor.account ||
+            (choice == null && target.blocked)) {
+          return commit(MemberAccountStatus.refused);
+        }
+        final id = target.id!;
+        if (expectedMain != null) {
+          final current = await SsoIdentityRow.db.findById(
+            session,
+            main,
+            transaction: tx,
+          );
+          if (current?.characterId != expectedMain || target.awaitingSignIn) {
+            return commit(MemberAccountStatus.refused);
+          }
+        }
+        if (choice == null) {
+          if (revision != null && target.authorityRevision != revision) {
+            return commit(MemberAccountStatus.refused);
+          }
+          if (id != main) {
+            open.beginWrite();
+            await SsoSessions.replaceMain(session, tx, actor.account, id);
+          }
+          return commit(MemberAccountStatus.mainChanged);
+        }
+        if (id == main) return commit(MemberAccountStatus.mainRequired);
+        if (target.authorityRevision != choice.revision) {
+          return commit(MemberAccountStatus.refused);
+        }
+        final permission = await CharacterPermission.read(session, tx, target);
+        final assignment = permission.assignment;
+        if ((assignment?.phase ?? 'unassigned') != choice.phase ||
+            (assignment?.generation ?? 0) != choice.generation ||
+            choice.remove && !permission.canRemove) {
+          return commit(MemberAccountStatus.refused);
+        }
+        if (effect != null) {
+          final actual = await MemberRosterStore.consequence(
+            session,
+            tx,
+            actor.account,
+            id,
+          );
+          final warn =
+              actual.rank == MemberState.member &&
+              actual.remaining == MemberState.guest;
+          if (effect.rank != actual.rank ||
+              effect.remaining != actual.remaining ||
+              effect.name != (warn ? actual.name : null)) {
+            return commit(MemberAccountStatus.refused);
+          }
+        }
+        // Recheck after the vault lock wait, before either half of the write.
+        if (await _sessions.viewerById(
+              session,
+              actor.session,
+              actor.account,
+              transaction: tx,
+            ) ==
+            null) {
+          return commit(MemberAccountStatus.denied);
+        }
+        open.beginWrite();
+        if (choice.remove) await permission.erase(session, tx);
+        await _detach(session, tx, target);
+        return commit(
+          actor.character == character
+              ? MemberAccountStatus.selfUnlinked
+              : MemberAccountStatus.unlinked,
+        );
+      }),
+    );
   });
 
   static Future<void> _detach(
@@ -497,9 +636,13 @@ final class MemberAccounts {
 
   /// Redeems a single exact addition under the unlink locks. This operation
   /// cannot delete permissions or revive a retired account (C2).
-  Future<UndoResult> undo(
+  ///
+  /// The acting session and whether [character] is on its account come from
+  /// one lookup ahead of any lock, as for [makeMain]; a foreign and a missing
+  /// character are `refused` alike.
+  Future<AccountChange<UndoResult>> undo(
     Session s,
-    MemberActor actor,
+    SessionRef viewer,
     int character,
     String proof,
   ) => s.db.transaction((tx) async {
@@ -507,36 +650,53 @@ final class MemberAccounts {
       SsoSessions.rosterStatementBudget,
       transaction: tx,
     );
-    await SsoSessions.lockCharacters(s, tx, actor.character, character);
-    final main = (await SsoSessions.lockAccountMains(
-      s,
-      tx,
-      actor.account,
-    )).actor;
-    if (main == null || !await _lockActor(s, tx, actor)) {
-      return UndoResult.denied;
-    }
-    final target = await _character(s, tx, character);
-    if (target == null ||
-        target.accountId != actor.account ||
-        target.id == main ||
-        !await _matches(s, tx, actor, target, proof)) {
-      return UndoResult.refused;
-    }
-    if (await _sessions.viewerById(
+    final found = await _resolve(s, tx, viewer, character);
+    if (found == null) return const ChangeRefused(denied: true);
+    final (:scope, :signer) = found;
+    final own = scope.own(character);
+    if (own == null) return const ChangeRefused(denied: false);
+    final actor = (
+      account: scope.account,
+      session: scope.sessionId,
+      character: signer,
+    );
+    return ChangeSettled(
+      await scope.mutate('esi-sso: undo link', own, (open) async {
+        final s = open.session;
+        final tx = open.transaction;
+        await SsoSessions.lockCharacters(s, tx, actor.character, character);
+        final main = (await SsoSessions.lockAccountMains(
           s,
-          actor.session,
+          tx,
           actor.account,
-          transaction: tx,
-        ) ==
-        null) {
-      return UndoResult.denied;
-    }
-    if (!_sessions.proofIsFresh(target.linkExpiresAt!)) {
-      return UndoResult.expired;
-    }
-    await _detach(s, tx, target);
-    return UndoResult.undone;
+        )).actor;
+        if (main == null || !await _lockActor(s, tx, actor)) {
+          return commit(UndoResult.denied);
+        }
+        final target = await _character(s, tx, character);
+        if (target == null ||
+            target.accountId != actor.account ||
+            target.id == main ||
+            !await _matches(s, tx, actor, target, proof)) {
+          return commit(UndoResult.refused);
+        }
+        if (await _sessions.viewerById(
+              s,
+              actor.session,
+              actor.account,
+              transaction: tx,
+            ) ==
+            null) {
+          return commit(UndoResult.denied);
+        }
+        if (!_sessions.proofIsFresh(target.linkExpiresAt!)) {
+          return commit(UndoResult.expired);
+        }
+        open.beginWrite();
+        await _detach(s, tx, target);
+        return commit(UndoResult.undone);
+      }),
+    );
   });
 
   Future<bool> _lockActor(

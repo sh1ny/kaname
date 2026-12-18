@@ -6,6 +6,7 @@ import 'package:serverpod/serverpod.dart';
 import '../affiliation/member_state_reader.dart';
 import '../esi/sso_sessions.dart';
 import '../generated/protocol.dart';
+import '../privacy/privacy_scope.dart';
 import 'access_capabilities.dart';
 import 'capability_catalogue.dart';
 import 'state_capability_policy.dart';
@@ -173,16 +174,19 @@ final class CapabilityGate {
     if (authority == null || account == null || id == null) {
       return const CapabilityDenied._();
     }
-    Future<List<String>?> lookup(Transaction tx) =>
-        authority.readExactProjection(
-          session,
-          sessionId: id,
-          accountId: account,
-          projection: check.sql,
-          parameters: {...check.parameters, 'group': groupId},
-          transaction: tx,
-          decode: (value) => (value as List<Object?>).cast<String>(),
-        );
+    Future<List<String>?> lookup(Transaction tx) => Admission.decide(
+      session,
+      tx,
+      (open) => authority.readExactProjection(
+        open,
+        sessionId: id,
+        accountId: account,
+        query: GrantIdsQuery(check.sql, {
+          ...check.parameters,
+          'group': groupId,
+        }),
+      ),
+    );
     try {
       final ids = transaction != null
           ? await lookup(transaction)
@@ -271,14 +275,15 @@ final class SessionStanding {
           ? 0
           : await session.db.transaction((tx) async {
               await CapabilityGate.bound(session, tx);
-              return authority.readExactProjection<int>(
+              return Admission.decide(
                 session,
-                sessionId: viewer.sessionId,
-                accountId: viewer.accountId,
-                projection: rank.sql,
-                parameters: rank.parameters,
-                transaction: tx,
-                decode: (value) => value as int,
+                tx,
+                (open) => authority.readExactProjection(
+                  open,
+                  sessionId: viewer.sessionId,
+                  accountId: viewer.accountId,
+                  query: MemberRankQuery(rank.sql, rank.parameters),
+                ),
               );
             });
       return switch (value) {

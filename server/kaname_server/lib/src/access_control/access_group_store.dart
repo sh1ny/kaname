@@ -5,6 +5,8 @@ import 'package:serverpod/serverpod.dart';
 import '../esi/member_account_endpoint.dart' show memberWireId;
 import '../esi/sso_sessions.dart';
 import '../generated/protocol.dart';
+import '../privacy/catalogue.dart';
+import '../privacy/privacy_scope.dart';
 import 'access_capabilities.dart';
 import 'capability_catalogue.dart';
 import 'capability_gate.dart';
@@ -24,23 +26,21 @@ final class AccessGroupStore {
   const AccessGroupStore();
   static const _pageSize = 50;
 
-  /// Only active memberships, not groups the viewer merely manages.
-  /// The roster has checked the exact session in the same transaction.
+  /// Only active memberships of [scope]'s own account, not groups the viewer
+  /// merely manages.
+  ///
+  /// Reads through the scope in its transaction [tx].
   static Future<({List<String> names, int count})> ownMemberships(
     Session session,
     Transaction tx,
-    int account,
+    PrivacyScope scope,
   ) async {
-    final rows = await session.db.unsafeQuery(
-      '''
+    final rows = await scope.query(session, '''
       SELECT g.label, count(*) OVER () FROM access_group g
-        JOIN access_group_member m ON m."groupId"=g.id
-       WHERE m."accountId"=@account::bigint AND g."archivedAt" IS NULL
+        JOIN ${scope.table(PersonalTable.accessGroupMember)} m ON m."groupId"=g.id
+       WHERE g."archivedAt" IS NULL
        ORDER BY lower(g.label) COLLATE "C",g.id LIMIT 6
-    ''',
-      parameters: QueryParameters.named({'account': account}),
-      transaction: tx,
-    );
+    ''', transaction: tx);
     return (
       names: [for (final row in rows) row.first as String],
       count: rows.isEmpty ? 0 : rows.first[1] as int,

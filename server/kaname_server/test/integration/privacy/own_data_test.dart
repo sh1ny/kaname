@@ -3,6 +3,12 @@
 // records"). The call-log reads here go through the endpoint, so they cross
 // the live-session lookup, the scope's owner-filtered receipts and the
 // delivery exit together.
+import 'dart:convert';
+
+import 'package:kaname_esi_sso/kaname_esi_sso.dart' show ScopePolicy;
+import 'package:kaname_server/src/affiliation/affiliation_store.dart';
+import 'package:kaname_server/src/affiliation/member_state_reader.dart';
+import 'package:kaname_server/src/affiliation/org_tree_config.dart';
 import 'package:kaname_server/src/esi/esi_call_log_endpoint.dart';
 import 'package:kaname_server/src/esi/esi_call_log_store.dart'
     show EsiCallLogStore;
@@ -11,6 +17,9 @@ import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
+import '../support/account_link.dart';
+import '../support/character_fixture.dart';
+import '../support/ordered_account.dart';
 import '../support/test_access.dart';
 import '../test_tools/serverpod_test_tools.dart';
 
@@ -161,8 +170,47 @@ void main() {
         expect(otherPage.rows.map((row) => row.characterId), ['20']);
       });
 
+      /// Installs the organisation tree and member-state rules.
+      void rules(String tree, String policy) {
+        final env = {
+          'KANAME_ORG_TREE': tree,
+          'KANAME_MEMBER_STATE_RULES': policy,
+        };
+        MemberStateReader.install(session.serverpod, readOrgTree(env), env);
+      }
+
+      /// Records [corporation] for [character] as the affiliation job does.
+      Future<void> affiliate(int character, int corporation) async {
+        final identity = (await SsoIdentityRow.db.findFirstRow(
+          session,
+          where: (t) => t.characterId.equals(character),
+        ))!.id!;
+        final store = AffiliationStore(session);
+        final saved = await store.save(await store.allocateOrder(), now, [
+          (identityId: identity, corporationId: corporation, allianceId: null),
+        ]);
+        expect(saved, isTrue);
+      }
+
+      /// Adds [account] to a new group called [label].
+      Future<void> member(int account, String label) async {
+        final group = await AccessGroupRow.db.insertRow(
+          session,
+          AccessGroupRow(label: label),
+        );
+        await AccessGroupMemberRow.db.insertRow(
+          session,
+          AccessGroupMemberRow(groupId: group.id!, accountId: account),
+        );
+      }
+
+      List<String> ids(List<OrderedCharacter> cards) => [
+        for (final card in cards) card.characterId,
+      ];
+
       test('borrowed cursors return own rows or denied', () async {
-        final owner = await pilot([30]);
+        // The owner's second character sorts after every lender character.
+        final owner = await pilot([30, 2000]);
         final lender = await pilot([40]);
         for (final hours in [1, 3, 5]) {
           await receipt(
@@ -204,7 +252,228 @@ void main() {
         );
         expect(forged.status, 'denied');
         expect(forged.rows, isEmpty);
+
+        // Roster cursors: a lender with 51 characters has a second page.
+        final crowd = await pilot([for (var c = 1000; c < 1051; c++) c]);
+        final ordered = await endpoints.memberRoster.ordered(
+          signed(crowd),
+          null,
+        );
+        expect(ordered.next, isNotNull);
+        final borrowedOrdered = await endpoints.memberRoster.ordered(
+          signed(owner),
+          ordered.next,
+        );
+        expect(borrowedOrdered.status, OrderedRosterStatus.denied);
+        expect(borrowedOrdered.characters, isEmpty);
+        expect(borrowedOrdered.main, isNull);
+
+        final legacy = await endpoints.memberRoster.page(signed(crowd), null);
+        expect(legacy.next, '1049');
+        final borrowedPage = await endpoints.memberRoster.page(
+          signed(owner),
+          legacy.next,
+        );
+        expect(borrowedPage.status, MemberRosterStatus.ok);
+        expect(borrowedPage.accountId, '${owner.account}');
+        // A page cursor is only a position: the rows after it are the owner's.
+        expect(borrowedPage.characters.map((c) => c.characterId), ['2000']);
+        expect(borrowedPage.main!.characterId, '30');
+      });
+
+      test('roster and counts hold only own account', () async {
+        rules('corporation:40', 'tree=member');
+        final viewer = await pilot([50, 51]);
+        final other = await pilot([60, 61, 62]);
+        // Both accounts hold characters in the same corporation.
+        for (final character in [50, 51, 60, 61, 62]) {
+          await affiliate(character, 40);
+        }
+        await member(viewer.account, 'Logistics');
+        await member(other.account, 'Scouts');
+
+        final page = await endpoints.memberRoster.ordered(signed(viewer), null);
+
+        expect(page.status, OrderedRosterStatus.ok);
+        expect(ids(page.characters), ['50', '51']);
+        expect(page.main!.characterId, '50');
+        expect(page.signing!.characterId, '50');
+        expect(page.total, 2);
+        expect(page.renewals, 0);
+        final access = page.access!;
+        expect(access.rank, MemberState.member);
+        expect(access.contributorCount, 2);
+        expect(access.corporationCount, 1);
+        expect(
+          access.contributors.map((c) => c.characterId),
+          unorderedEquals(['50', '51']),
+        );
+        expect(access.groups, ['Logistics']);
+        expect(access.groupCount, 1);
+
+        final legacy = await endpoints.memberRoster.page(signed(viewer), null);
+        expect(legacy.status, MemberRosterStatus.ok);
+        expect(legacy.accountId, '${viewer.account}');
+        expect(legacy.accountState, MemberState.member);
+        expect(legacy.characters.map((c) => c.characterId), ['50', '51']);
+        expect(legacy.next, isNull);
+
+        for (final reply in [page.toString(), legacy.toString()]) {
+          for (final foreign in ['Pilot 60', 'Pilot 61', 'Pilot 62']) {
+            expect(reply, isNot(contains(foreign)));
+          }
+          expect(reply, isNot(contains('Scouts')));
+        }
+      });
+
+      test('org tree and group list are returned as before', () async {
+        rules('corporation:40', 'tree=member');
+        final admin = await pilot([70]);
+        await affiliate(70, 40);
+        await session.db.transaction(
+          (tx) => assignTestAdministrator(session, tx, admin.account),
+        );
+        await member(admin.account, 'Logistics');
+        final outsider = await pilot([71]);
+        await member(outsider.account, 'Scouts');
+
+        final page = await endpoints.memberRoster.ordered(signed(admin), null);
+
+        expect(page.status, OrderedRosterStatus.ok);
+        expect(page.access!.tree, 'corporation');
+        expect(page.access!.treeId, '40');
+        // The roster lists the viewer's own memberships, sorted by label.
+        expect(page.access!.groups, ['Administrators', 'Logistics']);
+        expect(page.access!.groupCount, 2);
+
+        // The group list is an org record: the administrator lists every
+        // group, the ones they are not in included.
+        final index = await endpoints.accessControl.groupIndex(
+          signed(admin),
+          null,
+          null,
+        );
+        expect(index.status, AccessStatus.ok);
+        expect(
+          index.groups.map((g) => g.label),
+          containsAll(['Administrators', 'Logistics', 'Scouts']),
+        );
+      });
+
+      test("affiliation change reaches only the owner's roster", () async {
+        final owner = await pilot([80]);
+        final other = await pilot([90]);
+        final before = await endpoints.memberRoster.ordered(
+          signed(owner),
+          null,
+        );
+        expect(before.characters.single.affiliation, isNull);
+
+        await affiliate(80, 41);
+
+        final after = await endpoints.memberRoster.ordered(signed(owner), null);
+        expect(after.characters.single.affiliation!.corporationId, '41');
+        final legacy = await endpoints.memberRoster.page(signed(owner), null);
+        expect(legacy.characters.single.affiliation!.corporationId, '41');
+
+        final elsewhere = await endpoints.memberRoster.ordered(
+          signed(other),
+          null,
+        );
+        expect(ids(elsewhere.characters), ['90']);
+        expect(elsewhere.characters.single.affiliation, isNull);
+        expect(elsewhere.toString(), isNot(contains('41')));
+        final otherLegacy = await endpoints.memberRoster.page(
+          signed(other),
+          null,
+        );
+        expect(otherLegacy.toString(), isNot(contains('"41"')));
+        expect(otherLegacy.characters.single.affiliation, isNull);
       });
     },
   );
+
+  group('Own data through the HTTP route', () {
+    late CharacterFixture f;
+
+    setUp(() async {
+      f = CharacterFixture();
+      await f.start(policy: ScopePolicy.personalSkills);
+    });
+
+    /// Adds a second account whose characters are [characters], signed in
+    /// with the first.
+    Future<int> otherAccount(List<int> characters) async {
+      final info = await f.use(
+        (s) => addTestSigner(
+          s,
+          character: characters.first,
+          digest: ssoDigest('other-${characters.first}'),
+          now: f.now,
+          admin: false,
+        ),
+      );
+      final account = int.parse(info.userIdentifier);
+      for (final character in characters.skip(1)) {
+        await f.sql(
+          'INSERT INTO esi_identity ("characterId","accountId",owner,'
+          '"characterName",blocked) VALUES '
+          "($character,$account,'other','Elsewhere $character',false)",
+        );
+      }
+      return account;
+    }
+
+    test('foreign skills are notAuthorized with no EVE request', () async {
+      await otherAccount([500]);
+      final foreign = await f.readSkills(id: 500);
+      final missing = await f.readSkills(id: 999);
+
+      expect(foreign.statusCode, 403, reason: foreign.body);
+      expect(jsonDecode(foreign.body), {'status': 'notAuthorized'});
+      // The same reply as a character that doesn't exist.
+      expect(missing.statusCode, foreign.statusCode);
+      expect(missing.body, foreign.body);
+      expect(f.wires, isEmpty);
+    });
+
+    test('link refusal names another account only after fresh proof', () async {
+      f.skills = false;
+      await otherAccount([411, 412]);
+      // Without proof the member can only name the character: main
+      // selection and details give the same reply as for no character.
+      expect(await f.promote(411, '409'), 'refused');
+      expect(await f.promote(999, '409'), 'refused');
+      final foreignDetails = await f.post('character-access', {
+        'characterId': '411',
+      });
+      final missingDetails = await f.post('character-access', {
+        'characterId': '999',
+      });
+      expect(foreignDetails.statusCode, missingDetails.statusCode);
+      expect(foreignDetails.body, missingDetails.body);
+      expect(foreignDetails.body, isNot(contains('Elsewhere')));
+
+      // With fresh EVE proof of that character, the refusal names it.
+      f.approvedOwner = 'access-fixture';
+      expect(await f.link(411), {
+        'status': 'onAnotherAccount',
+        'characterName': 'Name in JWT',
+      });
+      expect((await f.ordered()).ids, unorderedEquals(['409', '410']));
+    });
+
+    test('proven link absorbs a standalone account', () async {
+      f.skills = false;
+      final old = await otherAccount([411]);
+      f.approvedOwner = 'access-fixture';
+
+      final link = await f.link(411);
+
+      expect(link['status'], 'absorbed');
+      expect(link['characterId'], '411');
+      expect((await f.ordered()).ids, unorderedEquals(['409', '410', '411']));
+      expect(await f.use((s) => MemberAccountRow.db.findById(s, old)), isNull);
+    });
+  });
 }

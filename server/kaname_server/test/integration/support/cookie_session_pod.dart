@@ -70,9 +70,15 @@ final class CookiePod {
   set now(DateTime value) => _clock.now = value;
 
   /// Starts the server on a scratch database.
-  static Future<CookiePod> start() async {
+  ///
+  /// [onLiveLookup] observes every live-session lookup the session store
+  /// makes, so a test can count them per request.
+  static Future<CookiePod> start({void Function()? onLiveLookup}) async {
     final clock = _Clock(DateTime.utc(2026, 12, 9, 10));
-    final sessions = SsoSessions(now: () => clock.now);
+    final sessions = SsoSessions(
+      now: () => clock.now,
+      onLiveLookup: onLiveLookup,
+    );
     final upstream = MockClient((_) async => http.Response('unused', 500));
     final oauth = CcpOAuth(upstream, now: () => clock.now);
     final verifier = CcpJwtVerifier(

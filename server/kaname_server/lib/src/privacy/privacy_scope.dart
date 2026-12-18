@@ -8,9 +8,17 @@
 /// [Delivery]. [Aggregates] computes aggregates that only
 /// [Delivery.release] opens, and [ReceiptAttribution] writes ESI call
 /// receipts under the attribution fixed at dispatch admission.
+/// [SessionActivity] samples a session's activity and [SessionEnd] ends one
+/// exact session. [PrivacyScope.mutate] runs the caller's own writes and
+/// seals their outcome for [Delivery.outcome].
 library;
 
+import 'dart:async';
+
 import 'package:kaname_core/kaname_core.dart';
+import 'package:kaname_esi/kaname_esi.dart'
+    show EsiDecodeException, EsiInvalidArgument;
+import 'package:kaname_esi_sso/kaname_esi_sso.dart' show CcpVerifiedIdentity;
 import 'package:meta/meta.dart';
 import 'package:serverpod/serverpod.dart';
 
@@ -19,9 +27,13 @@ import 'fragments.dart';
 import 'privacy_threshold.dart';
 
 part 'aggregate.dart';
+part 'character_read.dart';
 part 'delivery.dart';
+part 'issuance.dart';
+part 'mutation.dart';
 part 'receipt_attribution.dart';
 part 'sealed.dart';
+part 'session_end.dart';
 
 /// What a live-session lookup found: the viewer's account and the exact
 /// session the request signed with.
@@ -38,7 +50,19 @@ const _reserved = 'scope_';
 /// the SQL through [query], which binds the viewer's account itself, so a
 /// query cannot keep a fragment and point it at another account.
 final class PrivacyScope {
-  PrivacyScope._(this.account, this.sessionId, this._transaction);
+  PrivacyScope._(
+    this.account,
+    this.sessionId,
+    Session this._session,
+    Transaction this._transaction, {
+    this._ownedTarget,
+  });
+
+  /// A request scope: bound to one authenticated call, it reads nothing.
+  PrivacyScope._request(this.account, this.sessionId)
+    : _session = null,
+      _transaction = null,
+      _ownedTarget = null;
 
   /// The viewer's account.
   final int account;
@@ -46,7 +70,70 @@ final class PrivacyScope {
   /// The exact session the scope was made for.
   final int sessionId;
 
-  final Transaction _transaction;
+  final Session? _session;
+  final Transaction? _transaction;
+
+  /// The character the scope's lookup found on the viewer's account, if
+  /// the lookup projected one (design D8, target checks before locks).
+  final int? _ownedTarget;
+
+  /// A mutation target on the viewer's own account.
+  ///
+  /// Without [character] the target is the account itself, such as its
+  /// sessions. With one, the target exists only when the scope's own
+  /// lookup projected that character as owned
+  /// ([PrivacyScopes.resolveTargeting]); otherwise this returns `null`, the
+  /// same for a foreign and a missing character, and nothing was locked.
+  MutationTarget? own([int? character]) => switch (character) {
+    null => OwnAccount._(account),
+    final character when character == _ownedTarget => OwnCharacter._(
+      account,
+      character,
+    ),
+    _ => null,
+  };
+
+  /// The right to read live EVE data of [character], or `null` when the
+  /// scope's lookup did not find it on the viewer's account.
+  ///
+  /// The same refusal for a foreign and a missing character, with no EVE
+  /// request made (design D8, `CharacterRead`).
+  CharacterRead? ownCharacter(int character) =>
+      character == _ownedTarget ? CharacterRead._(account, character) : null;
+
+  /// Runs the viewer's own write [work] on [target] and seals its outcome
+  /// for [Delivery.outcome] (design D8).
+  ///
+  /// The run is a savepoint in the scope's transaction: [abort] rolls back
+  /// only the run's writes. A foreign-key violation, at a statement or when
+  /// deferred constraints settle, becomes [onForeignKeyViolation] when given.
+  /// Anything else that escapes is logged under [reason] and thrown as
+  /// [InternalRunFailed]. [target] is checked to be this viewer's.
+  Future<Sealed<T>> mutate<T>(
+    String reason,
+    MutationTarget target,
+    Future<RunEnd<T>> Function(Opener open) work, {
+    T? onForeignKeyViolation,
+  }) {
+    final session = _session;
+    final transaction = _transaction;
+    if (session == null || transaction == null) {
+      throw StateError('A request scope runs no mutation.');
+    }
+    final owned = switch (target) {
+      OwnAccount(account: final owner) ||
+      OwnCharacter(account: final owner) => owner == account,
+      ProvenCharacter() => true,
+    };
+    if (!owned) throw ArgumentError.value(target, 'target', 'not own');
+    return _mutation(
+      session,
+      transaction,
+      reason,
+      work,
+      onForeignKeyViolation: onForeignKeyViolation,
+    );
+  }
 
   /// Whether this viewer may see [dataClass] data of [owner].
   ///
@@ -65,7 +152,8 @@ final class PrivacyScope {
   ///
   /// Throws an [ArgumentError] when a parameter name starts with `scope_`,
   /// and a [StateError] when [transaction] is not the one the scope was made
-  /// in. Neither runs the statement.
+  /// in, or the scope is a request scope (see [PrivacyScopes.ofRequest]).
+  /// Neither runs the statement.
   Future<DatabaseResult> query(
     Session session,
     String sql, {
@@ -77,7 +165,7 @@ final class PrivacyScope {
         throw ArgumentError.value(name, 'parameters', 'reserved for the scope');
       }
     }
-    if (!identical(transaction, _transaction)) {
+    if (_transaction == null || !identical(transaction, _transaction)) {
       throw StateError(
         'A privacy scope reads only in the transaction it was made in.',
       );
@@ -92,6 +180,10 @@ final class PrivacyScope {
     );
   }
 }
+
+/// What authentication's live lookup found: the viewer, and whether the
+/// session's activity bucket is due for a sample.
+typedef LiveAuthentication = ({LiveViewer viewer, bool activityDue});
 
 /// Makes privacy scopes.
 ///
@@ -117,8 +209,9 @@ abstract final class PrivacyScopes {
     final open = Opener._(session, transaction);
     try {
       return switch (await lookup(open)) {
-        (:final account, :final session) => PrivacyScope._(
+        (:final account, session: final id) => PrivacyScope._(
           account,
+          id,
           session,
           transaction,
         ),
@@ -126,6 +219,192 @@ abstract final class PrivacyScopes {
       };
     } finally {
       open._close();
+    }
+  }
+
+  /// Like [resolve], for a route that writes to a character the caller
+  /// names: [lookup] also projects whether [character] is on the viewer's
+  /// account, as a column of the same live-session statement, never a
+  /// filter (design D8, target checks before locks).
+  ///
+  /// The scope's [PrivacyScope.own] then gives the character as a target
+  /// only when it was owned, so a foreign and a missing character get the
+  /// same refusal before any character lock is taken.
+  static Future<PrivacyScope?> resolveTargeting(
+    Session session,
+    Transaction transaction,
+    int character,
+    Future<({LiveViewer viewer, bool targetOwned})?> Function(Opener open)
+    lookup,
+  ) async => (await resolveWithFacts<Object?>(
+    session,
+    transaction,
+    character,
+    (open) async => switch (await lookup(open)) {
+      (:final viewer, :final targetOwned) => (
+        viewer: viewer,
+        targetOwned: targetOwned,
+        facts: null,
+      ),
+      null => null,
+    },
+  ))?.scope;
+
+  /// Like [resolveTargeting], and hands back the [F] the same statement
+  /// read about the viewer's own live row, such as the signing character or
+  /// the exclusion flag.
+  ///
+  /// The facts belong to the viewer's own session; they never describe
+  /// another account.
+  static Future<({PrivacyScope scope, F facts})?> resolveWithFacts<F>(
+    Session session,
+    Transaction transaction,
+    int character,
+    Future<({LiveViewer viewer, bool targetOwned, F facts})?> Function(
+      Opener open,
+    )
+    lookup,
+  ) async {
+    final open = Opener._(session, transaction);
+    try {
+      return switch (await lookup(open)) {
+        (
+          viewer: (:final account, session: final id),
+          :final targetOwned,
+          :final facts,
+        ) =>
+          (
+            scope: PrivacyScope._(
+              account,
+              id,
+              session,
+              transaction,
+              ownedTarget: targetOwned ? character : null,
+            ),
+            facts: facts,
+          ),
+        null => null,
+      };
+    } finally {
+      open._close();
+    }
+  }
+
+  /// Runs a write on a [ProvenCharacter] in a transaction of its own and
+  /// seals its outcome for [Delivery.outcome] (design D8, link outcomes
+  /// after fresh proof).
+  ///
+  /// The caller's live session is checked inside [work] under today's
+  /// locks. A foreign-key violation, at a statement or at commit, becomes
+  /// [onForeignKeyViolation]; anything else that escapes is logged under
+  /// [reason] and thrown as [InternalRunFailed].
+  static Future<Sealed<T>> mutateProven<T>(
+    Session session,
+    String reason,
+    ProvenCharacter target,
+    Future<RunEnd<T>> Function(Opener open) work, {
+    T? onForeignKeyViolation,
+  }) => _mutation(
+    session,
+    null,
+    reason,
+    work,
+    onForeignKeyViolation: onForeignKeyViolation,
+  );
+
+  /// The right to refresh the token of [character] for the vault.
+  ///
+  /// A refresh runs outside any request, on authority the dispatch that
+  /// started the read admitted: the vault authorization pins the character
+  /// and its generation, and the refresh checks both again.
+  static CharacterRead refreshOf(int character) =>
+      CharacterRead._(null, character);
+
+  static final _requests = Expando<PrivacyScope>();
+
+  /// Runs authentication's live [lookup] in its own transaction and binds
+  /// the scope it found to [session].
+  ///
+  /// This is the request's privacy entry point (design D6, roster labels).
+  /// The result is an admission about the caller's own standing: the
+  /// account and session the call signed with, and whether activity is due.
+  /// Only a [MethodCallSession] gets a request scope, which
+  /// [ofRequest] returns without a database call; stream and web sessions
+  /// get none. An error from [lookup] propagates.
+  static Future<LiveAuthentication?> authenticate(
+    Session session,
+    Future<LiveAuthentication?> Function(Opener open) lookup,
+  ) async {
+    final found = await session.db.transaction((transaction) async {
+      final open = Opener._(session, transaction);
+      try {
+        return await lookup(open);
+      } finally {
+        open._close();
+      }
+    });
+    if (found != null && session is MethodCallSession) {
+      final (:account, session: id) = found.viewer;
+      _requests[session] = PrivacyScope._request(account, id);
+    }
+    return found;
+  }
+
+  /// The scope authentication bound to this exact method call, or `null`
+  /// when it bound none.
+  ///
+  /// The scope names the account and session only; it reads nothing, so a
+  /// path that needs rows makes its own scope inside its transaction.
+  static PrivacyScope? ofRequest(Session session) => _requests[session];
+}
+
+/// Admission decisions about the caller's own standing (design D8): the
+/// capability gate and the session reservation.
+abstract final class Admission {
+  /// Runs [decision] in [transaction] with an [Opener] and returns what it
+  /// decided.
+  ///
+  /// The decision is about the caller's own standing: a grant list, a member
+  /// rank or whether the exact session is live. An error propagates, so the
+  /// caller keeps its existing mapping of it.
+  static Future<T> decide<T>(
+    Session session,
+    Transaction transaction,
+    Future<T> Function(Opener open) decision,
+  ) async {
+    final open = Opener._(session, transaction);
+    try {
+      return await decision(open);
+    } finally {
+      open._close();
+    }
+  }
+}
+
+/// Samples a session's activity, best effort (design D8, session activity).
+abstract final class SessionActivity {
+  /// Runs [update] in its own transaction.
+  ///
+  /// It returns nothing. A failure is logged with its exception type only
+  /// and never changes authentication or the operation's result.
+  static Future<void> sample(
+    Session session,
+    Future<void> Function(Opener open) update,
+  ) async {
+    try {
+      await session.db.transaction((transaction) async {
+        final open = Opener._(session, transaction);
+        try {
+          await update(open);
+        } finally {
+          open._close();
+        }
+      });
+    } on Exception catch (error) {
+      session.log(
+        'esi-sso: session activity sample failed (${error.runtimeType})',
+        level: LogLevel.warning,
+      );
     }
   }
 }
@@ -143,6 +422,33 @@ final class Opener {
   final Session _session;
   final Transaction _transaction;
   bool _closed = false;
+  bool _wrote = false;
+  List<Future<void> Function()>? _afterCommit;
+
+  /// Registers a private action that runs only after the run's transaction
+  /// commits (design D8, work after commit).
+  ///
+  /// It never runs on an abort or a fault, and its failure is logged and
+  /// changes nothing the run decided. Only a run that owns its transaction
+  /// ([PrivacyScopes.mutateProven]) can register one; elsewhere this throws a
+  /// [StateError].
+  void afterCommit(Future<void> Function() action) {
+    _check();
+    final actions = _afterCommit;
+    if (actions == null) {
+      throw StateError('This run has no commit of its own to follow.');
+    }
+    actions.add(action);
+  }
+
+  /// Marks that the run begins writing.
+  ///
+  /// A fault after this mark is [InternalRunFailed.afterWrite], so the path
+  /// answers "not confirmed" rather than "unavailable".
+  void beginWrite() {
+    _check();
+    _wrote = true;
+  }
 
   /// The session the entry point runs in.
   Session get session {

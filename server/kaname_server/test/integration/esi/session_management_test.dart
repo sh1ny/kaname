@@ -11,6 +11,7 @@ import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
+import '../support/account_change.dart';
 import '../support/cookie_session_pod.dart';
 import '../support/observe_postgres_lock.dart';
 import '../support/observed_database_session.dart';
@@ -629,20 +630,17 @@ void main() {
     expect(rows(await page()), hasLength(2));
     await db((s) async {
       final viewer = (await pod.sessions.viewer(s, actor.bearer))!;
-      final status =
-          await MemberAccounts(
-            pod.sessions,
-            EsiCallLogStore(now: () => pod.now),
-          ).unlink(
-            s,
-            (
-              account: actor.accountId,
-              session: viewer.sessionId,
-              character: actor.character,
-            ),
-            411,
-            await keepAccess(s, 411),
-          );
+      final status = await statusOf(
+        MemberAccounts(
+          pod.sessions,
+          EsiCallLogStore(now: () => pod.now),
+        ).unlink(
+          s,
+          SessionById(viewer.sessionId, actor.accountId),
+          411,
+          await keepAccess(s, 411),
+        ),
+      );
       expect(status, MemberAccountStatus.unlinked);
     });
     final next = await pod.signIn(410);

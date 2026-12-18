@@ -13,6 +13,7 @@ import 'package:kaname_server/src/kaname_serverpod.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
+import '../support/account_change.dart';
 import '../support/scratch_database.dart';
 
 /// One verified ordinary sign-in against the scratch database.
@@ -166,17 +167,19 @@ final class AccessTestInstall {
       final viewer = (await sso.viewerForRefresh(s, actor.bearer))!;
       final observed = observe?.call(s) ?? s;
       if (!identical(observed, s)) addTearDown(observed.close);
-      final result = await MemberAccounts(sso, EsiCallLogStore()).link(
-        observed,
-        (
-          account: viewer.accountId,
-          session: viewer.sessionId,
-          character: viewer.identity.characterId,
+      final result = await linkOf(
+        MemberAccounts(sso, EsiCallLogStore()).link(
+          observed,
+          (
+            account: viewer.accountId,
+            session: viewer.sessionId,
+            character: viewer.identity.characterId,
+          ),
+          verified,
+          verified.expiresAt,
+          () => now,
+          sso.registerBrowserAttempt(),
         ),
-        verified,
-        verified.expiresAt,
-        () => now,
-        sso.registerBrowserAttempt(),
       );
       return result is Linked;
     });

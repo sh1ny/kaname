@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import '../privacy/privacy_scope.dart';
 import 'member_account_endpoint.dart' show memberWireId;
 import 'member_roster_store.dart';
 import 'sso_sessions.dart';
@@ -27,7 +28,7 @@ final class MemberRosterEndpoint extends Endpoint {
     }
     if (!_reading.add(account)) return _failure(MemberRosterStatus.busy);
     try {
-      return await session.db.transaction(
+      final (:scope, :page) = await session.db.transaction(
         (tx) async {
           await session.db.unsafeExecute(
             SsoSessions.rosterStatementBudget,
@@ -39,6 +40,9 @@ final class MemberRosterEndpoint extends Endpoint {
           isolationLevel: IsolationLevel.repeatableRead,
         ),
       );
+      return scope == null
+          ? Delivery.status<MemberRosterPage>(page)
+          : Delivery.scoped<MemberRosterPage>(scope, page);
     } on Exception {
       return _failure(MemberRosterStatus.unavailable);
     } finally {
@@ -52,7 +56,7 @@ final class MemberRosterEndpoint extends Endpoint {
     if (account == null) return _empty(OrderedRosterStatus.denied);
     if (!_reading.add(account)) return _empty(OrderedRosterStatus.busy);
     try {
-      final page = await session.db.transaction(
+      final (:scope, :page) = await session.db.transaction(
         (tx) async {
           await session.db.unsafeExecute(
             SsoSessions.rosterStatementBudget,
@@ -64,7 +68,12 @@ final class MemberRosterEndpoint extends Endpoint {
           isolationLevel: IsolationLevel.repeatableRead,
         ),
       );
-      return _roster.withLabels(session, page);
+      return scope == null
+          ? Delivery.status<OrderedRosterPage>(page)
+          : Delivery.scoped<OrderedRosterPage>(
+              scope,
+              _roster.withLabels(session, scope, page),
+            );
     } on Exception {
       return _empty(OrderedRosterStatus.unavailable);
     } finally {
@@ -73,14 +82,21 @@ final class MemberRosterEndpoint extends Endpoint {
   }
 
   /// Collects already scheduled public facts. Accepts no EVE subject IDs.
-  Future<List<OrganisationLabel>> labels(Session session, String reference) =>
-      _roster.labels(session, reference);
+  Future<List<OrganisationLabel>> labels(
+    Session session,
+    String reference,
+  ) async {
+    final (:scope, :page) = await _roster.labels(session, reference);
+    return scope == null
+        ? Delivery.status<List<OrganisationLabel>>(page)
+        : Delivery.scoped<List<OrganisationLabel>>(scope, page);
+  }
 
   static OrderedRosterPage _empty(OrderedRosterStatus status) =>
-      OrderedRosterPage(status: status, characters: []);
+      Delivery.status(OrderedRosterPage(status: status, characters: []));
 
   static MemberRosterPage _failure(MemberRosterStatus status) =>
-      MemberRosterPage(status: status, characters: []);
+      Delivery.status(MemberRosterPage(status: status, characters: []));
 }
 
 /// Reserves a server-wide slot before Serverpod begins bearer DB lookup.

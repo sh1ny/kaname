@@ -24,6 +24,37 @@ abstract final class Delivery {
   /// Throws an [ArgumentError] for a [Sealed] value.
   static T status<T>(T value) => _plain(value);
 
+  /// Sends the outcome of the caller's own mutation, sealed by
+  /// [PrivacyScope.mutate] or [PrivacyScopes.mutateProven].
+  ///
+  /// Throws an [ArgumentError] when the outcome's type is not catalogued as
+  /// an outcome ([protocolModels] of kind [ModelKind.outcome], or
+  /// [serverOutcomes]).
+  static T outcome<T>(Sealed<T> sealed) {
+    final value = sealed._value;
+    final name = '${value.runtimeType}';
+    if (protocolModels[name] != ModelKind.outcome &&
+        !serverOutcomes.contains(name)) {
+      throw ArgumentError.value(name, 'sealed', 'not a catalogued outcome');
+    }
+    return _plain(value);
+  }
+
+  /// Sends the credential [sealed] holds, only to the request that started
+  /// the sign-in that issued it (design D11).
+  ///
+  /// [recipient] is the session of the request asking. Throws an
+  /// [ArgumentError] for a credential issued to another request's session.
+  static Map<String, Object?> issue(
+    Session recipient,
+    Sealed<IssuedCredential> sealed,
+  ) {
+    if (!identical(sealed._recipient, recipient)) {
+      throw ArgumentError.value(sealed, 'sealed', 'issued to another request');
+    }
+    return sealed._value.reply;
+  }
+
   /// Sends the groups of [aggregate] that [threshold] releases, in order.
   ///
   /// An [AccountsAggregate] goes out only when its eligible distinct accounts

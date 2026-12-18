@@ -6,6 +6,7 @@ import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:test/test.dart';
 
+import '../support/account_change.dart';
 import '../support/account_link.dart';
 import '../support/character_fixture.dart';
 import '../support/ordered_account.dart';
@@ -157,11 +158,13 @@ void main() {
           f.now = f.now.add(const Duration(minutes: 5));
         },
       );
-      return store.undo(
-        s,
-        (account: f.account, session: viewer.sessionId, character: 409),
-        411,
-        receipt['undoProof']! as String,
+      return undoOf(
+        store.undo(
+          s,
+          SessionById(viewer.sessionId, f.account),
+          411,
+          receipt['undoProof']! as String,
+        ),
       );
     });
     expect(expired.name, 'expired');

@@ -48,6 +48,15 @@ final class CharacterFixture {
   late final int account;
   DateTime now = DateTime.utc(2026, 12, 12);
   Future<void> Function()? beforeSession;
+
+  /// Observes every live-session lookup the session store makes.
+  void Function()? onLiveLookup;
+
+  /// Runs after the Skills route's live-session lookup, before the gate.
+  Future<void> Function()? afterSkillsViewer;
+
+  /// Runs after handoff preparation's live-session lookup.
+  Future<void> Function()? afterMoveLookup;
   void Function()? onSessionRead;
   int exchanges = 0;
   bool disabled = false;
@@ -234,6 +243,7 @@ final class CharacterFixture {
         onSessionRead?.call();
         return now;
       },
+      onLiveLookup: () => onLiveLookup?.call(),
     )..bind(pod.pod);
     await use((s) async {
       final info = await addTestSigner(
@@ -329,7 +339,9 @@ final class CharacterFixture {
           clientId: 'server',
           client: (principal) =>
               _scheduler.client(EsiPriority.interactive, principal: principal),
+          afterViewerLookup: () async => await afterSkillsViewer?.call(),
         ),
+        afterMoveLookup: () async => await afterMoveLookup?.call(),
         registration: registration,
         allowLocalHttp: false,
         trustedProxies: TrustedProxies.parse('127.0.0.1,::1'),

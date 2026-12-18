@@ -27,6 +27,7 @@ import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
 import '../esi_call_log_test.dart' show seed;
+import '../support/account_change.dart';
 import '../support/in_process_pod.dart';
 import '../support/observe_postgres_lock.dart';
 import '../support/observed_database_session.dart';
@@ -276,7 +277,9 @@ void main() {
             session,
             afterBegin: probe == null ? null : (tx) => probe(session, tx),
             beforeCommit: commit,
-            beforeFirstFind: holder,
+            // The viewer's holder read follows its live lookup, the first
+            // read in its transaction, through the privacy scope.
+            afterFirstRead: holder,
             afterAccountLock: accountLock == null
                 ? null
                 : (tx) => accountLock(session, tx),
@@ -2417,15 +2420,13 @@ void main() {
           await settle.future;
         },
       );
-      return accounts.unlink(
-        s,
-        (
-          account: viewer.accountId,
-          session: viewer.sessionId,
-          character: viewer.identity.characterId,
+      return statusOf(
+        accounts.unlink(
+          s,
+          SessionById(viewer.sessionId, viewer.accountId),
+          411,
+          await keepAccess(s, 411),
         ),
-        411,
-        await keepAccess(s, 411),
       );
     }, enableLogging: false);
     late final Future<http.Response> revocation;
@@ -3210,14 +3211,13 @@ void main() {
                   afterAccountLock: first ? (tx) => hold(s, tx) : null,
                 );
                 try {
-                  return await MemberAccounts(
-                    sessions,
-                    EsiCallLogStore(),
-                  ).makeMain(observed, (
-                    account: live.accountId,
-                    character: live.identity.characterId,
-                    session: live.sessionId,
-                  ), 412);
+                  return await statusOf(
+                    MemberAccounts(sessions, EsiCallLogStore()).makeMain(
+                      observed,
+                      SessionById(live.sessionId, live.accountId),
+                      412,
+                    ),
+                  );
                 } finally {
                   await observed.close();
                 }
@@ -4771,15 +4771,13 @@ void main() {
             clock = first.add(const Duration(days: 30));
           },
         );
-        return mutations.unlink(
-          s,
-          (
-            account: viewer.accountId,
-            session: viewer.sessionId,
-            character: 410,
+        return statusOf(
+          mutations.unlink(
+            s,
+            SessionById(viewer.sessionId, viewer.accountId),
+            411,
+            await keepAccess(s, 411),
           ),
-          411,
-          await keepAccess(s, 411),
         );
       }, enableLogging: false);
       expect(result, MemberAccountStatus.denied);

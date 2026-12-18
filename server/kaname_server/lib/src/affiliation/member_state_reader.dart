@@ -4,6 +4,8 @@ import 'package:kaname_esi_sso/kaname_esi_sso.dart' show newOAuthProof;
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import '../privacy/catalogue.dart';
+import '../privacy/privacy_scope.dart';
 import 'org_tree_config.dart';
 
 /// One declaration in the order the installed member-state rules evaluate.
@@ -222,20 +224,66 @@ final class MemberStateReader {
     if (policy == null) return null;
     return (
       sql:
-          '''SELECT COALESCE(MAX(rank),0) FROM (${_rankRows(accountSql)}) AS ranked''',
+          '''SELECT COALESCE(MAX(rank),0) FROM (${_rankRows(accountSql: accountSql)}) AS ranked''',
       parameters: policy,
     );
   }
 
   /// Projection for the authenticated roster, including per-character ranks.
   ({String sql, Map<String, Object?> parameters}) get rosterRanks => (
-    sql: _policy == null
-        ? 'SELECT NULL::bigint AS id, 0 AS rank WHERE false'
-        : _rankRows('@account::bigint'),
+    sql: _policy == null ? _noRanks : _rankRows(accountSql: '@account::bigint'),
     parameters: _policy ?? const {},
   );
 
-  static String _rankRows(String accountSql) =>
+  /// Per-character ranks of [scope]'s own characters, read through the
+  /// scope's tables.
+  ///
+  /// The SQL runs only through [PrivacyScope.query], in the scope's
+  /// transaction.
+  ({String sql, Map<String, Object?> parameters}) scopedRanks(
+    PrivacyScope scope,
+  ) => (
+    sql: _policy == null
+        ? _noRanks
+        : _rankRows(
+            identities: scope.table(PersonalTable.esiIdentity),
+            affiliations: scope.table(PersonalTable.characterAffiliation),
+          ),
+    parameters: _policy ?? const {},
+  );
+
+  /// Reads the full state of [scope]'s own account through its tables.
+  ///
+  /// The caller owns the transaction and its statement budget. Errors from
+  /// Postgres propagate so callers never substitute a partial result.
+  Future<MemberState> readScope(
+    Session session,
+    Transaction transaction,
+    PrivacyScope scope,
+  ) async {
+    if (_policy == null) return MemberState.none;
+    final ranks = scopedRanks(scope);
+    final rows = await scope.query(
+      session,
+      'SELECT COALESCE(MAX(rank),0) FROM (${ranks.sql}) AS ranked',
+      parameters: ranks.parameters,
+      transaction: transaction,
+    );
+    return switch (rows.single.single) {
+      0 => MemberState.none,
+      1 => MemberState.guest,
+      2 => MemberState.member,
+      _ => throw StateError('Invalid member-state rank.'),
+    };
+  }
+
+  static const _noRanks = 'SELECT NULL::bigint AS id, 0 AS rank WHERE false';
+
+  static String _rankRows({
+    String? accountSql,
+    String identities = 'esi_identity',
+    String affiliations = 'character_affiliation',
+  }) =>
       '''
       SELECT i.id, COALESCE(NULLIF(
         COALESCE(
@@ -243,14 +291,14 @@ final class MemberStateReader {
           (@alliances::jsonb ->> a."allianceId"::text)::int,
           CASE WHEN inside_tree THEN @treeRank::int END
         ), CASE WHEN NOT inside_tree THEN 2 END),0) AS rank
-      FROM esi_identity AS i
-      JOIN character_affiliation AS a ON a."identityId" = i.id
+      FROM $identities AS i
+      JOIN $affiliations AS a ON a."identityId" = i.id
       CROSS JOIN LATERAL (
         SELECT a."corporationId" IS NOT DISTINCT FROM @treeCorporation::bigint
           OR COALESCE(jsonb_exists(@treeAlliances::jsonb, a."allianceId"::text), false)
           AS inside_tree
       ) AS tree
-      WHERE i."accountId" = $accountSql AND NOT i.blocked
+      WHERE ${accountSql == null ? '' : 'i."accountId" = $accountSql AND '}NOT i.blocked
       ''';
 
   /// Computes both sides of the removal warning without exposing other accounts.
