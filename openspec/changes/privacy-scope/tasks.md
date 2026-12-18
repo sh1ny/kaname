@@ -84,9 +84,9 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 
 ## 1. ADR 0027 and documentation
 
-- [ ] 1.1 Write `docs/adr/0027-privacy-scope-and-data-classes.md` recording D1 to D6, D8, D9, D11, D12 and D13, S2, S3 and S6, and the qualification of ADR 0014 for scoped streams (D12, owner). It carries C1, C3, C4, C5, C7, C8, C10 and C11. Verify: the file names each carried id's fact, and `mise run spec:validate` passes.
-- [ ] 1.2 Update `openspec/architecture.md`: index 0027 as the implementation of ADR 0006 and ADR 0014, and remove the privacy scope from the ADR 0012 row's open items. Verify: `mise exec -- dart test tools/kaname_tools/test/policy_docs_test.dart` passes.
-- [ ] 1.3 Document `KANAME_PRIVACY_MINIMUM_MEMBERS` in `deploy/README.md` and `deploy/.env.example`. Verify: both name the setting, its default 5 and the start failure below 5.
+- [x] 1.1 Write `docs/adr/0027-privacy-scope-and-data-classes.md` recording D1 to D6, D8, D9, D11, D12 and D13, S2, S3 and S6, and the qualification of ADR 0014 for scoped streams (D12, owner). It carries C1, C3, C4, C5, C7, C8, C10 and C11. Verify: the file names each carried id's fact, and `mise run spec:validate` passes.
+- [x] 1.2 Update `openspec/architecture.md`: index 0027 as the implementation of ADR 0006 and ADR 0014, and remove the privacy scope from the ADR 0012 row's open items. Verify: `mise exec -- dart test tools/kaname_tools/test/policy_docs_test.dart` passes.
+- [x] 1.3 Document `KANAME_PRIVACY_MINIMUM_MEMBERS` in `deploy/README.md` and `deploy/.env.example`. Verify: both name the setting, its default 5 and the start failure below 5.
 
 ## 2. Data classes and scoped topics in kaname_core
 

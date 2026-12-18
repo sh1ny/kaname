@@ -122,15 +122,15 @@ Accepted, not superseded. Proposed ADRs are drafts and are not listed.
 | [0003](../docs/adr/0003-pub-workspace-and-vertical-modules.md) | Root pub workspace, pure-Dart shared packages, vertical compiled-in modules | — |
 | [0004](../docs/adr/0004-static-data-is-data.md) | SDE is data, never code; side-by-side import, atomic live swap | — |
 | [0005](../docs/adr/0005-run-modes-and-one-token-holder.md) | Connected, solo and solo-lite modes; one token holder per character | — |
-| [0006](../docs/adr/0006-privacy-in-the-data-access-layer.md) | Privacy scope on every outbound path; own data only offline; scopes follow policy | — |
+| [0006](../docs/adr/0006-privacy-in-the-data-access-layer.md) | Privacy scope on every outbound path; own data only offline; scopes follow policy. Implemented by [0027](../docs/adr/0027-privacy-scope-and-data-classes.md) | — |
 | [0007](../docs/adr/0007-esi-access-platform.md) | Generated ESI client, atomic budget scheduler and governor, encrypted token vault, SSO v2 | — |
 | [0008](../docs/adr/0008-sync-and-realtime.md) | Change-log sync with field merge; streams over one RealtimeBus; per-object event logs | — |
 | [0009](../docs/adr/0009-server-process-and-isolates.md) | One process; main, realtime, Discord and compute isolates; pure-Dart jobs behind a runner | — |
 | [0010](../docs/adr/0010-flutter-app-state.md) | Riverpod 3 in the presentation layer only, no codegen or persist | — |
 | [0011](../docs/adr/0011-fit-engine-behind-an-interface.md) | Kaname `FitEngine` interface over EVEShipFit's pinned engine | — |
-| [0012](../docs/adr/0012-worker-isolate-access.md) | Worker-owned per-job Postgres; bus settled by ADR 0014, ESI Redis by ADR 0016; vault and privacy scope still open (R56) | — |
+| [0012](../docs/adr/0012-worker-isolate-access.md) | Worker-owned per-job Postgres; bus settled by ADR 0014, ESI Redis by ADR 0016; privacy settled by ADR 0027; vault still open (R56) | — |
 | [0013](../docs/adr/0013-client-data-bundle.md) | One versioned gzip JSON Lines bundle per SDE build, public data only, served by build and hash; same builder on server and device | — |
-| [0014](../docs/adr/0014-realtime-bus-topics.md) | RealtimeBus topics typed and versioned, public or scoped, local delivery first, only the main isolate publishes | — |
+| [0014](../docs/adr/0014-realtime-bus-topics.md) | RealtimeBus topics typed and versioned, public or scoped, local delivery first, only the main isolate publishes. Scoped delivery implemented by [0027](../docs/adr/0027-privacy-scope-and-data-classes.md) | — |
 | [0016](../docs/adr/0016-esi-scheduler-shared-state.md) | Isolate-owned Redis connections and one atomic scheduler state; solo in process | — |
 | [0017](../docs/adr/0017-esi-holder-handoff.md) | Durable ESI holder handoff; see ADR 0020 for recovery after ownership changes. Verified reclaim stays in M7. | — |
 | [0020](../docs/adr/0020-character-ownership-and-account-data.md) | Stable accounts and signing identities; transfer revokes old authority without moving private records or clearing a device holder | [0019](../docs/adr/0019-member-account-and-signing-identity.md) |
@@ -140,3 +140,4 @@ Accepted, not superseded. Proposed ADRs are drafts and are not listed.
 | [0024](../docs/adr/0024-account-character-authority.md) | One session manages linked characters. Each EVE grant and read belongs to the selected character. | [0020](../docs/adr/0020-character-ownership-and-account-data.md) in part (signer-only authority and ordinary unlink) |
 | [0025](../docs/adr/0025-group-assignment-privacy.md) | Find a character to assign the account. Limit search and member details to the authorized group and role. | Qualifies 0006, 0021 and 0022 for assignment reads only |
 | [0026](../docs/adr/0026-native-return-and-saved-sessions.md) | Require both proofs for native return. Restore only an eligible session confirmed at its original server. | Qualifies 0023 for native persistence only |
+| [0027](../docs/adr/0027-privacy-scope-and-data-classes.md) | One privacy scope for the delivering viewer on every read, reply and stream; seven data classes; unscoped reads sealed; 5-account aggregates; a static check fails on any bypass | Implements 0006; qualifies 0014 for scoped streams; closes the privacy part of R56 (0012) |

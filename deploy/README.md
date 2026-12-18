@@ -105,6 +105,15 @@ reserved permission, a malformed entry, or a value over 16 KiB prevents
 startup and names the setting. Use the protected Administrators group for
 access administration and ESI route totals instead.
 
+### Privacy threshold for totals
+
+Totals over members' data, such as ESI route totals, are shown only when at
+least 5 distinct accounts contribute. Alts count once. To raise the minimum,
+set `KANAME_PRIVACY_MINIMUM_MEMBERS` in `deploy/.env` to a whole number of 5
+or more and recreate the server container. Empty or unset means 5. A value
+below 5, or one that is not a whole number, prevents startup and names the
+setting.
+
 ### ESI vault backups
 
 Back up `KANAME_ESI_VAULT_KEY` separately from Postgres. The key is 32 random
