@@ -17,7 +17,9 @@ const _jobSettler = 'lib/src/static_data/admin_operation_settler.dart';
 const _setting = 'lib/src/static_data/auto_update_setting_writer.dart';
 const _totals = 'lib/src/esi/esi_call_log_endpoint.dart';
 const _callLog = 'lib/src/esi/esi_call_log_store.dart';
-const _grantOwners = {_gate, _groups, _bootstrap};
+// The privacy module's owner-filtered fragments (ADR 0027, design D1).
+const _fragments = 'lib/src/privacy/fragments.dart';
+const _grantOwners = {_gate, _groups, _bootstrap, _fragments};
 const _repositoryReads = {'find', 'findFirstRow', 'findById', 'count'};
 const _admissionEffects = {
   'insertAdmittedAdminOperation': _jobs,

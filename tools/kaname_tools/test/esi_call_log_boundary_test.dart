@@ -121,14 +121,16 @@ const _affiliation = 'lib/src/affiliation/affiliation_store.dart';
 const _state = 'lib/src/affiliation/member_state_reader.dart';
 const _roster = 'lib/src/esi/member_roster_store.dart';
 const _capabilityGate = 'lib/src/access_control/capability_gate.dart';
+// The privacy module's owner-filtered fragments (ADR 0027, design D1).
+const _fragments = 'lib/src/privacy/fragments.dart';
 const _tables = {'esi_call_log_entry', 'character_affiliation'};
 const _owners = {
   'EsiCallLogRow': {_callLog},
   'EsiCallLogRowTable': {_callLog},
-  'esi_call_log_entry': {_callLog},
+  'esi_call_log_entry': {_callLog, _fragments},
   'CharacterAffiliationRow': {_affiliation},
   'CharacterAffiliationRowTable': {_affiliation},
-  'character_affiliation': {_affiliation, _state, _roster},
+  'character_affiliation': {_affiliation, _state, _roster, _fragments},
   'AffiliationStore': {
     _affiliation,
     'lib/src/affiliation/affiliation_runtime.dart',

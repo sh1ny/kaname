@@ -101,6 +101,8 @@ services:
       KANAME_ESI_SSO_ADMIN_CHARACTERS: ${KANAME_ESI_SSO_ADMIN_CHARACTERS:-}
       KANAME_ESI_SCOPE_POLICY: ${KANAME_ESI_SCOPE_POLICY:-}
       KANAME_ESI_VAULT_KEY: ${KANAME_ESI_VAULT_KEY:-}
+      # Unset arrives empty, which the server reads as the minimum of 5.
+      KANAME_PRIVACY_MINIMUM_MEMBERS: ${KANAME_PRIVACY_MINIMUM_MEMBERS:-}
       # The server reads a client's address from X-Forwarded-For only on a
       # connection from Caddy's fixed address below, and from nobody else,
       # never from the whole subnet (C4). Change it with that address.

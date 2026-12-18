@@ -12,6 +12,7 @@ import 'src/esi/server_sso.dart';
 import 'src/generated/serverpod.dart';
 import 'src/kaname_serverpod.dart';
 import 'src/network/trusted_proxies.dart';
+import 'src/privacy/privacy_threshold.dart';
 import 'src/static_data/bundle_announcement_runtime.dart';
 import 'src/static_data/bundle_announcer_start.dart';
 import 'src/static_data/bundle_route.dart';
@@ -104,7 +105,9 @@ void configureKanameEsi(
 /// them, so they exercise this same order (C29).
 /// Refuses to start with a database pool smaller than 16 connections (D28),
 /// or with an entry of `KANAME_TRUSTED_PROXIES` that is not an IP address
-/// or CIDR range: the [TrustedProxiesError] names it.
+/// or CIDR range: the [TrustedProxiesError] names it. Also refuses a
+/// `KANAME_PRIVACY_MINIMUM_MEMBERS` that is not a whole number of at least 5,
+/// with a [StateError] naming the setting; unset or empty means 5.
 Future<void> serve(Serverpod pod) async {
   final maxConnections =
       pod.config.database?.maxConnectionCount ??
@@ -117,6 +120,7 @@ Future<void> serve(Serverpod pod) async {
   bundleAnnouncementRuntime.trustedProxies = readTrustedProxies(
     Platform.environment,
   );
+  readPrivacyThreshold(Platform.environment).bind(pod);
 
   final announcer = buildBundleAnnouncer(pod);
   pod.server.addMiddleware(MemberRosterIngress().middleware);

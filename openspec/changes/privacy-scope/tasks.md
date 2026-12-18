@@ -43,10 +43,10 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 | privacy-scope → Aggregates allow no drill-down | A released aggregate | integration/privacy/aggregate_threshold_test.dart | released entries hold route, total and errors only | red |
 | privacy-scope → One setting raises the threshold | Raised threshold | integration/privacy/aggregate_threshold_test.dart | threshold 8 hides seven accounts | red |
 | privacy-scope → One setting raises the threshold | Raised threshold met | integration/privacy/aggregate_threshold_test.dart | threshold 8 releases eight accounts | red |
-| privacy-scope → One setting raises the threshold | Raised through the self-host setup | tools/kaname_tools/test/compose_config_test.dart | compose forwards KANAME_PRIVACY_MINIMUM_MEMBERS | red |
-| privacy-scope → One setting raises the threshold | Empty value | unit/privacy/privacy_threshold_test.dart | empty value means 5 | red |
-| privacy-scope → One setting raises the threshold | Value below five | unit/privacy/privacy_threshold_test.dart | value 3 stops start naming the setting | red |
-| privacy-scope → One setting raises the threshold | Not a number | unit/privacy/privacy_threshold_test.dart | value five stops start naming the setting | red |
+| privacy-scope → One setting raises the threshold | Raised through the self-host setup | tools/kaname_tools/test/compose_config_test.dart | compose forwards KANAME_PRIVACY_MINIMUM_MEMBERS | green |
+| privacy-scope → One setting raises the threshold | Empty value | unit/privacy/privacy_threshold_test.dart | empty value means 5 | green |
+| privacy-scope → One setting raises the threshold | Value below five | unit/privacy/privacy_threshold_test.dart | value 3 stops start naming the setting | green |
+| privacy-scope → One setting raises the threshold | Not a number | unit/privacy/privacy_threshold_test.dart | value five stops start naming the setting | green |
 | privacy-scope → Data read without a scope stays sealed | Sign-in result goes to its own request | integration/privacy/sealed_test.dart | sign-in result reaches only its own request | red |
 | privacy-scope → Data read without a scope stays sealed | Outcome of a remote sign-out | integration/privacy/sealed_test.dart | foreign session number gets the missing-session reply | red |
 | privacy-scope → Data read without a scope stays sealed | Gate decision without the grants | integration/privacy/sealed_test.dart | denied group index names nothing | red |
@@ -96,10 +96,10 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 
 ## 3. Privacy module core
 
-- [ ] 3.1 Write failing unit tests in `unit/privacy/privacy_threshold_test.dart` (rows Empty value, Value below five, Not a number) and for `Sealed<T>` (no members, constant `toString`, identity equality); verify they fail for the right reason.
-- [ ] 3.2 Implement `PrivacyScope`, `PrivacyScopes`, `Sealed<T>`, `Opener`, `Delivery`, `PrivacyThreshold` and the start check in `serve`; write C2 in the `PrivacyScopes` doc comment. Verify: 3.1 passes and flip its rows green.
-- [ ] 3.3 Write the failing compose test for row Raised through the self-host setup; forward the setting in `deploy/compose.yaml`. Verify: `compose_config_test.dart` passes and flip the row green.
-- [ ] 3.4 Write the class catalogue and `scope.table(...)` fragments in `lib/src/privacy/fragments.dart`, with `credentialPresent` and no internal columns, and `PublicSql` for static data. Verify: unit tests in `unit/privacy/fragments_test.dart` assert every fragment's visibility conditions and that internal columns are not selectable.
+- [x] 3.1 Write failing unit tests in `unit/privacy/privacy_threshold_test.dart` (rows Empty value, Value below five, Not a number) and for `Sealed<T>` (no members, constant `toString`, identity equality); verify they fail for the right reason.
+- [x] 3.2 Implement `PrivacyScope`, `PrivacyScopes`, `Sealed<T>`, `Opener`, `Delivery`, `PrivacyThreshold` and the start check in `serve`; write C2 in the `PrivacyScopes` doc comment. Verify: 3.1 passes and flip its rows green.
+- [x] 3.3 Write the failing compose test for row Raised through the self-host setup; forward the setting in `deploy/compose.yaml`. Verify: `compose_config_test.dart` passes and flip the row green.
+- [x] 3.4 Write the class catalogue and `scope.table(...)` fragments in `lib/src/privacy/fragments.dart`, with `credentialPresent` and no internal columns, and `PublicSql` for static data. Verify: unit tests in `unit/privacy/fragments_test.dart` assert every fragment's visibility conditions and that internal columns are not selectable.
 
 ## 4. Call log and aggregates
 
