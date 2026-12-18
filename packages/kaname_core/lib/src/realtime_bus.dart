@@ -102,13 +102,22 @@ const String scopedTopicRefusal = 'topic needs the privacy scope';
 /// Resolves the delivery scope a client stream of [topic] must use.
 ///
 /// A public topic resolves to a scope that passes every message. A scoped
-/// topic is refused with [scopedTopicRefusal] until the privacy scope exists
-/// (ADR 0006); no topic bypasses the scope.
-DeliveryScopeResolution<T> resolveDeliveryScope<T>(Topic<T> topic) =>
-    switch (topic.visibility) {
-      TopicVisibility.public => DeliveryScopeAccepted(PublicDeliveryScope<T>()),
-      TopicVisibility.scoped => const DeliveryScopeRefused(scopedTopicRefusal),
-    };
+/// topic needs [privacy], the viewer's delivery scope made by the server's
+/// privacy module (ADR 0027); without it the stream is refused with
+/// [scopedTopicRefusal]. No topic bypasses the scope.
+DeliveryScopeResolution<T> resolveDeliveryScope<T>(
+  Topic<T> topic, {
+  DeliveryScope<T>? privacy,
+}) => switch ((topic.visibility, privacy)) {
+  (TopicVisibility.public, _) => DeliveryScopeAccepted(
+    PublicDeliveryScope<T>(),
+  ),
+  (TopicVisibility.scoped, final DeliveryScope<T> scope) =>
+    DeliveryScopeAccepted(scope),
+  (TopicVisibility.scoped, null) => const DeliveryScopeRefused(
+    scopedTopicRefusal,
+  ),
+};
 
 /// A [RealtimeBus] that delivers inside one process, in memory.
 ///

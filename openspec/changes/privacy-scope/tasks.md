@@ -90,9 +90,9 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 
 ## 2. Data classes and scoped topics in kaname_core
 
-- [ ] 2.1 Re-run `packages/kaname_core/test/realtime_bus_test.dart` (rows Public topic and Scoped topic without a privacy scope stay green).
-- [ ] 2.2 Write failing tests for the seven data-class names and the `ScopedMessage` wake-up shape (class and account only) in `packages/kaname_core/test/data_class_test.dart`; verify they fail because the types don't exist.
-- [ ] 2.3 Implement the data classes, `ScopedMessage` and a `resolveDeliveryScope` that accepts a privacy scope for scoped topics and still refuses without one; write C6 in the `ScopedMessage` doc comment. Verify: 2.1 and 2.2 pass.
+- [x] 2.1 Re-run `packages/kaname_core/test/realtime_bus_test.dart` (rows Public topic and Scoped topic without a privacy scope stay green).
+- [x] 2.2 Write failing tests for the seven data-class names and the `ScopedMessage` wake-up shape (class and account only) in `packages/kaname_core/test/data_class_test.dart`; verify they fail because the types don't exist.
+- [x] 2.3 Implement the data classes, `ScopedMessage` and a `resolveDeliveryScope` that accepts a privacy scope for scoped topics and still refuses without one; write C6 in the `ScopedMessage` doc comment. Verify: 2.1 and 2.2 pass.
 
 ## 3. Privacy module core
 

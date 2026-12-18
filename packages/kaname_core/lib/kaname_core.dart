@@ -6,6 +6,7 @@
 library;
 
 export 'src/affiliation_job.dart';
+export 'src/data_class.dart';
 export 'src/job.dart';
 export 'src/realtime_bus.dart';
 export 'src/sde_json.dart';
