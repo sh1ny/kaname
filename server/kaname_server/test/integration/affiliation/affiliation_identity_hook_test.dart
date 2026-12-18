@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:jose/jose.dart';
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_server/src/affiliation/affiliation_runtime.dart';
-import 'package:kaname_server/src/affiliation/affiliation_store.dart';
 import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/esi/member_accounts.dart';
 import 'package:kaname_server/src/esi/server_sso.dart';
@@ -19,6 +18,7 @@ import 'package:serverpod/src/server/serverpod.dart'
 import 'package:test/test.dart';
 
 import '../support/account_change.dart';
+import '../support/opener.dart' show testStore;
 import 'affiliation_fixture.dart';
 
 const _startup = (boot: 'current', slot: 0);
@@ -240,8 +240,8 @@ void main() {
       await manager.stop(unregisterAll: false);
     }
     await f.pod.withSession((s) async {
-      expect((await AffiliationStore(s).read(101))?.corporationId, 42);
-      expect((await AffiliationStore(s).read(102))?.corporationId, 42);
+      expect((await testStore(s).read(101))?.corporationId, 42);
+      expect((await testStore(s).read(102))?.corporationId, 42);
     });
   }, timeout: _hangGuard);
 
@@ -387,8 +387,8 @@ void main() {
         }
         expect(await f.queue(s), hasLength(1));
         await f.pod.futureCallManager!.runScheduledFutureCalls();
-        expect(await AffiliationStore(s).read(101), isNull);
-        expect(await AffiliationStore(s).read(102), isNull);
+        expect(await testStore(s).read(101), isNull);
+        expect(await testStore(s).read(102), isNull);
         expect(codes, [500]);
         await f.clock.advance(const Duration(hours: 1));
         await AffiliationRuntime.dispatchSweep(s, (boot: 'current', slot: 1));
@@ -396,8 +396,8 @@ void main() {
           [102],
           [101, 102],
         ]);
-        expect((await AffiliationStore(s).read(101))?.corporationId, 42);
-        expect((await AffiliationStore(s).read(102))?.corporationId, 42);
+        expect((await testStore(s).read(101))?.corporationId, 42);
+        expect((await testStore(s).read(102))?.corporationId, 42);
       }),
     );
   });

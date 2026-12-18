@@ -6,6 +6,7 @@ import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_server/src/esi/character_permission.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:test/test.dart';
 
 import '../support/character_fixture.dart';
@@ -66,7 +67,7 @@ void main() {
     await f.use(
       (s) => s.db.transaction((tx) async {
         Future<void> bound(int lock, int statement) async {
-          await budget.limit(s, tx);
+          await budget.limit(Opener.forTest(s, tx));
           final configured = await s.db.unsafeQuery('''
           SELECT setting::int FROM pg_settings
           WHERE name IN ('lock_timeout','statement_timeout') ORDER BY name
@@ -78,7 +79,10 @@ void main() {
         f.now = f.now.add(const Duration(milliseconds: 7550));
         await bound(450, 450);
         f.now = f.now.add(const Duration(milliseconds: 450));
-        await expectLater(budget.limit(s, tx), throwsA(isA<SsoProofExpired>()));
+        await expectLater(
+          budget.limit(Opener.forTest(s, tx)),
+          throwsA(isA<SsoProofExpired>()),
+        );
       }),
     );
   });
@@ -105,6 +109,32 @@ void main() {
     expect(result.statusCode, 403);
     expect((await f.details())['phase'], 'unassigned');
   });
+
+  test(
+    'a proof that lapses while the move waits is the same refusal',
+    () async {
+      await f.start();
+      final move = {
+        ...target,
+        'action': 'join',
+        'ownerFingerprint': ssoDigest('410:alt-owner'),
+        'proof': newOAuthProof(),
+      };
+      // The clock passes the eight-second budget once the lock is held: the
+      // move answers 503 and reserves nothing.
+      f.afterCharacterLock = (_) async {
+        f.now = f.now.add(const Duration(seconds: 9));
+      };
+      final lapsed = await f.post('character-move', move);
+      f.afterCharacterLock = null;
+      expect(lapsed.statusCode, 503, reason: lapsed.body);
+      expect((await f.details())['phase'], 'unassigned');
+      // The same move on time reserves.
+      final fresh = await f.post('character-move', move);
+      expect(fresh.statusCode, 200, reason: fresh.body);
+      expect(jsonDecode(fresh.body), {'status': 'released'});
+    },
+  );
 
   test('Rules missing on a server with no saved permission', () async {
     await f.start();

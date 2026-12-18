@@ -15,27 +15,45 @@ final class IssuedCredential {
 
 /// The issuance entry point.
 abstract final class Issuance {
+  /// The credential a mutation issued with [outcome], still sealed, for a
+  /// flow that holds it until the request that proves it collects it by
+  /// opening it inside [run] and issuing it again.
+  static Sealed<IssuedCredential>? held(Sealed<Object?> outcome) =>
+      outcome._credential;
+
   /// Runs [work] in a transaction of its own and seals the credential it
   /// issued to [session]'s request.
   ///
-  /// A `null` result means nothing was issued. Actions registered with
+  /// [work] ends with [commit] or [abort]. A `null` result means nothing was
+  /// issued; [abort] also rolls the run's writes back and issues nothing, such as
+  /// a proof that expired while the run wrote. Actions registered with
   /// [Opener.afterCommit] run only after the transaction commits, and their
   /// failure is logged without changing the result. Errors from [work]
-  /// propagate after the transaction rolls back.
+  /// propagate after the transaction rolls back. [settings] sets the
+  /// transaction's isolation.
   static Future<Sealed<IssuedCredential>?> run(
     Session session,
     String reason,
-    Future<IssuedCredential?> Function(Opener open) work,
-  ) async {
+    Future<RunEnd<IssuedCredential?>> Function(Opener open) work, {
+    TransactionSettings? settings,
+  }) async {
     final after = <Future<void> Function()>[];
-    final issued = await session.db.transaction((tx) async {
-      final open = Opener._(session, tx).._afterCommit = after;
-      try {
-        return await work(open);
-      } finally {
-        open._close();
-      }
-    });
+    final IssuedCredential? issued;
+    try {
+      issued = await session.db.transaction((tx) async {
+        final open = Opener._(session, tx).._afterCommit = after;
+        try {
+          return switch (await work(open)) {
+            Committed(:final value) => value,
+            Aborted() => throw const _Rollback<IssuedCredential?>(null),
+          };
+        } finally {
+          open._close();
+        }
+      }, settings: settings);
+    } on _Rollback<IssuedCredential?> {
+      return null;
+    }
     for (final action in after) {
       try {
         await action();

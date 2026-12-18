@@ -6,6 +6,7 @@ import '../access_control/capability_gate.dart';
 import '../privacy/catalogue.dart';
 import '../privacy/privacy_scope.dart';
 import 'esi_call_log_capabilities.dart';
+import 'proof_admission.dart';
 import 'sso_sessions.dart';
 
 // Shared by appends and the admin release barrier. This is a different
@@ -172,7 +173,7 @@ final class EsiCallLogStore {
   /// same ownership generation. Repeat with the last row's cursor for older
   /// rows. A cursor is only a position among those rows; age is checked each
   /// time.
-  Future<EsiCallLogOwnRows> ownRows(
+  Future<EsiCallLogOwnRows> ownReceipts(
     Session session,
     EsiCallLogActor? viewer, {
     EsiCallLogCursor? after,
@@ -255,10 +256,9 @@ final class EsiCallLogStore {
     EsiCallLogActor viewer,
   ) async {
     final live = await authority.viewerById(
-      open.session,
+      open,
       viewer.session,
       viewer.account,
-      transaction: open.transaction,
     );
     return live == null
         ? null
@@ -314,11 +314,12 @@ final class EsiCallLogStore {
   /// existing exclusion needs no write. If it returns false, nothing is
   /// written and the caller must decline the membership change.
   Future<bool> excludeAccount(
-    Session session,
-    Transaction tx,
+    Opener open,
     int account, {
-    bool Function()? admit,
+    ProofAdmission? admit,
   }) async {
+    final session = open.session;
+    final tx = open.transaction;
     final existing = await session.db.unsafeQuery(
       'SELECT 1 FROM esi_call_log_exclusion WHERE id = @id::bigint',
       parameters: QueryParameters.named({'id': account}),
@@ -525,38 +526,57 @@ final class EsiCallLogStore {
   }
 
   /// Deletes a bounded batch at the seven-day UTC cutoff, inclusive.
-  Future<int> prune(Session session) async {
+  Future<int> prune(Session session) =>
+      _prune(BackgroundWork.start(BackgroundJob.callLogPrune), session);
+
+  Future<int> _prune(BackgroundWork work, Session session) async {
     try {
-      return await session.db.transaction((tx) async {
-        await _lockRelease(session, tx);
-        final sample = await _clockAndSeal(session, transaction: tx);
-        final cutoff = sample.utc.subtract(_retention);
-        final end = sample.end;
-        if (end != null && !cutoff.isBefore(end.subtract(_aggregateRange))) {
-          final candidate = _eligibleEnd(sample.utc);
-          if (!candidate.isAfter(end)) throw const EsiCallLogUnavailable._();
-          await _writeSeal(session, tx, candidate);
-        }
-        final removed = await session.db.unsafeExecute(
-          '''
-          DELETE FROM esi_call_log_entry WHERE id IN (
-            SELECT id FROM esi_call_log_entry
-            WHERE "recordedAt" <= @cutoff::timestamp
-            ORDER BY "recordedAt", id LIMIT 1000 FOR UPDATE SKIP LOCKED
-          )
-        ''',
-          parameters: QueryParameters.named({'cutoff': cutoff}),
-          transaction: tx,
-        );
-        // The first non-empty prune also establishes a floor: a later clock
-        // step must not release an unsealed window whose inputs we just removed.
-        if (end == null && removed != 0) {
-          await _writeSeal(session, tx, _eligibleEnd(sample.utc));
-        }
-        return removed;
-      });
+      final batch = await Internal.run<PrunedBatch>(
+        work,
+        session,
+        'esi-call-log: prune',
+        (open) async {
+          final removed = await open.step(_pruneStep);
+          return removed == null
+              ? const PrunedBatch.unavailable()
+              : PrunedBatch(removed);
+        },
+      );
+      return work.end(batch).removed ?? (throw const EsiCallLogUnavailable._());
     } on Exception {
       throw const EsiCallLogUnavailable._();
     }
+  }
+
+  /// Deletes one batch, or returns `null` when the seal state is unusable.
+  Future<int?> _pruneStep(Opener open) async {
+    final session = open.session;
+    final tx = open.transaction;
+    await _lockRelease(session, tx);
+    final sample = await _clockAndSeal(session, transaction: tx);
+    final cutoff = sample.utc.subtract(_retention);
+    final end = sample.end;
+    if (end != null && !cutoff.isBefore(end.subtract(_aggregateRange))) {
+      final candidate = _eligibleEnd(sample.utc);
+      if (!candidate.isAfter(end)) return null;
+      await _writeSeal(session, tx, candidate);
+    }
+    final removed = await session.db.unsafeExecute(
+      '''
+      DELETE FROM esi_call_log_entry WHERE id IN (
+        SELECT id FROM esi_call_log_entry
+        WHERE "recordedAt" <= @cutoff::timestamp
+        ORDER BY "recordedAt", id LIMIT 1000 FOR UPDATE SKIP LOCKED
+      )
+    ''',
+      parameters: QueryParameters.named({'cutoff': cutoff}),
+      transaction: tx,
+    );
+    // The first non-empty prune also establishes a floor: a later clock
+    // step must not release an unsealed window whose inputs we just removed.
+    if (end == null && removed != 0) {
+      await _writeSeal(session, tx, _eligibleEnd(sample.utc));
+    }
+    return removed;
   }
 }

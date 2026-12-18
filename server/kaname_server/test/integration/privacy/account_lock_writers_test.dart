@@ -149,7 +149,8 @@ void main() {
       final a = await f.signIn(409);
       final claims = await f.cookies.claims(411, owner: 'owner-411');
       final linked = await f.use(
-        (s) async => linkOf(
+        (s) async => linkIssuedOf(
+          s,
           accounts().link(
             s,
             await actorOf(s, a.pilot),
@@ -161,8 +162,8 @@ void main() {
           ),
         ),
       );
-      expect(linked, isA<Linked>());
-      final proof = (linked as Linked).proof!;
+      expect(linked.result, isA<Linked>());
+      final proof = linked.proof!;
       await checkWaitsFor(
         watcher: a,
         character: 411,

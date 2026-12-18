@@ -185,7 +185,7 @@ void main() {
       await seed(session, cutoff);
       await seed(session, cutoff.add(const Duration(microseconds: 1)));
       expect(
-        (await store.ownRows(session, _actor)).rows.single.recordedAt,
+        (await store.ownReceipts(session, _actor)).rows.single.recordedAt,
         cutoff.add(const Duration(microseconds: 1)),
       );
       expect(await store.prune(session), 1);
@@ -234,7 +234,7 @@ void main() {
               (_) => fail('The writer did not hold the sessions table.'),
             ),
           ]);
-          read = store.ownRows(reader, _actor);
+          read = store.ownReceipts(reader, _actor);
           await observePostgresLock(observer, holder, read);
           now = later;
         } finally {
@@ -244,7 +244,7 @@ void main() {
         expect((await read).rows.map((row) => row.recordedAt), [current]);
         expect(await store.prune(session), 1);
         expect(
-          (await store.ownRows(session, _actor)).rows.single.recordedAt,
+          (await store.ownReceipts(session, _actor)).rows.single.recordedAt,
           current,
         );
       },
@@ -263,12 +263,15 @@ void main() {
       await seed(session, recent, owner: 2);
       await seed(session, recent, character: 11);
       await seed(session, recent, owner: null);
-      expect((await store.ownRows(session, _actor)).rows.single.character, 10);
+      expect(
+        (await store.ownReceipts(session, _actor)).rows.single.character,
+        10,
+      );
     });
 
     test('missing viewer cannot read own history', () async {
       await expectLater(
-        store.ownRows(session, null),
+        store.ownReceipts(session, null),
         throwsA(isA<EsiCallLogDenied>()),
       );
     });
@@ -308,7 +311,7 @@ void main() {
       await seed(session, recent, owner: 2);
       await seed(session, recent, outcome: 'error');
       expect(
-        (await store.ownRows(session, _actor)).rows.single.outcome,
+        (await store.ownReceipts(session, _actor)).rows.single.outcome,
         EsiCallLogOutcome.error,
       );
     });
@@ -325,7 +328,10 @@ void main() {
         parameters: QueryParameters.named({'operation': other}),
       );
       expect(
-        (await store.ownRows(session, _actor)).rows.map((row) => row.operation),
+        (await store.ownReceipts(
+          session,
+          _actor,
+        )).rows.map((row) => row.operation),
         [other],
       );
     });
@@ -364,7 +370,10 @@ void main() {
         await seed(session, recent, owner: owner, character: owner * 10);
       }
       await seed(session, recent, owner: null);
-      expect((await store.ownRows(session, _actor)).rows.single.character, 10);
+      expect(
+        (await store.ownReceipts(session, _actor)).rows.single.character,
+        10,
+      );
       expect(await store.routeCounts(session, admin), isEmpty);
     });
 

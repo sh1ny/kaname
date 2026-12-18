@@ -6,7 +6,6 @@
 import 'dart:convert';
 
 import 'package:kaname_esi_sso/kaname_esi_sso.dart' show ScopePolicy;
-import 'package:kaname_server/src/affiliation/affiliation_store.dart';
 import 'package:kaname_server/src/affiliation/member_state_reader.dart';
 import 'package:kaname_server/src/affiliation/org_tree_config.dart';
 import 'package:kaname_server/src/esi/esi_call_log_endpoint.dart';
@@ -19,6 +18,7 @@ import 'package:test/test.dart';
 
 import '../support/account_link.dart';
 import '../support/character_fixture.dart';
+import '../support/opener.dart' show testStore;
 import '../support/ordered_account.dart';
 import '../support/test_access.dart';
 import '../test_tools/serverpod_test_tools.dart';
@@ -185,7 +185,7 @@ void main() {
           session,
           where: (t) => t.characterId.equals(character),
         ))!.id!;
-        final store = AffiliationStore(session);
+        final store = testStore(session);
         final saved = await store.save(await store.allocateOrder(), now, [
           (identityId: identity, corporationId: corporation, allianceId: null),
         ]);

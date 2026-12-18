@@ -143,13 +143,32 @@ final class CapabilityGate {
     };
   }
 
-  /// Account state only, for the admitted admin projection (ADR 0025).
-  ({String sql, Map<String, Object?> parameters})? assignmentRank(
+  /// Reads in [transaction] while [permit], which this gate issued, is live.
+  ///
+  /// The permit proves a capability-gate decision; the read is the work that
+  /// decision admits, with an [Opener] on the decision's own transaction. An
+  /// error propagates.
+  Future<T> reading<T>(
+    Session session,
+    Transaction transaction,
+    CapabilityAdmission permit,
+    Future<T> Function(Opener open) read,
+  ) => Admission.decide(session, transaction, read);
+
+  /// The account state of [account], for the admitted admin projection
+  /// (ADR 0025).
+  ///
+  /// [permit] must hold the access-admin capability for [group]. Reads in
+  /// [open]'s transaction and gives [MemberState.none] while no state policy
+  /// is installed.
+  Future<MemberState> assignmentState(
+    Opener open,
     CapabilityAdmission permit,
     int group,
+    int account,
   ) {
     permit.require(accessAdminCapability, groupId: group);
-    return _states.boundRankFor('displayed.account');
+    return _states.readAccount(open, account);
   }
 
   /// Reads this exact viewer's live capabilities and delegation indicator.

@@ -25,6 +25,15 @@ typedef RosterRead<T> = ({PrivacyScope? scope, T page});
 /// One own identity as the legacy roster page shows it.
 typedef _Identity = ({int id, int character, String name, bool blocked});
 
+/// Which of the scope's own identities a read selects.
+enum _IdentityFilter {
+  /// The account's main and the signing character.
+  anchors,
+
+  /// One page after a character cursor.
+  page,
+}
+
 /// Viewer scope for the account roster and its affiliation data (ADR 0006,
 /// ADR 0027).
 final class MemberRosterStore {
@@ -49,9 +58,9 @@ final class MemberRosterStore {
 
   /// Current rank and the rank without the selected character, for unlink.
   static Future<({MemberState rank, MemberState remaining, String? name})>
-  consequence(Session session, Transaction tx, int account, int identity) =>
-      MemberStateReader.forPod(session.serverpod)
-          .consequence(session, tx, account, identity);
+  consequence(Opener open, int account, int identity) =>
+      MemberStateReader.forPod(open.session.serverpod)
+          .consequence(open, account, identity);
 
   static String _digest(String input) => base64Url
       .encode(_cursorKey.convert(utf8.encode(input)).bytes)
@@ -66,7 +75,7 @@ final class MemberRosterStore {
   ///
   /// The scope comes from the exact session's live lookup in [tx]; every
   /// personal row is read through it.
-  Future<RosterRead<OrderedRosterPage>> ordered(
+  Future<RosterRead<OrderedRosterPage>> rosterOrdered(
     Session session,
     Transaction tx,
     String? after,
@@ -304,7 +313,7 @@ final class MemberRosterStore {
   /// The scope is the one authentication bound to this exact call
   /// ([PrivacyScopes.ofRequest]); this makes no live lookup of its own, and
   /// waits for the public lookups with no transaction open.
-  Future<RosterRead<List<OrganisationLabel>>> labels(
+  Future<RosterRead<List<OrganisationLabel>>> rosterLabels(
     Session session,
     String reference,
   ) async {
@@ -344,12 +353,7 @@ final class MemberRosterStore {
     int actor,
     int account,
   ) async {
-    final live = await sessions.viewerById(
-      open.session,
-      actor,
-      account,
-      transaction: open.transaction,
-    );
+    final live = await sessions.viewerById(open, actor, account);
     return live == null
         ? null
         : (account: live.accountId, session: live.sessionId);
@@ -360,7 +364,7 @@ final class MemberRosterStore {
   /// The caller owns the repeatable-read transaction and statement budget.
   /// Rechecks the exact authenticated session and never widens scope for
   /// admins: every row is read through the scope that recheck makes.
-  Future<RosterRead<MemberRosterPage>> read(
+  Future<RosterRead<MemberRosterPage>> rosterPage(
     Session session,
     Transaction tx,
     int? cursor,
@@ -391,7 +395,7 @@ final class MemberRosterStore {
         session,
         tx,
         scope,
-        'id IN (@main::bigint, @signer::bigint)',
+        _IdentityFilter.anchors,
         {'main': mainId, 'signer': signerId},
       ))
         row.id: row,
@@ -399,14 +403,9 @@ final class MemberRosterStore {
     final main = named[mainId];
     final signing = named[signerId];
     if (main == null || signing == null) return unavailable();
-    final rows = await _identities(
-      session,
-      tx,
-      scope,
-      '"characterId" > @after::bigint ORDER BY "characterId" '
-      'LIMIT ${_pageSize + 1}',
-      {'after': cursor ?? 0},
-    );
+    final rows = await _identities(session, tx, scope, _IdentityFilter.page, {
+      'after': cursor ?? 0,
+    });
     final hasNext = rows.length > _pageSize;
     final visible = hasNext ? rows.take(_pageSize) : rows;
     final affiliations = await _affiliations(session, tx, scope, {
@@ -442,31 +441,39 @@ final class MemberRosterStore {
     );
   }
 
-  /// Reads the scope's own identities that match [where].
+  /// Reads the scope's own identities that match [filter].
   static Future<List<_Identity>> _identities(
     Session session,
     Transaction tx,
     PrivacyScope scope,
-    String where,
+    _IdentityFilter filter,
     Map<String, Object?> parameters,
-  ) async => [
-    for (final row in await scope.query(
-      session,
-      '''
+  ) async {
+    final where = switch (filter) {
+      _IdentityFilter.anchors => 'id IN (@main::bigint, @signer::bigint)',
+      _IdentityFilter.page =>
+        '"characterId" > @after::bigint ORDER BY "characterId" '
+            'LIMIT ${_pageSize + 1}',
+    };
+    return [
+      for (final row in await scope.query(
+        session,
+        '''
       SELECT id, "characterId", "characterName", blocked
       FROM ${scope.table(PersonalTable.esiIdentity)} AS i
       WHERE $where
       ''',
-      parameters: parameters,
-      transaction: tx,
-    ))
-      (
-        id: row[0] as int,
-        character: row[1] as int,
-        name: row[2] as String,
-        blocked: row[3] as bool,
-      ),
-  ];
+        parameters: parameters,
+        transaction: tx,
+      ))
+        (
+          id: row[0] as int,
+          character: row[1] as int,
+          name: row[2] as String,
+          blocked: row[3] as bool,
+        ),
+    ];
+  }
 
   static Future<Map<int, MemberAffiliation>> _affiliations(
     Session session,

@@ -6,6 +6,7 @@ import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:test/test.dart';
 
 import '../support/character_fixture.dart';
+import '../support/opener.dart';
 
 void main() {
   late CharacterFixture f;
@@ -56,7 +57,10 @@ void main() {
         ],
         ['parked', 2, null, null, 0],
       );
-      expect(await f.grants.liveAuthorization(s, target), isNull);
+      expect(
+        await inOpener(s, (open) => f.grants.liveAuthorization(open, target)),
+        isNull,
+      );
     });
     expect(f.exchanges, 0);
   }

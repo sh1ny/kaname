@@ -940,7 +940,7 @@ FOR EACH STATEMENT EXECUTE FUNCTION fail_report_upgrade();
           final viewer = (await sessions.viewerForRefresh(session, _m2Alt))!;
           expect(await sessions.viewerForRefresh(session, _m2Blocked), isNull);
           final (:rows, scope: _) = await EsiCallLogStore(now: () => clock)
-              .ownRows(session, (
+              .ownReceipts(session, (
                 account: viewer.accountId,
                 session: viewer.sessionId,
               ));

@@ -11,6 +11,31 @@ import 'access_capabilities.dart';
 import 'capability_catalogue.dart';
 import 'capability_gate.dart';
 
+/// A read's scope and the page built with it, delivered after the read.
+typedef _Read<T> = ({AssignmentScope scope, T page});
+
+/// The person an assignment command pins in its reply.
+typedef _Pin = ({int account, GroupRole role});
+
+/// What an operation of a group command came to: its outcome and the person
+/// to pin in the reply, when it has one.
+typedef _Step = ({AccessMutation outcome, _Pin? pin});
+
+/// One name-search row of the group's candidates.
+typedef _Candidate = ({
+  int identity,
+  int account,
+  String name,
+  int portrait,
+  int generation,
+  int revision,
+  bool assigned,
+  String? main,
+  bool? isMain,
+  int total,
+  int ordinal,
+});
+
 typedef _Assignment = ({
   bool admin,
   GroupRole role,
@@ -63,20 +88,22 @@ final class AccessGroupStore {
       return _summaryFailure(AccessStatus.unavailable);
     }
     return switch (await gate.summary(session, session.authenticated)) {
-      CapabilityAllowed(value: (:final account, :final ids)) => AccessSummary(
-        status: AccessStatus.ok,
-        accountId: '$account',
-        groupProtocol: 1,
-        capabilityIds: ids
-            .where((id) => id != groupMembershipCapability.id)
-            .toList(),
-        managesGroups: ids.contains(groupMembershipCapability.id),
-        ordinaryCapabilities: ids.contains(accessAdminCapability.id)
-            ? [
-                for (final c in gate.catalogue.declarations)
-                  if (c.kind == CapabilityKind.ordinary) c.id,
-              ]
-            : [],
+      CapabilityAllowed(value: (:final account, :final ids)) => Delivery.status(
+        AccessSummary(
+          status: AccessStatus.ok,
+          accountId: '$account',
+          groupProtocol: 1,
+          capabilityIds: ids
+              .where((id) => id != groupMembershipCapability.id)
+              .toList(),
+          managesGroups: ids.contains(groupMembershipCapability.id),
+          ordinaryCapabilities: ids.contains(accessAdminCapability.id)
+              ? [
+                  for (final c in gate.catalogue.declarations)
+                    if (c.kind == CapabilityKind.ordinary) c.id,
+                ]
+              : [],
+        ),
       ),
       CapabilityDenied() => _summaryFailure(AccessStatus.denied),
       CapabilityUnavailable() => _summaryFailure(AccessStatus.unavailable),
@@ -99,15 +126,18 @@ final class AccessGroupStore {
         tx,
         group,
         null,
-        run: (permit, admin) => _groupPage(
-          session,
-          tx,
-          permit,
-          admin,
-          group,
-          after,
-          _scope(permit, admin, context),
-        ),
+        run: (permit, admin) async {
+          final scope = _scope(permit, admin, context);
+          return (
+            scope: scope,
+            page: await gate.reading(
+              session,
+              tx,
+              permit,
+              (open) => _groupPage(open, permit, admin, group, after, scope),
+            ),
+          );
+        },
       ),
       group: group,
     );
@@ -130,18 +160,28 @@ final class AccessGroupStore {
         tx,
         group,
         role,
-        run: (permit, admin) => _peoplePage(
-          s,
-          tx,
-          gate,
-          permit,
-          admin,
-          group,
-          role,
-          after,
-          _scope(permit, admin, context),
-          pinned: null,
-        ),
+        run: (permit, admin) async {
+          final scope = _scope(permit, admin, context);
+          return (
+            scope: scope,
+            page: await gate.reading(
+              s,
+              tx,
+              permit,
+              (open) => _peoplePage(
+                open,
+                gate,
+                permit,
+                admin,
+                group,
+                role,
+                after,
+                scope,
+                pinned: null,
+              ),
+            ),
+          );
+        },
       ),
       group: group,
     );
@@ -239,47 +279,67 @@ final class AccessGroupStore {
           admin ? accessAdminCapability : groupMembershipCapability,
           groupId: group,
         );
-        final error = await _checkRole(s, tx, group, role);
-        if (error != null) return error;
-        final account = permit.accountId;
-        final locked = await s.db.unsafeQuery(
-          'SELECT id FROM member_account WHERE id=@account FOR UPDATE',
-          parameters: QueryParameters.named({'account': account}),
-          transaction: tx,
-        );
-        if (locked.isEmpty) return AccessStatus.denied;
-        final now = await SsoSessions.forPod(s.serverpod)!.admissionTime(s, tx);
-        final existing = await GroupSearchWindowRow.db.findFirstRow(
+        final error = await gate.reading(
           s,
-          where: (t) => t.accountId.equals(account),
-          transaction: tx,
+          tx,
+          permit,
+          (open) => _checkRole(open, group, role),
         );
-        final since = now
-            .subtract(const Duration(minutes: 1))
-            .microsecondsSinceEpoch;
-        final charges = existing?.admitted ?? <int>[];
-        charges.removeWhere((instant) => instant <= since);
-        if (charges.length >= 30) return AccessStatus.busy;
-        charges.add(now.microsecondsSinceEpoch);
-        await s.db.unsafeExecute(
-          '''
+        if (error != null) return error;
+        return gate.reading(
+          s,
+          tx,
+          permit,
+          (open) => _charge(open, permit.accountId),
+        );
+      },
+    );
+    return switch (charged) {
+      CapabilityAllowed(:final value) => value,
+      CapabilityDenied() => AccessStatus.denied,
+      CapabilityUnavailable() => AccessStatus.unavailable,
+    };
+  });
+
+  /// Takes one slot of the account's search window, or finds it full.
+  static Future<AccessStatus> _charge(Opener open, int account) async {
+    final s = open.session;
+    final tx = open.transaction;
+    final locked = await s.db.unsafeQuery(
+      'SELECT id FROM member_account WHERE id=@account FOR UPDATE',
+      parameters: QueryParameters.named({'account': account}),
+      transaction: tx,
+    );
+    if (locked.isEmpty) return AccessStatus.denied;
+    final now = await SsoSessions.forPod(s.serverpod)!.admissionTime(open);
+    final existing = await GroupSearchWindowRow.db.findFirstRow(
+      s,
+      where: (t) => t.accountId.equals(account),
+      transaction: tx,
+    );
+    final since = now
+        .subtract(const Duration(minutes: 1))
+        .microsecondsSinceEpoch;
+    final charges = existing?.admitted ?? <int>[];
+    charges.removeWhere((instant) => instant <= since);
+    if (charges.length >= 30) return AccessStatus.busy;
+    charges.add(now.microsecondsSinceEpoch);
+    await s.db.unsafeExecute(
+      '''
         INSERT INTO access_group_search_window ("accountId",admitted,"lastSearch")
           VALUES (@account,@charges::json,@now)
         ON CONFLICT ("accountId") DO UPDATE SET
           admitted=EXCLUDED.admitted,"lastSearch"=EXCLUDED."lastSearch"
       ''',
-          parameters: QueryParameters.named({
-            'account': account,
-            'charges': jsonEncode(charges),
-            'now': now,
-          }),
-          transaction: tx,
-        );
-        return AccessStatus.ok;
-      },
+      parameters: QueryParameters.named({
+        'account': account,
+        'charges': jsonEncode(charges),
+        'now': now,
+      }),
+      transaction: tx,
     );
-    return _project(charged, (status) => status);
-  });
+    return AccessStatus.ok;
+  }
 
   /// Looks up linked characters after charging the viewer's shared window.
   Future<GroupSearch> search(
@@ -292,7 +352,7 @@ final class AccessGroupStore {
     final group = memberWireId(groupId) ?? 0;
     final name = query.trim();
     if (name.length > 128 || name.runes.length < 3 || name.contains('\x00')) {
-      return _noSearch(AccessStatus.invalid);
+      return _refused(_noSearch(AccessStatus.invalid));
     }
     return _read(
       s,
@@ -304,19 +364,30 @@ final class AccessGroupStore {
         group,
         role,
         run: (permit, privileged) async {
-          if (privileged != admin) return _noSearch(AccessStatus.denied);
-          final error = await _checkRole(s, tx, group, role);
-          if (error != null) return _noSearch(error);
-          return _assignmentMatches(
+          final scope = _scope(permit, privileged, context);
+          if (privileged != admin) {
+            return (scope: scope, page: _noSearch(AccessStatus.denied));
+          }
+          final error = await gate.reading(
             s,
             tx,
-            gate,
             permit,
-            admin,
-            group,
-            role,
-            name,
-            _scope(permit, admin, context),
+            (open) => _checkRole(open, group, role),
+          );
+          if (error != null) return (scope: scope, page: _noSearch(error));
+          return (
+            scope: scope,
+            page: await _assignmentMatches(
+              s,
+              tx,
+              gate,
+              permit,
+              admin,
+              group,
+              role,
+              name,
+              scope,
+            ),
           );
         },
       ),
@@ -340,25 +411,19 @@ final class AccessGroupStore {
     LIMIT 2
   ''';
 
-  Future<GroupSearch> _assignmentMatches(
-    Session s,
-    Transaction tx,
-    CapabilityGate gate,
-    CapabilityAdmission permit,
+  /// The candidates of one name search, the administrator's with their main
+  /// and group flags and the delegate's exact matches.
+  static Future<List<_Candidate>> _candidates(
+    Opener open,
     bool admin,
     int group,
     GroupRole role,
     String name,
-    AssignmentScope scope,
   ) async {
-    permit.require(
-      admin ? accessAdminCapability : groupMembershipCapability,
-      groupId: group,
-    );
-    final rank = admin ? gate.assignmentRank(permit, group) : null;
-    final membership =
-        'EXISTS(SELECT 1 FROM ${_roleTable(role)} WHERE "groupId"=@group AND "accountId"=';
-    final rows = await s.db.unsafeQuery(
+    final membership = role == GroupRole.manager
+        ? 'EXISTS(SELECT 1 FROM access_group_manager WHERE "groupId"=@group AND "accountId"='
+        : 'EXISTS(SELECT 1 FROM access_group_member WHERE "groupId"=@group AND "accountId"=';
+    final rows = await open.session.db.unsafeQuery(
       admin
           ? '''
       WITH names AS (
@@ -377,7 +442,7 @@ final class AccessGroupStore {
       )
       SELECT displayed.id,account,name,portrait,generation,revision,
         $membership displayed.account),main."characterName",main.id=displayed.id,
-        (${rank?.sql ?? 'SELECT 0'}),total,ordinal
+        total,ordinal
       FROM displayed JOIN member_account a ON a.id=displayed.account
       LEFT JOIN esi_identity main ON main.id=a."mainIdentityId" AND main."accountId"=displayed.account
       ORDER BY folded=lower(@name) DESC,folded COLLATE "C",portrait
@@ -386,9 +451,64 @@ final class AccessGroupStore {
       parameters: QueryParameters.named({
         'name': name,
         if (admin) 'group': group,
-        ...?rank?.parameters,
       }),
-      transaction: tx,
+      transaction: open.transaction,
+    );
+    return [
+      for (final r in rows)
+        (
+          identity: r[0] as int,
+          account: r[1] as int,
+          name: r[2] as String,
+          portrait: r[3] as int,
+          generation: r[4] as int,
+          revision: r[5] as int,
+          assigned: admin && r[6] as bool,
+          main: admin ? r[7] as String? : null,
+          isMain: admin ? r[8] as bool? : null,
+          total: admin ? r[9] as int : 1,
+          ordinal: admin ? r[10] as int : 1,
+        ),
+    ];
+  }
+
+  /// Whether [account] already holds [role] in [group].
+  static Future<bool> _assigned(
+    Opener open,
+    int group,
+    GroupRole role,
+    int account,
+  ) async {
+    final rows = await open.session.db.unsafeQuery(
+      role == GroupRole.manager
+          ? 'SELECT EXISTS(SELECT 1 FROM access_group_manager WHERE "groupId"=@group AND "accountId"=@account)'
+          : 'SELECT EXISTS(SELECT 1 FROM access_group_member WHERE "groupId"=@group AND "accountId"=@account)',
+      parameters: QueryParameters.named({'group': group, 'account': account}),
+      transaction: open.transaction,
+    );
+    return rows.single.single! as bool;
+  }
+
+  Future<GroupSearch> _assignmentMatches(
+    Session s,
+    Transaction tx,
+    CapabilityGate gate,
+    CapabilityAdmission permit,
+    bool admin,
+    int group,
+    GroupRole role,
+    String name,
+    AssignmentScope scope,
+  ) async {
+    permit.require(
+      admin ? accessAdminCapability : groupMembershipCapability,
+      groupId: group,
+    );
+    final rows = await gate.reading(
+      s,
+      tx,
+      permit,
+      (open) => _candidates(open, admin, group, role, name),
     );
     if (!admin && rows.length > 1) {
       return GroupSearch(
@@ -400,22 +520,18 @@ final class AccessGroupStore {
     final hits = <GroupMatch>[];
     for (final r in rows.take(5)) {
       final assigned = admin
-          ? r[6] as bool
-          : (await s.db.unsafeQuery(
-                  'SELECT $membership @account)',
-                  parameters: QueryParameters.named({
-                    'group': group,
-                    'account': r[1],
-                  }),
-                  transaction: tx,
-                )).single.single
-                as bool;
-      final duplicate = admin && (r[10] as int) > 1;
-      final character = r[2] as String;
+          ? r.assigned
+          : await gate.reading(
+              s,
+              tx,
+              permit,
+              (open) => _assigned(open, group, role, r.account),
+            );
+      final duplicate = admin && r.total > 1;
       hits.add(
         scope.match(
-          name: character,
-          portrait: '${r[3]}',
+          name: r.name,
+          portrait: '${r.portrait}',
           assigned: assigned,
           selection: assigned
               ? null
@@ -424,23 +540,28 @@ final class AccessGroupStore {
                   group: group,
                   role: role,
                   fields:
-                      '${r[0]}:${r[1]}:${r[3]}:${r[4]}:${r[5]}:${ssoDigest(character)}',
+                      '${r.identity}:${r.account}:${r.portrait}:${r.generation}:${r.revision}:${ssoDigest(r.name)}',
                 ),
-          main: admin ? r[7] as String? : null,
-          isMain: admin ? r[8] as bool? : null,
-          state: admin ? MemberState.values[r[9] as int] : null,
-          position: duplicate ? r[11] as int : null,
-          equalNames: duplicate ? r[10] as int : null,
+          main: admin ? r.main : null,
+          isMain: admin ? r.isMain : null,
+          state: admin
+              ? await gate.reading(
+                  s,
+                  tx,
+                  permit,
+                  (open) =>
+                      gate.assignmentState(open, permit, group, r.account),
+                )
+              : null,
+          position: duplicate ? r.ordinal : null,
+          equalNames: duplicate ? r.total : null,
         ),
       );
     }
-    return Delivery.assignment(
-      scope,
-      GroupSearch(
-        status: AccessStatus.ok,
-        matches: hits,
-        more: rows.length > 5,
-      ),
+    return GroupSearch(
+      status: AccessStatus.ok,
+      matches: hits,
+      more: rows.length > 5,
     );
   }
 
@@ -458,45 +579,54 @@ final class AccessGroupStore {
     groupId,
     revision,
     naming: true,
-    run: (permit, scope, _, locked) async {
-      final (:tx, :gate, :group) = locked;
-      final id = group?.id;
-      permit.require(accessAdminCapability, groupId: id);
-      final name = label.trim();
-      if (name.isEmpty ||
-          name.runes.take(81).length > 80 ||
-          name.contains('\u0000') ||
-          (request != null && !_requestKey.hasMatch(request))) {
-        return _mutation(AccessStatus.invalid);
-      }
-      final taken = await s.db.unsafeQuery(
-        '''
+    run:
+        (
+          Opener open,
+          CapabilityAdmission permit,
+          AssignmentScope scope,
+          AssignmentTarget? _,
+          _Locked locked,
+        ) async {
+          final id = locked.group?.id;
+          permit.require(accessAdminCapability, groupId: id);
+          final name = label.trim();
+          if (name.isEmpty ||
+              name.runes.take(81).length > 80 ||
+              name.contains('\u0000') ||
+              (request != null && !_requestKey.hasMatch(request))) {
+            return _stop(AccessStatus.invalid);
+          }
+          final taken = await open.session.db.unsafeQuery(
+            '''
         SELECT lower(@name)='administrators' OR EXISTS (
           SELECT 1 FROM access_group WHERE "archivedAt" IS NULL
             AND id IS DISTINCT FROM @id::bigint AND lower(label)=lower(@name)
         )
       ''',
-        parameters: QueryParameters.named({'name': name, 'id': id}),
-        transaction: tx,
-      );
-      if (taken.single.single == true) return _refusal(GroupIssue.taken);
-      final saved = group == null
-          ? await AccessGroupRow.db.insertRow(
-              s,
-              AccessGroupRow(
-                label: name,
-                creationDigest: scope.digest('create:$revision:$request'),
-              ),
-              transaction: tx,
-            )
-          : await AccessGroupRow.db.updateRow(
-              s,
-              group.copyWith(label: name),
-              columns: (t) => [t.label],
-              transaction: tx,
-            );
-      return _mutation(AccessStatus.ok, saved.id);
-    },
+            parameters: QueryParameters.named({'name': name, 'id': id}),
+            transaction: open.transaction,
+          );
+          if (taken.single.single == true) {
+            return _done(_refusal(GroupIssue.taken));
+          }
+          final group = locked.group;
+          final saved = group == null
+              ? await AccessGroupRow.db.insertRow(
+                  open.session,
+                  AccessGroupRow(
+                    label: name,
+                    creationDigest: scope.digest('create:$revision:$request'),
+                  ),
+                  transaction: open.transaction,
+                )
+              : await AccessGroupRow.db.updateRow(
+                  open.session,
+                  group.copyWith(label: name),
+                  columns: (t) => [t.label],
+                  transaction: open.transaction,
+                );
+          return _stop(AccessStatus.ok, saved.id);
+        },
   );
 
   /// Sets just one ordinary right on an active ordinary group.
@@ -510,22 +640,29 @@ final class AccessGroupStore {
     s,
     groupId,
     revision,
-    run: (permit, scope, _, locked) async {
-      final (:tx, :gate, :group) = locked;
-      final id = group!.id!;
-      permit.require(accessAdminCapability, groupId: id);
-      if (gate.catalogue.lookup(right)?.kind != CapabilityKind.ordinary) {
-        return _mutation(AccessStatus.invalid);
-      }
-      await s.db.unsafeExecute(
-        enabled
-            ? 'INSERT INTO access_group_grant ("groupId","capabilityId") VALUES (@group,@right) ON CONFLICT DO NOTHING'
-            : 'DELETE FROM access_group_grant WHERE "groupId"=@group AND "capabilityId"=@right',
-        parameters: QueryParameters.named({'group': id, 'right': right}),
-        transaction: tx,
-      );
-      return _mutation(AccessStatus.ok, id);
-    },
+    run:
+        (
+          Opener open,
+          CapabilityAdmission permit,
+          AssignmentScope scope,
+          AssignmentTarget? _,
+          _Locked locked,
+        ) async {
+          final id = locked.group!.id!;
+          permit.require(accessAdminCapability, groupId: id);
+          if (locked.gate.catalogue.lookup(right)?.kind !=
+              CapabilityKind.ordinary) {
+            return _stop(AccessStatus.invalid);
+          }
+          await open.session.db.unsafeExecute(
+            enabled
+                ? 'INSERT INTO access_group_grant ("groupId","capabilityId") VALUES (@group,@right) ON CONFLICT DO NOTHING'
+                : 'DELETE FROM access_group_grant WHERE "groupId"=@group AND "capabilityId"=@right',
+            parameters: QueryParameters.named({'group': id, 'right': right}),
+            transaction: open.transaction,
+          );
+          return _stop(AccessStatus.ok, id);
+        },
   );
 
   /// Releases the name only when retirement and all deletions commit.
@@ -535,32 +672,53 @@ final class AccessGroupStore {
         groupId,
         revision,
         retiring: true,
-        run: (permit, scope, _, locked) async {
-          final (:tx, :gate, :group) = locked;
-          final id = group!.id!;
-          permit.require(accessAdminCapability, groupId: id);
-          for (final table in [
-            'access_group_grant',
-            'access_group_member',
-            'access_group_manager',
-          ]) {
-            await s.db.unsafeExecute(
-              'DELETE FROM $table WHERE "groupId"=@id',
-              parameters: QueryParameters.named({'id': id}),
-              transaction: tx,
-            );
-          }
-          final at = await SsoSessions.forPod(s.serverpod)!
-              .admissionTime(s, tx);
-          await AccessGroupRow.db.updateRow(
-            s,
-            group.copyWith(archivedAt: at),
-            columns: (t) => [t.archivedAt],
-            transaction: tx,
-          );
-          return _mutation(AccessStatus.ok, id);
-        },
+        run:
+            (
+              Opener open,
+              CapabilityAdmission permit,
+              AssignmentScope scope,
+              AssignmentTarget? _,
+              _Locked locked,
+            ) async {
+              final group = locked.group!;
+              final id = group.id!;
+              permit.require(accessAdminCapability, groupId: id);
+              await _clearGroup(open, permit, id);
+              final at = await SsoSessions.forPod(open.session.serverpod)!
+                  .admissionTime(open);
+              await AccessGroupRow.db.updateRow(
+                open.session,
+                group.copyWith(archivedAt: at),
+                columns: (t) => [t.archivedAt],
+                transaction: open.transaction,
+              );
+              return _stop(AccessStatus.ok, id);
+            },
       );
+
+  /// Deletes a group's grants, members and managers for the [permit] holder.
+  static Future<void> _clearGroup(
+    Opener open,
+    CapabilityAdmission permit,
+    int id,
+  ) async {
+    final parameters = QueryParameters.named({'id': id});
+    await open.session.db.unsafeExecute(
+      'DELETE FROM access_group_grant WHERE "groupId"=@id',
+      parameters: parameters,
+      transaction: open.transaction,
+    );
+    await open.session.db.unsafeExecute(
+      'DELETE FROM access_group_member WHERE "groupId"=@id',
+      parameters: parameters,
+      transaction: open.transaction,
+    );
+    await open.session.db.unsafeExecute(
+      'DELETE FROM access_group_manager WHERE "groupId"=@id',
+      parameters: parameters,
+      transaction: open.transaction,
+    );
+  }
 
   /// Returns the active group to reload. Null means absent, not a failed read.
   Future<AccessMutation> check(
@@ -573,35 +731,42 @@ final class AccessGroupStore {
     groupId,
     revision,
     checking: true,
-    run: (permit, scope, _, locked) async {
-      final (:tx, :gate, :group) = locked;
-      permit.require(
-        accessAdminCapability,
-        groupId: groupId == null ? null : memberWireId(groupId),
-      );
-      if ((request == null) == (groupId == null)) {
-        return _mutation(AccessStatus.invalid);
-      }
-      if (request == null) {
-        return _mutation(
-          AccessStatus.ok,
-          group?.archivedAt == null ? group?.id : null,
-        );
-      }
-      if (!_requestKey.hasMatch(request)) {
-        return _mutation(AccessStatus.invalid);
-      }
-      final digest = scope.digest('create:$revision:$request');
-      final found = await AccessGroupRow.db.findFirstRow(
-        s,
-        transaction: tx,
-        where: (t) => t.creationDigest.equals(digest),
-      );
-      return _mutation(
-        AccessStatus.ok,
-        found?.archivedAt == null ? found?.id : null,
-      );
-    },
+    run:
+        (
+          Opener open,
+          CapabilityAdmission permit,
+          AssignmentScope scope,
+          AssignmentTarget? _,
+          _Locked locked,
+        ) async {
+          final group = locked.group;
+          permit.require(
+            accessAdminCapability,
+            groupId: groupId == null ? null : memberWireId(groupId),
+          );
+          if ((request == null) == (groupId == null)) {
+            return _stop(AccessStatus.invalid);
+          }
+          if (request == null) {
+            return _stop(
+              AccessStatus.ok,
+              group?.archivedAt == null ? group?.id : null,
+            );
+          }
+          if (!_requestKey.hasMatch(request)) {
+            return _stop(AccessStatus.invalid);
+          }
+          final digest = scope.digest('create:$revision:$request');
+          final found = await AccessGroupRow.db.findFirstRow(
+            open.session,
+            transaction: open.transaction,
+            where: (t) => t.creationDigest.equals(digest),
+          );
+          return _stop(
+            AccessStatus.ok,
+            found?.archivedAt == null ? found?.id : null,
+          );
+        },
   );
 
   /// Changes or reconciles one precise assignment. A Check never grants Undo.
@@ -614,9 +779,9 @@ final class AccessGroupStore {
     String reference,
     String revision, {
     required bool checking,
-  }) {
+  }) async {
     if (!admin && role != GroupRole.member) {
-      return Future.value(_mutation(AccessStatus.denied));
+      return _mutation(AccessStatus.denied);
     }
     return _command(
       s,
@@ -624,110 +789,160 @@ final class AccessGroupStore {
       revision,
       checking: checking,
       assignment: (admin: admin, role: role, add: add, reference: reference),
-      run: (permit, scope, choice, locked) async {
-        final (:tx, :gate, :group) = locked;
-        final id = group!.id!;
-        permit.require(
-          admin ? accessAdminCapability : groupMembershipCapability,
-          groupId: id,
-        );
-        final target = choice!.account;
-        final table = _roleTable(role);
-        final parameters = QueryParameters.named({'id': id, 'target': target});
-        bool? inserted;
-        if (!checking && add) {
-          final issue = await _selectionIssue(s, tx, choice, admin);
-          if (issue != null) return _refusal(issue);
-          if (role == GroupRole.administrator) {
-            final eligible = await s.db.unsafeQuery(
-              'SELECT EXISTS(SELECT 1 FROM esi_identity WHERE "accountId"=@target AND NOT blocked)',
-              parameters: QueryParameters.named({'target': target}),
-              transaction: tx,
+      run:
+          (
+            Opener open,
+            CapabilityAdmission permit,
+            AssignmentScope scope,
+            AssignmentTarget? choice,
+            _Locked locked,
+          ) async {
+            final id = locked.group!.id!;
+            permit.require(
+              admin ? accessAdminCapability : groupMembershipCapability,
+              groupId: id,
             );
-            if (eligible.single.single != true) {
-              return _refusal(GroupIssue.ineligible);
+            final target = choice!.account;
+            bool? inserted;
+            if (!checking && add) {
+              final issue = await _selectionIssue(open, choice, admin);
+              if (issue != null) return _done(_refusal(issue));
+              if (role == GroupRole.administrator &&
+                  !await _hasEligibleIdentity(open, target)) {
+                return _done(_refusal(GroupIssue.ineligible));
+              }
+              inserted = await _insertAssignment(
+                open,
+                permit,
+                role,
+                id,
+                target,
+                choice.row,
+              );
+            } else if (!checking) {
+              final existing = await _assignmentRow(open, role, id, target);
+              if (existing == null) return _stop(AccessStatus.ok, id);
+              if (existing != choice.row) {
+                return _done(_refusal(GroupIssue.replaced));
+              }
+              if (role == GroupRole.administrator &&
+                  !await _otherEligibleAdministrator(open, id, target)) {
+                return _stop(AccessStatus.lastAdministrator);
+              }
+              await _deleteAssignment(open, permit, role, choice.row);
+              return _stop(AccessStatus.ok, id);
             }
-          }
-          final changed = await s.db.unsafeExecute(
-            '''
-            INSERT INTO $table ("groupId","accountId","addedIdentityId") VALUES (@id,@target,@identity)
-            ON CONFLICT ("groupId","accountId") DO NOTHING
-          ''',
-            parameters: QueryParameters.named({
-              'id': id,
-              'target': target,
-              'identity': choice.row,
-            }),
-            transaction: tx,
-          );
-          inserted = changed == 1;
-        } else if (!checking) {
-          final existing = await s.db.unsafeQuery(
-            'SELECT id FROM $table WHERE "groupId"=@id AND "accountId"=@target',
-            parameters: parameters,
-            transaction: tx,
-          );
-          if (existing.isEmpty) return _mutation(AccessStatus.ok, id);
-          if (existing.single.single != choice.row) {
-            return _refusal(GroupIssue.replaced);
-          }
-          if (role == GroupRole.administrator) {
-            final remaining = await s.db.unsafeQuery(
-              '''
-              SELECT EXISTS (SELECT 1 FROM access_group_member m JOIN esi_identity i ON i."accountId"=m."accountId"
-                WHERE m."groupId"=@id AND m."accountId"<>@target AND NOT i.blocked)
-            ''',
-              parameters: parameters,
-              transaction: tx,
+            return (
+              outcome: AccessMutation(
+                status: AccessStatus.ok,
+                groupId: groupId,
+                inserted: inserted,
+              ),
+              pin: (account: target, role: role),
             );
-            if (remaining.single.single != true) {
-              return _mutation(AccessStatus.lastAdministrator);
-            }
-          }
-          await s.db.unsafeExecute(
-            'DELETE FROM $table WHERE id=@row',
-            parameters: QueryParameters.named({'row': choice.row}),
-            transaction: tx,
-          );
-          return _mutation(AccessStatus.ok, id);
-        }
-        final page = await _peoplePage(
-          s,
-          tx,
-          gate,
-          permit,
-          admin,
-          id,
-          role,
-          null,
-          scope,
-          pinned: target,
-        );
-        return AccessMutation(
-          status: page.status,
-          groupId: groupId,
-          person: page.people.singleOrNull,
-          inserted: inserted,
-          // A Check must close this revision even if the match moved. An
-          // absent row alone is not permission to offer the old choice again.
-          issue: checking && add && page.people.isEmpty
-              ? await _selectionIssue(s, tx, choice, admin)
-              : null,
-        );
-      },
+          },
     );
   }
 
+  /// The id of [account]'s row of [role] in [group], or `null`.
+  static Future<int?> _assignmentRow(
+    Opener open,
+    GroupRole role,
+    int group,
+    int account,
+  ) async {
+    final rows = await open.session.db.unsafeQuery(
+      role == GroupRole.manager
+          ? 'SELECT id FROM access_group_manager WHERE "groupId"=@id AND "accountId"=@target'
+          : 'SELECT id FROM access_group_member WHERE "groupId"=@id AND "accountId"=@target',
+      parameters: QueryParameters.named({'id': group, 'target': account}),
+      transaction: open.transaction,
+    );
+    return rows.isEmpty ? null : rows.single.single! as int;
+  }
+
+  /// Adds [account] to [group] as [role], and says whether the row is new.
+  static Future<bool> _insertAssignment(
+    Opener open,
+    CapabilityAdmission permit,
+    GroupRole role,
+    int group,
+    int account,
+    int identity,
+  ) async {
+    final changed = await open.session.db.unsafeExecute(
+      role == GroupRole.manager
+          ? '''
+            INSERT INTO access_group_manager ("groupId","accountId","addedIdentityId") VALUES (@id,@target,@identity)
+            ON CONFLICT ("groupId","accountId") DO NOTHING
+          '''
+          : '''
+            INSERT INTO access_group_member ("groupId","accountId","addedIdentityId") VALUES (@id,@target,@identity)
+            ON CONFLICT ("groupId","accountId") DO NOTHING
+          ''',
+      parameters: QueryParameters.named({
+        'id': group,
+        'target': account,
+        'identity': identity,
+      }),
+      transaction: open.transaction,
+    );
+    return changed == 1;
+  }
+
+  /// Deletes the row [row] of [role].
+  static Future<void> _deleteAssignment(
+    Opener open,
+    CapabilityAdmission permit,
+    GroupRole role,
+    int row,
+  ) async {
+    await open.session.db.unsafeExecute(
+      role == GroupRole.manager
+          ? 'DELETE FROM access_group_manager WHERE id=@row'
+          : 'DELETE FROM access_group_member WHERE id=@row',
+      parameters: QueryParameters.named({'row': row}),
+      transaction: open.transaction,
+    );
+  }
+
+  /// Whether [account] has a character that is not blocked.
+  static Future<bool> _hasEligibleIdentity(Opener open, int account) async {
+    final rows = await open.session.db.unsafeQuery(
+      'SELECT EXISTS(SELECT 1 FROM esi_identity WHERE "accountId"=@target AND NOT blocked)',
+      parameters: QueryParameters.named({'target': account}),
+      transaction: open.transaction,
+    );
+    return rows.single.single == true;
+  }
+
+  /// Whether the protected group keeps an eligible administrator without
+  /// [account].
+  static Future<bool> _otherEligibleAdministrator(
+    Opener open,
+    int group,
+    int account,
+  ) async {
+    final rows = await open.session.db.unsafeQuery(
+      '''
+              SELECT EXISTS (SELECT 1 FROM access_group_member m JOIN esi_identity i ON i."accountId"=m."accountId"
+                WHERE m."groupId"=@id AND m."accountId"<>@target AND NOT i.blocked)
+            ''',
+      parameters: QueryParameters.named({'id': group, 'target': account}),
+      transaction: open.transaction,
+    );
+    return rows.single.single == true;
+  }
+
   static Future<GroupIssue?> _selectionIssue(
-    Session s,
-    Transaction tx,
+    Opener open,
     AssignmentTarget choice,
     bool admin,
   ) async {
     final identity = await SsoIdentityRow.db.findById(
-      s,
+      open.session,
       choice.row,
-      transaction: tx,
+      transaction: open.transaction,
     );
     // A selection sealed before the membership revision cannot authorize Add.
     if (choice.legacy ||
@@ -739,10 +954,10 @@ final class AccessGroupStore {
       return GroupIssue.moved;
     }
     if (!admin) {
-      final exact = await s.db.unsafeQuery(
+      final exact = await open.session.db.unsafeQuery(
         _exactQuery,
         parameters: QueryParameters.named({'name': identity.characterName}),
-        transaction: tx,
+        transaction: open.transaction,
       );
       if (exact.length != 1) return GroupIssue.ambiguous;
     }
@@ -762,7 +977,8 @@ final class AccessGroupStore {
     bool naming = false,
     bool retiring = false,
     _Assignment? assignment,
-    required Future<AccessMutation> Function(
+    required Future<_Step> Function(
+      Opener,
       CapabilityAdmission,
       AssignmentScope,
       AssignmentTarget?,
@@ -800,130 +1016,169 @@ final class AccessGroupStore {
       final (:permit, :context) = preflight.value;
       final auth = s.authenticated!;
       final session = int.parse(auth.authId);
-      final result = await s.db.transaction((tx) async {
+      final ran = await s.db.transaction((tx) async {
         await CapabilityGate.bound(s, tx);
-        final ran =
-            await AssignmentCommand.run<
-              CapabilityResult<AccessMutation>,
-              _Locked,
-              AccessMutation,
-              CapabilityAdmission
-            >(
-              permit: permit,
-              context: context,
-              selection: assignment == null
-                  ? null
-                  : (
-                      admin: assignment.admin,
-                      group: group!,
-                      role: assignment.role,
-                      add: assignment.add,
-                      reference: assignment.reference,
-                    ),
-              lock: (target) async {
-                if (target?.character case final character?) {
-                  await SsoSessions.lockCharacter(s, tx, character);
-                }
-                await SsoSessions.lockAccountMains(
+        try {
+          final ran =
+              await AssignmentCommand.run<
+                CapabilityResult<AssignmentEnded<AccessMutation>>,
+                _Locked,
+                AccessMutation,
+                CapabilityAdmission
+              >(
+                session: s,
+                transaction: tx,
+                permit: permit,
+                context: context,
+                selection: assignment == null
+                    ? null
+                    : (
+                        admin: assignment.admin,
+                        group: group!,
+                        role: assignment.role,
+                        add: assignment.add,
+                        reference: assignment.reference,
+                      ),
+                lock: (open, target) async {
+                  if (target?.character case final character?) {
+                    await SsoSessions.lockCharacter(open, character);
+                  }
+                  await SsoSessions.lockAccountMains(
+                    open,
+                    int.parse(auth.userIdentifier),
+                    previous: target?.account,
+                  );
+                  if (!await SsoSessions.lockSession(open, session)) {
+                    return null;
+                  }
+                  if (naming) {
+                    // Separate from the two-int character lock space.
+                    await s.db.unsafeQuery(
+                      'SELECT pg_advisory_xact_lock(5422701468707014482::bigint)',
+                      transaction: tx,
+                    );
+                  }
+                  final row = group == null
+                      ? null
+                      : await AccessGroupRow.db.findById(
+                          s,
+                          group,
+                          transaction: tx,
+                          lockMode: LockMode.forUpdate,
+                        );
+                  return (tx: tx, gate: gate, group: row);
+                },
+                admit: (body) => _admit(
                   s,
+                  gate,
                   tx,
-                  int.parse(auth.userIdentifier),
-                  previous: target?.account,
-                );
-                if (!await SsoSessions.lockSession(s, tx, session)) return null;
-                if (naming) {
-                  // Separate from the two-int character lock space.
-                  await s.db.unsafeQuery(
-                    'SELECT pg_advisory_xact_lock(5422701468707014482::bigint)',
-                    transaction: tx,
+                  group,
+                  assignment?.role ?? GroupRole.manager,
+                  run: body,
+                ),
+                run: (open, fresh, scope, target, locked) async {
+                  final row = locked.group;
+                  final privileged =
+                      scope.authority == AssignmentAuthority.administrator;
+                  if (privileged != (assignment?.admin ?? true)) {
+                    return abort(_outcome(AccessStatus.denied));
+                  }
+                  if (group != null &&
+                      (!checking || assignment != null) &&
+                      (row == null || row.archivedAt != null)) {
+                    return abort(_outcome(AccessStatus.notFound));
+                  }
+                  if ((row?.systemKey == administratorsGroupKey) !=
+                      (assignment?.role == GroupRole.administrator)) {
+                    return abort(_outcome(AccessStatus.invalid));
+                  }
+                  final current = int.parse(
+                    await scope.revision(open.session, open.transaction),
                   );
-                }
-                final row = group == null
-                    ? null
-                    : await AccessGroupRow.db.findById(
-                        s,
-                        group,
-                        transaction: tx,
-                        lockMode: LockMode.forUpdate,
-                      );
-                return (tx: tx, gate: gate, group: row);
-              },
-              admit: (body) => _admit(
-                s,
-                gate,
-                tx,
-                group,
-                assignment?.role ?? GroupRole.manager,
-                run: body,
-              ),
-              run: (fresh, scope, target, locked) async {
-                final row = locked.group;
-                final privileged =
-                    scope.authority == AssignmentAuthority.administrator;
-                if (privileged != (assignment?.admin ?? true)) {
-                  return _mutation(AccessStatus.denied);
-                }
-                if (group != null &&
-                    (!checking || assignment != null) &&
-                    (row == null || row.archivedAt != null)) {
-                  return _mutation(AccessStatus.notFound);
-                }
-                if ((row?.systemKey == administratorsGroupKey) !=
-                    (assignment?.role == GroupRole.administrator)) {
-                  return _mutation(AccessStatus.invalid);
-                }
-                final current = int.parse(await scope.revision(s, tx));
-                if (expected > current || (!checking && expected != current)) {
-                  return _refusal(GroupIssue.stale);
-                }
-                started = true;
-                final answer = await run(fresh, scope, target, locked);
-                if (answer.status != AccessStatus.ok) return answer;
-                if (expected == current) {
-                  await s.db.unsafeExecute(
-                    'UPDATE access_group_session SET revision=revision+1 WHERE "sessionId"=@id',
-                    parameters: QueryParameters.named({'id': session}),
-                    transaction: tx,
+                  if (expected > current ||
+                      (!checking && expected != current)) {
+                    return abort(_refusal(GroupIssue.stale));
+                  }
+                  open.beginWrite();
+                  final step = await run(open, fresh, scope, target, locked);
+                  final pin = step.pin;
+                  if (pin == null && step.outcome.status != AccessStatus.ok) {
+                    return abort(step.outcome);
+                  }
+                  final next = '${expected == current ? current + 1 : current}';
+                  // A self-removal must recheck standing before any display.
+                  final leaving =
+                      assignment?.add == false &&
+                      target?.account == fresh.accountId;
+                  final receipt =
+                      group != null && !checking && !retiring && !leaving;
+                  final bound = await scope.project(open, (inner) async {
+                    final page = pin == null
+                        ? null
+                        : await _peoplePage(
+                            inner,
+                            locked.gate,
+                            fresh,
+                            privileged,
+                            group!,
+                            pin.role,
+                            null,
+                            scope,
+                            pinned: pin.account,
+                          );
+                    final status = page?.status ?? AccessStatus.ok;
+                    return (
+                      status: status,
+                      person: page?.people.singleOrNull,
+                      group: receipt && status == AccessStatus.ok
+                          ? (await _groupPage(
+                              inner,
+                              fresh,
+                              privileged,
+                              group,
+                              null,
+                              scope,
+                              revision: next,
+                            )).groups.single
+                          : null,
+                    );
+                  });
+                  // A Check must close this revision even if the match moved.
+                  // An absent row alone is not permission to offer the old
+                  // choice again.
+                  final issue =
+                      pin != null &&
+                          checking &&
+                          assignment?.add == true &&
+                          !bound.foundPerson
+                      ? await _selectionIssue(open, target!, privileged)
+                      : null;
+                  if (bound.status != AccessStatus.ok) {
+                    return abort(
+                      step.outcome.copyWith(status: bound.status, issue: issue),
+                    );
+                  }
+                  if (expected == current) {
+                    await open.session.db.unsafeExecute(
+                      'UPDATE access_group_session SET revision=revision+1 WHERE "sessionId"=@id',
+                      parameters: QueryParameters.named({'id': session}),
+                      transaction: open.transaction,
+                    );
+                  }
+                  return commit(
+                    step.outcome.copyWith(revision: next, issue: issue),
+                    reply: bound,
                   );
-                }
-                final revision =
-                    '${expected == current ? current + 1 : current}';
-                // Keep the committed counts and grants if the subsequent read
-                // fails. A self-removal must recheck standing before any display.
-                final leaving =
-                    assignment?.add == false &&
-                    target?.account == fresh.accountId;
-                final receipt = group == null || checking || retiring || leaving
-                    ? null
-                    : (await _groupPage(
-                        s,
-                        tx,
-                        fresh,
-                        scope.authority == AssignmentAuthority.administrator,
-                        group,
-                        null,
-                        scope,
-                        revision: revision,
-                      )).groups.single;
-                return Delivery.assignment(
-                  scope,
-                  answer.copyWith(revision: revision, group: receipt),
-                );
-              },
-            );
-        return switch (ran) {
-          AssignmentRefused(refusal: AssignmentRefusal.undecodable) =>
-            _mutation(AccessStatus.invalid),
-          AssignmentRefused(refusal: AssignmentRefusal.lockedOut) => _mutation(
-            AccessStatus.denied,
-          ),
-          AssignmentRan(:final admitted) => _project<AccessMutation>(
-            admitted,
-            _mutation,
-          ),
-        };
+                },
+              );
+          if (ran case AssignmentRan(:final wrote)) started = wrote;
+          return ran;
+        } on InternalRunFailed catch (fault) {
+          started = fault.afterWrite;
+          rethrow;
+        }
       });
-      return result;
+      return _finish(ran);
     } on Exception {
       return _mutation(
         started ? AccessStatus.notConfirmed : AccessStatus.unavailable,
@@ -931,10 +1186,37 @@ final class AccessGroupStore {
     }
   }
 
+  /// Delivers what a group command came to, once its transaction ended.
+  static AccessMutation _finish(
+    AssignmentRun<CapabilityResult<AssignmentEnded<AccessMutation>>> ran,
+  ) => switch (ran) {
+    AssignmentRefused(refusal: AssignmentRefusal.undecodable) => _mutation(
+      AccessStatus.invalid,
+    ),
+    AssignmentRefused(refusal: AssignmentRefusal.lockedOut) => _mutation(
+      AccessStatus.denied,
+    ),
+    AssignmentRan(:final admitted) => switch (admitted) {
+      CapabilityAllowed(:final value) => _sentMutation(
+        value.scope,
+        value.outcome,
+        value.reply,
+      ),
+      CapabilityDenied() => _mutation(AccessStatus.denied),
+      CapabilityUnavailable() => _mutation(AccessStatus.unavailable),
+    },
+  };
+
+  static AccessMutation _sentMutation(
+    AssignmentScope scope,
+    AccessMutation outcome,
+    AssignmentProjection? reply,
+  ) => Delivery.assignment(scope, outcome, reply: reply);
+
   Future<T> _read<T>(
     Session session,
     T Function(AccessStatus) failed,
-    Future<CapabilityResult<T>> Function(
+    Future<CapabilityResult<_Read<T>>> Function(
       CapabilityGate,
       Transaction,
       ReferenceContext,
@@ -945,20 +1227,22 @@ final class AccessGroupStore {
   }) async {
     final gate = CapabilityGate.forPod(session.serverpod);
     if (gate == null || SsoSessions.authenticationUnavailable(session)) {
-      return failed(AccessStatus.unavailable);
+      return _refused(failed(AccessStatus.unavailable));
     }
     try {
       final prepared = await _prepare(session, gate, group: group);
       if (prepared is! CapabilityAllowed<_Prepared>) {
-        return failed(
-          prepared is CapabilityDenied<_Prepared>
-              ? AccessStatus.denied
-              : AccessStatus.unavailable,
+        return await _refused(
+          failed(
+            prepared is CapabilityDenied<_Prepared>
+                ? AccessStatus.denied
+                : AccessStatus.unavailable,
+          ),
         );
       }
       if (beforeSnapshot != null) {
         final status = await beforeSnapshot(gate);
-        if (status != AccessStatus.ok) return failed(status);
+        if (status != AccessStatus.ok) return await _refused(failed(status));
       }
       final result = await session.db.transaction(
         (tx) async {
@@ -969,20 +1253,35 @@ final class AccessGroupStore {
           isolationLevel: IsolationLevel.repeatableRead,
         ),
       );
-      return _project<T>(result, failed);
+      return _sentRead<T>(result, failed);
     } on Exception {
-      return failed(AccessStatus.unavailable);
+      return _refused(failed(AccessStatus.unavailable));
     }
   }
+
+  static T _sentRead<T>(
+    CapabilityResult<_Read<T>> result,
+    T Function(AccessStatus) failed,
+  ) => switch (result) {
+    CapabilityAllowed(:final value) => _sent(value.scope, value.page),
+    CapabilityDenied() => _refused(failed(AccessStatus.denied)),
+    CapabilityUnavailable() => _refused(failed(AccessStatus.unavailable)),
+  };
+
+  static T _sent<T>(AssignmentScope scope, T page) =>
+      Delivery.assignment(scope, page);
+
+  /// A reply that only says why nothing was shown.
+  static T _refused<T>(T reply) => Delivery.status(reply);
 
   static AccessGroupPage _noGroups(AccessStatus status) =>
       AccessGroupPage(status: status, groups: []);
   static GroupPeople _noPeople(AccessStatus status) =>
       GroupPeople(status: status, people: []);
 
-  Future<AccessGroupPage> _groupPage(
-    Session s,
-    Transaction tx,
+  /// Builds a page of the groups the viewer's role shows, with [scope].
+  static Future<AccessGroupPage> _groupPage(
+    Opener open,
     CapabilityAdmission permit,
     bool admin,
     int? group,
@@ -1001,7 +1300,7 @@ final class AccessGroupStore {
     if (cursor == null || (group != null && after != null)) {
       return _noGroups(AccessStatus.invalid);
     }
-    final rows = await s.db.unsafeQuery(
+    final rows = await open.session.db.unsafeQuery(
       '''
       WITH visible AS (
         SELECT g.id,g.label,g."systemKey" IS NOT NULL AS protected,
@@ -1026,7 +1325,7 @@ final class AccessGroupStore {
         'group': group,
         if (!admin) 'viewer': permit.accountId,
       }),
-      transaction: tx,
+      transaction: open.transaction,
     );
     // We issue a cursor only after seeing another row. If the boundary
     // or the rest of the page disappeared, restart from a fresh first page.
@@ -1046,31 +1345,28 @@ final class AccessGroupStore {
           activeAdmins: admin ? r[6] as int? : null,
         ),
     ];
-    return Delivery.assignment(
-      scope,
-      AccessGroupPage(
-        status: AccessStatus.ok,
-        admin: admin,
-        groups: groups,
-        revision: revision ?? await scope.revision(s, tx),
-        next: rows.length > _pageSize
-            ? await scope.seal(purpose, groups.last.id)
-            : null,
-      ),
+    return AccessGroupPage(
+      status: AccessStatus.ok,
+      admin: admin,
+      groups: groups,
+      revision:
+          revision ?? await scope.revision(open.session, open.transaction),
+      next: rows.length > _pageSize
+          ? await scope.seal(purpose, groups.last.id)
+          : null,
     );
   }
 
-  static String _roleTable(GroupRole role) => role == GroupRole.manager
-      ? 'access_group_manager'
-      : 'access_group_member';
-
   static Future<AccessStatus?> _checkRole(
-    Session s,
-    Transaction tx,
+    Opener open,
     int group,
     GroupRole role,
   ) async {
-    final row = await AccessGroupRow.db.findById(s, group, transaction: tx);
+    final row = await AccessGroupRow.db.findById(
+      open.session,
+      group,
+      transaction: open.transaction,
+    );
     if (row == null || row.archivedAt != null) return AccessStatus.notFound;
     if ((row.systemKey == administratorsGroupKey) !=
         (role == GroupRole.administrator)) {
@@ -1079,9 +1375,9 @@ final class AccessGroupStore {
     return null;
   }
 
-  Future<GroupPeople> _peoplePage(
-    Session s,
-    Transaction tx,
+  /// Builds a page of [group]'s people in [role], with [scope].
+  static Future<GroupPeople> _peoplePage(
+    Opener open,
     CapabilityGate gate,
     CapabilityAdmission permit,
     bool admin,
@@ -1095,19 +1391,21 @@ final class AccessGroupStore {
       admin ? accessAdminCapability : groupMembershipCapability,
       groupId: group,
     );
-    final error = await _checkRole(s, tx, group, role);
+    final error = await _checkRole(open, group, role);
     if (error != null) return _noPeople(error);
     final purpose = '$admin:$group:${role.name}';
     final cursor = after == null
         ? 0
         : memberWireId(await scope.open('people:$purpose', after) ?? '');
     if (cursor == null) return _noPeople(AccessStatus.invalid);
-    final rank = admin ? gate.assignmentRank(permit, group) : null;
-    final rows = await s.db.unsafeQuery(
+    final table = role == GroupRole.manager
+        ? 'access_group_manager'
+        : 'access_group_member';
+    final rows = await open.session.db.unsafeQuery(
       '''
       WITH permitted AS (
         SELECT m.id,m."accountId" AS account,i."characterName" AS name,i."characterId" AS portrait
-        FROM ${_roleTable(role)} m
+        FROM $table m
         ${admin ? 'JOIN member_account a ON a.id=m."accountId"' : ''}
         LEFT JOIN esi_identity i ON i.id=${admin ? 'a."mainIdentityId"' : 'm."addedIdentityId"'}
           AND i."accountId"=m."accountId"
@@ -1119,7 +1417,7 @@ final class AccessGroupStore {
         FROM permitted
       )
       SELECT id,account,name,portrait,total,ordinal
-        ${admin ? ''',(${rank?.sql ?? 'SELECT 0'}),
+        ${admin ? ''',
           EXISTS(SELECT 1 FROM esi_identity e WHERE e."accountId"=displayed.account AND NOT e.blocked)''' : ''}
       FROM numbered displayed
       WHERE (@cursor::bigint=0 OR pos>(SELECT pos FROM numbered WHERE id=@cursor))
@@ -1130,9 +1428,8 @@ final class AccessGroupStore {
         'cursor': cursor,
         'group': group,
         'pinned': pinned,
-        ...?rank?.parameters,
       }),
-      transaction: tx,
+      transaction: open.transaction,
     );
     if (cursor != 0 && rows.isEmpty) return _noPeople(AccessStatus.invalid);
     final people = <GroupPerson>[];
@@ -1146,42 +1443,44 @@ final class AccessGroupStore {
           portrait: r[3]?.toString(),
           position: duplicate ? r[5] as int : null,
           equalNames: duplicate ? r[4] as int : null,
-          state: admin ? MemberState.values[r[6] as int] : null,
-          eligible: admin ? r[7] as bool : null,
+          state: admin
+              ? await gate.assignmentState(open, permit, group, r[1] as int)
+              : null,
+          eligible: admin ? r[6] as bool : null,
           remove: await scope.seal('remove:$purpose', '${r[0]}:${r[1]}'),
         ),
       );
     }
-    return Delivery.assignment(
-      scope,
-      GroupPeople(
-        status: AccessStatus.ok,
-        admin: admin,
-        people: people,
-        revision: await scope.revision(s, tx),
-        next: rows.length > _pageSize
-            ? await scope.seal('people:$purpose', '${rows[_pageSize - 1][0]}')
-            : null,
-      ),
+    return GroupPeople(
+      status: AccessStatus.ok,
+      admin: admin,
+      people: people,
+      revision: await scope.revision(open.session, open.transaction),
+      next: rows.length > _pageSize
+          ? await scope.seal('people:$purpose', '${rows[_pageSize - 1][0]}')
+          : null,
     );
   }
 
-  static T _project<T>(
-    CapabilityResult<T> result,
-    T Function(AccessStatus) failed,
-  ) => switch (result) {
-    CapabilityAllowed(:final value) => value,
-    CapabilityDenied() => failed(AccessStatus.denied),
-    CapabilityUnavailable() => failed(AccessStatus.unavailable),
-  };
-
-  static AccessSummary _summaryFailure(AccessStatus status) => AccessSummary(
-    status: status,
-    capabilityIds: [],
-    managesGroups: false,
-    ordinaryCapabilities: [],
+  static AccessSummary _summaryFailure(AccessStatus status) => Delivery.status(
+    AccessSummary(
+      status: status,
+      capabilityIds: [],
+      managesGroups: false,
+      ordinaryCapabilities: [],
+    ),
   );
 
-  static AccessMutation _mutation(AccessStatus status, [int? group]) =>
+  /// An outcome that says only how a command ended.
+  static AccessMutation _outcome(AccessStatus status, [int? group]) =>
       AccessMutation(status: status, groupId: group?.toString());
+
+  /// A reply that says only how a command ended.
+  static AccessMutation _mutation(AccessStatus status, [int? group]) =>
+      Delivery.status(_outcome(status, group));
+
+  static _Step _done(AccessMutation outcome) => (outcome: outcome, pin: null);
+
+  static _Step _stop(AccessStatus status, [int? group]) =>
+      _done(_outcome(status, group));
 }

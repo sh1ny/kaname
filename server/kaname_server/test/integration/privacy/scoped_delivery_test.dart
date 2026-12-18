@@ -42,7 +42,7 @@ void main() {
     });
     final done = f.use(
       (s) => s.db.transaction((tx) async {
-        await SsoSessions.lockAccountMains(s, tx, account);
+        await SsoSessions.lockAccountMains(Opener.forTest(s, tx), account);
         await s.db.unsafeExecute(
           'UPDATE esi_identity SET "accountId" = NULL, '
           '"ownershipGeneration" = "ownershipGeneration" + 1 '

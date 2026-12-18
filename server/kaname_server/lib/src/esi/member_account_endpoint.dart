@@ -162,7 +162,9 @@ final class MemberAccountEndpoint extends Endpoint {
       return switch (change) {
         ChangeRefused(denied: true) => _status(MemberAccountStatus.denied),
         ChangeRefused() => _status(MemberAccountStatus.refused),
-        ChangeSettled(:final outcome) => _status(Delivery.outcome(outcome)),
+        ChangeSettled(:final outcome) => _status(
+          Delivery.outcome<MemberAccountStatus>(outcome),
+        ),
       };
     } on Exception {
       return _status(MemberAccountStatus.unavailable);

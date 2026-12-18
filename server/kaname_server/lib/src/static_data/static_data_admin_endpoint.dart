@@ -2,6 +2,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../esi/sso_sessions.dart';
 import '../generated/protocol.dart';
+import '../privacy/privacy_scope.dart';
 import 'admin_operation_store.dart';
 import 'auto_update_setting_writer.dart';
 import 'read_work_tokens.dart';
@@ -16,16 +17,18 @@ import 'static_data_access.dart';
 /// session cleanup; admission checks its deadline before the slot and insert.
 class StaticDataAdminEndpoint extends Endpoint {
   /// Starts an admitted CCP check (D4). The row owns its terminal outcome.
-  Future<AdminAnswer> updateNow(Session session, String operationId) {
+  Future<AdminAnswer> updateNow(Session session, String operationId) async {
     if (SsoSessions.authenticationUnavailable(session)) {
-      return Future.value(_jobUnavailable(AdminAnswerOutcome.updateFailed));
+      return Delivery.status(_jobUnavailable(AdminAnswerOutcome.updateFailed));
     }
     final auth = session.authenticated;
-    if (auth == null) return Future.value(_denied());
-    return StaticDataAccess.forPod(session.serverpod).admission.request(
-      operationId,
-      kind: SdeAdminOperationKind.updateNow,
-      caller: auth,
+    if (auth == null) return Delivery.status(_denied());
+    return Delivery.status(
+      await StaticDataAccess.forPod(session.serverpod).admission.request(
+        operationId,
+        kind: SdeAdminOperationKind.updateNow,
+        caller: auth,
+      ),
     );
   }
 
@@ -34,17 +37,21 @@ class StaticDataAdminEndpoint extends Endpoint {
     Session session,
     String operationId,
     int expectedRevision,
-  ) {
+  ) async {
     if (SsoSessions.authenticationUnavailable(session)) {
-      return Future.value(_jobUnavailable(AdminAnswerOutcome.rollbackFailed));
+      return Delivery.status(
+        _jobUnavailable(AdminAnswerOutcome.rollbackFailed),
+      );
     }
     final auth = session.authenticated;
-    if (auth == null) return Future.value(_denied());
-    return StaticDataAccess.forPod(session.serverpod).admission.request(
-      operationId,
-      kind: SdeAdminOperationKind.rollback,
-      caller: auth,
-      revision: expectedRevision,
+    if (auth == null) return Delivery.status(_denied());
+    return Delivery.status(
+      await StaticDataAccess.forPod(session.serverpod).admission.request(
+        operationId,
+        kind: SdeAdminOperationKind.rollback,
+        caller: auth,
+        revision: expectedRevision,
+      ),
     );
   }
 
@@ -57,10 +64,12 @@ class StaticDataAdminEndpoint extends Endpoint {
     String writeId,
   ) async {
     if (SsoSessions.authenticationUnavailable(session)) {
-      return AdminAnswer(outcome: AdminAnswerOutcome.settingNotSaved);
+      return Delivery.status(
+        AdminAnswer(outcome: AdminAnswerOutcome.settingNotSaved),
+      );
     }
     final auth = session.authenticated;
-    if (auth == null) return _denied();
+    if (auth == null) return Delivery.status(_denied());
     final access = StaticDataAccess.forPod(session.serverpod);
     try {
       final invalidRevision = switch (expectedRevision) {
@@ -69,7 +78,9 @@ class StaticDataAdminEndpoint extends Endpoint {
       };
       final canonicalId = adminRequestId(writeId);
       if (canonicalId == null || invalidRevision) {
-        return AdminAnswer(outcome: AdminAnswerOutcome.malformed);
+        return Delivery.status<AdminAnswer>(
+          AdminAnswer(outcome: AdminAnswerOutcome.malformed),
+        );
       }
       AutoUpdateSettingResult completed = const SettingNotSaved();
       final pending = access.tokens.tryRun(
@@ -86,14 +97,16 @@ class StaticDataAdminEndpoint extends Endpoint {
         }),
       );
       if (pending == null) {
-        return AdminAnswer(outcome: AdminAnswerOutcome.adminBusy);
+        return Delivery.status<AdminAnswer>(
+          AdminAnswer(outcome: AdminAnswerOutcome.adminBusy),
+        );
       }
       try {
         await pending;
       } on Object {
         // Session checkout or cleanup does not change transaction evidence.
       }
-      return switch (completed) {
+      return Delivery.status<AdminAnswer>(switch (completed) {
         SettingDenied() => _denied(),
         SettingConfirmed(:final value, :final revision) => AdminAnswer(
           outcome: AdminAnswerOutcome.settingConfirmed,
@@ -111,15 +124,14 @@ class StaticDataAdminEndpoint extends Endpoint {
         SettingNotConfirmed() => AdminAnswer(
           outcome: AdminAnswerOutcome.settingNotConfirmed,
         ),
-      };
+      });
     } finally {
       access.status.invalidate();
     }
   }
-
-  static AdminAnswer _jobUnavailable(AdminAnswerOutcome outcome) =>
-      AdminAnswer(outcome: outcome, reason: PublicReason.postgresUnreachable);
-
-  static AdminAnswer _denied() =>
-      AdminAnswer(outcome: AdminAnswerOutcome.notAuthorized);
 }
+
+AdminAnswer _jobUnavailable(AdminAnswerOutcome outcome) =>
+    AdminAnswer(outcome: outcome, reason: PublicReason.postgresUnreachable);
+
+AdminAnswer _denied() => AdminAnswer(outcome: AdminAnswerOutcome.notAuthorized);

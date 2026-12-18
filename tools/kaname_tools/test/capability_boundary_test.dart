@@ -20,6 +20,13 @@ const _callLog = 'lib/src/esi/esi_call_log_store.dart';
 // The privacy module's owner-filtered fragments (ADR 0027, design D1).
 const _fragments = 'lib/src/privacy/fragments.dart';
 const _grantOwners = {_gate, _groups, _bootstrap, _fragments};
+// Group-table writers outside the callback: each takes the live permit and
+// runs only from the group command after its check.
+const _permitWriters = {
+  '_clearGroup',
+  '_insertAssignment',
+  '_deleteAssignment',
+};
 const _repositoryReads = {'find', 'findFirstRow', 'findById', 'count'};
 const _admissionEffects = {
   'insertAdmittedAdminOperation': _jobs,
@@ -108,7 +115,7 @@ void main() {
     expect(
       _check(_groups, '''
       void work() => _command(session, capability,
-        run: (permit, scope, choice, locked) =>
+        run: (open, permit, scope, choice, locked) =>
           _peoplePage(session, tx, permit, group, role));
       '''),
       isEmpty,
@@ -127,7 +134,7 @@ void main() {
         selection: null,
         lock: (target) async => locked,
         admit: (body) => _admit(s, gate, tx, group, role, run: body),
-        run: (fresh, scope, target, locked) async =>
+        run: (open, fresh, scope, target, locked) async =>
           run(fresh, scope, target, locked));
       '''),
       isEmpty,
@@ -140,7 +147,7 @@ void main() {
         selection: null,
         lock: (target) async => locked,
         admit: (body) => _admit(s, gate, tx, group, role, run: body),
-        run: (fresh, scope, target, locked) async =>
+        run: (open, fresh, scope, target, locked) async =>
           run(oldPermit, scope, target, locked));
       '''),
       ['$_groups: group mutation callback without its live admission'],
@@ -236,6 +243,59 @@ void main() {
     ]);
   });
 
+  test('group writers run only from the group command after its check', () {
+    expect(
+      _check(_groups, '''
+      void work() => _insertAssignment(open, oldPermit, role, group, a, b);
+      '''),
+      ['$_groups: _insertAssignment without its live admission'],
+    );
+    expect(
+      _check(_groups, '''
+      void edit() => _command(session, capability,
+        run: (open, permit, scope, choice, locked) async {
+          await _deleteAssignment(open, permit, role, row);
+          permit.require(capability);
+        });
+      '''),
+      ['$_groups: _deleteAssignment without its live admission'],
+    );
+    expect(
+      _check(_groups, '''
+      void edit() => _command(session, capability,
+        run: (open, permit, scope, choice, locked) async {
+          permit.require(capability);
+          await _deleteAssignment(open, permit, role, row);
+        });
+      '''),
+      isEmpty,
+    );
+    expect(
+      _check(_groups, '''
+      Future<void> _clearGroup(Opener open, int id) async {
+        await open.session.db.unsafeExecute('DELETE FROM access_group_grant');
+      }
+      '''),
+      ['$_groups: group write outside its admitted effect'],
+    );
+    expect(
+      _check(_groups, '''
+      Future<void> _clearGroup(Opener open, CapabilityAdmission permit, int id) async {
+        await open.session.db.unsafeExecute('DELETE FROM access_group_grant');
+      }
+      '''),
+      isEmpty,
+    );
+    expect(
+      _check(_groups, '''
+      Future<void> other(Opener open, CapabilityAdmission permit) async {
+        await open.session.db.unsafeExecute('DELETE FROM access_group_grant');
+      }
+      '''),
+      ['$_groups: group write outside its admitted effect'],
+    );
+  });
+
   test('a saved permit does not authorize an assignment page', () {
     expect(
       _check(_groups, '''
@@ -270,7 +330,7 @@ void main() {
       """,
       '''
       void bypass() => _command(session, capability,
-        run: (permit, scope, choice, locked) async {
+        run: (open, permit, scope, choice, locked) async {
           await AccessGroupRow.db.updateRow(session, group, transaction: tx);
           await session.db.unsafeExecute('DELETE FROM access_group_grant',
             transaction: tx);
@@ -278,7 +338,7 @@ void main() {
       ''',
       '''
       void bypass() => _command(session, capability,
-        run: (permit, scope, choice, locked) async {
+        run: (open, permit, scope, choice, locked) async {
           if (verify) permit.require(capability);
           await session.db.unsafeExecute('DELETE FROM access_group_grant',
             transaction: tx);
@@ -299,7 +359,7 @@ void main() {
     expect(
       _check(_groups, '''
       void edit() => _command(session, capability,
-        run: (permit, scope, choice, locked) async {
+        run: (open, permit, scope, choice, locked) async {
           permit.require(capability, groupId: group.id);
           await AccessGroupRow.db.updateRow(session, group, transaction: tx);
           await session.db.unsafeExecute('DELETE FROM access_group_grant',
@@ -399,8 +459,31 @@ final class _Boundary extends RecursiveAstVisitor<void> {
   bool _groupWriter(AstNode node) {
     if (path == _bootstrap) return _member(node) == 'claimInitialAdministrator';
     if (path != _groups) return false;
+    if (_permitWriters.contains(_member(node)) && _takesPermit(node)) {
+      return true;
+    }
     final permit = _commandPermit(node);
     return permit != null && _checkedBeforeEffect(node, permit);
+  }
+
+  // The enclosing declaration names a CapabilityAdmission `permit` parameter.
+  bool _takesPermit(AstNode node) {
+    for (var parent = node.parent; parent != null; parent = parent.parent) {
+      final parameters = switch (parent) {
+        MethodDeclaration(:final parameters) => parameters,
+        FunctionDeclaration(:final functionExpression) =>
+          functionExpression.parameters,
+        _ => null,
+      };
+      if (parent is MethodDeclaration || parent is FunctionDeclaration) {
+        return parameters?.parameters.any(
+              (parameter) =>
+                  parameter.toSource() == 'CapabilityAdmission permit',
+            ) ??
+            false;
+      }
+    }
+    return false;
   }
 
   bool _checkedBeforeEffect(AstNode effect, String permit) {
@@ -557,6 +640,15 @@ final class _Boundary extends RecursiveAstVisitor<void> {
                     : _usesAdmission(node))))) {
       _report('$method without its live admission');
     }
+    if (_permitWriters.contains(method)) {
+      final permit = _commandPermit(node);
+      if (path != _groups ||
+          permit == null ||
+          !_usesCommand(node) ||
+          !_checkedBeforeEffect(node, permit)) {
+        _report('$method without its live admission');
+      }
+    }
     final owner = _ownedCalls[method];
     if (owner != null && path != owner) {
       _report('$method outside its owning module');
@@ -595,19 +687,19 @@ final class _Boundary extends RecursiveAstVisitor<void> {
       };
 
   // The group command callback and the AssignmentCommand.run callback share
-  // one shape: (permit, scope, target, locked) with the permit first.
+  // one shape: (open, permit, scope, target, locked) with the permit second.
   String? _commandPermit(AstNode node) =>
       _admissionParameter(
         node,
         gateMethod: '_command',
-        arity: 4,
-        permitIndex: 0,
+        arity: 5,
+        permitIndex: 1,
       ) ??
       _admissionParameter(
         node,
         gateMethod: 'run',
-        arity: 4,
-        permitIndex: 0,
+        arity: 5,
+        permitIndex: 1,
         assignmentCommand: true,
       );
 
@@ -647,6 +739,12 @@ final class _Boundary extends RecursiveAstVisitor<void> {
     for (var parent = node.parent; parent != null; parent = parent.parent) {
       if (parent is! FunctionExpression) continue;
       final parameters = parent.parameters?.parameters;
+      // A body that only opens the transaction or the scope projection takes
+      // one positional parameter and keeps the permit of the callback it
+      // sits in.
+      if (parameters?.length == 1 && parent.parent is ArgumentList) {
+        continue;
+      }
       final name = parameters?.length == arity
           ? parameters![permitIndex].name?.lexeme
           : null;

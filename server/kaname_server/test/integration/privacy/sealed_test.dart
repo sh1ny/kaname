@@ -74,7 +74,8 @@ void main() {
         final sealed = (await Issuance.run(
           a,
           'test: issue',
-          (open) async => const IssuedCredential({'session': 'bearer-a'}),
+          (open) async =>
+              commit(const IssuedCredential({'session': 'bearer-a'})),
         ))!;
         expect(() => Delivery.issue(b, sealed), throwsArgumentError);
         expect(Delivery.issue(a, sealed), {'session': 'bearer-a'});

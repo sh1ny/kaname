@@ -848,10 +848,33 @@ const Set<String> serverOutcomes = {
   // Remote sign-out.
   'SessionRevokeOutcome',
   // Link after fresh proof.
+  'MemberLinkResult',
   'Linked',
   'LinkOwnershipChanged',
   'LinkRefused',
   'OnAnotherAccount',
   // Undo of a link.
   'UndoResult',
+  // A scoped grant after fresh proof, and an opt-in change.
+  'SsoGrantResult',
+  'Granted',
+  'GrantOwnershipChanged',
+  'GrantRefused',
+  'OptInResult',
+  // A holder handoff step.
+  'SsoHandoffStatus',
+  // A removed skill permission.
+  'PermissionRemoval',
+};
+
+/// Server types that hold only the operational end state of a background job
+/// (design D2, D8): an enum or a count with no personal field.
+///
+/// [BackgroundWork.end] opens a sealed value of one of these types, and no
+/// other.
+const Set<String> operationalEnds = {
+  // The affiliation sweep.
+  'SweepEnd',
+  // Pruning of receipts, sessions and search windows.
+  'PrunedBatch',
 };

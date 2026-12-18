@@ -44,7 +44,30 @@ abstract final class Delivery {
   ///
   /// [value] holds only the fields [scope]'s role may see, because it was
   /// built through [scope]. Throws an [ArgumentError] for a [Sealed] value.
-  static T assignment<T>(AssignmentScope scope, T value) => _plain(value);
+  ///
+  /// With [reply], [value] is a mutation's outcome and goes out with the
+  /// projection the same command built through [AssignmentScope.project], as
+  /// one [AccessMutation] (design D8): status, revision and insertion flag
+  /// from the outcome, the pinned person and the group receipt from the
+  /// projection. Throws an [ArgumentError] when another scope built the
+  /// projection or [value] is not an [AccessMutation].
+  static T assignment<T>(
+    AssignmentScope scope,
+    T value, {
+    AssignmentProjection? reply,
+  }) {
+    if (reply == null) return _plain(value);
+    if (!identical(reply._scope, scope) || value is! AccessMutation) {
+      throw ArgumentError.value(reply, 'reply', 'not built by this scope');
+    }
+    return _plain(
+      value.copyWith(
+        status: reply.status == AccessStatus.ok ? null : reply.status,
+        person: reply._person,
+        group: reply._group,
+      ),
+    ) as T;
+  }
 
   /// Sends the credential [sealed] holds, only to the request that started
   /// the sign-in that issued it (design D11).
@@ -59,6 +82,19 @@ abstract final class Delivery {
       throw ArgumentError.value(sealed, 'sealed', 'issued to another request');
     }
     return sealed._value.reply;
+  }
+
+  /// Sends the credential a mutation issued with its outcome, only to the
+  /// request that started it (design D11), or `null` when it issued none.
+  ///
+  /// [recipient] is the session of the request asking. Throws an
+  /// [ArgumentError] when the credential was issued to another request.
+  static Map<String, Object?>? issued(
+    Session recipient,
+    Sealed<Object?> outcome,
+  ) {
+    final credential = outcome._credential;
+    return credential == null ? null : issue(recipient, credential);
   }
 
   /// Sends the groups of [aggregate] that [threshold] releases, in order.

@@ -6,6 +6,7 @@ import '../affiliation/org_tree_config.dart';
 import '../esi/organisation_labels.dart';
 import '../esi/sso_sessions.dart';
 import '../generated/protocol.dart';
+import '../privacy/privacy_scope.dart';
 import 'access_capabilities.dart';
 import 'capability_gate.dart';
 
@@ -36,7 +37,7 @@ final class InstallAdminReads {
       accessAdminCapability,
       run: (permit) => _admittedPolicy(session.serverpod, permit, kind, after),
     )) {
-      CapabilityAllowed(:final value) => value,
+      CapabilityAllowed(:final value) => Delivery.public(value),
       CapabilityDenied() => _noPolicy(AccessStatus.denied),
       CapabilityUnavailable() => _noPolicy(AccessStatus.unavailable),
     };
@@ -46,7 +47,9 @@ final class InstallAdminReads {
   Future<AffiliationSweepReport> sweep(Session session) async {
     final gate = _gate(session);
     if (gate == null) {
-      return AffiliationSweepReport(status: AccessStatus.unavailable);
+      return Delivery.public(
+        AffiliationSweepReport(status: AccessStatus.unavailable),
+      );
     }
     return switch (await gate.authorize(
       session,
@@ -54,10 +57,12 @@ final class InstallAdminReads {
       accessAdminCapability,
       run: (permit) => _admittedSweep(session.serverpod, permit),
     )) {
-      CapabilityAllowed(:final value) => value,
-      CapabilityDenied() => AffiliationSweepReport(status: AccessStatus.denied),
-      CapabilityUnavailable() => AffiliationSweepReport(
-        status: AccessStatus.unavailable,
+      CapabilityAllowed(:final value) => Delivery.public(value),
+      CapabilityDenied() => Delivery.public(
+        AffiliationSweepReport(status: AccessStatus.denied),
+      ),
+      CapabilityUnavailable() => Delivery.public(
+        AffiliationSweepReport(status: AccessStatus.unavailable),
       ),
     };
   }
@@ -68,7 +73,7 @@ final class InstallAdminReads {
       : CapabilityGate.forPod(session.serverpod);
 
   static InstalledPolicyPage _noPolicy(AccessStatus status) =>
-      InstalledPolicyPage(status: status, rows: []);
+      Delivery.public(InstalledPolicyPage(status: status, rows: []));
 
   static AffiliationSweepReport _admittedSweep(
     Serverpod pod,

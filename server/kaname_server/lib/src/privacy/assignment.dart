@@ -206,6 +206,29 @@ final class AssignmentScope {
     return row.single.single.toString();
   }
 
+  /// Builds the reply parts a command shows next to its outcome, inside the
+  /// command's own transaction (design D8).
+  ///
+  /// [build] reads through [open] and makes its values with this scope's
+  /// builders. This is the only way to make an [AssignmentProjection], which
+  /// is tied to this scope: [Delivery.assignment] releases it for this scope
+  /// and no other. Throws a [StateError] when [open] is closed.
+  Future<AssignmentProjection> project(
+    Opener open,
+    Future<({AccessStatus status, GroupPerson? person, AccessGroup? group})>
+    Function(Opener open)
+    build,
+  ) async {
+    open._check();
+    final built = await build(open);
+    return AssignmentProjection._(
+      this,
+      built.status,
+      built.person,
+      built.group,
+    );
+  }
+
   /// One search hit; the account facts go only to an administrator.
   GroupMatch match({
     required String name,
@@ -274,6 +297,48 @@ final class AssignmentScope {
   );
 }
 
+/// The parts of a mutation reply that come from the command's own snapshot
+/// (design D8): the pinned person and the committed group receipt.
+///
+/// Only [AssignmentScope.project] makes one. It holds no accessor: its
+/// values leave only through [Delivery.assignment].
+final class AssignmentProjection {
+  AssignmentProjection._(this._scope, this.status, this._person, this._group);
+
+  final AssignmentScope _scope;
+  final GroupPerson? _person;
+  final AccessGroup? _group;
+
+  /// The status the projection's read came to.
+  final AccessStatus status;
+
+  /// Whether the projection found the pinned person.
+  bool get foundPerson => _person != null;
+}
+
+/// How an assignment run ended, with the scope that built its values.
+///
+/// The caller delivers it after the transaction: [Delivery.assignment] with
+/// [scope], [outcome] and [reply].
+final class AssignmentEnded<M> {
+  AssignmentEnded._(this.scope, RunEnd<M> end)
+    : outcome = end.value,
+      committed = end is Committed<M>,
+      reply = end is Committed<M> ? end.reply : null;
+
+  /// The scope the run's values were built with.
+  final AssignmentScope scope;
+
+  /// The outcome the run reached.
+  final M outcome;
+
+  /// Whether the run kept its writes; an abort rolled them back.
+  final bool committed;
+
+  /// The projection the run built, when it asked for one.
+  final AssignmentProjection? reply;
+}
+
 /// Makes the [AssignmentScope] of one admission.
 abstract final class AssignmentScopes {
   /// The scope for [permit]'s holder reading as [authority].
@@ -308,17 +373,22 @@ final class AssignmentRefused<A> extends AssignmentRun<A> {
 
 /// The command ran its admission; [admitted] is the admission's result.
 final class AssignmentRan<A> extends AssignmentRun<A> {
-  const AssignmentRan._(this.admitted) : super._();
+  const AssignmentRan._(this.admitted, {required this.wrote}) : super._();
 
   /// The admission's result.
   final A admitted;
+
+  /// Whether the run passed its [Opener.beginWrite] mark, so a failure of
+  /// the commit that follows is "not confirmed", not "unavailable".
+  final bool wrote;
 }
 
 /// The one sequence an assignment command runs (design D8).
 abstract final class AssignmentCommand {
-  /// Runs a command inside the caller's transaction.
+  /// Runs a command inside the caller's [transaction].
   ///
-  /// [permit] is the preliminary reference admission. In order, this
+  /// [lock] gets an [Opener] on that transaction, which it uses only until it
+  /// returns. [permit] is the preliminary reference admission. In order, this
   /// 1. opens [selection] with [context], when there is one;
   /// 2. calls [lock], which takes the existing locks in today's order:
   ///    the character, the accounts, then the acting session and the group.
@@ -326,19 +396,29 @@ abstract final class AssignmentCommand {
   /// 3. calls [admit], which repeats the authoritative admission under those
   ///    locks and calls the function it is given with the fresh permit and
   ///    whether it was the administrator capability;
-  /// 4. only then builds the [AssignmentTarget] and the [AssignmentScope],
-  ///    and calls [run].
+  /// 4. only then builds the [AssignmentScope] and calls [run] with an
+  ///    [Opener], in a savepoint of the transaction.
+  ///
+  /// [run] ends with [commit] or [abort]. An abort rolls the run's writes
+  /// back; either way the outcome is released through [AssignmentEnded].
+  /// A fault inside [run] rolls the savepoint back and is thrown as an
+  /// [InternalRunFailed] that says whether [Opener.beginWrite] was reached.
   ///
   /// If the delegation or session is revoked while the command waited for
   /// its locks, step 3 refuses and [run] is never called.
-  static Future<AssignmentRun<A>> run<A, L, R, P extends AssignmentPermit>({
+  static Future<AssignmentRun<A>> run<A, L, M, P extends AssignmentPermit>({
+    required Session session,
+    required Transaction transaction,
     required P permit,
     required ReferenceContext context,
     required AssignmentIntent? selection,
-    required Future<L?> Function(AssignmentTarget? target) lock,
-    required Future<A> Function(Future<R> Function(P permit, bool admin) run)
+    required Future<L?> Function(Opener open, AssignmentTarget? target) lock,
+    required Future<A> Function(
+      Future<AssignmentEnded<M>> Function(P permit, bool admin) run,
+    )
     admit,
-    required Future<R> Function(
+    required Future<RunEnd<M>> Function(
+      Opener open,
       P permit,
       AssignmentScope scope,
       AssignmentTarget? target,
@@ -350,25 +430,57 @@ abstract final class AssignmentCommand {
     if (selection != null && target == null) {
       return const AssignmentRefused._(AssignmentRefusal.undecodable);
     }
-    final locked = await lock(target);
+    final locked = await _locking(session, transaction, lock, target);
     if (locked == null) {
       return const AssignmentRefused._(AssignmentRefusal.lockedOut);
     }
-    final admitted = await admit(
-      (fresh, admin) => run(
+    var wrote = false;
+    Future<AssignmentEnded<M>> body(P fresh, bool admin) async {
+      final scope = AssignmentScopes.forAssignment(
         fresh,
-        AssignmentScopes.forAssignment(
-          fresh,
-          admin
-              ? AssignmentAuthority.administrator
-              : AssignmentAuthority.manager,
-          context,
-        ),
-        target,
-        locked,
-      ),
-    );
-    return AssignmentRan._(admitted);
+        admin ? AssignmentAuthority.administrator : AssignmentAuthority.manager,
+        context,
+      );
+      final open = Opener._(session, transaction);
+      final savepoint = await transaction.createSavepoint();
+      try {
+        final end = await run(open, fresh, scope, target, locked);
+        wrote = open._wrote;
+        if (end is Aborted<M>) {
+          await savepoint.rollback();
+        } else {
+          await savepoint.release();
+        }
+        return AssignmentEnded._(scope, end);
+      } on Object catch (error) {
+        wrote = open._wrote;
+        session.log(
+          'assignment command: run failed '
+          '(${_category(error).name}, ${error.runtimeType})',
+          level: LogLevel.warning,
+        );
+        throw InternalRunFailed(afterWrite: wrote);
+      } finally {
+        open._close();
+      }
+    }
+
+    final admitted = await admit(body);
+    return AssignmentRan._(admitted, wrote: wrote);
+  }
+
+  static Future<L?> _locking<L>(
+    Session session,
+    Transaction transaction,
+    Future<L?> Function(Opener open, AssignmentTarget? target) lock,
+    AssignmentTarget? target,
+  ) async {
+    final open = Opener._(session, transaction);
+    try {
+      return await lock(open, target);
+    } finally {
+      open._close();
+    }
   }
 
   /// The character number a selection names, before any lock is taken.

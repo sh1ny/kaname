@@ -47,4 +47,39 @@ final class CharacterRead {
       throw InternalRunFailed(afterWrite: wrote);
     }
   }
+
+  /// Runs one write of a token refresh as its own entry point, in its own
+  /// transaction (design D8).
+  ///
+  /// The step ends with [commit], which keeps its writes, or [abort], which
+  /// rolls them back. Faults are handled as for [refresh].
+  Future<T> write<T>(
+    Session session,
+    String reason,
+    Future<RunEnd<T>> Function(Opener open) step,
+  ) async {
+    var wrote = false;
+    try {
+      return await session.db.transaction((transaction) async {
+        final open = Opener._(session, transaction);
+        try {
+          return switch (await step(open)) {
+            Committed(:final value) => value,
+            Aborted(:final value) => throw _Rollback<T>(value),
+          };
+        } finally {
+          wrote = open._wrote;
+          open._close();
+        }
+      });
+    } on _Rollback<T> catch (rollback) {
+      return rollback.value;
+    } on Object catch (error) {
+      session.log(
+        '$reason: run failed (${_category(error).name}, ${error.runtimeType})',
+        level: LogLevel.warning,
+      );
+      throw InternalRunFailed(afterWrite: wrote);
+    }
+  }
 }

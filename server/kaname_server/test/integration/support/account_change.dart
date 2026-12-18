@@ -4,6 +4,7 @@ import 'package:kaname_server/src/esi/member_accounts.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/privacy/privacy_scope.dart';
+import 'package:serverpod/serverpod.dart' show Session;
 
 /// Names the session [actor] acts as, by the exact numbers.
 SessionRef byId(MemberActor actor) => SessionById(actor.session, actor.account);
@@ -31,4 +32,16 @@ Future<MemberLinkResult> linkOf(
 ) async => switch (await change) {
   ChangeRefused() => const LinkRefused(),
   ChangeSettled(:final outcome) => Delivery.outcome(outcome),
+};
+
+/// A link and the Undo proof it issued to [session], when it issued one.
+Future<({MemberLinkResult result, String? proof})> linkIssuedOf(
+  Session session,
+  Future<AccountChange<MemberLinkResult>> change,
+) async => switch (await change) {
+  ChangeRefused() => (result: const LinkRefused(), proof: null),
+  ChangeSettled(:final outcome) => (
+    result: Delivery.outcome(outcome),
+    proof: Delivery.issued(session, outcome)?['undoProof'] as String?,
+  ),
 };
