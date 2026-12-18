@@ -64,23 +64,23 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 | privacy-scope → Workers deliver nothing to people | Affiliation update reaches a member | integration/privacy/own_data_test.dart | affiliation change reaches only the owner's roster | green |
 | realtime-bus → Every delivery passes the delivery scope | Public topic | packages/kaname_core/test/realtime_bus_test.dart | public topic scope passes every message | green |
 | realtime-bus → Every delivery passes the delivery scope | Scoped topic without a privacy scope | packages/kaname_core/test/realtime_bus_test.dart | scoped topic subscription is refused | green |
-| realtime-bus → Scoped messages reach only viewers the scope allows | Own wake-up | integration/privacy/scoped_delivery_test.dart | wake-up reaches only its own account | red |
-| realtime-bus → Scoped messages reach only viewers the scope allows | Messages during a delivery | integration/privacy/scoped_delivery_test.dart | messages during a read coalesce into one more read | red |
-| realtime-bus → Scoped messages reach only viewers the scope allows | State changes during a read | integration/privacy/scoped_delivery_test.dart | processed wake-up discards the held read | red |
-| realtime-bus → Scoped messages reach only viewers the scope allows | Message for an account nobody watches | integration/privacy/scoped_delivery_test.dart | unwatched account message is dropped | red |
-| realtime-bus → Scoped wake-ups follow commits | Change rolled back | integration/privacy/scoped_delivery_test.dart | rolled-back change publishes nothing | red |
-| realtime-bus → Scoped wake-ups follow commits | Late wake-up | integration/privacy/scoped_delivery_test.dart | late wake-up sends the newer state after | red |
-| realtime-bus → Scoped wake-ups follow commits | Commit acknowledgment lost | integration/privacy/settlement_gate_test.dart | lost acknowledgment closes streams and publishes nothing | red |
-| realtime-bus → Scoped wake-ups follow commits | Replacement while a commit is unsettled | integration/privacy/settlement_gate_test.dart | replacement is refused until settlement | red |
-| realtime-bus → Scoped wake-ups follow commits | Restart before a commit settles | integration/privacy/settlement_gate_test.dart | fresh gate waits for an old-process commit or rollback | red |
-| realtime-bus → Scoped wake-ups follow commits | Wake-up lost | integration/privacy/scoped_delivery_test.dart | failed publish closes streams | red |
-| realtime-bus → A scoped stream ends when its viewer loses the right | Session revoked while the stream is open | integration/privacy/scoped_delivery_test.dart | revoked idle stream closes at the next message | red |
-| realtime-bus → A scoped stream ends when its viewer loses the right | Still allowed | integration/privacy/scoped_delivery_test.dart | live stream sends a second delivery | red |
-| realtime-bus → A scoped stream ends when its viewer loses the right | Revoked during a delivery | integration/privacy/scoped_delivery_test.dart | revocation during a re-read closes the stream | red |
-| realtime-bus → A scoped stream ends when its viewer loses the right | Right lost between read and send | integration/privacy/scoped_delivery_test.dart | revocation between read and send sends nothing | red |
-| realtime-bus → A scoped stream ends when its viewer loses the right | Revocation racing the send | integration/privacy/scoped_delivery_test.dart | revocation waits for the held send-time check | red |
-| realtime-bus → A scoped stream ends when its viewer loses the right | Alt leaves before the send | integration/privacy/scoped_delivery_test.dart | unlinked alt's held result is not sent | red |
-| realtime-bus → A scoped stream ends when its viewer loses the right | Client cancels during a delivery | integration/privacy/scoped_delivery_test.dart | cancel removes the listener and drops the read | red |
+| realtime-bus → Scoped messages reach only viewers the scope allows | Own wake-up | integration/privacy/scoped_delivery_test.dart | wake-up reaches only its own account | green |
+| realtime-bus → Scoped messages reach only viewers the scope allows | Messages during a delivery | integration/privacy/scoped_delivery_test.dart | messages during a read coalesce into one more read | green |
+| realtime-bus → Scoped messages reach only viewers the scope allows | State changes during a read | integration/privacy/scoped_delivery_test.dart | processed wake-up discards the held read | green |
+| realtime-bus → Scoped messages reach only viewers the scope allows | Message for an account nobody watches | integration/privacy/scoped_delivery_test.dart | unwatched account message is dropped | green |
+| realtime-bus → Scoped wake-ups follow commits | Change rolled back | integration/privacy/scoped_delivery_test.dart | rolled-back change publishes nothing | green |
+| realtime-bus → Scoped wake-ups follow commits | Late wake-up | integration/privacy/scoped_delivery_test.dart | late wake-up sends the newer state after | green |
+| realtime-bus → Scoped wake-ups follow commits | Commit acknowledgment lost | integration/privacy/settlement_gate_test.dart | lost acknowledgment closes streams and publishes nothing | green |
+| realtime-bus → Scoped wake-ups follow commits | Replacement while a commit is unsettled | integration/privacy/settlement_gate_test.dart | replacement is refused until settlement | green |
+| realtime-bus → Scoped wake-ups follow commits | Restart before a commit settles | integration/privacy/settlement_gate_test.dart | fresh gate waits for an old-process commit or rollback | green |
+| realtime-bus → Scoped wake-ups follow commits | Wake-up lost | integration/privacy/scoped_delivery_test.dart | failed publish closes streams | green |
+| realtime-bus → A scoped stream ends when its viewer loses the right | Session revoked while the stream is open | integration/privacy/scoped_delivery_test.dart | revoked idle stream closes at the next message | green |
+| realtime-bus → A scoped stream ends when its viewer loses the right | Still allowed | integration/privacy/scoped_delivery_test.dart | live stream sends a second delivery | green |
+| realtime-bus → A scoped stream ends when its viewer loses the right | Revoked during a delivery | integration/privacy/scoped_delivery_test.dart | revocation during a re-read closes the stream | green |
+| realtime-bus → A scoped stream ends when its viewer loses the right | Right lost between read and send | integration/privacy/scoped_delivery_test.dart | revocation between read and send sends nothing | green |
+| realtime-bus → A scoped stream ends when its viewer loses the right | Revocation racing the send | integration/privacy/scoped_delivery_test.dart | revocation waits for the held send-time check | green |
+| realtime-bus → A scoped stream ends when its viewer loses the right | Alt leaves before the send | integration/privacy/scoped_delivery_test.dart | unlinked alt's held result is not sent | green |
+| realtime-bus → A scoped stream ends when its viewer loses the right | Client cancels during a delivery | integration/privacy/scoped_delivery_test.dart | cancel removes the listener and drops the read | green |
 
 ## 1. ADR 0027 and documentation
 
@@ -120,9 +120,9 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 
 ## 7. Scoped delivery and the settlement gate
 
-- [ ] 7.1 Verify A3: add a regression test per A3 writer (unlink, Undo, absorption, transfer during link, sign-in, refresh and grant approval) asserting the send-time check waits for that writer's account lock. A writer that doesn't take it is design drift.
-- [ ] 7.2 Write failing tests for the `scoped_delivery_test.dart` and `settlement_gate_test.dart` rows, including the both-orders subject race, two sessions at expiry, the backward clock step, the failed deletion commit, the newest-id real-database case, two transactions in both orders, the held and failed first attempt, and the failing poll; verify they fail for the right reason.
-- [ ] 7.3 Implement `ScopedDelivery` (send-time check: account `FOR SHARE`, session `FOR UPDATE`, subject re-check, expiry deletion), post-commit publishing and the `SettlementGate`, and the scoped test topic; write C9 in the `ScopedDelivery` doc comment. Verify: 7.2 passes with injected clocks and event barriers only; flip the rows green.
+- [x] 7.1 Verify A3: add a regression test per A3 writer (unlink, Undo, absorption, transfer during link, sign-in, refresh and grant approval) asserting the send-time check waits for that writer's account lock. A writer that doesn't take it is design drift.
+- [x] 7.2 Write failing tests for the `scoped_delivery_test.dart` and `settlement_gate_test.dart` rows, including the both-orders subject race, two sessions at expiry, the backward clock step, the failed deletion commit, the newest-id real-database case, two transactions in both orders, the held and failed first attempt, and the failing poll; verify they fail for the right reason.
+- [x] 7.3 Implement `ScopedDelivery` (send-time check: account `FOR SHARE`, session `FOR UPDATE`, subject re-check, expiry deletion), post-commit publishing and the `SettlementGate`, and the scoped test topic; write C9 in the `ScopedDelivery` doc comment. Verify: 7.2 passes with injected clocks and event barriers only; flip the rows green.
 
 ## 8. Bypass check and performance budget
 

@@ -81,6 +81,8 @@ void main() {
   Future<void> Function()? beforeViewerHolder;
   Future<void> Function()? beforeTransferCommit;
   Future<void> Function(Session, Transaction)? afterAccountLock;
+  // Unlike afterAccountLock, offered to every session until the test ends.
+  Future<void> Function(Session, Transaction)? anyAccountLock;
   Future<void> Function()? beforeViewerReply;
   late bool persistReceipts;
   late int expectedReader;
@@ -121,6 +123,7 @@ void main() {
     beforeViewerRead = null;
     beforeViewerHolder = null;
     afterAccountLock = null;
+    anyAccountLock = null;
     beforeTransferCommit = null;
     beforeViewerReply = null;
     beforeSession = null;
@@ -254,7 +257,7 @@ void main() {
           await beforeSession?.call();
           final probe = beforeViewerRead;
           final holder = beforeViewerHolder;
-          final accountLock = afterAccountLock;
+          final accountLock = afterAccountLock ?? anyAccountLock;
           final commit = beforeTransferCommit;
           final unbounded = unboundedCharacterLock;
           final driverWait = extendDriverWait;
@@ -3025,6 +3028,64 @@ void main() {
       expect((await ownership())[2], isNull);
       expect(await membershipRevision(), before + 1);
     });
+  }
+
+  // A3 (privacy-scope D4): a send-time check takes the account row FOR SHARE,
+  // so it waits for every writer that changes a subject. The probe below is
+  // that exact statement; it must queue behind the writer's account lock.
+  for (final refresh in [false, true]) {
+    final path = refresh ? 'refresh' : 'grant approval';
+    test('the send-time account lock waits for $path transfer', () async {
+      final signed = await signIn();
+      final old = signed['session'] as String;
+      final account = int.parse(signed['memberId'] as String);
+      await authorize(old);
+      owner = _newOwner;
+      if (refresh) clock = clock.add(const Duration(minutes: 21));
+      final proof = refresh ? null : await scopedAttempt(old);
+      final held = Completer<int>();
+      final release = Completer<void>();
+      anyAccountLock = (session, tx) async {
+        final result = await session.db.unsafeQuery(
+          'SELECT pg_backend_pid()',
+          transaction: tx,
+        );
+        if (held.isCompleted) return;
+        held.complete(result.single.single as int);
+        await release.future;
+      };
+      unboundedCharacterLock = true;
+      extendDriverWait = true;
+      final writer = refresh
+          ? post('skills', {}, bearer: old)
+          : complete(proof!, bearer: old, scoped: true);
+      Future<Object?>? check;
+      try {
+        final holder = await Future.any([
+          held.future,
+          writer.then<int>((_) => fail('The writer did not lock the account')),
+        ]);
+        await pod.pod.withSession((observer) async {
+          await pod.pod.withSession((probe) async {
+            final waiting = check = probe.db.transaction(
+              (tx) => probe.db.unsafeQuery(
+                'SELECT id FROM member_account WHERE id = @account FOR SHARE',
+                parameters: QueryParameters.named({'account': account}),
+                transaction: tx,
+              ),
+            );
+            await observePostgresLock(observer, holder, waiting);
+            release.complete();
+            await waiting;
+          }, enableLogging: false);
+        }, enableLogging: false);
+      } finally {
+        if (!release.isCompleted) release.complete();
+      }
+      expect((await writer).statusCode, 403);
+      await check;
+      expect((await ownership())[2], isNull);
+    }, timeout: const Timeout(Duration(minutes: 3)));
   }
 
   test('legacy block needs a fresh mismatching proof to transfer', () async {

@@ -132,12 +132,17 @@ Future<Sealed<T>> _mutation<T>(
   T? onForeignKeyViolation,
 }) async {
   var wrote = false;
+  var bodyDone = false;
   final after = transaction == null ? <Future<void> Function()>[] : null;
+  final wakes = transaction == null ? <ScopedMessage>[] : null;
   Future<T> body(Transaction tx) async {
-    final open = Opener._(session, tx).._afterCommit = after;
+    final open = Opener._(session, tx)
+      .._afterCommit = after
+      .._wakes = wakes;
     try {
       final end = await work(open);
       wrote = open._wrote;
+      bodyDone = end is Committed<T>;
       return switch (end) {
         Committed(:final value) => value,
         Aborted(:final value) => throw _Rollback<T>(value),
@@ -150,7 +155,20 @@ Future<Sealed<T>> _mutation<T>(
 
   try {
     if (transaction == null) {
-      final value = await session.db.transaction(body);
+      final T value;
+      try {
+        value = await session.db.transaction(body);
+      } on Object {
+        // The callback finished and asked to commit, then the commit
+        // failed: the change may or may not be durable.
+        if (bodyDone && wakes!.isNotEmpty) {
+          ScopedWakes.of(session)?.commitUnknown(wakes);
+        }
+        rethrow;
+      }
+      if (wakes!.isNotEmpty) {
+        await ScopedWakes.of(session)?.publishAfterCommit(wakes);
+      }
       for (final action in after!) {
         try {
           await action();

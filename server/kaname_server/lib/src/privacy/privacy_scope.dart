@@ -26,6 +26,7 @@ import 'package:kaname_esi_sso/kaname_esi_sso.dart' show CcpVerifiedIdentity;
 import 'package:meta/meta.dart';
 import 'package:serverpod/serverpod.dart';
 
+import '../esi/sso_sessions.dart' show SsoSessions;
 import '../generated/protocol.dart'
     show
         AccessGroup,
@@ -38,6 +39,7 @@ import '../generated/protocol.dart'
 import 'catalogue.dart';
 import 'fragments.dart';
 import 'privacy_threshold.dart';
+import 'settlement_gate.dart';
 
 part 'aggregate.dart';
 part 'assignment.dart';
@@ -47,6 +49,8 @@ part 'issuance.dart';
 part 'mutation.dart';
 part 'receipt_attribution.dart';
 part 'sealed.dart';
+part 'scoped_delivery.dart';
+part 'scoped_wakes.dart';
 part 'session_end.dart';
 
 /// What a live-session lookup found: the viewer's account and the exact
@@ -438,6 +442,27 @@ final class Opener {
   bool _closed = false;
   bool _wrote = false;
   List<Future<void> Function()>? _afterCommit;
+  List<ScopedMessage>? _wakes;
+
+  /// Queues [message] to be published only after the run's transaction
+  /// commits (design D2 rule 9).
+  ///
+  /// It is never published for a run that aborts or fails, and never for a
+  /// commit whose outcome is unknown. Only a run that owns its transaction
+  /// ([PrivacyScopes.mutateProven]) can queue one, and only when a
+  /// [ScopedWakes] is installed for the server; elsewhere this throws a
+  /// [StateError].
+  void wakeAfterCommit(ScopedMessage message) {
+    _check();
+    final wakes = _wakes;
+    if (wakes == null) {
+      throw StateError('This run has no commit of its own to follow.');
+    }
+    if (ScopedWakes.of(_session) == null) {
+      throw StateError('No scoped wake-up publisher is installed.');
+    }
+    wakes.add(message);
+  }
 
   /// Registers a private action that runs only after the run's transaction
   /// commits (design D8, work after commit).

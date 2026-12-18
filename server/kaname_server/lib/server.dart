@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:kaname_esi_scheduler/kaname_esi_scheduler.dart'
     show EsiPriority;
+import 'package:meta/meta.dart' show visibleForTesting;
 
 import 'src/access_control/access_control_ingress.dart';
 import 'src/affiliation/affiliation_runtime.dart';
@@ -13,6 +14,8 @@ import 'src/generated/serverpod.dart';
 import 'src/kaname_serverpod.dart';
 import 'src/network/trusted_proxies.dart';
 import 'src/privacy/privacy_threshold.dart';
+import 'src/privacy/scoped_binding.dart';
+import 'src/realtime/server_clock.dart';
 import 'src/static_data/bundle_announcement_runtime.dart';
 import 'src/static_data/bundle_announcer_start.dart';
 import 'src/static_data/bundle_route.dart';
@@ -108,7 +111,11 @@ void configureKanameEsi(
 /// or CIDR range: the [TrustedProxiesError] names it. Also refuses a
 /// `KANAME_PRIVACY_MINIMUM_MEMBERS` that is not a whole number of at least 5,
 /// with a [StateError] naming the setting; unset or empty means 5.
-Future<void> serve(Serverpod pod) async {
+Future<void> serve(
+  Serverpod pod, {
+  @visibleForTesting ServerClock scopedClock = const SystemClock(),
+  @visibleForTesting void Function()? scopedAttemptEnded,
+}) async {
   final maxConnections =
       pod.config.database?.maxConnectionCount ??
       DatabaseConfig.defaultMaxConnectionCount;
@@ -121,6 +128,13 @@ Future<void> serve(Serverpod pod) async {
     Platform.environment,
   );
   readPrivacyThreshold(Platform.environment).bind(pod);
+  // Closed until its boot watermark passes, and built before any endpoint or
+  // listener exists, so no scoped stream can be admitted first (D4).
+  final scoped = bindScopedDelivery(
+    pod,
+    clock: scopedClock,
+    attemptEnded: scopedAttemptEnded,
+  );
 
   final announcer = buildBundleAnnouncer(pod);
   pod.server.addMiddleware(MemberRosterIngress().middleware);
@@ -139,6 +153,7 @@ Future<void> serve(Serverpod pod) async {
   // announcement's limit runs from before that (C29).
   announcer.armFirstInstall();
   await pod.start();
+  scoped.start();
   StaticDataAccess.forPod(pod);
   startBundleAnnouncer(pod, announcer);
   startStaticData(pod);
