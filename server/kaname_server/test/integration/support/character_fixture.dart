@@ -80,7 +80,7 @@ final class CharacterFixture {
       session: viewer.sessionId,
       account: viewer.accountId,
     ));
-    return [for (final r in rows) r.character];
+    return [for (final r in rows.rows) r.character];
   });
 
   static final _signing = JsonWebKey.generate('RS256', keyBitLength: 2048);

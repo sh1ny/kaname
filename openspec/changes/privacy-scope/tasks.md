@@ -12,7 +12,7 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 | privacy-scope → The scope is made from the live session | A signed-in member reads | integration/privacy/privacy_scope_test.dart | live session reads its own call log, roster, devices and permissions | red |
 | privacy-scope → The scope is made from the live session | The session was revoked before the read | integration/privacy/privacy_scope_test.dart | revoked bearer gets denied and no rows on every address | red |
 | privacy-scope → The scope is made from the live session | The character moved to another account | integration/privacy/privacy_scope_test.dart | transferred character's old session gets a denied roster | red |
-| privacy-scope → Without a policy a viewer sees own data and org records | Own call log only | integration/privacy/own_data_test.dart | administrator call log holds only own receipts | red |
+| privacy-scope → Without a policy a viewer sees own data and org records | Own call log only | integration/privacy/own_data_test.dart | administrator call log holds only own receipts | green |
 | privacy-scope → Without a policy a viewer sees own data and org records | A cursor from another member | integration/privacy/own_data_test.dart | borrowed cursors return own rows or denied | red |
 | privacy-scope → Without a policy a viewer sees own data and org records | Another account's characters | integration/privacy/own_data_test.dart | roster and counts hold only own account | red |
 | privacy-scope → Without a policy a viewer sees own data and org records | Skills for a character outside the account | integration/privacy/own_data_test.dart | foreign skills are notAuthorized with no EVE request | red |
@@ -36,13 +36,13 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 | privacy-scope → Assignment reads keep their narrow exception | Selection from before the upgrade | integration/access_control/assignment_privacy_test.dart | pre-upgrade selection is refused and recovers only an existing assignment | red |
 | privacy-scope → Assignment reads keep their narrow exception | Delegated rename | integration/access_control/assignment_privacy_test.dart | delegated rename is denied with no group | red |
 | privacy-scope → Assignment reads keep their narrow exception | Member counts of a managed group | integration/access_control/assignment_privacy_test.dart | managed group of three shows its member count | red |
-| privacy-scope → Aggregates need five distinct accounts | Five accounts contribute | integration/privacy/aggregate_threshold_test.dart | five distinct accounts release a route | red |
-| privacy-scope → Aggregates need five distinct accounts | Four accounts with many alts | integration/privacy/aggregate_threshold_test.dart | four accounts with alts leave the route absent | red |
-| privacy-scope → Aggregates need five distinct accounts | Shared character | integration/privacy/aggregate_threshold_test.dart | a shared character counts neither account | red |
-| privacy-scope → Aggregates allow no drill-down | An aggregate read with a filter | integration/privacy/aggregate_threshold_test.dart | filter fields don't narrow released totals | red |
-| privacy-scope → Aggregates allow no drill-down | A released aggregate | integration/privacy/aggregate_threshold_test.dart | released entries hold route, total and errors only | red |
-| privacy-scope → One setting raises the threshold | Raised threshold | integration/privacy/aggregate_threshold_test.dart | threshold 8 hides seven accounts | red |
-| privacy-scope → One setting raises the threshold | Raised threshold met | integration/privacy/aggregate_threshold_test.dart | threshold 8 releases eight accounts | red |
+| privacy-scope → Aggregates need five distinct accounts | Five accounts contribute | integration/privacy/aggregate_threshold_test.dart | five distinct accounts release a route | green |
+| privacy-scope → Aggregates need five distinct accounts | Four accounts with many alts | integration/privacy/aggregate_threshold_test.dart | four accounts with alts leave the route absent | green |
+| privacy-scope → Aggregates need five distinct accounts | Shared character | integration/privacy/aggregate_threshold_test.dart | a shared character counts neither account | green |
+| privacy-scope → Aggregates allow no drill-down | An aggregate read with a filter | integration/privacy/aggregate_threshold_test.dart | filter fields don't narrow released totals | green |
+| privacy-scope → Aggregates allow no drill-down | A released aggregate | integration/privacy/aggregate_threshold_test.dart | released entries hold route, total and errors only | green |
+| privacy-scope → One setting raises the threshold | Raised threshold | integration/privacy/aggregate_threshold_test.dart | threshold 8 hides seven accounts | green |
+| privacy-scope → One setting raises the threshold | Raised threshold met | integration/privacy/aggregate_threshold_test.dart | threshold 8 releases eight accounts | green |
 | privacy-scope → One setting raises the threshold | Raised through the self-host setup | tools/kaname_tools/test/compose_config_test.dart | compose forwards KANAME_PRIVACY_MINIMUM_MEMBERS | green |
 | privacy-scope → One setting raises the threshold | Empty value | unit/privacy/privacy_threshold_test.dart | empty value means 5 | green |
 | privacy-scope → One setting raises the threshold | Value below five | unit/privacy/privacy_threshold_test.dart | value 3 stops start naming the setting | green |
@@ -103,9 +103,9 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 
 ## 4. Call log and aggregates
 
-- [ ] 4.1 Verify A1 for the call log, roster and affiliation paths: read each database call site in `esi_call_log_store.dart`, `member_roster_store.dart` and the affiliation store, and confirm its output to people is one of the named cases. Record the list in the task's commit message; a call site that is not is design drift.
-- [ ] 4.2 Write failing tests for rows Own call log only, A cursor from another member (call log) and the aggregate rows (Five accounts contribute to Raised threshold met) and verify they fail for the right reason.
-- [ ] 4.3 Move the call log read, route totals and `ReceiptAttribution` (three forms, exclusion stamp kept) onto the scope and `PrivacyThreshold`; keep the per-response seal check. Verify: 4.2 passes, `esi_call_log_test.dart` and `character_receipts_test.dart` still pass; flip the rows green.
+- [x] 4.1 Verify A1 for the call log, roster and affiliation paths: read each database call site in `esi_call_log_store.dart`, `member_roster_store.dart` and the affiliation store, and confirm its output to people is one of the named cases. Record the list in the task's commit message; a call site that is not is design drift.
+- [x] 4.2 Write failing tests for rows Own call log only, A cursor from another member (call log) and the aggregate rows (Five accounts contribute to Raised threshold met) and verify they fail for the right reason.
+- [x] 4.3 Move the call log read, route totals and `ReceiptAttribution` (three forms, exclusion stamp kept) onto the scope and `PrivacyThreshold`; keep the per-response seal check. Verify: 4.2 passes, `esi_call_log_test.dart` and `character_receipts_test.dart` still pass; flip the rows green.
 
 ## 5. Roster, member states, accounts, sessions, Skills and sign-in
 

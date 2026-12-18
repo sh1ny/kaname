@@ -5,7 +5,9 @@
 /// only from a live-session lookup the path already does, inside that path's
 /// transaction. Data read without a scope comes back as a [Sealed] value that
 /// only this module opens, and every exit to a person goes through
-/// [Delivery].
+/// [Delivery]. [Aggregates] computes aggregates that only
+/// [Delivery.release] opens, and [ReceiptAttribution] writes ESI call
+/// receipts under the attribution fixed at dispatch admission.
 library;
 
 import 'package:kaname_core/kaname_core.dart';
@@ -14,8 +16,11 @@ import 'package:serverpod/serverpod.dart';
 
 import 'catalogue.dart';
 import 'fragments.dart';
+import 'privacy_threshold.dart';
 
+part 'aggregate.dart';
 part 'delivery.dart';
+part 'receipt_attribution.dart';
 part 'sealed.dart';
 
 /// What a live-session lookup found: the viewer's account and the exact

@@ -3,6 +3,8 @@ import 'package:kaname_esi_scheduler/kaname_esi_scheduler.dart';
 import 'package:serverpod/serverpod.dart';
 
 import '../access_control/capability_gate.dart';
+import '../privacy/catalogue.dart';
+import '../privacy/privacy_scope.dart';
 import 'esi_call_log_capabilities.dart';
 import 'sso_sessions.dart';
 
@@ -42,8 +44,18 @@ typedef EsiCallLogItem = ({
   Duration latency,
 });
 
+/// The viewer's own rows and the privacy scope they were read through.
+///
+/// The scope is the one made from the read's live-session lookup; a reply
+/// built from [rows] goes out through `Delivery.scoped` with it.
+typedef EsiCallLogOwnRows = ({PrivacyScope scope, List<EsiCallLogItem> rows});
+
 /// A fixed-window admin projection with no member or character information.
 typedef EsiCallLogRouteCount = ({String operation, int total, int errors});
+
+/// Route totals for one sealed window, released only through
+/// `Delivery.release`.
+typedef EsiCallLogTotals = Sealed<List<AggregateRow<EsiCallLogRouteCount>>>;
 
 /// Persists allowlisted receipts and enforces access before returning history.
 final class EsiCallLogStore {
@@ -52,35 +64,73 @@ final class EsiCallLogStore {
   /// [boundReleaseLock] to false only to hold a test reader at a real lock
   /// barrier without a database timeout.
   ///
-  /// [minimumMembers] can raise, never lower, the ADR 0006 privacy floor.
+  /// The aggregate threshold is not a store setting: route totals are
+  /// released through `Delivery.release` with the pod's `PrivacyThreshold`.
   EsiCallLogStore({
     this._now,
-    int minimumMembers = 5,
     this._waitForReleaseLock = true,
     this._boundReleaseLock = true,
-  }) : _minimumMembers = minimumMembers < 5 ? 5 : minimumMembers;
+  });
 
   final DateTime Function()? _now;
   final bool _waitForReleaseLock;
   final bool _boundReleaseLock;
-  final int _minimumMembers;
 
   /// Appends exactly the receipt fields in a short, independent transaction.
   ///
-  /// Stale receipts fail instead of modifying an already released period.
+  /// The receipt is written under the [ReceiptAttribution] fixed at dispatch
+  /// admission, with no scope check now. Stale receipts fail instead of
+  /// modifying an already released period.
   Future<void> append(Session session, EsiCallLogEntry receipt) async {
+    final attribution = ReceiptAttribution.admitted(
+      authenticated: receipt.route.requiresAuthentication,
+      account: receipt.member,
+      character: receipt.character,
+      ownershipGeneration: receipt.ownershipGeneration,
+      accountExcluded: receipt.accountExcluded,
+    );
     try {
-      final written = await session.db.transaction((tx) async {
-        await session.db.unsafeExecute(
-          "SET LOCAL statement_timeout = '10s'",
-          transaction: tx,
-        );
-        await session.db.unsafeQuery(
-          'SELECT pg_advisory_xact_lock_shared($_releaseLock)',
-          transaction: tx,
-        );
-        return session.db.unsafeExecute(
-          '''
+      if (await attribution.record(
+        session,
+        (open) => _insert(open, receipt, attribution),
+      )) {
+        return;
+      }
+    } on Exception {
+      // Never send a raw database or caller error to a diagnostic logger.
+    }
+    throw const EsiCallLogUnavailable._();
+  }
+
+  /// Inserts [receipt] under [attribution] unless its period is sealed or it
+  /// is older than the append window; returns whether it was stored.
+  Future<bool> _insert(
+    Opener open,
+    EsiCallLogEntry receipt,
+    ReceiptAttribution attribution,
+  ) async {
+    final (member, character, excluded, ownership) = switch (attribution) {
+      AttributedReceipt(
+        :final account,
+        :final character,
+        :final accountExcluded,
+        :final ownershipGeneration,
+      ) =>
+        (account, character, accountExcluded, ownershipGeneration),
+      PublicReceipt() || UnattributedReceipt() => (null, null, null, 0),
+    };
+    final session = open.session;
+    final tx = open.transaction;
+    await session.db.unsafeExecute(
+      "SET LOCAL statement_timeout = '10s'",
+      transaction: tx,
+    );
+    await session.db.unsafeQuery(
+      'SELECT pg_advisory_xact_lock_shared($_releaseLock)',
+      transaction: tx,
+    );
+    final written = await session.db.unsafeExecute(
+      '''
           INSERT INTO esi_call_log_entry
             ("recordedAt", operation, outcome, status, cost, "latencyMicros",
              bucket, "memberId", "characterId", "accountExcluded", "ownershipGeneration")
@@ -94,35 +144,35 @@ final class EsiCallLogStore {
               WHERE id = 1 AND "windowEnd" > @recorded::timestamp
             )
         ''',
-          parameters: QueryParameters.named({
-            'recorded': receipt.recordedAt,
-            'operation': receipt.route.operationId,
-            'outcome': receipt.outcome.name,
-            'status': receipt.status,
-            'cost': receipt.cost,
-            'latency': receipt.latency.inMicroseconds,
-            'bucket': receipt.bucket,
-            'member': receipt.member,
-            'character': receipt.character,
-            'excluded': receipt.accountExcluded,
-            'ownership': receipt.ownershipGeneration,
-            'clock': _now?.call().toUtc(),
-          }),
-          transaction: tx,
-        );
-      });
-      if (written == 1) return;
-    } on Exception {
-      // Never send a raw database or caller error to a diagnostic logger.
-    }
-    throw const EsiCallLogUnavailable._();
+      parameters: QueryParameters.named({
+        'recorded': receipt.recordedAt,
+        'operation': receipt.route.operationId,
+        'outcome': receipt.outcome.name,
+        'status': receipt.status,
+        'cost': receipt.cost,
+        'latency': receipt.latency.inMicroseconds,
+        'bucket': receipt.bucket,
+        'member': member,
+        'character': character,
+        'excluded': excluded,
+        'ownership': ownership,
+        'clock': _now?.call().toUtc(),
+      }),
+      transaction: tx,
+    );
+    return written == 1;
   }
 
-  /// Returns up to 100 visible calls for [viewer], newest first.
+  /// Returns up to 100 visible calls for [viewer], newest first, with the
+  /// privacy scope they were read through.
   ///
-  /// Repeat with the last row's cursor for older rows. A cursor does not
-  /// replace the viewer predicate. Ownership and age are checked each time.
-  Future<List<EsiCallLogItem>> ownRows(
+  /// The scope is made from the live-session lookup inside the read's own
+  /// transaction, and the rows come only through its receipts fragment: the
+  /// viewer's account, a character still linked to it and unblocked, and the
+  /// same ownership generation. Repeat with the last row's cursor for older
+  /// rows. A cursor is only a position among those rows; age is checked each
+  /// time.
+  Future<EsiCallLogOwnRows> ownRows(
     Session session,
     EsiCallLogActor? viewer, {
     EsiCallLogCursor? after,
@@ -130,74 +180,89 @@ final class EsiCallLogStore {
     final authority = SsoSessions.forPod(session.serverpod);
     if (viewer == null || authority == null) throw const EsiCallLogDenied._();
     try {
-      final rows = await session.db.transaction(
+      final read = await session.db.transaction(
         (tx) async {
           await session.db.unsafeExecute(
             "SET LOCAL statement_timeout = '10s'",
             transaction: tx,
           );
-          final live = await authority.viewerById(
+          final scope = await PrivacyScopes.resolve(
             session,
-            viewer.session,
-            viewer.account,
-            transaction: tx,
+            tx,
+            (open) => _live(open, authority, viewer),
           );
-          if (live == null) return null;
-          return session.db.unsafeQuery(
+          if (scope == null) return null;
+          final rows = await scope.query(
+            session,
             '''
             SELECT r.id, r."recordedAt", r."characterId", r.operation, r.bucket,
                    r.outcome, r.status, r.cost, r."latencyMicros"
-            FROM esi_call_log_entry AS r
-            WHERE r."memberId" = @account::bigint AND r."recordedAt" > (
+            FROM ${scope.table(PersonalTable.esiCallLogEntry)} AS r
+            WHERE r."recordedAt" > (
               SELECT COALESCE(@clock::timestamp, clock_timestamp() AT TIME ZONE 'UTC')
-                - make_interval(days => ${_retention.inDays})
+                - make_interval(days => @retention::int)
             )
               ${after == null ? '' : 'AND (r."recordedAt", r.id) < (@at::timestamp, @id::bigint)'}
-              AND EXISTS (
-                SELECT 1 FROM esi_identity AS i
-                WHERE i."accountId" = @account::bigint
-                  AND i."characterId" = r."characterId" AND NOT i.blocked
-                  AND i."ownershipGeneration" = r."ownershipGeneration"
-              )
             ORDER BY r."recordedAt" DESC, r.id DESC
             LIMIT 100
             ''',
-            parameters: QueryParameters.named({
-              'account': viewer.account,
+            parameters: {
               'clock': _now?.call().toUtc(),
+              'retention': _retention.inDays,
               if (after != null) 'at': after.recordedAt,
               if (after != null) 'id': after.id,
-            }),
+            },
             transaction: tx,
           );
+          return (scope: scope, rows: rows);
         },
         settings: const TransactionSettings(
           isolationLevel: IsolationLevel.repeatableRead,
         ),
       );
-      if (rows == null) throw const EsiCallLogDenied._();
-      return [
-        for (final row in rows)
-          (
-            cursor: (
+      if (read == null) throw const EsiCallLogDenied._();
+      return (
+        scope: read.scope,
+        rows: [
+          for (final row in read.rows)
+            (
+              cursor: (
+                recordedAt: (row[1] as DateTime).toUtc(),
+                id: row[0] as int,
+              ),
               recordedAt: (row[1] as DateTime).toUtc(),
-              id: row[0] as int,
+              character: row[2] as int,
+              operation: row[3] as String,
+              bucket: row[4] as String?,
+              outcome: EsiCallLogOutcome.values.byName(row[5] as String),
+              status: row[6] as int?,
+              cost: row[7] as int?,
+              latency: Duration(microseconds: row[8] as int),
             ),
-            recordedAt: (row[1] as DateTime).toUtc(),
-            character: row[2] as int,
-            operation: row[3] as String,
-            bucket: row[4] as String?,
-            outcome: EsiCallLogOutcome.values.byName(row[5] as String),
-            status: row[6] as int?,
-            cost: row[7] as int?,
-            latency: Duration(microseconds: row[8] as int),
-          ),
-      ];
+        ],
+      );
     } on EsiCallLogDenied {
       rethrow;
     } on Exception {
       throw const EsiCallLogUnavailable._();
     }
+  }
+
+  /// The call log's existing live-session lookup, run for the scope.
+  static Future<LiveViewer?> _live(
+    Opener open,
+    SsoSessions authority,
+    EsiCallLogActor viewer,
+  ) async {
+    final live = await authority.viewerById(
+      open.session,
+      viewer.session,
+      viewer.account,
+      transaction: open.transaction,
+    );
+    return live == null
+        ? null
+        : (account: live.accountId, session: live.sessionId);
   }
 
   /// Returns the latest already committed seal without proposing a window.
@@ -363,7 +428,11 @@ final class EsiCallLogStore {
 
   /// Computes the selected window only if that seal is present in the same
   /// database snapshot as its inputs. The caller fences response admission.
-  Future<List<EsiCallLogRouteCount>> countsForSeal(
+  ///
+  /// The totals come back sealed: each private route carries its count of
+  /// eligible distinct accounts, and `Delivery.release` drops the routes
+  /// below the threshold. A public route is released whatever its count.
+  Future<EsiCallLogTotals> countsForSeal(
     Session session,
     CapabilityAdmission permit,
     DateTime end,
@@ -371,7 +440,7 @@ final class EsiCallLogStore {
     permit.require(esiRouteTotalsCapability);
     final start = end.subtract(_aggregateRange);
     try {
-      final rows = await session.db.transaction(
+      return await session.db.transaction(
         (tx) async {
           await session.db.unsafeExecute(
             "SET LOCAL statement_timeout = '10s'",
@@ -380,66 +449,79 @@ final class EsiCallLogStore {
           if (await currentSeal(session, transaction: tx) != end) {
             throw const EsiCallLogUnavailable._();
           }
-          return session.db.unsafeQuery(
-            '''
-            WITH receipts AS MATERIALIZED (
-              SELECT operation, outcome, "memberId", "characterId"
-              FROM esi_call_log_entry
-              WHERE "recordedAt" >= @start::timestamp AND "recordedAt" < @end::timestamp
-            ), shared_characters AS (
-              SELECT "characterId" FROM receipts
-              WHERE "characterId" IS NOT NULL AND "memberId" IS NOT NULL
-              GROUP BY "characterId" HAVING count(DISTINCT "memberId") > 1
-            ), overlapping_accounts AS (
-              SELECT DISTINCT "memberId" FROM receipts
-              WHERE "memberId" IS NOT NULL
-                AND "characterId" IN (SELECT "characterId" FROM shared_characters)
-            )
-            SELECT r.operation, count(*), count(*) FILTER (WHERE r.outcome = 'error'),
-              count(DISTINCT r."memberId") FILTER (WHERE x."memberId" IS NULL AND e.id IS NULL),
-              count(r."memberId"), count(r."memberId") FILTER (WHERE r.outcome = 'error')
-            FROM receipts AS r
-            LEFT JOIN overlapping_accounts AS x ON x."memberId" = r."memberId"
-            LEFT JOIN esi_call_log_exclusion AS e ON e.id = r."memberId"
-              AND e."excludedAt" < @cutoff::timestamp
-            GROUP BY r.operation ORDER BY r.operation
-            ''',
-            parameters: QueryParameters.named({
-              'start': start,
-              'end': end,
-              'cutoff': end.add(_aggregateGrace),
-            }),
-            transaction: tx,
+          return Aggregates.compute(
+            session,
+            tx,
+            (open) => _routeTotals(open, start, end),
           );
         },
         settings: const TransactionSettings(
           isolationLevel: IsolationLevel.repeatableRead,
         ),
       );
-      final counts = <EsiCallLogRouteCount>[];
-      for (final row in rows) {
-        final operation = row[0]! as String;
-        final route = esiCatalogue[operation];
-        if (route == null) continue;
-        if (route.requiresAuthentication) {
-          if ((row[3]! as int) < _minimumMembers) continue;
-          counts.add((
-            operation: operation,
-            total: row[4]! as int,
-            errors: row[5]! as int,
-          ));
-        } else {
-          counts.add((
-            operation: operation,
-            total: row[1]! as int,
-            errors: row[2]! as int,
-          ));
-        }
-      }
-      return counts;
     } on Exception {
       throw const EsiCallLogUnavailable._();
     }
+  }
+
+  /// Route totals for the window from [start] to [end], each private route
+  /// with its eligible distinct accounts.
+  ///
+  /// Eligible accounts are attributed, share no character with another
+  /// attributed account in the window, and were not excluded before the
+  /// window's release. A qualifying private route releases all its
+  /// attributed receipts; a public route releases all its receipts.
+  static Future<List<AggregateRow<EsiCallLogRouteCount>>> _routeTotals(
+    Opener open,
+    DateTime start,
+    DateTime end,
+  ) async {
+    final rows = await open.session.db.unsafeQuery(
+      '''
+      WITH receipts AS MATERIALIZED (
+        SELECT operation, outcome, "memberId", "characterId"
+        FROM esi_call_log_entry
+        WHERE "recordedAt" >= @start::timestamp AND "recordedAt" < @end::timestamp
+      ), shared_characters AS (
+        SELECT "characterId" FROM receipts
+        WHERE "characterId" IS NOT NULL AND "memberId" IS NOT NULL
+        GROUP BY "characterId" HAVING count(DISTINCT "memberId") > 1
+      ), overlapping_accounts AS (
+        SELECT DISTINCT "memberId" FROM receipts
+        WHERE "memberId" IS NOT NULL
+          AND "characterId" IN (SELECT "characterId" FROM shared_characters)
+      )
+      SELECT r.operation, count(*), count(*) FILTER (WHERE r.outcome = 'error'),
+        count(DISTINCT r."memberId") FILTER (WHERE x."memberId" IS NULL AND e.id IS NULL),
+        count(r."memberId"), count(r."memberId") FILTER (WHERE r.outcome = 'error')
+      FROM receipts AS r
+      LEFT JOIN overlapping_accounts AS x ON x."memberId" = r."memberId"
+      LEFT JOIN esi_call_log_exclusion AS e ON e.id = r."memberId"
+        AND e."excludedAt" < @cutoff::timestamp
+      GROUP BY r.operation ORDER BY r.operation
+      ''',
+      parameters: QueryParameters.named({
+        'start': start,
+        'end': end,
+        'cutoff': end.add(_aggregateGrace),
+      }),
+      transaction: open.transaction,
+    );
+    return [
+      for (final row in rows)
+        if (esiCatalogue[row[0]! as String] case final route?)
+          route.requiresAuthentication
+              ? AccountsAggregate((
+                  operation: route.operationId,
+                  total: row[4]! as int,
+                  errors: row[5]! as int,
+                ), eligibleAccounts: row[3]! as int)
+              : PublicAggregate((
+                  operation: route.operationId,
+                  total: row[1]! as int,
+                  errors: row[2]! as int,
+                )),
+    ];
   }
 
   /// Deletes a bounded batch at the seven-day UTC cutoff, inclusive.

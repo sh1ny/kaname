@@ -7,6 +7,8 @@ import 'package:kaname_server/src/esi/esi_call_log_capabilities.dart';
 import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
+import 'package:kaname_server/src/privacy/privacy_threshold.dart';
 import 'package:kaname_server/src/static_data/static_data_capabilities.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
@@ -138,17 +140,32 @@ Future<CapabilityAdmission> testTotalsPermit(
 }
 
 /// Drives the store's window and query behind a permit from a live test account.
+///
+/// The sealed totals are released as the endpoint releases them: with
+/// [threshold], or the pod's threshold when it is omitted.
 extension TestEsiTotals on EsiCallLogStore {
   Future<List<EsiCallLogRouteCount>> routeCounts(
     Session session,
-    CapabilityAdmission permit,
-  ) async => (await routeCountsWithWindow(session, permit)).rows;
+    CapabilityAdmission permit, {
+    PrivacyThreshold? threshold,
+  }) async =>
+      (await routeCountsWithWindow(session, permit, threshold: threshold)).rows;
 
   Future<({DateTime window, List<EsiCallLogRouteCount> rows})>
-  routeCountsWithWindow(Session session, CapabilityAdmission permit) async {
+  routeCountsWithWindow(
+    Session session,
+    CapabilityAdmission permit, {
+    PrivacyThreshold? threshold,
+  }) async {
     final window = await sealWindow(session);
-    final rows = await countsForSeal(session, permit, window);
+    final totals = await countsForSeal(session, permit, window);
     expect(await currentSeal(session), window);
-    return (window: window, rows: rows);
+    return (
+      window: window,
+      rows: Delivery.release(
+        totals,
+        threshold ?? PrivacyThreshold.forPod(session.serverpod),
+      ),
+    );
   }
 }

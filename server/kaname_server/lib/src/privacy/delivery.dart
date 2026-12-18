@@ -24,6 +24,26 @@ abstract final class Delivery {
   /// Throws an [ArgumentError] for a [Sealed] value.
   static T status<T>(T value) => _plain(value);
 
+  /// Sends the groups of [aggregate] that [threshold] releases, in order.
+  ///
+  /// An [AccountsAggregate] goes out only when its eligible distinct accounts
+  /// reach [threshold]; a group below it is left out with no marker, count
+  /// or reason. A [PublicAggregate] always goes out. Only the groups' values
+  /// leave: never the account counts.
+  static List<T> release<T>(
+    Sealed<List<AggregateRow<T>>> aggregate,
+    PrivacyThreshold threshold,
+  ) => [
+    for (final row in aggregate._value)
+      if (switch (row) {
+        AccountsAggregate(:final eligibleAccounts) => threshold.released(
+          eligibleAccounts,
+        ),
+        PublicAggregate() => true,
+      })
+        row.value,
+  ];
+
   static T _plain<T>(T value) {
     if (value is Sealed<Object?>) {
       throw ArgumentError('A sealed value is never delivered.');

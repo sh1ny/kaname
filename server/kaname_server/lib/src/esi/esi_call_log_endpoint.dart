@@ -2,8 +2,11 @@ import 'package:serverpod/serverpod.dart';
 
 import '../access_control/capability_gate.dart';
 import '../generated/protocol.dart';
+import '../privacy/privacy_scope.dart';
+import '../privacy/privacy_threshold.dart';
 import 'esi_call_log_capabilities.dart';
-import 'esi_call_log_store.dart' show EsiCallLogDenied, EsiCallLogStore;
+import 'esi_call_log_store.dart'
+    show EsiCallLogDenied, EsiCallLogStore, EsiCallLogTotals;
 import 'sso_sessions.dart';
 
 /// Viewer-only receipts and fixed-window totals. Callers cannot choose a viewer.
@@ -20,7 +23,13 @@ final class EsiCallLogEndpoint extends Endpoint {
       EsiCallLogReads._forPod(session.serverpod).totals(session);
 }
 
-/// Per-server admission and one cached result for the current release window.
+/// Per-server admission and one cached calculation for the current release
+/// window.
+///
+/// Own rows go out through `Delivery.scoped` with the scope they were read
+/// through. Route totals are calculated once per window for every authorised
+/// reader and stay sealed; each response checks the seal again and is then
+/// released through `Delivery.release` with the pod's `PrivacyThreshold`.
 final class EsiCallLogReads {
   /// Uses the same durable release boundary for query and response admission.
   /// [readSeal] defaults to a fresh read from the store.
@@ -39,8 +48,8 @@ final class EsiCallLogReads {
   final Future<void> Function({required bool joining})? _beforeAggregate;
   final _reading = <int>{};
   var _totalsReading = 0;
-  ({DateTime window, EsiRouteCountPage page})? _cached;
-  ({DateTime window, Future<EsiRouteCountPage> page})? _computing;
+  ({DateTime window, EsiCallLogTotals totals})? _cached;
+  ({DateTime window, Future<EsiCallLogTotals> totals})? _computing;
   static final _number = RegExp(r'^[1-9][0-9]{0,18}$');
 
   /// Associates [EsiCallLogEndpoint] reads on [pod] with this reader.
@@ -55,7 +64,7 @@ final class EsiCallLogReads {
   /// Admits no more than one read per viewer and four per server.
   Future<EsiCallLogPage> own(Session session, EsiCallLogCursor? after) async {
     EsiCallLogPage failure(String status) =>
-        EsiCallLogPage(status: status, rows: []);
+        Delivery.status(EsiCallLogPage(status: status, rows: []));
     final auth = session.authenticated;
     final member = auth == null ? null : _id(auth.userIdentifier);
     final id = auth == null ? null : _id(auth.authId);
@@ -64,7 +73,7 @@ final class EsiCallLogReads {
     if (after != null && cursorId == null) return failure('denied');
     if (_reading.length >= 4 || !_reading.add(member)) return failure('busy');
     try {
-      final rows = await _store.ownRows(
+      final (:scope, :rows) = await _store.ownRows(
         session,
         (account: member, session: id),
         after: after == null
@@ -88,10 +97,13 @@ final class EsiCallLogReads {
             latencyMicros: row.latency.inMicroseconds,
           ),
       ];
-      return EsiCallLogPage(
-        status: 'ok',
-        rows: receipts,
-        next: receipts.length == 100 ? receipts.last.cursor : null,
+      return Delivery.scoped<EsiCallLogPage>(
+        scope,
+        EsiCallLogPage(
+          status: 'ok',
+          rows: receipts,
+          next: receipts.length == 100 ? receipts.last.cursor : null,
+        ),
       );
     } on EsiCallLogDenied {
       return failure('denied');
@@ -105,7 +117,7 @@ final class EsiCallLogReads {
   /// Caps totals at three of the shared four slots, including authorization.
   Future<EsiRouteCountPage> totals(Session session) async {
     EsiRouteCountPage failure(String status) =>
-        EsiRouteCountPage(status: status, rows: []);
+        Delivery.status(EsiRouteCountPage(status: status, rows: []));
     final auth = session.authenticated;
     if (SsoSessions.authenticationUnavailable(session)) {
       return failure('unavailable');
@@ -149,59 +161,64 @@ final class EsiCallLogReads {
   ) async {
     permit.require(esiRouteTotalsCapability);
     final window = await _store.sealWindow(session);
-    final page = await _pageForSeal(session, permit, window);
-    return await _readSeal(session) == window
-        ? page
-        : EsiRouteCountPage(status: 'unavailable', rows: []);
+    final totals = await _totalsForSeal(session, permit, window);
+    if (await _readSeal(session) != window) {
+      return Delivery.status<EsiRouteCountPage>(
+        EsiRouteCountPage(status: 'unavailable', rows: []),
+      );
+    }
+    return EsiRouteCountPage(
+      status: 'ok',
+      rows: [
+        for (final row in Delivery.release(
+          totals,
+          PrivacyThreshold.forPod(session.serverpod),
+        ))
+          EsiRouteCount(
+            operation: row.operation,
+            total: row.total,
+            errors: row.errors,
+          ),
+      ],
+    );
   }
 
-  Future<EsiRouteCountPage> _pageForSeal(
+  Future<EsiCallLogTotals> _totalsForSeal(
     Session session,
     CapabilityAdmission permit,
     DateTime window,
   ) async {
     final cached = _cached;
-    if (cached?.window == window) return cached!.page;
+    if (cached?.window == window) return cached!.totals;
     final active = _computing;
     if (active?.window == window) {
       final before = _beforeAggregate;
       if (before != null) await before(joining: true);
-      return active!.page;
+      return active!.totals;
     }
     final future = _compute(session, permit, window);
     if (active == null || active.window.isBefore(window)) {
-      _computing = (window: window, page: future);
+      _computing = (window: window, totals: future);
     }
     try {
       return await future;
     } finally {
-      if (identical(_computing?.page, future)) _computing = null;
+      if (identical(_computing?.totals, future)) _computing = null;
     }
   }
 
-  Future<EsiRouteCountPage> _compute(
+  Future<EsiCallLogTotals> _compute(
     Session session,
     CapabilityAdmission permit,
     DateTime window,
   ) async {
     final before = _beforeAggregate;
     if (before != null) await before(joining: false);
-    final rows = await _store.countsForSeal(session, permit, window);
-    final page = EsiRouteCountPage(
-      status: 'ok',
-      rows: List.unmodifiable([
-        for (final row in rows)
-          EsiRouteCount(
-            operation: row.operation,
-            total: row.total,
-            errors: row.errors,
-          ),
-      ]),
-    );
+    final totals = await _store.countsForSeal(session, permit, window);
     final cached = _cached;
     if (cached == null || cached.window.isBefore(window)) {
-      _cached = (window: window, page: page);
+      _cached = (window: window, totals: totals);
     }
-    return page;
+    return totals;
   }
 }
