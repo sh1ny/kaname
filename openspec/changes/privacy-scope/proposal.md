@@ -1,0 +1,105 @@
+# Proposal
+
+## Why
+
+ADR 0006 requires every outbound path for character-derived data to pass one privacy scope for the delivering viewer, with an architecture test that fails on any bypass. Today each read checks its viewer in its own way: the call log, the account roster, member states, the account web routes and the assignment search each carry their own filter. No shared rule says what a viewer may see, and nothing stops new code from skipping a check. Scoped bus topics are still refused, so no realtime feature can carry personal data. The next changes, `sharing-policies`, `member-consent` and `sync-protocol`, all assume the scope exists.
+
+This is M4 change 9 (`privacy-scope`). It advances M4's exit criterion: "Every privacy-classed read, stream delivery and bus topic goes through one privacy scope for the delivering viewer, and an architecture test fails on any bypass. With no sharing policy, a viewer sees only their own data and org records. Aggregates over non-shared data need at least 5 members and allow no drill-down." That criterion is agent-checked, and the tests in this change check it. The owner's walkthrough steps 5 and 6 (policy, consent, revoke) need `sharing-policies` and `member-consent` and are judged at the milestone close.
+
+## What Changes
+
+- Name the **data classes** of character-derived data. Every column of every server table gets a class, is marked an org record, or is marked internal (secrets, operational data).
+- Add one **privacy scope** for the delivering viewer, made only from the live signed-in session. Every read of personal data, every reply that carries it and every stream delivery goes through it.
+- Without a sharing policy, the scope allows the viewer's **own data and org records only**. The narrow assignment-search exception (ADR 0025) becomes a named rule of the scope, and it isn't widened.
+- Move the existing privacy-classed reads onto the scope: the ESI call log, the account roster with its affiliation and member states, account data (viewer, signed-in devices, permissions, skills) and the group people list and assignment search.
+- Apply the **5-member aggregate rule** to every aggregate over non-shared data. A member is a distinct account. A group below the threshold is left out without a marker or count, and aggregates carry no filters or per-person fields. One server setting raises the threshold. It can't go below 5, and it replaces the call log's own constructor value.
+- **Enable scoped bus topics.** A client stream on a scoped topic is accepted through the viewer's scope. Each delivery is checked against it, and the stream ends when the viewer loses the right mid-stream.
+- Add a **bypass check** as an architecture test that `mise run check` and CI run. It reads the server's code, including SQL text, and fails on any read, reply or subscription that skips the scope, and on any unclassified column. Each rule has a deliberate-bypass fixture that must fail.
+- Record the design in ADR 0027 and close the privacy part of R56: worker isolates never hold a scope and never deliver data to anyone.
+
+No app screen changes. Replies keep their current shapes.
+
+## Capabilities
+
+### New Capabilities
+
+- `privacy-scope`: data classes, the viewer's privacy scope on every read, reply and stream delivery, the default own-data-and-org-records rule, the aggregate threshold (route totals included), and the bypass check. The call log's existing requirements keep their wording; the shared threshold setting is stated here.
+
+### Modified Capabilities
+
+- `realtime-bus`: scoped topics are accepted for client streams through the viewer's scope, and a stream ends when the viewer loses the right.
+
+## Impact
+
+- Server: a new privacy module, plus a scope parameter on the reads in the call log, roster, member-state, account, session, skills and access-group stores and their endpoints and routes. No new tables. One small migration adds `esi_identity.membershipRevision`, so assignment selections stop carrying the permission revision (owner, 2026-12-18; design D13). No change to the generated client or the wire format.
+- `kaname_core`: the data class names and scoped delivery resolution.
+- `kaname_tools`: a new privacy bypass architecture test, run by `mise run check` and CI, using the analyzer package the repo already depends on. No new dependency. The Compose configuration test covers the new setting.
+- Operators: a new optional setting, `KANAME_PRIVACY_MINIMUM_MEMBERS`. The server refuses to start when it is below 5 or not a whole number. `deploy/compose.yaml` forwards it to the server, `deploy/.env.example` lists it, and `deploy/README.md` documents it.
+- Docs: ADR 0027, the architecture table entries for ADRs 0006, 0012 and 0014, and R56.
+
+Branch gate: the workspace already had `feat/privacy-scope`. The gate stops on "not on main" in a worktree, so this ran as its "resume the existing branch" case. The tree was clean, HEAD equalled freshly fetched `origin/main` at `b422303`, and no active or archived change of this name exists. The workspace-local Specwright binary is the pinned 0.39.1 (interface 3), the same file as in the main checkout.
+
+### Review scope
+
+The review covers the behaviour this change adds or changes for real users and callers. That is every privacy-classed read, reply, stream and bus delivery, the 5-member rule and the bypass check, including a member trying to see another member's data through any address, stream or search. Extra safeguards against our own code misusing an internal API are advisory.
+
+## Decision Making
+
+DECISION_MAKING: all
+- **Source:** setting
+
+### S1: One pull request
+
+- **Choice:** Ship the classes, the scope, the moved reads, the 5-member rule, scoped topics and the bypass check in one PR. The estimate is 12,000 to 18,000 changed lines without generated code, under GitHub's 20,000-line limit.
+- **Rejected:** Splitting the scope and the bypass check apart: a check with no scope has nothing to enforce, and a scope with no check is the drift ADR 0006 rejects.
+- **Reversal cost:** low
+- **Important:** no
+- **Chosen by:** agent
+
+### S2: The data classes
+
+- **Choice:** Seven classes. Five can be shared later by a policy: Characters and alts; Corporation and alliance; Member state and groups; EVE request history; Skills. Each later ESI module adds its own class. Two are own-only and can never be shared: Signed-in devices; Permissions. Tokens and secrets never leave the server and get no class. Org records (groups, capabilities, the installed tree and rules, static data, released totals) are not personal.
+- **Rejected:** One coarse Account class plus one per ESI data type: a policy could not share alts without devices. Making devices and permissions shareable: no org needs them, and they describe account security.
+- **Reversal cost:** high (sharing policies and consent store choices per class)
+- **Important:** yes, binds future changes
+- **Chosen by:** user (owner, 2026-12-18, Q1 A)
+
+### S3: Who counts as a member for the 5-member rule
+
+- **Choice:** A distinct account; alts count once. Unattributed rows and accounts that share a character in the window don't count, as the call log already does.
+- **Rejected:** Distinct characters: one pilot with five alts would pass.
+- **Reversal cost:** medium
+- **Important:** yes, changes what users see
+- **Chosen by:** user (owner, 2026-12-18, Q2 A)
+
+### S4: No UI for hidden aggregates
+
+- **Choice:** Routes below the threshold stay absent from Admin's totals, as today. No new text or screen.
+- **Rejected:** A note under the table: clearer, but a UI change this server-side change doesn't need.
+- **Reversal cost:** low
+- **Important:** yes, changes what users see
+- **Chosen by:** user (owner, 2026-12-18, Q3 A)
+
+### S5: Scoped topics proved with a test topic
+
+- **Choice:** Turn scoped delivery on and prove it with a test-only topic. The first real scoped topic comes with `member-consent` or `sync-protocol`.
+- **Rejected:** An "account changed" topic now, so the account page refreshes live: it adds app work outside this change's goal.
+- **Reversal cost:** low
+- **Important:** yes, binds future changes
+- **Chosen by:** user (owner, 2026-12-18, Q4 A)
+
+### S6: Workers and the scope (R56)
+
+- **Choice:** Worker isolates never hold a scope and never deliver data to anyone. Their results reach people only through main-isolate reads and bus deliveries, which pass the scope. ADR 0027 records this and closes the privacy part of R56.
+- **Rejected:** Leaving R56 open until a worker needs to deliver: the rule is simple now and harder to retrofit later.
+- **Reversal cost:** medium
+- **Important:** yes, binds future changes
+- **Chosen by:** user (owner, 2026-12-18, Q5 A)
+
+### S7: Out of scope
+
+- **Choice:** Sharing policies (change 10), consent, re-consent, revoke and the view audit (change 11), and the local store and sync (changes 12 and 13) stay out. Discord, push, exports and the API don't exist yet. The bypass check covers their future code paths by folder.
+- **Rejected:** A stub sharing policy now: change 10 owns its format.
+- **Reversal cost:** low
+- **Important:** no
+- **Chosen by:** agent (the roadmap sets the order)
