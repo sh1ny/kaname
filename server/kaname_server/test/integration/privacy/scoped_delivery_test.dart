@@ -394,10 +394,14 @@ void main() {
       final lost = ScopedMessage(DataClass.charactersAndAlts, b.viewer.account);
       f.bus.failFor = (message) => message == lost;
 
-      await f.wakes.publishAfterCommit([
-        ScopedMessage(DataClass.charactersAndAlts, a.viewer.account),
-        lost,
-      ]);
+      await change(f, a.viewer.account, (open) async {
+        open
+          ..wakeAfterCommit(
+            ScopedMessage(DataClass.charactersAndAlts, a.viewer.account),
+          )
+          ..wakeAfterCommit(lost);
+        return commit(1);
+      });
       await second.untilClosed();
       await first.next();
       expect(first.closed, isFalse, reason: 'its own wake-up succeeded');
@@ -424,9 +428,12 @@ void main() {
       await checked.reached;
       f.bus.failPublish = true;
 
-      await f.wakes.publishAfterCommit([
-        ScopedMessage(DataClass.charactersAndAlts, a.viewer.account),
-      ]);
+      await change(f, a.viewer.account, (open) async {
+        open.wakeAfterCommit(
+          ScopedMessage(DataClass.charactersAndAlts, a.viewer.account),
+        );
+        return commit(1);
+      });
       await inbox.untilClosed();
       expect(f.bus.active, 0, reason: 'the listener is removed');
       checked.release();

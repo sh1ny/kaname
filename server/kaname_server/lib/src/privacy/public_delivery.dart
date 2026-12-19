@@ -22,6 +22,10 @@ abstract final class PublicDelivery {
   /// ends the stream (expiry, the client's cancel) removes the bus listener
   /// and calls [onEnd] once; [onServerEnd] follows when the server, not the
   /// client, ended it. [onListened] and [onSent] report each step.
+  ///
+  /// Throws an [ArgumentError] for a [topic] that is not
+  /// [TopicVisibility.public], before it starts the timer or subscribes:
+  /// scoped data leaves only through [ScopedDelivery].
   static Stream<T> stream<T>({
     required Session session,
     required RealtimeBus bus,
@@ -36,6 +40,9 @@ abstract final class PublicDelivery {
     required void Function() onEnd,
     required void Function() onServerEnd,
   }) {
+    if (topic.visibility != TopicVisibility.public) {
+      throw ArgumentError.value(topic, 'topic', 'not public');
+    }
     final controller = StreamController<T>(sync: true);
     StreamSubscription<T>? busSubscription;
     late final Timer timer;

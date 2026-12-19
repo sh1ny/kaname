@@ -205,7 +205,7 @@ Future<Sealed<T>> _mutation<T>(
         rethrow;
       }
       if (wakes!.isNotEmpty) {
-        await ScopedWakes.of(session)?.publishAfterCommit(wakes);
+        await ScopedWakes.of(session)?._publishAfterCommit(wakes);
       }
       for (final action in after!) {
         try {

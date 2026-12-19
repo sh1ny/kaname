@@ -363,5 +363,47 @@ void main() {
       expect(() => Delivery.public(sealed), throwsArgumentError);
       expect(() => Delivery.status<Object>(sealed), throwsArgumentError);
     });
+
+    test('a public stream refuses a scoped topic before it '
+        'subscribes', () {
+      final bus = _RecordingBus();
+      final steps = <String>[];
+      expect(
+        () => PublicDelivery.stream<ScopedMessage>(
+          session: session,
+          bus: bus,
+          topic: scopedTestTopic,
+          scope: const PublicDeliveryScope(),
+          installed: () => ScopedMessage(DataClass.charactersAndAlts, 41),
+          revisionOf: (_) => 1,
+          firstInstalled: Future.value(),
+          expiry: (_) {
+            steps.add('timer');
+            throw StateError('no timer for a refused topic');
+          },
+          onListened: () => steps.add('listened'),
+          onSent: () => steps.add('sent'),
+          onEnd: () => steps.add('end'),
+          onServerEnd: () => steps.add('server end'),
+        ),
+        throwsArgumentError,
+      );
+      expect(bus.subscribed, isEmpty);
+      expect(steps, isEmpty);
+    });
   });
+}
+
+/// A bus that records each subscription and delivers nothing.
+final class _RecordingBus implements RealtimeBus {
+  final subscribed = <Topic<Object?>>[];
+
+  @override
+  Future<void> publish<T>(Topic<T> topic, T message) async {}
+
+  @override
+  Stream<T> subscribe<T>(Topic<T> topic) {
+    subscribed.add(topic);
+    return const Stream.empty();
+  }
 }

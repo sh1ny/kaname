@@ -45,12 +45,14 @@ final class ScopedWakes {
   /// The publisher installed for [session]'s server, or `null`.
   static ScopedWakes? of(Session session) => _installed[session.serverpod];
 
-  /// Publishes [messages] after their transaction committed.
+  /// Publishes [messages] after their transaction committed. Only the
+  /// privacy module's settlement path calls it, so no caller can publish
+  /// while its transaction is still open (rule 9).
   ///
   /// A publication that fails ends the open streams of its own pair only and
   /// logs "wake-up lost"; the other messages are still published. The
   /// failure is not rethrown.
-  Future<void> publishAfterCommit(Iterable<ScopedMessage> messages) async {
+  Future<void> _publishAfterCommit(Iterable<ScopedMessage> messages) async {
     for (final message in messages.toSet()) {
       try {
         await bus.publish(topic, message);
