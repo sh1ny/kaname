@@ -375,6 +375,20 @@ void main() {
       await f.gate.untilOpen(pair());
     }, timeout: scopedHangGuard);
 
+    test('new outcomes for another pair do not keep a settled pair '
+        'closed', () async {
+      final other = ScopedMessage(DataClass.skills, a.viewer.account);
+      int? openedAt;
+      var opens = 0;
+      f.beforeOpen = () async {
+        if (!f.gate.isGated(pair())) openedAt ??= opens;
+        if (++opens <= 6) f.wakes.commitUnknown([other]);
+      };
+      f.wakes.commitUnknown([message()]);
+      await f.untilIdle();
+      expect(openedAt, lessThanOrEqualTo(2), reason: 'polled between marks');
+    }, timeout: scopedHangGuard);
+
     test('a second unknown outcome while an earlier recovery finishes keeps '
         'the pair closed', () async {
       final one = await writer();

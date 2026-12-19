@@ -309,6 +309,9 @@ void main() {
         const IssuedCredential(<String, Object?>{'a': 1}),
       );
       expect(() => Delivery.issue(session, credential), throwsArgumentError);
+      final work = BackgroundWork.start(BackgroundJob.affiliationSweep);
+      final end = await own(SweepEnd.completed);
+      expect(() => work.end(end), throwsArgumentError);
     });
 
     test('a run refuses a key from another request', () async {

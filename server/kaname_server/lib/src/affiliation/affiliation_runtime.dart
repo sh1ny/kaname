@@ -193,24 +193,25 @@ final class AffiliationRuntime {
       startedAt: startedAt,
       finishedAt: null,
     );
-    var hadIssues = false;
+    // The report's phase comes from the opened end state (design D8).
+    SweepEnd? ended;
     var result = AffiliationDispatch.failed;
     try {
       return result = await _run(
         BackgroundWork.start(BackgroundJob.affiliationSweep),
         session,
-        onIssue: () => hadIssues = true,
+        onEnd: (end) => ended = end,
       );
     } finally {
       _latestSweep = (
-        phase: switch (result) {
-          AffiliationDispatch.completed =>
-            hadIssues
-                ? AffiliationSweepPhase.completedWithIssues
-                : AffiliationSweepPhase.completed,
-          AffiliationDispatch.stopped ||
-          AffiliationDispatch.inactive => AffiliationSweepPhase.interrupted,
-          _ => AffiliationSweepPhase.failed,
+        phase: switch (ended) {
+          SweepEnd.completed => AffiliationSweepPhase.completed,
+          SweepEnd.completedWithIssues =>
+            AffiliationSweepPhase.completedWithIssues,
+          SweepEnd.interrupted => AffiliationSweepPhase.interrupted,
+          null when result == AffiliationDispatch.inactive =>
+            AffiliationSweepPhase.interrupted,
+          null => AffiliationSweepPhase.failed,
         },
         startedAt: startedAt,
         finishedAt: _now(),
@@ -231,7 +232,7 @@ final class AffiliationRuntime {
     BackgroundWork work,
     Session session, {
     int? identityId,
-    void Function()? onIssue,
+    void Function(SweepEnd ended)? onEnd,
   }) async {
     if (_stopping) return AffiliationDispatch.inactive;
     try {
@@ -249,7 +250,6 @@ final class AffiliationRuntime {
             identityId: identityId,
             onIssue: (issue, count) {
               hadIssues = true;
-              onIssue?.call();
               _report(switch (issue) {
                 AffiliationIssue.unavailable =>
                   'affiliation: batch unavailable ($count)',
@@ -269,7 +269,9 @@ final class AffiliationRuntime {
           };
         },
       );
-      return switch (work.end(sealed)) {
+      final ended = work.end(sealed);
+      onEnd?.call(ended);
+      return switch (ended) {
         SweepEnd.interrupted => AffiliationDispatch.stopped,
         SweepEnd.completed ||
         SweepEnd.completedWithIssues => AffiliationDispatch.completed,

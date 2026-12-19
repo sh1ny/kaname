@@ -32,10 +32,10 @@ final class BackgroundWork {
   ///
   /// Only the operational end states in [operationalEnds] open: values with
   /// no personal field, such as a sweep's [SweepEnd]. Throws an
-  /// [ArgumentError] for any other type.
+  /// [ArgumentError] for any other type or an own-account read (D14).
   T end<T>(Sealed<T> sealed) {
     final name = '${sealed._value.runtimeType}';
-    if (!operationalEnds.contains(name)) {
+    if (sealed._ownRead || !operationalEnds.contains(name)) {
       throw ArgumentError.value(name, 'sealed', 'not an operational end');
     }
     return sealed._value;

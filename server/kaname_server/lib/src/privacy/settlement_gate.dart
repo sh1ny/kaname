@@ -136,6 +136,7 @@ final class SettlementGate {
   Duration? _lastWaitLog;
   int _watermarkAttempts = 0;
   int _polls = 0;
+  bool _lastWatermark = false;
 
   /// How many attempts to assign a watermark have started.
   @visibleForTesting
@@ -251,6 +252,7 @@ final class SettlementGate {
     // A new watermark is polled at once; a poll that finds an older
     // transaction still in flight waits for the retry schedule.
     if (succeeded && (_acquired || _all.any((e) => e.pending > 0))) {
+      if (!_acquired && _all.any((e) => e.highest != null)) _logWaiting();
       _kick();
       attemptEnded?.call();
       return;
@@ -266,13 +268,16 @@ final class SettlementGate {
   bool _isOpen(_Entry entry) => entry.pending == 0 && entry.highest == null;
 
   /// One database attempt: a watermark for the pairs waiting for one, else a
-  /// poll. Returns whether it reached the database and got an answer.
+  /// poll; a poll always follows a watermark, so new outcomes never starve
+  /// it. Returns whether it reached the database and got an answer.
   Future<bool> _once() async {
     final waiting = <_Entry, int>{
       for (final entry in _all)
         if (entry.pending > 0) entry: entry.pending,
     };
-    if (waiting.isNotEmpty) {
+    final pollFirst = _lastWatermark && _all.any((e) => e.highest != null);
+    _lastWatermark = waiting.isNotEmpty && !pollFirst;
+    if (_lastWatermark) {
       _watermarkAttempts++;
       final watermark = await _attempt.run<BigInt>(
         (connection) => connection.runTx((tx) async {
