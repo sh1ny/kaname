@@ -166,7 +166,9 @@ final class PrivacyScope {
   /// only the run's writes. A foreign-key violation, at a statement or when
   /// deferred constraints settle, becomes [onForeignKeyViolation] when given.
   /// Anything else that escapes is logged under [reason] and thrown as
-  /// [InternalRunFailed]. [target] is checked to be this viewer's.
+  /// [InternalRunFailed]. [target] is checked to be this viewer's: a
+  /// [ProvenCharacter] only when its attempt started from this scope's own
+  /// account and session, never a sign-in key (design D14).
   Future<Sealed<T>> mutate<T>(
     String reason,
     MutationTarget target,
@@ -181,7 +183,9 @@ final class PrivacyScope {
     final owned = switch (target) {
       OwnAccount(account: final owner) ||
       OwnCharacter(account: final owner) => owner == account,
-      ProvenCharacter() => true,
+      ProvenCharacter(_source: (:final account, :final session)) =>
+        account == this.account && session == sessionId,
+      ProvenCharacter(_source: null) => false,
     };
     if (!owned) throw ArgumentError.value(target, 'target', 'not own');
     return _mutation(

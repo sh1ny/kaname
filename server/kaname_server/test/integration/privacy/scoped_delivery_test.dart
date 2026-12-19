@@ -279,6 +279,41 @@ void main() {
       expect(ran, isEmpty);
     }, timeout: scopedHangGuard);
 
+    test('a scope mutates a proven key only from its own attempt', () async {
+      final claims = await f.cookies.claims(409);
+      final ran = <String>[];
+      await f.session.db.transaction((tx) async {
+        final scope = (await PrivacyScopes.resolve(
+          f.session,
+          tx,
+          (open) async => LiveViewer.forTest(7, 1, transaction: tx),
+        ))!;
+        for (final (name, source) in [
+          ('sign-in key', null),
+          ('another attempt', (account: 7, session: 2)),
+          ('another account', (account: 8, session: 1)),
+          ('own attempt', (account: 7, session: 1)),
+        ]) {
+          final proven = ProvenCharacter.fromProof(
+            claims,
+            now: f.cookies.now,
+            source: source,
+          )!;
+          Future<Sealed<int>> run() =>
+              scope.mutate<int>('test: change', proven, (open) async {
+                ran.add(name);
+                return commit(1);
+              });
+          if (name == 'own attempt') {
+            await run();
+          } else {
+            expect(run, throwsArgumentError, reason: name);
+          }
+        }
+      });
+      expect(ran, ['own attempt']);
+    }, timeout: scopedHangGuard);
+
     test('rolled-back change publishes nothing', () async {
       final a = await f.signIn(409);
       final inbox = f.open(a.viewer);
