@@ -23,7 +23,8 @@ import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/esi/sso_skills.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/network/trusted_proxies.dart';
-import 'package:kaname_server/src/privacy/privacy_scope.dart' show LiveViewer;
+import 'package:kaname_server/src/privacy/privacy_scope.dart'
+    show CharacterRead, LiveViewer;
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -3534,7 +3535,10 @@ void main() {
             s,
             (open) => grants.liveAuthorization(open, current.identity),
           ))!;
-          return vault.bearer(grant);
+          return CharacterRead.forTest(
+            1,
+            grant.character,
+          ).vault(() => vault.bearer(grant));
         }, enableLogging: false);
         late List<String> after;
         late final String active;

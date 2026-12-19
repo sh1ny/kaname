@@ -20,6 +20,17 @@ final class OwnKey {
   /// `@own_account`.
   String table(PersonalTable table) => ownFragment(table);
 
+  /// The right to read [character]'s live data and open vault operations
+  /// for it (design D8), when the character is on this key's account.
+  Future<CharacterRead?> ownCharacter(int character) async {
+    final rows = await query(
+      'SELECT 1 FROM ${table(PersonalTable.esiIdentity)} AS v '
+      'WHERE v."characterId" = @character::bigint',
+      parameters: {'character': character},
+    );
+    return rows.isEmpty ? null : CharacterRead._(account, character);
+  }
+
   /// Runs [sql] with [parameters] in the key's transaction, binding
   /// `own_account` to the key's account and `own_proof` to [proof], the
   /// digest the holder fragment's `proofMatches` compares.

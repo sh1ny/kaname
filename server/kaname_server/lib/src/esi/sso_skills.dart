@@ -295,7 +295,9 @@ readScheduledSkills({
   bool? accountExcluded,
   required EsiClient Function(EsiPrincipal) client,
 }) async {
-  if (await vault.bearer(authorization) case VaultFailure(:final reason)) {
+  if (await read.vault(() => vault.bearer(authorization)) case VaultFailure(
+    :final reason,
+  )) {
     return (null, reason);
   }
   final principal = EsiPrincipal(
@@ -305,10 +307,11 @@ readScheduledSkills({
     member: member,
     ownershipGeneration: ownershipGeneration,
     accountExcluded: accountExcluded,
-    bearer: () async => switch (await vault.readBearer(authorization)) {
-      VaultSuccess(:final value) => value.token,
-      VaultFailure() => null,
-    },
+    bearer: () async =>
+        switch (await read.vault(() => vault.readBearer(authorization))) {
+          VaultSuccess(:final value) => value.token,
+          VaultFailure() => null,
+        },
   );
   final reply = await client(principal)
       .getCharactersCharacterIdSkills(characterId: authorization.character);

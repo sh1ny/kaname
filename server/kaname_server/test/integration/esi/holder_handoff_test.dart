@@ -10,7 +10,7 @@ import 'package:kaname_server/src/esi/sso_handoff.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/privacy/privacy_scope.dart'
-    show Delivery, LiveViewer;
+    show CharacterRead, Delivery, LiveViewer;
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -99,11 +99,14 @@ void _holder() {
   });
 
   Future<VaultAuthorization> holdOnServer({int character = _character}) async {
-    final value = await vault.activate(
-      character: character,
-      holder: ServerSsoGrants.holder,
-      expectedGeneration: 0,
-      refreshToken: 'synthetic-refresh',
+    final value = await _admitted(
+      character,
+      () => vault.activate(
+        character: character,
+        holder: ServerSsoGrants.holder,
+        expectedGeneration: 0,
+        refreshToken: 'synthetic-refresh',
+      ),
     );
     final auth = (value as VaultSuccess<VaultAuthorization>).value;
     await SsoHolderRow.db.insertRow(
@@ -222,7 +225,10 @@ void _holder() {
     expect(answer, isA<SsoDeviceReservation>());
     expect((await assigned())?.phase, 'deviceReserved');
     expect(
-      (await vault.readBearer(original) as VaultFailure).reason,
+      (await _admitted(
+        _character,
+        () => vault.readBearer(original),
+      ) as VaultFailure).reason,
       VaultFailureReason.notHolder,
     );
     expect(
@@ -239,11 +245,14 @@ void _holder() {
     () async {
       final original = await holdOnServer();
       // Vault commit succeeded, but the server stopped before updating the assignment.
-      final renewed = await vault.activate(
-        character: _character,
-        holder: ServerSsoGrants.holder,
-        expectedGeneration: original.generation,
-        refreshToken: 'fresh-synthetic-grant',
+      final renewed = await _admitted(
+        _character,
+        () => vault.activate(
+          character: _character,
+          holder: ServerSsoGrants.holder,
+          expectedGeneration: original.generation,
+          refreshToken: 'fresh-synthetic-grant',
+        ),
       ) as VaultSuccess<VaultAuthorization>;
       expect(
         await handoff.take(session, pilot, _one),
@@ -326,18 +335,24 @@ void _holder() {
         _one,
         _generation(session, reservation),
       );
-      final parked = await vault.inspect(_character);
+      final parked = await _admitted(
+        _character,
+        () => vault.inspect(_character),
+      );
       if (parked
           is! VaultSuccess<
             ({VaultAuthorization authorization, VaultStatus status})?
           >) {
         fail('the previous generation could not be read');
       }
-      final renewed = await vault.activate(
-        character: _character,
-        holder: ServerSsoGrants.holder,
-        expectedGeneration: parked.value!.authorization.generation,
-        refreshToken: 'fresh-synthetic-grant',
+      final renewed = await _admitted(
+        _character,
+        () => vault.activate(
+          character: _character,
+          holder: ServerSsoGrants.holder,
+          expectedGeneration: parked.value!.authorization.generation,
+          refreshToken: 'fresh-synthetic-grant',
+        ),
       );
       final authorization = (renewed as VaultSuccess<VaultAuthorization>).value;
       final row = (await assigned())!;
@@ -457,11 +472,14 @@ void _holder() {
           proofDigest: ssoDigest(_one),
         ),
       );
-      final newer = await vault.activate(
-        character: _character,
-        holder: ServerSsoGrants.holder,
-        expectedGeneration: original.generation,
-        refreshToken: 'fresh-synthetic-grant',
+      final newer = await _admitted(
+        _character,
+        () => vault.activate(
+          character: _character,
+          holder: ServerSsoGrants.holder,
+          expectedGeneration: original.generation,
+          refreshToken: 'fresh-synthetic-grant',
+        ),
       );
       expect(newer, isA<VaultSuccess<VaultAuthorization>>());
 
@@ -977,3 +995,10 @@ void _linked() {
     },
   );
 }
+
+/// Runs [operation] as a vault operation an admitted read opened for
+/// [character] (design D8).
+Future<R> _admitted<R extends VaultResult<Object?>>(
+  int character,
+  Future<R> Function() operation,
+) => CharacterRead.forTest(1, character).vault(operation);

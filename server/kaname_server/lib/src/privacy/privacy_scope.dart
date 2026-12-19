@@ -23,6 +23,7 @@ import 'package:kaname_core/kaname_core.dart';
 import 'package:kaname_esi/kaname_esi.dart'
     show EsiDecodeException, EsiInvalidArgument;
 import 'package:kaname_esi_sso/kaname_esi_sso.dart' show CcpVerifiedIdentity;
+import 'package:kaname_esi_vault/kaname_esi_vault.dart' show VaultResult;
 import 'package:meta/meta.dart';
 import 'package:serverpod/serverpod.dart';
 
@@ -388,11 +389,14 @@ abstract final class PrivacyScopes {
 
   /// The right to refresh the token of [character] for the vault.
   ///
-  /// A refresh runs outside any request, on authority the dispatch that
-  /// started the read admitted: the vault authorization pins the character
-  /// and its generation, and the refresh checks both again.
-  static CharacterRead refreshOf(int character) =>
-      CharacterRead._(null, character);
+  /// Only inside a vault operation an admitted read opened for [character]
+  /// ([CharacterRead.vault]); anywhere else it throws a [StateError]. The
+  /// vault authorization pins the character and its generation, and the
+  /// refresh checks both again.
+  static CharacterRead refreshOf(int character) {
+    CharacterRead._checkAdmitted(character);
+    return CharacterRead._(null, character);
+  }
 
   static final _requests = Expando<PrivacyScope>();
 

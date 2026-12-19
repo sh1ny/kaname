@@ -1679,18 +1679,65 @@ Future<void> read(EsiClient client, EsiTokenVault vault, auth) async {
 }
 ''');
       expect(findings.map((f) => f.detail), [
-        'bearer takes a vault token without a CharacterRead or Opener',
-        'readBearer takes a vault token without a CharacterRead or Opener',
+        'bearer runs a vault operation outside an admitted read.vault',
+        'readBearer runs a vault operation outside an admitted read.vault',
         'getCharactersCharacterIdSkills reads EVE data without a CharacterRead or Opener',
         'affiliation lookup outside background work',
       ]);
+    });
+
+    test('a vault operation beside a read but outside read.vault fails', () {
+      // Design D8: holding a read is not enough; the vault call must run in
+      // the operation the read admitted, so a refresh it causes is admitted.
+      final findings = _one('''
+Future<void> take(CharacterRead read, EsiTokenVault vault, auth) async {
+  await vault.bearer(auth);
+  await vault.inspect(read.character);
+  await vault.park(auth);
+  await read.vault(() async => 1);
+}
+Future<void> leak(Opener open, EsiTokenVault vault, String auth) =>
+    vault.readBearer(auth);
+''');
+      expect(findings.map((f) => f.detail), [
+        'bearer runs a vault operation outside an admitted read.vault',
+        'inspect runs a vault operation outside an admitted read.vault',
+        'park runs a vault operation outside an admitted read.vault',
+        'readBearer runs a vault operation outside an admitted read.vault',
+      ]);
+    });
+
+    test('a refresh read outside the vault store or grant check fails', () {
+      // Design D8: a request that made its own refresh read could return the
+      // personal rows the refresh step reads.
+      final source = r'''
+Future<Object?> leak(Session session) =>
+    PrivacyScopes.refreshOf(1).refresh(session, 'r', (open) async => 1);
+''';
+      expect(
+        _one(source, path: 'lib/src/esi/service.dart').map((f) => f.detail),
+        ['refreshOf outside the vault store or grant check'],
+      );
+      for (final path in [
+        'lib/src/esi/server_esi_vault.dart',
+        'lib/src/esi/server_sso_grants.dart',
+      ]) {
+        expect(
+          _one(source, path: path).where((f) => f.rule == 12),
+          isEmpty,
+          reason: path,
+        );
+      }
     });
 
     test('reads with a CharacterRead, an Opener or background work pass', () {
       expect(
         _one('''
 Future<void> skills(CharacterRead read, EsiClient client, vault, auth) async {
-  await vault.bearer(auth);
+  await read.vault(() => vault.bearer(auth));
+  await read.vault(() async {
+    return vault.readBearer(auth);
+  });
   await client.getCharactersCharacterIdSkills(characterId: read.character);
 }
 Future<void> viewed(PrivacyScope scope, EsiClient client) async {
@@ -1698,8 +1745,6 @@ Future<void> viewed(PrivacyScope scope, EsiClient client) async {
   if (read == null) return;
   await client.getCharactersCharacterIdSkills(characterId: 1);
 }
-Future<void> refresh(Opener open, EsiTokenVault vault, String auth) =>
-    vault.readBearer(auth);
 Future<void> sweep(EsiClient client, BackgroundWork work) =>
     client.postCharactersAffiliation(body: [1]);
 Future<void> run(BackgroundWork work, EsiClient client) =>

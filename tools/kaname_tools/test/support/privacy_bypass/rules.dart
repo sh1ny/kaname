@@ -1048,10 +1048,13 @@ bool _testOnlyUse(AstNode node) => switch (node) {
   _ => false,
 };
 
-/// Rule 12, live character data: a vault token take or an authenticated EVE
-/// read needs a `CharacterRead` or an `Opener`; the anonymous affiliation
-/// lookup runs only in background work. Every live read names its class in
-/// the catalogue's `liveSources`, and the class matches its data.
+/// Rule 12, live character data: a vault operation runs only inside a vault
+/// operation an admitted read opened (`read.vault`), and only the vault store
+/// and the grant check make a refresh read (`PrivacyScopes.refreshOf`, design
+/// D8). An authenticated EVE read needs a `CharacterRead` or an `Opener`; the
+/// anonymous affiliation lookup runs only in background work. Every live read
+/// names its class in the catalogue's `liveSources`, and the class matches its
+/// data.
 List<Finding> liveDataRule(Context context, SourceFile file) {
   if (file.isPrivacy) return const [];
   final findings = <Finding>[];
@@ -1059,19 +1062,31 @@ List<Finding> liveDataRule(Context context, SourceFile file) {
     final call = callOf(node)!;
     final target = call.target?.toSource().toLowerCase() ?? '';
     final take =
-        (call.name == 'bearer' || call.name == 'readBearer') &&
-        target.contains('vault');
+        _vaultOperations.contains(call.name) && target.contains('vault');
     final read =
         call.target != null &&
         context.facts.authenticatedCalls.contains(call.name);
-    if ((take || read) && !_holdsCharacterRead(node)) {
+    if (take && !_inAdmittedVault(node)) {
       findings.add(
         file.find(
           node,
           12,
-          '${call.name} ${take ? 'takes a vault token' : 'reads EVE data'} '
-          'without a CharacterRead or Opener',
+          '${call.name} runs a vault operation outside an admitted read.vault',
         ),
+      );
+    }
+    if (read && !_holdsCharacterRead(node)) {
+      findings.add(
+        file.find(
+          node,
+          12,
+          '${call.name} reads EVE data without a CharacterRead or Opener',
+        ),
+      );
+    }
+    if (call.name == 'refreshOf' && !_refreshMakers.contains(file.path)) {
+      findings.add(
+        file.find(node, 12, 'refreshOf outside the vault store or grant check'),
       );
     }
     if (call.name == 'postCharactersAffiliation' && !_inBackground(node)) {
@@ -1107,6 +1122,25 @@ String? _liveClass(String operation) => switch (operation) {
   _ when operation.endsWith('Affiliation') => 'corporationAndAlliance',
   _ => null,
 };
+
+/// The vault calls that take a token or touch a holder row.
+const _vaultOperations = {'bearer', 'readBearer', 'inspect', 'park'};
+
+/// The files that make refresh reads: the vault store and the grant check.
+const _refreshMakers = {
+  'lib/src/esi/server_esi_vault.dart',
+  'lib/src/esi/server_sso_grants.dart',
+};
+
+/// Whether [node] runs inside the operation passed to a `vault` call.
+bool _inAdmittedVault(AstNode node) => enclosingFunctions(node).any(
+  (function) => switch (function.parent) {
+    ArgumentList(parent: MethodInvocation(:final methodName))
+        when methodName.name == 'vault' =>
+      true,
+    _ => false,
+  },
+);
 
 bool _holdsCharacterRead(AstNode node) {
   for (final function in enclosingFunctions(node)) {

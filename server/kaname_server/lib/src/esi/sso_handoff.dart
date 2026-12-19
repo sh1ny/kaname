@@ -276,7 +276,7 @@ final class SsoHandoff {
       if (own == null || own.identity.characterId != character) {
         return SsoHandoffStatus.blocked;
       }
-      final (:identity, :assigned) = own;
+      final (:identity, :assigned, :read) = own;
       final ownership = identity.ownershipGeneration;
       // Without an epoch, a post-transfer request cannot prove that it is
       // new or report a prior outcome. It must not change the assignment.
@@ -326,7 +326,7 @@ final class SsoHandoff {
                 ? SsoHandoffStatus.blocked
                 : await _closeTake(session, viewer, row, selected);
           }
-          current = await _inspectHolder(character);
+          current = await _inspectHolder(read);
           if (current == null) return SsoHandoffStatus.pending;
           // Leave serverHeld intact so confidential reauthorization can
           // repair an interrupted vault/assignment write.
@@ -381,7 +381,7 @@ final class SsoHandoff {
           return SsoHandoffStatus.blocked;
       }
       if (_gate.isBusy(character)) return SsoHandoffStatus.pending;
-      current ??= await _inspectHolder(character);
+      current ??= await _inspectHolder(read);
       if (current == null) return SsoHandoffStatus.pending;
       final observedGeneration = row.vaultGeneration;
       if (current.authorization.holder != ServerSsoGrants.holder ||
@@ -393,7 +393,8 @@ final class SsoHandoff {
         return SsoHandoffStatus.pending;
       }
       if (current.status != VaultStatus.parked) {
-        final park = await _vault.park(current.authorization);
+        final authorization = current.authorization;
+        final park = await read.vault(() => _vault.park(authorization));
         if (park is! VaultSuccess<VaultAuthorization> ||
             park.value.generation != current.authorization.generation + 1) {
           return SsoHandoffStatus.pending;
@@ -462,8 +463,8 @@ final class SsoHandoff {
   }
 
   Future<({VaultAuthorization authorization, VaultStatus status})?>
-  _inspectHolder(int character) async =>
-      switch (await _vault.inspect(character)) {
+  _inspectHolder(CharacterRead read) async =>
+      switch (await read.vault(() => _vault.inspect(read.character))) {
         VaultSuccess(:final value) => value,
         VaultFailure() => null,
       };
@@ -676,7 +677,10 @@ final class SsoHandoff {
   /// The take intent's reads (design D14, D6): a scope from the caller's
   /// live session, then the live selected identity and its holder
   /// assignment through the scope's own-account key, in one transaction.
-  Future<({SsoIdentityRow identity, SsoHolderRow? assigned})?> _ownTarget(
+  Future<
+    ({SsoIdentityRow identity, SsoHolderRow? assigned, CharacterRead read})?
+  >
+  _ownTarget(
     Session session,
     SsoViewer before,
     SsoIdentityRow? selected,
@@ -707,6 +711,8 @@ final class SsoHandoff {
             (selected != null && !_usable(identity, selected))) {
           return null;
         }
+        final read = await key.ownCharacter(identity.characterId);
+        if (read == null) return null;
         return (
           identity: identity,
           assigned: await CharacterPermission.ownHolder(
@@ -714,6 +720,7 @@ final class SsoHandoff {
             identity.characterId,
             proof: digest,
           ),
+          read: read,
         );
       }),
     );
