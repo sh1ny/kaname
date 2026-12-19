@@ -27,10 +27,13 @@ stack runs it, and on Linux for development and tests.
 ## Run it
 
 You need Docker with Compose, and [mise](https://mise.jdx.dev/) to build the
-web app.
+web app. The three stack secrets below let the services start. To use the
+web app, also [configure EVE sign-in and account access](#test-both-sign-in-modes-locally)
+in `deploy/.env` before starting the stack.
 
 ```sh
-cp deploy/.env.example deploy/.env      # then replace every placeholder
+test -f deploy/.env || cp deploy/.env.example deploy/.env
+# Replace the placeholders and configure sign-in and access in deploy/.env.
 mise run stack:up                       # builds the web app, then docker compose up
 ```
 
@@ -328,8 +331,9 @@ On the web, sign-in sets the session as the `__Host-kaname-session` cookie.
 It is Secure, HttpOnly, SameSite=Strict and has no `Domain`, so only the
 exact host that set it receives it.
 
-Give Kaname a hostname of its own. Do not share the hostname with another
-service. Cookies ignore ports, so a service on another port of the same
+Serve the web app, `/api/` and `/auth/esi/` on the same origin. The scheme,
+hostname and port must all match for web sign-in. Give Kaname a hostname
+of its own. Cookies ignore ports, so a service on another port of the same
 hostname receives Kaname's session cookie. Separate ports are not enough.
 
 `http://localhost` is for local development only. It works because the server
@@ -591,8 +595,7 @@ check before activation.
    Fill the three required stack secrets with separate random values. In
    that ignored file, set the confidential app's client ID and enter its
    secret yourself. Generate a separate key with `openssl rand -base64 32`.
-   Leave `KANAME_ESI_SSO_ADMIN_CHARACTERS` unset unless you also want to test
-   the static-data admin controls. Never share the client secret or vault key.
+   Never share the client secret or vault key.
 
    ```dotenv
    KANAME_ESI_SSO_CLIENT_ID=your-stack-client-id
@@ -603,27 +606,42 @@ check before activation.
    KANAME_ESI_SCOPE_POLICY='{"revision":1,"enabledModules":["personalSkills"],"classes":{"characterSkills":"required"}}'
    ```
 
-3. Run `mise run stack:up` and open `http://localhost/`, not `127.0.0.1`.
-   Sign in through EVE. Back in Kaname, open **Settings → Account and characters**
-   and choose **More** on the character's card. Choose **Allow**, then
-   **Allow on EVE Online**. Approve as that character and return to Kaname.
-   **Read skills** shows a skill count and total skill points. Close Details
-   and check **Settings → Your EVE requests** for a successful
-   `GetCharactersCharacterIdSkills` entry.
-4. In a Linux desktop session with an unlocked keyring, start the native app:
+3. Give the test account access before opening Settings. On a fresh test
+   stack, set `KANAME_ORG_TREE=corporation:<id>` in `deploy/.env`, replacing
+   `<id>` with the test character's corporation ID. Set
+   `KANAME_MEMBER_STATE_RULES=tree=member`. This gives every character in
+   that corporation member status. On an existing install, use an account
+   that already has access instead of changing the [rules](#member-states).
+   You don't need `KANAME_ESI_SSO_ADMIN_CHARACTERS` for this test.
+4. Run `mise run stack:up` and open `http://localhost/`, not `127.0.0.1`.
+   Choose **Sign in with EVE Online** and approve in the new tab. Return
+   to Kaname when prompted. If you see the no-access page, choose
+   **Check again** after the server checks the character's affiliation.
+5. Open **Settings → Account and characters** and choose **More** on the
+   character's card. Choose **Allow**, then **Allow on EVE Online**.
+   Approve as that character and return to Kaname. Choose **Read skills**
+   and check the skill count and total skill points. Close the details
+   and open **Settings → Your EVE requests**. Look for **Read skills**
+   marked **Answered** for that character.
+6. In a Linux desktop session with an unlocked keyring, start the native app:
 
    ```sh
    mise exec -C app -- flutter run -d linux --dart-define=KANAME_SERVER_URL=http://localhost/api/
    ```
 
    On Windows, run the corresponding `-d windows` command from the Windows
-   checkout of the PR branch. In **Settings → EVE on this computer**, enter the
-   native app's public ID in **Native SSO client ID** and save it. Sign in
-   to the connected server as the same character. Check that the browser
-   names that character and Kaname signs you in without asking for a code.
-5. Open **Details** for the same character. Choose **Move reading to this
-   computer**, confirm the move and approve on EVE. This approval needs no
-   typed code. Choose **Read skills** and check the count and total skill
+   checkout. If the sign-in page names a different server, choose **Change**,
+   enter `http://localhost/api/` and choose **Use this server**. The saved
+   address takes precedence over `KANAME_SERVER_URL`.
+7. Keep Kaname open and sign in to the server as the same character. Check
+   that the browser names that character and Kaname signs you in without
+   asking for a code. Then open **Settings → EVE on this computer**, enter
+   the native application's public ID in **Native SSO client ID** and
+   choose **Save client ID**.
+8. Return to **Account and characters** and choose **More** on the same
+   character's card. Choose **Move reading to this computer**, confirm the
+   move and approve on EVE. This approval needs no typed code.
+   Choose **Read skills** and check the count and total skill
    points. Reopen Details in the web app. It should show **Another computer**
    and no read button. Back on the desktop, choose **Let your Kaname server
    read it**, then **Stop reading here**. Approve server access on EVE and

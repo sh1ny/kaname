@@ -2,13 +2,17 @@
 
 Kaname ("linchpin") is an open-source EVE Online corporation and alliance suite: one Flutter app for web, desktop and mobile, backed by Serverpod, with a personal console for every pilot.
 
-**Status:** M0 (walking skeleton) and M1 (static data pipeline) are complete;
-M2 (ESI platform and SSO) is in progress. The app has a responsive shell,
-static-data settings and offline type/system search, backed by the
-[self-host stack](deploy/README.md). The generated ESI client, shared request
-scheduler, scoped call history, encrypted token vault, EVE sign-in, skills
-reads and server/device holder handoff are implemented. The live CCP
-acceptance check is pending. See the [roadmap](openspec/roadmap.md).
+**Status:** M0 through M3 (identity and access) are complete. M4 (privacy
+and sync) is in progress. See the [roadmap](openspec/roadmap.md).
+
+On the [self-host stack](deploy/README.md), pilots can sign in with EVE,
+link characters, manage signed-in devices and read skills on the server or
+a desktop. Pilots with the right permissions can manage groups and access
+under Corp or update static data under Admin. The app can search types and
+systems offline.
+
+The ESI platform includes a generated client, a shared request scheduler,
+scoped call history and an encrypted token vault.
 
 ## Development
 
