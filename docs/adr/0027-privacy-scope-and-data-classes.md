@@ -58,7 +58,9 @@ Worker isolates hold no scope, bus or session, and send no reply. Their results 
 
 ### Enforcement
 
-A static check in `tools/kaname_tools` reads the server source and fails on any bypass: a personal table named outside a filtered table or a named entry point, a missing filter condition, an exit without a `Delivery` call, an unscoped run that copies data out, a direct bus subscription, or SQL text it cannot read. Runtime tests cover each delivery path.
+A static check in `tools/kaname_tools` reads the server source and fails on these bypasses: a personal table named outside a filtered table or a named entry point, a missing filter condition, an exit without a `Delivery` call, an unscoped run that copies data out, a direct bus subscription, or SQL text it cannot read. Runtime tests cover each delivery path.
+
+The check does not yet cover seven known gaps, listed under "Follow-up: bypass-check hardening" in the `privacy-scope` proposal. Among them are SQL inside the privacy directory and stream sends inside endpoint callbacks. Until the next change closes them, code on those paths needs a manual review against this ADR.
 
 ## Rejected
 
@@ -70,4 +72,4 @@ Without a sharing policy, nobody sees another account's personal data except thr
 
 No client endpoint serves a scoped topic yet. The first one must add its own stream admission limits and keep streams bearer-only.
 
-Every new read, reply or stream must go through the scope and `Delivery`, or the check fails. Each path needs that extra code, and a dropped owner filter fails the build instead of leaking data.
+Every new read, reply or stream must go through the scope and `Delivery`. Outside the known gaps the check fails the build when it does not. Each path needs that extra code, and a dropped owner filter fails the build instead of leaking data.

@@ -1508,6 +1508,23 @@ Future<void> deliver(RealtimeBus bus, Topic<int> topic) async {
       }
     });
 
+    test('a worker importing a bus library fails without naming a symbol', () {
+      final findings = _check({
+        'lib/src/workers/quiet.dart': '''
+import 'package:kaname_core/src/realtime_bus.dart';
+import '../realtime/serverpod_realtime_bus.dart';
+
+int answer() => 42;
+''',
+      });
+      expect(findings.map((f) => f.detail), [
+        'worker code names realtime_bus '
+            '(import package:kaname_core/src/realtime_bus.dart)',
+        'worker code names serverpod_realtime_bus '
+            '(import ../realtime/serverpod_realtime_bus.dart)',
+      ]);
+    });
+
     test('today\'s compute-worker imports pass', () {
       expect(
         _check({

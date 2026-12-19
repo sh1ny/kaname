@@ -962,6 +962,7 @@ List<Finding> workerRule(Context context, SourceFile file) {
         base.endsWith('_route') ||
         base == 'endpoints' ||
         base == 'serverpod_realtime_bus' ||
+        base == 'realtime_bus' ||
         context.facts.replyClasses.contains(model)) {
       flag(directive, base, 'import $uri');
     }
