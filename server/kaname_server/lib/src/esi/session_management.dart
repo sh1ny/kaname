@@ -167,6 +167,7 @@ extension SessionManagement on SsoSessions {
   /// clock sample its expiry was judged at. An expired session is deleted.
   Future<({LiveViewer viewer, bool targetOwned, List<Object?> facts})?>
   _pageActor(Opener open, SessionKey actor, int reservedAccount) async {
+    _onLiveLookup?.call();
     final current = await open.session.db.unsafeQuery(
       '''
       WITH c AS MATERIALIZED (SELECT ${SsoSessions._databaseUtc} AS at)

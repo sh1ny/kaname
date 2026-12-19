@@ -228,4 +228,14 @@ void main() {
     expect(reply.statusCode, 403, reason: reply.body);
     expect(body(reply), {'status': 'notAuthorized'});
   });
+
+  test('the devices page keeps its live-lookup count', () async {
+    // Design D6: the list reservation's lookup plus the page's own.
+    var lookups = 0;
+    f.onLiveLookup = () => lookups++;
+    addTearDown(() => f.onLiveLookup = null);
+    final reply = await f.post('sessions', '{}', bearer: f.main);
+    expect(reply.statusCode, 200, reason: reply.body);
+    expect(lookups, 2);
+  });
 }
