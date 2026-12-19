@@ -77,6 +77,7 @@ final class ScopedDeliveryHooks {
     this.afterRead,
     this.afterLocks,
     this.afterChecked,
+    this.afterSent,
     this.wakeProcessed,
     this.runEnded,
     this.checkBudget,
@@ -97,6 +98,10 @@ final class ScopedDeliveryHooks {
   /// Runs while the send-time check holds both locks and has found the
   /// session live and every subject current, before the hand-off.
   Future<void> Function(Transaction transaction)? afterChecked;
+
+  /// Runs after the hand-off, while the send-time check still holds both
+  /// locks and has not committed.
+  Future<void> Function(Transaction transaction)? afterSent;
 
   /// Runs once the stream has processed an allowed wake-up (its pending bit
   /// is set), not merely after the publish call returned.
@@ -384,6 +389,7 @@ final class ScopedDelivery<T> implements GatedStream {
     await _hooks?.afterChecked?.call(transaction);
     if (_superseded) return _Verdict.superseded;
     _controller.add(read.value);
+    await _hooks?.afterSent?.call(transaction);
     return _Verdict.sent;
   }
 

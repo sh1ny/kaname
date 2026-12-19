@@ -47,19 +47,19 @@ final class ScopedWakes {
 
   /// Publishes [messages] after their transaction committed.
   ///
-  /// A publication that fails ends the open streams of every pair in
-  /// [messages] and logs "wake-up lost". The failure is not rethrown.
+  /// A publication that fails ends the open streams of its own pair only and
+  /// logs "wake-up lost"; the other messages are still published. The
+  /// failure is not rethrown.
   Future<void> publishAfterCommit(Iterable<ScopedMessage> messages) async {
-    final unique = messages.toSet();
-    for (final message in unique) {
+    for (final message in messages.toSet()) {
       try {
         await bus.publish(topic, message);
       } on Object catch (error) {
         _log('scoped wake-up lost (${error.runtimeType})');
-        for (final lost in unique) {
-          gate.loseStreams((lost.account, lost.dataClass), StreamLoss.wakeLost);
-        }
-        return;
+        gate.loseStreams((
+          message.account,
+          message.dataClass,
+        ), StreamLoss.wakeLost);
       }
     }
   }

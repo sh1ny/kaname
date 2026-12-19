@@ -159,7 +159,10 @@ void main() {
         ]);
 
         // The same request through endpoint dispatch, with drill-down fields
-        // a caller might add: none of them reaches the read.
+        // a caller might add: none of them reaches the read. A fresh reader
+        // has no cached release, so the filtered request computes its own.
+        EsiCallLogReads(EsiCallLogStore(now: () => now))
+            .bind(session.serverpod);
         final caller = admin.build();
         addTearDown(caller.close);
         final call = await caller.serverpod.endpoints.getMethodCallContext(

@@ -349,6 +349,25 @@ void main() {
       expect(f.logs, anyElement(contains('wake-up lost')));
       expect(f.bus.active, 0, reason: 'the listener is removed');
     }, timeout: scopedHangGuard);
+    test('a failed publication closes only its own pair', () async {
+      final a = await f.signIn(409);
+      final b = await f.signIn(410);
+      final first = f.open(a.viewer);
+      final second = f.open(b.viewer);
+      await first.next();
+      await second.next();
+      final lost = ScopedMessage(DataClass.charactersAndAlts, b.viewer.account);
+      f.bus.failFor = (message) => message == lost;
+
+      await f.wakes.publishAfterCommit([
+        ScopedMessage(DataClass.charactersAndAlts, a.viewer.account),
+        lost,
+      ]);
+      await second.untilClosed();
+      await first.next();
+      expect(first.closed, isFalse, reason: 'its own wake-up succeeded');
+    }, timeout: scopedHangGuard);
+
     test('a publication that fails during a send-time check sends '
         'nothing', () async {
       final a = await f.signIn(409);
@@ -463,6 +482,7 @@ void main() {
       addTearDown(() {
         if (!release.isCompleted) release.complete();
       });
+      final sent = Barrier();
       final inbox = f.open(
         a.viewer,
         hooks: ScopedDeliveryHooks(
@@ -470,6 +490,7 @@ void main() {
             held.complete(await pidOf(tx));
             await release.future;
           },
+          afterSent: (_) => sent.hold(),
         ),
       );
       final holder = await held.future;
@@ -478,13 +499,14 @@ void main() {
       await f.untilBlockedBy(holder, revoked);
       expect(inbox.arrived, isEmpty, reason: 'not yet handed off');
       release.complete();
+      await sent.reached;
+      await inbox.next();
+      // Design D4: the result was handed off while the check still held the
+      // lock the revocation waits for.
+      await f.untilBlockedBy(holder, revoked);
+      sent.release();
       await revoked;
-
-      expect(
-        inbox.arrived,
-        hasLength(1),
-        reason: 'the send came before the revocation committed',
-      );
+      expect(inbox.arrived, hasLength(1));
     }, timeout: scopedHangGuard);
 
     test('unlinked alt\'s held result is not sent when the unlink holds '
@@ -564,6 +586,7 @@ void main() {
       addTearDown(() {
         if (!release.isCompleted) release.complete();
       });
+      final sent = Barrier();
       final inbox = f.open(
         a.viewer,
         hooks: ScopedDeliveryHooks(
@@ -571,6 +594,7 @@ void main() {
             held.complete(await pidOf(tx));
             await release.future;
           },
+          afterSent: (_) => sent.hold(),
         ),
       );
       final checker = await held.future;
@@ -578,11 +602,14 @@ void main() {
       final writing = unlinking(a.viewer.account, 410);
       await f.untilBlockedBy(checker, writing);
       release.complete();
+      await sent.reached;
+      expect(await inbox.next(), [mine, alts]);
+      // Design D4: the old result went out while the unlink still waited.
+      await f.untilBlockedBy(checker, writing);
+      sent.release();
       final writer = await writing;
       writer.commit();
       await writer.done;
-
-      expect(await inbox.next(), [mine, alts]);
     }, timeout: scopedHangGuard);
 
     test('cancel removes the listener and drops the read', () async {

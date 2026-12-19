@@ -118,13 +118,18 @@ final class SpyBus implements RealtimeBus {
   /// Whether the next [publish] throws.
   bool failPublish = false;
 
+  /// Whether [publish] throws for one message.
+  bool Function(Object? message)? failFor;
+
   /// Every message published through this bus, successful or not.
   final List<Object?> published = [];
 
   @override
   Future<void> publish<T>(Topic<T> topic, T message) async {
     published.add(message);
-    if (failPublish) throw StateError('publish failed');
+    if (failPublish || (failFor?.call(message) ?? false)) {
+      throw StateError('publish failed');
+    }
     await inner.publish(topic, message);
   }
 
