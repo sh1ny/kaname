@@ -209,6 +209,10 @@ Every reply, route response, stream send and public bus delivery SHALL take its 
 - **WHEN** a member who neither holds the access-admin right nor manages a group asks for the group index
 - **THEN** the reply is a denial and names no group, grant or other account
 
+#### Scenario: A token refresh outside an admitted vault operation
+- **WHEN** code asks for a vault refresh outside a vault operation that a read of that character opened, or a request's own read tries to refresh
+- **THEN** the request fails, no refresh step runs, and only the vault's own result ever leaves an admitted operation
+
 ### Requirement: A check fails on any bypass
 `mise run check` and CI SHALL run a bypass check over the server's `lib` and `bin` code. It SHALL fail on any exit that skips the delivery call, any read of a personal table outside the scope's filtered tables or an internal run, any internal run whose data escapes other than sealed, and any bus subscription outside the privacy module. Stream sends inside an endpoint's callbacks are checked from the next change on.
 
@@ -243,6 +247,10 @@ Every reply, route response, stream send and public bus delivery SHALL take its 
 #### Scenario: Required work still passes
 - **WHEN** fixtures shaped like the live-session lookup, the affiliation sweep, route totals, sign-in and the assignment search run through the check
 - **THEN** none of them is a finding
+
+#### Scenario: A vault call outside an admitted operation
+- **WHEN** a fixture takes, inspects or parks a vault token outside a read's vault operation, or makes a refresh read outside the vault store and the grant check
+- **THEN** the check fails and names the call
 
 #### Scenario: A direct subscription
 - **WHEN** a fixture subscribes to a public or scoped topic outside the privacy module

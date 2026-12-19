@@ -55,6 +55,8 @@ The second pre-ship review found seven ways the bypass check could miss our own 
 - the public-stream fixture does not test removing the scope check;
 - the admission fixtures accept generic reads anywhere in their two trusted files.
 
+From the tenth pre-ship review on, a new P1 that is only a gap in the bypass check itself (under `tools/kaname_tools`) joins this list without a fix round, and the design and the bypass requirement name it (owner, 2026-12-19). Every other must-fix finding is still fixed in this change.
+
 ## Decision Making
 
 DECISION_MAKING: all
@@ -62,7 +64,7 @@ DECISION_MAKING: all
 
 ### S1: One pull request
 
-- **Choice:** Ship the classes, the scope, the moved reads, the 5-member rule, scoped topics and the bypass check in one PR. The estimate is 12,000 to 18,000 changed lines without generated code, under GitHub's 20,000-line limit. During apply the limit rose to 23,000 hand-written lines, generated migration snapshots not counted (owner item 523 and Ormy overnight, 2026-12-18), then to 25,500 for the D14 fixes (owner, 2026-12-19), then to 26,000 for the seventh pre-ship review round if it needs the room (owner, 2026-12-19).
+- **Choice:** Ship the classes, the scope, the moved reads, the 5-member rule, scoped topics and the bypass check in one PR. The estimate is 12,000 to 18,000 changed lines without generated code, under GitHub's 20,000-line limit. During apply the limit rose to 23,000 hand-written lines, generated migration snapshots not counted (owner item 523 and Ormy overnight, 2026-12-18), then to 25,500 for the D14 fixes (owner, 2026-12-19), then to 26,000 for the seventh pre-ship review round if it needs the room (owner, 2026-12-19), then to 26,500 for the tenth round's D8 vault-admission fix (owner, 2026-12-19).
 - **Rejected:** Splitting the scope and the bypass check apart: a check with no scope has nothing to enforce, and a scope with no check is the drift ADR 0006 rejects.
 - **Reversal cost:** low
 - **Important:** no
