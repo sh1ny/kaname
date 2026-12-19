@@ -29,9 +29,9 @@ abstract final class Delivery {
   ///
   /// Throws an [ArgumentError] when the outcome's type is not catalogued as
   /// an outcome ([protocolModels] of kind [ModelKind.outcome], or
-  /// [serverOutcomes]).
+  /// [serverOutcomes]), or when [OwnRead.run] sealed it (design D14).
   static T outcome<T>(Sealed<T> sealed) {
-    final value = sealed._value;
+    final value = _notOwnRead(sealed)._value;
     final name = '${value.runtimeType}';
     if (protocolModels[name] != ModelKind.outcome &&
         !serverOutcomes.contains(name)) {
@@ -78,7 +78,7 @@ abstract final class Delivery {
     Session recipient,
     Sealed<IssuedCredential> sealed,
   ) {
-    if (!identical(sealed._recipient, recipient)) {
+    if (!identical(_notOwnRead(sealed)._recipient, recipient)) {
       throw ArgumentError.value(sealed, 'sealed', 'issued to another request');
     }
     return sealed._value.reply;
@@ -102,12 +102,13 @@ abstract final class Delivery {
   /// An [AccountsAggregate] goes out only when its eligible distinct accounts
   /// reach [threshold]; a group below it is left out with no marker, count
   /// or reason. A [PublicAggregate] always goes out. Only the groups' values
-  /// leave: never the account counts.
+  /// leave: never the account counts. Throws an [ArgumentError] for a value
+  /// [OwnRead.run] sealed (design D14).
   static List<T> release<T>(
     Sealed<List<AggregateRow<T>>> aggregate,
     PrivacyThreshold threshold,
   ) => [
-    for (final row in aggregate._value)
+    for (final row in _notOwnRead(aggregate)._value)
       if (switch (row) {
         AccountsAggregate(:final eligibleAccounts) => threshold.released(
           eligibleAccounts,
@@ -116,6 +117,15 @@ abstract final class Delivery {
       })
         row.value,
   ];
+
+  /// Throws for a value an own-account read sealed: it opens only through
+  /// [OwnRead.open], for the request that ran the read (design D14).
+  static Sealed<T> _notOwnRead<T>(Sealed<T> sealed) {
+    if (sealed._ownRead) {
+      throw ArgumentError.value(sealed, 'sealed', 'an own-account read');
+    }
+    return sealed;
+  }
 
   static T _plain<T>(T value) {
     if (value is Sealed<Object?>) {

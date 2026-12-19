@@ -2,9 +2,11 @@
 // made in. These tests use hand-written fakes that record the one database
 // call a scoped query makes; the fragments' SQL is tested in fragments_test.
 import 'package:kaname_core/kaname_core.dart';
+import 'package:kaname_server/src/generated/protocol.dart' show AccessStatus;
 import 'package:kaname_server/src/privacy/catalogue.dart';
 import 'package:kaname_server/src/privacy/fragments.dart';
 import 'package:kaname_server/src/privacy/privacy_scope.dart';
+import 'package:kaname_server/src/privacy/privacy_threshold.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -288,6 +290,25 @@ void main() {
         throwsArgumentError,
       );
       expect(session.db.calls, isEmpty);
+    });
+
+    test('a result leaves through no other delivery exit', () async {
+      final scope = await scopeFor(41);
+      Future<Sealed<T>> own<T>(T value) =>
+          OwnRead.run(session, scope.readKey(), (key) async => value);
+      final status = await own(AccessStatus.ok);
+      expect(() => Delivery.outcome(status), throwsArgumentError);
+      expect(
+        Delivery.outcome(sealForTesting(AccessStatus.ok)),
+        AccessStatus.ok,
+      );
+      final rows = await own([const PublicAggregate<int>(1)]);
+      final threshold = readPrivacyThreshold(const <String, String>{});
+      expect(() => Delivery.release(rows, threshold), throwsArgumentError);
+      final credential = await own(
+        const IssuedCredential(<String, Object?>{'a': 1}),
+      );
+      expect(() => Delivery.issue(session, credential), throwsArgumentError);
     });
 
     test('a run refuses a key from another request', () async {
