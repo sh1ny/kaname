@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:kaname_server/src/esi/server_esi_vault.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart'
+    show CharacterRead;
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -49,17 +51,23 @@ void main() {
         final b = make(exchange);
         const character = 0x180000001;
         final results = await Future.wait([
-          a.activate(
-            character: character,
-            holder: _server,
-            expectedGeneration: 0,
-            refreshToken: _initial,
+          _admitted(
+            character,
+            () => a.activate(
+              character: character,
+              holder: _server,
+              expectedGeneration: 0,
+              refreshToken: _initial,
+            ),
           ),
-          b.activate(
-            character: character,
-            holder: _device,
-            expectedGeneration: 0,
-            refreshToken: _rotated,
+          _admitted(
+            character,
+            () => b.activate(
+              character: character,
+              holder: _device,
+              expectedGeneration: 0,
+              refreshToken: _rotated,
+            ),
           ),
         ]);
         final winner = results
@@ -71,7 +79,10 @@ void main() {
           holder: winner.holder == _server ? _device : _server,
           generation: winner.generation,
         );
-        expect(await b.bearer(loser), _failure(VaultFailureReason.notHolder));
+        expect(
+          await _admitted(loser.character, () => b.bearer(loser)),
+          _failure(VaultFailureReason.notHolder),
+        );
         expect(calls, isEmpty);
         final rows = await session.db.unsafeQuery(
           'SELECT count(*) FROM esi_token_vault',
@@ -96,19 +107,25 @@ void main() {
           final b = make((_, _) async => fail('competitor sent a refresh'));
           const character = 43;
           final auth = _success(
-            await a.activate(
-              character: character,
-              holder: _server,
-              expectedGeneration: 0,
-              refreshToken: _initial,
+            await _admitted(
+              character,
+              () => a.activate(
+                character: character,
+                holder: _server,
+                expectedGeneration: 0,
+                refreshToken: _initial,
+              ),
             ),
           );
           final before = await _raw(session, character);
-          final result = a.bearer(auth);
+          final result = _admitted(auth.character, () => a.bearer(auth));
           expect(await arrived.future, _initial);
-          expect(await b.bearer(auth), _failure(VaultFailureReason.busy));
           expect(
-            await b.readBearer(auth),
+            await _admitted(auth.character, () => b.bearer(auth)),
+            _failure(VaultFailureReason.busy),
+          );
+          expect(
+            await _admitted(auth.character, () => b.readBearer(auth)),
             _failure(VaultFailureReason.refreshRequired),
           );
           release.complete(
@@ -125,18 +142,22 @@ void main() {
               expect(row, isNot(contains(secret)));
             }
           }
-          expect(_success(await b.bearer(auth)).token, _access);
+          expect(
+            _success(await _admitted(auth.character, () => b.bearer(auth)))
+                .token,
+            _access,
+          );
           now = now.add(const Duration(minutes: 1));
           final restarted = make((_, token) async {
             expect(token, _rotated);
             return const VaultRefreshInvalidGrant();
           });
           expect(
-            await restarted.bearer(auth),
+            await _admitted(auth.character, () => restarted.bearer(auth)),
             _failure(VaultFailureReason.reLoginRequired),
           );
           expect(
-            await b.bearer(auth),
+            await _admitted(auth.character, () => b.bearer(auth)),
             _failure(VaultFailureReason.reLoginRequired),
           );
         },
@@ -156,11 +177,14 @@ CHECK ("characterId" <> 44 OR "leaseUntil" IS NOT NULL) NOT VALID
           );
         });
         final auth = _success(
-          await a.activate(
-            character: character,
-            holder: _server,
-            expectedGeneration: 0,
-            refreshToken: _initial,
+          await _admitted(
+            character,
+            () => a.activate(
+              character: character,
+              holder: _server,
+              expectedGeneration: 0,
+              refreshToken: _initial,
+            ),
           ),
         );
         addTearDown(
@@ -168,7 +192,7 @@ CHECK ("characterId" <> 44 OR "leaseUntil" IS NOT NULL) NOT VALID
             'ALTER TABLE esi_token_vault DROP CONSTRAINT IF EXISTS vault_fixture_fail_completion',
           ),
         );
-        final result = await a.bearer(auth);
+        final result = await _admitted(auth.character, () => a.bearer(auth));
         expect(result, _failure(VaultFailureReason.unavailable));
         expect('$result', isNot(contains('vault_fixture_fail_completion')));
         expect('$result', isNot(contains(_access)));
@@ -176,7 +200,7 @@ CHECK ("characterId" <> 44 OR "leaseUntil" IS NOT NULL) NOT VALID
         expect('$result', isNot(contains(key)));
         final b = make((_, _) async => fail('unexpected exchange'));
         expect(
-          await b.readBearer(auth),
+          await _admitted(auth.character, () => b.readBearer(auth)),
           _failure(VaultFailureReason.refreshRequired),
         );
       }, timeout: const Timeout(Duration(minutes: 3)));
@@ -203,3 +227,10 @@ T _success<T>(VaultResult<T> result) => switch (result) {
 
 Matcher _failure(VaultFailureReason reason) => isA<VaultFailure<Object?>>()
     .having((value) => value.reason, 'reason', reason);
+
+/// Runs [operation] as a vault operation an admitted read opened for
+/// [character] (design D8).
+Future<R> _admitted<R extends VaultResult<Object?>>(
+  int character,
+  Future<R> Function() operation,
+) => CharacterRead.forTest(1, character).vault(operation);
