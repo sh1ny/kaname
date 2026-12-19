@@ -691,7 +691,7 @@ void _reference(
   final init = name == null
       ? null
       : (e is SimpleIdentifier ? localInitializer(e, name) : null) ??
-            tree.constants[name];
+            tree.constant(name, e, owner: _ownerOf(e));
   if (name != null && init != null && seen.add(name)) {
     _resolve(tree, init, sql, seen);
     seen.remove(name);
@@ -803,7 +803,7 @@ void _hole(Tree tree, Expression e, ResolvedSql sql, Set<String> seen) {
       _resolve(tree, init, sql, seen);
       return;
     }
-    if (tree.constants[e.name] case final constant?
+    if (tree.constant(e.name, e) case final constant?
         when _isStringConstant(constant) || constant is SimpleIdentifier) {
       if (seen.add(e.name)) {
         _resolve(tree, constant, sql, seen);
@@ -820,7 +820,7 @@ void _hole(Tree tree, Expression e, ResolvedSql sql, Set<String> seen) {
     final name = e is PrefixedIdentifier
         ? e.identifier.name
         : (e as PropertyAccess).propertyName.name;
-    if (tree.constants[name] case final constant?
+    if (tree.constant(name, e, owner: _ownerOf(e)) case final constant?
         when _isStringConstant(constant)) {
       _resolve(tree, constant, sql, seen);
       return;
@@ -847,9 +847,19 @@ bool _isNumber(Tree tree, Expression e, Set<String> seen) => switch (e) {
     _isNumber(tree, leftOperand, seen) && _isNumber(tree, rightOperand, seen),
   SimpleIdentifier(:final name) =>
     seen.add(name) &&
-        tree.constants[name] != null &&
-        _isNumber(tree, tree.constants[name]!, seen),
+        switch (tree.constant(name, e)) {
+          final constant? => _isNumber(tree, constant, seen),
+          null => false,
+        },
   _ => false,
+};
+
+/// The type a prefixed reference such as `Fragments.sql` names, or `null`
+/// for an unprefixed one.
+String? _ownerOf(Expression e) => switch (e) {
+  PrefixedIdentifier(:final prefix) => prefix.name,
+  PropertyAccess(:final target?) => target.toSource(),
+  _ => null,
 };
 
 bool _isStringConstant(Expression e) =>

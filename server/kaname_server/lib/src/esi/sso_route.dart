@@ -1094,10 +1094,13 @@ final class SsoRoute {
           ),
         );
         budget.remaining();
-        return _json(200, {
-          'status': 'wrongCharacter',
-          'characterName': ?other?.characterName,
-        });
+        return _json(
+          200,
+          Delivery.scoped(scope, {
+            'status': 'wrongCharacter',
+            'characterName': ?other?.characterName,
+          }),
+        );
       },
       settings: const TransactionSettings(
         isolationLevel: IsolationLevel.repeatableRead,

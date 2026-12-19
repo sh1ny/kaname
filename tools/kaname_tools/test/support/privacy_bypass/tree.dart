@@ -5,6 +5,7 @@ library;
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/source/line_info.dart';
+import 'package:path/path.dart' as p;
 
 /// One finding of the check.
 final class Finding {
@@ -61,6 +62,7 @@ final class Tree {
   /// Indexes [files].
   Tree(this.files) {
     for (final file in files) {
+      _libraries[file.unit] = _libraryOf(file);
       for (final declaration in file.unit.declarations) {
         _index(declaration, file);
       }
@@ -70,8 +72,46 @@ final class Tree {
   /// The files, in a stable order.
   final List<SourceFile> files;
 
-  /// Top-level and static `const` or `final` initializers by name.
-  final Map<String, Expression> constants = {};
+  /// Top-level and static `const` or `final` initializers by name, with the
+  /// library and the type that declare each.
+  final Map<String, List<_Constant>> _constants = {};
+
+  /// The library each parsed unit belongs to: its own path, or for a part
+  /// file the path of the library it is part of.
+  final Map<CompilationUnit, String> _libraries = {};
+
+  /// The initializer [name] refers to at [from], or `null` when no
+  /// declaration matches or more than one could.
+  ///
+  /// [owner] is the type a prefixed reference names. Unprefixed, a static
+  /// field of the enclosing type wins, then a top-level constant of the same
+  /// library. A private name never resolves to another library; a public one
+  /// resolves there only when exactly one library declares it.
+  Expression? constant(String name, AstNode from, {String? owner}) {
+    final all = _constants[name] ?? const <_Constant>[];
+    final library = _libraries[from.root];
+    Expression? only(Iterable<_Constant> found) =>
+        found.length == 1 ? found.single.init : null;
+    bool here(_Constant c) => c.library == library;
+    if (owner != null) {
+      final typed = all.where((c) => c.owner == owner);
+      final local = typed.where(here);
+      return only(local.isNotEmpty ? local : typed);
+    }
+    final enclosing = from
+        .thisOrAncestorOfType<ClassDeclaration>()
+        ?.namePart
+        .typeName
+        .lexeme;
+    if (enclosing != null) {
+      final field = all.where((c) => here(c) && c.owner == enclosing);
+      if (field.isNotEmpty) return only(field);
+    }
+    final top = all.where((c) => c.owner.isEmpty);
+    final local = top.where(here);
+    if (local.isNotEmpty) return only(local);
+    return name.startsWith('_') ? null : only(top);
+  }
 
   /// Names of variables annotated `@admissionSlot`.
   final Set<String> admissionSlots = {};
@@ -393,7 +433,11 @@ final class Tree {
       if (slot) admissionSlots.add(variable.name.lexeme);
       if (attempt != null) _attemptSlot(attempt, list, variable, file, owner);
       if ((list.isConst || list.isFinal) && variable.initializer != null) {
-        constants[variable.name.lexeme] = variable.initializer!;
+        (_constants[variable.name.lexeme] ??= []).add((
+          init: variable.initializer!,
+          library: _libraryOf(file),
+          owner: owner,
+        ));
       }
     }
   }
@@ -444,4 +488,24 @@ final class Tree {
     ));
     (attemptSlots[file.path] ??= {})[variable.name.lexeme] = owner;
   }
+}
+
+/// A `const` or `final` initializer, the library that declares it and the
+/// type it is a field of (empty at top level).
+typedef _Constant = ({Expression init, String library, String owner});
+
+/// The library [file] belongs to: its own path, or the path its `part of`
+/// directive names.
+String _libraryOf(SourceFile file) {
+  for (final directive in file.unit.directives) {
+    if (directive case PartOfDirective(:final uri?)) {
+      final target = uri.stringValue;
+      if (target != null) {
+        return p.posix.normalize(
+          p.posix.join(p.posix.dirname(file.path), target),
+        );
+      }
+    }
+  }
+  return file.path;
 }

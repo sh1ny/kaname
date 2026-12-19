@@ -892,8 +892,13 @@ List<Finding> busRule(Context context, SourceFile file) {
     final target = call.target?.toSource() ?? '';
     switch (call.name) {
       case 'subscribe' when call.target != null:
+        final topic = call.positional.firstOrNull?.toSource() ?? 'no topic';
         findings.add(
-          file.find(node, 9, '$target.subscribe outside the privacy module'),
+          file.find(
+            node,
+            9,
+            '$target.subscribe($topic) outside the privacy module',
+          ),
         );
       case 'addListener' || 'createStream'
           when target.endsWith('messages') && file.path != adapter:

@@ -276,6 +276,35 @@ const _sql = 'SELECT * FROM access_group_member';
       ]);
     });
 
+    test('a same-named constant elsewhere hides no personal read', () {
+      // Each private `_sql` belongs to its own library, and each `sql` field
+      // to its own class: neither may stand in for the other.
+      final findings = _check({
+        'lib/src/esi/reads.dart': r'''
+Future<void> bypass(Session session) async {
+  await session.db.unsafeQuery(_sql);
+  await session.db.unsafeQuery(Reads.sql);
+}
+const _sql = 'SELECT * FROM esi_identity';
+class Reads {
+  static const sql = 'SELECT * FROM esi_session';
+  static Future<void> run(Session session) => session.db.unsafeQuery(sql);
+}
+class Other {
+  static const sql = 'SELECT 1';
+}
+''',
+        'lib/src/esi/zz_other.dart': r'''
+const _sql = 'SELECT 1';
+''',
+      });
+      expect(findings.map((f) => f.toString()), [
+        'lib/src/esi/reads.dart:2 rule 2: unsafeQuery names personal table esi_identity',
+        'lib/src/esi/reads.dart:3 rule 2: unsafeQuery names personal table esi_session',
+        'lib/src/esi/reads.dart:8 rule 2: unsafeQuery names personal table esi_session',
+      ]);
+    });
+
     test('generated rows and tables of personal tables fail', () {
       final findings = _one('''
 Future<void> bypass(Session session) async {
@@ -1248,13 +1277,15 @@ final class Mirror {
       final findings = _one('''
 Stream<int> watch(Session session, RealtimeBus bus) {
   final direct = bus.subscribe(staticDataTopic);
+  final scoped = bus.subscribe(scopedTestTopic);
   session.messages.addListener('x', (m) {});
   final made = session.messages.createStream<int>('y');
   return direct;
 }
 ''', path: 'lib/src/static_data/stream.dart');
       expect(findings.map((f) => f.detail), [
-        'bus.subscribe outside the privacy module',
+        'bus.subscribe(staticDataTopic) outside the privacy module',
+        'bus.subscribe(scopedTestTopic) outside the privacy module',
         'session.messages.addListener outside the bus adapter',
         'session.messages.createStream outside the bus adapter',
       ]);
@@ -1271,7 +1302,7 @@ Stream<BundleAnnouncement> announcements(Session session) {
 }
 ''', path: 'lib/src/static_data/static_data_endpoint.dart');
       expect(findings.map((f) => f.detail), [
-        'bus.subscribe outside the privacy module',
+        'bus.subscribe(staticDataTopic) outside the privacy module',
       ]);
     });
 
