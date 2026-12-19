@@ -126,7 +126,7 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 
 ## 8. Bypass check and performance budget
 
-- [ ] 8.1 Write `tools/kaname_tools/test/privacy_bypass_test.dart` with the 15 rules and their fixtures, including D14's key-holder, credential, proof and attempt-map rules (rows Character-derived data, A check fails on any bypass, Worker code reaching for delivery), run it against the tree and fix every finding in the server code, moving the sign-in and character-management reads onto `OwnRead.run` (D14) with integration tests that a foreign and a missing character read alike. Verify: the test passes and `mise run check` passes; flip the rows green.
+- [ ] 8.1 Write `tools/kaname_tools/test/privacy_bypass_test.dart` with the 15 rules and their fixtures, including D14's key-holder, credential, proof and attempt-map rules (rows Character-derived data, A check fails on any bypass, Worker code reaching for delivery), run it against the tree and fix every finding in the server code, moving the sign-in and character-management reads onto `OwnRead.run` (D14), extracting `SsoRoute._sweepExpired`, storing a `ProvenCharacter` in the attempt, with integration tests that a foreign and a missing character read alike, that `OwnRead.open` refuses another request, and that an expired proven key is refused. Verify: the test passes and `mise run check` passes; flip the rows green.
 - [ ] 8.2 Verify A2 with `server/kaname_server/benchmark/privacy_scope_benchmark.dart` against the test database (ask the owner first; run only when the gaming check exits 0). Budget: no added lookup and at most 5% on the median. Record the result in the PR.
 
 ## 9. Integration checks

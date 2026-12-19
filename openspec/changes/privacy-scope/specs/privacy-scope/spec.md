@@ -195,7 +195,7 @@ The aggregate threshold SHALL default to 5 and SHALL be raised only through the 
 - **THEN** start fails with a message naming the setting
 
 ### Requirement: Data read without a scope stays sealed
-Every endpoint reply, route response, stream send and public bus delivery SHALL take its value from the privacy module's delivery call. Data read without a scope SHALL come back sealed, and only the privacy module SHALL open it, for six named cases: making a scope, an admission decision about the caller's own standing, an issued credential, an aggregate that passed the threshold, the outcome of the caller's own mutation on a target they may act on, and a background job's end state.
+Every reply, route response, stream send and public bus delivery SHALL take its value from the privacy module's delivery call. Data read without a scope SHALL come back sealed, and only the privacy module SHALL open it, for seven named cases: making a scope, an admission about the caller's own standing, an issued credential, an aggregate past the threshold, the outcome of the caller's own mutation, a background job's end state, and a read of the caller's own account for its own request.
 
 #### Scenario: Sign-in result goes to its own request
 - **WHEN** a pilot completes sign-in while another session of a different account is open
