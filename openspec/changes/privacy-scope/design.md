@@ -114,13 +114,22 @@ The proposal says why. What the approach builds on:
 
      Failing fixtures read a caller-chosen character through admission, write through admission, call `CapabilityGate.reading` with only a permit, step outside background work, call `LiveSessions.found` in a route, build an `AuthenticationInfo` in a route, call `updateAuthenticated`, make a `SessionKey` from a caller-sent string or by a cast, call `LiveViewer.forTest` in `lib/`, keep `scope.readKey()` in a variable, build a `CcpJwtVerifier` in a route, make a `ProvenCharacter` from a stored identity, and break each D14 rule.
 
+  **Deferred to the next change** (owner, 2026-12-19): seven parts of the rules above ship with the next change, not this one. They harden the check against the privacy module's own internal APIs. Until then:
+  - rule 15's `CapabilityGate.reading` takes no `AssignmentScope` argument;
+  - rule 15 trusts admission anywhere in `capability_gate.dart` and `sso_sessions.dart`, not only in the named functions;
+  - rule 2 skips every file under `lib/src/privacy/`, not only `fragments.dart` and the entry-point callbacks;
+  - rule 7's no-copy and no-throw checks don't cover `OwnRead` callbacks;
+  - rule 6 doesn't count an `OwnKey` parameter or an `OwnRead.open` result as a holder;
+  - rule 5 doesn't check stream sends inside an endpoint's callbacks;
+  - no fixture removes only the public stream's scope check while keeping its subscription.
+
   Every rule has failing fixtures and production-shaped passing ones. The failing fixtures include:
   - a foreign-character existence flag from an internal run sent through a route;
   - a skill total and a member state enum read in an internal run;
   - a generic projection helper returning rows to a route;
   - an internal run copying a result into an outer list;
   - removing each predicate condition from a real fragment;
-  - the public stream without its scope check.
+  - the public stream subscribed outside the privacy module.
 
   The failing fixtures also include taking that existence flag out through a `Sealed` value outside a run, and through success against a thrown exception. The passing fixtures mirror whole workflows through to their final reply:
   - the live-session resolver, route totals with its per-response seal check, and roster labels;

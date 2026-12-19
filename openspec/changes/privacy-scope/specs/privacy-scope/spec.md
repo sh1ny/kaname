@@ -210,7 +210,7 @@ Every reply, route response, stream send and public bus delivery SHALL take its 
 - **THEN** the reply is a denial and names no group, grant or other account
 
 ### Requirement: A check fails on any bypass
-`mise run check` and CI SHALL run a bypass check over the server's `lib` and `bin` code. It SHALL fail on any exit that skips the delivery call, any read of a personal table outside the scope's filtered tables or an internal run, any internal run whose data escapes other than sealed, and any bus subscription outside the privacy module.
+`mise run check` and CI SHALL run a bypass check over the server's `lib` and `bin` code. It SHALL fail on any exit that skips the delivery call, any read of a personal table outside the scope's filtered tables or an internal run, any internal run whose data escapes other than sealed, and any bus subscription outside the privacy module. Stream sends inside an endpoint's callbacks are checked from the next change on.
 
 #### Scenario: The current tree passes
 - **WHEN** the check runs on the change's server code
@@ -245,7 +245,7 @@ Every reply, route response, stream send and public bus delivery SHALL take its 
 - **THEN** none of them is a finding
 
 #### Scenario: A direct subscription
-- **WHEN** a fixture subscribes to a public or scoped topic outside the privacy module, or keeps the public stream's subscription but drops its scope check
+- **WHEN** a fixture subscribes to a public or scoped topic outside the privacy module
 - **THEN** the check fails and names the topic
 
 #### Scenario: SQL text the check cannot read

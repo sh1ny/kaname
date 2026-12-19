@@ -41,11 +41,11 @@ Branch gate: the workspace already had `feat/privacy-scope`. The gate stops on "
 
 ### Review scope
 
-The review covers the behaviour this change adds or changes for real users and callers. That is every privacy-classed read, reply, stream and bus delivery, the 5-member rule and the bypass check, including a member trying to see another member's data through any address, stream or search. Extra safeguards against our own code misusing an internal API are advisory.
+The review covers the behaviour this change adds or changes for real users and callers. That is every privacy-classed read, reply, stream and bus delivery, the 5-member rule and the bypass check, including a member trying to see another member's data through any address, stream or search.
 
 ### Follow-up: bypass-check hardening
 
-The second pre-ship review found seven ways the bypass check could miss our own code misusing an internal API. The owner moved them to the next change (2026-12-19); this change does not build them:
+The second pre-ship review found seven ways the bypass check could miss our own code misusing an internal API. The owner moved them to the next change (2026-12-19); this change does not build them, and design D2 and the bypass requirement say so:
 
 - assignment reads take a plain admission callback, not an `AssignmentScope`;
 - the SQL rule skips the whole privacy directory, not only `fragments.dart`;
