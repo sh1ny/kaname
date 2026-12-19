@@ -43,7 +43,28 @@ const _queries = {
 };
 
 /// The session-row readers that may call `LiveSessions.found`.
-const _finders = {'_live', '_select', '_pageActor', 'readExactProjection'};
+const _finders = {
+  ('sso_sessions.dart', 'SsoSessions', '_live'),
+  ('sso_sessions.dart', 'SsoSessions', '_select'),
+  ('sso_sessions.dart', 'SsoSessions', 'readExactProjection'),
+  ('session_management.dart', 'SessionManagement', '_pageActor'),
+};
+
+/// The file, class or extension, and name of the function enclosing [node]
+/// that declares a method or function by name.
+(String, String, String?) _placeOf(String file, AstNode node) {
+  final function = enclosingFunctions(node)
+      .where((f) => functionName(f) != '(closure)')
+      .firstOrNull;
+  final container = switch (node.thisOrAncestorMatching(
+    (n) => n is ClassDeclaration || n is ExtensionDeclaration,
+  )) {
+    ClassDeclaration(:final namePart) => namePart.typeName.lexeme,
+    ExtensionDeclaration(:final name?) => name.lexeme,
+    _ => '',
+  };
+  return (file, container, function == null ? null : functionName(function));
+}
 
 /// Sign-in issuance and transfer, which take verified claims with an opener.
 const _claimTakers = {'signIn', '_signIn', 'transferRefresh', 'transferLocked'};
@@ -65,7 +86,6 @@ List<Finding> ownRule(Context context, SourceFile file) {
   for (final call in _every<MethodInvocation>(file.unit)) {
     final method = call.methodName.name;
     final owner = call.target?.toSource();
-    final where = enclosingFunctions(call).map(functionName).firstOrNull;
     if (shipped &&
         method == 'forTest' &&
         owner != 'Opener' &&
@@ -85,14 +105,15 @@ List<Finding> ownRule(Context context, SourceFile file) {
     if (method == 'CcpJwtVerifier' && name != 'server_sso.dart') {
       add(call, 15, 'CcpJwtVerifier built outside server_sso.dart');
     }
+    final place = _placeOf(name, call);
     if ((method == 'AuthenticationInfo' && owner == null ||
             method == 'updateAuthenticated') &&
-        where != 'authenticate') {
+        place != ('sso_sessions.dart', 'SsoSessions', 'authenticate')) {
       add(call, 15, '$method outside SsoSessions.authenticate');
     }
     if (method == 'found' &&
         owner == 'LiveSessions' &&
-        !_finders.contains(where)) {
+        !_finders.contains(place)) {
       add(call, 15, 'LiveSessions.found outside the session-row readers');
     }
     if (method == 'fromProof' &&

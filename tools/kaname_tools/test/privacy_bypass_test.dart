@@ -324,6 +324,38 @@ const _sql = 'SELECT * FROM access_group_member';
       ]);
     });
 
+    test('a database handle with any name is a database call', () {
+      final findings = _one(r'''
+Future<void> bypass(Pool pool, Connection link, String text) async {
+  await pool.execute(_statement);
+  await link.execute(text);
+}
+const _statement = 'SELECT * FROM esi_identity';
+''', path: 'lib/src/esi/pooled.dart');
+      expect(findings.map((f) => '${f.rule}:${f.line}'), ['2:2', '3:3']);
+    });
+
+    test('a same-named refresh or mutate elsewhere is no entry point', () {
+      final findings = _one(r'''
+Future<void> reads(Session session, Cache cache, Store store) async {
+  await cache.refresh(session, 'r', (open) async {
+    await session.db.unsafeQuery('SELECT * FROM esi_identity');
+  });
+  await store.mutate('m', 1, (open) async {
+    await session.db.unsafeQuery('SELECT * FROM esi_session');
+  });
+  final read = PrivacyScopes.refreshOf(1);
+  await read.refresh(session, 'v', (open) async {
+    await open.session.db.unsafeQuery('SELECT * FROM esi_token_vault');
+  });
+}
+''', path: 'lib/src/esi/service.dart');
+      expect(findings.where((f) => f.rule == 2).map((f) => f.detail), [
+        'unsafeQuery names personal table esi_identity',
+        'unsafeQuery names personal table esi_session',
+      ]);
+    });
+
     test('a same-named constant elsewhere hides no personal read', () {
       // Each private `_sql` belongs to its own library, and each `sql` field
       // to its own class: neither may stand in for the other.
@@ -975,6 +1007,7 @@ final class Sweep {
       inside.add(1);
       outside.add(1);
       outside.addAll([2]);
+      outside..add(5)..addAll([6]);
       total++;
       total += 2;
       seen = 3;
@@ -989,6 +1022,8 @@ final class Sweep {
 ''');
       expect(findings.map((f) => f.rule).toSet(), {7});
       expect(findings.map((f) => f.detail), [
+        'run writes outside itself: outside.add',
+        'run writes outside itself: outside.addAll',
         'run writes outside itself: outside.add',
         'run writes outside itself: outside.addAll',
         'run writes outside itself: total',
@@ -1409,6 +1444,7 @@ final class Mirror {
 Stream<int> watch(Session session, RealtimeBus bus) {
   final direct = bus.subscribe(staticDataTopic);
   final scoped = bus.subscribe(scopedTestTopic);
+  final cascaded = bus..subscribe(staticDataTopic);
   session.messages.addListener('x', (m) {});
   final made = session.messages.createStream<int>('y');
   return direct;
@@ -1417,6 +1453,7 @@ Stream<int> watch(Session session, RealtimeBus bus) {
       expect(findings.map((f) => f.detail), [
         'bus.subscribe(staticDataTopic) outside the privacy module',
         'bus.subscribe(scopedTestTopic) outside the privacy module',
+        'bus.subscribe(staticDataTopic) outside the privacy module',
         'session.messages.addListener outside the bus adapter',
         'session.messages.createStream outside the bus adapter',
       ]);
@@ -1987,6 +2024,32 @@ final class Route {
         'LiveSessions.found outside the session-row readers',
         'ProvenCharacter.fromProof on a value verify did not make',
       ]);
+    });
+
+    test('a same-named reader outside its file and class fails', () {
+      const reader = r'''
+final class Elsewhere {
+  Future<void> _select(Session session, SessionKey key) async {
+    final found = LiveSessions.found(session, key);
+  }
+  Future<void> authenticate(Session session) async {
+    final info = AuthenticationInfo('1', {});
+  }
+}
+''';
+      for (final path in [
+        'lib/src/esi/elsewhere.dart',
+        'lib/src/esi/sso_sessions.dart',
+      ]) {
+        expect(
+          _check({path: reader}).map((f) => f.detail),
+          containsAll([
+            'LiveSessions.found outside the session-row readers',
+            'AuthenticationInfo outside SsoSessions.authenticate',
+          ]),
+          reason: path,
+        );
+      }
     });
 
     test('a key holder that reaches a handle or an inferred local fails', () {

@@ -30,7 +30,8 @@ Call? callOf(AstNode node) {
     case MethodInvocation():
       arguments = node.argumentList;
       name = node.methodName.name;
-      target = node.target;
+      // In a cascade `bus..subscribe(t)` the receiver is the cascade's.
+      target = node.realTarget;
       typeArguments = node.typeArguments;
     case InstanceCreationExpression():
       arguments = node.argumentList;
@@ -84,8 +85,8 @@ bool callsStatic(AstNode node, String owner, [Set<String>? methods]) {
 String? rootName(Expression? expression) => switch (expression) {
   SimpleIdentifier(:final name) => name,
   PrefixedIdentifier(:final prefix) => prefix.name,
-  PropertyAccess(:final target) => rootName(target),
-  IndexExpression(:final target) => rootName(target),
+  PropertyAccess(:final realTarget) => rootName(realTarget),
+  IndexExpression(:final realTarget) => rootName(realTarget),
   ParenthesizedExpression(:final expression) => rootName(expression),
   PostfixExpression(:final operand) => rootName(operand),
   MethodInvocation(:final target) => rootName(target),
@@ -156,7 +157,34 @@ const _entryOwners = {
 };
 
 /// The instance methods that take such a callback.
-const _entryMethods = {'mutate', 'refresh'};
+///
+/// `mutate` counts only on a privacy scope, and `refresh` and `write` only on
+/// a `CharacterRead`, so a same-named method elsewhere is no entry point.
+bool _isEntryMethod(MethodInvocation call) => switch (call.methodName.name) {
+  'mutate' => isScopeReceiver(call.realTarget),
+  'refresh' || 'write' => _isCharacterRead(call.realTarget),
+  _ => false,
+};
+
+/// Whether [target] is a `CharacterRead`: declared so, or made by
+/// `PrivacyScopes.refreshOf` or `scope.ownCharacter`, directly or through a
+/// `final` local.
+bool _isCharacterRead(Expression? target) => switch (target) {
+  ParenthesizedExpression(:final expression) => _isCharacterRead(expression),
+  AwaitExpression(:final expression) => _isCharacterRead(expression),
+  MethodInvocation() =>
+    callsStatic(target, 'PrivacyScopes', const {'refreshOf'}) ||
+        (target.methodName.name == 'ownCharacter' &&
+            isScopeReceiver(target.realTarget)),
+  SimpleIdentifier(:final name) =>
+    declaredTypeOf(target, name) == 'CharacterRead' ||
+        switch (localInitializer(target, name)) {
+          final Expression init when init is! SimpleIdentifier =>
+            _isCharacterRead(init),
+          _ => false,
+        },
+  _ => false,
+};
 
 /// Whether [call] is an entry point that gives its callback an `Opener`.
 bool isEntryCall(MethodInvocation call) {
@@ -164,7 +192,7 @@ bool isEntryCall(MethodInvocation call) {
   if (target is SimpleIdentifier && _entryOwners.contains(target.name)) {
     return true;
   }
-  return target != null && _entryMethods.contains(call.methodName.name);
+  return _isEntryMethod(call);
 }
 
 /// Whether [function] is a callback handed to an entry point.
@@ -405,7 +433,7 @@ final class _Writes extends RecursiveAstVisitor<void> {
 
   @override
   void visitMethodInvocation(MethodInvocation node) {
-    final target = node.target;
+    final target = node.realTarget;
     if (target != null && calls.contains(node.methodName.name)) {
       writes.add((
         node: node,
@@ -879,9 +907,8 @@ bool _isStringConstant(Expression e) =>
 
 /// The SQL argument of [call] when it is a database call, or `null`.
 ///
-/// The `unsafe*` calls always are. `execute` and `query` are when they read
-/// like a database call: a string or `Sql` argument, or a receiver named
-/// like a connection, session or transaction. `scope.query(session, sql, …)`
+/// The `unsafe*` calls always are. `execute` and `query` are when they have
+/// a receiver, or a string or `Sql` argument. `scope.query(session, sql, …)`
 /// carries its SQL second.
 Expression? sqlArgument(Call call) {
   const unsafe = {
@@ -906,10 +933,9 @@ Expression? sqlArgument(Call call) {
       first is StringLiteral ||
       first is StringInterpolation ||
       (first is MethodInvocation && callsStatic(first, 'Sql'));
-  final looksLikeConnection = RegExp(
-    r'(db|conn|connection|tx|transaction|session|executor|pg|database)$',
-  ).hasMatch(receiver);
-  return looksLikeSql || looksLikeConnection ? first : null;
+  // Any receiver counts, whatever its name (`pool.execute(statement)`): the
+  // server has no other `execute` or `query` method.
+  return looksLikeSql || receiver.isNotEmpty ? first : null;
 }
 
 /// Whether [target] is a privacy scope: named like one, or a parameter or

@@ -1336,7 +1336,7 @@ List<Finding> backgroundRule(Context context, SourceFile file) {
     }
     if (node is MethodInvocation &&
         node.methodName.name == 'step' &&
-        _isOpener(node.target) &&
+        _isOpener(node.realTarget) &&
         !enclosingFunctions(node).any(
           (function) =>
               hasParameterOf(function, const {'BackgroundWork'}) ||
