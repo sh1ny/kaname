@@ -8,11 +8,13 @@ import 'dart:convert';
 import 'package:kaname_esi_sso/kaname_esi_sso.dart' show ScopePolicy;
 import 'package:kaname_server/src/affiliation/member_state_reader.dart';
 import 'package:kaname_server/src/affiliation/org_tree_config.dart';
+import 'package:kaname_server/src/esi/character_permission.dart';
 import 'package:kaname_server/src/esi/esi_call_log_endpoint.dart';
 import 'package:kaname_server/src/esi/esi_call_log_store.dart'
     show EsiCallLogStore;
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -324,6 +326,67 @@ void main() {
           }
           expect(reply, isNot(contains('Scouts')));
         }
+      });
+
+      test('own-key helpers find a foreign and a missing character alike '
+          '(design D14)', () async {
+        rules('corporation:40', 'tree=member');
+        final viewer = await pilot([50, 51]);
+        // "Pilot 5" sorts before "Pilot 51": a consequence read that saw
+        // the other account would name it as the remaining character.
+        await pilot([5]);
+        for (final character in [50, 51, 5]) {
+          await affiliate(character, 40);
+        }
+        final rows = {
+          for (final row in await SsoIdentityRow.db.find(session))
+            row.characterId: row,
+        };
+
+        final read = await session.db.transaction((tx) async {
+          final scope = (await PrivacyScopes.resolve(
+            session,
+            tx,
+            (open) async => LiveViewer.forTest(
+              viewer.account,
+              viewer.session,
+              transaction: tx,
+            ),
+          ))!;
+          final sealed = await OwnRead.run(session, scope.readKey(), (
+            key,
+          ) async {
+            final consequence = MemberStateReader.forPod(session.serverpod)
+                .ownConsequence;
+            return (
+              identities: [
+                for (final id in [50, 5, 999])
+                  (await SsoSessions.ownIdentity(key, id))?.characterId,
+              ],
+              characters: [
+                for (final id in [50, 5, 999])
+                  await key.ownCharacter(id) != null,
+              ],
+              permissions: [
+                for (final id in [50, 5])
+                  await CharacterPermission.readOwn(key, rows[id]!) != null,
+              ],
+              owned: await consequence(key, rows[50]!.id!),
+              foreign: await consequence(key, rows[5]!.id!),
+            );
+          });
+          return OwnRead.open(session, sealed);
+        });
+
+        expect(read.identities, [50, null, null]);
+        expect(read.characters, [true, false, false]);
+        expect(read.permissions, [true, false]);
+        expect(read.owned.rank, MemberState.member);
+        expect(read.owned.remaining, MemberState.member);
+        expect(read.owned.name, 'Pilot 51');
+        // Another account's identity is not a target: the remaining own
+        // character is still the best of the viewer's own.
+        expect(read.foreign.name, 'Pilot 50');
       });
 
       test('org tree and group list are returned as before', () async {

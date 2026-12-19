@@ -6,6 +6,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
+import 'package:kaname_server/src/esi/esi_call_log_endpoint.dart'
+    show EsiCallLogReads;
 import 'package:kaname_server/src/esi/sso_sessions.dart'
     show ssoDigest, ssoSessionRef;
 import 'package:serverpod/serverpod.dart' show QueryParameters;
@@ -82,22 +84,36 @@ void main() {
   test('no reply holds tokens, digests or a device-list session '
       'reference', () async {
     await f.seed();
+    final skills = (await f.readSkills()).body;
+    await f.drainReceipts();
+    EsiCallLogReads(f.history).bind(f.pod.pod);
     final replies = <String, String>{
-      'viewer': (await f.post('viewer', '{}')).body,
-      'devices': (await f.post('sessions', '{}')).body,
-      'roster': (await f.client.post(
-        Uri.parse('${f.pod.baseUrl}memberRoster/ordered'),
-        headers: f.headers(),
-        body: '{"after":null}',
-      )).body,
-      'skills': (await f.readSkills()).body,
-      'call log': (await f.client.post(
-        Uri.parse('${f.pod.baseUrl}esiCallLog/ownRows'),
-        headers: f.headers(),
-        body: '{"after":null}',
-      )).body,
+      'skills': skills,
+      for (final (name, path, request) in [
+        ('viewer', 'viewer', '{}'),
+        ('devices', 'sessions', '{}'),
+        ('roster', 'memberRoster/ordered', '{"after":null}'),
+        ('call log', 'esiCallLog/ownRows', '{"after":null}'),
+      ])
+        name: jsonEncode(
+          body(
+            path.contains('/')
+                ? await f.client.post(
+                    Uri.parse('${f.pod.baseUrl}$path'),
+                    headers: f.headers(),
+                    body: request,
+                  )
+                : await f.post(path, request),
+          ),
+        ),
     };
+    // Each reply read the seeded records, so its silence about secrets
+    // means something.
     expect(jsonDecode(replies['skills']!), containsPair('totalSp', 1200));
+    expect(replies['viewer'], contains('"characterName":"Fixture"'));
+    expect(replies['devices'], contains('"characterName":"Linked pilot"'));
+    expect(replies['roster'], contains('"name":"Linked pilot"'));
+    expect(replies['call log'], contains('GetCharactersCharacterIdSkills'));
     final secrets = [
       'test-access-410',
       'test-refresh-410',
@@ -168,6 +184,9 @@ void main() {
     );
     expect(viewer['sessionRef'], ref);
     expect(viewer['characterName'], 'Name in JWT');
+    for (final reply in [callback.body, jsonEncode(viewer)]) {
+      expect(reply, isNot(contains(ssoDigest(bearer))));
+    }
 
     // Another holder's device list never carries it, though the entry is
     // listed.
