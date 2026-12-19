@@ -43,6 +43,12 @@ final class Inbox<T> {
   /// Cancels the subscription, as a client that disconnects does.
   Future<void> cancel() => _subscription.cancel();
 
+  /// Pauses the subscription, as a slow client does.
+  void pause() => _subscription.pause();
+
+  /// Resumes the subscription.
+  void resume() => _subscription.resume();
+
   /// Whether the stream has ended.
   bool closed = false;
 

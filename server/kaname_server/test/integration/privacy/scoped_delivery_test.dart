@@ -114,6 +114,52 @@ void main() {
       expect(inbox.arrived, hasLength(1));
     }, timeout: scopedHangGuard);
 
+    test('a stream reads nothing until it is listened to', () async {
+      final a = await f.signIn(409);
+      final events = <String>[];
+      final processed = Ticks();
+      final admitted = f.admit(
+        a.viewer,
+        reader: f.receipts(afterRead: (_) async => events.add('read')),
+        hooks: ScopedDeliveryHooks(wakeProcessed: (_) => processed.tick()),
+      );
+      final stream = (admitted as ScopedAdmitted<List<int>>).stream;
+      for (var i = 0; i < 3; i++) {
+        await f.wake(a.viewer.account);
+      }
+      await processed.atLeast(3);
+      events.add('listen');
+      final inbox = Inbox(stream);
+
+      expect(await inbox.next(), isEmpty);
+      expect(events, ['listen', 'read'], reason: 'one read, after listen');
+      expect(inbox.arrived, hasLength(1));
+    }, timeout: scopedHangGuard);
+
+    test('a paused stream reads once on resume', () async {
+      final a = await f.signIn(409);
+      final events = <String>[];
+      final processed = Ticks();
+      final inbox = f.open(
+        a.viewer,
+        reader: f.receipts(afterRead: (_) async => events.add('read')),
+        hooks: ScopedDeliveryHooks(wakeProcessed: (_) => processed.tick()),
+      );
+      await inbox.next();
+      inbox.pause();
+      final receipt = await f.addReceipt(a.viewer.account, 409);
+      for (var i = 0; i < 3; i++) {
+        await f.wake(a.viewer.account);
+      }
+      await processed.atLeast(3);
+      events.add('resume');
+      inbox.resume();
+
+      expect(await inbox.next(), [receipt]);
+      expect(events, ['read', 'resume', 'read']);
+      expect(inbox.arrived, hasLength(2));
+    }, timeout: scopedHangGuard);
+
     test('processed wake-up discards the held read', () async {
       final a = await f.signIn(409);
       final first = await f.addReceipt(a.viewer.account, 409);
@@ -285,6 +331,39 @@ void main() {
       await inbox.untilClosed();
       expect(f.logs, anyElement(contains('wake-up lost')));
       expect(f.bus.active, 0, reason: 'the listener is removed');
+    }, timeout: scopedHangGuard);
+    test('a publication that fails during a send-time check sends '
+        'nothing', () async {
+      final a = await f.signIn(409);
+      final checked = Barrier();
+      final ended = Ticks();
+      var checks = 0;
+      final inbox = f.open(
+        a.viewer,
+        hooks: ScopedDeliveryHooks(
+          afterChecked: (_) async {
+            if (++checks == 2) await checked.hold();
+          },
+          runEnded: ended.tick,
+        ),
+      );
+      await inbox.next();
+      await ended.atLeast(1);
+      await f.wake(a.viewer.account);
+      await checked.reached;
+      f.bus.failPublish = true;
+
+      await f.wakes.publishAfterCommit([
+        ScopedMessage(DataClass.charactersAndAlts, a.viewer.account),
+      ]);
+      await inbox.untilClosed();
+      expect(f.bus.active, 0, reason: 'the listener is removed');
+      checked.release();
+      await ended.atLeast(2);
+
+      expect(inbox.arrived, hasLength(1), reason: 'nothing after the close');
+      expect(f.logs, anyElement(contains('wake-up lost')));
+      expect(f.logs, isNot(anyElement(contains('failed ('))));
     }, timeout: scopedHangGuard);
   });
 

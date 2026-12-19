@@ -281,8 +281,11 @@ enum PermissionRemoval {
   /// The permission and its pending approvals are gone.
   removed,
 
-  /// The character is not usable on the account, or the permission cannot
-  /// be removed; nothing changed.
+  /// The session or the character is not usable on the account; nothing
+  /// changed.
+  unavailable,
+
+  /// The permission cannot be removed; nothing changed.
   refused,
 
   /// The character's authority changed since the caller read it; nothing

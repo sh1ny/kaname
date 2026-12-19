@@ -3,12 +3,16 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:jose/jose.dart';
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_server/src/access_control/access_control_endpoint.dart';
 import 'package:kaname_server/src/access_control/access_control_ingress.dart';
 import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/esi/member_accounts.dart';
+import 'package:kaname_server/src/esi/server_esi_vault.dart';
+import 'package:kaname_server/src/esi/server_sso_grants.dart';
+import 'package:kaname_server/src/esi/sso_handoff.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/kaname_serverpod.dart';
@@ -89,6 +93,37 @@ final class AccessTestInstall {
         ),
       );
     }
+  }
+
+  /// The real Skills grant and reading-assignment writers, on this
+  /// install's sessions and clock; neither reaches CCP.
+  ({ServerSsoGrants grants, SsoHandoff handoff}) writers() {
+    final vault = createServerEsiVault(
+      _pod!,
+      now: () => now,
+      readKey: () => base64Encode(List.filled(32, 21)),
+      refresh: (_, _) async => fail('no refresh expected'),
+    );
+    final oauth = CcpOAuth(
+      MockClient((_) async => fail('no CCP call expected')),
+      now: () => now,
+    );
+    return (
+      grants: ServerSsoGrants(
+        sessions: sso,
+        gate: sso.gate,
+        policy: ScopePolicy.personalSkills,
+        vault: vault,
+        oauth: oauth,
+        verifier: verifier,
+        registration: CcpConfidential(
+          'server',
+          Uri.parse('${baseUrl}auth/esi/callback'),
+          'test',
+        ),
+      ),
+      handoff: SsoHandoff(sessions: sso, vault: vault.vault, now: () => now),
+    );
   }
 
   Future<void> reset() async {

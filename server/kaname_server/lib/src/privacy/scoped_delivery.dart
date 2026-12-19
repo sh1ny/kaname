@@ -50,7 +50,7 @@ sealed class ScopedAdmission<T> {
   const ScopedAdmission();
 }
 
-/// The stream is open; its first delivery has started.
+/// The stream is open; its first delivery starts when it is listened to.
 final class ScopedAdmitted<T> extends ScopedAdmission<T> {
   /// Creates the outcome.
   const ScopedAdmitted(this.stream);
@@ -110,7 +110,9 @@ enum _Verdict { sent, stale, superseded, gone }
 
 /// One scoped client stream of one viewer and data class (design D4).
 ///
-/// C9: A scoped stream runs one delivery at a time with one pending bit. It
+/// C9: A scoped stream runs one delivery at a time with one pending bit, and
+/// only while it has a listener that is not paused: wake-ups meanwhile only
+/// set the bit, so the stream reads once on listen or resume. It
 /// discards a read that a later message interrupted, reads again after every
 /// committed change, is woken only by messages published after commit, sends
 /// nothing after it closed, and removes its bus listener on close or cancel.
@@ -201,10 +203,11 @@ final class ScopedDelivery<T> implements GatedStream {
       .._subscription = bus.subscribe(topic).listen(delivery._onMessage);
     delivery._controller = StreamController<T>(
       sync: true,
+      onListen: delivery._resume,
+      onResume: delivery._resume,
       onCancel: () => delivery._close('cancelled', log: false),
     );
     delivery._pending = true;
-    unawaited(delivery._run());
     return ScopedAdmitted(delivery._controller.stream);
   }
 
@@ -233,11 +236,26 @@ final class ScopedDelivery<T> implements GatedStream {
   @override
   void lose(StreamLoss loss) => _close(loss.reason);
 
+  /// Whether a listener wants values now.
+  bool get _demand => _controller.hasListener && !_controller.isPaused;
+
+  /// Whether the delivery in flight must stop before it sends. Without
+  /// demand the read is dropped and the pending bit makes the next listen or
+  /// resume read again, so nothing is buffered.
+  bool get _superseded {
+    if (!_demand) _pending = true;
+    return !_open || _pending;
+  }
+
+  void _resume() {
+    if (_open && _pending && !_inFlight) unawaited(_run());
+  }
+
   void _onMessage(ScopedMessage message) {
     if (!_open || !_wakeScope.passes(message)) return;
     _pending = true;
     _hooks?.wakeProcessed?.call(message);
-    if (!_inFlight) unawaited(_run());
+    if (!_inFlight && _demand) unawaited(_run());
   }
 
   void _close(String reason, {bool log = true}) {
@@ -252,7 +270,7 @@ final class ScopedDelivery<T> implements GatedStream {
   Future<void> _run() async {
     _inFlight = true;
     try {
-      while (_open && _pending) {
+      while (_open && _pending && _demand) {
         _pending = false;
         await _deliver();
       }
@@ -288,9 +306,9 @@ final class ScopedDelivery<T> implements GatedStream {
       _close('no longer allowed');
       return;
     }
-    if (_pending) return;
+    if (_superseded) return;
     await _hooks?.afterRead?.call();
-    if (!_open || _pending) return;
+    if (_superseded) return;
     final _Verdict verdict;
     try {
       verdict = await _session.db.transaction((transaction) async {
@@ -360,7 +378,7 @@ final class ScopedDelivery<T> implements GatedStream {
     if (checked == null) return _Verdict.gone;
     if (!checked.value) return _Verdict.stale;
     await _hooks?.afterChecked?.call(transaction);
-    if (!_open || _pending) return _Verdict.superseded;
+    if (_superseded) return _Verdict.superseded;
     _controller.add(read.value);
     return _Verdict.sent;
   }

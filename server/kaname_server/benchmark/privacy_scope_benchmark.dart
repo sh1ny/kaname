@@ -119,6 +119,16 @@ void main() {
             ),
           ];
 
+          final totals = await endpoints.esiCallLog.routeCounts(
+            signed(pilots.first),
+          );
+          if (totals.rows.isEmpty) {
+            throw StateError(
+              'Route totals are empty: no seeded receipt is '
+              'inside the sealed window.',
+            );
+          }
+
           final report = StringBuffer('privacy-scope benchmark\n');
           for (final request in requests) {
             _Pilot pilotFor(int i) =>
@@ -217,8 +227,10 @@ Future<_Pilot> _seed(Session session, List<int> characters, DateTime now) =>
         for (final character in characters)
           for (var r = 0; r < _receiptsPerCharacter; r++)
             EsiCallLogRow(
+              // The day before [now], inside the sealed five-day window
+              // that route totals read.
               recordedAt: now.subtract(
-                Duration(minutes: 1 + random.nextInt(50)),
+                Duration(days: 1, minutes: random.nextInt(50)),
               ),
               operation: 'GetCharactersCharacterIdAssets',
               outcome: 'success',

@@ -1,10 +1,11 @@
 import 'dart:convert';
 
+import 'package:kaname_server/src/esi/sso_handoff.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
+import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
-import '../support/opener.dart';
 import '../support/scratch_database.dart';
 import 'access_test_install.dart';
 
@@ -188,44 +189,61 @@ void main() {
 
   test('permission change between search and Check is invisible', () async {
     _Json shape(_Json reply) => {...reply}..remove('revision');
-    Future<_Json> checkAfter(
-      AccessPilot who,
-      bool privileged,
-      int character, {
-      required bool change,
-    }) async {
-      final ref = await install.selection(who, character, admin: privileged);
-      final version = await install.revision(who);
-      if (change) {
-        // A Skills grant and a reading assignment both advance only the
-        // character's authority revision.
-        await install.db(
-          (s) => s.db.transaction(
-            (tx) => withOpener(
-              s,
-              tx,
-              (open) => SsoSessions.advanceAuthority(open, character),
-            ),
-          ),
-        );
-      }
-      final reply = await install.assignment(
-        who,
-        ref,
-        admin: privileged,
-        check: true,
-        version: version,
-      );
-      expect(reply['revision'], isNot(version));
-      return reply;
-    }
-
-    await install.signIn(14);
+    final (:grants, :handoff) = install.writers();
+    final writes = <String, Future<void> Function(Session, SsoViewer)>{
+      'skills': (s, viewer) async =>
+          expect(await grants.optIn(s, viewer, true), isTrue),
+      'reading': (s, viewer) async => expect(
+        await handoff.joinStandalone(
+          s,
+          viewer,
+          'a' * 43,
+          ssoDigest('${viewer.identity.characterId}:same-owner'),
+        ),
+        SsoHandoffStatus.released,
+      ),
+    };
+    var character = 14;
     for (final (who, privileged) in [(admin, true), (manager, false)]) {
-      final unchanged = await checkAfter(who, privileged, 13, change: false);
-      final changed = await checkAfter(who, privileged, 14, change: true);
-      expect(shape(changed), shape(unchanged));
-      expect(changed['issue'], isNull);
+      for (final MapEntry(key: name, value: write) in writes.entries) {
+        final selected = await install.signIn(++character);
+        Future<int> authority() => install.db(
+          (s) async => (await SsoIdentityRow.db.findFirstRow(
+            s,
+            where: (t) => t.characterId.equals(character),
+          ))!.authorityRevision,
+        );
+        Future<_Json> check({required bool change}) async {
+          final ref = await install.selection(
+            who,
+            character,
+            admin: privileged,
+          );
+          final version = await install.revision(who);
+          if (change) {
+            final before = await authority();
+            await install.db(
+              (s) async =>
+                  write(s, (await install.sso.viewer(s, selected.bearer))!),
+            );
+            expect(await authority(), before + 1, reason: name);
+          }
+          final reply = await install.assignment(
+            who,
+            ref,
+            admin: privileged,
+            check: true,
+            version: version,
+          );
+          expect(reply['revision'], isNot(version));
+          return reply;
+        }
+
+        final unchanged = await check(change: false);
+        final changed = await check(change: true);
+        expect(shape(changed), shape(unchanged), reason: name);
+        expect(changed['issue'], isNull, reason: name);
+      }
     }
   });
 

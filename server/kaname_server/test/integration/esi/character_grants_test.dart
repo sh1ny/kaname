@@ -112,6 +112,25 @@ void main() {
     expect((await f.details())['canRead'], true);
   });
 
+  test('A refusal with no permission to remove looks up once', () async {
+    await f.start(policy: ScopePolicy.personalSkills);
+    await f.seed();
+    expect((await f.remove()).statusCode, 200);
+    await retired();
+    var lookups = 0;
+    f.onLiveLookup = () => lookups++;
+    final stale = await f.remove();
+    final staleLookups = lookups;
+    lookups = 0;
+    final reply = await f.remove(revision: '1');
+    f.onLiveLookup = null;
+    expect(stale.body, contains('staleTarget'));
+    expect(reply.statusCode, 403, reason: reply.body);
+    // The lock saw the live session, so neither refusal looks it up again
+    // (design D6).
+    expect(lookups, staleLookups);
+  });
+
   test('Remove optional Skills and approve again', () async {
     await f.start(policy: ScopePolicy.personalSkills);
     await f.seed();

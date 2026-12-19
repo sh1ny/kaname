@@ -644,13 +644,13 @@ final class SsoRoute {
                     id,
                     bounded: true,
                   );
-                  // Nothing is written yet, so a refusal commits: the lookup
-                  // may have deleted the actor's expired session, and a later
+                  // Nothing is written yet, so this commits: the lookup may
+                  // have deleted the actor's expired session, and a later
                   // clock step back must not bring it back.
-                  final target = access?.target;
-                  if (target == null || target.awaitingSignIn) {
-                    return commit(PermissionRemoval.refused);
+                  if (access == null) {
+                    return commit(PermissionRemoval.unavailable);
                   }
+                  final target = access.target;
                   if (revision != target.authorityRevision) {
                     return abort(PermissionRemoval.stale);
                   }
@@ -670,13 +670,16 @@ final class SsoRoute {
               switch (removal) {
                 case PermissionRemoval.stale:
                   return _staleTarget();
-                case PermissionRemoval.refused:
+                case PermissionRemoval.unavailable:
                   return _failure(
                     await _sessions.viewerForKey(s, key, transaction: tx) ==
                             null
                         ? 401
                         : 403,
                   );
+                case PermissionRemoval.refused:
+                  // The lock saw the live session (design D6).
+                  return _failure(403);
                 case PermissionRemoval.removed:
                   if (await _sessions.viewerForKey(s, key, transaction: tx) ==
                       null) {
