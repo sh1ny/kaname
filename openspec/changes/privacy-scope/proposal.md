@@ -86,6 +86,19 @@ Under the owner's rule of 2026-12-20, non-blocking pre-ship findings (P2) are no
 - A device reservation is issued in a transaction of its own after the one that confirmed it, so a failure there turns a confirmed reservation into a 503 and a later reconciliation (nineteenth review).
 - `scope.mutate` sets `SET CONSTRAINTS ALL IMMEDIATE` for the whole enclosing transaction, so a caller's deferred constraints are checked early and stay immediate after the mutation (twentieth and twenty-first reviews).
 
+The first PR review (KintsugiReview, on `362c02c`) found nothing blocking. Its findings stay open for a follow-up too:
+
+- The send-time check compares a subject's character and ownership generation but not its membership revision, so an alt unlinked and relinked to the same account within one wake could pass a read taken before the unlink. No production topic is scoped yet.
+- `Opener.call` refuses only own-account reads, so a new caller could open a sealed aggregate and see groups below the threshold. The one caller today does not.
+- In the savepoint path of `scope.mutate`, an issued credential is attached when the savepoint is released, before the outer transaction commits. The one `open.issue` caller today runs under `mutateProven`, which owns its transaction.
+- A COMMIT that fails with a serialization failure or a deferred constraint error is treated as commit-unknown, though the database rolled back: streams close and the gate waits for a new watermark.
+- For a legacy grant, sign-in begin takes consent from `CharacterPermission.readOwn`, which requires the opt-in's stored owner to match the current owner; activation does not, so the two can disagree on such a row.
+- An authenticated call-log receipt with an account but no character now stores no member, so it no longer counts toward a private route's totals, as it did on `main`.
+- `Issuance.run` drops a credential issued inside it without an error.
+- `SessionActivity.sample` catches only `Exception`, so an `Error` escapes.
+- Sign-out and revocation queue no wake, so a scoped stream on a quiet account stays registered until the next wake or disconnect.
+- An administrator's people page runs one assignment query per row, up to 50, where `main` ran one.
+
 Pre-ship review stopped after the twenty-first round under the same rule: its blocking findings were fixed, and no further round ran.
 
 ## Decision Making
