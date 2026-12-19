@@ -23,6 +23,7 @@ import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/esi/sso_skills.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/network/trusted_proxies.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart' show LiveViewer;
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -31,6 +32,7 @@ import '../support/account_change.dart';
 import '../support/in_process_pod.dart';
 import '../support/observe_postgres_lock.dart';
 import '../support/observed_database_session.dart';
+import '../support/opener.dart';
 import '../support/test_access.dart';
 import '../support/unlink_snapshot.dart';
 
@@ -699,7 +701,10 @@ void main() {
     final epoch = await prepare(session);
     final proof = newOAuthProof();
     Future<(int?, DateTime?)> closure() => pod.pod.withSession((db) async {
-      final row = (await ServerSsoGrants.assignment(db, 410))!;
+      final row = (await inOpener(
+        db,
+        (open) => ServerSsoGrants.assignment(open, 410),
+      ))!;
       return (row.takeClosures, row.lastTakeClosureAt);
     }, enableLogging: false);
 
@@ -754,7 +759,10 @@ void main() {
     final epoch = await prepare(session);
     final proof = newOAuthProof();
     await pod.pod.withSession((db) async {
-      final row = (await ServerSsoGrants.assignment(db, 410))!;
+      final row = (await inOpener(
+        db,
+        (open) => ServerSsoGrants.assignment(open, 410),
+      ))!;
       await SsoHolderRow.db.updateRow(db, row.copyWith(vaultGeneration: null));
     }, enableLogging: false);
 
@@ -770,7 +778,10 @@ void main() {
     final session = (await signIn())['session'] as String;
     await authorize(session);
     Future<(int?, DateTime?)> closure() => pod.pod.withSession((db) async {
-      final row = (await ServerSsoGrants.assignment(db, 410))!;
+      final row = (await inOpener(
+        db,
+        (open) => ServerSsoGrants.assignment(open, 410),
+      ))!;
       return (row.takeClosures, row.lastTakeClosureAt);
     }, enableLogging: false);
     final closedAt = clock;
@@ -885,10 +896,10 @@ void main() {
       ]);
       await pod.pod.withSession(
         (db) => db.db.transaction((tx) async {
-          final row = (await ServerSsoGrants.assignment(
+          final row = (await withOpener(
             db,
-            410,
-            transaction: tx,
+            tx,
+            (open) => ServerSsoGrants.assignment(open, 410),
           ))!;
           expect(row.phase, 'serverHeld');
           await SsoHolderRow.db.deleteRow(db, row, transaction: tx);
@@ -2426,7 +2437,7 @@ void main() {
       return statusOf(
         accounts.unlink(
           s,
-          SessionById(viewer.sessionId, viewer.accountId),
+          SessionById(LiveViewer.forTest(viewer.accountId, viewer.sessionId)),
           411,
           await keepAccess(s, 411),
         ),
@@ -2917,7 +2928,10 @@ void main() {
       pod.pod.withSession((s) => s.db.unsafeQuery(sql), enableLogging: false);
 
   Future<SsoHolderRow> holderRow() => pod.pod.withSession(
-    (s) async => (await ServerSsoGrants.assignment(s, 410))!,
+    (s) async => (await inOpener<SsoHolderRow?>(
+      s,
+      (open) => ServerSsoGrants.assignment(open, 410),
+    ))!,
     enableLogging: false,
   );
 
@@ -3300,7 +3314,9 @@ void main() {
                   return await statusOf(
                     MemberAccounts(sessions, EsiCallLogStore()).makeMain(
                       observed,
-                      SessionById(live.sessionId, live.accountId),
+                      SessionById(
+                        LiveViewer.forTest(live.accountId, live.sessionId),
+                      ),
                       412,
                     ),
                   );
@@ -3514,7 +3530,10 @@ void main() {
         final refresh = pod.pod.withSession((s) async {
           final current = (await SsoSessions.forPod(s.serverpod)!
               .viewer(s, bearer))!;
-          final grant = (await grants.liveAuthorization(s, current.identity))!;
+          final grant = (await inOpener(
+            s,
+            (open) => grants.liveAuthorization(open, current.identity),
+          ))!;
           return vault.bearer(grant);
         }, enableLogging: false);
         late List<String> after;
@@ -4860,7 +4879,7 @@ void main() {
         return statusOf(
           mutations.unlink(
             s,
-            SessionById(viewer.sessionId, viewer.accountId),
+            SessionById(LiveViewer.forTest(viewer.accountId, viewer.sessionId)),
             411,
             await keepAccess(s, 411),
           ),

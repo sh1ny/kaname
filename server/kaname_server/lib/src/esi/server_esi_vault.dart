@@ -2,7 +2,8 @@ import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
-import 'sso_sessions.dart';
+import '../privacy/privacy_scope.dart';
+import 'proof_admission.dart';
 
 /// Creates the opt-in server vault without starting a login or background job.
 ///
@@ -54,29 +55,24 @@ final class ServerEsiVault {
 
   /// Installs a scoped grant under the caller's character write transaction.
   ///
-  /// Expiry at checkout, under the vault lock, or during either write aborts
-  /// that transaction. A conflicting holder or vault operation is refused.
-  Future<bool> activateScoped(
-    Session session,
-    Transaction tx, {
+  /// The vault row is written only; the caller writes its holder row after
+  /// this returns a [VaultActivation.activated]. Expiry at checkout, under
+  /// the vault lock, or during the write is [VaultActivation.expired], and
+  /// the caller rolls the transaction back. A conflicting holder or vault
+  /// operation is [VaultActivation.refused].
+  Future<VaultActivation> activateScoped(
+    Opener open, {
     required int character,
     required VaultHolder holder,
     required String refreshToken,
     required VaultBearer bearer,
-    required bool Function() admit,
-    required Future<void> Function(VaultAuthorization) writeHolder,
+    required ProofAdmission admit,
   }) async {
-    void requireFresh() {
-      if (!admit()) throw const SsoProofExpired();
-    }
-
-    requireFresh();
-    final result = await _store._write<VaultResult<VaultAuthorization>>(
-      session,
-      tx,
+    if (!admit()) return const VaultActivation.expired();
+    final result = await _store._writing<VaultResult<VaultAuthorization>>(
       character,
       wait: false,
-      requireFresh: requireFresh,
+      admit: admit,
       update: (former) async {
         if (former != null &&
             former.authorization.holder != holder &&
@@ -104,15 +100,17 @@ final class ServerEsiVault {
               )
             : await update(former);
       },
-    );
-    if (result case VaultSuccess(:final value)) {
-      requireFresh();
-      await writeHolder(value);
-      if (_beforeGrantCommit case final probe?) await probe();
-      requireFresh();
-      return true;
+    )(open);
+    if (result.expired) return const VaultActivation.expired();
+    if (result.value case VaultSuccess(:final value)) {
+      return VaultActivation.activated(value);
     }
-    return false;
+    return const VaultActivation.refused();
+  }
+
+  /// Runs the probe the tests hold between the vault and holder writes.
+  Future<void> beforeGrantCommit() async {
+    if (_beforeGrantCommit case final probe?) await probe();
   }
 
   /// Retires the server's vault row without consulting or changing the holder.
@@ -120,17 +118,14 @@ final class ServerEsiVault {
   /// The caller holds the character lock. A refresh must still match [grant]
   /// under the vault lock; a stale refresh does not write any row.
   static Future<bool> retireForTransfer(
-    Session session,
-    Transaction tx,
+    Opener open,
     int character, {
     VaultAuthorization? grant,
   }) async {
+    final session = open.session;
+    final tx = open.transaction;
     await _lockVault(session, tx, character);
-    final row = await _PostgresVaultStore._find(
-      session,
-      character,
-      transaction: tx,
-    );
+    final row = await _PostgresVaultStore._find(open, character);
     if (grant != null &&
         (row == null ||
             row.status != VaultStatus.active.name ||
@@ -140,9 +135,7 @@ final class ServerEsiVault {
       return false;
     }
     if (row == null || row.status == VaultStatus.parked.name) return true;
-    if (row.generation == 0x7fffffffffffffff) {
-      throw StateError('Server vault authorization generation exhausted.');
-    }
+    _checkGeneration(row);
     await EsiTokenVaultRow.db.updateRow(
       session,
       row.copyWith(
@@ -163,7 +156,50 @@ final class ServerEsiVault {
     );
     return true;
   }
+
+  static void _checkGeneration(EsiTokenVaultRow row) {
+    if (row.generation == 0x7fffffffffffffff) {
+      throw StateError('Server vault authorization generation exhausted.');
+    }
+  }
 }
+
+/// What [ServerEsiVault.activateScoped] did.
+sealed class VaultActivation {
+  const VaultActivation();
+
+  /// The vault row was written, with this authorization.
+  const factory VaultActivation.activated(VaultAuthorization authorization) =
+      VaultActivated;
+
+  /// The proof expired before or during the write.
+  const factory VaultActivation.expired() = VaultActivationExpired;
+
+  /// A conflicting holder or vault operation refused the write.
+  const factory VaultActivation.refused() = VaultActivationRefused;
+}
+
+/// The vault row was written.
+final class VaultActivated extends VaultActivation {
+  const VaultActivated(this.authorization);
+
+  /// The authorization the write produced.
+  final VaultAuthorization authorization;
+}
+
+/// The proof expired.
+final class VaultActivationExpired extends VaultActivation {
+  const VaultActivationExpired();
+}
+
+/// A conflicting holder or vault operation refused the write.
+final class VaultActivationRefused extends VaultActivation {
+  const VaultActivationRefused();
+}
+
+/// What one vault write found: the value its update returned, or that the
+/// proof expired, or that the lock was busy (a `null` value).
+typedef _Written<T> = ({T? value, bool expired});
 
 final class _PostgresVaultStore implements VaultStore {
   const _PostgresVaultStore(this._pod, {this.afterLock, this.afterWrite});
@@ -174,7 +210,11 @@ final class _PostgresVaultStore implements VaultStore {
 
   @override
   Future<VaultRecord?> read(int character) => _pod.withSession(
-    (session) async => _snapshot(await _find(session, character)),
+    (session) async => _snapshot(
+      await PrivacyScopes.refreshOf(
+        character,
+      ).refresh(session, 'esi-vault: read', (open) => _find(open, character)),
+    ),
     enableLogging: false,
   );
 
@@ -184,20 +224,31 @@ final class _PostgresVaultStore implements VaultStore {
     required bool wait,
     required Future<VaultWrite<T>> Function(VaultRecord?) update,
   }) => _pod.withSession(
-    (session) => session.db.transaction(
-      (tx) => _write(session, tx, character, wait: wait, update: update),
-    ),
+    (session) async => (await PrivacyScopes.refreshOf(character).refresh(
+      session,
+      'esi-vault: write',
+      _writing<T>(character, wait: wait, update: update),
+    )).value,
     enableLogging: false,
   );
 
-  Future<T?> _write<T extends Object>(
-    Session session,
-    Transaction transaction,
+  /// The write of one vault row as a step an entry point runs: it takes the
+  /// vault lock, runs [update] on the current record and stores what it
+  /// returns. With [admit], an expired proof ends the step with no further
+  /// write, for the caller to roll back.
+  ///
+  /// The step is built from its inputs and runs only inside an entry point,
+  /// which gives it its `Opener`.
+  Future<_Written<T>> Function(Opener) _writing<T extends Object>(
     int character, {
     required bool wait,
     required Future<VaultWrite<T>> Function(VaultRecord?) update,
-    void Function()? requireFresh,
-  }) async {
+    ProofAdmission? admit,
+  }) => (Opener open) async {
+    final session = open.session;
+    final transaction = open.transaction;
+    bool fresh() => admit == null || admit();
+    if (!fresh()) return (value: null, expired: true);
     if (wait) {
       await session.db.unsafeExecute(
         "SET LOCAL lock_timeout = '5s'",
@@ -211,16 +262,18 @@ final class _PostgresVaultStore implements VaultStore {
         parameters: QueryParameters.named({'high': high, 'low': low}),
         transaction: transaction,
       );
-      if (locked.single.single != true) return null;
+      if (locked.single.single != true) {
+        return (value: null, expired: false);
+      }
     }
     if (afterLock case final probe?) await probe();
-    requireFresh?.call();
-    final before = await _find(session, character, transaction: transaction);
-    requireFresh?.call();
+    if (!fresh()) return (value: null, expired: true);
+    final before = await _find(open, character);
+    if (!fresh()) return (value: null, expired: true);
     final snapshot = _snapshot(before);
     final (:value, :next) = await update(snapshot);
-    if (next == null) return value;
-    requireFresh?.call();
+    if (next == null) return (value: value, expired: false);
+    if (!fresh()) return (value: null, expired: true);
     final (:holder, :generation, character: id) = next.authorization;
     final row = EsiTokenVaultRow(
       id: before?.id,
@@ -252,19 +305,16 @@ final class _PostgresVaultStore implements VaultStore {
       );
     }
     if (afterWrite case final probe?) await probe();
-    requireFresh?.call();
-    return value;
-  }
+    if (!fresh()) return (value: null, expired: true);
+    return (value: value, expired: false);
+  };
 
-  static Future<EsiTokenVaultRow?> _find(
-    Session session,
-    int character, {
-    Transaction? transaction,
-  }) => EsiTokenVaultRow.db.findFirstRow(
-    session,
-    where: (t) => t.characterId.equals(character),
-    transaction: transaction,
-  );
+  static Future<EsiTokenVaultRow?> _find(Opener open, int character) =>
+      EsiTokenVaultRow.db.findFirstRow(
+        open.session,
+        where: (t) => t.characterId.equals(character),
+        transaction: open.transaction,
+      );
 
   static VaultRecord? _snapshot(EsiTokenVaultRow? row) => row == null
       ? null

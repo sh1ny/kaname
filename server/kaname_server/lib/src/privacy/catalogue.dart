@@ -34,10 +34,16 @@ final class OrgColumn extends ColumnClass {
 /// A column no read for a person may select: a secret, a digest or an
 /// operational fact only server code needs.
 ///
-/// Fragments never select one. Where readers need a fact about an internal
-/// column, the fragment projects that fact instead (see [DerivedFact]).
+/// Scope fragments never select one. Where readers need a fact about an
+/// internal column, the fragment projects that fact instead (see
+/// [DerivedFact]). Only an own-account key's fragment selects a [steering]
+/// one (design D14); a secret one is never selected.
 final class InternalColumn extends ColumnClass {
-  const InternalColumn._() : super._();
+  const InternalColumn._({this.steering = false}) : super._();
+
+  /// Whether the column steers sign-in decisions about its owner's own rows,
+  /// so an own-account key's fragment may select it.
+  final bool steering;
 }
 
 /// The class of an org or public column.
@@ -45,6 +51,9 @@ const ColumnClass org = OrgColumn._();
 
 /// The class of an internal column.
 const ColumnClass internal = InternalColumn._();
+
+/// The class of an internal column an own-account key may read (design D14).
+const ColumnClass steering = InternalColumn._(steering: true);
 
 const _characters = PersonalColumn(DataClass.charactersAndAlts);
 const _affiliation = PersonalColumn(DataClass.corporationAndAlliance);
@@ -316,17 +325,17 @@ const Map<PersonalTable, PersonalTableEntry> personalTables = {
     columns: {
       'id': _characters,
       'characterId': _characters,
-      'owner': internal,
+      'owner': steering,
       'characterName': _characters,
       'blocked': _characters,
       'accountId': _characters,
-      'wasDetached': internal,
+      'wasDetached': steering,
       'ownershipGeneration': _characters,
       'authorityRevision': _permissions,
       'membershipRevision': _characters,
       'awaitingSignIn': _permissions,
-      'transferRuntime': internal,
-      'transferAttempt': internal,
+      'transferRuntime': steering,
+      'transferAttempt': steering,
       'linkDigest': internal,
       'linkExpiresAt': internal,
     },
@@ -378,9 +387,9 @@ const Map<PersonalTable, PersonalTableEntry> personalTables = {
       'proofDigest': internal,
       'grantFingerprint': _permissions,
       'requestedScopes': _permissions,
-      'takeClosures': internal,
-      'lastTakeClosureAt': internal,
-      'takeOwnershipGeneration': internal,
+      'takeClosures': steering,
+      'lastTakeClosureAt': steering,
+      'takeOwnershipGeneration': steering,
     },
     visibility: [
       OwnerJoin(
@@ -848,10 +857,33 @@ const Set<String> serverOutcomes = {
   // Remote sign-out.
   'SessionRevokeOutcome',
   // Link after fresh proof.
+  'MemberLinkResult',
   'Linked',
   'LinkOwnershipChanged',
   'LinkRefused',
   'OnAnotherAccount',
   // Undo of a link.
   'UndoResult',
+  // A scoped grant after fresh proof, and an opt-in change.
+  'SsoGrantResult',
+  'Granted',
+  'GrantOwnershipChanged',
+  'GrantRefused',
+  'OptInResult',
+  // A holder handoff step.
+  'SsoHandoffStatus',
+  // A removed skill permission.
+  'PermissionRemoval',
+};
+
+/// Server types that hold only the operational end state of a background job
+/// (design D2, D8): an enum or a count with no personal field.
+///
+/// [BackgroundWork.end] opens a sealed value of one of these types, and no
+/// other.
+const Set<String> operationalEnds = {
+  // The affiliation sweep.
+  'SweepEnd',
+  // Pruning of receipts, sessions and search windows.
+  'PrunedBatch',
 };

@@ -40,14 +40,16 @@ void main() {
           ? await PrivacyScopes.resolve(
               s,
               tx,
-              (open) async => (account: 1, session: 1),
+              (open) async => LiveViewer.forTest(1, 1, transaction: tx),
             )
           : await PrivacyScopes.resolveTargeting(
               s,
               tx,
               ownedTarget,
-              (open) async =>
-                  (viewer: (account: 1, session: 1), targetOwned: true),
+              (open) async => (
+                viewer: LiveViewer.forTest(1, 1, transaction: tx),
+                targetOwned: true,
+              ),
             );
       return body(s, tx, scope!);
     }),
@@ -181,6 +183,67 @@ void main() {
     return withScope((s, tx, scope) async {
       expect(scope.own(), isA<OwnAccount>());
       expect(scope.own(90), isNull);
+    });
+  });
+
+  test('a committed run issues its credential to the asking request only', () {
+    return withScope((s, tx, scope) async {
+      final sealed = await scope.mutate('test', scope.own()!, (open) async {
+        open.beginWrite();
+        open.issue(const IssuedCredential({'undoProof': 'secret'}));
+        return commit(MemberAccountStatus.unlinked);
+      });
+      expect(Delivery.outcome(sealed), MemberAccountStatus.unlinked);
+      expect(Delivery.issued(s, sealed), {'undoProof': 'secret'});
+      await f.use((other) async {
+        expect(() => Delivery.issued(other, sealed), throwsArgumentError);
+      });
+    });
+  });
+
+  test('an aborted run issues no credential', () {
+    return withScope((s, tx, scope) async {
+      final sealed = await scope.mutate('test', scope.own()!, (open) async {
+        open.beginWrite();
+        open.issue(const IssuedCredential({'undoProof': 'secret'}));
+        return abort(MemberAccountStatus.refused);
+      });
+      expect(Delivery.issued(s, sealed), isNull);
+      expect(Issuance.held(sealed), isNull);
+    });
+  });
+
+  test('a run cannot issue twice', () {
+    return withScope((s, tx, scope) async {
+      await expectLater(
+        scope.mutate('test', scope.own()!, (open) async {
+          open.issue(const IssuedCredential({'a': 'b'}));
+          open.issue(const IssuedCredential({'a': 'c'}));
+          return commit(MemberAccountStatus.unlinked);
+        }),
+        throwsA(isA<InternalRunFailed>()),
+      );
+    });
+  });
+
+  test('a held credential goes only to the request that collects it', () {
+    return withScope((s, tx, scope) async {
+      final sealed = await scope.mutate('test', scope.own()!, (open) async {
+        open.issue(const IssuedCredential({'undoProof': 'secret'}));
+        return commit(MemberAccountStatus.unlinked);
+      });
+      final held = Issuance.held(sealed)!;
+      await f.use((collector) async {
+        // Held, it opens for nobody until a request collects it.
+        expect(() => Delivery.issue(collector, held), throwsArgumentError);
+        final taken = (await Issuance.run(
+          collector,
+          'test: collect',
+          (open) async => commit(open(held)),
+        ))!;
+        expect(Delivery.issue(collector, taken), {'undoProof': 'secret'});
+        expect(() => Delivery.issue(s, taken), throwsArgumentError);
+      });
     });
   });
 }

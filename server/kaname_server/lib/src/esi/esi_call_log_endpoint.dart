@@ -73,37 +73,13 @@ final class EsiCallLogReads {
     if (after != null && cursorId == null) return failure('denied');
     if (_reading.length >= 4 || !_reading.add(member)) return failure('busy');
     try {
-      final (:scope, :rows) = await _store.ownRows(
+      return await _deliverOwn(
         session,
-        (account: member, session: id),
+        member,
+        id,
         after: after == null
             ? null
             : (recordedAt: after.recordedAt.toUtc(), id: cursorId!),
-      );
-      final receipts = [
-        for (final row in rows)
-          EsiCallLogReceipt(
-            cursor: EsiCallLogCursor(
-              recordedAt: row.cursor.recordedAt,
-              id: row.cursor.id.toString(),
-            ),
-            recordedAt: row.recordedAt,
-            characterId: row.character.toString(),
-            operation: row.operation,
-            bucket: row.bucket,
-            outcome: row.outcome.name,
-            status: row.status,
-            cost: row.cost,
-            latencyMicros: row.latency.inMicroseconds,
-          ),
-      ];
-      return Delivery.scoped<EsiCallLogPage>(
-        scope,
-        EsiCallLogPage(
-          status: 'ok',
-          rows: receipts,
-          next: receipts.length == 100 ? receipts.last.cursor : null,
-        ),
       );
     } on EsiCallLogDenied {
       return failure('denied');
@@ -112,6 +88,45 @@ final class EsiCallLogReads {
     } finally {
       _reading.remove(member);
     }
+  }
+
+  /// Reads the viewer's own page and delivers it with the scope it was read
+  /// through. The busy slot is held by [own], which holds no scope.
+  Future<EsiCallLogPage> _deliverOwn(
+    Session session,
+    int member,
+    int id, {
+    ({DateTime recordedAt, int id})? after,
+  }) async {
+    final (:scope, :rows) = await _store.ownReceipts(session, (
+      account: member,
+      session: id,
+    ), after: after);
+    final receipts = [
+      for (final row in rows)
+        EsiCallLogReceipt(
+          cursor: EsiCallLogCursor(
+            recordedAt: row.cursor.recordedAt,
+            id: row.cursor.id.toString(),
+          ),
+          recordedAt: row.recordedAt,
+          characterId: row.character.toString(),
+          operation: row.operation,
+          bucket: row.bucket,
+          outcome: row.outcome.name,
+          status: row.status,
+          cost: row.cost,
+          latencyMicros: row.latency.inMicroseconds,
+        ),
+    ];
+    return Delivery.scoped<EsiCallLogPage>(
+      scope,
+      EsiCallLogPage(
+        status: 'ok',
+        rows: receipts,
+        next: receipts.length == 100 ? receipts.last.cursor : null,
+      ),
+    );
   }
 
   /// Caps totals at three of the shared four slots, including authorization.
@@ -143,7 +158,9 @@ final class EsiCallLogReads {
         esiRouteTotalsCapability,
         run: (permit) => _admittedTotals(session, permit),
       )) {
-        CapabilityAllowed(:final value) => value,
+        CapabilityAllowed(:final value) => Delivery.public<EsiRouteCountPage>(
+          value,
+        ),
         CapabilityDenied() => failure('denied'),
         CapabilityUnavailable() => failure('unavailable'),
       };

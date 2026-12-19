@@ -12,6 +12,7 @@ import 'package:kaname_server/src/esi/member_accounts.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/kaname_serverpod.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -172,12 +173,14 @@ final class AccessTestInstall {
       final observed = observe?.call(s) ?? s;
       if (!identical(observed, s)) addTearDown(observed.close);
       final result = await linkOf(
-        MemberAccounts(sso, EsiCallLogStore()).link(
+        linkAs(
+          MemberAccounts(sso, EsiCallLogStore()),
           observed,
           (
             account: viewer.accountId,
             session: viewer.sessionId,
             character: viewer.identity.characterId,
+            live: LiveViewer.forTest(viewer.accountId, viewer.sessionId),
           ),
           verified,
           verified.expiresAt,
@@ -196,7 +199,7 @@ final class AccessTestInstall {
         return statusOf(
           MemberAccounts(sso, EsiCallLogStore()).unlink(
             s,
-            SessionById(viewer.sessionId, viewer.accountId),
+            SessionById(LiveViewer.forTest(viewer.accountId, viewer.sessionId)),
             character,
             await keepAccess(s, character),
           ),

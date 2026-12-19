@@ -12,6 +12,7 @@ import 'package:kaname_server/src/esi/sso_route.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/network/trusted_proxies.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -217,7 +218,8 @@ void main() {
     final identity = await claims(id);
     final linked = await pod.pod.withSession(
       (s) async => linkOf(
-        MemberAccounts(sessions, EsiCallLogStore()).link(
+        linkAs(
+          MemberAccounts(sessions, EsiCallLogStore()),
           s,
           await _actorOf(s, pilot),
           identity,
@@ -235,6 +237,35 @@ void main() {
 
   Map<String, Object?> decode(_Reply reply) =>
       jsonDecode(reply.body) as Map<String, Object?>;
+
+  group('Given a proven key whose proof has lapsed', () {
+    test('when a link completes then it is refused before any work and '
+        'nothing is linked (design D14)', () async {
+      final main = await signIn(410);
+      final identity = await claims(411);
+      final result = await pod.pod.withSession(
+        (s) async => linkAs(
+          MemberAccounts(sessions, EsiCallLogStore()),
+          s,
+          await _actorOf(s, main),
+          identity,
+          _now.add(const Duration(hours: 2)),
+          () => identity.expiresAt,
+          sessions.registerBrowserAttempt(),
+        ),
+        enableLogging: false,
+      );
+      expect(result, isA<ChangeRefused<MemberLinkResult>>());
+      final linked = await pod.pod.withSession(
+        (s) => SsoIdentityRow.db.findFirstRow(
+          s,
+          where: (t) => t.characterId.equals(411),
+        ),
+        enableLogging: false,
+      );
+      expect(linked, isNull);
+    });
+  });
 
   group('Given sessions signed in through the sign-in write', () {
     test(
@@ -611,5 +642,6 @@ Future<MemberActor> _actorOf(Session s, _Pilot pilot) async {
     account: viewer.accountId,
     session: viewer.sessionId,
     character: viewer.identity.characterId,
+    live: LiveViewer.forTest(viewer.accountId, viewer.sessionId),
   );
 }

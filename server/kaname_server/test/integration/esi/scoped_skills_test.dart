@@ -9,6 +9,7 @@ import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:kaname_server/src/esi/server_esi_vault.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/esi/sso_skills.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:test/test.dart';
 
 import '../support/character_fixture.dart';
@@ -203,6 +204,7 @@ void _vault() {
 
   test('Scoped read in both modes', () async {
     final (reply, failure) = await readScheduledSkills(
+      read: PrivacyScopes.refreshOf(auth.character),
       vault: vault,
       authorization: auth,
       application: 'client',
@@ -220,6 +222,7 @@ void _vault() {
   test('No authority or no scope', () async {
     await vault.park(auth);
     final (reply, failure) = await readScheduledSkills(
+      read: PrivacyScopes.refreshOf(auth.character),
       vault: vault,
       authorization: auth,
       application: 'client',

@@ -57,7 +57,7 @@ final class _Attempt {
   final String? browserDigest;
   final DateTime expires;
   final SsoRequestedGrant? scoped;
-  final MemberActor? link;
+  final LinkSource? link;
   final bool privateLink;
   final _AttemptKind kind;
 
@@ -81,7 +81,7 @@ final class _Attempt {
   bool completing = false;
   String? completionDigest;
   NativeRefusal? failure;
-  CcpVerifiedIdentity? identity;
+  ProvenCharacter? proven;
   CcpGrant? scopedGrant;
   ({SsoOutcomeKind kind, int? approved, DateTime expires})? refusal;
 }
@@ -125,8 +125,12 @@ final class GrantOwnershipChanged extends SsoGrantResult {
 
 /// The grant was refused or its session, proof or policy was no longer good.
 final class GrantRefused extends SsoGrantResult {
-  /// Creates the result.
-  const GrantRefused();
+  /// Creates the result; [sessionEnded] marks a rollback caused by the acting
+  /// session ending, after which the caller reports the expiry.
+  const GrantRefused({this.sessionEnded = false});
+
+  /// Whether the acting session ended during the write.
+  final bool sessionEnded;
 }
 
 /// Handles confidential SSO without sending the upstream grant to the app.
@@ -182,7 +186,9 @@ final class SsoRoute {
   int _detailReads = 0;
   final SsoHandoff? _handoff;
   final ServerSsoSkills? _skills;
+  @AttemptSlot(_Attempt)
   final _attempts = <String, _Attempt>{};
+  @AttemptSlot(_Attempt)
   final _states = <String, _Attempt>{};
   final _perClient = <ClientKey, int>{};
   int _exchanges = 0;
@@ -348,11 +354,21 @@ final class SsoRoute {
 
   /// The outcome of a link after fresh proof: a lapsed proof is a refusal,
   /// anything else is opened as the catalogued outcome (design D8).
-  static MemberLinkResult _linkResult(AccountChange<MemberLinkResult> change) =>
-      switch (change) {
-        ChangeRefused() => const LinkRefused(),
-        ChangeSettled(:final outcome) => Delivery.outcome(outcome),
-      };
+  ///
+  /// An Undo proof the write issued goes out only through [Delivery.issued]
+  /// to this request's [session], and is held sealed for the tab that proves
+  /// it (design D11).
+  static LinkReply _linkResult(
+    Session session,
+    AccountChange<MemberLinkResult> change,
+  ) => switch (change) {
+    ChangeRefused() => (result: const LinkRefused(), reply: null, held: null),
+    ChangeSettled(:final outcome) => (
+      result: Delivery.outcome<MemberLinkResult>(outcome),
+      reply: Delivery.issued(session, outcome),
+      held: Issuance.held(outcome),
+    ),
+  };
 
   Future<Response> _linkAction(
     Request request,
@@ -397,15 +413,14 @@ final class SsoRoute {
               200,
               Delivery.status({'status': UndoResult.refused.name}),
             ),
-            ChangeSettled(:final outcome) => switch (Delivery.outcome(
-              outcome,
-            )) {
-              UndoResult.denied => _failure(401),
-              final reply => _json(
-                200,
-                Delivery.status({'status': reply.name}),
-              ),
-            },
+            ChangeSettled(:final outcome) =>
+              switch (Delivery.outcome<UndoResult>(outcome)) {
+                UndoResult.denied => _failure(401),
+                final reply => _json(
+                  200,
+                  Delivery.status({'status': reply.name}),
+                ),
+              },
           };
         }
         final viewer = await _sessions.viewerForKey(s, SessionKey.of(token));
@@ -414,6 +429,12 @@ final class SsoRoute {
           account: viewer.accountId,
           session: viewer.sessionId,
           character: viewer.identity.characterId,
+          live: viewer.live,
+        );
+        final source = (
+          account: actor.account,
+          session: actor.session,
+          character: actor.character,
         );
         final record = held
             .read(
@@ -421,12 +442,16 @@ final class SsoRoute {
               (digest) => ssoDigestMatches(ssoDigest(proof), digest),
             )
             ?.addition;
-        if (record == null ||
-            record.actor != actor ||
-            !await _memberAccounts.collectible(s, actor, record.link)) {
-          return _failure(403);
-        }
-        return _json(200, record.link.privateResult());
+        if (record == null || record.actor != source) return _failure(403);
+        final collected = await _memberAccounts.collect(
+          s,
+          actor,
+          record.link,
+          record.credential,
+        );
+        return collected == null
+            ? _failure(403)
+            : _json(200, Delivery.issue(s, collected));
       });
       if (result.statusCode == 200) await _sample(token);
       return result;
@@ -533,12 +558,12 @@ final class SsoRoute {
   ) async {
     final grants = _grants;
     if (grants == null) return _failure(503);
-    final id = operation.character;
+    final int id = operation.character;
     final budget = CharacterBudget(_now);
     try {
       return await s.db.transaction(
         (tx) async {
-          await budget.limit(s, tx);
+          await budget.limitIn(s, tx);
           // The scope comes from the actor lookup the operation already makes;
           // whether the target is on the account is a column of it.
           final found = await PrivacyScopes.resolveWithFacts<SsoViewer>(
@@ -547,18 +572,14 @@ final class SsoRoute {
             id,
             (open) async {
               final lookup = await _sessions.actorTargeting(
-                open.session,
-                open.transaction,
+                open,
                 SessionByKey(key),
                 id,
               );
               return lookup == null
                   ? null
                   : (
-                      viewer: (
-                        account: lookup.viewer.accountId,
-                        session: lookup.viewer.sessionId,
-                      ),
+                      viewer: lookup.viewer.live,
                       targetOwned: lookup.targetOwned,
                       facts: lookup.viewer,
                     );
@@ -566,38 +587,6 @@ final class SsoRoute {
           );
           if (found == null) return _failure(401);
           final (:scope, facts: actor) = found;
-          final SsoIdentityRow? target;
-          if (operation is CharacterDetails) {
-            target = await SsoIdentityRow.db.findFirstRow(
-              s,
-              where: (t) =>
-                  t.characterId.equals(id) &
-                  t.accountId.equals(actor.accountId),
-              transaction: tx,
-            );
-          } else {
-            // A foreign and a missing character are refused alike before any
-            // character lock is taken.
-            if (scope.ownCharacter(id) == null) return _failure(403);
-            final access = await _sessions.lockAccess(
-              s,
-              tx,
-              actor,
-              id,
-              bounded: true,
-            );
-            await budget.limit(s, tx);
-            if (access == null) {
-              return _failure(
-                await _sessions.viewerForKey(s, key, transaction: tx) == null
-                    ? 401
-                    : 403,
-              );
-            }
-            target = access.target;
-          }
-          if (target == null || target.awaitingSignIn) return _failure(403);
-          final permission = await CharacterPermission.read(s, tx, target);
           switch (operation) {
             case CharacterMove() ||
                 ReadSkills() ||
@@ -606,12 +595,26 @@ final class SsoRoute {
                 LocalMismatch():
               throw StateError('Not a permission detail or removal.');
             case CharacterDetails():
-              final effect = await MemberRosterStore.consequence(
+              final OwnConsequence consequence =
+                  MemberRosterStore.ownConsequence(s.serverpod);
+              final details = OwnRead.open(
                 s,
-                tx,
-                actor.accountId,
-                target.id!,
+                await OwnRead.run(s, scope.readKey(), (key) async {
+                  final target = await SsoSessions.ownIdentity(key, id);
+                  if (target == null || target.awaitingSignIn) return null;
+                  final permission = await CharacterPermission.readOwn(
+                    key,
+                    target,
+                  );
+                  if (permission == null) return null;
+                  return (
+                    permission: permission,
+                    effect: await consequence(key, target.id!),
+                  );
+                }),
               );
+              if (details == null) return _failure(403);
+              final (:permission, :effect) = details;
               budget.remaining();
               return _json(
                 200,
@@ -625,17 +628,59 @@ final class SsoRoute {
                 }),
               );
             case RemoveSkills(:final revision):
-              if (revision != target.authorityRevision) return _staleTarget();
-              if (!permission.canRemove) return _failure(403);
-              await budget.limit(s, tx);
-              await permission.erase(s, tx);
-              await SsoSessions.advanceAuthority(s, tx, id);
-              if (await _sessions.viewerForKey(s, key, transaction: tx) ==
-                  null) {
-                throw const CharacterSessionEnded();
+              // A foreign and a missing character are refused alike before
+              // any character lock is taken.
+              final owned = scope.own(id);
+              if (owned is! OwnCharacter) return _failure(403);
+              await budget.limitIn(s, tx);
+              final removal = Delivery.outcome<PermissionRemoval>(
+                await scope.mutate('esi-sso: remove skills', owned, (
+                  open,
+                ) async {
+                  final access = await _sessions.lockAccess(
+                    open,
+                    actor,
+                    id,
+                    bounded: true,
+                  );
+                  final target = access?.target;
+                  if (target == null || target.awaitingSignIn) {
+                    return abort(PermissionRemoval.refused);
+                  }
+                  if (revision != target.authorityRevision) {
+                    return abort(PermissionRemoval.stale);
+                  }
+                  final permission = await CharacterPermission.read(
+                    open,
+                    target,
+                  );
+                  if (!permission.canRemove) {
+                    return abort(PermissionRemoval.refused);
+                  }
+                  open.beginWrite();
+                  await permission.erase(open);
+                  await SsoSessions.advanceAuthority(open, id);
+                  return commit(PermissionRemoval.removed);
+                }),
+              );
+              switch (removal) {
+                case PermissionRemoval.stale:
+                  return _staleTarget();
+                case PermissionRemoval.refused:
+                  return _failure(
+                    await _sessions.viewerForKey(s, key, transaction: tx) ==
+                            null
+                        ? 401
+                        : 403,
+                  );
+                case PermissionRemoval.removed:
+                  if (await _sessions.viewerForKey(s, key, transaction: tx) ==
+                      null) {
+                    throw const CharacterSessionEnded();
+                  }
+                  budget.remaining();
+                  return _json(200, {'status': 'removed'});
               }
-              budget.remaining();
-              return _json(200, Delivery.status({'status': 'removed'}));
           }
         },
         settings: operation is CharacterDetails
@@ -648,6 +693,15 @@ final class SsoRoute {
       return _failure(await _sessions.viewerForKey(s, key) == null ? 401 : 503);
     }
   }
+
+  /// The link actor of [source], with the live viewer this request's own
+  /// lookup of the source session found (design D14).
+  static MemberActor _actor(LinkSource source, SsoViewer live) => (
+    account: source.account,
+    session: source.session,
+    character: source.character,
+    live: live.live,
+  );
 
   static Response _staleTarget() => _json(403, {'status': 'staleTarget'});
 
@@ -764,12 +818,7 @@ final class SsoRoute {
         return _failure(400);
       }
       final now = _now();
-      for (final attempt
-          in _attempts.values
-              .where((a) => !a.completing && !now.isBefore(a.expires))
-              .toList()) {
-        _expire(attempt);
-      }
+      _sweepExpired(now);
       final key = clientKeyFor(
         peer: _peer(request),
         forwardedFor: request.headers['x-forwarded-for']?.toList(),
@@ -829,14 +878,14 @@ final class SsoRoute {
       var ready = false;
       try {
         if (scoped || linking) {
-          final authority = _grants;
+          final ServerSsoGrants? authority = _grants;
           final bearer = _credential(request);
           if (bearer == null) return _failure(401);
           if (scoped && authority == null) return _failure(503);
           // A lookup error propagates to the dispatcher's 503; a session that
           // is gone answers 401, and 403 stays for a live one.
           SsoRequestedGrant? grant;
-          MemberActor? link;
+          LinkSource? link;
           final failure = await _withSession(
             (session) => session.db.transaction(
               (tx) async {
@@ -849,36 +898,34 @@ final class SsoRoute {
                   requested ?? 0,
                   (open) async {
                     final lookup = await _sessions.viewerTargetingIn(
-                      open.session,
-                      open.transaction,
+                      open,
                       bearer,
                       requested,
                     );
                     return lookup == null
                         ? null
                         : (
-                            viewer: (
-                              account: lookup.viewer.accountId,
-                              session: lookup.viewer.sessionId,
-                            ),
+                            viewer: lookup.viewer.live,
                             targetOwned: lookup.targetOwned,
                             facts: lookup.viewer,
                           );
                   },
                 );
                 if (found == null) return _failure(401);
-                final (:scope, facts: viewer) = found;
+                final (:scope, facts: SsoViewer viewer) = found;
                 if (scoped) {
-                  final target = allow == null
+                  final SsoIdentityRow? target = allow == null
                       ? viewer.identity
                       : scope.ownCharacter(allow.character) == null
                       ? null
-                      : await SsoIdentityRow.db.findFirstRow(
+                      : OwnRead.open(
                           session,
-                          where: (t) =>
-                              t.characterId.equals(allow.character) &
-                              t.accountId.equals(viewer.accountId),
-                          transaction: tx,
+                          await OwnRead.run(
+                            session,
+                            scope.readKey(),
+                            (key) =>
+                                SsoSessions.ownIdentity(key, allow.character),
+                          ),
                         );
                   if (target == null ||
                       target.blocked ||
@@ -890,12 +937,18 @@ final class SsoRoute {
                       allow.revision != target.authorityRevision) {
                     return _staleTarget();
                   }
-                  grant = await authority!.request(
+                  grant = OwnRead.open(
                     session,
-                    tx,
-                    viewer,
-                    target,
-                    explicit: allow != null,
+                    await OwnRead.run(
+                      session,
+                      scope.readKey(),
+                      (key) => authority!.request(
+                        key,
+                        viewer,
+                        target,
+                        explicit: allow != null,
+                      ),
+                    ),
                   );
                 } else {
                   link = (
@@ -997,18 +1050,32 @@ final class SsoRoute {
     (s) => s.db.transaction(
       (tx) async {
         final budget = CharacterBudget(_now);
-        await budget.limit(s, tx);
-        final viewer = await _sessions.viewerForKey(s, key, transaction: tx);
-        if (viewer == null) return _failure(401);
+        await budget.limitIn(s, tx);
+        // The scope comes from the same live-session lookup the reply
+        // already made (design D14).
+        final found = await PrivacyScopes.resolveWithFacts<SsoViewer>(
+          s,
+          tx,
+          target,
+          (open) async {
+            final live = await _sessions.viewerByKeyIn(open, key);
+            return live == null
+                ? null
+                : (viewer: live.live, targetOwned: false, facts: live);
+          },
+        );
+        if (found == null) return _failure(401);
+        final (:scope, facts: viewer) = found;
         if (sessionId != null && viewer.sessionId != sessionId) {
           return _failure(403);
         }
-        final selected = await SsoIdentityRow.db.findFirstRow(
+        final selected = OwnRead.open(
           s,
-          where: (t) =>
-              t.accountId.equals(viewer.accountId) &
-              t.characterId.equals(target),
-          transaction: tx,
+          await OwnRead.run(
+            s,
+            scope.readKey(),
+            (key) => SsoSessions.ownIdentity(key, target),
+          ),
         );
         if (selected == null ||
             selected.blocked ||
@@ -1017,12 +1084,13 @@ final class SsoRoute {
           return _failure(403);
         }
         if (approved == null) return _json(200, {'status': 'missingSkills'});
-        final other = await SsoIdentityRow.db.findFirstRow(
+        final other = OwnRead.open(
           s,
-          where: (t) =>
-              t.accountId.equals(viewer.accountId) &
-              t.characterId.equals(approved),
-          transaction: tx,
+          await OwnRead.run(
+            s,
+            scope.readKey(),
+            (key) => SsoSessions.ownIdentity(key, approved),
+          ),
         );
         budget.remaining();
         return _json(200, {
@@ -1151,10 +1219,32 @@ final class SsoRoute {
         scoped != null && scoped.characterId != identity.characterId) {
       return _deliver(attempt, NativeRefusal.refused);
     }
-    attempt.identity = identity;
+    // The proven key is made here, at verification (design D14).
+    final proven = ProvenCharacter.fromProof(
+      identity,
+      now: _now(),
+      source: _sourceOf(attempt),
+    );
+    if (proven == null) return _deliver(attempt, NativeRefusal.refused);
+    attempt.proven = proven;
     if (scoped != null) attempt.scopedGrant = exchange;
     return _deliver(attempt, null);
   }
+
+  /// The account and session [attempt] started from, which its proven key
+  /// carries (design D14); a sign-in starts from none.
+  static ({int account, int session})? _sourceOf(_Attempt attempt) =>
+      switch ((attempt.link, attempt.scoped)) {
+        ((:final account, :final session, character: _), _) => (
+          account: account,
+          session: session,
+        ),
+        (null, final grant?) => (
+          account: grant.accountId,
+          session: grant.sessionId,
+        ),
+        (null, null) => null,
+      };
 
   Response _deliver(_Attempt attempt, NativeRefusal? failure) {
     // Cancellation can win while EVE is answering. Do not deliver a stale answer.
@@ -1176,13 +1266,14 @@ final class SsoRoute {
     final answer = newOAuthProof().substring(0, 22);
     attempt.completionDigest = ssoDigest(answer);
     attempt.failure = failure;
-    final name = attempt.identity?.name;
+    final name = attempt.proven?.claims.name;
     return switch (attempt.delivery) {
       'desktop' => Response(
         303,
         headers: _headers(
-          location:
-              'http://127.0.0.1:${attempt.port}/kaname/return?attempt=${attempt.id}&code=$answer',
+          location: Delivery.status(
+            'http://127.0.0.1:${attempt.port}/kaname/return?attempt=${attempt.id}&code=$answer',
+          ),
         ),
       ),
       'phone' => _nativePage(
@@ -1405,25 +1496,37 @@ final class SsoRoute {
         _remove(attempt);
         return _settle(attempt, const SsoHeldOutcome(SsoOutcomeKind.failed));
       }
+      // The proven key is made here, at verification (design D14).
+      final proven = ProvenCharacter.fromProof(
+        identity,
+        now: _now(),
+        source: _sourceOf(attempt),
+      );
+      if (proven == null) {
+        _remove(attempt);
+        return _settle(attempt, const SsoHeldOutcome(SsoOutcomeKind.failed));
+      }
       final key = SessionKey(source);
       final deadline = identity.expiresAt.isBefore(attempt.expires)
           ? identity.expiresAt
           : attempt.expires;
       final SsoOutcomeKind kind;
-      ({MemberActor actor, Linked link})? addition;
+      SsoAddition? addition;
       if (linking) {
-        final result = await _withSession((session) async {
+        final linked = await _withSession((session) async {
           final actor = await _sessions.viewerOf(session, key);
           if (link == null ||
-              actor?.sessionId != link.session ||
-              actor?.accountId != link.account) {
-            return const LinkRefused();
+              actor == null ||
+              actor.sessionId != link.session ||
+              actor.accountId != link.account) {
+            return (result: const LinkRefused(), reply: null, held: null);
           }
           return _linkResult(
+            session,
             await _memberAccounts.link(
               session,
-              link,
-              identity,
+              _actor(link, actor),
+              proven,
               attempt.expires,
               _now,
               attempt.order,
@@ -1431,10 +1534,10 @@ final class SsoRoute {
             ),
           );
         });
-        if (result is Linked && attempt.privateLink) {
-          addition = (actor: link!, link: result);
+        if (linked.result case final Linked made when attempt.privateLink) {
+          addition = (actor: link!, link: made, credential: linked.held);
         }
-        kind = switch (result) {
+        kind = switch (linked.result) {
           Linked() => SsoOutcomeKind.linked,
           OnAnotherAccount() => SsoOutcomeKind.onAnotherAccount,
           LinkOwnershipChanged() => SsoOutcomeKind.ownershipChanged,
@@ -1446,7 +1549,7 @@ final class SsoRoute {
             session,
             key,
             scoped!,
-            identity,
+            proven,
             exchange,
             deadline,
             attempt.order,
@@ -1509,7 +1612,7 @@ final class SsoRoute {
         notice: attempt.notice,
         outcome: outcome.kind,
         alreadyLinked:
-            outcome.addition != null && outcome.addition!.link.proof == null,
+            outcome.addition != null && !outcome.addition!.link.undoIssued,
         name: outcome.characterName,
         returnTo: signedIn ? attempt.returnTo : null,
         sessionRef: outcome.sessionRef,
@@ -1560,6 +1663,17 @@ final class SsoRoute {
   };
 
   /// Removes [attempt] and, for a web attempt, holds it as ended.
+  /// Removes the attempts that expired by [now]. It is the only code that
+  /// iterates the attempt maps (design D14).
+  void _sweepExpired(DateTime now) {
+    for (final attempt
+        in _attempts.values
+            .where((a) => !a.completing && !now.isBefore(a.expires))
+            .toList()) {
+      _expire(attempt);
+    }
+  }
+
   void _expire(_Attempt attempt) {
     _remove(attempt);
     if (attempt.finishesOnCallback) {
@@ -1709,21 +1823,24 @@ final class SsoRoute {
     if (attempt.failure case final failure?) {
       return _json(200, {'status': failure.name});
     }
-    final identity = attempt.identity!;
+    final proven = attempt.proven!;
+    final identity = proven.claims;
     if (!_now().isBefore(identity.expiresAt)) return _failure(403);
     if (link != null) {
       final key = SessionKey.of(bearer!);
-      final linked = await _withSession((session) async {
+      final made = await _withSession((session) async {
         final actor = await _sessions.viewerOf(session, key);
-        if (actor?.sessionId != link.session ||
-            actor?.accountId != link.account) {
-          return const LinkRefused();
+        if (actor == null ||
+            actor.sessionId != link.session ||
+            actor.accountId != link.account) {
+          return (result: const LinkRefused(), reply: null, held: null);
         }
         return _linkResult(
+          session,
           await _memberAccounts.link(
             session,
-            link,
-            identity,
+            _actor(link, actor),
+            proven,
             attempt.expires,
             _now,
             attempt.order,
@@ -1731,9 +1848,10 @@ final class SsoRoute {
           ),
         );
       });
+      final linked = made.result;
       if (attempt.privateLink) {
         final result = switch (linked) {
-          Linked() => linked.privateResult(),
+          Linked() => made.reply ?? linked.plainResult(),
           OnAnotherAccount() => {
             'status': 'onAnotherAccount',
             'characterName': identity.name,
@@ -1761,7 +1879,7 @@ final class SsoRoute {
           session,
           SessionKey.of(bearer!),
           scoped,
-          identity,
+          proven,
           attempt.scopedGrant!,
           proofDeadline,
           attempt.order,
@@ -1854,6 +1972,33 @@ final class SsoRoute {
     );
   }
 
+  /// The scope and live session [bearer] signs with, or `null` when there is
+  /// none or the lookup failed, as [SsoSessions.viewer] answers.
+  Future<({PrivacyScope scope, SsoViewer viewer})?> _scopedViewer(
+    Session session,
+    String bearer,
+  ) async {
+    try {
+      final found = await session.db.transaction(
+        (tx) => PrivacyScopes.resolveWithFacts<SsoViewer>(session, tx, 0, (
+          open,
+        ) async {
+          final live = await _sessions.viewerForRefresh(
+            open.session,
+            bearer,
+            transaction: open.transaction,
+          );
+          return live == null
+              ? null
+              : (viewer: live.live, targetOwned: false, facts: live);
+        }),
+      );
+      return found == null ? null : (scope: found.scope, viewer: found.facts);
+    } on Exception {
+      return null;
+    }
+  }
+
   /// The viewer route's live lookup: the session [bearer] signs with.
   static Future<LiveViewer?> _liveViewer(
     Opener open,
@@ -1865,9 +2010,7 @@ final class SsoRoute {
       bearer,
       transaction: open.transaction,
     );
-    return live == null
-        ? null
-        : (account: live.accountId, session: live.sessionId);
+    return live?.live;
   }
 
   /// The standing of the session named by [key] (design D7), read after the
@@ -1923,15 +2066,13 @@ final class SsoRoute {
           if (account == null) return _failure(401);
           if (!_readingAccounts.add(account)) return _failure(429);
           reservation = account;
-          final read = await _sessions.sessionPage(s, actor, cursor, account);
-          if (read == null) return _failure(401);
-          result = Delivery.scoped(read.scope, read.page);
+          return await _listPage(s, actor, cursor, account);
         } else {
           final sealed = action == 'revoke-others'
               ? await _sessions.revokeOthers(s, actor)
               : await _sessions.revokeSession(s, actor, entry!);
           if (sealed == null) return _failure(401);
-          result = Delivery.outcome(sealed);
+          result = Delivery.outcome<SessionRevokeOutcome>(sealed);
         }
         await _sessions.sampleActivity(s, actor.digest);
         return _json(200, result);
@@ -1941,6 +2082,21 @@ final class SsoRoute {
       if (listing) _listing--;
       _managing--;
     }
+  }
+
+  /// Reads one page of the viewer's own devices and sends it with the scope
+  /// it was read through. The slots are held by the caller, which holds no
+  /// scope.
+  Future<Response> _listPage(
+    Session s,
+    SessionKey actor,
+    SessionCursor? cursor,
+    int account,
+  ) async {
+    final read = await _sessions.sessionPage(s, actor, cursor, account);
+    if (read == null) return _failure(401);
+    await _sessions.sampleActivity(s, actor.digest);
+    return _json(200, Delivery.scoped(read.scope, read.page));
   }
 
   /// Ends exactly the session a tab names by its reference (design D9).
@@ -2019,26 +2175,23 @@ final class SsoRoute {
     return _withSession((s) async {
       // The live session and the selected character's facts come from one
       // statement, so the refusal and the stale-target answer share a snapshot
-      // (design D6, handoff preparation). The row is read after it only for
-      // the handoff's authoritative checks.
-      final found = await s.db.transaction(
-        (tx) =>
-            PrivacyScopes.resolveWithFacts<
+      // (design D6, handoff preparation). The row is then read through the
+      // scope's own-account key in the same transaction (design D14) for the
+      // handoff's authoritative checks.
+      final read = await s.db.transaction((tx) async {
+        final found =
+            await PrivacyScopes.resolveWithFacts<
               ({SsoViewer viewer, bool usable, int? revision})
             >(s, tx, move.character, (open) async {
               final lookup = await _sessions.actorTargeting(
-                open.session,
-                open.transaction,
+                open,
                 SessionByKey(key),
                 move.character,
               );
               return lookup == null
                   ? null
                   : (
-                      viewer: (
-                        account: lookup.viewer.accountId,
-                        session: lookup.viewer.sessionId,
-                      ),
+                      viewer: lookup.viewer.live,
                       targetOwned: lookup.targetOwned,
                       facts: (
                         viewer: lookup.viewer,
@@ -2046,15 +2199,29 @@ final class SsoRoute {
                         revision: lookup.targetRevision,
                       ),
                     );
-            }),
-      );
+            });
+        if (found == null ||
+            found.scope.ownCharacter(move.character) == null ||
+            !found.facts.usable) {
+          return (found: found, target: null);
+        }
+        final target = OwnRead.open(
+          s,
+          await OwnRead.run(
+            s,
+            found.scope.readKey(),
+            (key) => SsoSessions.ownIdentity(key, move.character),
+          ),
+        );
+        return (found: found, target: target);
+      });
       await _afterMoveLookup?.call();
+      final found = read.found;
       if (found == null) return _failure(401);
       final (:scope, :facts) = found;
       final viewer = facts.viewer;
-      if (scope.ownCharacter(move.character) == null || !facts.usable) {
-        return _failure(403);
-      }
+      final target = read.target;
+      if (target == null) return _failure(403);
       final revision = switch (move) {
         CheckJoinMove(:final revision) ||
         PrepareMove(:final revision) ||
@@ -2065,30 +2232,24 @@ final class SsoRoute {
       if (revision != null && facts.revision != revision) {
         return _staleTarget();
       }
-      final target = await SsoIdentityRow.db.findFirstRow(
-        s,
-        where: (t) =>
-            t.characterId.equals(move.character) &
-            t.accountId.equals(viewer.accountId),
-      );
-      if (target == null || target.blocked || target.awaitingSignIn) {
-        return _failure(403);
-      }
+      if (target.blocked || target.awaitingSignIn) return _failure(403);
       if (revision != null && target.authorityRevision != revision) {
         return _staleTarget();
       }
       final SsoHandoffResult result;
       switch (move) {
         case CheckJoinMove(:final owner):
-          return _grants?.permitsJoin(target) == true &&
-                  await handoff.canJoin(s, viewer, target, owner)
-              ? _json(200, {'status': 'eligible'})
-              : _failure(403);
+          final eligible = _grants?.permitsJoin(target) == true
+              ? await handoff.canJoin(s, viewer, target, owner)
+              : null;
+          return eligible == null
+              ? _failure(403)
+              : _json(200, Delivery.issue(s, eligible));
         case PrepareMove():
           final epoch = await handoff.prepareTake(s, viewer, selected: target);
           return epoch == null
               ? _failure(403)
-              : _json(200, {'sourceEpoch': '$epoch'});
+              : _json(200, Delivery.issue(s, epoch));
         case ConfirmMove(:final proof, :final generation, :final owner):
           final ok = await handoff.confirmSelected(
             s,
@@ -2098,7 +2259,7 @@ final class SsoRoute {
             generation,
             owner,
           );
-          return ok ? _json(200, {'status': 'confirmed'}) : _failure(403);
+          return ok == null ? _failure(403) : _json(200, Delivery.issue(s, ok));
         case TakeMove(:final proof, :final epoch):
           result = await handoff.takeIntent(
             s,
@@ -2126,12 +2287,10 @@ final class SsoRoute {
           );
       }
       return switch (result) {
-        SsoDeviceReservation(:final generation, :final ownerFingerprint) =>
-          _json(200, {
-            'generation': '$generation',
-            'sourceEpoch': '${(move as TakeMove).epoch}',
-            'ownerFingerprint': ownerFingerprint,
-          }),
+        SsoDeviceReservation(:final credential) => _json(200, {
+          ...Delivery.issue(s, credential),
+          'sourceEpoch': '${(move as TakeMove).epoch}',
+        }),
         SsoHandoffStatus.notAccepted => _json(200, {
           'status': 'notAccepted',
           'sourceEpoch': '${(move as TakeMove).epoch}',
@@ -2161,25 +2320,28 @@ final class SsoRoute {
       if (generation == null || generation <= 0 || '$generation' != encoded) {
         return _failure(400);
       }
-      final confirmed = await _withSession(
-        (session) => handoff.confirmTake(
+      return _withSession((session) async {
+        final confirmed = await handoff.confirmTake(
           session,
           bearer,
           proof,
           generation,
           fingerprint,
-        ),
-      );
-      return confirmed ? _json(200, {'status': 'confirmed'}) : _failure(403);
+        );
+        return confirmed == null
+            ? _failure(403)
+            : _json(200, Delivery.issue(session, confirmed));
+      });
     }
     return _withSession((session) async {
-      final viewer = await _sessions.viewer(session, bearer);
-      if (viewer == null) return _failure(403);
+      final live = await _scopedViewer(session, bearer);
+      if (live == null) return _failure(403);
+      final viewer = live.viewer;
       if (input case {'action': 'prepare'} && Map(length: 1)) {
         final epoch = await handoff.prepareTake(session, viewer);
         return epoch == null
             ? _failure(403)
-            : _json(200, {'sourceEpoch': epoch.toString()});
+            : _json(200, Delivery.issue(session, epoch));
       }
       if (input
           case {
@@ -2202,12 +2364,10 @@ final class SsoRoute {
           reconcile: action == 'reconcile',
         );
         return switch (result) {
-          SsoDeviceReservation(:final generation, :final ownerFingerprint) =>
-            _json(200, {
-              'sourceEpoch': sourceEpoch,
-              'generation': generation.toString(),
-              'ownerFingerprint': ownerFingerprint,
-            }),
+          SsoDeviceReservation(:final credential) => _json(200, {
+            'sourceEpoch': sourceEpoch,
+            ...Delivery.issue(session, credential),
+          }),
           SsoHandoffStatus.notAccepted => _json(200, {
             'status': 'notAccepted',
             'sourceEpoch': sourceEpoch,
@@ -2231,10 +2391,11 @@ final class SsoRoute {
     if (bearer == null) return _failure(401);
     if (handoff == null) return _failure(503);
     if (input case {'proof': final String proof} when _proof.hasMatch(proof)) {
-      final result = await _withSession<SsoHandoffResult>((session) async {
-        final viewer = await _sessions.viewer(session, bearer);
-        if (viewer == null) return SsoHandoffStatus.blocked;
-        return switch ((action, input)) {
+      return _withSession((session) async {
+        final live = await _scopedViewer(session, bearer);
+        if (live == null) return _failure(403);
+        final viewer = live.viewer;
+        final result = await switch ((action, input)) {
           ('take', _) => handoff.take(session, viewer, proof),
           ('release', {'generation': final String value}) => handoff.release(
             session,
@@ -2245,20 +2406,19 @@ final class SsoRoute {
           ('join', {'ownerFingerprint': final String hash})
               when _digest.hasMatch(hash) =>
             handoff.joinStandalone(session, viewer, proof, hash),
-          _ => SsoHandoffStatus.blocked,
+          _ => Future<SsoHandoffResult>.value(SsoHandoffStatus.blocked),
+        };
+        return switch (result) {
+          SsoDeviceReservation(:final credential) => _json(
+            200,
+            Delivery.issue(session, credential),
+          ),
+          SsoHandoffStatus.released => _json(200, {'status': 'released'}),
+          SsoHandoffStatus.pending => _json(202, {'status': 'pending'}),
+          SsoHandoffStatus.blocked => _failure(403),
+          SsoHandoffStatus.notAccepted => _failure(503),
         };
       });
-      return switch (result) {
-        SsoDeviceReservation(:final generation, :final ownerFingerprint) =>
-          _json(200, {
-            'generation': generation.toString(),
-            'ownerFingerprint': ownerFingerprint,
-          }),
-        SsoHandoffStatus.released => _json(200, {'status': 'released'}),
-        SsoHandoffStatus.pending => _json(202, {'status': 'pending'}),
-        SsoHandoffStatus.blocked => _failure(403),
-        SsoHandoffStatus.notAccepted => _failure(503),
-      };
     }
     return _failure(400);
   }
@@ -2477,13 +2637,13 @@ final class SsoRoute {
 
   static Response _json(int status, Object data, {String? cookie}) => Response(
     status,
-    body: Body.fromString(jsonEncode(data)),
+    body: Body.fromString(jsonEncode(Delivery.status(data))),
     headers: _headers(cookie: cookie, type: 'application/json'),
   );
   static Response _closing(int status, String page, {String? cookie}) =>
       Response(
         status,
-        body: Body.fromString(page),
+        body: Body.fromString(Delivery.status(page)),
         headers: _headers(
           cookie: cookie,
           type: 'text/html; charset=utf-8',
@@ -2493,7 +2653,7 @@ final class SsoRoute {
   static Response _nativePage(NativeReturnPage page, [int status = 200]) =>
       Response(
         status,
-        body: Body.fromString(page.html),
+        body: Body.fromString(Delivery.status(page.html)),
         headers: _headers(type: 'text/html; charset=utf-8', csp: page.policy),
       );
   static Response _failure(int status) => _json(status, {

@@ -189,14 +189,15 @@ extension SessionManagement on SsoSessions {
     if (current.isEmpty || current.single[1] != reservedAccount) return null;
     final [id, account, expired] = current.single.toList();
     if (expired == true) {
-      await SsoSessions._deleteExpired(
-        open.session,
-        id! as int,
-        open.transaction,
-      );
+      await SsoSessions._deleteExpired(open, id! as int);
       return null;
     }
-    return (account: account! as int, session: id! as int);
+    return LiveSessions.found(
+      open,
+      SessionCredential.key(actor),
+      account: account! as int,
+      session: id! as int,
+    );
   }
 
   /// Revokes one distinct live session. Missing and ineligible targets are
@@ -283,7 +284,7 @@ extension SessionManagement on SsoSessions {
     );
     if (source.isEmpty) return null;
     final [id, account, signer] = source.single.toList();
-    await SsoSessions.lockAccountMains(session, tx, account! as int);
+    await SsoSessions.lockAccountMains(open, account! as int);
     await session.db.unsafeQuery(
       '''
       SELECT id FROM esi_session WHERE "accountId"=@account
@@ -303,7 +304,7 @@ extension SessionManagement on SsoSessions {
         live.identity.id != signer) {
       return null;
     }
-    return (account: account as int, session: id! as int);
+    return live.live;
   }
 }
 

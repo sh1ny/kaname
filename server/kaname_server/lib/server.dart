@@ -13,6 +13,7 @@ import 'src/esi/server_sso.dart';
 import 'src/generated/serverpod.dart';
 import 'src/kaname_serverpod.dart';
 import 'src/network/trusted_proxies.dart';
+import 'src/privacy/privacy_scope.dart';
 import 'src/privacy/privacy_threshold.dart';
 import 'src/privacy/scoped_binding.dart';
 import 'src/realtime/server_clock.dart';
@@ -86,7 +87,11 @@ void configureKanameEsi(
       final client = openEsi().client(EsiPriority.sync, poll: true);
       affiliation = AffiliationRuntime.bind(
         pod,
-        lookup: (ids) => lookupAffiliation(client, ids),
+        lookup: (ids) => lookupAffiliation(
+          BackgroundWork.start(BackgroundJob.affiliationSweep),
+          client,
+          ids,
+        ),
         report: stderr.writeln,
       );
   }

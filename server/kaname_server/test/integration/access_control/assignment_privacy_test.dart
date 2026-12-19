@@ -4,6 +4,7 @@ import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:test/test.dart';
 
+import '../support/opener.dart';
 import '../support/scratch_database.dart';
 import 'access_test_install.dart';
 
@@ -200,7 +201,11 @@ void main() {
         // character's authority revision.
         await install.db(
           (s) => s.db.transaction(
-            (tx) => SsoSessions.advanceAuthority(s, tx, character),
+            (tx) => withOpener(
+              s,
+              tx,
+              (open) => SsoSessions.advanceAuthority(open, character),
+            ),
           ),
         );
       }

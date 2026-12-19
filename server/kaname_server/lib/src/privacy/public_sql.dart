@@ -95,6 +95,30 @@ final class PublicSql {
   }
 
   /// Joins [parts] with [separator], which is `, `, ` AND ` or ` OR `.
+  /// `"column" = $n::type` for each of [columns], numbered from [first].
+  ///
+  /// Each of [columns] must be a readable column of [table], and [casts] holds
+  /// one known type per column.
+  factory PublicSql.assignments(
+    String table,
+    Iterable<String> columns,
+    Iterable<String> casts, {
+    int first = 1,
+  }) {
+    final known = _table(table);
+    final names = [for (final column in columns) _column(table, known, column)];
+    final types = casts.toList();
+    if (names.isEmpty || names.length != types.length) {
+      throw ArgumentError.value(columns, 'columns', 'not one cast per column');
+    }
+    return PublicSql._(
+      [
+        for (final (index, name) in names.indexed)
+          '$name = ${_placeholder(first + index, types[index])}',
+      ].join(', '),
+    );
+  }
+
   factory PublicSql.join(Iterable<PublicSql> parts, String separator) {
     if (!_separators.contains(separator)) {
       throw ArgumentError.value(separator, 'separator', 'not a separator');
@@ -147,4 +171,23 @@ final class PublicSql {
     for (final (index, cast) in casts.indexed)
       _placeholder(first + index, cast),
   ].join(', ');
+}
+
+/// Quotes [name] as an SQL identifier after checking it against the catalogue
+/// (design D2 rule 3).
+///
+/// [name] must be the name of a public or org table, or a readable column of
+/// one. Anything else, including a personal table or an internal column,
+/// throws an [ArgumentError], so a name chosen at run time can never reach a
+/// statement unchecked.
+String sqlIdentifier(String name) {
+  if (_shared.containsKey(name)) return '"$name"';
+  for (final columns in sharedTables.values) {
+    if (columns[name] case OrgColumn()) return '"$name"';
+  }
+  throw ArgumentError.value(
+    name,
+    'name',
+    'not a catalogued public or org table or column',
+  );
 }

@@ -4,6 +4,7 @@ import 'package:kaname_server/src/affiliation/org_tree_config.dart';
 import 'package:kaname_server/src/esi/member_accounts.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:test/test.dart';
 
 import '../support/account_change.dart';
@@ -161,7 +162,7 @@ void main() {
       return undoOf(
         store.undo(
           s,
-          SessionById(viewer.sessionId, f.account),
+          SessionById(LiveViewer.forTest(f.account, viewer.sessionId)),
           411,
           receipt['undoProof']! as String,
         ),

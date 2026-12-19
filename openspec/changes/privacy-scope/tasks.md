@@ -6,9 +6,9 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 
 | Requirement | Scenario | Test file | Test name | State |
 |---|---|---|---|---|
-| privacy-scope → Character-derived data has a data class | The current tables are classed | tools/kaname_tools/test/privacy_bypass_test.dart | every table column has exactly one class | red |
-| privacy-scope → Character-derived data has a data class | A new column has no class | tools/kaname_tools/test/privacy_bypass_test.dart | an unclassed column fails with table and column | red |
-| privacy-scope → Character-derived data has a data class | A catalogue entry names no column | tools/kaname_tools/test/privacy_bypass_test.dart | a stale catalogue entry fails | red |
+| privacy-scope → Character-derived data has a data class | The current tables are classed | tools/kaname_tools/test/privacy_bypass_test.dart | every table column has exactly one class | green |
+| privacy-scope → Character-derived data has a data class | A new column has no class | tools/kaname_tools/test/privacy_bypass_test.dart | an unclassed column fails with table and column | green |
+| privacy-scope → Character-derived data has a data class | A catalogue entry names no column | tools/kaname_tools/test/privacy_bypass_test.dart | a stale catalogue entry fails | green |
 | privacy-scope → The scope is made from the live session | A signed-in member reads | integration/privacy/privacy_scope_test.dart | live session reads its own call log, roster, devices and permissions | green |
 | privacy-scope → The scope is made from the live session | The session was revoked before the read | integration/privacy/privacy_scope_test.dart | revoked bearer gets denied and no rows on every address | green |
 | privacy-scope → The scope is made from the live session | The character moved to another account | integration/privacy/privacy_scope_test.dart | transferred character's old session gets a denied roster | green |
@@ -50,17 +50,17 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 | privacy-scope → Data read without a scope stays sealed | Sign-in result goes to its own request | integration/privacy/sealed_test.dart | sign-in result reaches only its own request | green |
 | privacy-scope → Data read without a scope stays sealed | Outcome of a remote sign-out | integration/privacy/sealed_test.dart | foreign session number gets the missing-session reply | green |
 | privacy-scope → Data read without a scope stays sealed | Gate decision without the grants | integration/privacy/sealed_test.dart | denied group index names nothing | green |
-| privacy-scope → A check fails on any bypass | The current tree passes | tools/kaname_tools/test/privacy_bypass_test.dart | the server tree has no finding | red |
-| privacy-scope → A check fails on any bypass | A read without a scope | tools/kaname_tools/test/privacy_bypass_test.dart | unscoped personal SQL fails with file, line and table | red |
-| privacy-scope → A check fails on any bypass | A scoped read that drops the owner filter | tools/kaname_tools/test/privacy_bypass_test.dart | direct personal table in a scoped read fails | red |
-| privacy-scope → A check fails on any bypass | A filtered table without one of its conditions | tools/kaname_tools/test/privacy_bypass_test.dart | each removed fragment condition fails | red |
-| privacy-scope → A check fails on any bypass | A personal flag from an internal run reaches a route | tools/kaname_tools/test/privacy_bypass_test.dart | internal-run flag at a route exit fails | red |
-| privacy-scope → A check fails on any bypass | A reply that skips the delivery call | tools/kaname_tools/test/privacy_bypass_test.dart | exit without a Delivery call fails | red |
-| privacy-scope → A check fails on any bypass | An internal run copies data out | tools/kaname_tools/test/privacy_bypass_test.dart | run writing outside itself fails | red |
-| privacy-scope → A check fails on any bypass | Required work still passes | tools/kaname_tools/test/privacy_bypass_test.dart | production-shaped fixtures pass | red |
-| privacy-scope → A check fails on any bypass | A direct subscription | tools/kaname_tools/test/privacy_bypass_test.dart | direct subscribe, addListener or createStream fails | red |
-| privacy-scope → A check fails on any bypass | SQL text the check cannot read | tools/kaname_tools/test/privacy_bypass_test.dart | unreadable SQL fails | red |
-| privacy-scope → Workers deliver nothing to people | Worker code reaching for delivery | tools/kaname_tools/test/privacy_bypass_test.dart | worker import of bus or reply fails | red |
+| privacy-scope → A check fails on any bypass | The current tree passes | tools/kaname_tools/test/privacy_bypass_test.dart | the server tree has no finding | green |
+| privacy-scope → A check fails on any bypass | A read without a scope | tools/kaname_tools/test/privacy_bypass_test.dart | unscoped personal SQL fails with file, line and table | green |
+| privacy-scope → A check fails on any bypass | A scoped read that drops the owner filter | tools/kaname_tools/test/privacy_bypass_test.dart | direct personal table in a scoped read fails | green |
+| privacy-scope → A check fails on any bypass | A filtered table without one of its conditions | tools/kaname_tools/test/privacy_bypass_test.dart | each removed fragment condition fails | green |
+| privacy-scope → A check fails on any bypass | A personal flag from an internal run reaches a route | tools/kaname_tools/test/privacy_bypass_test.dart | internal-run flag at a route exit fails | green |
+| privacy-scope → A check fails on any bypass | A reply that skips the delivery call | tools/kaname_tools/test/privacy_bypass_test.dart | exit without a Delivery call fails | green |
+| privacy-scope → A check fails on any bypass | An internal run copies data out | tools/kaname_tools/test/privacy_bypass_test.dart | run writing outside itself fails | green |
+| privacy-scope → A check fails on any bypass | Required work still passes | tools/kaname_tools/test/privacy_bypass_test.dart | production-shaped fixtures pass | green |
+| privacy-scope → A check fails on any bypass | A direct subscription | tools/kaname_tools/test/privacy_bypass_test.dart | direct subscribe, addListener or createStream fails | green |
+| privacy-scope → A check fails on any bypass | SQL text the check cannot read | tools/kaname_tools/test/privacy_bypass_test.dart | unreadable SQL fails | green |
+| privacy-scope → Workers deliver nothing to people | Worker code reaching for delivery | tools/kaname_tools/test/privacy_bypass_test.dart | worker import of bus or reply fails | green |
 | privacy-scope → Workers deliver nothing to people | Affiliation update reaches a member | integration/privacy/own_data_test.dart | affiliation change reaches only the owner's roster | green |
 | realtime-bus → Every delivery passes the delivery scope | Public topic | packages/kaname_core/test/realtime_bus_test.dart | public topic scope passes every message | green |
 | realtime-bus → Every delivery passes the delivery scope | Scoped topic without a privacy scope | packages/kaname_core/test/realtime_bus_test.dart | scoped topic subscription is refused | green |
@@ -126,8 +126,8 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 
 ## 8. Bypass check and performance budget
 
-- [ ] 8.1 Write `tools/kaname_tools/test/privacy_bypass_test.dart` with the 15 rules and their fixtures, including D14's key-holder, credential, proof and attempt-map rules (rows Character-derived data, A check fails on any bypass, Worker code reaching for delivery), run it against the tree and fix every finding in the server code, moving the sign-in and character-management reads onto `OwnRead.run` (D14), extracting `SsoRoute._sweepExpired`, storing a `ProvenCharacter` in the attempt, with integration tests that a foreign and a missing character read alike, that `OwnRead.open` refuses another request, and that an expired proven key is refused. Verify: the test passes and `mise run check` passes; flip the rows green.
-- [ ] 8.2 Verify A2 with `server/kaname_server/benchmark/privacy_scope_benchmark.dart` against the test database (ask the owner first; run only when the gaming check exits 0). Budget: no added lookup and at most 5% on the median. Record the result in the PR.
+- [x] 8.1 Write `tools/kaname_tools/test/privacy_bypass_test.dart` with the 15 rules and their fixtures, including D14's key-holder, credential, proof and attempt-map rules (rows Character-derived data, A check fails on any bypass, Worker code reaching for delivery), run it against the tree and fix every finding in the server code, moving the sign-in and character-management reads onto `OwnRead.run` (D14), extracting `SsoRoute._sweepExpired`, storing a `ProvenCharacter` in the attempt, with integration tests that a foreign and a missing character read alike, that `OwnRead.open` refuses another request, and that an expired proven key is refused. Verify: the test passes and `mise run check` passes; flip the rows green.
+- [x] 8.2 Verify A2 with `server/kaname_server/benchmark/privacy_scope_benchmark.dart` against the test database (ask the owner first; run only when the gaming check exits 0). Budget: no added lookup and at most 5% on the median. Record the result in the PR.
 
 ## 9. Integration checks
 

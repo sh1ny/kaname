@@ -20,15 +20,25 @@ final class _Refused extends _Admission {
   final String reason;
 }
 
+/// What the admission lookup read: the live viewer, the selected character
+/// and its permission, `null` when it does not qualify.
+typedef _Facts = ({
+  SsoViewer current,
+  SsoIdentityRow? target,
+  CharacterPermission? permission,
+});
+
 final class _Admitted extends _Admission {
   const _Admitted(
     this.scope,
+    this.read,
     this.authorization,
     this.member,
     this.ownershipGeneration,
     this.excluded,
   );
   final PrivacyScope scope;
+  final CharacterRead read;
   final VaultAuthorization authorization;
   final int member;
   final int ownershipGeneration;
@@ -66,59 +76,72 @@ final class ServerSsoSkills {
     (tx) async {
       // The scope comes from the dispatch lookup; the target fact is a
       // column of the same statement.
-      final found = await PrivacyScopes.resolveWithFacts<SsoViewer>(
+      final found = await PrivacyScopes.resolveWithFacts<_Facts>(
         session,
         tx,
         character,
         (open) async {
           final lookup = await _sessions.dispatchTargeting(
-            open.session,
+            open,
             bearer,
-            open.transaction,
             character,
           );
-          return lookup == null
-              ? null
-              : (
-                  viewer: (
-                    account: lookup.viewer.accountId,
-                    session: lookup.viewer.sessionId,
-                  ),
-                  targetOwned: lookup.targetOwned,
-                  facts: lookup.viewer,
-                );
+          if (lookup == null) return null;
+          final current = lookup.viewer;
+          // The scope comes from the dispatch lookup; the target fact is a
+          // column of the same statement.
+          final target = switch (selection) {
+            null => current.identity,
+            _ when !lookup.targetOwned => null,
+            _ => await SsoIdentityRow.db.findFirstRow(
+              open.session,
+              where: (t) =>
+                  t.characterId.equals(character) &
+                  t.accountId.equals(current.accountId),
+              transaction: open.transaction,
+            ),
+          };
+          final usable =
+              target != null &&
+              !target.blocked &&
+              !target.awaitingSignIn &&
+              (selection == null ||
+                  target.authorityRevision == selection.revision);
+          return (
+            viewer: current.live,
+            targetOwned: lookup.targetOwned,
+            facts: (
+              current: current,
+              target: target,
+              permission: usable
+                  ? await CharacterPermission.read(open, target)
+                  : null,
+            ),
+          );
         },
       );
       if (found == null) return const _Refused(401, 'signInRequired');
-      final (:scope, facts: current) = found;
-      final target = switch (selection) {
-        null => current.identity,
-        _ when scope.ownCharacter(character) == null => null,
-        _ => await SsoIdentityRow.db.findFirstRow(
-          session,
-          where: (t) =>
-              t.characterId.equals(character) &
-              t.accountId.equals(current.accountId),
-          transaction: tx,
-        ),
-      };
+      final (:scope, :facts) = found;
+      final (:current, :target, :permission) = facts;
       if (target == null || target.blocked || target.awaitingSignIn) {
         return const _Refused(403, 'notAuthorized');
       }
       if (selection != null && target.authorityRevision != selection.revision) {
         return const _Refused(403, 'staleTarget');
       }
-      final permission = await CharacterPermission.read(session, tx, target);
-      if (!_grants.capabilities(permission).read) {
+      if (permission == null || !_grants.capabilities(permission).read) {
         return _Refused(
           403,
-          permission.saved == SavedPermission.renew
+          permission?.saved == SavedPermission.renew
               ? 'esiReauthorize'
               : 'holderOrScopeRequired',
         );
       }
+      final read = scope.ownCharacter(character);
+      if (read == null) return const _Refused(403, 'notAuthorized');
       return _Admitted(
         scope,
+        read,
         (
           character: character,
           generation: permission.vaultGeneration!,
@@ -181,12 +204,14 @@ final class ServerSsoSkills {
               );
             case _Admitted(
               :final scope,
+              :final read,
               :final authorization,
               :final member,
               :final ownershipGeneration,
               :final excluded,
             ):
               final (result, vaultFailure) = await readScheduledSkills(
+                read: read,
                 vault: _vault,
                 authorization: authorization,
                 application: _clientId,
@@ -223,11 +248,11 @@ final class ServerSsoSkills {
                 ),
                 EsiSuccess(:final body) => (
                   status: 200,
-                  body: Delivery.scoped(scope, <String, Object?>{
-                    if (selection != null) 'characterId': '$character',
-                    'skillCount': body.skills.length,
-                    'totalSp': body.totalSp,
-                  }),
+                  body: _totals(
+                    scope,
+                    body,
+                    selection == null ? null : character,
+                  ),
                 ),
                 _ => (
                   status: 503,
@@ -245,9 +270,23 @@ final class ServerSsoSkills {
   }
 }
 
+/// The skill totals of one character, sent to [scope]'s own viewer.
+Map<String, Object?> _totals(
+  PrivacyScope scope,
+  CharactersSkills body,
+  int? character,
+) => Delivery.scoped(scope, <String, Object?>{
+  'characterId': ?(character == null ? null : '$character'),
+  'skillCount': body.skills.length,
+  'totalSp': body.totalSp,
+});
+
 /// Reads the generated operation after confirming a refresh-capable bearer.
+///
+/// [read] is the right to read live data of [authorization]'s own character.
 Future<(EsiResult<CharactersSkills>?, VaultFailureReason?)>
 readScheduledSkills({
+  required CharacterRead read,
   required EsiTokenVault vault,
   required VaultAuthorization authorization,
   required String application,

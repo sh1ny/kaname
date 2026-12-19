@@ -10,6 +10,7 @@ import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/esi/member_accounts.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:test/test.dart';
 
 import '../support/account_change.dart';
@@ -52,7 +53,7 @@ void main() {
     final holder = f.use(
       (s) => s.db.transaction((tx) async {
         for (final character in characters) {
-          await SsoSessions.lockCharacter(s, tx, character);
+          await SsoSessions.lockCharacter(Opener.forTest(s, tx), character);
         }
         held.complete();
         await release.future;
@@ -148,6 +149,7 @@ void main() {
         account: viewer.accountId,
         session: viewer.sessionId,
         character: viewer.identity.characterId,
+        live: LiveViewer.forTest(viewer.accountId, viewer.sessionId),
       );
     });
 

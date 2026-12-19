@@ -237,7 +237,7 @@ final class ScopedFixture {
   }) async {
     final pilot = await cookies.signIn(character, owner: owner);
     final id = await sessionId(pilot);
-    return (pilot: pilot, viewer: (account: pilot.accountId, session: id));
+    return (pilot: pilot, viewer: LiveViewer.forTest(pilot.accountId, id));
   }
 
   /// The number of [pilot]'s session row.

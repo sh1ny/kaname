@@ -6,10 +6,20 @@ import '../privacy/privacy_scope.dart';
 import 'character_permission.dart';
 import 'esi_call_log_store.dart';
 import 'member_roster_store.dart';
+import 'proof_admission.dart';
 import 'sso_sessions.dart';
 
-/// Exact live account and signing session that started a link attempt.
-typedef MemberActor = ({int account, int session, int character});
+/// The numbers of the account and signing session that started a link
+/// attempt, as the attempt keeps them (design D14: no viewer is stored).
+typedef LinkSource = ({int account, int session, int character});
+
+/// Exact live account and signing session acting in this request.
+typedef MemberActor = ({
+  int account,
+  int session,
+  int character,
+  LiveViewer live,
+});
 
 /// Membership and control observed before confirming removal. A zero
 /// generation with the unassigned phase represents no assignment row.
@@ -61,8 +71,7 @@ final class Linked extends MemberLinkResult {
     required this.character,
     required this.name,
     this.absorbed = false,
-    this.proof,
-    this.expires,
+    this.undoIssued = false,
   });
 
   /// Verified EVE subject and display name.
@@ -74,23 +83,15 @@ final class Linked extends MemberLinkResult {
   /// A restrictive delete retired the previous empty account.
   final bool absorbed;
 
-  /// Clear only in the private result of a new, negotiated addition.
-  final String? proof;
+  /// Whether this addition issued an Undo proof to the initiating request
+  /// (design D11). The proof itself is never part of the outcome.
+  final bool undoIssued;
 
-  /// Original absolute deadline. Recollection never extends it.
-  final DateTime? expires;
-
-  /// Payload for the exact initiating credential only.
-  Map<String, Object?> privateResult() => {
-    'status': proof == null
-        ? 'alreadyLinked'
-        : absorbed
-        ? 'absorbed'
-        : 'added',
+  /// The reply of an addition that issued no Undo proof.
+  Map<String, Object?> plainResult() => {
+    'status': 'alreadyLinked',
     'characterId': '$character',
     'characterName': name,
-    'undoProof': ?proof,
-    'expiresAt': ?expires?.toIso8601String(),
   };
 }
 
@@ -139,43 +140,38 @@ final class MemberAccounts {
   /// Links only verified claims to the original live actor before expiry.
   ///
   /// The fresh proof is the target (design D8): the link runs as a mutation
-  /// on a [ProvenCharacter] in a transaction of its own, so a caller naming a
-  /// character without proof reaches none of it. A lapsed proof is refused
-  /// before any work.
+  /// on the [ProvenCharacter] made at verification (design D14), in a
+  /// transaction of its own, so a caller naming a character without proof
+  /// reaches none of it. A lapsed proof is refused before any work.
   Future<AccountChange<MemberLinkResult>> link(
     Session session,
     MemberActor actor,
-    CcpVerifiedIdentity claims,
+    ProvenCharacter proven,
     DateTime expires,
     DateTime Function() now,
     int browserAttempt, {
     bool issueUndo = false,
   }) async {
-    bool fresh() {
-      final at = now();
-      return at.isBefore(expires) && at.isBefore(claims.expiresAt);
-    }
-
-    final proven = ProvenCharacter.fromProof(claims, now: now());
-    if (proven == null || !fresh()) return const ChangeRefused(denied: false);
+    final claims = proven.claims;
+    final ProofAdmission admit = ProofAdmission(
+      expires.isBefore(claims.expiresAt) ? expires : claims.expiresAt,
+      now,
+    );
+    if (!admit()) return const ChangeRefused(denied: false);
     final sealed = await PrivacyScopes.mutateProven<MemberLinkResult>(
       session,
       'esi-sso: link',
       proven,
-      (open) async {
-        final session = open.session;
-        final tx = open.transaction;
+      actor.live,
+      (open, proven) async {
         try {
           return await _link(
             open,
-            session,
-            tx,
             actor,
-            claims,
-            fresh,
+            proven,
+            admit,
             browserAttempt,
             issueUndo: issueUndo,
-            now: now,
           );
         } on SsoProofExpired {
           return abort(const LinkRefused());
@@ -188,57 +184,50 @@ final class MemberAccounts {
 
   Future<RunEnd<MemberLinkResult>> _link(
     Opener open,
-    Session session,
-    Transaction tx,
     MemberActor actor,
-    CcpVerifiedIdentity claims,
-    bool Function() fresh,
+    ProvenCharacter proven,
+    ProofAdmission admit,
     int browserAttempt, {
     required bool issueUndo,
-    required DateTime Function() now,
   }) async {
-    if (!fresh()) return commit(const LinkRefused());
-    await SsoSessions.lockCharacters(
-      session,
-      tx,
-      actor.character,
-      claims.characterId,
-    );
-    final target = await _character(session, tx, claims.characterId);
-    if (!fresh() ||
+    final claims = proven.claims;
+    final session = open.session;
+    final tx = open.transaction;
+    if (!admit()) return commit(const LinkRefused());
+    await SsoSessions.lockCharacters(open, actor.character, claims.characterId);
+    final target = await _character(open, claims.characterId);
+    if (!admit() ||
         target != null &&
             !_sessions.browserProofIsCurrent(target, browserAttempt)) {
       return commit(const LinkRefused());
     }
     final previous = target?.accountId;
     final mains = await SsoSessions.lockAccountMains(
-      session,
-      tx,
+      open,
       actor.account,
       previous: previous,
     );
-    if (!await _lockActor(session, tx, actor) ||
-        !fresh() ||
-        mains.actor == null) {
+    if (!await _lockActor(open, actor) || !admit() || mains.actor == null) {
       return commit(const LinkRefused());
     }
     if (target != null) {
       if (target.owner != claims.owner) {
         open.beginWrite();
-        final moved = (await SsoSessions.transferLocked(
-          session,
-          tx,
+        final (:moved, :expired) = await SsoSessions.transferLocked(
+          open,
           target,
           claims,
           mains.previous,
-          admit: fresh,
-        ))!;
-        await _sessions.recordTransferFence(
-          session,
-          tx,
-          moved.id!,
-          admit: fresh,
+          admit: admit,
         );
+        if (expired || moved == null) return abort(const LinkRefused());
+        if (!await _sessions.recordTransferFence(
+          open,
+          moved.id!,
+          admit: admit,
+        )) {
+          return abort(const LinkRefused());
+        }
         return commit(const LinkOwnershipChanged());
       }
       if (target.blocked || target.awaitingSignIn) {
@@ -261,15 +250,10 @@ final class MemberAccounts {
       // A first exclusion takes the release lock after the actor lock.
       // Recheck proof freshness there, before writing either change.
       open.beginWrite();
-      if (!await _callLog.excludeAccount(
-        session,
-        tx,
-        actor.account,
-        admit: fresh,
-      )) {
+      if (!await _callLog.excludeAccount(open, actor.account, admit: admit)) {
         return abort(const LinkRefused());
       }
-    } else if (!fresh()) {
+    } else if (!admit()) {
       return commit(const LinkRefused());
     }
     open.beginWrite();
@@ -325,12 +309,12 @@ final class MemberAccounts {
         transaction: tx,
       );
     }
-    if (!fresh()) throw const SsoProofExpired();
+    if (!admit()) return abort(const LinkRefused());
     final proof = issueUndo ? newOAuthProof() : null;
     DateTime? deadline;
     if (proof != null) {
-      final hash = await _verifier(session, tx, actor, linked, proof);
-      deadline = now().toUtc().add(const Duration(minutes: 5));
+      final hash = await _verifier(open, actor, linked, proof);
+      deadline = admit.now().toUtc().add(const Duration(minutes: 5));
       await SsoIdentityRow.db.updateRow(
         session,
         linked.copyWith(linkDigest: hash, linkExpiresAt: deadline),
@@ -338,27 +322,30 @@ final class MemberAccounts {
         transaction: tx,
       );
     }
-    if (!fresh() ||
-        await _sessions.viewerById(
-              session,
-              actor.session,
-              actor.account,
-              transaction: tx,
-            ) ==
-            null) {
-      throw const SsoProofExpired();
+    if (!admit() || await _sessions.viewerById(open, actor.live) == null) {
+      return abort(const LinkRefused());
     }
     if (insertedIdentity != null) {
       final identity = insertedIdentity;
       open.afterCommit(() => _sessions.identityCommitted(identity));
+    }
+    if (proof != null) {
+      open.issue(
+        IssuedCredential({
+          'status': previous != null ? 'absorbed' : 'added',
+          'characterId': '${claims.characterId}',
+          'characterName': claims.name,
+          'undoProof': proof,
+          'expiresAt': deadline!.toIso8601String(),
+        }),
+      );
     }
     return commit(
       Linked(
         character: claims.characterId,
         name: claims.name,
         absorbed: previous != null,
-        proof: proof,
-        expires: deadline,
+        undoIssued: proof != null,
       ),
     );
   }
@@ -406,36 +393,34 @@ final class MemberAccounts {
   /// session refuses, and an expired one has its exact row deleted and
   /// committed before expiry is reported. A foreign and a missing target give
   /// the same refusal before any character lock is taken.
-  Future<({PrivacyScope scope, int signer})?> _resolve(
+  Future<({PrivacyScope scope, int signer, LiveViewer live})?> _resolve(
     Session session,
     Transaction tx,
     SessionRef viewer,
     int character,
   ) async {
-    final found = await PrivacyScopes.resolveWithFacts<int>(
+    final found = await PrivacyScopes.resolveWithFacts<SsoViewer>(
       session,
       tx,
       character,
       (open) async {
-        final lookup = await _sessions.actorTargeting(
-          open.session,
-          open.transaction,
-          viewer,
-          character,
-        );
+        final lookup = await _sessions.actorTargeting(open, viewer, character);
         return lookup == null
             ? null
             : (
-                viewer: (
-                  account: lookup.viewer.accountId,
-                  session: lookup.viewer.sessionId,
-                ),
+                viewer: lookup.viewer.live,
                 targetOwned: lookup.targetOwned,
-                facts: lookup.viewer.identity.characterId,
+                facts: lookup.viewer,
               );
       },
     );
-    return found == null ? null : (scope: found.scope, signer: found.facts);
+    return found == null
+        ? null
+        : (
+            scope: found.scope,
+            signer: found.facts.identity.characterId,
+            live: found.facts.live,
+          );
   }
 
   Future<AccountChange<MemberAccountStatus>> _change(
@@ -449,33 +434,28 @@ final class MemberAccounts {
   }) => session.db.transaction((tx) async {
     final found = await _resolve(session, tx, viewer, character);
     if (found == null) return const ChangeRefused(denied: true);
-    final (:scope, :signer) = found;
+    final (:scope, :signer, :live) = found;
     final own = scope.own(character);
     if (own == null) return const ChangeRefused(denied: false);
     final actor = (
       account: scope.account,
       session: scope.sessionId,
       character: signer,
+      live: live,
     );
     return ChangeSettled(
       await scope.mutate('esi-sso: account change', own, (open) async {
         final session = open.session;
         final tx = open.transaction;
-        await SsoSessions.lockCharacters(
-          session,
-          tx,
-          actor.character,
-          character,
-        );
+        await SsoSessions.lockCharacters(open, actor.character, character);
         final main = (await SsoSessions.lockAccountMains(
-          session,
-          tx,
+          open,
           actor.account,
         )).actor;
-        if (main == null || !await _lockActor(session, tx, actor)) {
+        if (main == null || !await _lockActor(open, actor)) {
           return commit(MemberAccountStatus.denied);
         }
-        final target = await _character(session, tx, character);
+        final target = await _character(open, character);
         if (target == null ||
             target.accountId != actor.account ||
             (choice == null && target.blocked)) {
@@ -498,7 +478,7 @@ final class MemberAccounts {
           }
           if (id != main) {
             open.beginWrite();
-            await SsoSessions.replaceMain(session, tx, actor.account, id);
+            await SsoSessions.replaceMain(open, actor.account, id);
           }
           return commit(MemberAccountStatus.mainChanged);
         }
@@ -506,7 +486,7 @@ final class MemberAccounts {
         if (target.authorityRevision != choice.revision) {
           return commit(MemberAccountStatus.refused);
         }
-        final permission = await CharacterPermission.read(session, tx, target);
+        final permission = await CharacterPermission.read(open, target);
         final assignment = permission.assignment;
         if ((assignment?.phase ?? 'unassigned') != choice.phase ||
             (assignment?.generation ?? 0) != choice.generation ||
@@ -515,8 +495,7 @@ final class MemberAccounts {
         }
         if (effect != null) {
           final actual = await MemberRosterStore.consequence(
-            session,
-            tx,
+            open,
             actor.account,
             id,
           );
@@ -530,18 +509,12 @@ final class MemberAccounts {
           }
         }
         // Recheck after the vault lock wait, before either half of the write.
-        if (await _sessions.viewerById(
-              session,
-              actor.session,
-              actor.account,
-              transaction: tx,
-            ) ==
-            null) {
+        if (await _sessions.viewerById(open, actor.live) == null) {
           return commit(MemberAccountStatus.denied);
         }
         open.beginWrite();
-        if (choice.remove) await permission.erase(session, tx);
-        await _detach(session, tx, target);
+        if (choice.remove) await permission.erase(open);
+        await _detach(open, target);
         return commit(
           actor.character == character
               ? MemberAccountStatus.selfUnlinked
@@ -551,11 +524,9 @@ final class MemberAccounts {
     );
   });
 
-  static Future<void> _detach(
-    Session session,
-    Transaction tx,
-    SsoIdentityRow target,
-  ) async {
+  static Future<void> _detach(Opener open, SsoIdentityRow target) async {
+    final session = open.session;
+    final tx = open.transaction;
     await SsoIdentityRow.db.updateRow(
       session,
       target.copyWith(
@@ -584,16 +555,15 @@ final class MemberAccounts {
   }
 
   static Future<String> _verifier(
-    Session s,
-    Transaction tx,
+    Opener open,
     MemberActor actor,
     SsoIdentityRow target,
     String proof,
   ) async {
     final account = (await MemberAccountRow.db.findById(
-      s,
+      open.session,
       actor.account,
-      transaction: tx,
+      transaction: open.transaction,
     ))!;
     return ssoDigest(
       'link-undo-v1:${actor.session}:${actor.account}:${target.id}:${target.ownershipGeneration}:${account.mainGeneration}:$proof',
@@ -601,33 +571,46 @@ final class MemberAccounts {
   }
 
   /// Withhold a stale action even if the original browser still has its proof.
-  Future<bool> collectible(Session s, MemberActor actor, Linked result) =>
-      s.db.transaction(
-        (tx) async {
-          final target = await _character(s, tx, result.character);
-          if (target == null || target.accountId != actor.account) return false;
-          if (result.proof case final proof?) {
-            if (!await _matches(s, tx, actor, target, proof) ||
-                !_sessions.proofIsFresh(result.expires!)) {
-              return false;
-            }
-          }
-          return await _sessions.viewerById(
-                s,
-                actor.session,
-                actor.account,
-                transaction: tx,
-              ) !=
-              null;
-        },
-        settings: const TransactionSettings(
-          isolationLevel: IsolationLevel.repeatableRead,
-        ),
+  ///
+  /// The held reply, or the plain one when no proof was issued, is issued to
+  /// this request when the proof, the actor and the character still hold, and
+  /// `null` otherwise (design D11).
+  Future<Sealed<IssuedCredential>?> collect(
+    Session s,
+    MemberActor actor,
+    Linked result,
+    Sealed<IssuedCredential>? credential,
+  ) => Issuance.run(
+    s,
+    'esi-sso: collect link',
+    (open) async {
+      final target = await _character(open, result.character);
+      if (target == null || target.accountId != actor.account) {
+        return commit(null);
+      }
+      final held = credential == null ? null : open(credential);
+      if (held?.reply case {
+        'undoProof': final String proof,
+        'expiresAt': final String expires,
+      }) {
+        if (!await _matches(open, actor, target, proof) ||
+            !_sessions.proofIsFresh(DateTime.parse(expires))) {
+          return commit(null);
+        }
+      }
+      return commit(
+        await _sessions.viewerById(open, actor.live) == null
+            ? null
+            : held ?? IssuedCredential(result.plainResult()),
       );
+    },
+    settings: const TransactionSettings(
+      isolationLevel: IsolationLevel.repeatableRead,
+    ),
+  );
 
   static Future<bool> _matches(
-    Session s,
-    Transaction tx,
+    Opener open,
     MemberActor actor,
     SsoIdentityRow target,
     String proof,
@@ -635,7 +618,7 @@ final class MemberAccounts {
     final digest = target.linkDigest;
     return digest != null &&
         target.linkExpiresAt != null &&
-        ssoDigestMatches(await _verifier(s, tx, actor, target, proof), digest);
+        ssoDigestMatches(await _verifier(open, actor, target, proof), digest);
   }
 
   /// Redeems a single exact addition under the unlink locks. This operation
@@ -656,79 +639,59 @@ final class MemberAccounts {
     );
     final found = await _resolve(s, tx, viewer, character);
     if (found == null) return const ChangeRefused(denied: true);
-    final (:scope, :signer) = found;
+    final (:scope, :signer, :live) = found;
     final own = scope.own(character);
     if (own == null) return const ChangeRefused(denied: false);
     final actor = (
       account: scope.account,
       session: scope.sessionId,
       character: signer,
+      live: live,
     );
     return ChangeSettled(
       await scope.mutate('esi-sso: undo link', own, (open) async {
-        final s = open.session;
-        final tx = open.transaction;
-        await SsoSessions.lockCharacters(s, tx, actor.character, character);
+        await SsoSessions.lockCharacters(open, actor.character, character);
         final main = (await SsoSessions.lockAccountMains(
-          s,
-          tx,
+          open,
           actor.account,
         )).actor;
-        if (main == null || !await _lockActor(s, tx, actor)) {
+        if (main == null || !await _lockActor(open, actor)) {
           return commit(UndoResult.denied);
         }
-        final target = await _character(s, tx, character);
+        final target = await _character(open, character);
         if (target == null ||
             target.accountId != actor.account ||
             target.id == main ||
-            !await _matches(s, tx, actor, target, proof)) {
+            !await _matches(open, actor, target, proof)) {
           return commit(UndoResult.refused);
         }
-        if (await _sessions.viewerById(
-              s,
-              actor.session,
-              actor.account,
-              transaction: tx,
-            ) ==
-            null) {
+        if (await _sessions.viewerById(open, actor.live) == null) {
           return commit(UndoResult.denied);
         }
         if (!_sessions.proofIsFresh(target.linkExpiresAt!)) {
           return commit(UndoResult.expired);
         }
         open.beginWrite();
-        await _detach(s, tx, target);
+        await _detach(open, target);
         return commit(UndoResult.undone);
       }),
     );
   });
 
-  Future<bool> _lockActor(
-    Session session,
-    Transaction tx,
-    MemberActor actor,
-  ) async {
-    if (!await SsoSessions.lockSession(session, tx, actor.session)) {
+  Future<bool> _lockActor(Opener open, MemberActor actor) async {
+    if (!await SsoSessions.lockSession(open, actor.session)) {
       return false;
     }
     final barrier = _afterActorLock;
-    if (barrier != null) await barrier(session, tx);
-    final live = await _sessions.viewerById(
-      session,
-      actor.session,
-      actor.account,
-      transaction: tx,
-    );
+    if (barrier != null) await barrier(open.session, open.transaction);
+    final live = await _sessions.viewerById(open, actor.live);
     return live?.identity.characterId == actor.character;
   }
 
-  static Future<SsoIdentityRow?> _character(
-    Session session,
-    Transaction tx,
-    int character,
-  ) => SsoIdentityRow.db.findFirstRow(
-    session,
-    where: (t) => t.characterId.equals(character),
-    transaction: tx,
-  );
+  static Future<SsoIdentityRow?> _character(Opener open, int character) =>
+      SsoIdentityRow.db.findFirstRow(
+        open.session,
+        where: (t) => t.characterId.equals(character),
+        transaction: open.transaction,
+      );
 }

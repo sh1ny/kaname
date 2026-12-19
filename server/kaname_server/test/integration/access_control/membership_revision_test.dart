@@ -2,10 +2,13 @@ import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/esi/member_accounts.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart'
+    show Delivery, Issuance, LiveViewer, commit;
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
 import '../support/account_change.dart';
+import '../support/opener.dart';
 import '../support/scratch_database.dart';
 import 'access_test_install.dart';
 
@@ -44,17 +47,20 @@ void main() {
 
   // Links through the real writer and keeps the private result, which holds
   // the Undo proof.
-  Future<Linked> linkWithUndo(AccessPilot actor, int character) async {
+  Future<String> linkWithUndo(AccessPilot actor, int character) async {
     final verified = await install.claims(character);
     return install.db((s) async {
       final viewer = (await install.sso.viewerForRefresh(s, actor.bearer))!;
-      final result = await linkOf(
-        MemberAccounts(install.sso, EsiCallLogStore()).link(
+      final result = await linkIssuedOf(
+        s,
+        linkAs(
+          MemberAccounts(install.sso, EsiCallLogStore()),
           s,
           (
             account: viewer.accountId,
             session: viewer.sessionId,
             character: viewer.identity.characterId,
+            live: LiveViewer.forTest(viewer.accountId, viewer.sessionId),
           ),
           verified,
           verified.expiresAt,
@@ -63,9 +69,58 @@ void main() {
           issueUndo: true,
         ),
       );
-      return result as Linked;
+      return result.proof!;
     });
   }
+
+  test('the Undo proof reaches only the request that linked', () async {
+    final verified = await install.claims(14);
+    final change = await install.db((s) async {
+      final viewer = (await install.sso.viewerForRefresh(s, owner.bearer))!;
+      final change = await linkAs(
+        MemberAccounts(install.sso, EsiCallLogStore()),
+        s,
+        (
+          account: viewer.accountId,
+          session: viewer.sessionId,
+          character: viewer.identity.characterId,
+          live: LiveViewer.forTest(viewer.accountId, viewer.sessionId),
+        ),
+        verified,
+        verified.expiresAt,
+        () => install.now,
+        install.sso.registerBrowserAttempt(),
+        issueUndo: true,
+      );
+      final outcome = (change as ChangeSettled<MemberLinkResult>).outcome;
+      final reply = Delivery.issued(s, outcome)!;
+      expect(reply.keys, [
+        'status',
+        'characterId',
+        'characterName',
+        'undoProof',
+        'expiresAt',
+      ]);
+      expect(reply['status'], 'added');
+      expect(reply['characterId'], '14');
+      // The result itself carries no proof, only that one was issued.
+      expect(Delivery.outcome(outcome), isA<Linked>());
+      expect((Delivery.outcome(outcome) as Linked).undoIssued, isTrue);
+      return outcome;
+    });
+    await install.db((other) async {
+      expect(() => Delivery.issued(other, change), throwsArgumentError);
+      // Held for the tab that proves it, it opens for nobody until collected.
+      final held = Issuance.held(change)!;
+      expect(() => Delivery.issue(other, held), throwsArgumentError);
+      final taken = await Issuance.run(
+        other,
+        'test: collect',
+        (open) async => commit(open(held)),
+      );
+      expect(Delivery.issue(other, taken!)['undoProof'], isA<String>());
+    });
+  });
 
   test('a new membership starts at zero', () async {
     expect(await install.link(owner, 14), isTrue);
@@ -88,9 +143,9 @@ void main() {
       return undoOf(
         MemberAccounts(install.sso, EsiCallLogStore()).undo(
           s,
-          SessionById(viewer.sessionId, viewer.accountId),
+          SessionById(LiveViewer.forTest(viewer.accountId, viewer.sessionId)),
           14,
-          linked.proof!,
+          linked,
         ),
       );
     });
@@ -148,8 +203,7 @@ void main() {
       expect(await install.link(owner, 14), isTrue);
       final before = await install.membership(14);
       await install.db(
-        (s) =>
-            s.db.transaction((tx) => SsoSessions.advanceAuthority(s, tx, 14)),
+        (s) => inOpener(s, (open) => SsoSessions.advanceAuthority(open, 14)),
       );
       await install.db(
         (s) => s.db.unsafeExecute(
@@ -164,6 +218,10 @@ void main() {
               account: int.parse(owner.account),
               session: int.parse(owner.auth.authId),
               character: 13,
+              live: LiveViewer.forTest(
+                int.parse(owner.account),
+                int.parse(owner.auth.authId),
+              ),
             )),
             14,
           ),

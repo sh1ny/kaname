@@ -11,6 +11,7 @@ import '../generated/protocol.dart';
 import '../privacy/catalogue.dart';
 import '../privacy/privacy_scope.dart';
 import 'esi_call_log_store.dart';
+import 'proof_admission.dart';
 import 'server_esi_vault.dart';
 import 'session_client.dart';
 
@@ -20,12 +21,19 @@ part 'session_management.dart';
 /// facts that decide whether a sample is due (design D8).
 typedef LiveRow = ({SsoViewer viewer, DateTime? lastUsedAt, DateTime bucket});
 
+/// What a transfer did: the identity it moved, or why it moved none.
+typedef TransferEnd = ({SsoIdentityRow? moved, bool expired});
+
+/// What a sign-in wrote: the reply to issue and the identity it inserted.
+typedef _SignedIn = ({Map<String, Object?> reply, int? insertedIdentity});
+
 /// Live account and exact signing character, distinct from the EVE target.
 typedef SsoViewer = ({
   int accountId,
   bool? accountExcluded,
   SsoIdentityRow identity,
   int sessionId,
+  LiveViewer live,
 });
 
 /// How a caller names the session it acts as: by the exact numbers
@@ -34,16 +42,14 @@ sealed class SessionRef {
   const SessionRef();
 }
 
-/// The exact session and account authentication selected.
+/// The exact session and account authentication selected, or a viewer an
+/// earlier lookup found (design D14).
 final class SessionById extends SessionRef {
-  /// Names the session [session] of [account].
-  const SessionById(this.session, this.account);
+  /// Names the session [credential] holds.
+  const SessionById(this.credential);
 
-  /// The session number.
-  final int session;
-
-  /// The account the session belongs to.
-  final int account;
+  /// The request's authentication, or an earlier lookup's viewer.
+  final SessionCredential credential;
 }
 
 /// The session a held credential's [key] names.
@@ -247,11 +253,11 @@ final class SsoSessions {
         _ => null,
       };
       final current = await PrivacyScopes.authenticate(session, (open) async {
-        final row = await _liveRow(open, digest, endpoint);
+        final row = await _liveRow(open, SessionKey(digest), endpoint);
         if (row == null) return null;
         final (:viewer, :lastUsedAt, :bucket) = row;
         return (
-          viewer: (account: viewer.accountId, session: viewer.sessionId),
+          viewer: viewer.live,
           activityDue: lastUsedAt == null || lastUsedAt.isBefore(bucket),
         );
       });
@@ -267,11 +273,18 @@ final class SsoSessions {
       if (session case MethodCallSession(
         endpoint: 'accessControl' || 'staticDataAdmin' || 'esiCallLog',
       )) {
-        _unavailableAuthentication[session] = true;
+        _markUnavailable(session);
       }
       return null;
     }
   }
+
+  /// Records that this HTTP call's bearer lookup failed.
+  ///
+  /// It holds a flag keyed by the call, never scoped data, so the function
+  /// that holds the scope writes nothing shared.
+  static void _markUnavailable(Session session) =>
+      _unavailableAuthentication[session] = true;
 
   /// Samples a verified request only after its admission locks are released.
   /// Sampling has a separate transaction: it cannot undo a successful call.
@@ -315,21 +328,23 @@ final class SsoSessions {
 
   Future<SsoViewer?> _liveWithin(
     Session session,
-    String digest,
+    SessionKey key,
     String? endpoint,
-  ) => switch (statementBudgetFor(endpoint)) {
-    final budget? => session.db.transaction((tx) async {
-      await session.db.unsafeExecute(budget, transaction: tx);
-      return _live(session, digest: digest, transaction: tx);
-    }),
-    null => _live(session, digest: digest),
-  };
+  ) => Admission.decide(session, null, (open) async {
+    if (statementBudgetFor(endpoint) case final budget?) {
+      await open.session.db.unsafeExecute(
+        budget,
+        transaction: open.transaction,
+      );
+    }
+    return _live(open, SessionCredential.key(key));
+  });
 
   /// The authentication lookup: the live session for [digest] with its
   /// activity facts, under the statement budget of [endpoint].
   Future<LiveRow?> _liveRow(
     Opener open,
-    String digest,
+    SessionKey key,
     String? endpoint,
   ) async {
     if (statementBudgetFor(endpoint) case final budget?) {
@@ -339,9 +354,8 @@ final class SsoSessions {
       );
     }
     final found = await _select(
-      open.session,
-      digest: digest,
-      transaction: open.transaction,
+      open,
+      SessionCredential.key(key),
       activity: true,
     );
     if (found == null) return null;
@@ -363,7 +377,7 @@ final class SsoSessions {
     String? endpoint,
   }) async =>
       _bearerShape.hasMatch(bearer) &&
-      await _liveWithin(session, ssoDigest(bearer), endpoint) != null;
+      await _liveWithin(session, SessionKey.of(bearer), endpoint) != null;
 
   /// Finds the live identity for the supplied bearer, never for a claimed ID.
   Future<SsoViewer?> viewer(Session session, String bearer) async {
@@ -381,17 +395,15 @@ final class SsoSessions {
   /// The fact is a projected column, never a filter. Lookup errors
   /// propagate.
   Future<({SsoViewer viewer, bool targetOwned})?> dispatchTargeting(
-    Session session,
+    Opener open,
     String bearer,
-    Transaction tx,
     int target,
   ) async {
     if (!_bearerShape.hasMatch(bearer)) return null;
     final found = await _select(
-      session,
-      digest: ssoDigest(bearer),
+      open,
+      SessionCredential.bearer(bearer),
       includeExclusion: true,
-      transaction: tx,
       target: target,
     );
     if (found == null) return null;
@@ -432,13 +444,11 @@ final class SsoSessions {
     int? character,
   ) async {
     if (!_bearerShape.hasMatch(bearer)) return null;
-    final found = await _select(
+    return Admission.decide(
       session,
-      digest: ssoDigest(bearer),
-      target: character,
+      null,
+      (open) => viewerTargetingIn(open, bearer, character),
     );
-    if (found == null) return null;
-    return (viewer: found.viewer, targetOwned: found.targetOwned ?? true);
   }
 
   /// The live session [actor] names and, in the same statement, whether
@@ -455,27 +465,15 @@ final class SsoSessions {
       int? targetRevision,
     })?
   >
-  actorTargeting(
-    Session session,
-    Transaction tx,
-    SessionRef actor,
-    int target,
-  ) async {
+  actorTargeting(Opener open, SessionRef actor, int target) async {
     final found = switch (actor) {
-      SessionById(session: final id, :final account) => await _select(
-        session,
-        sessionId: id,
-        accountId: account,
-        transaction: tx,
+      SessionById(:final credential) => await _select(
+        open,
+        credential,
         target: target,
       ),
       SessionByKey(:final key) when _digestShape.hasMatch(key.digest) =>
-        await _select(
-          session,
-          digest: key.digest,
-          transaction: tx,
-          target: target,
-        ),
+        await _select(open, SessionCredential.key(key), target: target),
       SessionByKey() => null,
     };
     if (found == null) return null;
@@ -487,20 +485,20 @@ final class SsoSessions {
     );
   }
 
-  /// [viewerTargeting] inside [tx], for a caller that makes its scope there.
+  /// [viewerTargeting] inside [open]'s transaction, for a caller that makes
+  /// its scope there.
   ///
-  /// An expired session is deleted in [tx], which the caller commits.
+  /// An expired session is deleted in that transaction, which the caller
+  /// commits.
   Future<({SsoViewer viewer, bool targetOwned})?> viewerTargetingIn(
-    Session session,
-    Transaction tx,
+    Opener open,
     String bearer,
     int? character,
   ) async {
     if (!_bearerShape.hasMatch(bearer)) return null;
     final found = await _select(
-      session,
-      digest: ssoDigest(bearer),
-      transaction: tx,
+      open,
+      SessionCredential.bearer(bearer),
       target: character,
     );
     if (found == null) return null;
@@ -518,10 +516,23 @@ final class SsoSessions {
     int? browserAttempt,
   }) async {
     if (!_digestShape.hasMatch(key.digest)) return null;
-    return _live(
+    return Admission.decide(
       session,
-      digest: key.digest,
-      transaction: transaction,
+      transaction,
+      (open) => viewerByKeyIn(open, key, browserAttempt: browserAttempt),
+    );
+  }
+
+  /// The lookup of [viewerForKey] inside the transaction [open] holds.
+  Future<SsoViewer?> viewerByKeyIn(
+    Opener open,
+    SessionKey key, {
+    int? browserAttempt,
+  }) async {
+    if (!_digestShape.hasMatch(key.digest)) return null;
+    return _live(
+      open,
+      SessionCredential.key(key),
       browserAttempt: browserAttempt,
     );
   }
@@ -535,19 +546,11 @@ final class SsoSessions {
     }
   }
 
-  /// Rechecks the exact session and account selected by Serverpod authentication.
+  /// Rechecks the exact session [viewer] an earlier lookup found, or the
+  /// one Serverpod authentication selected for the request.
   /// A caller-supplied transaction must commit before confirming expiry.
-  Future<SsoViewer?> viewerById(
-    Session session,
-    int sessionId,
-    int accountId, {
-    Transaction? transaction,
-  }) => _live(
-    session,
-    sessionId: sessionId,
-    accountId: accountId,
-    transaction: transaction,
-  );
+  Future<SsoViewer?> viewerById(Opener open, SessionCredential viewer) =>
+      viewer is KeyCredential ? Future.value() : _live(open, viewer);
 
   /// Evaluates a module-owned [query] for the exact live signing session.
   ///
@@ -557,11 +560,16 @@ final class SsoSessions {
   /// is the admission entry point's capability (design D8): the lookup runs
   /// in its transaction.
   Future<T?> readExactProjection<T>(
-    Opener open, {
-    required int sessionId,
-    required int accountId,
+    Opener open,
+    SessionCredential viewer, {
     required ExactProjectionQuery<T> query,
   }) async {
+    final (sessionId, accountId) = switch (viewer) {
+      RequestCredential(:final session, :final account) ||
+      LiveViewer(:final session, :final account) => (session, account),
+      KeyCredential() => (null, null),
+    };
+    if (sessionId == null || accountId == null) return null;
     final session = open.session;
     final transaction = open.transaction;
     _onLiveLookup?.call();
@@ -585,26 +593,20 @@ final class SsoSessions {
     if (rows.isEmpty) return null;
     final row = rows.single;
     if (row[1] == true) {
-      await _deleteExpired(session, sessionId, transaction);
+      await _deleteExpired(open, sessionId);
       return null;
     }
     return query.decode(row[2]);
   }
 
   Future<SsoViewer?> _live(
-    Session session, {
-    String? digest,
-    int? sessionId,
-    int? accountId,
-    Transaction? transaction,
+    Opener open,
+    SessionCredential credential, {
     bool includeExclusion = false,
     int? browserAttempt,
   }) async => (await _select(
-    session,
-    digest: digest,
-    sessionId: sessionId,
-    accountId: accountId,
-    transaction: transaction,
+    open,
+    credential,
     includeExclusion: includeExclusion,
     browserAttempt: browserAttempt,
   ))?.viewer;
@@ -620,18 +622,20 @@ final class SsoSessions {
     })?
   >
   _select(
-    Session session, {
-    String? digest,
-    int? sessionId,
-    int? accountId,
-    Transaction? transaction,
+    Opener open,
+    SessionCredential credential, {
     bool includeExclusion = false,
     int? browserAttempt,
     bool activity = false,
     int? target,
   }) async {
+    final (digest, sessionId, accountId) = switch (credential) {
+      KeyCredential(:final key) => (key.digest, null, null),
+      RequestCredential(:final session, :final account) ||
+      LiveViewer(:final session, :final account) => (null, session, account),
+    };
     _onLiveLookup?.call();
-    final rows = await session.db.unsafeQuery(
+    final rows = await open.session.db.unsafeQuery(
       '''
       SELECT s.id, s."accountId", i.id, i."characterId", i.owner,
              i."characterName", i."wasDetached", $_expired,
@@ -656,13 +660,13 @@ final class SsoSessions {
         'attempt': ?browserAttempt,
         'target': ?target,
       }),
-      transaction: transaction,
+      transaction: open.transaction,
     );
     if (rows.isEmpty) return null;
     final row = rows.single;
     final exactId = row[0] as int;
     if (row[7] == true) {
-      await _deleteExpired(session, exactId, transaction);
+      await _deleteExpired(open, exactId);
       return null;
     }
     final account = row[1] as int;
@@ -685,6 +689,12 @@ final class SsoSessions {
         ),
         accountExcluded: includeExclusion ? row[excluded] as bool : null,
         sessionId: exactId,
+        live: LiveSessions.found(
+          open,
+          credential,
+          account: account,
+          session: exactId,
+        ),
       ),
       lastUsedAt: activity ? row[10] as DateTime? : null,
       bucket: activity ? row[11] as DateTime : null,
@@ -694,119 +704,113 @@ final class SsoSessions {
     );
   }
 
-  static Future<void> _deleteExpired(
-    Session session,
-    int id,
-    Transaction? transaction,
-  ) async {
-    Future<void> delete(Transaction tx) async {
-      await _boundIdentityWrite(session, tx);
-      // This ID has expired in an admission snapshot. Do not sample time
-      // again: a backward step cannot cancel that observation.
-      await session.db.unsafeExecute(
-        'DELETE FROM esi_session WHERE id = @id::bigint',
-        parameters: QueryParameters.named({'id': id}),
-        transaction: tx,
-      );
-    }
+  static Future<void> _deleteExpired(Opener open, int id) async {
+    await _boundIdentityWrite(open);
+    // This ID has expired in an admission snapshot. Do not sample time
+    // again: a backward step cannot cancel that observation.
+    await open.session.db.unsafeExecute(
+      'DELETE FROM esi_session WHERE id = @id::bigint',
+      parameters: QueryParameters.named({'id': id}),
+      transaction: open.transaction,
+    );
+  }
 
-    if (transaction != null) {
-      await delete(transaction);
-    } else {
-      await session.db.transaction(delete);
-    }
+  /// The identity row of [character] on [key]'s account, or `null` for a
+  /// foreign or missing character alike (design D14).
+  static Future<SsoIdentityRow?> ownIdentity(OwnKey key, int character) async {
+    final rows = await key.query(
+      'SELECT * FROM ${key.table(PersonalTable.esiIdentity)} AS v '
+      'WHERE v."characterId" = @character::bigint',
+      parameters: {'character': character},
+    );
+    return switch (rows.singleOrNull) {
+      final row? => SsoIdentityRow.fromJson(row.toColumnMap()),
+      null => null,
+    };
   }
 
   /// Locks the identity key even before its row exists. Multi-character writes
   /// acquire these locks in ascending CCP character ID order (ADR 0019).
-  static Future<void> lockCharacter(
-    Session session,
-    Transaction transaction,
-    int character,
-  ) async {
-    await session.db.unsafeQuery(
+  static Future<void> lockCharacter(Opener open, int character) async {
+    await open.session.db.unsafeQuery(
       'SELECT pg_advisory_xact_lock(\$1::int,\$2::int)',
       parameters: QueryParameters.positional([
         character >>> 32,
         character.toSigned(32),
       ]),
-      transaction: transaction,
+      transaction: open.transaction,
     );
   }
 
-  static Future<void> _boundIdentityWrite(
-    Session session,
-    Transaction transaction,
-  ) async {
-    await session.db.unsafeExecute(
+  static Future<void> _boundIdentityWrite(Opener open) async {
+    await open.session.db.unsafeExecute(
       "SET LOCAL lock_timeout = '1s'",
-      transaction: transaction,
+      transaction: open.transaction,
     );
-    await session.db.unsafeExecute(
+    await open.session.db.unsafeExecute(
       "SET LOCAL statement_timeout = '10s'",
-      transaction: transaction,
+      transaction: open.transaction,
     );
   }
 
   /// Takes the bounded per-character write lock used by transfer and grants.
-  Future<void> lockIdentityWrite(
-    Session session,
-    Transaction transaction,
-    int character,
-  ) async {
-    await _boundIdentityWrite(session, transaction);
-    await lockCharacter(session, transaction, character);
+  Future<void> lockIdentityWrite(Opener open, int character) async {
+    await _boundIdentityWrite(open);
+    await lockCharacter(open, character);
     await _afterCharacterLock?.call(character);
   }
 
   /// Locks both identities in character order before an account or session.
   static Future<void> lockCharacters(
-    Session session,
-    Transaction tx,
+    Opener open,
     int a,
     int b, {
     bool bounded = false,
   }) async {
-    if (!bounded) await _boundIdentityWrite(session, tx);
-    await lockCharacter(session, tx, a <= b ? a : b);
-    if (a != b) await lockCharacter(session, tx, a > b ? a : b);
+    if (!bounded) await _boundIdentityWrite(open);
+    await lockCharacter(open, a <= b ? a : b);
+    if (a != b) await lockCharacter(open, a > b ? a : b);
   }
 
   /// Rechecks the exact session and linked target after all lock waits.
   ///
   /// The caller decides whether a blocked target may be inspected or erased.
+  /// [lockAccess] for the character [key] names, on [viewer]'s account
+  /// (design D14): `null` when [key] belongs to another account.
+  Future<CharacterAccess?> lockOwnAccess(
+    Opener open,
+    OwnCharacter key,
+    SsoViewer viewer, {
+    bool bounded = false,
+  }) async => key.account != viewer.accountId
+      ? null
+      : lockAccess(open, viewer, key.character, bounded: bounded);
+
   Future<CharacterAccess?> lockAccess(
-    Session session,
-    Transaction tx,
+    Opener open,
     SsoViewer viewer,
     int character, {
     bool bounded = false,
   }) async {
     await lockCharacters(
-      session,
-      tx,
+      open,
       viewer.identity.characterId,
       character,
       bounded: bounded,
     );
     await _afterCharacterLock?.call(character);
     final account = viewer.accountId;
-    final main = (await lockAccountMains(session, tx, account)).actor;
-    if (main == null || !await lockSession(session, tx, viewer.sessionId)) {
+    final main = (await lockAccountMains(open, account)).actor;
+    if (main == null || !await lockSession(open, viewer.sessionId)) {
       return null;
     }
     final target = await SsoIdentityRow.db.findFirstRow(
-      session,
+      open.session,
       where: (t) =>
           t.characterId.equals(character) & t.accountId.equals(account),
-      transaction: tx,
+      transaction: open.transaction,
     );
-    final actor = await viewerById(
-      session,
-      viewer.sessionId,
-      account,
-      transaction: tx,
-    );
+    final actor = await viewerById(open, viewer.live);
     if (actor == null ||
         actor.identity.id != viewer.identity.id ||
         target == null ||
@@ -818,16 +822,12 @@ final class SsoSessions {
 
   /// Invalidates pending approvals in the transaction changing the reader.
   /// PostgreSQL aborts that transaction on bigint overflow.
-  static Future<void> advanceAuthority(
-    Session session,
-    Transaction tx,
-    int character,
-  ) async {
-    await session.db.unsafeExecute(
+  static Future<void> advanceAuthority(Opener open, int character) async {
+    await open.session.db.unsafeExecute(
       '''UPDATE esi_identity SET "authorityRevision" = "authorityRevision" + 1
          WHERE "characterId" = @character::bigint''',
       parameters: QueryParameters.named({'character': character}),
-      transaction: tx,
+      transaction: open.transaction,
     );
   }
 
@@ -855,18 +855,13 @@ final class SsoSessions {
 
   /// An actual main change invalidates every earlier Undo, including ABA.
   /// PostgreSQL refuses the write on bigint overflow rather than wrapping.
-  static Future<void> replaceMain(
-    Session session,
-    Transaction tx,
-    int account,
-    int? main,
-  ) async {
-    await session.db.unsafeExecute(
+  static Future<void> replaceMain(Opener open, int account, int? main) async {
+    await open.session.db.unsafeExecute(
       '''
       UPDATE member_account SET "mainIdentityId"=@main::bigint,"mainGeneration"="mainGeneration"+1
       WHERE id=@account::bigint AND "mainIdentityId" IS DISTINCT FROM @main::bigint
     ''',
-      transaction: tx,
+      transaction: open.transaction,
       parameters: QueryParameters.named({'account': account, 'main': main}),
     );
   }
@@ -887,28 +882,25 @@ final class SsoSessions {
     int browserAttempt, {
     SessionClient? client,
   }) async {
-    try {
-      final issued = await Issuance.run(session, 'esi-sso: sign-in', (
+    final issued = await Issuance.run(session, 'esi-sso: sign-in', (
+      open,
+    ) async {
+      final end = await _signIn(
         open,
-      ) async {
-        final signedIn = await _signIn(
-          open.session,
-          open.transaction,
-          claims,
-          proofDeadline,
-          browserAttempt,
-          client,
-        );
-        if (signedIn == null) return null;
-        if (signedIn.insertedIdentity case final id?) {
-          open.afterCommit(() => identityCommitted(id));
-        }
-        return IssuedCredential(signedIn.reply);
-      });
-      return issued == null ? null : Delivery.issue(session, issued);
-    } on SsoProofExpired {
-      return null;
-    }
+        claims,
+        proofDeadline,
+        browserAttempt,
+        client,
+      );
+      if (end is! Committed<_SignedIn?>) return abort(null);
+      final signedIn = end.value;
+      if (signedIn == null) return commit(null);
+      if (signedIn.insertedIdentity case final id?) {
+        open.afterCommit(() => identityCommitted(id));
+      }
+      return commit(IssuedCredential(signedIn.reply));
+    });
+    return issued == null ? null : Delivery.issue(session, issued);
   }
 
   /// Waits briefly for the one-off enqueue without changing the auth result.
@@ -927,26 +919,27 @@ final class SsoSessions {
     }
   }
 
-  Future<({Map<String, Object?> reply, int? insertedIdentity})?> _signIn(
-    Session session,
-    Transaction transaction,
+  Future<RunEnd<_SignedIn?>> _signIn(
+    Opener open,
     CcpVerifiedIdentity claims,
     DateTime proofDeadline,
     int browserAttempt,
     SessionClient? client,
   ) async {
-    bool admit() => proofIsFresh(proofDeadline);
+    final session = open.session;
+    final transaction = open.transaction;
+    final admit = admissionBy(proofDeadline);
 
-    if (!admit()) return null;
-    await lockIdentityWrite(session, transaction, claims.characterId);
-    if (!admit()) return null;
+    if (!admit()) return commit(null);
+    await lockIdentityWrite(open, claims.characterId);
+    if (!admit()) return commit(null);
     final stored = await SsoIdentityRow.db.findFirstRow(
       session,
       where: (t) => t.characterId.equals(claims.characterId),
       transaction: transaction,
     );
     if (stored != null && !browserProofIsCurrent(stored, browserAttempt)) {
-      return null;
+      return commit(null);
     }
     final transferring = stored != null && stored.owner != claims.owner;
     final SsoIdentityRow identity;
@@ -962,21 +955,19 @@ final class SsoSessions {
         transaction: transaction,
       );
     } else if (transferring) {
-      final mains = await lockAccountMains(
-        session,
-        transaction,
-        stored.accountId,
-      );
-      identity = (await transferLocked(
-        session,
-        transaction,
+      final mains = await lockAccountMains(open, stored.accountId);
+      final transfer = await transferLocked(
+        open,
         stored,
         claims,
         mains.actor,
         admit: admit,
-      ))!;
+      );
+      final moved = transfer.moved;
+      if (moved == null) return abort(null);
+      identity = moved;
     } else if (stored.blocked) {
-      return null;
+      return commit(null);
     } else if (stored.characterName != claims.name) {
       identity = await SsoIdentityRow.db.updateRow(
         session,
@@ -1020,17 +1011,12 @@ final class SsoSessions {
         transaction: transaction,
       );
       if (identity.wasDetached &&
-          !await _callLog.excludeAccount(
-            session,
-            transaction,
-            member,
-            admit: admit,
-          )) {
-        throw const SsoProofExpired();
+          !await _callLog.excludeAccount(open, member, admit: admit)) {
+        return abort(null);
       }
     } else {
       // Serialize issuance with revocation before choosing a session to evict.
-      await lockAccountMains(session, transaction, member);
+      await lockAccountMains(open, member);
     }
     final time = await session.db.unsafeQuery(
       'SELECT $_databaseUtc',
@@ -1050,7 +1036,7 @@ final class SsoSessions {
       parameters: QueryParameters.named({'signer': signer, 'now': now}),
       transaction: transaction,
     );
-    if (!admit()) throw const SsoProofExpired();
+    if (!admit()) return abort(null);
     final bearer = newOAuthProof();
     final digest = ssoDigest(bearer);
     final expiresAt = now.add(const Duration(days: 30));
@@ -1074,15 +1060,16 @@ final class SsoSessions {
       ),
       transaction: transaction,
     );
-    if (transferring) {
-      await recordTransferFence(session, transaction, signer, admit: admit);
+    if (transferring &&
+        !await recordTransferFence(open, signer, admit: admit)) {
+      return abort(null);
     }
-    if (!admit()) throw const SsoProofExpired();
+    if (!admit()) return abort(null);
     if (bootstrapEligible) {
-      await claimInitialAdministrator(session, transaction, member, signer);
-      if (!admit()) throw const SsoProofExpired();
+      await claimInitialAdministrator(open, member, signer);
+      if (!admit()) return abort(null);
     }
-    return (
+    return commit((
       reply: {
         'session': bearer,
         'expiresAt': expiresAt.toIso8601String(),
@@ -1092,7 +1079,7 @@ final class SsoSessions {
         'admin': false, // Legacy clients require the field, never an authority.
       },
       insertedIdentity: stored == null ? signer : null,
-    );
+    ));
   }
 
   /// Removes a current session; an unknown token has no effect.
@@ -1106,15 +1093,14 @@ final class SsoSessions {
   /// Take these locks before locking or deleting sessions in any transaction
   /// that also references their account, including new session insertion.
   static Future<({int? actor, int? previous})> lockAccountMains(
-    Session session,
-    Transaction tx,
+    Opener open,
     int? account, {
     int? previous,
   }) async {
     if (account == null && previous == null) {
       return (actor: null, previous: null);
     }
-    final rows = await session.db.unsafeQuery(
+    final rows = await open.session.db.unsafeQuery(
       '''
       SELECT id, "mainIdentityId" FROM member_account
       WHERE id IN (@account::bigint, @previous::bigint) ORDER BY id FOR UPDATE
@@ -1123,7 +1109,7 @@ final class SsoSessions {
         'account': account,
         'previous': previous,
       }),
-      transaction: tx,
+      transaction: open.transaction,
     );
     int? actorMain;
     int? previousMain;
@@ -1135,83 +1121,82 @@ final class SsoSessions {
   }
 
   /// Locks the exact session before a membership write. Recheck it afterward.
-  static Future<bool> lockSession(
-    Session session,
-    Transaction tx,
-    int id,
-  ) async {
-    final rows = await session.db.unsafeQuery(
+  static Future<bool> lockSession(Opener open, int id) async {
+    final rows = await open.session.db.unsafeQuery(
       'SELECT id FROM esi_session WHERE id = @id::bigint FOR UPDATE',
       parameters: QueryParameters.named({'id': id}),
-      transaction: tx,
+      transaction: open.transaction,
     );
     return rows.isNotEmpty;
   }
 
   /// Applies a signed refresh mismatch only to its still-current generations.
-  Future<void> transferRefresh(
-    Session session,
+  ///
+  /// Ends with [abort] when the proof expired while the write ran, so
+  /// nothing commits.
+  Future<RunEnd<void>> transferRefresh(
+    Opener open,
     SsoIdentityRow pinned,
     VaultAuthorization grant,
     CcpVerifiedIdentity claims,
   ) async {
-    bool admit() => proofIsFresh(claims.expiresAt);
-    await session.db.transaction((tx) async {
-      if (!admit()) return;
-      await lockIdentityWrite(session, tx, pinned.characterId);
-      final stored = await SsoIdentityRow.db.findById(
-        session,
-        pinned.id!,
-        transaction: tx,
-      );
-      if (stored == null ||
-          stored.ownershipGeneration != pinned.ownershipGeneration ||
-          stored.owner != pinned.owner ||
-          !admit()) {
-        return;
+    final admit = admissionBy(claims.expiresAt);
+    if (!admit()) return commit(null);
+    await lockIdentityWrite(open, pinned.characterId);
+    final stored = await SsoIdentityRow.db.findById(
+      open.session,
+      pinned.id!,
+      transaction: open.transaction,
+    );
+    if (stored == null ||
+        stored.ownershipGeneration != pinned.ownershipGeneration ||
+        stored.owner != pinned.owner ||
+        !admit()) {
+      return commit(null);
+    }
+    final mains = await lockAccountMains(open, stored.accountId);
+    final transfer = await transferLocked(
+      open,
+      stored,
+      claims,
+      mains.actor,
+      admit: admit,
+      grant: grant,
+    );
+    if (transfer.expired) return abort(null);
+    if (transfer.moved case final moved?) {
+      if (!await recordTransferFence(open, moved.id!, admit: admit)) {
+        return abort(null);
       }
-      final mains = await lockAccountMains(session, tx, stored.accountId);
-      final moved = await transferLocked(
-        session,
-        tx,
-        stored,
-        claims,
-        mains.actor,
-        admit: admit,
-        grant: grant,
-      );
-      if (moved != null) {
-        await recordTransferFence(session, tx, moved.id!, admit: admit);
-      }
-    });
+    }
+    return commit(null);
   }
 
   /// Detaches a verified mismatch under the caller's character and account locks.
   ///
-  /// A pinned refresh can return null if its grant is no longer current. The
-  /// caller must record the attempt fence before committing a successful move.
-  static Future<SsoIdentityRow?> transferLocked(
-    Session session,
-    Transaction tx,
+  /// A pinned refresh can return no moved identity if its grant is no longer
+  /// current. The caller must record the attempt fence before committing a
+  /// successful move, and roll back when [TransferEnd.expired].
+  static Future<TransferEnd> transferLocked(
+    Opener open,
     SsoIdentityRow identity,
     CcpVerifiedIdentity claims,
     int? oldMain, {
-    required bool Function() admit,
+    required ProofAdmission admit,
     VaultAuthorization? grant,
   }) async {
-    if (!admit()) throw const SsoProofExpired();
-    if (identity.ownershipGeneration == _maxGeneration) {
-      throw StateError('Character ownership generation exhausted.');
-    }
+    final session = open.session;
+    final tx = open.transaction;
+    if (!admit()) return (moved: null, expired: true);
+    _checkOwnershipGeneration(identity);
     if (!await ServerEsiVault.retireForTransfer(
-      session,
-      tx,
+      open,
       identity.characterId,
       grant: grant,
     )) {
-      return null;
+      return (moved: null, expired: false);
     }
-    if (!admit()) throw const SsoProofExpired();
+    if (!admit()) return (moved: null, expired: true);
     final id = identity.id!;
     final moved = await SsoIdentityRow.db.updateRow(
       session,
@@ -1260,7 +1245,7 @@ final class SsoSessions {
       final main =
           await firstRemaining(unblocked: true) ??
           await firstRemaining(unblocked: false);
-      await replaceMain(session, tx, account, main);
+      await replaceMain(open, account, main);
     }
     await SsoSessionRow.db.deleteWhere(
       session,
@@ -1272,19 +1257,27 @@ final class SsoSessions {
       where: (t) => t.identityId.equals(id),
       transaction: tx,
     );
-    if (!admit()) throw const SsoProofExpired();
-    return moved;
+    if (!admit()) return (moved: null, expired: true);
+    return (moved: moved, expired: false);
+  }
+
+  static void _checkOwnershipGeneration(SsoIdentityRow identity) {
+    if (identity.ownershipGeneration == _maxGeneration) {
+      throw StateError('Character ownership generation exhausted.');
+    }
   }
 
   /// Records the runtime's high-water mark as the final transfer admission.
-  Future<void> recordTransferFence(
-    Session session,
-    Transaction tx,
+  ///
+  /// Returns `false` without or after writing when the proof expired, and
+  /// the caller rolls back.
+  Future<bool> recordTransferFence(
+    Opener open,
     int identity, {
-    required bool Function() admit,
+    required ProofAdmission admit,
   }) async {
-    if (!admit()) throw const SsoProofExpired();
-    await session.db.unsafeExecute(
+    if (!admit()) return false;
+    await open.session.db.unsafeExecute(
       '''
       UPDATE esi_identity SET "transferRuntime" = @runtime, "transferAttempt" = @attempt
       WHERE id = @identity
@@ -1294,24 +1287,42 @@ final class SsoSessions {
         'attempt': _lastBrowserAttempt,
         'identity': identity,
       }),
-      transaction: tx,
+      transaction: open.transaction,
     );
-    if (!admit()) throw const SsoProofExpired();
+    return admit();
   }
 
   /// Samples this pod's session clock after a caller has acquired its locks.
-  Future<DateTime> admissionTime(Session session, Transaction tx) async {
-    final time = await session.db.unsafeQuery(
+  Future<DateTime> admissionTime(Opener open) async {
+    final time = await open.session.db.unsafeQuery(
       'SELECT $_databaseUtc',
       parameters: QueryParameters.named({'clock': _now?.call().toUtc()}),
-      transaction: tx,
+      transaction: open.transaction,
     );
     return (time.single.single as DateTime).toUtc();
   }
 
+  /// Reads [deadline] against this pod's session clock.
+  ProofAdmission admissionBy(DateTime deadline) =>
+      ProofAdmission(deadline, _wallNow);
+
   /// Removes a bounded batch of expired session verifiers.
-  Future<void> prune(Session session) => session.db.transaction((tx) async {
-    await _boundIdentityWrite(session, tx);
+  Future<void> prune(Session session) =>
+      _prune(BackgroundWork.start(BackgroundJob.sessionPrune), session);
+
+  Future<void> _prune(BackgroundWork work, Session session) async {
+    await Internal.run<PrunedBatch>(work, session, 'esi-sso: prune', (
+      open,
+    ) async {
+      await open.step(_pruneStep);
+      return const PrunedBatch(0);
+    });
+  }
+
+  Future<void> _pruneStep(Opener open) async {
+    final session = open.session;
+    final tx = open.transaction;
+    await _boundIdentityWrite(open);
     await session.db.unsafeExecute(
       '''
       DELETE FROM access_group_search_window WHERE id IN (
@@ -1334,7 +1345,7 @@ final class SsoSessions {
       parameters: QueryParameters.named({'clock': _now?.call().toUtc()}),
       transaction: tx,
     );
-  });
+  }
 }
 
 /// The stored digest of a session credential.

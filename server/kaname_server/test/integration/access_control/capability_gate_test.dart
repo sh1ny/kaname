@@ -106,17 +106,25 @@ void main() {
     );
   });
 
-  Future<CapabilityResult<int>> authorize([AuthenticationInfo? caller]) => db(
-    (s) => CapabilityGate.forPod(s.serverpod)!.authorize(
-      s,
-      caller,
-      staticDataAdminCapability,
-      run: (admission) {
-        admitted++;
-        return admission.accountId;
-      },
-    ),
-  );
+  /// Runs [action] in a session that authentication selected for [auth], as
+  /// Serverpod does for a request carrying the bearer (design D14).
+  Future<T> signedIn<T>(Future<T> Function(Session) action) => db((s) {
+    s.updateAuthenticated(auth);
+    return action(s);
+  });
+
+  Future<CapabilityResult<int>> authorize([AuthenticationInfo? caller]) =>
+      signedIn(
+        (s) => CapabilityGate.forPod(s.serverpod)!.authorize(
+          s,
+          caller,
+          staticDataAdminCapability,
+          run: (admission) {
+            admitted++;
+            return admission.accountId;
+          },
+        ),
+      );
 
   setUpAll(() async {
     database = await ScratchDatabase.create();
@@ -157,7 +165,7 @@ void main() {
     await db(
       (s) => s.db.transaction((tx) => assignTestAdministrator(s, tx, account)),
     );
-    await db((s) async {
+    await signedIn((s) async {
       final catalogue = CapabilityCatalogue([
         ...CapabilityGate.forPod(s.serverpod)!.catalogue.declarations,
         newCapability,

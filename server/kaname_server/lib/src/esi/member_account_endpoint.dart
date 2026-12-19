@@ -127,11 +127,9 @@ final class MemberAccountEndpoint extends Endpoint {
     int? expectedMain,
     RemovalEffect? effect,
   }) async {
-    final auth = session.authenticated;
+    final credential = SessionCredential.ofRequest(session);
     final sessions = SsoSessions.forPod(session.serverpod);
-    final account = auth == null ? null : memberWireId(auth.userIdentifier);
-    final id = auth == null ? null : memberWireId(auth.authId);
-    if (sessions == null || account == null || id == null) {
+    if (sessions == null || credential == null) {
       return _status(MemberAccountStatus.denied);
     }
     final character = memberWireId(characterId);
@@ -141,7 +139,7 @@ final class MemberAccountEndpoint extends Endpoint {
     try {
       // The live lookup and the target fact run in the change's own
       // transaction, ahead of any lock (design D8).
-      final viewer = SessionById(id, account);
+      final viewer = SessionById(credential);
       final accounts = MemberAccounts(sessions, _callLog);
       final change = choice != null
           ? await accounts.unlink(
@@ -162,7 +160,9 @@ final class MemberAccountEndpoint extends Endpoint {
       return switch (change) {
         ChangeRefused(denied: true) => _status(MemberAccountStatus.denied),
         ChangeRefused() => _status(MemberAccountStatus.refused),
-        ChangeSettled(:final outcome) => _status(Delivery.outcome(outcome)),
+        ChangeSettled(:final outcome) => _status(
+          Delivery.outcome<MemberAccountStatus>(outcome),
+        ),
       };
     } on Exception {
       return _status(MemberAccountStatus.unavailable);

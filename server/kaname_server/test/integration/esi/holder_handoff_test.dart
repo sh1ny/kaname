@@ -9,6 +9,8 @@ import 'package:kaname_server/src/esi/server_sso_grants.dart';
 import 'package:kaname_server/src/esi/sso_handoff.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart'
+    show Delivery, LiveViewer;
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -16,12 +18,18 @@ import '../support/character_fixture.dart';
 import '../support/in_process_pod.dart';
 import '../support/observe_postgres_lock.dart';
 import '../support/observed_database_session.dart';
+import '../support/opener.dart';
 
 const _one = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const _two = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 const _character = 415;
 const _other = 416;
 const _owner = 'VEVTVCBPTkxZ';
+
+/// The assignment generation a reservation issued to [session].
+int _generation(Session session, SsoDeviceReservation reservation) => int.parse(
+  Delivery.issue(session, reservation.credential)['generation']! as String,
+);
 
 void main() {
   group('linked character', _linked);
@@ -69,6 +77,7 @@ void _holder() {
       accountExcluded: null,
       identity: linked,
       sessionId: login.id!,
+      live: LiveViewer.forTest(account.id!, login.id!),
     );
   }
 
@@ -110,11 +119,14 @@ void _holder() {
   }
 
   Future<SsoHolderRow?> assigned() =>
-      ServerSsoGrants.assignment(session, _character);
+      inOpener(session, (open) => ServerSsoGrants.assignment(open, _character));
 
   /// The holder fields a closure may or may not change.
   Future<Object> closure([int character = _character]) async {
-    final row = (await ServerSsoGrants.assignment(session, character))!;
+    final row = (await inOpener(
+      session,
+      (open) => ServerSsoGrants.assignment(open, character),
+    ))!;
     return (
       row.phase,
       row.generation,
@@ -167,7 +179,12 @@ void _holder() {
       }
       final before = (await assigned())?.toJson();
       Future<SsoHandoffStatus> attempt(SsoViewer viewer) => returning
-          ? handoff.release(session, viewer, _one, reservation!.generation)
+          ? handoff.release(
+              session,
+              viewer,
+              _one,
+              _generation(session, reservation!),
+            )
           : handoff.joinStandalone(
               session,
               viewer,
@@ -209,7 +226,10 @@ void _holder() {
       VaultFailureReason.notHolder,
     );
     expect(
-      (answer as SsoDeviceReservation).ownerFingerprint,
+      Delivery.issue(
+        session,
+        (answer as SsoDeviceReservation).credential,
+      )['ownerFingerprint'],
       ssoDigest('$_character:$_owner'),
     );
   });
@@ -251,17 +271,44 @@ void _holder() {
     },
   );
 
+  test('a reservation reaches only the request that proved the take', () async {
+    await holdOnServer();
+    final reservation =
+        await handoff.take(session, pilot, _one) as SsoDeviceReservation;
+    // The reply keeps its shape: the generation and the owner fingerprint.
+    expect(Delivery.issue(session, reservation.credential), {
+      'generation': '${_generation(session, reservation)}',
+      'ownerFingerprint': ssoDigest('$_character:$_owner'),
+    });
+    final other = await pod.pod.createSession(enableLogging: false);
+    addTearDown(other.close);
+    expect(
+      () => Delivery.issue(other, reservation.credential),
+      throwsArgumentError,
+    );
+  });
+
   test('Return a device-held character to the server', () async {
     await holdOnServer();
     final reservation =
         await handoff.take(session, pilot, _one) as SsoDeviceReservation;
     expect(
-      await handoff.release(session, pilot, _one, reservation.generation),
+      await handoff.release(
+        session,
+        pilot,
+        _one,
+        _generation(session, reservation),
+      ),
       SsoHandoffStatus.released,
     );
     expect((await assigned())?.phase, 'serverReserved');
     expect(
-      await handoff.release(session, pilot, _one, reservation.generation),
+      await handoff.release(
+        session,
+        pilot,
+        _one,
+        _generation(session, reservation),
+      ),
       SsoHandoffStatus.released,
     );
     expect(await handoff.take(session, pilot, _two), SsoHandoffStatus.blocked);
@@ -273,7 +320,12 @@ void _holder() {
       await holdOnServer();
       final reservation =
           await handoff.take(session, pilot, _one) as SsoDeviceReservation;
-      await handoff.release(session, pilot, _one, reservation.generation);
+      await handoff.release(
+        session,
+        pilot,
+        _one,
+        _generation(session, reservation),
+      );
       final parked = await vault.inspect(_character);
       if (parked
           is! VaultSuccess<
@@ -298,15 +350,30 @@ void _holder() {
       );
 
       expect(
-        await handoff.release(session, pilot, _one, reservation.generation),
+        await handoff.release(
+          session,
+          pilot,
+          _one,
+          _generation(session, reservation),
+        ),
         SsoHandoffStatus.released,
       );
       expect(
-        await handoff.release(session, pilot, _two, reservation.generation),
+        await handoff.release(
+          session,
+          pilot,
+          _two,
+          _generation(session, reservation),
+        ),
         SsoHandoffStatus.blocked,
       );
       expect(
-        await handoff.release(session, pilot, _one, reservation.generation - 1),
+        await handoff.release(
+          session,
+          pilot,
+          _one,
+          _generation(session, reservation) - 1,
+        ),
         SsoHandoffStatus.blocked,
       );
       expect((await assigned())?.phase, 'serverHeld');
@@ -319,11 +386,21 @@ void _holder() {
         await handoff.take(session, pilot, _one) as SsoDeviceReservation;
     expect(await handoff.take(session, pilot, _two), SsoHandoffStatus.blocked);
     expect(
-      await handoff.release(session, pilot, _one, reservation.generation - 1),
+      await handoff.release(
+        session,
+        pilot,
+        _one,
+        _generation(session, reservation) - 1,
+      ),
       SsoHandoffStatus.blocked,
     );
     expect(
-      await handoff.release(session, pilot, _two, reservation.generation),
+      await handoff.release(
+        session,
+        pilot,
+        _two,
+        _generation(session, reservation),
+      ),
       SsoHandoffStatus.blocked,
     );
     expect((await assigned())?.phase, 'deviceReserved');
@@ -403,7 +480,12 @@ void _holder() {
     final reservation =
         await handoff.take(session, pilot, _one) as SsoDeviceReservation;
     expect(
-      await handoff.release(session, pilot, _two, reservation.generation),
+      await handoff.release(
+        session,
+        pilot,
+        _two,
+        _generation(session, reservation),
+      ),
       SsoHandoffStatus.blocked,
     );
     expect(
@@ -584,7 +666,10 @@ void _holder() {
     expect(await reconcile(_two, 1), SsoHandoffStatus.notAccepted);
 
     clock = start.add(const Duration(seconds: 1));
-    expect(await handoff.prepareTake(session, pilot), 2);
+    expect(
+      Delivery.issue(session, (await handoff.prepareTake(session, pilot))!),
+      {'sourceEpoch': '2'},
+    );
     final started = await handoff.takeIntent(
       session,
       pilot,
@@ -599,8 +684,8 @@ void _holder() {
     // A later reconcile replays the accepted take and cannot close it.
     final replayed = await reconcile(_one, 2);
     expect(
-      (replayed as SsoDeviceReservation).generation,
-      (started as SsoDeviceReservation).generation,
+      _generation(session, replayed as SsoDeviceReservation),
+      _generation(session, started as SsoDeviceReservation),
     );
     expect(await reconcile(_two, 2), SsoHandoffStatus.notAccepted);
     expect(await closure(), reserved);

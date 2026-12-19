@@ -29,6 +29,23 @@ CapabilityGate bindTestAccess(Serverpod pod) {
   )..bind(pod);
 }
 
+/// The credential authentication selects for a request signed as [auth].
+///
+/// Reads it as Serverpod's authentication handler leaves it on a request
+/// session, then restores [session]'s own authentication (design D14).
+RequestCredential testRequestCredential(
+  Session session,
+  AuthenticationInfo auth,
+) {
+  final previous = session.authenticated;
+  session.updateAuthenticated(auth);
+  try {
+    return SessionCredential.ofRequest(session)!;
+  } finally {
+    session.updateAuthenticated(previous);
+  }
+}
+
 /// Builds a real identity and session with an explicit optional group edge.
 Future<AuthenticationInfo> addTestSigner(
   Session session, {
@@ -126,9 +143,9 @@ Future<CapabilityAdmission> testTotalsPermit(
   AuthenticationInfo auth, {
   Transaction? transaction,
 }) async {
-  final result = await bindTestAccess(session.serverpod).authorize(
+  final result = await bindTestAccess(session.serverpod).authorizeRequest(
     session,
-    auth,
+    testRequestCredential(session, auth),
     esiRouteTotalsCapability,
     run: (permit) => permit,
     transaction: transaction,

@@ -16,6 +16,12 @@ final class Sealed<T> {
   /// The session of the request an issued credential belongs to.
   Session? _recipient;
 
+  /// Whether [OwnRead.run] made this value for [_recipient].
+  bool _ownRead = false;
+
+  /// The credential the run that made this outcome issued, if any.
+  Sealed<IssuedCredential>? _credential;
+
   @override
   String toString() => 'Sealed';
 }

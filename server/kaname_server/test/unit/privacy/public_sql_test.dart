@@ -127,4 +127,45 @@ void main() {
       r'SELECT "sdeId", "name" FROM "sde_group" WHERE "build" = $1::bigint',
     );
   });
+
+  group('assignments', () {
+    test('numbers a typed assignment per column', () {
+      expect(
+        '${PublicSql.assignments('sde_import', ['build', 'outcome'], ['bigint', 'text'])}',
+        '"build" = \$1::bigint, "outcome" = \$2::text',
+      );
+    });
+
+    test('refuses a personal table, a missing cast or an unknown column', () {
+      expect(
+        () => PublicSql.assignments('esi_identity', ['id'], ['bigint']),
+        refused,
+      );
+      expect(
+        () => PublicSql.assignments(
+          'sde_import',
+          ['build', 'outcome'],
+          ['bigint'],
+        ),
+        refused,
+      );
+      expect(
+        () => PublicSql.assignments('sde_import', ['nope'], ['bigint']),
+        refused,
+      );
+    });
+  });
+
+  group('sqlIdentifier', () {
+    test('quotes a public table or a readable column', () {
+      expect(sqlIdentifier('sde_check'), '"sde_check"');
+      expect(sqlIdentifier('checkedAt'), '"checkedAt"');
+    });
+
+    test('refuses a personal table, an unknown name or injected text', () {
+      for (final name in ['esi_identity', 'nope', 'at"; DROP TABLE x; --']) {
+        expect(() => sqlIdentifier(name), refused, reason: name);
+      }
+    });
+  });
 }

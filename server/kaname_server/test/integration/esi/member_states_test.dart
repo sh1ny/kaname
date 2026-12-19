@@ -5,7 +5,6 @@ import 'package:http/http.dart' as http;
 import 'package:jose/jose.dart';
 import 'package:kaname_core/kaname_core.dart';
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
-import 'package:kaname_server/src/affiliation/affiliation_store.dart';
 import 'package:kaname_server/src/affiliation/member_state_reader.dart';
 import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/esi/member_accounts.dart';
@@ -13,11 +12,13 @@ import 'package:kaname_server/src/esi/member_roster_endpoint.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/kaname_serverpod.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
 import '../support/account_change.dart';
 import '../support/observed_database_session.dart';
+import '../support/opener.dart' show testStore;
 import '../support/scratch_database.dart';
 import '../support/unlink_snapshot.dart';
 
@@ -268,7 +269,7 @@ void main() {
       (s) => s.db.transaction(
         (tx) =>
             MemberStateReader.forPod(s.serverpod)
-                .readAccount(s, tx, solo.accountId),
+                .readAccount(Opener.forTest(s, tx), solo.accountId),
       ),
     );
     expect(empty, MemberState.none);
@@ -533,6 +534,7 @@ final class _Install {
       account: current.accountId,
       session: current.sessionId,
       character: current.identity.characterId,
+      live: LiveViewer.forTest(current.accountId, current.sessionId),
     );
   }
 
@@ -540,7 +542,8 @@ final class _Install {
     final claims = await _claims(id, 'owner');
     final linked = await db(
       (s) async => linkOf(
-        MemberAccounts(sessions, EsiCallLogStore()).link(
+        linkAs(
+          MemberAccounts(sessions, EsiCallLogStore()),
           s,
           await _actor(s, pilot),
           claims,
@@ -618,7 +621,7 @@ final class _Install {
     int? identityId,
   }) => db(
     (s) => AffiliationJob(
-      registry: AffiliationStore(s),
+      registry: testStore(s),
       lookup: lookup,
       now: () => now,
       isStopping: () => false,

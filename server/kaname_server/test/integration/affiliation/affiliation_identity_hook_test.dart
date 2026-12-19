@@ -4,13 +4,13 @@ import 'dart:convert';
 import 'package:jose/jose.dart';
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_server/src/affiliation/affiliation_runtime.dart';
-import 'package:kaname_server/src/affiliation/affiliation_store.dart';
 import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/esi/member_accounts.dart';
 import 'package:kaname_server/src/esi/server_sso.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/future_calls.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:serverpod/protocol.dart' show FutureCallEntry;
 import 'package:serverpod/serverpod.dart';
 // ignore: implementation_imports
@@ -19,6 +19,7 @@ import 'package:serverpod/src/server/serverpod.dart'
 import 'package:test/test.dart';
 
 import '../support/account_change.dart';
+import '../support/opener.dart' show testStore;
 import 'affiliation_fixture.dart';
 
 const _startup = (boot: 'current', slot: 0);
@@ -81,6 +82,7 @@ void main() {
       account: viewer.accountId,
       session: viewer.sessionId,
       character: viewer.identity.characterId,
+      live: LiveViewer.forTest(viewer.accountId, viewer.sessionId),
     );
   }
 
@@ -128,7 +130,8 @@ void main() {
           final accounts = MemberAccounts(sessions, EsiCallLogStore());
           expect(
             await linkOf(
-              accounts.link(
+              linkAs(
+                accounts,
                 s,
                 member,
                 alt,
@@ -141,7 +144,8 @@ void main() {
           );
           expect(
             await linkOf(
-              accounts.link(
+              linkAs(
+                accounts,
                 s,
                 member,
                 alt,
@@ -215,7 +219,8 @@ void main() {
           await entered[101]!.future;
           expect(
             await linkOf(
-              MemberAccounts(sessions, EsiCallLogStore()).link(
+              linkAs(
+                MemberAccounts(sessions, EsiCallLogStore()),
                 s,
                 await actor(sessions, s, auth),
                 await claims(102),
@@ -240,8 +245,8 @@ void main() {
       await manager.stop(unregisterAll: false);
     }
     await f.pod.withSession((s) async {
-      expect((await AffiliationStore(s).read(101))?.corporationId, 42);
-      expect((await AffiliationStore(s).read(102))?.corporationId, 42);
+      expect((await testStore(s).read(101))?.corporationId, 42);
+      expect((await testStore(s).read(102))?.corporationId, 42);
     });
   }, timeout: _hangGuard);
 
@@ -274,7 +279,8 @@ void main() {
         );
         expect(
           await linkOf(
-            MemberAccounts(sessions, EsiCallLogStore()).link(
+            linkAs(
+              MemberAccounts(sessions, EsiCallLogStore()),
               s,
               await actor(sessions, s, auth),
               login,
@@ -302,7 +308,8 @@ void main() {
           ''');
         expect(
           await linkOf(
-            MemberAccounts(sessions, EsiCallLogStore()).link(
+            linkAs(
+              MemberAccounts(sessions, EsiCallLogStore()),
               s,
               await actor(sessions, s, auth),
               await claims(103),
@@ -387,8 +394,8 @@ void main() {
         }
         expect(await f.queue(s), hasLength(1));
         await f.pod.futureCallManager!.runScheduledFutureCalls();
-        expect(await AffiliationStore(s).read(101), isNull);
-        expect(await AffiliationStore(s).read(102), isNull);
+        expect(await testStore(s).read(101), isNull);
+        expect(await testStore(s).read(102), isNull);
         expect(codes, [500]);
         await f.clock.advance(const Duration(hours: 1));
         await AffiliationRuntime.dispatchSweep(s, (boot: 'current', slot: 1));
@@ -396,8 +403,8 @@ void main() {
           [102],
           [101, 102],
         ]);
-        expect((await AffiliationStore(s).read(101))?.corporationId, 42);
-        expect((await AffiliationStore(s).read(102))?.corporationId, 42);
+        expect((await testStore(s).read(101))?.corporationId, 42);
+        expect((await testStore(s).read(102))?.corporationId, 42);
       }),
     );
   });

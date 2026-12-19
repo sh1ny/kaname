@@ -2,6 +2,9 @@
 // ordering below is forced with event barriers or Postgres lock observation;
 // nothing waits for a duration, and the only real-time limit is the hang
 // guard.
+@Tags(['settlement-gate'])
+library;
+
 import 'dart:async';
 
 import 'package:kaname_core/kaname_core.dart';
@@ -42,7 +45,7 @@ void main() {
     });
     final done = f.use(
       (s) => s.db.transaction((tx) async {
-        await SsoSessions.lockAccountMains(s, tx, account);
+        await SsoSessions.lockAccountMains(Opener.forTest(s, tx), account);
         await s.db.unsafeExecute(
           'UPDATE esi_identity SET "accountId" = NULL, '
           '"ownershipGeneration" = "ownershipGeneration" + 1 '
@@ -161,14 +164,55 @@ void main() {
       Future<RunEnd<int>> Function(Opener open) body,
     ) async {
       final claims = await f.cookies.claims(409);
-      final proven = ProvenCharacter.fromProof(claims, now: f.cookies.now)!;
+      final proven = ProvenCharacter.fromProof(
+        claims,
+        now: f.cookies.now,
+        source: (account: account, session: 1),
+      )!;
       return PrivacyScopes.mutateProven<int>(
         f.session,
         'test: change',
         proven,
-        body,
+        LiveViewer.forTest(account, 1),
+        (open, _) => body(open),
       );
     }
+
+    test('a proven key runs only for the session its attempt started '
+        'from', () async {
+      final claims = await f.cookies.claims(409);
+      final ran = <String>[];
+      for (final (name, source, viewer) in [
+        ('sign-in key', null, LiveViewer.forTest(7, 1)),
+        ('another attempt', (account: 7, session: 1), LiveViewer.forTest(7, 2)),
+        (
+          'another request',
+          (account: 7, session: 1),
+          LiveViewer.forTest(7, 1, request: _OtherRequest()),
+        ),
+      ]) {
+        final proven = ProvenCharacter.fromProof(
+          claims,
+          now: f.cookies.now,
+          source: source,
+        )!;
+        expect(
+          () => PrivacyScopes.mutateProven<int>(
+            f.session,
+            'test: change',
+            proven,
+            viewer,
+            (open, _) async {
+              ran.add(name);
+              return commit(1);
+            },
+          ),
+          throwsArgumentError,
+          reason: name,
+        );
+      }
+      expect(ran, isEmpty);
+    }, timeout: scopedHangGuard);
 
     test('rolled-back change publishes nothing', () async {
       final a = await f.signIn(409);
@@ -576,4 +620,11 @@ void main() {
       expect(await f.cookies.sessionExists(a.pilot), isTrue);
     }, timeout: scopedHangGuard);
   });
+}
+
+/// A request other than the one a proven change runs in.
+final class _OtherRequest implements Session {
+  @override
+  Object? noSuchMethod(Invocation invocation) =>
+      throw UnsupportedError('session ${invocation.memberName}');
 }

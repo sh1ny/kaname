@@ -266,15 +266,8 @@ final class ScopedDelivery<T> implements GatedStream {
         final scope = await PrivacyScopes.resolve(_session, transaction, (
           open,
         ) async {
-          final live = await _sessions.viewerById(
-            open.session,
-            _viewer.session,
-            _viewer.account,
-            transaction: open.transaction,
-          );
-          return live == null
-              ? null
-              : (account: live.accountId, session: live.sessionId);
+          final live = await _sessions.viewerById(open, _viewer);
+          return live?.live;
         });
         if (scope == null) return null;
         return _reader(scope, _session, transaction);
@@ -324,23 +317,27 @@ final class ScopedDelivery<T> implements GatedStream {
       transaction: transaction,
     );
     if (accounts.isEmpty) return _Verdict.gone;
-    if (!await SsoSessions.lockSession(
-      _session,
-      transaction,
-      _viewer.session,
-    )) {
+    final open = Opener._(_session, transaction);
+    try {
+      return await _checkLocked(read, transaction, open);
+    } finally {
+      open._close();
+    }
+  }
+
+  Future<_Verdict> _checkLocked(
+    ScopedRead<T> read,
+    Transaction transaction,
+    Opener open,
+  ) async {
+    if (!await SsoSessions.lockSession(open, _viewer.session)) {
       return _Verdict.gone;
     }
     await _hooks?.afterLocks?.call(transaction);
     // A new statement after both locks, at read committed: it sees every
     // change a writer it waited for committed. An expired session is deleted
     // here and the delete commits with this transaction.
-    final live = await _sessions.viewerById(
-      _session,
-      _viewer.session,
-      account,
-      transaction: transaction,
-    );
+    final live = await _sessions.viewerById(open, _viewer);
     if (live == null) return _Verdict.gone;
     if (!await _subjectsCurrent(read.subjects, transaction)) {
       return _Verdict.stale;

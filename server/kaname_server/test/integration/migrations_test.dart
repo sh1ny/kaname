@@ -939,8 +939,11 @@ FOR EACH STATEMENT EXECUTE FUNCTION fail_report_upgrade();
         await pod.withSession((session) async {
           final viewer = (await sessions.viewerForRefresh(session, _m2Alt))!;
           expect(await sessions.viewerForRefresh(session, _m2Blocked), isNull);
+          session.updateAuthenticated(
+            await sessions.authenticate(session, _m2Alt),
+          );
           final (:rows, scope: _) = await EsiCallLogStore(now: () => clock)
-              .ownRows(session, (
+              .ownReceipts(session, (
                 account: viewer.accountId,
                 session: viewer.sessionId,
               ));

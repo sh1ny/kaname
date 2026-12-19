@@ -3,6 +3,9 @@
 // transaction older than the boot watermark has settled (design D4, "After a
 // restart"). The retry schedule runs on an injected clock; nothing waits for
 // a duration, and the only real-time limit is the hang guard.
+@Tags(['settlement-gate'])
+library;
+
 import 'dart:async';
 
 import 'package:kaname_core/kaname_core.dart';

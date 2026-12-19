@@ -12,7 +12,11 @@ sealed class RunEnd<T> {
 
 /// A run that keeps its writes.
 final class Committed<T> extends RunEnd<T> {
-  const Committed._(super.value) : super._();
+  const Committed._(super.value, this.reply) : super._();
+
+  /// The assignment projection the run built inside its transaction, or
+  /// `null` for a run with no reply of its own.
+  final AssignmentProjection? reply;
 }
 
 /// A run whose writes are rolled back before its outcome is released.
@@ -21,7 +25,12 @@ final class Aborted<T> extends RunEnd<T> {
 }
 
 /// Ends a run callback and keeps its writes; [value] is its outcome.
-RunEnd<T> commit<T>(T value) => Committed._(value);
+///
+/// [reply] is the projection an assignment command built through
+/// [AssignmentScope.project] in the same transaction (design D8). Only
+/// [Delivery.assignment] releases it, and only for the scope that built it.
+RunEnd<T> commit<T>(T value, {AssignmentProjection? reply}) =>
+    Committed._(value, reply);
 
 /// Ends a run callback, rolls its writes back and still releases [value].
 ///
@@ -80,19 +89,26 @@ final class OwnCharacter extends MutationTarget {
 /// It proves identity only: whether the character may move is still decided
 /// inside the run by today's rules.
 final class ProvenCharacter extends MutationTarget {
-  const ProvenCharacter._(this.claims) : super._();
+  const ProvenCharacter._(this.claims, this._source) : super._();
 
   /// The verified claims behind the proof.
   final CcpVerifiedIdentity claims;
 
+  /// The account and session the proof's attempt started from, or `null`
+  /// for a sign-in, which starts from none.
+  final ({int account, int session})? _source;
+
   /// The proven character's EVE number.
   int get character => claims.characterId;
 
-  /// The target [claims] prove, or `null` when the proof expired at [now].
+  /// The target [claims] prove for the attempt that started from
+  /// [source], or `null` when the proof expired at [now].
   static ProvenCharacter? fromProof(
     CcpVerifiedIdentity claims, {
     required DateTime now,
-  }) => now.isBefore(claims.expiresAt) ? ProvenCharacter._(claims) : null;
+    required ({int account, int session})? source,
+  }) =>
+      now.isBefore(claims.expiresAt) ? ProvenCharacter._(claims, source) : null;
 }
 
 /// The fault category a run's log line names.
@@ -116,6 +132,19 @@ final class _Rollback<T> implements Exception {
 /// SQLSTATE `foreign_key_violation`.
 const _foreignKeyViolation = '23503';
 
+/// Attaches the credential a committed run issued to [outcome], for the
+/// request of [session].
+Sealed<T> _issuedWith<T>(
+  Sealed<T> outcome,
+  IssuedCredential? issued,
+  Session session,
+) {
+  if (issued != null) {
+    outcome._credential = Sealed._(issued).._recipient = session;
+  }
+  return outcome;
+}
+
 /// Runs one mutation callback and seals its outcome (design D8).
 ///
 /// With [transaction] the run is a savepoint inside it, so an abort or a
@@ -133,6 +162,7 @@ Future<Sealed<T>> _mutation<T>(
 }) async {
   var wrote = false;
   var bodyDone = false;
+  IssuedCredential? issued;
   final after = transaction == null ? <Future<void> Function()>[] : null;
   final wakes = transaction == null ? <ScopedMessage>[] : null;
   Future<T> body(Transaction tx) async {
@@ -143,6 +173,7 @@ Future<Sealed<T>> _mutation<T>(
       final end = await work(open);
       wrote = open._wrote;
       bodyDone = end is Committed<T>;
+      issued = end is Committed<T> ? open._issued : null;
       return switch (end) {
         Committed(:final value) => value,
         Aborted(:final value) => throw _Rollback<T>(value),
@@ -179,7 +210,7 @@ Future<Sealed<T>> _mutation<T>(
           );
         }
       }
-      return Sealed._(value);
+      return _issuedWith(Sealed._(value), issued, session);
     }
     final savepoint = await transaction.createSavepoint();
     try {
@@ -189,7 +220,7 @@ Future<Sealed<T>> _mutation<T>(
         transaction: transaction,
       );
       await savepoint.release();
-      return Sealed._(value);
+      return _issuedWith(Sealed._(value), issued, session);
     } on Object {
       await savepoint.rollback();
       rethrow;

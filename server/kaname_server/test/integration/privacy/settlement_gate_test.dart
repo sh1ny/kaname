@@ -3,6 +3,9 @@
 // connections; the gate's watermark and polls run against the real database;
 // its retry schedule runs on the injected clock. Assertions are on admission
 // results, poll and attempt counts, never on elapsed time.
+@Tags(['settlement-gate'])
+library;
+
 import 'package:kaname_core/kaname_core.dart';
 import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:kaname_server/src/privacy/settlement_gate.dart';
@@ -93,20 +96,28 @@ void main() {
         '''),
       );
       final claims = await f.cookies.claims(409);
-      final proven = ProvenCharacter.fromProof(claims, now: f.cookies.now)!;
+      final proven = ProvenCharacter.fromProof(
+        claims,
+        now: f.cookies.now,
+        source: (account: a.viewer.account, session: a.viewer.session),
+      )!;
 
       await expectLater(
-        PrivacyScopes.mutateProven<int>(f.session, 'test: change', proven, (
-          open,
-        ) async {
-          open.beginWrite();
-          open.wakeAfterCommit(message());
-          await open.session.db.unsafeExecute(
-            'INSERT INTO kaname_test_ack VALUES (1)',
-            transaction: open.transaction,
-          );
-          return commit(1);
-        }),
+        PrivacyScopes.mutateProven<int>(
+          f.session,
+          'test: change',
+          proven,
+          a.viewer,
+          (open, _) async {
+            open.beginWrite();
+            open.wakeAfterCommit(message());
+            await open.session.db.unsafeExecute(
+              'INSERT INTO kaname_test_ack VALUES (1)',
+              transaction: open.transaction,
+            );
+            return commit(1);
+          },
+        ),
         throwsA(
           isA<InternalRunFailed>().having(
             (e) => e.afterWrite,

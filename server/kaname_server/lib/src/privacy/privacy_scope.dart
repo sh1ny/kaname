@@ -26,10 +26,12 @@ import 'package:kaname_esi_sso/kaname_esi_sso.dart' show CcpVerifiedIdentity;
 import 'package:meta/meta.dart';
 import 'package:serverpod/serverpod.dart';
 
-import '../esi/sso_sessions.dart' show SsoSessions;
+import '../esi/sso_sessions.dart' show SessionKey, SsoSessions;
 import '../generated/protocol.dart'
     show
         AccessGroup,
+        AccessMutation,
+        AccessStatus,
         GroupAccount,
         GroupMatch,
         GroupPerson,
@@ -43,22 +45,49 @@ import 'settlement_gate.dart';
 
 part 'aggregate.dart';
 part 'assignment.dart';
+part 'background.dart';
 part 'character_read.dart';
 part 'delivery.dart';
 part 'issuance.dart';
+part 'live_sessions.dart';
+part 'public_delivery.dart';
 part 'mutation.dart';
+part 'own_read.dart';
 part 'receipt_attribution.dart';
 part 'sealed.dart';
 part 'scoped_delivery.dart';
 part 'scoped_wakes.dart';
 part 'session_end.dart';
 
-/// What a live-session lookup found: the viewer's account and the exact
-/// session the request signed with.
-typedef LiveViewer = ({int account, int session});
+/// Marks a map that holds in-flight EVE sign-in attempts (design D2 rule 8,
+/// owner item 523).
+///
+/// The named [attempt] type is the attempt's own class, declared in the map's
+/// library; only the declaring class may write the map. Before EVE answers,
+/// an attempt holds the caller's own session, account, signer and target
+/// character numbers and the requested permissions, with the target's
+/// identity row id, its ownership, authority, vault, linked and assignment
+/// generations, assignment phase, explicit flag, policy fingerprint and EVE
+/// owner hash read in the caller's own transaction. After EVE answers, it
+/// also holds the proven character's verified identity and the EVE token
+/// response. Attempts are keyed by the random attempt id and OAuth state, read
+/// back only by the callback carrying that state or by cancel and complete
+/// requests that prove the attempt's proof. Nothing in it is sent out except
+/// outcomes, which may name the proven character. They are removed on
+/// completion, cancellation, a failed start or expiry.
+final class AttemptSlot {
+  /// Marks a map whose values are of the type [attempt].
+  const AttemptSlot(this.attempt);
+
+  /// The attempt's own class.
+  final Type attempt;
+}
 
 /// The parameter prefix only the scope may bind.
 const _reserved = 'scope_';
+
+/// The parameter prefix only [OwnKey.query] binds (design D14).
+const _ownReserved = 'own_';
 
 /// What one viewer may see: personal data of their own account, and org
 /// records.
@@ -94,6 +123,15 @@ final class PrivacyScope {
   /// The character the scope's lookup found on the viewer's account, if
   /// the lookup projected one (design D8, target checks before locks).
   final int? _ownedTarget;
+
+  /// A key that reads the viewer's own account through [OwnRead] (design
+  /// D14). It needs the scope's transaction, so a request scope has none.
+  OwnKey readKey() {
+    if (_session == null || _transaction == null) {
+      throw StateError('A request scope reads nothing.');
+    }
+    return OwnKey._(this);
+  }
 
   /// A mutation target on the viewer's own account.
   ///
@@ -179,7 +217,7 @@ final class PrivacyScope {
     required Transaction transaction,
   }) async {
     for (final name in parameters.keys) {
-      if (name.startsWith(_reserved)) {
+      if (name.startsWith(_reserved) || name.startsWith(_ownReserved)) {
         throw ArgumentError.value(name, 'parameters', 'reserved for the scope');
       }
     }
@@ -226,8 +264,8 @@ abstract final class PrivacyScopes {
   ) async {
     final open = Opener._(session, transaction);
     try {
-      return switch (await lookup(open)) {
-        (:final account, session: final id) => PrivacyScope._(
+      return switch (LiveSessions._ofLookup(await lookup(open), transaction)) {
+        LiveViewer(:final account, session: final id) => PrivacyScope._(
           account,
           id,
           session,
@@ -285,9 +323,11 @@ abstract final class PrivacyScopes {
   ) async {
     final open = Opener._(session, transaction);
     try {
-      return switch (await lookup(open)) {
+      final found = await lookup(open);
+      LiveSessions._ofLookup(found?.viewer, transaction);
+      return switch (found) {
         (
-          viewer: (:final account, session: final id),
+          viewer: LiveViewer(:final account, session: final id),
           :final targetOwned,
           :final facts,
         ) =>
@@ -312,23 +352,38 @@ abstract final class PrivacyScopes {
   /// seals its outcome for [Delivery.outcome] (design D8, link outcomes
   /// after fresh proof).
   ///
-  /// The caller's live session is checked inside [work] under today's
-  /// locks. A foreign-key violation, at a statement or at commit, becomes
+  /// [work] gets [target] back as its only proven key (design D14). The
+  /// caller's live session is checked inside [work] under today's locks. A foreign-key violation, at a statement or at commit, becomes
   /// [onForeignKeyViolation]; anything else that escapes is logged under
   /// [reason] and thrown as [InternalRunFailed].
+  ///
+  /// [source] is the live viewer this request's fresh lookup found for the
+  /// session the proof's attempt started from. A sign-in key, a key whose
+  /// attempt started from another session, or a viewer another request
+  /// found throws an [ArgumentError] before any work.
   static Future<Sealed<T>> mutateProven<T>(
     Session session,
     String reason,
     ProvenCharacter target,
-    Future<RunEnd<T>> Function(Opener open) work, {
+    LiveViewer source,
+    Future<RunEnd<T>> Function(Opener open, ProvenCharacter proven) work, {
     T? onForeignKeyViolation,
-  }) => _mutation(
-    session,
-    null,
-    reason,
-    work,
-    onForeignKeyViolation: onForeignKeyViolation,
-  );
+  }) {
+    final expected = target._source;
+    if (expected == null ||
+        source._request != null && !identical(source._request, session) ||
+        source.account != expected.account ||
+        source.session != expected.session) {
+      throw ArgumentError.value(target, 'target', 'another attempt');
+    }
+    return _mutation(
+      session,
+      null,
+      reason,
+      (open) => work(open, target),
+      onForeignKeyViolation: onForeignKeyViolation,
+    );
+  }
 
   /// The right to refresh the token of [character] for the vault.
   ///
@@ -356,13 +411,15 @@ abstract final class PrivacyScopes {
     final found = await session.db.transaction((transaction) async {
       final open = Opener._(session, transaction);
       try {
-        return await lookup(open);
+        final found = await lookup(open);
+        LiveSessions._ofLookup(found?.viewer, transaction);
+        return found;
       } finally {
         open._close();
       }
     });
     if (found != null && session is MethodCallSession) {
-      final (:account, session: id) = found.viewer;
+      final LiveViewer(:account, session: id) = found.viewer;
       _requests[session] = PrivacyScope._request(account, id);
     }
     return found;
@@ -379,23 +436,32 @@ abstract final class PrivacyScopes {
 /// Admission decisions about the caller's own standing (design D8): the
 /// capability gate and the session reservation.
 abstract final class Admission {
-  /// Runs [decision] in [transaction] with an [Opener] and returns what it
-  /// decided.
+  /// Runs [decision] in [transaction], or in a transaction of its own when
+  /// [transaction] is `null`, with an [Opener], and returns what it decided.
   ///
   /// The decision is about the caller's own standing: a grant list, a member
   /// rank or whether the exact session is live. An error propagates, so the
-  /// caller keeps its existing mapping of it.
+  /// caller keeps its existing mapping of it. A transaction of its own
+  /// commits when [decision] returns, so an expired session it deleted stays
+  /// deleted before the caller reports the denial.
   static Future<T> decide<T>(
     Session session,
-    Transaction transaction,
-    Future<T> Function(Opener open) decision,
-  ) async {
-    final open = Opener._(session, transaction);
-    try {
-      return await decision(open);
-    } finally {
-      open._close();
+    Transaction? transaction,
+    Future<T> Function(Opener open) decision, {
+    TransactionSettings? settings,
+  }) async {
+    Future<T> within(Transaction tx) async {
+      final open = Opener._(session, tx);
+      try {
+        return await decision(open);
+      } finally {
+        open._close();
+      }
     }
+
+    return transaction == null
+        ? session.db.transaction(within, settings: settings)
+        : within(transaction);
   }
 }
 
@@ -435,14 +501,39 @@ abstract final class SessionActivity {
 /// throws a [StateError]. It appears only as a parameter type: never store
 /// one in a field, a variable or a return value (design D2 rule 7).
 final class Opener {
-  Opener._(this._session, this._transaction);
+  Opener._(this._session, Transaction this._transaction);
+
+  /// The opener of a background run: it holds no transaction, and every
+  /// store step opens its own through [step].
+  Opener._background(this._session) : _transaction = null;
+
+  /// An opener over [session] and [transaction] for a test that calls an
+  /// internal that takes one.
+  ///
+  /// Production code never makes one: the bypass check fails every use of
+  /// this constructor under `lib/` and `bin/`.
+  @visibleForTesting
+  Opener.forTest(this._session, Transaction this._transaction);
 
   final Session _session;
-  final Transaction _transaction;
+  final Transaction? _transaction;
   bool _closed = false;
   bool _wrote = false;
   List<Future<void> Function()>? _afterCommit;
   List<ScopedMessage>? _wakes;
+  IssuedCredential? _issued;
+
+  /// Issues [credential] to the request that started this run (design D11).
+  ///
+  /// It goes out only after the run's transaction commits, through
+  /// [Delivery.issued] with the session of that request. A run that aborts or
+  /// faults issues nothing. Throws a [StateError] when the run already issued
+  /// one.
+  void issue(IssuedCredential credential) {
+    _check();
+    if (_issued != null) throw StateError('A run issues one credential.');
+    _issued = credential;
+  }
 
   /// Queues [message] to be published only after the run's transaction
   /// commits (design D2 rule 9).
@@ -496,14 +587,46 @@ final class Opener {
   }
 
   /// The transaction the entry point runs in.
+  ///
+  /// A background run holds none: it throws a [StateError], and each store
+  /// step opens its own through [step].
   Transaction get transaction {
     _check();
-    return _transaction;
+    return _transaction ??
+        (throw StateError('A background run holds no transaction.'));
+  }
+
+  /// Runs [body] in a short transaction of its own, with an opener for it.
+  ///
+  /// Only a background run ([Internal.run]) steps; an opener that holds a
+  /// transaction throws a [StateError]. The inner opener works only until
+  /// [body] ends, and [body] makes no EVE call a caller would wait on while
+  /// the transaction is open.
+  Future<T> step<T>(Future<T> Function(Opener step) body) async {
+    _check();
+    if (_transaction != null) {
+      throw StateError('This opener already holds a transaction.');
+    }
+    return _session.db.transaction((transaction) async {
+      final inner = Opener._(_session, transaction);
+      try {
+        return await body(inner);
+      } finally {
+        _wrote = _wrote || inner._wrote;
+        inner._close();
+      }
+    });
   }
 
   /// Opens [sealed] inside this callback.
+  ///
+  /// An [OwnRead] result opens only in the request whose session ran the
+  /// read (design D14); any other throws a [StateError].
   T call<T>(Sealed<T> sealed) {
     _check();
+    if (sealed._ownRead && !identical(sealed._recipient, _session)) {
+      throw StateError('An own-account read opens only for its request.');
+    }
     return sealed._value;
   }
 

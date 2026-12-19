@@ -89,6 +89,36 @@ String personalFragment(PersonalTable table) => switch (table) {
   PersonalTable.accessGroupSearchWindow => _accessGroupSearchWindow,
 };
 
+/// The fragment that reads [table] for an own-account key (design D14).
+///
+/// It equals [personalFragment] bound to `@own_account`, which only
+/// `OwnKey.query` supplies, except that the identity and holder fragments
+/// also select their `steering` columns and the holder fragment projects
+/// `proofMatches` against `@own_proof` instead of the secret digest.
+String ownFragment(PersonalTable table) => switch (table) {
+  PersonalTable.esiIdentity => _ownEsiIdentity,
+  PersonalTable.esiHolderAssignment => _ownEsiHolderAssignment,
+  _ => personalFragment(table).replaceAll('@scope_account', '@own_account'),
+};
+
+const _ownEsiIdentity = '''
+(SELECT t."id", t."characterId", t."owner", t."characterName", t."blocked",
+    t."accountId", t."wasDetached", t."ownershipGeneration",
+    t."authorityRevision", t."membershipRevision", t."awaitingSignIn",
+    t."transferRuntime", t."transferAttempt"
+  FROM esi_identity AS t
+  WHERE t."accountId" = @own_account::bigint)''';
+
+const _ownEsiHolderAssignment = '''
+(SELECT t."id", t."characterId", t."phase", t."generation",
+    t."vaultGeneration", t."grantFingerprint", t."requestedScopes",
+    t."takeClosures", t."lastTakeClosureAt", t."takeOwnershipGeneration",
+    COALESCE(t."proofDigest" = @own_proof::text, false) AS "proofMatches"
+  FROM esi_holder_assignment AS t
+  WHERE EXISTS (SELECT 1 FROM esi_identity AS o
+    WHERE o."characterId" = t."characterId"
+      AND o."accountId" = @own_account::bigint))''';
+
 const _memberAccount = '''
 (SELECT t."id", t."mainIdentityId", t."mainGeneration"
   FROM member_account AS t

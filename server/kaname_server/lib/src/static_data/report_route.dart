@@ -7,6 +7,7 @@ import 'package:meta/meta.dart';
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import '../privacy/privacy_scope.dart';
 import '../realtime/server_clock.dart';
 
 /// Serves the current change report on the API listener (D31).
@@ -41,7 +42,9 @@ final class ReportRoute {
       };
 
   Future<Response> _serve(Request request) async {
-    if (_inFlight >= 8) return Response(503, headers: _busyHeaders);
+    if (_inFlight >= 8) {
+      return Delivery.status<Response>(Response(503, headers: _busyHeaders));
+    }
     _inFlight++;
     final transfer = ReportTransfer(
       clock: _clock,
@@ -50,15 +53,19 @@ final class ReportRoute {
     try {
       final report = await _read();
       // The read normally answers within 17 s, before the transfer can expire.
-      if (!transfer.isOpen) return Response(503, headers: _busyHeaders);
+      if (!transfer.isOpen) {
+        return Delivery.status<Response>(Response(503, headers: _busyHeaders));
+      }
       final length = transfer.attach(utf8.encode(jsonEncode(report.toJson())));
       unawaited(request.cancelled.then((_) => transfer.release()));
-      return Response.ok(
-        headers: _noStore,
-        body: Body.fromDataStream(
-          transfer.stream,
-          contentLength: length,
-          mimeType: MimeType.json,
+      return Delivery.public<Response>(
+        Response.ok(
+          headers: _noStore,
+          body: Body.fromDataStream(
+            transfer.stream,
+            contentLength: length,
+            mimeType: MimeType.json,
+          ),
         ),
       );
     } on Object {

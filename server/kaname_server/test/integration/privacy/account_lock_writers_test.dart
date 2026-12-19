@@ -8,6 +8,9 @@
 // The refresh and grant-approval writers need the vault and grant harness
 // and are covered in esi/connected_sso_test.dart ("the send-time account lock
 // waits for ...").
+@Tags(['settlement-gate'])
+library;
+
 import 'dart:async';
 
 import 'package:kaname_server/src/esi/esi_call_log_store.dart';
@@ -117,6 +120,7 @@ void main() {
       account: current.accountId,
       session: current.sessionId,
       character: current.identity.characterId,
+      live: LiveViewer.forTest(current.accountId, current.sessionId),
     );
   }
 
@@ -149,8 +153,10 @@ void main() {
       final a = await f.signIn(409);
       final claims = await f.cookies.claims(411, owner: 'owner-411');
       final linked = await f.use(
-        (s) async => linkOf(
-          accounts().link(
+        (s) async => linkIssuedOf(
+          s,
+          linkAs(
+            accounts(),
             s,
             await actorOf(s, a.pilot),
             claims,
@@ -161,8 +167,8 @@ void main() {
           ),
         ),
       );
-      expect(linked, isA<Linked>());
-      final proof = (linked as Linked).proof!;
+      expect(linked.result, isA<Linked>());
+      final proof = linked.proof!;
       await checkWaitsFor(
         watcher: a,
         character: 411,
@@ -195,7 +201,8 @@ void main() {
           writer: (hold) => paused(
             hold,
             (s) async => linkOf(
-              accounts().link(
+              linkAs(
+                accounts(),
                 s,
                 await actorOf(s, mover.pilot),
                 claims,

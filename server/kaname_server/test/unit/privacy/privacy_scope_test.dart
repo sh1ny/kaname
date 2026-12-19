@@ -76,7 +76,8 @@ void main() {
     final scope = await PrivacyScopes.resolve(
       session,
       transaction,
-      (open) async => (account: account, session: sessionId),
+      (open) async =>
+          LiveViewer.forTest(account, sessionId, transaction: transaction),
     );
     return scope!;
   }
@@ -107,7 +108,7 @@ void main() {
         expect(open.session, same(session));
         expect(open.transaction, same(transaction));
         kept = open;
-        return (account: 1, session: 2);
+        return LiveViewer.forTest(1, 2, transaction: transaction);
       });
       expect(() => kept.session, throwsStateError);
       expect(() => kept.transaction, throwsStateError);
@@ -193,6 +194,133 @@ void main() {
         expect(session.db.calls, isEmpty);
       },
     );
+  });
+
+  group('Lookup stamps (design D14)', () {
+    test('a scope is made only from a viewer its own lookup stamped', () async {
+      for (final viewer in [
+        LiveViewer.forTest(1, 2),
+        LiveViewer.forTest(1, 2, transaction: _FakeTransaction()),
+      ]) {
+        await expectLater(
+          PrivacyScopes.resolve(session, transaction, (open) async => viewer),
+          throwsStateError,
+        );
+      }
+    });
+
+    test('a recheck accepts only a viewer from its own request', () async {
+      final other = _FakeSession();
+      await PrivacyScopes.resolve(session, transaction, (open) async {
+        expect(
+          () => LiveSessions.found(
+            open,
+            LiveViewer.forTest(1, 2, request: other),
+            account: 1,
+            session: 2,
+          ),
+          throwsArgumentError,
+        );
+        expect(
+          () => LiveSessions.found(
+            open,
+            LiveViewer.forTest(1, 2, request: session),
+            account: 1,
+            session: 3,
+          ),
+          throwsArgumentError,
+        );
+        return LiveSessions.found(
+          open,
+          LiveViewer.forTest(1, 2, request: session),
+          account: 1,
+          session: 2,
+        );
+      });
+    });
+  });
+
+  group('OwnRead (design D14)', () {
+    const sql = 'SELECT 1 FROM t WHERE t.id = @id';
+
+    test('a key reads only inside its run, in the scope transaction, '
+        'binding own_account', () async {
+      final scope = await scopeFor(41);
+      final key = scope.readKey();
+      await expectLater(key.query(sql), throwsStateError);
+      expect(session.db.calls, isEmpty);
+      await OwnRead.run(session, key, (key) async {
+        await key.query(sql, parameters: {'id': 1});
+        await key.query('$sql AND t.p = @own_proof', proof: 'digest');
+        return null;
+      });
+      expect(session.db.calls.map((c) => c.parameters), [
+        {'id': 1, 'own_account': 41},
+        {'own_account': 41, 'own_proof': 'digest'},
+      ]);
+      expect(
+        session.db.calls.map((c) => c.transaction),
+        everyElement(same(transaction)),
+      );
+      await expectLater(key.query(sql), throwsStateError);
+    });
+
+    test('a key refuses parameters named scope_* or own_*, and a scope '
+        'refuses own_*', () async {
+      final scope = await scopeFor(41);
+      await OwnRead.run(session, scope.readKey(), (key) async {
+        for (final name in ['scope_account', 'own_account', 'own_proof']) {
+          await expectLater(
+            key.query(sql, parameters: {name: 42}),
+            throwsArgumentError,
+            reason: name,
+          );
+        }
+        return null;
+      });
+      await expectLater(
+        scope.query(
+          session,
+          sql,
+          parameters: {'own_account': 42},
+          transaction: transaction,
+        ),
+        throwsArgumentError,
+      );
+      expect(session.db.calls, isEmpty);
+    });
+
+    test('a run refuses a key from another request', () async {
+      final scope = await scopeFor(41);
+      await expectLater(
+        OwnRead.run(_FakeSession(), scope.readKey(), (key) async => 1),
+        throwsArgumentError,
+      );
+    });
+
+    test('a result opens only for the request that ran it', () async {
+      final scope = await scopeFor(41);
+      final sealed = await OwnRead.run(
+        session,
+        scope.readKey(),
+        (key) async => 7,
+      );
+      expect(OwnRead.open(session, sealed), 7);
+      expect(() => OwnRead.open(_FakeSession(), sealed), throwsArgumentError);
+      expect(
+        () => OwnRead.open(session, sealForTesting(7)),
+        throwsArgumentError,
+      );
+      final other = _FakeSession();
+      await PrivacyScopes.resolve(other, transaction, (open) async {
+        expect(() => open(sealed), throwsStateError);
+        return null;
+      });
+      await PrivacyScopes.resolve(session, transaction, (open) async {
+        expect(open(sealed), 7);
+        return null;
+      });
+    });
   });
 
   group('Delivery', () {

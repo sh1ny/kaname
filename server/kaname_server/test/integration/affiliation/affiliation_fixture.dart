@@ -10,6 +10,7 @@ import 'package:kaname_server/src/esi/redis_scheduler_state.dart';
 import 'package:kaname_server/src/esi/server_esi_runtime.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/kaname_serverpod.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:serverpod/protocol.dart' show FutureCallEntry;
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
@@ -80,7 +81,11 @@ final class AffiliationFixture {
     if (active) {
       fixture.runtime = AffiliationRuntime.bind(
         pod,
-        lookup: (ids) => lookupAffiliation(fixture.client, ids),
+        lookup: (ids) => lookupAffiliation(
+          BackgroundWork.start(BackgroundJob.affiliationSweep),
+          fixture.client,
+          ids,
+        ),
         report: fixture.log.add,
         boot: 'current',
         elapsed: () => fixture.clock.elapsed,

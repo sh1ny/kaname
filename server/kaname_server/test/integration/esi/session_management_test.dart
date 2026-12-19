@@ -8,6 +8,7 @@ import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/esi/member_accounts.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -636,7 +637,7 @@ void main() {
           EsiCallLogStore(now: () => pod.now),
         ).unlink(
           s,
-          SessionById(viewer.sessionId, actor.accountId),
+          SessionById(LiveViewer.forTest(actor.accountId, viewer.sessionId)),
           411,
           await keepAccess(s, 411),
         ),
