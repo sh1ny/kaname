@@ -71,7 +71,7 @@ The thirteenth review found six more, deferred the same way:
 
 The fourteenth review found six more, deferred the same way: SQL resolution that joins conditional alternatives into one buffer, so a table named in a later branch can drop out; generated ORM reads through an import prefix; rule 7 treating a name declared in any nested block as local at every write; rule 15 not treating a helper that takes a plain `Session` from request code as request code; bus subscriptions through a bound `subscribe` reference; and fragment conditions that are present only inside SQL comments.
 
-The sixteenth review found one more, deferred the same way: rule 5 checks only classes whose direct superclass is `Endpoint`, so an endpoint that extends an intermediate endpoint base has its exits unchecked.
+The sixteenth review found one more, deferred the same way: rule 5 checks only classes whose direct superclass is `Endpoint`, so an endpoint that extends an intermediate endpoint base has its exits unchecked. The seventeenth review found three more: SQL text whose interpolated constant is joined after a placeholder marker, so a table name split across the interpolation drops out; a delivering helper that throws a serializable exception, since only the endpoint's own throws are checked; and stream sends written as a cascade (`controller..add(value)`), which the send check does not see.
 
 From the tenth pre-ship review on, a new P1 that is only a gap in the bypass check itself (under `tools/kaname_tools`) joins this list without a fix round, and the design and the bypass requirement name it (owner, 2026-12-19). Every other must-fix finding is still fixed in this change.
 
