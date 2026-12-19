@@ -105,6 +105,8 @@ final class SettlementGate {
          clock: clock,
          log: log,
          name: 'settlement gate',
+         // Each watermark acquisition and poll (design, resource budget).
+         workLimit: const Duration(seconds: 5),
          close: close,
        ) {
     _boot.pending = 1;

@@ -721,7 +721,9 @@ void main() {
       );
       final inbox = f.open(
         a.viewer,
-        hooks: ScopedDeliveryHooks(statementBudget: '50ms'),
+        // Only the check, which waits for the held row, gets the short
+        // budget; the read before it keeps the normal one.
+        hooks: ScopedDeliveryHooks(checkBudget: '50ms'),
       );
       await inbox.untilClosed();
       await holder.execute('ROLLBACK');

@@ -459,6 +459,9 @@ abstract final class AssignmentCommand {
           '(${_category(error).name}, ${error.runtimeType})',
           level: LogLevel.warning,
         );
+        // The run's writes go even when the caller catches the fault and
+        // commits; a database fault also leaves the transaction usable.
+        await savepoint.rollback();
         throw InternalRunFailed(afterWrite: wrote);
       } finally {
         open._close();

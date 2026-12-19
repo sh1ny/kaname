@@ -8,6 +8,7 @@ import 'package:kaname_server/src/esi/organisation_labels.dart';
 import 'package:test/test.dart';
 
 import '../support/cookie_session_pod.dart';
+import '../support/test_access.dart';
 
 const _hangGuard = Timeout(Duration(minutes: 3));
 
@@ -146,5 +147,34 @@ void main() {
       throwsA(_http(401)),
     );
     expect(lookups, 1);
+  }, timeout: _hangGuard);
+
+  test('each migrated read keeps its live-lookup count', () async {
+    final pilot = await cookies.signIn(410);
+    await cookies.pod.pod.withSession(
+      (s) => s.db.transaction(
+        (tx) => assignTestAdministrator(s, tx, pilot.accountId),
+      ),
+      enableLogging: false,
+    );
+    final client = cookies.client(bearer(pilot));
+    // Authentication's lookup plus the path's own, as before the change:
+    // the store's viewerById for call-log rows and the roster page, and the
+    // capability gate's exact projection for the others; the group index
+    // also takes its permit's projection (design D6). The benchmark measured
+    // the same esi_session reads on main and on this branch.
+    final reads = <String, (int, Future<Object?> Function())>{
+      'call log rows': (2, () => client.esiCallLog.ownRows(null)),
+      'route totals': (2, client.esiCallLog.routeCounts),
+      'roster page': (2, () => client.memberRoster.ordered(null)),
+      'group index': (3, () => client.accessControl.groupIndex(null, null)),
+      'capability summary': (2, client.accessControl.summary),
+    };
+    for (final MapEntry(key: name, value: (expected, read)) in reads.entries) {
+      lookups = 0;
+      final reply = await read();
+      expect('$reply', contains('"status":"ok"'), reason: name);
+      expect(lookups, expected, reason: name);
+    }
   }, timeout: _hangGuard);
 }

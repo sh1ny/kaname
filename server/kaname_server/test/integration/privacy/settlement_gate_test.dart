@@ -331,6 +331,27 @@ void main() {
       await f.gate.untilOpen(pair());
     }, timeout: scopedHangGuard);
 
+    for (final (step, open) in [('watermark', 1), ('poll', 2)]) {
+      test('a held $step attempt ends at its five-second budget', () async {
+        final hold = Barrier();
+        var opened = 0;
+        f.beforeOpen = () =>
+            ++opened == open ? hold.hold() : Future<void>.value();
+
+        f.wakes.commitUnknown([message()]);
+        await hold.reached;
+        f.clock.elapse(const Duration(seconds: 5));
+        // The abandoned connection opens late and is closed unused.
+        hold.release();
+        await f.untilIdle();
+
+        expect(f.logs, anyElement(contains('did not finish within 5 s')));
+        expect(f.admit(a.viewer), isA<ScopedRefused<List<int>>>());
+        await retry();
+        await f.gate.untilOpen(pair());
+      }, timeout: scopedHangGuard);
+    }
+
     test('a failed first attempt leaves the pair closed and retries on the '
         'schedule', () async {
       final held = await writer();

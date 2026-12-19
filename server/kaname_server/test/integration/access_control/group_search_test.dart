@@ -80,6 +80,39 @@ void main() {
     },
   );
 
+  test('a failing search never logs its query', () async {
+    const sentinel = 'Sentinel Search Text';
+    addTearDown(install.start);
+    await install.start(logSessions: true);
+    await rename(11, sentinel);
+    // Only the search reads this column, so the fault comes from the query
+    // that carries the search text.
+    Future<void> column(String from, String to) => install.db(
+      (s) => s.db.unsafeExecute(
+        'ALTER TABLE esi_identity RENAME COLUMN "$from" TO "$to"',
+      ),
+    );
+    await column('membershipRevision', 'brokenRevision');
+    addTearDown(() => column('brokenRevision', 'membershipRevision'));
+
+    expect((await exact(sentinel))['status'], 'unavailable');
+    final index = await install.rpc(admin, 'groupIndex', {
+      'groupId': null,
+      'after': null,
+    });
+    expect(index['status'], 'ok', reason: 'sign-in and admission still work');
+    final logged = await install.db(
+      (s) => s.db.unsafeQuery('''
+        SELECT to_jsonb(l)::text FROM serverpod_log AS l
+        UNION ALL SELECT to_jsonb(q)::text FROM serverpod_query_log AS q
+        UNION ALL SELECT to_jsonb(e)::text FROM serverpod_session_log AS e
+      '''),
+    );
+    expect([
+      for (final row in logged) row.single! as String,
+    ], isNot(anyElement(contains(sentinel))));
+  });
+
   test(
     'word prefixes return exact matches first then at most five suggestions',
     () async {

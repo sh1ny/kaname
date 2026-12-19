@@ -10,6 +10,25 @@ import 'package:test/test.dart';
 import '../support/scratch_database.dart';
 import 'access_test_install.dart';
 
+/// A request session that keeps what the code under test logs.
+final class _LogSession extends Session {
+  _LogSession(Session source)
+    : super(server: source.server, enableLogging: false, endpoint: 'Test') {
+    updateAuthenticated(source.authenticated);
+  }
+
+  final logged = <({String message, Object? exception})>[];
+
+  @override
+  void log(
+    String message, {
+    LogLevel? level,
+    dynamic exception,
+    StackTrace? stackTrace,
+    Map<String, Object?>? metadata,
+  }) => logged.add((message: message, exception: exception));
+}
+
 final class _Permit implements AssignmentPermit {
   const _Permit(this.accountId);
 
@@ -224,36 +243,85 @@ void main() {
     },
   );
 
-  test('a fault before the write mark is not a write', () {
-    return inTransaction((s, tx) async {
-      await expectLater(
-        command(s, tx, (open, scope) async => throw StateError('secret text')),
-        throwsA(
-          isA<InternalRunFailed>().having(
-            (e) => e.afterWrite,
-            'afterWrite',
-            false,
-          ),
+  /// Runs [run] through a logging session; expects the fault it raises to
+  /// say [afterWrite], and its one log line to give the reason, category and
+  /// type, never the message or the exception.
+  Future<void> faults(
+    Session s,
+    Transaction tx,
+    Future<RunEnd<AccessMutation>> Function(Opener open, AssignmentScope scope)
+    run, {
+    required bool afterWrite,
+    String category = 'other',
+    String type = 'StateError',
+  }) async {
+    final logs = _LogSession(s);
+    addTearDown(logs.close);
+    await expectLater(
+      command(logs, tx, run),
+      throwsA(
+        isA<InternalRunFailed>().having(
+          (e) => e.afterWrite,
+          'afterWrite',
+          afterWrite,
         ),
-      );
-    });
+      ),
+    );
+    expect(logs.logged, [
+      (
+        message: 'assignment command: run failed ($category, $type)',
+        exception: null,
+      ),
+    ]);
+    expect('${logs.logged}', isNot(contains('secret text')));
+  }
+
+  test('a fault before the write mark is not a write', () {
+    return inTransaction(
+      (s, tx) => faults(
+        s,
+        tx,
+        (open, scope) async => throw StateError('secret text'),
+        afterWrite: false,
+      ),
+    );
   });
 
   test('a fault after the write mark says the write had begun', () {
+    return inTransaction(
+      (s, tx) => faults(s, tx, (open, scope) async {
+        open.beginWrite();
+        throw StateError('secret text');
+      }, afterWrite: true),
+    );
+  });
+
+  test('a fault rolls back the run and leaves the transaction usable', () {
     return inTransaction((s, tx) async {
-      await expectLater(
-        command(s, tx, (open, scope) async {
+      await s.db.unsafeExecute('INSERT INTO t VALUES (1)', transaction: tx);
+      await faults(s, tx, (open, scope) async {
+        open.beginWrite();
+        await insert(open);
+        throw StateError('secret text');
+      }, afterWrite: true);
+      expect(await rows(s, tx), 1, reason: 'the caller keeps its own write');
+      await faults(
+        s,
+        tx,
+        (open, scope) async {
           open.beginWrite();
-          throw StateError('secret text');
-        }),
-        throwsA(
-          isA<InternalRunFailed>().having(
-            (e) => e.afterWrite,
-            'afterWrite',
-            true,
-          ),
-        ),
+          await insert(open);
+          await open.session.db.unsafeQuery(
+            "SELECT 1 / 0 WHERE 'secret text' IS NOT NULL",
+            transaction: open.transaction,
+          );
+          return commit(AccessMutation(status: AccessStatus.ok));
+        },
+        afterWrite: true,
+        category: 'database',
+        type: 'DatabaseQueryException',
       );
+      expect(await rows(s, tx), 1, reason: 'a database fault rolled back');
     });
   });
 

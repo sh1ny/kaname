@@ -79,11 +79,12 @@ final class ScopedDeliveryHooks {
     this.afterChecked,
     this.wakeProcessed,
     this.runEnded,
-    this.statementBudget,
+    this.checkBudget,
   });
 
-  /// Replaces the 10 s statement budget, such as `'50ms'`.
-  final String? statementBudget;
+  /// Replaces the send-time check's 10 s statement budget, such as
+  /// `'50ms'`; the read keeps its own.
+  final String? checkBudget;
 
   /// Runs when a read has finished and no wake-up is pending, before the
   /// send-time check starts.
@@ -312,7 +313,7 @@ final class ScopedDelivery<T> implements GatedStream {
     final _Verdict verdict;
     try {
       verdict = await _session.db.transaction((transaction) async {
-        await _budget(transaction);
+        await _budget(transaction, check: true);
         return _checkAndSend(read!, transaction);
       });
     } on Object catch (error) {
@@ -331,10 +332,13 @@ final class ScopedDelivery<T> implements GatedStream {
 
   /// The stream's statement budget (design, performance budget), set before
   /// each of its transactions' first query, lock waits included.
-  Future<void> _budget(Transaction transaction) => _session.db.unsafeExecute(
-    "SET LOCAL statement_timeout = '${_hooks?.statementBudget ?? '10s'}'",
-    transaction: transaction,
-  );
+  Future<void> _budget(Transaction transaction, {bool check = false}) {
+    final budget = (check ? _hooks?.checkBudget : null) ?? '10s';
+    return _session.db.unsafeExecute(
+      "SET LOCAL statement_timeout = '$budget'",
+      transaction: transaction,
+    );
+  }
 
   Future<_Verdict> _checkAndSend(
     ScopedRead<T> read,
