@@ -393,7 +393,11 @@ List<Finding> exitRule(Context context, SourceFile file) {
       if (value.kind == 'exception') key,
   };
   if (!file.isPrivacy) {
-    for (final node in _invocations(file.unit)) {
+    // `Response(...)` parses as an invocation; `new` and `const` forms as
+    // instance creations.
+    for (final node in _all<Expression>(
+      file.unit,
+    ).where((e) => e is MethodInvocation || e is InstanceCreationExpression)) {
       final text = calleeText(callOf(node)!);
       if (text != 'Response' && !text.startsWith('Response.')) continue;
       if (!_deliveredValue(node)) {
@@ -1003,6 +1007,17 @@ List<Finding> namesRule(Context context, SourceFile file) {
     'admissionSlot',
     'AttemptSlot',
     'sqlIdentifier',
+    // The own-account keys, targets and credentials of design D14.
+    'OwnRead',
+    'OwnKey',
+    'MutationTarget',
+    'OwnCharacter',
+    'ProvenCharacter',
+    'LiveViewer',
+    'LiveSessions',
+    'SessionCredential',
+    'RequestCredential',
+    'KeyCredential',
   };
   return [
     ...testOnly,

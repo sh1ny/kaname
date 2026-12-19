@@ -84,6 +84,34 @@ void main() {
     await retired(id: 409);
   });
 
+  test('A session that expires in the lock wait stays ended', () async {
+    await f.start(policy: ScopePolicy.personalSkills);
+    await f.seed();
+    final start = f.now;
+    var lookups = 0;
+    // Past the alt session's expiry once the lock is held, so the actor
+    // lookup deletes it; the clock then steps back before the next lookup.
+    f.afterCharacterLock = (_) async {
+      f.now = start.add(const Duration(days: 2));
+      f.onLiveLookup = () {
+        if (++lookups == 2) f.now = start;
+      };
+    };
+    final reply = await f.remove(bearer: f.alt);
+    f.afterCharacterLock = null;
+    f.onLiveLookup = null;
+    expect(reply.statusCode, 401, reason: reply.body);
+    expect(lookups, 2);
+    final sessions = await f.use(
+      (s) => SsoSessionRow.db.count(
+        s,
+        where: (t) => t.digest.equals(ssoDigest(f.alt)),
+      ),
+    );
+    expect(sessions, 0);
+    expect((await f.details())['canRead'], true);
+  });
+
   test('Remove optional Skills and approve again', () async {
     await f.start(policy: ScopePolicy.personalSkills);
     await f.seed();

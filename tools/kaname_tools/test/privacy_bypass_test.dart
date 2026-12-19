@@ -475,6 +475,9 @@ Response half(bool ok, String secret) =>
     Response(200, body: Body.fromString(ok ? Delivery.status('a') : secret));
 Response inner(String page) =>
     Response(200, body: Body.fromString(Delivery.status(page)));
+Response explicit() => new Response(503);
+Response named(String page) => new Response.ok(body: Body.fromString(page));
+Response constant() => const Response(204);
 ''');
       expect(findings.map((f) => f.rule).toSet(), {5});
       expect(findings.map((f) => f.detail), [
@@ -490,6 +493,9 @@ Response inner(String page) =>
         'Response.ok is built without Delivery',
         'Response is built without Delivery',
         'Response is built without Delivery',
+        'Response is built without Delivery',
+        'Response is built without Delivery',
+        'Response.ok is built without Delivery',
         'Response is built without Delivery',
       ]);
     });
@@ -1407,6 +1413,16 @@ const admissionSlot = Object();
 class AttemptSlot {}
 String sqlIdentifier(String name) => name;
 enum Internal { run }
+final class OwnKey {}
+class OwnRead {}
+sealed class MutationTarget {}
+class OwnCharacter {}
+class ProvenCharacter {}
+class LiveViewer {}
+class LiveSessions {}
+sealed class SessionCredential {}
+class RequestCredential {}
+class KeyCredential {}
 class Harmless {}
 ''');
       expect(findings.map((f) => f.detail), [
@@ -1417,6 +1433,16 @@ class Harmless {}
         'declares AttemptSlot',
         'declares sqlIdentifier',
         'declares Internal',
+        'declares OwnKey',
+        'declares OwnRead',
+        'declares MutationTarget',
+        'declares OwnCharacter',
+        'declares ProvenCharacter',
+        'declares LiveViewer',
+        'declares LiveSessions',
+        'declares SessionCredential',
+        'declares RequestCredential',
+        'declares KeyCredential',
       ]);
       expect(
         _one('class Delivery {}', path: 'lib/src/privacy/delivery.dart'),
@@ -1579,6 +1605,23 @@ Future<void> bypass(PrivacyScope scope, Session session, int other) async {
         "reserved scope_ or own_ parameter in `'scope_account'`",
         "reserved scope_ or own_ parameter in `'scope_account'`",
         'a fragment runs through db.query, not scope.query',
+      ]);
+    });
+
+    test('SQL a key runs is read whatever its form', () {
+      final findings = _one(r'''
+Future<void> read(OwnKey own, Session session, String raw) async {
+  final sql = 'SELECT * FROM esi_identity';
+  await own.query(sql);
+  await own.query(raw);
+  await OwnRead.run(session, own, (k) => k.query(sql));
+  await own.query('SELECT 1 FROM ${own.table(PersonalTable.esiIdentity)} AS v');
+}
+''');
+      expect(findings.where((f) => f.rule < 4).map((f) => f.toString()), [
+        'lib/src/esi/fixture.dart:3 rule 2: query names personal table esi_identity',
+        'lib/src/esi/fixture.dart:4 rule 3: query SQL part `raw` is not a constant',
+        'lib/src/esi/fixture.dart:5 rule 2: query names personal table esi_identity',
       ]);
     });
 

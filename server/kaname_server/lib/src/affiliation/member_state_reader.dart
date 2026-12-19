@@ -318,14 +318,13 @@ final class MemberStateReader {
   Future<({MemberState rank, MemberState remaining, String? name})>
   ownConsequence(OwnKey key, int identity) async {
     if (_policy == null) return _noConsequence;
-    final identities = key.table(PersonalTable.esiIdentity);
     final result = await key.query(
       _consequenceSql(
         _rankRows(
-          identities: identities,
+          identities: key.table(PersonalTable.esiIdentity),
           affiliations: key.table(PersonalTable.characterAffiliation),
         ),
-        identities,
+        key.table(PersonalTable.esiIdentity),
       ),
       parameters: {..._policy, 'target': identity},
     );

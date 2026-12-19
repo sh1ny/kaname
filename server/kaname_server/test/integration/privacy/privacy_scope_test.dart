@@ -210,4 +210,22 @@ void main() {
     expect(body(reply), {'status': 'notAuthorized'});
     expect(after(), 0);
   });
+
+  test('Handoff preparation judges an owned target from one '
+      'snapshot', () async {
+    // The owned pilot's revision changes after the viewer lookup. The
+    // preliminary check still sees revision 0, so the answer is not
+    // staleTarget; the handoff's own check then refuses the changed target.
+    f.afterMoveLookup = () => f.sql(
+      'UPDATE esi_identity SET "authorityRevision" = 1 '
+      'WHERE "characterId" = 410',
+    );
+    final reply = await f.post('character-move', {
+      'action': 'prepare',
+      'characterId': '410',
+      'revision': '0',
+    });
+    expect(reply.statusCode, 403, reason: reply.body);
+    expect(body(reply), {'status': 'notAuthorized'});
+  });
 }

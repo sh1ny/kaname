@@ -644,9 +644,12 @@ final class SsoRoute {
                     id,
                     bounded: true,
                   );
+                  // Nothing is written yet, so a refusal commits: the lookup
+                  // may have deleted the actor's expired session, and a later
+                  // clock step back must not bring it back.
                   final target = access?.target;
                   if (target == null || target.awaitingSignIn) {
-                    return abort(PermissionRemoval.refused);
+                    return commit(PermissionRemoval.refused);
                   }
                   if (revision != target.authorityRevision) {
                     return abort(PermissionRemoval.stale);
@@ -702,6 +705,10 @@ final class SsoRoute {
     session: source.session,
     character: source.character,
     live: live.live,
+  );
+
+  static const _snapshot = TransactionSettings(
+    isolationLevel: IsolationLevel.repeatableRead,
   );
 
   static Response _staleTarget() => _json(403, {'status': 'staleTarget'});
@@ -2181,8 +2188,8 @@ final class SsoRoute {
       // The live session and the selected character's facts come from one
       // statement, so the refusal and the stale-target answer share a snapshot
       // (design D6, handoff preparation). The row is then read through the
-      // scope's own-account key in the same transaction (design D14) for the
-      // handoff's authoritative checks.
+      // scope's own-account key in the same repeatable-read transaction
+      // (design D14), so the preliminary answer uses one snapshot.
       final read = await s.db.transaction((tx) async {
         final found =
             await PrivacyScopes.resolveWithFacts<
@@ -2220,7 +2227,7 @@ final class SsoRoute {
           ),
         );
         return (found: found, target: target);
-      });
+      }, settings: _snapshot);
       final found = read.found;
       if (found == null) return _failure(401);
       final (:scope, :facts) = found;

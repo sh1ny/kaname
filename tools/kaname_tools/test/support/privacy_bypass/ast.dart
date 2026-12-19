@@ -35,9 +35,14 @@ Call? callOf(AstNode node) {
     case InstanceCreationExpression():
       arguments = node.argumentList;
       final constructor = node.constructorName;
-      name = constructor.name == null
-          ? constructor.type.name.lexeme
-          : '${constructor.type.name.lexeme}.${constructor.name!.name}';
+      // Unresolved, `new Response.ok()` reads as type `ok` with the import
+      // prefix `Response`.
+      final prefix = constructor.type.importPrefix?.name.lexeme;
+      name = switch ((prefix, constructor.name)) {
+        (final prefix?, null) => '$prefix.${constructor.type.name.lexeme}',
+        (_, null) => constructor.type.name.lexeme,
+        (_, final named?) => '${constructor.type.name.lexeme}.${named.name}',
+      };
       typeArguments = constructor.type.typeArguments;
     default:
       return null;
@@ -568,7 +573,12 @@ void _resolve(Tree tree, Expression e, ResolvedSql sql, Set<String> seen) {
 
 /// Whether [e] is text to read as SQL rather than a value to classify.
 void _part(Tree tree, Expression e, ResolvedSql sql, Set<String> seen) {
-  if (_isStringConstant(e)) {
+  // A helper call passed as SQL text is read like the helper's own text.
+  final helper =
+      e is MethodInvocation &&
+      e.target == null &&
+      tree.callables.containsKey(e.methodName.name);
+  if (_isStringConstant(e) || helper) {
     _resolve(tree, e, sql, seen);
   } else {
     _hole(tree, e, sql, seen);
@@ -883,6 +893,10 @@ Expression? sqlArgument(Call call) {
   if (call.positional.isEmpty) return null;
   if (unsafe.contains(call.name)) return call.positional.first;
   if (call.name != 'execute' && call.name != 'query') return null;
+  // An own-account key's query carries its SQL first, whatever its form.
+  if (call.name == 'query' && _isOwnKey(call.target)) {
+    return call.positional.first;
+  }
   final receiver = call.target?.toSource().toLowerCase() ?? '';
   if (call.name == 'query' && receiver.contains('scope')) {
     return call.positional.length > 1 ? call.positional[1] : null;
@@ -896,6 +910,26 @@ Expression? sqlArgument(Call call) {
     r'(db|conn|connection|tx|transaction|session|executor|pg|database)$',
   ).hasMatch(receiver);
   return looksLikeSql || looksLikeConnection ? first : null;
+}
+
+/// Whether [target] is an `OwnKey`: declared so, the callback parameter of
+/// `OwnRead.run`, or named like a key.
+bool _isOwnKey(Expression? target) {
+  if (target is! SimpleIdentifier) return false;
+  final name = target.name;
+  if (name.toLowerCase().endsWith('key') ||
+      declaredTypeOf(target, name) == 'OwnKey') {
+    return true;
+  }
+  for (final function in enclosingFunctions(target)) {
+    if (function is! FunctionExpression) continue;
+    final names = function.parameters?.parameters.map((p) => p.name?.lexeme);
+    if (names == null || !names.contains(name)) continue;
+    final run = function.parent?.parent;
+    return run is MethodInvocation &&
+        callsStatic(run, 'OwnRead', const {'run'});
+  }
+  return false;
 }
 
 /// The default value of [parameter], or `null`.
