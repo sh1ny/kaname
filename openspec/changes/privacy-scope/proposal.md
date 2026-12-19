@@ -60,6 +60,15 @@ The eleventh pre-ship review found two more, deferred under the rule below:
 - rule 12 finds a vault call only when the receiver's name contains `vault`;
 - rule 7 misses a run that copies rows into an outer list with `insertAll`.
 
+The thirteenth review found six more, deferred the same way:
+
+- SQL resolution falls back to a same-named constant when a parameter or mutable local shadows it;
+- rule 7 treats a write through a local alias of an outer collection as local;
+- the route-exit check misses a `Response` built through an import prefix;
+- the throw rule misses a serializable exception stored in a local before it is thrown;
+- rule 15 misses explicit `const` or `new` calls of test-only constructors other than `Opener`'s;
+- the subscription checks find `session.messages` only by the receiver's name, and the finding omits the topic.
+
 From the tenth pre-ship review on, a new P1 that is only a gap in the bypass check itself (under `tools/kaname_tools`) joins this list without a fix round, and the design and the bypass requirement name it (owner, 2026-12-19). Every other must-fix finding is still fixed in this change.
 
 ## Decision Making

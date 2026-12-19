@@ -127,6 +127,14 @@ The proposal says why. What the approach builds on:
   - rule 12 finds a vault take, inspect or park only when the receiver's source text contains `vault`;
   - rule 7's write check misses a run that copies rows into an outer list with `insertAll`.
 
+  The thirteenth review added six:
+  - SQL resolution falls back to a same-named constant when a parameter or mutable local shadows it;
+  - rule 7 treats a write through a local alias of an outer collection as local;
+  - the route-exit check misses a `Response` built through an import prefix;
+  - the throw rule misses a serializable exception stored in a local before it is thrown;
+  - rule 15 misses explicit `const` or `new` calls of test-only constructors other than `Opener`'s;
+  - the subscription checks find `session.messages` only by the receiver's name, and the finding omits the topic.
+
   Every rule has failing fixtures and production-shaped passing ones. The failing fixtures include:
   - a foreign-character existence flag from an internal run sent through a route;
   - a skill total and a member state enum read in an internal run;

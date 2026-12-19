@@ -60,7 +60,7 @@ Worker isolates hold no scope, bus or session, and send no reply. Their results 
 
 A static check in `tools/kaname_tools` reads the server source and fails on these bypasses: a personal table named outside a filtered table or a named entry point, a missing filter condition, an exit without a `Delivery` call, an unscoped run that copies data out, a direct bus subscription, or SQL text it cannot read. Runtime tests cover each delivery path.
 
-The check does not yet cover nine known gaps, listed under "Follow-up: bypass-check hardening" in the `privacy-scope` proposal. Among them are SQL inside the privacy directory and stream sends inside endpoint callbacks. Until the next change closes them, code on those paths needs a manual review against this ADR.
+The check does not yet cover fifteen known gaps, listed under "Follow-up: bypass-check hardening" in the `privacy-scope` proposal. Among them are SQL inside the privacy directory and stream sends inside endpoint callbacks. Until the next change closes them, code on those paths needs a manual review against this ADR.
 
 ## Rejected
 
