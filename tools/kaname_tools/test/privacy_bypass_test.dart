@@ -385,6 +385,34 @@ Future<void> read(PrivacyScope scope, Session session, Transaction tx) async {
       ]);
     });
 
+    test('a scope is recognised by its type, whatever its name', () {
+      final direct = _one(r'''
+Future<void> read(PrivacyScope viewer, Session session, Transaction tx) async {
+  final PrivacyScope other = viewer;
+  await viewer.query(
+    session,
+    'SELECT * FROM esi_call_log_entry WHERE "memberId" = 1',
+    transaction: tx,
+  );
+  await other.query(session, 'SELECT 1 FROM esi_session', transaction: tx);
+}
+''');
+      expect(direct.map((f) => f.detail), [
+        'query names personal table esi_call_log_entry',
+        'query names personal table esi_session',
+      ]);
+      // A fragment through a differently named scope is a scoped read.
+      expect(
+        _one(r'''
+Future<void> own(PrivacyScope viewer, Session session, Transaction tx) async {
+  final sql = 'SELECT v."id" FROM ${viewer.table(PersonalTable.esiSession)} AS v';
+  await viewer.query(session, sql, transaction: tx);
+}
+'''),
+        isEmpty,
+      );
+    });
+
     test('a read through a fragment and the entry points pass', () {
       expect(
         _one(r'''
@@ -1103,6 +1131,42 @@ final class Roster {
       );
     });
 
+    test('an admission slot excuses only its own field', () {
+      expect(
+        _check({
+          'lib/src/esi/roster.dart': r'''
+final class Roster {
+  @admissionSlot
+  final _busy = <int>{};
+  final _seen = <int>{};
+  void mark(PrivacyScope scope) {
+    _busy.add(scope.account);
+    _seen.add(scope.account);
+  }
+}
+final class Copy {
+  final _busy = <int>{};
+  void mark(PrivacyScope scope) => _busy.add(scope.account);
+}
+''',
+          'lib/src/esi/other.dart': r'''
+final class Roster {
+  final _busy = <int>{};
+  void mark(PrivacyScope scope) => _busy.add(scope.account);
+}
+''',
+        }).map((f) => f.toString()),
+        [
+          'lib/src/esi/other.dart:3 rule 8: mark holds a scope and writes '
+              '_busy.add',
+          'lib/src/esi/roster.dart:7 rule 8: mark holds a scope and writes '
+              '_seen.add',
+          'lib/src/esi/roster.dart:12 rule 8: mark holds a scope and writes '
+              '_busy.add',
+        ],
+      );
+    });
+
     test('writes to an attempt slot from its own class pass', () {
       expect(
         _one(r'''
@@ -1192,15 +1256,28 @@ final class Bare {
   @AttemptSlot()
   final _attempts = <String, _Attempt>{};
 }
+final class IntKey {
+  @AttemptSlot(_Attempt)
+  final _byNumber = <int, _Attempt>{};
+}
+final class NotMap {
+  @AttemptSlot(_Attempt)
+  final Pair<String, _Attempt> _pair = Pair();
+  @AttemptSlot(_Attempt)
+  final Map<int, _Attempt> _typed = {};
+}
 @AttemptSlot(_Attempt)
 final _top = <String, _Attempt>{};
 ''').map((f) => f.detail);
       expect(findings, [
-        'invalid attempt slot _entries: its map does not hold _Attempt values',
-        'invalid attempt slot _attempts: its map does not hold _Attempt values',
+        'invalid attempt slot _entries: it is not a Map<String, _Attempt>',
+        'invalid attempt slot _attempts: it is not a Map<String, _Attempt>',
         'invalid attempt slot _attempts: RemoteAttempt is not a class '
             'declared in this file',
         'invalid attempt slot _attempts: the annotation names no type',
+        'invalid attempt slot _byNumber: it is not a Map<String, _Attempt>',
+        'invalid attempt slot _pair: it is not a Map<String, _Attempt>',
+        'invalid attempt slot _typed: it is not a Map<String, _Attempt>',
         'invalid attempt slot _top: it is not a field of a class',
       ]);
     });

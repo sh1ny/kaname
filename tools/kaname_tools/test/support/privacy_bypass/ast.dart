@@ -894,11 +894,11 @@ Expression? sqlArgument(Call call) {
   if (unsafe.contains(call.name)) return call.positional.first;
   if (call.name != 'execute' && call.name != 'query') return null;
   // An own-account key's query carries its SQL first, whatever its form.
-  if (call.name == 'query' && _isOwnKey(call.target)) {
+  if (call.name == 'query' && isOwnKey(call.target)) {
     return call.positional.first;
   }
   final receiver = call.target?.toSource().toLowerCase() ?? '';
-  if (call.name == 'query' && receiver.contains('scope')) {
+  if (call.name == 'query' && isScopeReceiver(call.target)) {
     return call.positional.length > 1 ? call.positional[1] : null;
   }
   final first = call.positional.first;
@@ -912,9 +912,24 @@ Expression? sqlArgument(Call call) {
   return looksLikeSql || looksLikeConnection ? first : null;
 }
 
+/// Whether [target] is a privacy scope: named like one, or a parameter or
+/// local declared as a `PrivacyScope` whatever its name.
+bool isScopeReceiver(Expression? target) {
+  if (target == null) return false;
+  if (target.toSource().toLowerCase().contains('scope')) return true;
+  return target is SimpleIdentifier &&
+      declaredTypeOf(target, target.name) == 'PrivacyScope';
+}
+
+/// Whether [target] runs its own fragments: a privacy scope or an own-account
+/// key, but not a database reached through one.
+bool isScopedRunner(Expression? target) =>
+    (isScopeReceiver(target) || isOwnKey(target)) &&
+    !(target?.toSource().endsWith('.db') ?? false);
+
 /// Whether [target] is an `OwnKey`: declared so, the callback parameter of
 /// `OwnRead.run`, or named like a key.
-bool _isOwnKey(Expression? target) {
+bool isOwnKey(Expression? target) {
   if (target is! SimpleIdentifier) return false;
   final name = target.name;
   if (name.toLowerCase().endsWith('key') ||

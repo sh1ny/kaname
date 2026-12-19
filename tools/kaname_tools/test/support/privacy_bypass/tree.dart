@@ -4,6 +4,7 @@ library;
 
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/source/line_info.dart';
 import 'package:path/path.dart' as p;
 
@@ -113,8 +114,18 @@ final class Tree {
     return name.startsWith('_') ? null : only(top);
   }
 
-  /// Names of variables annotated `@admissionSlot`.
-  final Set<String> admissionSlots = {};
+  /// Variables annotated `@admissionSlot`, each as its library, the class it
+  /// is a field of (empty at top level) and its name.
+  final Set<(String, String, String)> admissionSlots = {};
+
+  /// Whether the variable [name], written from [file] inside the class
+  /// [owner] (empty outside a class), is an annotated admission slot: a field
+  /// of that class, or a top-level variable of the same library.
+  bool isAdmissionSlot(SourceFile file, String owner, String name) {
+    final library = _libraryOf(file);
+    return admissionSlots.contains((library, owner, name)) ||
+        admissionSlots.contains((library, '', name));
+  }
 
   /// The valid `@AttemptSlot(T)` maps by file path, then field name, with the
   /// class that declares each.
@@ -430,7 +441,9 @@ final class Tree {
         .where((annotation) => annotation.name.name == 'AttemptSlot')
         .firstOrNull;
     for (final variable in list.variables) {
-      if (slot) admissionSlots.add(variable.name.lexeme);
+      if (slot) {
+        admissionSlots.add((_libraryOf(file), owner, variable.name.lexeme));
+      }
       if (attempt != null) _attemptSlot(attempt, list, variable, file, owner);
       if ((list.isConst || list.isFinal) && variable.initializer != null) {
         (_constants[variable.name.lexeme] ??= []).add((
@@ -468,17 +481,22 @@ final class Tree {
       },
     );
     if (!declared) return bad('$named is not a class declared in this file');
+    // `Map<String, T>`, declared so or inferred from a `<String, T>{}`
+    // literal: no other container or key type (design D2 rule 8).
     final arguments = switch ((list.type, variable.initializer)) {
-      (NamedType(:final typeArguments?), _) => typeArguments.arguments,
-      (_, SetOrMapLiteral(:final typeArguments?)) => typeArguments.arguments,
+      (NamedType(:final name, :final typeArguments?), _)
+          when name.lexeme == 'Map' =>
+        typeArguments.arguments,
+      (null, SetOrMapLiteral(:final typeArguments?)) => typeArguments.arguments,
       _ => const <TypeAnnotation>[],
     };
     final value = switch (arguments) {
-      [_, NamedType(:final name)] => name.lexeme,
+      [NamedType(name: Token(lexeme: 'String')), NamedType(:final name)] =>
+        name.lexeme,
       _ => null,
     };
     if (value != named) {
-      return bad('its map does not hold $named values');
+      return bad('it is not a Map<String, $named>');
     }
     _slotTypes.add((
       file: file,

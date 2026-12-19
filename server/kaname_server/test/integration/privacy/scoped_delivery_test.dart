@@ -93,6 +93,7 @@ void main() {
       final hold = Barrier();
       var reads = 0;
       final processed = Ticks();
+      final ended = Ticks();
       final inbox = f.open(
         a.viewer,
         reader: f.receipts(
@@ -100,7 +101,10 @@ void main() {
             if (++reads == 1) await hold.hold();
           },
         ),
-        hooks: ScopedDeliveryHooks(wakeProcessed: (_) => processed.tick()),
+        hooks: ScopedDeliveryHooks(
+          wakeProcessed: (_) => processed.tick(),
+          runEnded: ended.tick,
+        ),
       );
       await hold.reached;
       for (var i = 0; i < 3; i++) {
@@ -110,6 +114,8 @@ void main() {
       hold.release();
 
       expect(await inbox.next(), isEmpty);
+      // Counted once the run has nothing in flight and nothing pending.
+      await ended.atLeast(1);
       expect(reads, 2, reason: 'the held read and exactly one more');
       expect(inbox.arrived, hasLength(1));
     }, timeout: scopedHangGuard);
@@ -118,10 +124,14 @@ void main() {
       final a = await f.signIn(409);
       final events = <String>[];
       final processed = Ticks();
+      final ended = Ticks();
       final admitted = f.admit(
         a.viewer,
         reader: f.receipts(afterRead: (_) async => events.add('read')),
-        hooks: ScopedDeliveryHooks(wakeProcessed: (_) => processed.tick()),
+        hooks: ScopedDeliveryHooks(
+          wakeProcessed: (_) => processed.tick(),
+          runEnded: ended.tick,
+        ),
       );
       final stream = (admitted as ScopedAdmitted<List<int>>).stream;
       for (var i = 0; i < 3; i++) {
@@ -132,6 +142,7 @@ void main() {
       final inbox = Inbox(stream);
 
       expect(await inbox.next(), isEmpty);
+      await ended.atLeast(1);
       expect(events, ['listen', 'read'], reason: 'one read, after listen');
       expect(inbox.arrived, hasLength(1));
     }, timeout: scopedHangGuard);
@@ -140,12 +151,17 @@ void main() {
       final a = await f.signIn(409);
       final events = <String>[];
       final processed = Ticks();
+      final ended = Ticks();
       final inbox = f.open(
         a.viewer,
         reader: f.receipts(afterRead: (_) async => events.add('read')),
-        hooks: ScopedDeliveryHooks(wakeProcessed: (_) => processed.tick()),
+        hooks: ScopedDeliveryHooks(
+          wakeProcessed: (_) => processed.tick(),
+          runEnded: ended.tick,
+        ),
       );
       await inbox.next();
+      await ended.atLeast(1);
       inbox.pause();
       final receipt = await f.addReceipt(a.viewer.account, 409);
       for (var i = 0; i < 3; i++) {
@@ -156,6 +172,7 @@ void main() {
       inbox.resume();
 
       expect(await inbox.next(), [receipt]);
+      await ended.atLeast(2);
       expect(events, ['read', 'resume', 'read']);
       expect(inbox.arrived, hasLength(2));
     }, timeout: scopedHangGuard);

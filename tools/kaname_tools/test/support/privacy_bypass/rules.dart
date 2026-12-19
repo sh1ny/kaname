@@ -839,7 +839,8 @@ List<Finding> sharedCopyRule(Context context, SourceFile file) {
       }
       if (node is MethodInvocation &&
           (node.methodName.name == 'add' || node.methodName.name == 'remove') &&
-          context.tree.admissionSlots.contains(write.root) &&
+          write.root != null &&
+          context.tree.isAdmissionSlot(file, ownerName ?? '', write.root!) &&
           RegExp(
             r'^\w*[sS]cope\.account$',
           ).hasMatch(callOf(node)!.positional.firstOrNull?.toSource() ?? '')) {
@@ -1143,14 +1144,9 @@ List<Finding> bindingRule(Context context, SourceFile file) {
     final argument = sqlArgument(call);
     if (argument == null) continue;
     final sql = resolveSql(context.tree, argument);
-    final receiver = call.target?.toSource() ?? '';
     // An own-account key runs its fragments itself (design D14); a key
     // fragment under any other runner fails at run time on `@own_account`.
-    final scoped =
-        call.name == 'query' &&
-        (RegExp('scope', caseSensitive: false).hasMatch(receiver) ||
-            receiver == 'key') &&
-        !receiver.endsWith('.db');
+    final scoped = call.name == 'query' && isScopedRunner(call.target);
     if (sql.hasFragment && !scoped) {
       findings.add(
         file.find(
