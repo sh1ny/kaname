@@ -2698,7 +2698,15 @@ void main() {
         entered.complete();
         await finish.future;
       };
+      Future<Object?> membership() async => (await pod.pod.withSession(
+        (s) => s.db.unsafeQuery(
+          'SELECT "membershipRevision" FROM esi_identity '
+          'WHERE "characterId" = 410',
+        ),
+        enableLogging: false,
+      )).single.single;
       final pending = post('skills', {}, bearer: alt);
+      Object? unlinked;
       try {
         await Future.any([
           entered.future,
@@ -2709,6 +2717,7 @@ void main() {
           (jsonDecode(unlink.body) as Map<String, Object?>)['status'],
           'unlinked',
         );
+        unlinked = await membership();
         owner = 'RElGRkVSRU5U';
       } finally {
         finish.complete();
@@ -2722,6 +2731,8 @@ void main() {
         enableLogging: false,
       );
       expect(status.single.toList(), [_newOwner, false, null, true, true, 1]);
+      // Design D13: the transfer moved no account, so membership stays.
+      expect(await membership(), unlinked);
       expect((await post('viewer', {}, bearer: main)).statusCode, 200);
     },
     timeout: const Timeout(Duration(minutes: 3)),

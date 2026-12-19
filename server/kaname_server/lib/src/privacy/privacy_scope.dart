@@ -394,8 +394,10 @@ abstract final class PrivacyScopes {
   /// vault authorization pins the character and its generation, and the
   /// refresh checks both again.
   static CharacterRead refreshOf(int character) {
-    CharacterRead._checkAdmitted(character);
-    return CharacterRead._(null, character);
+    return CharacterRead._refresh(
+      character,
+      CharacterRead._admitted(character),
+    );
   }
 
   static final _requests = Expando<PrivacyScope>();

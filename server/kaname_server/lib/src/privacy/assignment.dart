@@ -460,8 +460,18 @@ abstract final class AssignmentCommand {
           level: LogLevel.warning,
         );
         // The run's writes go even when the caller catches the fault and
-        // commits; a database fault also leaves the transaction usable.
-        await savepoint.rollback();
+        // commits; a database fault also leaves the transaction usable. A
+        // failed rollback still reports whether the write had begun, and the
+        // fault ends the caller's transaction.
+        try {
+          await savepoint.rollback();
+        } on Object catch (rollback) {
+          session.log(
+            'assignment command: rollback failed '
+            '(${_category(rollback).name}, ${rollback.runtimeType})',
+            level: LogLevel.warning,
+          );
+        }
         throw InternalRunFailed(afterWrite: wrote);
       } finally {
         open._close();

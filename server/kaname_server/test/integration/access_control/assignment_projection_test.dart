@@ -325,6 +325,42 @@ void main() {
     });
   });
 
+  test('a failed rollback still says the write had begun and ends the '
+      'transaction', () async {
+    late _LogSession logs;
+    Object? fault;
+    await expectLater(
+      inTransaction((s, tx) async {
+        logs = _LogSession(s);
+        addTearDown(logs.close);
+        try {
+          await command(logs, tx, (open, scope) async {
+            open.beginWrite();
+            // Ends the transaction under the command, so rolling back to its
+            // savepoint fails.
+            await open.session.db.unsafeExecute(
+              'ROLLBACK',
+              transaction: open.transaction,
+            );
+            throw StateError('secret text');
+          });
+        } on InternalRunFailed catch (error) {
+          fault = error;
+        }
+      }),
+      throwsA(isA<DatabaseQueryException>()),
+    );
+    expect(
+      fault,
+      isA<InternalRunFailed>().having((e) => e.afterWrite, 'afterWrite', true),
+    );
+    expect(logs.logged.map((l) => l.message), [
+      'assignment command: run failed (other, StateError)',
+      startsWith('assignment command: rollback failed (database, '),
+    ]);
+    expect('${logs.logged}', isNot(contains('secret text')));
+  });
+
   test('a projection cannot be built once the run has ended', () {
     return inTransaction((s, tx) async {
       Opener? kept;

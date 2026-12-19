@@ -1,6 +1,8 @@
 // A vault refresh gets its right only from a vault operation an admitted read
 // opened (design D8): no request read refreshes, and no refresh runs outside
 // that operation or for another character.
+import 'dart:async';
+
 import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:test/test.dart';
@@ -57,6 +59,47 @@ void main() {
     );
     expect(ran, isFalse);
   });
+
+  test('a refresh read kept from one operation fails in the next', () async {
+    final read = CharacterRead.forTest(1, _character);
+    late CharacterRead kept;
+    await read.vault(() async {
+      kept = PrivacyScopes.refreshOf(_character);
+      return const VaultSuccess<int>(0);
+    });
+    var ran = false;
+    await read.vault(() async {
+      await expectLater(
+        f.use((s) => kept.refresh(s, 'test: kept', (open) async => ran = true)),
+        throwsStateError,
+      );
+      return const VaultSuccess<int>(0);
+    });
+    expect(ran, isFalse);
+  });
+
+  test(
+    'a continuation left running after its operation is not admitted',
+    () async {
+      final settled = Completer<void>();
+      final attempted = Completer<Object?>();
+      await CharacterRead.forTest(1, _character).vault(() async {
+        unawaited(
+          settled.future.then((_) {
+            try {
+              PrivacyScopes.refreshOf(_character);
+              attempted.complete(null);
+            } on StateError catch (error) {
+              attempted.complete(error);
+            }
+          }),
+        );
+        return const VaultSuccess<int>(0);
+      });
+      settled.complete();
+      expect(await attempted.future, isA<StateError>());
+    },
+  );
 
   test('a request read does not refresh, even inside its operation', () async {
     final read = CharacterRead.forTest(1, _character);

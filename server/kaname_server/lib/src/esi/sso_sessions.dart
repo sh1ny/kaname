@@ -1253,7 +1253,11 @@ final class SsoSessions {
         awaitingSignIn: true,
         ownershipGeneration: identity.ownershipGeneration + 1,
         authorityRevision: nextRevision(identity),
-        membershipRevision: nextMembership(identity),
+        // Design D13: only a change of account advances the membership
+        // revision; a character already detached keeps it.
+        membershipRevision: identity.accountId == null
+            ? identity.membershipRevision
+            : nextMembership(identity),
       ),
       columns: (t) => [
         t.owner,
