@@ -887,3 +887,16 @@ const Set<String> operationalEnds = {
   // Pruning of receipts, sessions and search windows.
   'PrunedBatch',
 };
+
+/// Every live EVE operation the server calls that returns data about a
+/// character, by its generated client method, and the class of that data
+/// (ADR 0027, design D5).
+///
+/// The bypass check fails a call to an operation missing here, or classed
+/// other than its data.
+const Map<String, DataClass> liveSources = {
+  // A character's skills, read for a viewer through a CharacterRead.
+  'getCharactersCharacterIdSkills': DataClass.skills,
+  // The anonymous affiliation lookup, run only by the affiliation sweep.
+  'postCharactersAffiliation': DataClass.corporationAndAlliance,
+};

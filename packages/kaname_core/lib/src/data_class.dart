@@ -35,31 +35,3 @@ enum DataClass {
   /// sharing policy says.
   final bool ownOnly;
 }
-
-/// A wake-up on a scoped bus topic.
-///
-/// C6: a scoped message names a [dataClass] and an [account], never personal
-/// data. A stream that receives it reads the current state again through a
-/// fresh privacy scope; the message itself is never sent to a client.
-final class ScopedMessage {
-  /// Creates a wake-up for [account]'s data of [dataClass].
-  const ScopedMessage(this.dataClass, this.account);
-
-  /// The class of data that changed.
-  final DataClass dataClass;
-
-  /// The account whose data changed.
-  final int account;
-
-  @override
-  bool operator ==(Object other) =>
-      other is ScopedMessage &&
-      other.dataClass == dataClass &&
-      other.account == account;
-
-  @override
-  int get hashCode => Object.hash(dataClass, account);
-
-  @override
-  String toString() => 'ScopedMessage(${dataClass.name}, $account)';
-}

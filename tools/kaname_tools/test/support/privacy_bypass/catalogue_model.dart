@@ -38,6 +38,7 @@ final class CatalogueModel {
     this.shared,
     this.models,
     this.serverOutcomes,
+    this.liveSources,
     this.sqlNames,
     this.fragments,
     this.ownFragments,
@@ -86,6 +87,7 @@ final class CatalogueModel {
     final shared = <String, Map<String, String?>>{};
     final models = <String, String>{};
     final outcomes = <String>{};
+    final live = <String, String>{};
 
     Map<String, String?> columns(SetOrMapLiteral map, String where) {
       final result = <String, String?>{};
@@ -161,6 +163,12 @@ final class CatalogueModel {
             for (final element in init.elements) {
               if (element is Expression) outcomes.add(_string(element));
             }
+          case 'liveSources':
+            for (final element in init.elements.whereType<MapLiteralEntry>()) {
+              live[_string(element.key)] = element.value
+                  .toSource()
+                  .replaceFirst('DataClass.', '');
+            }
         }
       }
     }
@@ -209,6 +217,7 @@ final class CatalogueModel {
       shared,
       models,
       outcomes,
+      live,
       sqlNames,
       scopeFragments,
       {
@@ -237,6 +246,10 @@ final class CatalogueModel {
 
   /// The server types that hold only a mutation's outcome.
   final Set<String> serverOutcomes;
+
+  /// Live EVE operations by generated client method, with their `DataClass`
+  /// name.
+  final Map<String, String> liveSources;
 
   /// SQL names by `PersonalTable.x` or `SharedTable.x`.
   final Map<String, String> sqlNames;

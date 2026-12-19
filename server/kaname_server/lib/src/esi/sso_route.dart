@@ -146,8 +146,9 @@ final class SsoRoute {
   /// Binds the handler to its configured install origin and trusted proxy set.
   /// [memberAccounts] lets integration tests hold a real link transaction at
   /// the acting-session lock without relying on a database timeout.
-  /// [afterMoveLookup] lets tests act after the handoff preparation's
-  /// live-session lookup, before anything reads the selected character.
+  /// [afterMoveLookup] lets tests act inside the handoff preparation's
+  /// transaction, after its live-session lookup and before the target
+  /// decision or anything else reads the selected character.
   SsoRoute({
     required this._registration,
     required this._allowLocalHttp,
@@ -2201,6 +2202,7 @@ final class SsoRoute {
                       ),
                     );
             });
+        await _afterMoveLookup?.call();
         if (found == null ||
             found.scope.ownCharacter(move.character) == null ||
             !found.facts.usable) {
@@ -2216,7 +2218,6 @@ final class SsoRoute {
         );
         return (found: found, target: target);
       });
-      await _afterMoveLookup?.call();
       final found = read.found;
       if (found == null) return _failure(401);
       final (:scope, :facts) = found;
@@ -2247,10 +2248,17 @@ final class SsoRoute {
               ? _failure(403)
               : _json(200, Delivery.issue(s, eligible));
         case PrepareMove():
-          final epoch = await handoff.prepareTake(s, viewer, selected: target);
-          return epoch == null
-              ? _failure(403)
-              : _json(200, Delivery.issue(s, epoch));
+          return switch (await handoff.prepareTake(
+            s,
+            viewer,
+            selected: target,
+          )) {
+            (:final scope, :final epoch) => _json(
+              200,
+              Delivery.scoped(scope, {'sourceEpoch': '$epoch'}),
+            ),
+            null => _failure(403),
+          };
         case ConfirmMove(:final proof, :final generation, :final owner):
           final ok = await handoff.confirmSelected(
             s,
@@ -2339,10 +2347,13 @@ final class SsoRoute {
       if (live == null) return _failure(403);
       final viewer = live.viewer;
       if (input case {'action': 'prepare'} && Map(length: 1)) {
-        final epoch = await handoff.prepareTake(session, viewer);
-        return epoch == null
-            ? _failure(403)
-            : _json(200, Delivery.issue(session, epoch));
+        return switch (await handoff.prepareTake(session, viewer)) {
+          (:final scope, :final epoch) => _json(
+            200,
+            Delivery.scoped(scope, {'sourceEpoch': '$epoch'}),
+          ),
+          null => _failure(403),
+        };
       }
       if (input
           case {

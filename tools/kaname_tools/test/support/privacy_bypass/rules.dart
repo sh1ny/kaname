@@ -261,7 +261,7 @@ List<Finding> sqlRules(Context context, SourceFile file) {
     final sql = resolveSql(context.tree, argument);
     final text = sql.text.toString();
     for (final table in context.facts.personalSql) {
-      if (RegExp('\\b$table\\b').hasMatch(text)) {
+      if (RegExp('\\b$table\\b', caseSensitive: false).hasMatch(text)) {
         findings.add(
           file.find(node, 2, '${call.name} names personal table $table'),
         );
@@ -1026,7 +1026,8 @@ bool _testOnlyUse(AstNode node) => switch (node) {
 
 /// Rule 12, live character data: a vault token take or an authenticated EVE
 /// read needs a `CharacterRead` or an `Opener`; the anonymous affiliation
-/// lookup runs only in background work.
+/// lookup runs only in background work. Every live read names its class in
+/// the catalogue's `liveSources`, and the class matches its data.
 List<Finding> liveDataRule(Context context, SourceFile file) {
   if (file.isPrivacy) return const [];
   final findings = <Finding>[];
@@ -1054,9 +1055,34 @@ List<Finding> liveDataRule(Context context, SourceFile file) {
         file.find(node, 12, 'affiliation lookup outside background work'),
       );
     }
+    if (read || call.name == 'postCharactersAffiliation') {
+      final named = context.facts.visibility.liveSources[call.name];
+      final expected = _liveClass(call.name);
+      if (named == null) {
+        findings.add(
+          file.find(node, 12, '${call.name} has no class in liveSources'),
+        );
+      } else if (expected != null && named != expected) {
+        findings.add(
+          file.find(
+            node,
+            12,
+            '${call.name} is classed $named in liveSources, not $expected',
+          ),
+        );
+      }
+    }
   }
   return findings;
 }
+
+/// The class a live operation's data has, from the resource its name reads,
+/// or `null` for a resource with no fixed class here.
+String? _liveClass(String operation) => switch (operation) {
+  _ when operation.endsWith('Skills') => 'skills',
+  _ when operation.endsWith('Affiliation') => 'corporationAndAlliance',
+  _ => null,
+};
 
 bool _holdsCharacterRead(AstNode node) {
   for (final function in enclosingFunctions(node)) {

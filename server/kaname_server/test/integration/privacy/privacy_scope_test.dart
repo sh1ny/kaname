@@ -155,29 +155,51 @@ void main() {
     );
   });
 
+  /// Between a viewer lookup and the target decision after it, the viewing
+  /// session is revoked and the other account's pilot moves onto this
+  /// account. Returns how many live lookups ran after that barrier.
+  Future<int Function()> revokeAndLinkAtBarrier(
+    void Function(Future<void> Function() barrier) install,
+  ) async {
+    int? atBarrier;
+    var lookups = 0;
+    f.onLiveLookup = () => lookups++;
+    install(() async {
+      atBarrier = lookups;
+      await f.sql(
+        'DELETE FROM esi_session WHERE digest = \'${ssoDigest(f.main)}\'',
+      );
+      await f.sql(
+        'UPDATE esi_identity SET "accountId" = ${f.account} '
+        'WHERE "characterId" = 500',
+      );
+    });
+    return () => lookups - atBarrier!;
+  }
+
   test('Skills refusal before the gate comes from the viewer lookup '
       'snapshot', () async {
-    // Between the viewer lookup and anything after it, the other account's
-    // pilot moves onto this account. The refusal still reads the snapshot
-    // the viewer came from, where the pilot was foreign.
-    f.afterSkillsViewer = () => f.sql(
-      'UPDATE esi_identity SET "accountId" = ${f.account} '
-      'WHERE "characterId" = 500',
+    // The refusal reads the snapshot the viewer came from, where the session
+    // was live and the pilot foreign. The gate is never entered: its
+    // admission would look the session up again.
+    final after = await revokeAndLinkAtBarrier(
+      (barrier) => f.afterSkillsViewer = barrier,
     );
     final reply = await f.readSkills(id: 500);
     expect(reply.statusCode, 403, reason: reply.body);
     expect(body(reply), {'status': 'notAuthorized'});
+    expect(after(), 0);
     expect(f.wires, isEmpty);
   });
 
   test('Handoff preparation refusal comes from the viewer lookup '
       'snapshot', () async {
-    // The other account's pilot moves onto this account after the viewer
-    // lookup. Neither the refusal nor the revision check may see the move:
-    // the pilot reads as foreign, with no stale-target answer.
-    f.afterMoveLookup = () => f.sql(
-      'UPDATE esi_identity SET "accountId" = ${f.account} '
-      'WHERE "characterId" = 500',
+    // The barrier runs inside the preparation's transaction, after the
+    // viewer lookup and before the target decision. Neither the refusal nor
+    // the revision check may see the move: the pilot reads as foreign, with
+    // no stale-target answer and no preparation lookup.
+    final after = await revokeAndLinkAtBarrier(
+      (barrier) => f.afterMoveLookup = barrier,
     );
     final reply = await f.post('character-move', {
       'action': 'prepare',
@@ -186,5 +208,6 @@ void main() {
     });
     expect(reply.statusCode, 403, reason: reply.body);
     expect(body(reply), {'status': 'notAuthorized'});
+    expect(after(), 0);
   });
 }

@@ -85,39 +85,62 @@ final class SsoHandoff {
 
   /// Snapshots the epoch at which this viewer can start a fenced take.
   ///
-  /// The epoch is issued to this request as `sourceEpoch`; `null` means the
-  /// viewer cannot start one.
-  Future<Sealed<IssuedCredential>?> prepareTake(
+  /// The handoff's own repeatable-read live check is the scope the epoch is
+  /// delivered under (design D6): `sourceEpoch` is an own-character result.
+  /// `null` means the viewer cannot start one.
+  Future<({PrivacyScope scope, int epoch})?> prepareTake(
     Session session,
     SsoViewer viewer, {
     SsoIdentityRow? selected,
-  }) => Issuance.run(
-    session,
-    'esi-sso: prepare take',
-    (open) async {
-      final budget = CharacterBudget(_now);
-      await budget.limit(open);
-      final identity = await _liveIn(open, viewer, selected: selected);
-      if (identity == null) return commit(null);
-      if (selected != null) {
-        final permission = await CharacterPermission.read(open, identity);
-        if (_grants?.capabilities(permission).read != true) {
-          return commit(null);
-        }
-      }
-      final row = await ServerSsoGrants.assignment(open, identity.characterId);
-      if (row == null || row.phase != 'serverHeld') return commit(null);
-      final epoch = _takeEpoch(row, identity.ownershipGeneration);
-      return commit(
-        epoch != null && epoch < _maxGeneration
-            ? IssuedCredential({'sourceEpoch': '$epoch'})
-            : null,
-      );
+  }) => session.db.transaction(
+    (tx) async {
+      await CharacterBudget(_now).limitIn(session, tx);
+      return switch (await PrivacyScopes.resolveWithFacts<int?>(
+        session,
+        tx,
+        null,
+        (open) => _takeFacts(open, viewer, selected),
+      )) {
+        (:final scope, facts: final int epoch) => (scope: scope, epoch: epoch),
+        _ => null,
+      };
     },
     settings: const TransactionSettings(
       isolationLevel: IsolationLevel.repeatableRead,
     ),
   );
+
+  /// The live viewer and, as its facts, the epoch [selected] (or the signing
+  /// character) can start a take from, read in the lookup's snapshot.
+  Future<({LiveViewer viewer, bool targetOwned, int? facts})?> _takeFacts(
+    Opener open,
+    SsoViewer viewer,
+    SsoIdentityRow? selected,
+  ) async {
+    final found = await _liveTarget(open, viewer, selected: selected);
+    if (found == null) return null;
+    final (:live, :identity) = found;
+    return (
+      viewer: live,
+      targetOwned: false,
+      facts: identity == null ? null : await _epochOf(open, identity, selected),
+    );
+  }
+
+  Future<int?> _epochOf(
+    Opener open,
+    SsoIdentityRow identity,
+    SsoIdentityRow? selected,
+  ) async {
+    if (selected != null) {
+      final permission = await CharacterPermission.read(open, identity);
+      if (_grants?.capabilities(permission).read != true) return null;
+    }
+    final row = await ServerSsoGrants.assignment(open, identity.characterId);
+    if (row == null || row.phase != 'serverHeld') return null;
+    final epoch = _takeEpoch(row, identity.ownershipGeneration);
+    return epoch != null && epoch < _maxGeneration ? epoch : null;
+  }
 
   Future<Sealed<IssuedCredential>?> confirmTake(
     Session session,
@@ -700,20 +723,34 @@ final class SsoHandoff {
     Opener open,
     SsoViewer before, {
     SsoIdentityRow? selected,
+  }) async => (await _liveTarget(open, before, selected: selected))?.identity;
+
+  /// The viewer's live session as [before] saw it, and [selected] (or the
+  /// signing character) when it is still usable on the viewer's account.
+  Future<({LiveViewer live, SsoIdentityRow? identity})?> _liveTarget(
+    Opener open,
+    SsoViewer before, {
+    SsoIdentityRow? selected,
   }) async {
     final current = await _sessions.viewerById(open, before.live);
     if (current == null || !_same(current, before)) return null;
-    if (selected == null) return current.identity;
+    if (selected == null) {
+      return (live: current.live, identity: current.identity);
+    }
     final target = await SsoIdentityRow.db.findById(
       open.session,
       selected.id!,
       transaction: open.transaction,
     );
-    return target != null &&
-            target.accountId == current.accountId &&
-            _usable(target, selected)
-        ? target
-        : null;
+    return (
+      live: current.live,
+      identity:
+          target != null &&
+              target.accountId == current.accountId &&
+              _usable(target, selected)
+          ? target
+          : null,
+    );
   }
 
   static bool _same(SsoViewer current, SsoViewer before) =>

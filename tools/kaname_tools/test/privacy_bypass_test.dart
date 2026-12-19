@@ -261,6 +261,7 @@ Future<void> bypass(Session session) async {
   final local = 'SELECT 1 FROM character_affiliation';
   await session.db.unsafeQuery(local);
   await session.db.unsafeQuery('SELECT 1 FROM ${PersonalTable.esiSession.sqlName}');
+  await session.db.unsafeQuery('SELECT 1 FROM ESI_Session');
 }
 const _sql = 'SELECT * FROM access_group_member';
 ''', path: 'lib/src/esi/unscoped.dart');
@@ -271,6 +272,7 @@ const _sql = 'SELECT * FROM access_group_member';
         'lib/src/esi/unscoped.dart:7 rule 2: unsafeSimpleQuery names personal table esi_session',
         'lib/src/esi/unscoped.dart:11 rule 2: unsafeQuery names personal table character_affiliation',
         'lib/src/esi/unscoped.dart:12 rule 2: unsafeQuery names personal table esiSession',
+        'lib/src/esi/unscoped.dart:13 rule 2: unsafeQuery names personal table esi_session',
       ]);
     });
 
@@ -1472,6 +1474,54 @@ Future<void> run(BackgroundWork work, EsiClient client) =>
 '''),
         isEmpty,
       );
+    });
+  });
+
+  group('rule 12: live sources name their class', () {
+    const read = '''
+Future<void> read(CharacterRead read, EsiClient client) async {
+  await client.getCharactersCharacterIdSkills(characterId: read.character);
+  await client.getCharactersCharacterIdAssets(characterId: read.character);
+}
+Future<void> sweep(EsiClient client, BackgroundWork work) =>
+    client.postCharactersAffiliation(body: [1]);
+''';
+
+    test('a live read missing from liveSources fails', () {
+      expect(_one(read).map((f) => f.detail), [
+        'getCharactersCharacterIdAssets has no class in liveSources',
+      ]);
+    });
+
+    test('a live read classed other than its data fails', () {
+      final edited = _edit(
+        _edit(
+          _real.catalogue,
+          'liveSources',
+          'DataClass.skills',
+          'DataClass.permissions',
+        ),
+        'liveSources',
+        'DataClass.corporationAndAlliance',
+        'DataClass.charactersAndAlts',
+      );
+      final facts = Facts.of(
+        CatalogueModel.parse(edited, _real.fragments),
+        ModelSchema.parse(_real.yaml),
+        authenticatedCalls(File(_esiCatalogue).readAsStringSync()),
+      );
+      final findings = checkTree(
+        Tree([SourceFile('lib/src/esi/fixture.dart', read)]),
+        facts,
+        catalogue: false,
+      );
+      expect(findings.map((f) => f.detail), [
+        'getCharactersCharacterIdSkills is classed permissions in '
+            'liveSources, not skills',
+        'getCharactersCharacterIdAssets has no class in liveSources',
+        'postCharactersAffiliation is classed charactersAndAlts in '
+            'liveSources, not corporationAndAlliance',
+      ]);
     });
   });
 

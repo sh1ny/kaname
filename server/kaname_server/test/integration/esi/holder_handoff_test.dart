@@ -666,10 +666,7 @@ void _holder() {
     expect(await reconcile(_two, 1), SsoHandoffStatus.notAccepted);
 
     clock = start.add(const Duration(seconds: 1));
-    expect(
-      Delivery.issue(session, (await handoff.prepareTake(session, pilot))!),
-      {'sourceEpoch': '2'},
-    );
+    expect((await handoff.prepareTake(session, pilot))?.epoch, 2);
     final started = await handoff.takeIntent(
       session,
       pilot,
