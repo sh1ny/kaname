@@ -2,6 +2,7 @@
 // its own account's rows (design D2, D3). Two accounts hold one row each in
 // every table; each viewer must see exactly its own.
 import 'package:kaname_server/src/privacy/catalogue.dart';
+import 'package:kaname_server/src/privacy/fragments.dart';
 import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
@@ -123,6 +124,39 @@ void main() {
         };
         expect(seen[(account, table)], own, reason: '$table for $account');
       }
+    }
+  });
+
+  // Design D14: a key fragment binds `@own_account`, which only
+  // `OwnKey.query` supplies, so a viewer scope cannot run one.
+  test('a key fragment does not run through scope.query', () async {
+    for (final table in PersonalTable.values) {
+      final outcome = await f.use(
+        (s) => s.db.transaction((tx) async {
+          final scope = (await PrivacyScopes.resolve(
+            s,
+            tx,
+            (open) async => LiveViewer.forTest(900, 9000, transaction: tx),
+          ))!;
+          try {
+            final rows = await scope.query(
+              s,
+              'SELECT r.id FROM ${ownFragment(table)} AS r',
+              transaction: tx,
+            );
+            return 'ran: ${rows.length} rows';
+          } on Object catch (error) {
+            return error.toString();
+          }
+        }),
+      );
+      // The driver refuses the statement before sending it: the key's own
+      // parameters are unbound.
+      expect(
+        outcome,
+        matches(RegExp('Missing variable for `own_(account|proof)`')),
+        reason: '$table',
+      );
     }
   });
 }

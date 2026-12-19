@@ -125,8 +125,9 @@ List<Finding> catalogueRule(
 /// table's visibility predicate and selects no internal column.
 ///
 /// Key fragments (`ownFragment`, design D14) hold the same conditions for
-/// `@own_account`, may also select `steering` columns, and may project a
-/// secret column only as `proofMatches` against `@own_proof`.
+/// `@own_account`, may also select `steering` columns, and may project the
+/// holder's `proofDigest` only as `proofMatches` against `@own_proof`; no
+/// other secret column at all.
 List<Finding> fragmentRule(CatalogueModel model) {
   final scope = _fragments(model, model.fragments, own: false);
   final seen = {for (final f in scope) f.detail};
@@ -193,7 +194,8 @@ List<Finding> _fragments(
         continue;
       } else if (own &&
           proof != null &&
-          entry.columns[proof.group(1)] == 'internal') {
+          table == 'esiHolderAssignment' &&
+          proof.group(1) == 'proofDigest') {
         continue;
       } else {
         findings.add(Finding(path, 1, 4, '$table selects `$item`'));
@@ -1287,8 +1289,10 @@ const _admissionFiles = {
 };
 
 /// Rule 15, generic runs only in background work: no `BackgroundWork` in
-/// request code, `Internal.run` only where a `BackgroundWork` is held, and
-/// `Admission` only in the capability gate and the session store.
+/// request code, `Internal.run` only where a `BackgroundWork` is held,
+/// `Opener.step` only inside an `Internal.run` callback or a function that
+/// takes a `BackgroundWork`, and `Admission` only in the capability gate and
+/// the session store.
 List<Finding> backgroundRule(Context context, SourceFile file) {
   if (file.isPrivacy) return const [];
   final findings = <Finding>[];
@@ -1333,6 +1337,16 @@ List<Finding> backgroundRule(Context context, SourceFile file) {
         ),
       );
     }
+    if (node is MethodInvocation &&
+        node.methodName.name == 'step' &&
+        _isOpener(node.target) &&
+        !enclosingFunctions(node).any(
+          (function) =>
+              hasParameterOf(function, const {'BackgroundWork'}) ||
+              _isInternalRunCallback(function),
+        )) {
+      findings.add(file.find(node, 15, 'Opener.step outside background work'));
+    }
     if (node is MethodInvocation && callsStatic(node, 'Internal')) {
       if (request(node)) {
         findings.add(
@@ -1356,4 +1370,28 @@ List<Finding> backgroundRule(Context context, SourceFile file) {
     }
   }
   return findings;
+}
+
+/// Whether [target] names an `Opener`: a parameter or local declared as one,
+/// or the parameter of an entry point's callback.
+bool _isOpener(Expression? target) {
+  if (target is! SimpleIdentifier) return false;
+  final name = target.name;
+  if (declaredTypeOf(target, name) == 'Opener') return true;
+  return enclosingFunctions(target).any(
+    (function) =>
+        isEntryCallback(function) &&
+        (parametersOf(function)?.parameters
+                .any((parameter) => parameter.name?.lexeme == name) ??
+            false),
+  );
+}
+
+/// Whether [function] is the callback of an `Internal.run` call.
+bool _isInternalRunCallback(AstNode function) {
+  if (!isEntryCallback(function)) return false;
+  var at = function.parent;
+  if (at is NamedArgument) at = at.parent;
+  final call = at?.parent;
+  return call is MethodInvocation && callsStatic(call, 'Internal', {'run'});
 }

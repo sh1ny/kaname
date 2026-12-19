@@ -116,8 +116,12 @@ void configureKanameEsi(
 /// or CIDR range: the [TrustedProxiesError] names it. Also refuses a
 /// `KANAME_PRIVACY_MINIMUM_MEMBERS` that is not a whole number of at least 5,
 /// with a [StateError] naming the setting; unset or empty means 5.
+///
+/// Both settings come from [environment], which defaults to the process
+/// environment; tests pass their own so they never change the process's.
 Future<void> serve(
   Serverpod pod, {
+  @visibleForTesting Map<String, String>? environment,
   @visibleForTesting ServerClock scopedClock = const SystemClock(),
   @visibleForTesting void Function()? scopedAttemptEnded,
 }) async {
@@ -129,10 +133,9 @@ Future<void> serve(
       'maxConnectionCount must be at least 16 (configured: $maxConnections)',
     );
   }
-  bundleAnnouncementRuntime.trustedProxies = readTrustedProxies(
-    Platform.environment,
-  );
-  readPrivacyThreshold(Platform.environment).bind(pod);
+  final settings = environment ?? Platform.environment;
+  bundleAnnouncementRuntime.trustedProxies = readTrustedProxies(settings);
+  readPrivacyThreshold(settings).bind(pod);
   // Closed until its boot watermark passes, and built before any endpoint or
   // listener exists, so no scoped stream can be admitted first (D4).
   final scoped = bindScopedDelivery(

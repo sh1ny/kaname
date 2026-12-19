@@ -244,6 +244,54 @@ void main() {
         );
       }
     });
+    // Design D14: a key fragment may compare the holder's proof digest as
+    // `proofMatches`, and project no secret column any other way.
+    test('a key fragment projecting a secret column fails', () {
+      const proof =
+          'COALESCE(t."proofDigest" = @own_proof::text, false) AS "proofMatches"';
+      final holder = <String>[
+        't."proofDigest"',
+        't."proofDigest" AS "proofMatches"',
+        'COALESCE(t."proofDigest" = @own_account::text, false) '
+            'AS "proofMatches"',
+      ];
+      for (final item in holder) {
+        final findings = fragments(
+          _edit(_real.fragments, '_ownEsiHolderAssignment =', proof, item),
+        );
+        expect(findings, isNotEmpty, reason: item);
+        expect(findings.map((f) => f.rule).toSet(), {4}, reason: item);
+      }
+      // A key fragment of its own for the vault.
+      final vault = <String>[
+        't."sealedCredential"',
+        'COALESCE(t."sealedCredential" = @own_proof::text, false) '
+            'AS "proofMatches"',
+      ];
+      for (final item in vault) {
+        final source = _edit(
+          _edit(
+            _real.fragments,
+            'String ownFragment(',
+            'PersonalTable.esiHolderAssignment => _ownEsiHolderAssignment,',
+            'PersonalTable.esiHolderAssignment => _ownEsiHolderAssignment,\n'
+                '  PersonalTable.esiTokenVault => _ownVault,',
+          ),
+          'const _ownEsiHolderAssignment',
+          'const _ownEsiHolderAssignment',
+          "const _ownVault = '''\n"
+              '(SELECT t."id", $item\n'
+              '  FROM esi_token_vault AS t\n'
+              '  WHERE EXISTS (SELECT 1 FROM esi_identity AS o\n'
+              '    WHERE o."characterId" = t."characterId"\n'
+              "      AND o.\"accountId\" = @own_account::bigint))''';\n\n"
+              'const _ownEsiHolderAssignment',
+        );
+        expect(fragments(source).map((f) => f.detail), [
+          'esiTokenVault selects ${item.startsWith('t.') ? 'internal sealedCredential' : '`$item`'}',
+        ], reason: item);
+      }
+    });
   });
 
   group('rules 2 and 3: personal tables and SQL the check cannot read', () {
@@ -1728,6 +1776,22 @@ Future<void> orphan(Session session) =>
         'BackgroundWork in request code',
         'Internal.run in request code',
         'Internal.run without a BackgroundWork',
+      ]);
+    });
+
+    test('an opener steps only in background work', () {
+      final findings = _one('''
+Future<int> pruned(Session session, BackgroundWork work) =>
+    Internal.run(work, session, 'prune', (open) async => open.step(_prune));
+Future<void> held(BackgroundWork work, Opener open) => open.step(_prune);
+Future<void> read(Session session) =>
+    PrivacyScopes.read(session, (open) async => open.step(_prune));
+Future<void> helper(Opener open) => open.step(_prune);
+Future<void> other(Session session, Stepper stepper) => stepper.step(_prune);
+''');
+      expect(findings.where((f) => f.rule == 15).map((f) => f.detail), [
+        'Opener.step outside background work',
+        'Opener.step outside background work',
       ]);
     });
 

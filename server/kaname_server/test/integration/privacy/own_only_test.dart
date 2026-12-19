@@ -227,21 +227,26 @@ void main() {
   });
 
   test('group people carry no permission, holder or token state', () async {
-    // The member holds a saved permission and a server-held token.
+    // The member holds a saved permission and a server-held token; another
+    // account manages the group and reads it.
     await f.seed();
     await f.sql('''
       INSERT INTO access_group (id, label) VALUES (10, 'Alpha');
       INSERT INTO access_group_member ("groupId", "accountId", "addedIdentityId")
         SELECT 10, ${f.account}, id FROM esi_identity WHERE "characterId" = 410;
+      INSERT INTO access_group_manager ("groupId", "accountId")
+        SELECT 10, "accountId" FROM esi_identity WHERE "characterId" = 500;
     ''');
     final reply = await f.client.post(
       Uri.parse('${f.pod.baseUrl}accessControl/groupPeople'),
-      headers: f.headers(),
+      headers: f.headers(bearer: other),
       body: jsonEncode({'groupId': '10', 'role': 'member', 'after': null}),
     );
     final page = body(reply);
     expect(page['status'], 'ok');
-    expect(page['people'], isNotEmpty);
+    final people = (page['people']! as List<Object?>).cast<_Json>();
+    expect(people.single['own'], false, reason: 'the manager reads another');
+    expect(people.single['portrait'], '410', reason: 'the seeded member');
     // Only the named person: no permission, holder, token or session fields.
     final fields = <String>{};
     void walk(Object? node) {

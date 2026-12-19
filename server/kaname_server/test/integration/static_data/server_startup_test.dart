@@ -51,6 +51,25 @@ void main() {
     expect(await server.get('/livez'), isNull);
   }, timeout: const Timeout(Duration(minutes: 2)));
 
+  // Scenario: an invalid privacy threshold stops start-up, read from the
+  // process environment through the production start path.
+  test('an invalid KANAME_PRIVACY_MINIMUM_MEMBERS refuses start and names '
+      'the setting', () async {
+    final database = await ScratchDatabase.create();
+    addTearDown(database.drop);
+    final server = await ServerProcess.start(
+      arguments: ['--apply-migrations'],
+      environment: {
+        'SERVERPOD_DATABASE_NAME': database.name,
+        'KANAME_PRIVACY_MINIMUM_MEMBERS': 'five',
+      },
+    );
+    addTearDown(server.stop);
+    expect(await server.exitCode, isNonZero);
+    expect(server.output, contains('KANAME_PRIVACY_MINIMUM_MEMBERS'));
+    expect(await server.get('/livez'), isNull);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
   test('a client subscribed while startup is held after the API listener '
       'binds gets none within 20 s, before startup ends', () async {
     final database = await ScratchDatabase.create();
