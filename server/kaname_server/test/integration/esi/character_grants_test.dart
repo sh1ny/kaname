@@ -84,6 +84,25 @@ void main() {
     await retired(id: 409);
   });
 
+  test('A removal whose lock wait spends the budget erases nothing '
+      '(design D6)', () async {
+    await f.start(policy: ScopePolicy.personalSkills);
+    await f.seed();
+    expect((await f.details())['canRemove'], true);
+    // The eight-second budget runs out while the character lock is held.
+    f.afterCharacterLock = (_) async {
+      f.now = f.now.add(const Duration(seconds: 8));
+    };
+
+    final removal = await f.remove();
+    final stale = await f.remove(revision: '5');
+
+    // Both are budget expiries, not a removal or a stale target.
+    expect(removal.statusCode, 503, reason: removal.body);
+    expect(stale.statusCode, 503, reason: stale.body);
+    expect(await f.use((s) => SsoOptInRow.db.count(s)), 1);
+  });
+
   test('A session that expires in the lock wait stays ended', () async {
     await f.start(policy: ScopePolicy.personalSkills);
     await f.seed();

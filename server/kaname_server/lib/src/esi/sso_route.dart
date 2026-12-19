@@ -650,6 +650,8 @@ final class SsoRoute {
                   if (access == null) {
                     return commit(PermissionRemoval.unavailable);
                   }
+                  // The lock waits spent part of the budget (design D6).
+                  await budget.limit(open);
                   final target = access.target;
                   if (revision != target.authorityRevision) {
                     return abort(PermissionRemoval.stale);
@@ -661,6 +663,7 @@ final class SsoRoute {
                   if (!permission.canRemove) {
                     return abort(PermissionRemoval.refused);
                   }
+                  await budget.limit(open);
                   open.beginWrite();
                   await permission.erase(open);
                   await SsoSessions.advanceAuthority(open, id);
