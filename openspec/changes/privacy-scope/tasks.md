@@ -131,9 +131,9 @@ Server test paths are under `server/kaname_server/test/`; tool tests under `tool
 
 ## 9. Integration checks
 
-- [ ] 9.1 Run the whole affected suite (`mise run check`, server tests through `tool/test_database.dart`) and the analyzer on every changed Dart file; fix every finding.
-- [ ] 9.2 Mutation sweep: remove each fragment condition, scope check and send-time check in turn and confirm a test fails; list every classed read, stream and topic and the scope it goes through.
-- [ ] 9.3 Cross-check ADR 0027, design.md and the deploy docs against the code; amend under the drift rule where they differ.
+- [x] 9.1 Run the whole affected suite (`mise run check`, server tests through `tool/test_database.dart`) and the analyzer on every changed Dart file; fix every finding.
+- [x] 9.2 Mutation sweep: remove each fragment condition, scope check and send-time check in turn and confirm a test fails; list every classed read, stream and topic and the scope it goes through.
+- [x] 9.3 Cross-check ADR 0027, design.md and the deploy docs against the code; amend under the drift rule where they differ.
 
 ## Workflow follow-up
 

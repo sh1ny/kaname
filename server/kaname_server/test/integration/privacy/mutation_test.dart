@@ -62,6 +62,25 @@ void main() {
           )).single.single!
           as int;
 
+  test("another viewer's target is refused before the run", () {
+    return withScope((s, tx, scope) async {
+      final other = (await PrivacyScopes.resolve(
+        s,
+        tx,
+        (open) async => LiveViewer.forTest(2, 1, transaction: tx),
+      ))!;
+      var ran = false;
+      expect(
+        () => scope.mutate('test', other.own()!, (open) async {
+          ran = true;
+          return commit(MemberAccountStatus.unlinked);
+        }),
+        throwsArgumentError,
+      );
+      expect(ran, isFalse);
+    });
+  });
+
   test('commit keeps the run writes and releases a catalogued outcome', () {
     return withScope((s, tx, scope) async {
       final sealed = await scope.mutate('test', scope.own()!, (open) async {

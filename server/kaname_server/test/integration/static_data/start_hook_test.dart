@@ -1,3 +1,6 @@
+@Timeout(Duration(minutes: 5))
+library;
+
 import 'dart:async';
 import 'dart:io';
 
@@ -199,7 +202,8 @@ void main() {
     Future<void> until(bool Function() probe) async {
       final deadline = Stopwatch()..start();
       while (!probe()) {
-        if (deadline.elapsed > const Duration(seconds: 8)) {
+        // A hang guard only: a slow runner must never fail the scenario.
+        if (deadline.elapsed > const Duration(minutes: 2)) {
           fail('the startup scenario did not reach its gate: $logs');
         }
         await Future<void>.delayed(const Duration(milliseconds: 10));

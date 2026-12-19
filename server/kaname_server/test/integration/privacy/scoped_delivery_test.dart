@@ -149,6 +149,7 @@ void main() {
       await inbox.next();
 
       await f.wake(a.viewer.account + 1000);
+      await f.wake(a.viewer.account, DataClass.esiRequestHistory);
       expect(processed, 0);
 
       await f.wake(a.viewer.account);
@@ -185,6 +186,7 @@ void main() {
       for (final (name, source, viewer) in [
         ('sign-in key', null, LiveViewer.forTest(7, 1)),
         ('another attempt', (account: 7, session: 1), LiveViewer.forTest(7, 2)),
+        ('another account', (account: 7, session: 1), LiveViewer.forTest(8, 1)),
         (
           'another request',
           (account: 7, session: 1),
@@ -419,6 +421,41 @@ void main() {
       ], reason: 'the check saw the unlink and the next read left the alt out');
       expect(inbox.arrived, hasLength(1));
     }, timeout: scopedHangGuard);
+
+    for (final (change, sql) in [
+      ('is blocked', 'blocked = true'),
+      (
+        'changes owner generation',
+        '"ownershipGeneration" = "ownershipGeneration" + 1',
+      ),
+      ('moves to another account', '"accountId" = @other::bigint'),
+    ]) {
+      test('an alt that $change between read and send is read again', () async {
+        final a = await f.signIn(409);
+        final b = await f.signIn(500, owner: 'other');
+        await f.addAlt(a.viewer.account, 410);
+        final mine = await f.addReceipt(a.viewer.account, 409);
+        await f.addReceipt(a.viewer.account, 410);
+        final hold = Barrier();
+        final inbox = f.open(
+          a.viewer,
+          hooks: ScopedDeliveryHooks(afterRead: hold.hold),
+        );
+        await hold.reached;
+        await f.use(
+          (s) => s.db.unsafeExecute(
+            'UPDATE esi_identity SET $sql WHERE "characterId" = 410',
+            parameters: sql.contains('@other')
+                ? QueryParameters.named({'other': b.viewer.account})
+                : null,
+          ),
+        );
+        hold.release();
+
+        expect(await inbox.next(), [mine], reason: 'the held read had the alt');
+        expect(inbox.arrived, hasLength(1));
+      }, timeout: scopedHangGuard);
+    }
 
     test('an unlink that arrives while the check holds the locks waits, '
         'so the old result is sent before it', () async {

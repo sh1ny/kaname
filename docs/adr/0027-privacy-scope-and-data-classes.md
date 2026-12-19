@@ -22,14 +22,15 @@ Without a sharing policy, the scope allows personal data of the viewer's own acc
 
 ### Data read without a scope stays sealed
 
-Code that reads without a scope gets a `Sealed` value back. It has no members, a constant `toString` and identity equality. Only the privacy module opens it, for six named cases:
+Code that reads without a scope gets a `Sealed` value back. It has no members, a constant `toString` and identity equality. Only the privacy module opens it, for seven named cases:
 
 1. making a scope;
 2. an admission decision about the caller's own standing;
 3. an issued credential, or a reply bound to the proof that started it;
 4. a released aggregate;
 5. the catalogued outcome of the caller's own mutation, on a target from their scope, their assignment scope or fresh EVE proof;
-6. a background job's operational end state.
+6. a background job's operational end state;
+7. an `OwnRead` result: a read of the caller's own account with the key their live-session lookup made, opened only for the request that ran it.
 
 Request code starts no generic unscoped run. Every exit to a person, whether an endpoint reply, a route response or a stream send, is one `Delivery` call. No file is exempt.
 

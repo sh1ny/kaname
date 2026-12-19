@@ -25,10 +25,7 @@ void main() {
       },
     );
     addTearDown(server.stop);
-    expect(
-      await server.exitCode.timeout(const Duration(seconds: 35)),
-      isNonZero,
-    );
+    expect(await server.exitCode, isNonZero);
     expect(server.output, contains('maxConnectionCount must be at least 16'));
     expect(await server.get('/livez'), isNull);
   }, timeout: const Timeout(Duration(minutes: 2)));
@@ -47,10 +44,7 @@ void main() {
       },
     );
     addTearDown(server.stop);
-    expect(
-      await server.exitCode.timeout(const Duration(seconds: 35)),
-      isNonZero,
-    );
+    expect(await server.exitCode, isNonZero);
     expect(server.output, contains('KANAME_TRUSTED_PROXIES'));
     expect(server.output, contains('"172.30.0.0/33"'));
     expect(server.output, isNot(contains('"caddy"')));

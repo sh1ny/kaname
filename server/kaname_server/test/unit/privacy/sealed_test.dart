@@ -23,6 +23,14 @@ void main() {
       expect(second.hashCode, identityHashCode(second));
     });
 
+    test('a sealed value is never delivered as a plain value', () {
+      expect(() => Delivery.status(sealForTesting(7)), throwsArgumentError);
+      expect(
+        () => Delivery.public<Object>(sealForTesting('secret')),
+        throwsArgumentError,
+      );
+    });
+
     test('a sealed value has no public way to read it', () {
       final sealed = sealForTesting('secret') as dynamic;
       for (final read in <Object? Function()>[
