@@ -262,14 +262,13 @@ final class MemberRosterIngress {
     }
   }
 
-  static Response _rejected(int status, String outcome) => Response(
-    status,
-    body: Body.fromString(
-      Delivery.status('{"status":"$outcome"}'),
-      mimeType: MimeType.json,
+  static Response _rejected(int status, String outcome) => Delivery.status(
+    Response(
+      status,
+      body: Body.fromString('{"status":"$outcome"}', mimeType: MimeType.json),
+      headers: Headers.build((headers) {
+        headers['cache-control'] = ['no-store'];
+      }),
     ),
-    headers: Headers.build((headers) {
-      headers['cache-control'] = ['no-store'];
-    }),
   );
 }

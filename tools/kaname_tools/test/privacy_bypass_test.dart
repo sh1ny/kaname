@@ -433,9 +433,17 @@ final class LeakyEndpoint extends Endpoint {
   Future<void> boom(Session session) async {
     throw StaticDataStatusUnavailable();
   }
+  Future<bool> flag(Session session) async => true;
+  Future<String> name(Session session) async {
+    return 'pilot';
+  }
 }
 Response route() => Response.ok(body: Body.fromString('x'));
 Response empty() => Response(503);
+Response half(bool ok, String secret) =>
+    Response(200, body: Body.fromString(ok ? Delivery.status('a') : secret));
+Response inner(String page) =>
+    Response(200, body: Body.fromString(Delivery.status(page)));
 ''');
       expect(findings.map((f) => f.rule).toSet(), {5});
       expect(findings.map((f) => f.detail), [
@@ -446,7 +454,11 @@ Response empty() => Response(503);
         'controlled: stream send is not a Delivery call',
         'controlled: return is not a Delivery call',
         'boom: throw StaticDataStatusUnavailable is not a Delivery call',
+        'flag: reply is not a Delivery call',
+        'name: return is not a Delivery call',
         'Response.ok is built without Delivery',
+        'Response is built without Delivery',
+        'Response is built without Delivery',
         'Response is built without Delivery',
       ]);
     });
@@ -473,11 +485,12 @@ final class CallLogEndpoint extends Endpoint {
     };
   }
 }
-Response _json(int status, Object data) => Response(
-  status,
-  body: Body.fromString(jsonEncode(Delivery.status(data))),
+Response _json(int status, Object data) => Delivery.status(
+  Response(status, body: Body.fromString(jsonEncode(data))),
 );
 Response _empty() => Delivery.status(Response(503));
+Response _either(bool ok) =>
+    Delivery.status(ok ? Response(200) : (Response(503)));
 '''),
         isEmpty,
       );

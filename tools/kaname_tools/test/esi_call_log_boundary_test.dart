@@ -146,7 +146,12 @@ const _owners = {
     _capabilityGate,
     'lib/src/access_control/access_group_store.dart',
   },
-  'readExactProjection': {_capabilityGate},
+  // The stream's send-time check reads its subjects as a projection
+  // (privacy-scope design D4).
+  'readExactProjection': {
+    _capabilityGate,
+    'lib/src/privacy/scoped_delivery.dart',
+  },
 };
 
 Iterable<String> _violations(String relative, String source) sync* {

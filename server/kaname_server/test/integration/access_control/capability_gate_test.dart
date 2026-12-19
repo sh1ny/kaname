@@ -175,15 +175,9 @@ void main() {
         policy: StateCapabilityPolicy.fromEnvironment(catalogue, const {}),
         states: MemberStateReader.forPod(s.serverpod),
       );
-      final summary = await gate.summary(s, auth);
-      expect(
-        summary,
-        isA<CapabilityAllowed<({int account, List<String> ids})>>(),
-      );
-      final rights =
-          (summary as CapabilityAllowed<({int account, List<String> ids})>)
-              .value
-              .ids;
+      final summary = await gate.ownGrants(s, auth);
+      expect(summary, isA<CapabilityAllowed<CapabilityGrants>>());
+      final rights = (summary as CapabilityAllowed<CapabilityGrants>).value.ids;
       expect(rights, contains(staticDataAdminCapability.id));
       expect(rights, isNot(contains(newCapability.id)));
       expect(

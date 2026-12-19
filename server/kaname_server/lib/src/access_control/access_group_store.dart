@@ -87,11 +87,12 @@ final class AccessGroupStore {
     if (gate == null || SsoSessions.authenticationUnavailable(session)) {
       return _summaryFailure(AccessStatus.unavailable);
     }
-    return switch (await gate.summary(session, session.authenticated)) {
-      CapabilityAllowed(value: (:final account, :final ids)) => Delivery.status(
+    return switch (await gate.ownGrants(session, session.authenticated)) {
+      CapabilityAllowed(value: (:final scope, :final ids)) => Delivery.scoped(
+        scope,
         AccessSummary(
           status: AccessStatus.ok,
-          accountId: '$account',
+          accountId: '${scope.account}',
           groupProtocol: 1,
           capabilityIds: ids
               .where((id) => id != groupMembershipCapability.id)

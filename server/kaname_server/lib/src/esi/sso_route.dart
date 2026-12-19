@@ -1268,11 +1268,12 @@ final class SsoRoute {
     attempt.failure = failure;
     final name = attempt.proven?.claims.name;
     return switch (attempt.delivery) {
-      'desktop' => Response(
-        303,
-        headers: _headers(
-          location: Delivery.status(
-            'http://127.0.0.1:${attempt.port}/kaname/return?attempt=${attempt.id}&code=$answer',
+      'desktop' => Delivery.status(
+        Response(
+          303,
+          headers: _headers(
+            location:
+                'http://127.0.0.1:${attempt.port}/kaname/return?attempt=${attempt.id}&code=$answer',
           ),
         ),
       ),
@@ -2635,26 +2636,33 @@ final class SsoRoute {
     if (cookie != null) h['set-cookie'] = [cookie];
   });
 
-  static Response _json(int status, Object data, {String? cookie}) => Response(
-    status,
-    body: Body.fromString(jsonEncode(Delivery.status(data))),
-    headers: _headers(cookie: cookie, type: 'application/json'),
-  );
+  static Response _json(int status, Object data, {String? cookie}) =>
+      Delivery.status(
+        Response(
+          status,
+          body: Body.fromString(jsonEncode(data)),
+          headers: _headers(cookie: cookie, type: 'application/json'),
+        ),
+      );
   static Response _closing(int status, String page, {String? cookie}) =>
-      Response(
-        status,
-        body: Body.fromString(Delivery.status(page)),
-        headers: _headers(
-          cookie: cookie,
-          type: 'text/html; charset=utf-8',
-          csp: ClosingPage.contentSecurityPolicy,
+      Delivery.status(
+        Response(
+          status,
+          body: Body.fromString(page),
+          headers: _headers(
+            cookie: cookie,
+            type: 'text/html; charset=utf-8',
+            csp: ClosingPage.contentSecurityPolicy,
+          ),
         ),
       );
   static Response _nativePage(NativeReturnPage page, [int status = 200]) =>
-      Response(
-        status,
-        body: Body.fromString(Delivery.status(page.html)),
-        headers: _headers(type: 'text/html; charset=utf-8', csp: page.policy),
+      Delivery.status(
+        Response(
+          status,
+          body: Body.fromString(page.html),
+          headers: _headers(type: 'text/html; charset=utf-8', csp: page.policy),
+        ),
       );
   static Response _failure(int status) => _json(status, {
     'status': switch (status) {

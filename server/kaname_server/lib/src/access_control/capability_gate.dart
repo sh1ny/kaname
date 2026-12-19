@@ -69,6 +69,10 @@ final class CapabilityAdmission implements AssignmentPermit {
 /// Evaluates the exact live signer and current grants in one Postgres statement.
 ///
 /// Compiled declarations and startup policy are immutable; no result is cached.
+/// The live viewer's own scope and the capability ids its grant projection
+/// read in the same statement.
+typedef CapabilityGrants = ({PrivacyScope scope, List<String> ids});
+
 final class CapabilityGate {
   /// Prepares the install's registered declarations and state rules.
   CapabilityGate({
@@ -154,10 +158,10 @@ final class CapabilityGate {
       groupId,
       transaction,
     )) {
-      CapabilityAllowed(value: (:final account, :final ids))
+      CapabilityAllowed(value: (:final scope, :final ids))
           when ids.isNotEmpty =>
         CapabilityAllowed._(
-          await run(CapabilityAdmission._(account, capability, groupId)),
+          await run(CapabilityAdmission._(scope.account, capability, groupId)),
         ),
       CapabilityAllowed() || CapabilityDenied() => CapabilityDenied<T>._(),
       CapabilityUnavailable() => CapabilityUnavailable<T>._(),
@@ -197,7 +201,7 @@ final class CapabilityGate {
   /// This is presentation data, not a permit to perform protected work. The
   /// group-membership capability in this summary means some active delegation
   /// or access administration, never authority over a particular group.
-  Future<CapabilityResult<({int account, List<String> ids})>> summary(
+  Future<CapabilityResult<CapabilityGrants>> ownGrants(
     Session session,
     AuthenticationInfo? auth,
   ) => _evaluate(session, _own(session, auth), _summary, null, null);
@@ -214,7 +218,7 @@ final class CapabilityGate {
         : null;
   }
 
-  Future<CapabilityResult<({int account, List<String> ids})>> _evaluate(
+  Future<CapabilityResult<CapabilityGrants>> _evaluate(
     Session session,
     SessionCredential? viewer,
     _GrantQuery check,
@@ -230,28 +234,42 @@ final class CapabilityGate {
     if (authority == null || viewer == null || account == null) {
       return const CapabilityDenied._();
     }
-    Future<List<String>?> lookup(Transaction tx) => Admission.decide(
-      session,
-      tx,
-      (open) => authority.readExactProjection(
-        open,
-        viewer,
-        query: GrantIdsQuery(check.sql, {
-          ...check.parameters,
-          'group': groupId,
-        }),
-      ),
-    );
+    // The grant projection is the path's one live-session lookup, so its
+    // scope is the viewer's own (design D6).
+    Future<CapabilityGrants?> lookup(Transaction tx) async {
+      final found = await PrivacyScopes.resolveWithFacts(
+        session,
+        tx,
+        null,
+        (open) async => switch (await authority.readExactProjection(
+          open,
+          viewer,
+          query: GrantIdsQuery(check.sql, {
+            ...check.parameters,
+            'group': groupId,
+          }),
+        )) {
+          (:final viewer, :final value) => (
+            viewer: viewer,
+            targetOwned: false,
+            facts: value,
+          ),
+          null => null,
+        },
+      );
+      return found == null ? null : (scope: found.scope, ids: found.facts);
+    }
+
     try {
-      final ids = transaction != null
+      final grants = transaction != null
           ? await lookup(transaction)
           : await session.db.transaction((tx) async {
               await bound(session, tx);
               return lookup(tx);
             });
-      return ids == null
+      return grants == null
           ? const CapabilityDenied._()
-          : CapabilityAllowed._((account: account, ids: ids));
+          : CapabilityAllowed._(grants);
     } on Exception {
       return const CapabilityUnavailable._();
     }
@@ -332,11 +350,11 @@ final class SessionStanding {
               return Admission.decide(
                 session,
                 tx,
-                (open) => authority.readExactProjection(
+                (open) async => (await authority.readExactProjection(
                   open,
                   viewer.live,
                   query: MemberRankQuery(rank.sql, rank.parameters),
-                ),
+                ))?.value,
               );
             });
       return switch (value) {

@@ -43,7 +43,7 @@ const _queries = {
 };
 
 /// The session-row readers that may call `LiveSessions.found`.
-const _finders = {'_live', '_select', '_pageActor'};
+const _finders = {'_live', '_select', '_pageActor', 'readExactProjection'};
 
 /// Sign-in issuance and transfer, which take verified claims with an opener.
 const _claimTakers = {'signIn', '_signIn', 'transferRefresh', 'transferLocked'};

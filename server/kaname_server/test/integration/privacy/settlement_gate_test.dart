@@ -7,6 +7,8 @@
 library;
 
 import 'package:kaname_core/kaname_core.dart';
+import 'package:kaname_server/src/generated/protocol.dart'
+    show MemberAccountStatus;
 import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:kaname_server/src/privacy/settlement_gate.dart';
 import 'package:postgres/postgres.dart' as pg;
@@ -86,15 +88,12 @@ void main() {
       final trapped = Barrier();
       f.beforeOpen = trapped.hold;
       await f.use(
-        (s) => s.db.unsafeSimpleExecute(r'''
-          CREATE TABLE kaname_test_ack (id int);
-          CREATE FUNCTION kaname_test_ack_refuse() RETURNS trigger
-            LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$;
-          CREATE CONSTRAINT TRIGGER kaname_test_ack_refuse
-            AFTER INSERT ON kaname_test_ack DEFERRABLE INITIALLY DEFERRED
-            FOR EACH ROW EXECUTE FUNCTION kaname_test_ack_refuse();
-        '''),
+        (s) =>
+            s.db.unsafeSimpleExecute('CREATE TABLE kaname_test_ack (id int)'),
       );
+      // The commit succeeds; its answer never reaches the run.
+      f.wakes.afterCommit = () async => throw StateError('acknowledgment lost');
+      addTearDown(() => f.wakes.afterCommit = null);
       final claims = await f.cookies.claims(409);
       final proven = ProvenCharacter.fromProof(
         claims,
@@ -127,6 +126,15 @@ void main() {
         ),
       );
 
+      expect(
+        await f.use(
+          (s) => s.db.unsafeQuery('SELECT count(*) FROM kaname_test_ack'),
+        ),
+        [
+          [1],
+        ],
+        reason: 'the change is durable',
+      );
       await inbox.untilClosed();
       expect(f.bus.published, isEmpty);
       expect(f.logs, anyElement(contains('change unconfirmed')));
@@ -136,6 +144,49 @@ void main() {
       expect(f.bus.published, isEmpty, reason: 'nothing late either');
       expect(f.admit(a.viewer), isA<ScopedAdmitted<List<int>>>());
     }, timeout: scopedHangGuard);
+
+    for (final deferred in [true, false]) {
+      test('a named rejection is a rollback, not an unknown outcome '
+          '(deferred: $deferred)', () async {
+        final inbox = f.open(a.viewer);
+        await inbox.next();
+        await f.use(
+          (s) => s.db.unsafeSimpleExecute('''
+            CREATE TABLE kaname_test_parent (id int PRIMARY KEY);
+            CREATE TABLE kaname_test_child (parent int
+              REFERENCES kaname_test_parent DEFERRABLE INITIALLY DEFERRED);
+          '''),
+        );
+        final proven = ProvenCharacter.fromProof(
+          await f.cookies.claims(409),
+          now: f.cookies.now,
+          source: (account: a.viewer.account, session: a.viewer.session),
+        )!;
+        final sealed = await PrivacyScopes.mutateProven(
+          f.session,
+          'test: change',
+          proven,
+          a.viewer,
+          (open, _) async {
+            open.beginWrite();
+            open.wakeAfterCommit(message());
+            await open.session.db.unsafeSimpleExecute(
+              '${deferred ? '' : 'SET CONSTRAINTS ALL IMMEDIATE; '}'
+              'INSERT INTO kaname_test_child VALUES (1)',
+              transaction: open.transaction,
+            );
+            return commit(MemberAccountStatus.unlinked);
+          },
+          onForeignKeyViolation: MemberAccountStatus.refused,
+        );
+
+        expect(Delivery.outcome(sealed), MemberAccountStatus.refused);
+        expect(f.bus.published, isEmpty);
+        expect(f.logs, isNot(anyElement(contains('change unconfirmed'))));
+        expect(f.admit(a.viewer), isA<ScopedAdmitted<List<int>>>());
+        expect(inbox.closed, isFalse);
+      }, timeout: scopedHangGuard);
+    }
 
     test('the gate closes in the same synchronous step', () async {
       final inbox = f.open(a.viewer);

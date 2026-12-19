@@ -26,7 +26,8 @@ import 'package:kaname_esi_sso/kaname_esi_sso.dart' show CcpVerifiedIdentity;
 import 'package:meta/meta.dart';
 import 'package:serverpod/serverpod.dart';
 
-import '../esi/sso_sessions.dart' show SessionKey, SsoSessions;
+import '../esi/sso_sessions.dart'
+    show SessionKey, SsoSessions, SubjectsCurrentQuery;
 import '../generated/protocol.dart'
     show
         AccessGroup,
@@ -311,11 +312,11 @@ abstract final class PrivacyScopes {
   /// the exclusion flag.
   ///
   /// The facts belong to the viewer's own session; they never describe
-  /// another account.
+  /// another account. A lookup that names no [character] gives no target.
   static Future<({PrivacyScope scope, F facts})?> resolveWithFacts<F>(
     Session session,
     Transaction transaction,
-    int character,
+    int? character,
     Future<({LiveViewer viewer, bool targetOwned, F facts})?> Function(
       Opener open,
     )

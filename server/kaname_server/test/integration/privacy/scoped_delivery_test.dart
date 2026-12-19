@@ -629,6 +629,29 @@ void main() {
       expect(again.arrived, isEmpty, reason: 'the session stays gone');
     }, timeout: scopedHangGuard);
 
+    test('a send-time check past its statement budget sends nothing and '
+        'closes as unavailable', () async {
+      final a = await f.signIn(409);
+      // Another transaction holds the account row the check must share.
+      final holder = await f.connect('kaname-test-holder');
+      addTearDown(holder.close);
+      await holder.execute('BEGIN');
+      await holder.execute(
+        'SELECT 1 FROM member_account WHERE id = ${a.viewer.account} '
+        'FOR UPDATE',
+      );
+      final inbox = f.open(
+        a.viewer,
+        hooks: ScopedDeliveryHooks(statementBudget: '50ms'),
+      );
+      await inbox.untilClosed();
+      await holder.execute('ROLLBACK');
+
+      expect(inbox.arrived, isEmpty);
+      expect(f.logs, anyElement(contains('send-time check failed')));
+      expect(f.logs, anyElement(contains('unavailable')));
+    }, timeout: scopedHangGuard);
+
     test('a failed deletion commit sends nothing and closes as '
         'unavailable', () async {
       final a = await f.signIn(409);

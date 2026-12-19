@@ -229,7 +229,9 @@ final class ServerSsoGrants {
     final result = await _gate.run<bool>(character, () async {
       if (enabled && policy == null) return false;
       return session.db.transaction((tx) async {
-        final scope = await PrivacyScopes.resolveTargeting(
+        // The one live lookup runs under the identity lock; the mutation
+        // works on the identity it found.
+        final found = await PrivacyScopes.resolveWithFacts(
           session,
           tx,
           character,
@@ -241,15 +243,16 @@ final class ServerSsoGrants {
                 : (
                     viewer: live.live,
                     targetOwned: live.identity.characterId == character,
+                    facts: live.identity,
                   );
           },
         );
-        final own = scope?.own(character);
-        if (scope == null || own == null) return false;
-        final sealed = await scope.mutate<OptInResult>(
+        final own = found?.scope.own(character);
+        if (found == null || own == null) return false;
+        final sealed = await found.scope.mutate<OptInResult>(
           'esi-sso: opt in',
           own,
-          (open) => _optIn(open, viewer, enabled, policy),
+          (open) => _optIn(open, found.facts, enabled, policy),
         );
         return Delivery.outcome<OptInResult>(sealed) == OptInResult.accepted;
       });
@@ -259,13 +262,10 @@ final class ServerSsoGrants {
 
   Future<RunEnd<OptInResult>> _optIn(
     Opener open,
-    SsoViewer viewer,
+    SsoIdentityRow identity,
     bool enabled,
     ScopePolicy? policy,
   ) async {
-    final live = await _sessions.viewerById(open, viewer.live);
-    if (live == null) return commit(OptInResult.refused);
-    final identity = live.identity;
     if (!enabled) {
       final access = await CharacterPermission.read(open, identity);
       if (!access.canRemove) {

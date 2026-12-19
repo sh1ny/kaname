@@ -111,6 +111,10 @@ final class ProvenCharacter extends MutationTarget {
       now.isBefore(claims.expiresAt) ? ProvenCharacter._(claims, source) : null;
 }
 
+/// Whether [error] is the foreign-key violation an entry point may name.
+bool _rejection(Object error) =>
+    error is DatabaseQueryException && error.code == _foreignKeyViolation;
+
 /// The fault category a run's log line names.
 enum _Fault { database, timeout, eve, other }
 
@@ -189,10 +193,13 @@ Future<Sealed<T>> _mutation<T>(
       final T value;
       try {
         value = await session.db.transaction(body);
-      } on Object {
+        await ScopedWakes.of(session)?.afterCommit?.call();
+      } on Object catch (error) {
         // The callback finished and asked to commit, then the commit
-        // failed: the change may or may not be durable.
-        if (bodyDone && wakes!.isNotEmpty) {
+        // failed: the change may or may not be durable. A named rejection
+        // is the database's own answer, a confirmed rollback.
+        final rejected = onForeignKeyViolation != null && _rejection(error);
+        if (bodyDone && wakes!.isNotEmpty && !rejected) {
           ScopedWakes.of(session)?.commitUnknown(wakes);
         }
         rethrow;
@@ -228,9 +235,7 @@ Future<Sealed<T>> _mutation<T>(
   } on _Rollback<T> catch (rollback) {
     return Sealed._(rollback.value);
   } on Object catch (error) {
-    if (onForeignKeyViolation case final rejection?
-        when error is DatabaseQueryException &&
-            error.code == _foreignKeyViolation) {
+    if (onForeignKeyViolation case final rejection? when _rejection(error)) {
       return Sealed._(rejection);
     }
     session.log(

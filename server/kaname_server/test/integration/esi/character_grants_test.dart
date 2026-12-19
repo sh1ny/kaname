@@ -91,10 +91,15 @@ void main() {
     expect((await f.remove()).statusCode, 200);
     await retired();
     expect((await f.remove()).body, contains('staleTarget'));
+    var lookups = 0;
+    f.onLiveLookup = () => lookups++;
     expect(
       (await f.post('opt-in', {'enabled': true}, bearer: f.alt)).statusCode,
       200,
     );
+    // The route's lookup and the one under the identity lock (design D6).
+    expect(lookups, 2);
+    f.onLiveLookup = null;
     final restored = await f.details();
     expect(restored['permission'], 'consent');
     expect(restored['canRead'], false);

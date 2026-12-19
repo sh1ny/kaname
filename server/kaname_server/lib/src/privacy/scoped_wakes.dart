@@ -31,6 +31,11 @@ final class ScopedWakes {
 
   final void Function(String message) _log;
 
+  /// Runs after a run's own transaction returned, before its wake-ups are
+  /// published; a throw stands for a commit whose acknowledgment was lost.
+  @visibleForTesting
+  Future<void> Function()? afterCommit;
+
   static final _installed = Expando<ScopedWakes>();
 
   /// Makes [wakes] the publisher of [pod]'s runs.

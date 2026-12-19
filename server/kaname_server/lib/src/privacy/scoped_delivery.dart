@@ -79,7 +79,11 @@ final class ScopedDeliveryHooks {
     this.afterChecked,
     this.wakeProcessed,
     this.runEnded,
+    this.statementBudget,
   });
+
+  /// Replaces the 10 s statement budget, such as `'50ms'`.
+  final String? statementBudget;
 
   /// Runs when a read has finished and no wake-up is pending, before the
   /// send-time check starts.
@@ -263,6 +267,7 @@ final class ScopedDelivery<T> implements GatedStream {
     final ScopedRead<T>? read;
     try {
       read = await _session.db.transaction((transaction) async {
+        await _budget(transaction);
         final scope = await PrivacyScopes.resolve(_session, transaction, (
           open,
         ) async {
@@ -288,9 +293,10 @@ final class ScopedDelivery<T> implements GatedStream {
     if (!_open || _pending) return;
     final _Verdict verdict;
     try {
-      verdict = await _session.db.transaction(
-        (transaction) => _checkAndSend(read!, transaction),
-      );
+      verdict = await _session.db.transaction((transaction) async {
+        await _budget(transaction);
+        return _checkAndSend(read!, transaction);
+      });
     } on Object catch (error) {
       _fail('send-time check', error);
       return;
@@ -304,6 +310,13 @@ final class ScopedDelivery<T> implements GatedStream {
         _close('no longer allowed');
     }
   }
+
+  /// The stream's statement budget (design, performance budget), set before
+  /// each of its transactions' first query, lock waits included.
+  Future<void> _budget(Transaction transaction) => _session.db.unsafeExecute(
+    "SET LOCAL statement_timeout = '${_hooks?.statementBudget ?? '10s'}'",
+    transaction: transaction,
+  );
 
   Future<_Verdict> _checkAndSend(
     ScopedRead<T> read,
@@ -337,40 +350,19 @@ final class ScopedDelivery<T> implements GatedStream {
     // A new statement after both locks, at read committed: it sees every
     // change a writer it waited for committed. An expired session is deleted
     // here and the delete commits with this transaction.
-    final live = await _sessions.viewerById(open, _viewer);
-    if (live == null) return _Verdict.gone;
-    if (!await _subjectsCurrent(read.subjects, transaction)) {
-      return _Verdict.stale;
-    }
+    // One statement checks the live session and every subject, so the
+    // session can't expire between the two checks.
+    final checked = await _sessions.readExactProjection(
+      open,
+      _viewer,
+      query: SubjectsCurrentQuery(read.subjects),
+    );
+    if (checked == null) return _Verdict.gone;
+    if (!checked.value) return _Verdict.stale;
     await _hooks?.afterChecked?.call(transaction);
     if (!_open || _pending) return _Verdict.superseded;
     _controller.add(read.value);
     return _Verdict.sent;
-  }
-
-  Future<bool> _subjectsCurrent(
-    List<ScopedSubject> subjects,
-    Transaction transaction,
-  ) async {
-    if (subjects.isEmpty) return true;
-    final distinct = subjects.toSet().toList();
-    final rows = await _session.db.unsafeQuery(
-      '''
-      SELECT count(*) FROM ${PersonalTable.esiIdentity.sqlName} AS i
-      WHERE i."accountId" = @account::bigint AND (${[for (final (index, subject) in distinct.indexed) '(i."characterId" = @c$index::bigint '
-            'AND i."ownershipGeneration" = @g$index::bigint'
-            '${subject.requireUnblocked ? ' AND NOT i."blocked"' : ''})'].join(' OR ')})
-      ''',
-      parameters: QueryParameters.named({
-        'account': _viewer.account,
-        for (final (index, subject) in distinct.indexed) ...{
-          'c$index': subject.character,
-          'g$index': subject.generation,
-        },
-      }),
-      transaction: transaction,
-    );
-    return rows.single.single == distinct.length;
   }
 
   void _fail(String step, Object error) {

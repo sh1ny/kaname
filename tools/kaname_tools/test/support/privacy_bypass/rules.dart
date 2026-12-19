@@ -347,17 +347,32 @@ bool _returnsPlain(MethodDeclaration method) {
       type.typeArguments?.arguments.length == 1) {
     type = type.typeArguments!.arguments.first;
   }
-  if (type == null) return false;
-  return const {
-    'void',
-    'bool',
-    'int',
-    'double',
-    'num',
-    'String',
-    'Object',
-    'dynamic',
-  }.contains(typeName(type));
+  // Only a reply with no value is exempt: a flag, count or text can carry
+  // personal data as well as a model can.
+  return type != null && typeName(type) == 'void';
+}
+
+/// Whether [node] is the value a `Delivery` call hands on: that call's
+/// argument, reached through parentheses and conditional or switch branches
+/// only, so no part of the response escapes the call.
+bool _deliveredValue(AstNode node) {
+  for (var at = node; ;) {
+    switch (at.parent) {
+      case (ParenthesizedExpression() || SwitchExpression()) &&
+          final AstNode parent:
+        at = parent;
+      case ConditionalExpression(:final condition) && final parent
+          when condition != at:
+        at = parent;
+      case SwitchExpressionCase(:final expression) && final parent
+          when expression == at:
+        at = parent;
+      case ArgumentList(parent: final MethodInvocation call):
+        return callsStatic(call, 'Delivery');
+      default:
+        return false;
+    }
+  }
 }
 
 String _short(AstNode node) {
@@ -381,20 +396,7 @@ List<Finding> exitRule(Context context, SourceFile file) {
     for (final node in _invocations(file.unit)) {
       final text = calleeText(callOf(node)!);
       if (text != 'Response' && !text.startsWith('Response.')) continue;
-      final inside = node.thisOrAncestorOfType<MethodInvocation>(); // self
-      var wrapped = false;
-      for (
-        AstNode? at = inside?.parent;
-        at != null && at is! FunctionBody;
-        at = at.parent
-      ) {
-        if (callsStatic(at, 'Delivery')) wrapped = true;
-      }
-      final carries = nodesWhere(
-        node.argumentList,
-        (n) => callsStatic(n, 'Delivery'),
-      ).isNotEmpty;
-      if (!wrapped && !carries) {
+      if (!_deliveredValue(node)) {
         findings.add(file.find(node, 5, '$text is built without Delivery'));
       }
     }

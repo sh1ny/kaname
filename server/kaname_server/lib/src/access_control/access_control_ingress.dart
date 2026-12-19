@@ -106,12 +106,11 @@ final class AccessControlIngress {
     }
   }
 
-  static Response _reply(int status, String message) => Response(
-    status,
-    body: Body.fromString(
-      Delivery.status('{"status":"$message"}'),
-      mimeType: MimeType.json,
+  static Response _reply(int status, String message) => Delivery.status(
+    Response(
+      status,
+      body: Body.fromString('{"status":"$message"}', mimeType: MimeType.json),
+      headers: Headers.build((h) => h['cache-control'] = ['no-store']),
     ),
-    headers: Headers.build((h) => h['cache-control'] = ['no-store']),
   );
 }

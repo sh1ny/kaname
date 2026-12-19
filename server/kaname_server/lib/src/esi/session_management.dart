@@ -96,27 +96,21 @@ extension SessionManagement on SsoSessions {
   ) => session.db.transaction(
     (tx) async {
       await _limits(session, tx);
-      final scope = await PrivacyScopes.resolve(
+      final found = await PrivacyScopes.resolveWithFacts(
         session,
         tx,
+        null,
         (open) => _pageActor(open, actor, reservedAccount),
       );
-      if (scope == null) return null;
+      if (found == null) return null;
+      final (:scope, facts: self) = found;
       final source =
           '''
         FROM ${scope.table(PersonalTable.esiSession)} AS s
         JOIN ${scope.table(PersonalTable.esiIdentity)} AS i
           ON i.id = s."identityId"
         WHERE NOT i.blocked''';
-      final self = (await scope.query(
-        session,
-        '''
-        SELECT $_entryColumns, s."expiresAt", ${SsoSessions._databaseUtc}
-        $source AND s.id = @actor::bigint
-        ''',
-        parameters: {'actor': scope.sessionId, 'clock': _now?.call().toUtc()},
-        transaction: tx,
-      )).single;
+      // The instant the actor's own expiry was judged at.
       final now = self[6]! as DateTime;
       final entries = <Map<String, Object?>>[
         if (after == null) _entry(self, current: true),
@@ -169,15 +163,15 @@ extension SessionManagement on SsoSessions {
   );
 
   /// The page's live-session read: the session [actor] signs with, on the
-  /// reserved account. An expired session is deleted.
-  Future<LiveViewer?> _pageActor(
-    Opener open,
-    SessionKey actor,
-    int reservedAccount,
-  ) async {
+  /// reserved account, with its own entry columns, its expiry and the one
+  /// clock sample its expiry was judged at. An expired session is deleted.
+  Future<({LiveViewer viewer, bool targetOwned, List<Object?> facts})?>
+  _pageActor(Opener open, SessionKey actor, int reservedAccount) async {
     final current = await open.session.db.unsafeQuery(
       '''
-      SELECT s.id, s."accountId", s."expiresAt" <= ${SsoSessions._databaseUtc}
+      WITH c AS MATERIALIZED (SELECT ${SsoSessions._databaseUtc} AS at)
+      SELECT s.id, s."accountId", s."expiresAt" <= (SELECT at FROM c),
+             $_entryColumns, s."expiresAt", (SELECT at FROM c)
       ${SsoSessions._liveSignerSource} AND s.digest = @digest
       ''',
       parameters: QueryParameters.named({
@@ -187,16 +181,20 @@ extension SessionManagement on SsoSessions {
       transaction: open.transaction,
     );
     if (current.isEmpty || current.single[1] != reservedAccount) return null;
-    final [id, account, expired] = current.single.toList();
+    final [id, account, expired, ...self] = current.single.toList();
     if (expired == true) {
       await SsoSessions._deleteExpired(open, id! as int);
       return null;
     }
-    return LiveSessions.found(
-      open,
-      SessionCredential.key(actor),
-      account: account! as int,
-      session: id! as int,
+    return (
+      viewer: LiveSessions.found(
+        open,
+        SessionCredential.key(actor),
+        account: account! as int,
+        session: id! as int,
+      ),
+      targetOwned: false,
+      facts: self,
     );
   }
 

@@ -101,6 +101,40 @@ final class MemberRankQuery extends ExactProjectionQuery<int> {
   int decode(Object? value) => value as int;
 }
 
+/// Whether every subject of a scoped read is still on the live account, on
+/// the same ownership generation, and unblocked where its read required it
+/// (design D4): the send-time check's column of the live-session statement.
+final class SubjectsCurrentQuery extends ExactProjectionQuery<bool> {
+  /// Checks each of [subjects] once.
+  factory SubjectsCurrentQuery(List<ScopedSubject> subjects) {
+    final distinct = subjects.toSet().toList();
+    if (distinct.isEmpty) return const SubjectsCurrentQuery._('TRUE', {});
+    final each = [
+      for (final (index, subject) in distinct.indexed)
+        '(i."characterId" = @sc$index::bigint '
+            'AND i."ownershipGeneration" = @sg$index::bigint'
+            '${subject.requireUnblocked ? ' AND NOT i."blocked"' : ''})',
+    ];
+    return SubjectsCurrentQuery._(
+      '(SELECT count(*) FROM esi_identity AS i '
+      'WHERE i."accountId" = live.account AND (${each.join(' OR ')})) '
+      '= @subjects::bigint',
+      {
+        'subjects': distinct.length,
+        for (final (index, subject) in distinct.indexed) ...{
+          'sc$index': subject.character,
+          'sg$index': subject.generation,
+        },
+      },
+    );
+  }
+
+  const SubjectsCurrentQuery._(super.sql, super.parameters);
+
+  @override
+  bool decode(Object? value) => value as bool;
+}
+
 /// Aborts a proof-authorized transaction that outlived the proof while writing.
 final class SsoProofExpired implements Exception {
   /// The caller maps a rolled-back mutation to the usual proof refusal.
@@ -559,7 +593,7 @@ final class SsoSessions {
   /// reporting a denial based on expiry. Lookup failures propagate. [open]
   /// is the admission entry point's capability (design D8): the lookup runs
   /// in its transaction.
-  Future<T?> readExactProjection<T>(
+  Future<({LiveViewer viewer, T value})?> readExactProjection<T>(
     Opener open,
     SessionCredential viewer, {
     required ExactProjectionQuery<T> query,
@@ -596,7 +630,15 @@ final class SsoSessions {
       await _deleteExpired(open, sessionId);
       return null;
     }
-    return query.decode(row[2]);
+    return (
+      viewer: LiveSessions.found(
+        open,
+        viewer,
+        account: accountId,
+        session: sessionId,
+      ),
+      value: query.decode(row[2]),
+    );
   }
 
   Future<SsoViewer?> _live(
