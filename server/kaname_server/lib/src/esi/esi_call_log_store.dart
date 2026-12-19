@@ -91,14 +91,14 @@ final class EsiCallLogStore {
       accountExcluded: receipt.accountExcluded,
     );
     try {
-      if (await attribution.record(
+      await attribution.record(
         session,
         (open) => _insert(open, receipt, attribution),
-      )) {
-        return;
-      }
+      );
+      return;
     } on Exception {
-      // Never send a raw database or caller error to a diagnostic logger.
+      // A receipt not stored, or a database or caller error: never send a
+      // raw one to a diagnostic logger.
     }
     throw const EsiCallLogUnavailable._();
   }

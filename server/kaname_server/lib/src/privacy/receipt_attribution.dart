@@ -38,19 +38,28 @@ sealed class ReceiptAttribution {
   ///
   /// Runs [write] in a short transaction of its own, with an [Opener] that
   /// works only until [write] ends. There is no scope check at append time.
-  /// Returns whether [write] stored the receipt, and nothing else. An error
-  /// from [write] propagates to the caller.
-  Future<bool> record(
+  /// It returns nothing (design D8): when [write] reports that it stored no
+  /// receipt, it throws a [ReceiptNotStored], and an error from [write]
+  /// propagates to the caller.
+  Future<void> record(
     Session session,
     Future<bool> Function(Opener open) write,
   ) => session.db.transaction((transaction) async {
     final open = Opener._(session, transaction);
     try {
-      return await write(open);
+      if (!await write(open)) throw const ReceiptNotStored._();
     } finally {
       open._close();
     }
   });
+}
+
+/// Thrown by [ReceiptAttribution.record] when its write stored no receipt.
+final class ReceiptNotStored implements Exception {
+  const ReceiptNotStored._();
+
+  @override
+  String toString() => 'ReceiptNotStored';
 }
 
 /// A receipt of an authenticated call admitted for an account's character.
