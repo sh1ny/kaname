@@ -123,7 +123,9 @@ The proposal says why. What the approach builds on:
   - rule 5 doesn't check stream sends inside an endpoint's callbacks;
   - no fixture removes only the public stream's scope check while keeping its subscription.
 
-  From the tenth pre-ship review on (owner, 2026-12-19, rule C), a new P1 that is only a gap in the bypass check itself, under `tools/kaname_tools`, joins this follow-up list without a fix round. This section and the bypass requirement then name it. Every other must-fix finding is still fixed in this change.
+  From the tenth pre-ship review on (owner, 2026-12-19, rule C), a new P1 that is only a gap in the bypass check itself, under `tools/kaname_tools`, joins this follow-up list without a fix round. This section and the bypass requirement then name it. Every other must-fix finding is still fixed in this change. The eleventh review added two:
+  - rule 12 finds a vault take, inspect or park only when the receiver's source text contains `vault`;
+  - rule 7's write check misses a run that copies rows into an outer list with `insertAll`.
 
   Every rule has failing fixtures and production-shaped passing ones. The failing fixtures include:
   - a foreign-character existence flag from an internal run sent through a route;

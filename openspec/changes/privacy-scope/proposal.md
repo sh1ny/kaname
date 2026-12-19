@@ -55,6 +55,11 @@ The second pre-ship review found seven ways the bypass check could miss our own 
 - the public-stream fixture does not test removing the scope check;
 - the admission fixtures accept generic reads anywhere in their two trusted files.
 
+The eleventh pre-ship review found two more, deferred under the rule below:
+
+- rule 12 finds a vault call only when the receiver's name contains `vault`;
+- rule 7 misses a run that copies rows into an outer list with `insertAll`.
+
 From the tenth pre-ship review on, a new P1 that is only a gap in the bypass check itself (under `tools/kaname_tools`) joins this list without a fix round, and the design and the bypass requirement name it (owner, 2026-12-19). Every other must-fix finding is still fixed in this change.
 
 ## Decision Making

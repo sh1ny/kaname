@@ -214,11 +214,15 @@ Every reply, route response, stream send and public bus delivery SHALL take its 
 - **THEN** the request fails, no refresh step runs, and only the vault's own result ever leaves an admitted operation
 
 ### Requirement: A check fails on any bypass
-`mise run check` and CI SHALL run a bypass check over the server's `lib` and `bin` code. It SHALL fail on any exit that skips the delivery call, any read of a personal table outside the scope's filtered tables or an internal run, any internal run whose data escapes other than sealed, and any bus subscription outside the privacy module. Stream sends inside an endpoint's callbacks are checked from the next change on.
+`mise run check` and CI SHALL run a bypass check over the server's `lib` and `bin` code. It SHALL fail on any exit that skips the delivery call, any read of a personal table outside the scope's filtered tables or an internal run, any internal run whose data escapes other than sealed, and any bus subscription outside the privacy module. The nine parts design D2 defers to the next change are checked from then on.
 
 #### Scenario: The current tree passes
 - **WHEN** the check runs on the change's server code
 - **THEN** it passes and lists no finding
+
+#### Scenario: Parts deferred to the next change
+- **WHEN** the check runs on this change's code
+- **THEN** it does not yet check stream sends inside an endpoint's callbacks, reads inside the privacy module outside `fragments.dart` and the entry-point callbacks, the no-copy and no-throw rules in `OwnRead` callbacks, an `OwnKey` or `OwnRead.open` result as a holder, an `AssignmentScope` argument to `CapabilityGate.reading`, admission outside its named functions in its two trusted files, a public stream that drops only its scope check, a vault call on a receiver not named `vault`, or rows copied out with `insertAll`, and manual review covers them
 
 #### Scenario: A read without a scope
 - **WHEN** a fixture adds a function that selects from a personal table through SQL text, including text built from constants, outside an internal run and without the scope's tables
