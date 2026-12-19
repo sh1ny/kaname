@@ -69,6 +69,8 @@ The thirteenth review found six more, deferred the same way:
 - rule 15 misses explicit `const` or `new` calls of test-only constructors other than `Opener`'s;
 - the subscription checks find `session.messages` only by the receiver's name, and the finding omits the topic.
 
+The fourteenth review found six more, deferred the same way: SQL resolution that joins conditional alternatives into one buffer, so a table named in a later branch can drop out; generated ORM reads through an import prefix; rule 7 treating a name declared in any nested block as local at every write; rule 15 not treating a helper that takes a plain `Session` from request code as request code; bus subscriptions through a bound `subscribe` reference; and fragment conditions that are present only inside SQL comments.
+
 From the tenth pre-ship review on, a new P1 that is only a gap in the bypass check itself (under `tools/kaname_tools`) joins this list without a fix round, and the design and the bypass requirement name it (owner, 2026-12-19). Every other must-fix finding is still fixed in this change.
 
 ## Decision Making

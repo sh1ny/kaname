@@ -135,6 +135,8 @@ The proposal says why. What the approach builds on:
   - rule 15 misses explicit `const` or `new` calls of test-only constructors other than `Opener`'s;
   - the subscription checks find `session.messages` only by the receiver's name, and the finding omits the topic.
 
+  The fourteenth review added six: SQL resolution that joins conditional alternatives into one buffer, so a table named in a later branch can drop out; generated ORM reads through an import prefix; rule 7 treating a name declared in any nested block as local at every write; rule 15 not treating a helper that takes a plain `Session` from request code as request code; bus subscriptions through a bound `subscribe` reference; and fragment conditions that are present only inside SQL comments.
+
   Every rule has failing fixtures and production-shaped passing ones. The failing fixtures include:
   - a foreign-character existence flag from an internal run sent through a route;
   - a skill total and a member state enum read in an internal run;
