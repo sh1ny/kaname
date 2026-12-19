@@ -327,11 +327,12 @@ The proposal says why. What the approach builds on:
 
 ### D10: The performance budget is measured by an opt-in benchmark
 
-- **Choice:** `server/kaname_server/benchmark/privacy_scope_benchmark.dart` is run by hand against the test database. Its fixture is 1,000 accounts, 5,000 characters and 100,000 call-log rows, and it measures the median and p95 of the call log page, both roster reads, group people and search, before and after. Budget: no added lookup (D6) and at most 5% on the median. The fragments are subqueries Postgres inlines; the benchmark confirms it. CI asserts lookup counts, never times. The result is recorded in the PR.
+- **Choice:** `server/kaname_server/benchmark/privacy_scope_benchmark.dart` is run by hand against the test database. Its fixture is 100 accounts, 300 characters (3 per account) and 3,000 call-log receipts (10 per character). It times four reads: the access summary, the call log's own rows, route totals and the group index. Each run makes 30 warm-up calls and 300 timed calls per read, and reports the median and p90. The same file runs on origin/main and on the branch, 15 runs per tree in alternation, and each read is judged on the median of its 15 run medians. Budget: no added lookup (D6) and at most 5% on that median. The fragments are subqueries Postgres inlines; the benchmark confirms it. CI asserts lookup counts, never times. The result, with the spread of run medians, is recorded in the PR.
+- **Amended:** The first version named 1,000 accounts, 5,000 characters, 100,000 rows, p95, and the roster reads, group people and search. The owner judged the run above and chose to record it as it ran, with no full-size rerun (owner, 2026-12-19).
 - **Rejected:** A timed gate in CI, because AGENTS.md rule 7 forbids it.
 - **Reversal cost:** low
 - **Important:** no
-- **Chosen by:** agent (the budget numbers were in the early report)
+- **Chosen by:** agent (the budget numbers were in the early report); the amended size and reads: user (owner, 2026-12-19)
 
 ### D11: Issued credentials are a named unseal case
 
@@ -410,7 +411,7 @@ The proposal says why. What the approach builds on:
 | D7 | Records | ADR 0027 | Amend ADR 0006 | low | yes | user |
 | D8 | Unscoped work | Named entry points with sealed results, commit or abort; `scope.mutate` with a checked target and catalogued outcomes; generic runs only in background work | File allowlist; safe return types | medium | no | agent |
 | D9 | Assignment exception | Scope from the gate's permit, current fields only | Org records | medium | no | agent |
-| D10 | Performance | Opt-in benchmark, counts in CI | Timed CI gate | low | no | agent |
+| D10 | Performance | Opt-in benchmark, counts in CI | Timed CI gate | low | no | agent; size and reads amended by user |
 | D11 | Issued credentials | Named unseal case with today's recipient checks, handoff replies included | Forbid all proofs | low | no | agent |
 | D12 | Scoped stream freshness | Qualify ADR 0014 in ADR 0027; scope checked again before every send | Per-account change counter | low | yes | user |
 | D13 | Assignment selection fence | `membershipRevision` column, bumped only on account changes | Accepted gap; dropping the fence | medium | yes | user |

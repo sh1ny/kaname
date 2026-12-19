@@ -43,6 +43,18 @@ Branch gate: the workspace already had `feat/privacy-scope`. The gate stops on "
 
 The review covers the behaviour this change adds or changes for real users and callers. That is every privacy-classed read, reply, stream and bus delivery, the 5-member rule and the bypass check, including a member trying to see another member's data through any address, stream or search. Extra safeguards against our own code misusing an internal API are advisory.
 
+### Follow-up: bypass-check hardening
+
+The second pre-ship review found seven ways the bypass check could miss our own code misusing an internal API. The owner moved them to the next change (2026-12-19); this change does not build them:
+
+- assignment reads take a plain admission callback, not an `AssignmentScope`;
+- the SQL rule skips the whole privacy directory, not only `fragments.dart`;
+- `OwnRead` callbacks skip the no-copy and no-throw checks of other sealed runs;
+- `OwnKey` holders and `OwnRead.open` results are not tracked as holders, so they can reach `Delivery.public`;
+- stream sends inside endpoint callbacks are not checked;
+- the public-stream fixture does not test removing the scope check;
+- the admission fixtures accept generic reads anywhere in their two trusted files.
+
 ## Decision Making
 
 DECISION_MAKING: all
