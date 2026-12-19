@@ -75,6 +75,19 @@ The sixteenth review found one more, deferred the same way: rule 5 checks only c
 
 From the tenth pre-ship review on, a new P1 that is only a gap in the bypass check itself (under `tools/kaname_tools`) joins this list without a fix round, and the design and the bypass requirement name it (owner, 2026-12-19). Every other must-fix finding is still fixed in this change.
 
+### Open follow-ups: non-blocking review findings
+
+Under the owner's rule of 2026-12-20, non-blocking pre-ship findings (P2) are not fixed in this change. These stay open for a follow-up:
+
+- The 15 s admission deadline the first pre-ship review raised.
+- The benchmark records a failed read as a timing sample (eighth review).
+- An admitted scoped stream that is never listened to keeps its settlement-gate place and bus registration until its life ends (ninth and sixteenth reviews).
+- A device take reads the target's ownership twice: once for the identity and once for `key.ownCharacter` (nineteenth review).
+- A device reservation is issued in a transaction of its own after the one that confirmed it, so a failure there turns a confirmed reservation into a 503 and a later reconciliation (nineteenth review).
+- `scope.mutate` sets `SET CONSTRAINTS ALL IMMEDIATE` for the whole enclosing transaction, so a caller's deferred constraints are checked early and stay immediate after the mutation (twentieth and twenty-first reviews).
+
+Pre-ship review stopped after the twenty-first round under the same rule: its blocking findings were fixed, and no further round ran.
+
 ## Decision Making
 
 DECISION_MAKING: all
