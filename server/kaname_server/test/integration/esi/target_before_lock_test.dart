@@ -11,6 +11,7 @@ import 'package:kaname_server/src/esi/member_accounts.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/privacy/privacy_scope.dart';
+import 'package:serverpod/serverpod.dart' show Session;
 import 'package:test/test.dart';
 
 import '../support/account_change.dart';
@@ -217,6 +218,43 @@ void main() {
         },
         timeout: _hangGuard,
       );
+
+      final kind = target == _foreign ? 'a foreign' : 'a missing';
+      // Undo has its own transaction; unlink shares makeMain's path.
+      final denials = <String, Future<String> Function(Session, MemberActor)>{
+        'Undo': (s, member) async => (await undoOf(
+          MemberAccounts(
+            f.sessions,
+            EsiCallLogStore(),
+          ).undo(s, byId(member), target, newOAuthProof()),
+        )).name,
+        'unlink': (s, member) async => (await statusOf(
+          MemberAccounts(f.sessions, EsiCallLogStore()).unlink(
+            s,
+            byId(member),
+            target,
+            (revision: 0, generation: 0, phase: 'unassigned', remove: false),
+          ),
+        )).name,
+      };
+      for (final MapEntry(key: name, value: deny) in denials.entries) {
+        test('$name is denied for $kind target, its row stays deleted after a '
+            'backward clock step and no target lock is taken', () async {
+          final member = await actor();
+          final before = await state();
+          final live = await sessionRows();
+          final original = f.now;
+          await holding([target], () async {
+            f.now = farFuture;
+            expect(await f.use((s) => deny(s, member)), 'denied');
+            // The deletion committed before expiry was reported.
+            expect(await sessionRows(), live - 1);
+            f.now = original;
+            expect(await f.use((s) => deny(s, member)), 'denied');
+          });
+          expect(await state(), before);
+        }, timeout: _hangGuard);
+      }
     }
   });
 }

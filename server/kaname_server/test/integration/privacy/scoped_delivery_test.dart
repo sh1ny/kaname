@@ -358,13 +358,31 @@ void main() {
 
     test('late wake-up sends the newer state after', () async {
       final a = await f.signIn(409);
-      final inbox = f.open(a.viewer);
-      expect(await inbox.next(), isEmpty, reason: 'state A is sent');
-
+      final held = Barrier();
+      final ended = Ticks();
+      var reads = 0;
+      final inbox = f.open(
+        a.viewer,
+        hooks: ScopedDeliveryHooks(
+          afterRead: () async {
+            if (++reads == 1) await held.hold();
+          },
+          runEnded: ended.tick,
+        ),
+      );
+      // State A is read and still awaits delivery when B commits; B's
+      // wake-up is published only after A has been delivered.
+      await held.reached;
       final receipt = await f.addReceipt(a.viewer.account, 409);
+      held.release();
+      expect(await inbox.next(), isEmpty, reason: 'state A is sent');
+      await ended.atLeast(1);
+
       await f.wake(a.viewer.account);
 
       expect(await inbox.next(), [receipt], reason: 'state B follows');
+      await ended.atLeast(2);
+      expect(inbox.arrived, hasLength(2), reason: 'no stale A after B');
     }, timeout: scopedHangGuard);
 
     test('failed publish closes streams', () async {
