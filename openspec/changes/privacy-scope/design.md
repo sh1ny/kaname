@@ -52,13 +52,14 @@ The proposal says why. What the approach builds on:
     - `Delivery.issue(sealed)` sends an issued credential or proof-bound reply (D11);
     - `Delivery.outcome(sealed)` sends the outcome of the caller's own mutation (D8);
     - `Delivery.release(sealed, threshold)` sends an aggregate (D3).
-  - **Sealing.** The named entry points of D8, each with an `Opener` callback, are the only way to read personal tables without a scope. Its result is a `Sealed<T>`. `Sealed` has no public member besides those of `Object`: `toString` returns a constant, and equality and hash code are identity. There is no `map`. Other code can only pass a sealed value around or open it inside another entry point's callback, whose result is sealed again. Only the privacy module opens one for delivery, for six named cases:
+  - **Sealing.** The named entry points of D8, each with an `Opener` callback, are the only way to read personal tables without a scope. Its result is a `Sealed<T>`. `Sealed` has no public member besides those of `Object`: `toString` returns a constant, and equality and hash code are identity. There is no `map`. Other code can only pass a sealed value around or open it inside another entry point's callback, whose result is sealed again. Only the privacy module opens one for delivery, for seven named cases:
     - making a scope from the live-session lookup (D6);
     - an admission decision about the caller's own standing (the capability gate, the session reservation);
     - an issued credential (D11);
     - an aggregate that passed the threshold (D3);
     - the outcome of the caller's own mutation, whose target came from the caller's scope, assignment scope or fresh EVE proof (D8);
-    - the operational end state of a background job, a catalogued enum with no personal field, such as the affiliation sweep's `SweepEnd` (D8).
+    - the operational end state of a background job, a catalogued enum with no personal field, such as the affiliation sweep's `SweepEnd` (D8);
+    - a read of the caller's own account, or of a character the request just proved, through `OwnRead.run` (D14).
   - **No plain personal values outside the scope.** Values read through the scope's tables belong to the viewer. Sealed values can't be read. So a plain personal value exists only for its own viewer. A skill total, a permission flag or "does this character exist" read without a scope is a `Sealed<int>` or `Sealed<bool>`, and no `Delivery` call accepts one, whatever its type. Code outside a scope holder and outside a run therefore never has a plain personal value. That is why `Delivery.status` and `Delivery.public` need no per-field classification of HTTP maps. A value a scope holder passes down to a helper still belongs to the same requester.
 
   A new architecture test, `tools/kaname_tools/test/privacy_bypass_test.dart`, run by `mise run check` (so CI), parses every `.dart` file under `server/kaname_server/lib` and `bin` except `lib/src/generated/`, without resolving types. It fails on:
@@ -95,11 +96,18 @@ The proposal says why. What the approach builds on:
      Any other write, or a write to an annotated map from anywhere else, stays a finding. Fixtures cover both annotations, a write to an unannotated field, an annotated map written outside its owner, a same-named unannotated field in another class, an unrelated class annotating its own cache, a same-library value type with an `Object` or reply-model field, a map whose value type doesn't match the annotation, a subclass of `T` with an `Object` field, a same-library class that implements `T` with an `Object` field, a `List<Object>` field, a `T` that extends a same-library base class with an `Object` field, a field of an unknown type name, a field added to `SsoRequestedGrant` or `MemberActor` with a disallowed type, and an annotation naming another library's type.
   9. **Bus delivery:** `subscribe` on any topic, public or scoped, outside `lib/src/privacy/`, and `session.messages.addListener` or `session.messages.createStream` outside the bus adapter (`serverpod_realtime_bus.dart:104-110`), each with a negative fixture, and `publish` on a public topic outside `lib/src/static_data/`, today's only public publisher. The module's two delivery helpers, `PublicDelivery` and `ScopedDelivery`, check the delivery scope before the first send and before every send after a wake-up. The existing static-data stream moves onto `PublicDelivery`. A fixture keeps that stream's subscription and controller but drops the scope check, and it must fail (ADR 0014 allows no public-topic exception). A `ScopedMessage` (class and account only) is never published directly. A run or mutation queues it with `open.wakeAfterCommit(message)`, and the privacy module publishes it only after the transaction commits, never from one that rolls back. A direct `publish` of a `ScopedMessage` is a finding.
   10. **Workers:** code under `lib/src/workers/` that names a client-reply model from the catalogue (from any import path, including a model's own generated file), a bus symbol (`RealtimeBus`, `Topic`, `publish`, `subscribe`, `ScopedMessage`, even through the `kaname_core` barrel), an endpoint, a route or a privacy-module symbol. Importing the `kaname_core` barrel and worker outcome models such as `SdeAdminOperationOutcome` stays allowed. Passing fixtures are today's compute-worker imports (`compute_worker.dart:10-13`). Failing fixtures build an `AccessGroup` imported from its own file, and use the bus through the barrel.
-  11. **Names:** a declaration of `PrivacyScope`, `PrivacyScopes`, `AssignmentScope`, `CharacterRead`, `Internal`, `Opener`, `Sealed`, `Delivery`, `admissionSlot`, `AttemptSlot` or `sqlIdentifier` outside `lib/src/privacy/`.
+  11. **Names:** a declaration of `PrivacyScope`, `PrivacyScopes`, `AssignmentScope`, `CharacterRead`, `Internal`, `Opener`, `Sealed`, `Delivery`, `admissionSlot`, `AttemptSlot`, `sqlIdentifier`, `OwnRead`, `OwnKey`, `MutationTarget`, `OwnAccount`, `OwnCharacter`, `ProvenCharacter` or `LiveViewer` outside `lib/src/privacy/`.
   12. **Live character data:** a vault token take or an authenticated EVE read in a function without a `CharacterRead` (made by `scope.ownCharacter(...)`) or an `Opener`. The catalogue lists live EVE sources as well as tables. Skills are `skills`. The affiliation job's anonymous lookup (`esi_affiliation_lookup.dart:7-20`) is `corporationAndAlliance`, which may run only inside background work.
   13. **Scope bindings:** SQL that contains `scope.table(...)` or an assignment fragment run by anything other than `scope.query` or `assignmentScope.query`, and any query parameter whose name starts with `scope_` outside `lib/src/privacy/`. Fixtures keep a real fragment but bind another account, or pass an overriding `scope_account`.
   14. **Mutation targets:** a `scope.mutate` call whose `target` isn't `scope.own(...)`, `assignmentScope.target(...)` or a `ProvenCharacter`, or a session end that isn't `SessionEnd.byReference` or `SessionEnd.byBearer`, and a `Delivery.outcome` of a type the catalogue doesn't list as an outcome. A fixture mutates a caller-chosen foreign character number without proof.
-  15. **Generic runs only in background work:** `Internal.run` takes a `BackgroundWork` handle. The privacy module gives one only to registered background jobs and maintenance (the affiliation sweep, pruning) when they start. A `BackgroundWork` parameter or variable in an endpoint, a route handler, or a function that takes a `Session` from one, is a finding. Request code reaches unscoped data only through the named cases: `PrivacyScopes`, admission, `scope.mutate`, issuance and aggregate release. Their inputs are the caller's own session, a scope-checked or proven target, or no caller-chosen key. A failing fixture reads a caller-chosen character in a request with `.single` and maps the exception; another uses a generic run in a route.
+  15. **Generic runs only in background work:** `Internal.run` takes a `BackgroundWork` handle. The privacy module gives one only to registered background jobs and maintenance (the affiliation sweep, pruning) when they start. A `BackgroundWork` parameter or variable in an endpoint, a route handler, or a function that takes a `Session` from one, is a finding. Request code reaches unscoped data only through the named cases: `PrivacyScopes`, admission, `scope.mutate`, issuance, aggregate release and `OwnRead` (D14). Their inputs are the caller's own session, a scope-checked or proven target, or no caller-chosen key. A failing fixture reads a caller-chosen character in a request with `.single` and maps the exception; another uses a generic run in a route. The rule also fails on:
+     - `Admission.decide` outside `lib/src/access_control/capability_gate.dart` and `lib/src/esi/sso_sessions.dart`, the capability gate and the session reservation;
+     - a `CapabilityGate.reading` call without an `AssignmentScope` argument, so assignment-store reads stay inside the D9 case;
+     - `Opener.step` outside an `Internal.run` callback or a function that takes a `BackgroundWork`;
+     - a record literal with the fields `account` and `session`, the shape of `LiveViewer`, outside the registered live-session lookups of D14;
+     - the D14 key and callback rules.
+
+     Failing fixtures read a caller-chosen character through admission, write through admission, call `CapabilityGate.reading` with only a permit, step outside background work, build a `LiveViewer` from a literal account number in a route, and break each D14 rule.
 
   Every rule has failing fixtures and production-shaped passing ones. The failing fixtures include:
   - a foreign-character existence flag from an internal run sent through a route;
@@ -232,6 +240,7 @@ The proposal says why. What the approach builds on:
   - `scope.mutate` covers the caller's own writes;
   - issuance covers sign-in, link and handoff;
   - aggregate release covers route totals;
+  - `OwnRead.run` covers reads of the caller's own account or a just-proven character (D14);
   - `Internal.run(work, reason, ...)` covers background jobs and maintenance only (rule 15).
 
   Each callback returns `commit(result)` or `abort(result)`. Abort rolls the transaction back and still releases the result through its case. This keeps today's rollback-and-refuse paths:
@@ -348,6 +357,21 @@ The proposal says why. What the approach builds on:
 - **Important:** yes, changes the proposal's no-migration line
 - **Chosen by:** user (owner, 2026-12-18, option A)
 
+### D14: Reads of the caller's own account or a proven character are a named case
+
+- **Choice:** A seventh named case, `OwnRead.run(session, transaction, key, (open, key) => ...)`, reads the caller's own account, or a character the request just proved, and returns the value to that request. It covers the reads that steer sign-in and character management: the identity row, the character's access and permission, the member consequence shown in character details, the grant request, and the handoff's live row and assignment (`sso_route.dart` details, removal, begin, approval and move; `sso_handoff.dart` take intent).
+  - **The key comes only from the live session or the sign-in proof.** `key` is an `OwnKey`: `scope.own(...)` (an `OwnAccount`, or an `OwnCharacter` the scope's own lookup found on the account), or `ProvenCharacter.fromProof(...)`, made only from a `CcpVerifiedIdentity` that EVE's token verification returned. Their constructors are private to the privacy module and rule 11 reserves their names, so no other value can be a key.
+  - **The scope behind a key comes from a live-session lookup.** A `PrivacyScope` is made only by `PrivacyScopes` from a `LiveViewer`. A `LiveViewer` is built only inside a registered live-session lookup, a function that reads the session row for the request's bearer or session key in the same transaction: `SsoSessions` in `sso_sessions.dart`, `SsoRoute._liveViewer`, `SessionManagement._pageActor` and `_revokeActor`, `MemberRosterStore._live`, `EsiCallLogStore._live`, the grant check in `ServerSsoGrants` and the skills dispatch lookup in `SsoSkills`. The bypass check holds this list. A record literal with the `LiveViewer` fields anywhere else is a finding (rule 15).
+  - **Reads stay bound to the key.** Inside an `OwnRead.run` callback, every call that receives the callback's `Opener` must also receive the callback's key, or a field of it, and the called function must declare that parameter with an `OwnKey` type. The callback may pass other values, such as a character number to look up on the key's account. Each such helper filters by the key's account or proven character in its SQL. The bypass check enforces the key rules. Integration tests enforce the SQL filter: each helper is called with a key and a foreign or missing character, and must return nothing, the same for both.
+  - **No copies.** The callback follows rule 2's run rules: it writes nothing declared outside it, and throws nothing of its own. The result goes back only to the request that holds the key. Rule 8 already stops a scope holder from keeping it.
+  - **The other generic helpers.** `Admission.decide` stays only in the capability gate and the session reservation. `CapabilityGate.reading` takes the `AssignmentScope` it reads for (D9). `Opener.step` runs only inside background work (rule 15). `CharacterRead`, made only by `scope.ownCharacter`, keeps its D8 role for token refresh.
+
+  Failing fixtures: a route calls `OwnRead.run` with a helper that takes the opener but not the key; a helper declares its key parameter as `int`; a route builds a `LiveViewer` from a literal account. Passing fixtures mirror the details, removal, begin, approval, move and take-intent flows.
+- **Rejected:** Rebuilding each of the eleven flows around the viewer's scope queries, which would mean the same guarantee at about three times the size; leaving the reads on admission, which made admission a generic back door.
+- **Reversal cost:** medium
+- **Important:** yes, adds a named case to D2
+- **Chosen by:** user (owner, 2026-12-19, option A: "the check must enforce that the key comes only from the live session or from the sign-in proof")
+
 ### Decision summary
 
 | # | Decision | Choice | Rejected | Reversal cost | Important | Chosen by |
@@ -372,6 +396,7 @@ The proposal says why. What the approach builds on:
 | D11 | Issued credentials | Named unseal case with today's recipient checks, handoff replies included | Forbid all proofs | low | no | agent |
 | D12 | Scoped stream freshness | Qualify ADR 0014 in ADR 0027; scope checked again before every send | Per-account change counter | low | yes | user |
 | D13 | Assignment selection fence | `membershipRevision` column, bumped only on account changes | Accepted gap; dropping the fence | medium | yes | user |
+| D14 | Own-account and proven-character reads | `OwnRead.run` with an `OwnKey` from the live session or the sign-in proof, checked by the bypass test | Rebuild eleven flows on the scope; reads on admission | medium | yes | user |
 
 ## Assumptions
 
