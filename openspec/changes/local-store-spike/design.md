@@ -36,7 +36,7 @@ Checked on 2026-12-22, for the exact versions below. "Scratch probe" means a thr
 | Stability label | Stable release, Flutter Favorite | The 4.2.0 docs call client-side `sync` ready for production. The [package README](https://pub.dev/packages/serverpod_database) says the package is internal and can change without notice, and that apps use it through generated code. On the web it relies on sqlite_async, whose [README](https://pub.dev/packages/sqlite_async/versions/0.14.5) calls web support beta |
 | Platforms in the docs | All six and wasm ([pub.dev](https://pub.dev/packages/drift)) | The [docs](https://docs.serverpod.dev/concepts/data-and-the-database/database/client-side-database) include web. pub.dev does not tag the package for web or wasm |
 | Web storage | The [docs](https://drift.simonbinder.eu/platforms/web/) list five modes, from the browser's private file system (OPFS) to memory only. The app can read which one was chosen | SQLite in a worker through sqlite3_web 0.9.4. `ClientDatabaseSession.open` does not return the chosen mode, and sqlite3_web falls back to memory without an error (`connectToRecommended` in the [0.9.4 source](https://pub.dev/packages/sqlite3_web/versions/0.9.4), `lib/src/client.dart:750`) |
-| Extra web files | `drift_worker.js`, 363,283 bytes, and `sqlite3.wasm`, 758,836 bytes | `db_worker.js`, 227,086 bytes, and the same `sqlite3.wasm` |
+| Extra web files | `drift_worker.js`, 363,283 bytes, and `sqlite3.wasm` 3.9.3, 758,836 bytes | `db_worker.js`, 227,086 bytes, and `sqlite3.wasm` 3.7.0, 750,007 bytes. The build found that this worker does not open 3.8.0 or later (D7) |
 | Native code | SQLite, through sqlite3 3.9.3's build hook | The same, plus a Rust connection pool from sqlite3_connection_pool 0.2.17 |
 | New to the lockfile | drift, drift_dev, build_runner, build, build_config, build_daemon and source_gen. Only drift ends up in the app | None |
 | New to the app's own dependencies | drift | serverpod_database and what it needs, including sqlite_async, sqlite3_web, sqlite3_connection_pool and postgres. Today only the server uses them |
@@ -178,9 +178,12 @@ Native release builds are reported as built only. The iOS release build has no c
 
 | File | Release | SHA-256 |
 |---|---|---|
-| `sqlite3.wasm` | `simolus3/sqlite3.dart`, `sqlite3-3.9.3` | `e7451780e78c56ff864fe9317a0fbcd6aeb2e8de3beba7f5efd963202f7ec3d9` |
+| `drift_sqlite3.wasm`, for drift | `simolus3/sqlite3.dart`, `sqlite3-3.9.3`, `sqlite3.wasm` | `e7451780e78c56ff864fe9317a0fbcd6aeb2e8de3beba7f5efd963202f7ec3d9` |
+| `sqlite3.wasm`, for Serverpod | `simolus3/sqlite3.dart`, `sqlite3-3.7.0` | `fbcd2e8214f9231ea961e1b7706a22dd1194cfbfe6f26f13841b5aa7a0be1a1f` |
 | `drift_worker.js` | `simolus3/drift`, `drift-2.35.4` | `48c950cd8e3bc3cddb34816c860e228be8832bef07a297c27e9907c057ff8162` |
 | `db_worker.js` | `powersync-ja/sqlite_async.dart`, `sqlite_async-v0.14.5` | `c28b6a65e7d62fc5da157a82da1506cf856d81613ea0cf385fdfe24e6827313e` |
+
+  The plan had one `sqlite3.wasm`, release 3.9.3, for both. The build showed that `db_worker.js` 0.14.5 cannot load it, because every release from 3.8.0 on imports a function (`xFileSize64`) that this worker does not have. Each candidate therefore gets the newest release that its worker loads. The report counts this as a fact about Serverpod's upkeep (P6). The worker chose this during the build.
 
 - **Rejected:** committing everything. It would add over 100 platform files and several hundred kilobytes of JSON that nobody reviews. The report still states how much each candidate generates, because a product would commit it.
 - **Reversal cost:** low
