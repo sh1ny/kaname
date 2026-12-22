@@ -99,6 +99,8 @@ The first PR review (KintsugiReview, on `362c02c`) found nothing blocking. Its f
 - Sign-out and revocation queue no wake, so a scoped stream on a quiet account stays registered until the next wake or disconnect.
 - An administrator's people page runs one assignment query per row, up to 50, where `main` ran one.
 
+The owner accepted one missed performance budget for this change only (owner, 2026-12-22). The call log's own rows read is 5.1% slower than `origin/main`, against design D10's 5% limit, and the numbers are in PR 91. The limit is unchanged for later changes.
+
 Pre-ship review stopped after the twenty-first round under the same rule: its blocking findings were fixed, and no further round ran.
 
 ## Decision Making
