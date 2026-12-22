@@ -37,10 +37,10 @@ The change has no specs (`skip_specs: true`), so there are no scenarios to map. 
 
 ## 3. Native targets
 
-- [ ] 3.1 Write the integration test that runs the workload in a Flutter app and hands the result file to the job. Verify A2 at the same time: run `flutter create` for one platform in a clean clone and check that `git status` shows no changed committed file.
-- [ ] 3.2 Write `.github/workflows/store-spike.yml` as D3, D5 and D8 describe, with read-only permissions, every action pinned to a full commit (`ReactiveCircus/android-emulator-runner` v2.38.0 is `a421e43855164a8197daf9d8d40fe71c6996bb0d`), a 45-minute limit per job, and results uploaded even when a step fails. Add the mise tasks and a short README with the commands. Verify: `ci.yml` is unchanged, and the push trigger leaves out `main`.
-- [ ] 3.3 Check for open pull requests that touch the two deployment files, then push the branch with the fenced KintsugiBot credential. Do not open a pull request. Verify: the workflow starts for this branch.
-- [ ] 3.4 Get the Windows, Linux, macOS, Android and iOS jobs to finish with result files for both candidates. Fix faults in the spike, and never rerun a job to get green. Verify: each job has two result files, or a written reason why the target is built only.
+- [x] 3.1 Write the integration test that runs the workload in a Flutter app and hands the result file to the job. Verify A2 at the same time: run `flutter create` for one platform in a clean clone and check that `git status` shows no changed committed file.
+- [x] 3.2 Write `.github/workflows/store-spike.yml` as D3, D5 and D8 describe, with read-only permissions, every action pinned to a full commit (`ReactiveCircus/android-emulator-runner` v2.38.0 is `a421e43855164a8197daf9d8d40fe71c6996bb0d`), a 45-minute limit per job, and results uploaded even when a step fails. Add the mise tasks and a short README with the commands. Verify: `ci.yml` is unchanged, and the push trigger leaves out `main`.
+- [x] 3.3 Check for open pull requests that touch the two deployment files, then push the branch with the fenced KintsugiBot credential. Do not open a pull request. Verify: the workflow starts for this branch.
+- [x] 3.4 Get the Windows, Linux, macOS, Android and iOS jobs to finish with result files for both candidates. Fix faults in the spike, and never rerun a job to get green. Verify: each job has two result files, or a written reason why the target is built only.
 
 ## 4. Web
 
