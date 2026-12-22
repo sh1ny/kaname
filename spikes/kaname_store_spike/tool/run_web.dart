@@ -144,11 +144,6 @@ Future<Map<String, Object?>> _runSteps(
   await run(SpikeStep.w5);
 
   final b = await _Tab.open(driver);
-  Future<void> inB(Map<String, Object?> command) async {
-    await b.begin(command);
-    await b.answer();
-  }
-
   // A tab that cannot start fails the steps that need it, not the whole run.
   Object? startFailure;
   Future<void> startB() async {
@@ -161,16 +156,22 @@ Future<Map<String, Object?>> _runSteps(
     }
   }
 
-  Future<void> withB(Map<String, Object?> command) =>
-      startFailure == null ? inB(command) : Future.error(startFailure!);
+  Future<void> stepInB(SpikeStep step) async {
+    await b.begin({'do': 'step', 'step': step.label, 'writer': 'b'});
+    final answer = await b.answer();
+    final result = StepResult.fromJson(answer['step']! as Map<String, Object?>);
+    if (!result.passed) throw StateError(result.error!);
+  }
+
+  /// Runs [step] in both tabs, or fails it when tab b did not start.
+  Future<void> runWithB(SpikeStep step, Future<void> Function() inB) async {
+    if (startFailure == null) return run(step, other: inB);
+    steps.add(_failed(step, 'The second tab: $startFailure'));
+    stdout.writeln('  ${step.label}: ${steps.last.error}');
+  }
 
   await startB();
-  if (startFailure == null) {
-    await run(SpikeStep.w6, other: () => withB({'do': 'write as b'}));
-  } else {
-    steps.add(_failed(SpikeStep.w6, 'The second tab: $startFailure'));
-    stdout.writeln('  W6: ${steps.last.error}');
-  }
+  await runWithB(SpikeStep.w6, () => stepInB(SpikeStep.w6));
 
   // Both tabs reload, then each compares everything.
   await a.load(page);
@@ -180,26 +181,14 @@ Future<Map<String, Object?>> _runSteps(
   } on Object catch (error) {
     stdout.writeln('  The first tab did not start again: $error');
   }
-  await run(
-    SpikeStep.w7,
-    other: () async {
-      if (startFailure != null) throw startFailure!;
-      await b.begin({'do': 'step', 'step': SpikeStep.w7.label});
-      final answer = await b.answer();
-      final result = StepResult.fromJson(
-        answer['step']! as Map<String, Object?>,
-      );
-      if (!result.passed) throw StateError(result.error!);
-    },
-  );
+  await runWithB(SpikeStep.w7, () => stepInB(SpikeStep.w7));
   await run(SpikeStep.w8);
 
   await startB();
-  if (startFailure == null) {
-    await run(SpikeStep.w8b, other: () => withB({'do': 'add when asked'}));
-  } else {
-    steps.add(_failed(SpikeStep.w8b, 'The second tab: $startFailure'));
-  }
+  await runWithB(
+    SpikeStep.w8b,
+    () async => await b.ask({'do': 'add when asked'}),
+  );
   await run(SpikeStep.timings);
 
   await a.focus();

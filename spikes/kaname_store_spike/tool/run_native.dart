@@ -77,13 +77,7 @@ Future<void> main(List<String> arguments) async {
       'packages': host.packages,
       // The code that Flutter puts into the app for package:sqlite3 and for
       // sqlite_async's connection pool.
-      'nativeFiles': built
-          ? target == 'android'
-                ? await _librariesInApk(package)
-                : _fileSizes(
-                    Directory(p.join(package, 'build', 'native_assets')),
-                  )
-          : null,
+      'nativeFiles': built ? await _libraries(package, target) : null,
     });
   }
 }
@@ -118,19 +112,46 @@ Future<int> _flutter(
   return code;
 }
 
-/// The SQLite libraries in the release APK. Gradle leaves no other copy.
-Future<Map<String, int>> _librariesInApk(String package) async {
-  final apk = p.join(
-    'build',
-    'app',
-    'outputs',
-    'flutter-apk',
-    'app-release.apk',
+/// The SQLite libraries in the release build, with their sizes.
+///
+/// Each platform keeps them somewhere else.
+Future<Map<String, int>> _libraries(String package, String target) async {
+  final build = p.join(package, 'build');
+  if (target == 'android') {
+    return _librariesInApk(
+      p.join(build, 'app', 'outputs', 'flutter-apk', 'app-release.apk'),
+    );
+  }
+  final directory = Directory(
+    p.joinAll([
+      build,
+      ...switch (target) {
+        'ios' => ['ios', 'iphoneos', 'Runner.app', 'Frameworks'],
+        'macos' => [
+          'macos',
+          'Build',
+          'Products',
+          'Release',
+          'kaname_store_spike.app',
+          'Contents',
+          'Frameworks',
+        ],
+        _ => ['native_assets', target],
+      },
+    ]),
   );
-  final result = await Process.run('unzip', [
-    '-l',
-    apk,
-  ], workingDirectory: package);
+  return {
+    for (final file
+        in directory
+            .listSync(recursive: true, followLinks: false)
+            .whereType<File>())
+      if (p.basename(file.path).contains('sqlite'))
+        p.basename(file.path): file.lengthSync(),
+  };
+}
+
+Future<Map<String, int>> _librariesInApk(String apk) async {
+  final result = await Process.run('unzip', ['-l', apk]);
   final line = RegExp(
     r'^\s*(\d+)\s.*\s(lib/\S*sqlite\S*\.so)$',
     multiLine: true,
@@ -140,10 +161,3 @@ Future<Map<String, int>> _librariesInApk(String package) async {
       match[2]!: int.parse(match[1]!),
   };
 }
-
-Map<String, int> _fileSizes(Directory directory) => {
-  if (directory.existsSync())
-    for (final file in directory.listSync(recursive: true).whereType<File>())
-      p.posix.joinAll(p.split(p.relative(file.path, from: directory.path))):
-          file.lengthSync(),
-};

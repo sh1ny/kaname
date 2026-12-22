@@ -16,9 +16,9 @@ import '../workload.dart';
 
 /// Runs the commands that the browser runner gives this tab.
 ///
-/// The first tab is writer a of W6 and does all the checking. The second tab
-/// is writer b. The runner starts both before it asks either to write, so
-/// each hears what the other says.
+/// The first tab runs every step. The second is writer b of W6, and checks the
+/// whole database in W6 and W7 as well. The runner starts both before it asks
+/// either to write, so each hears what the other says.
 final class PageRun {
   late SpikeCandidate _candidate;
   late Workload _workload;
@@ -45,16 +45,6 @@ final class PageRun {
       case {'do': 'look for the saved row'}:
         final records = await (await _workload.store()).records();
         return {'found': records.any((r) => r.id == recordOf(1).id)};
-      case {'do': 'write as b'}:
-        final store = await _workload.store();
-        await _otherTab!.telling(() async {
-          await writeAfterMeeting(store, writerEntries('b'), () async {
-            _otherTab!.say('b saved');
-            await _otherTab!.hears('a saved');
-          });
-          _otherTab!.say('b done');
-        });
-        return {};
       case {'do': 'add when asked'}:
         await _otherTab!.hears('add');
         await _otherTab!.telling(() async {
@@ -63,7 +53,10 @@ final class PageRun {
         });
         return {};
       case {'do': 'step', 'step': final String step}:
-        final result = await _step(SpikeStep.parse(step));
+        final result = await _step(
+          SpikeStep.parse(step),
+          isWriterA: command['writer'] != 'b',
+        );
         return {
           'step': result.toJson(),
           'state': _state(),
@@ -113,8 +106,9 @@ final class PageRun {
     };
   }
 
-  Future<StepResult> _step(SpikeStep step) {
+  Future<StepResult> _step(SpikeStep step, {required bool isWriterA}) {
     final otherTab = _otherTab!;
+    final (me, other) = isWriterA ? ('a', 'b') : ('b', 'a');
     return switch (step) {
       SpikeStep.w1 => _workload.upgrade(),
       SpikeStep.w2 => _workload.editWithOutbox(),
@@ -124,11 +118,11 @@ final class PageRun {
       SpikeStep.w6 => _workload.twoWriters(
         (store) => otherTab.telling(
           () => Future.wait([
-            otherTab.hears('b done'),
-            writeAfterMeeting(store, writerEntries('a'), () async {
-              otherTab.say('a saved');
-              await otherTab.hears('b saved');
-            }),
+            otherTab.hears('$other done'),
+            writeAfterMeeting(store, writerEntries(me), () async {
+              otherTab.say('$me saved');
+              await otherTab.hears('$other saved');
+            }).then((_) => otherTab.say('$me done')),
           ], eagerError: true),
         ),
       ),
