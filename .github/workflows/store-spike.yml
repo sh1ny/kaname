@@ -1,0 +1,128 @@
+# Runs the local store spike on every target and keeps the result files.
+# `sync-protocol` deletes this workflow together with the spike.
+#
+# It is not a required check. A red job is a result: a step failed on that
+# target, and the uploaded files say which one.
+
+name: Store spike
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - .github/workflows/store-spike.yml
+      - spikes/kaname_store_spike/**
+      - spikes/kaname_store_spike_server/**
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: spikes/kaname_store_spike
+
+jobs:
+  native:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: linux, os: ubuntu-24.04}
+          - {target: windows, os: windows-2025}
+          - {target: macos, os: macos-15}
+          - {target: android, os: ubuntu-24.04}
+          - {target: ios, os: macos-15}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.11.8
+          cache: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # Pub's default cache location on Linux and macOS, then on Windows.
+          path: |
+            ~/.pub-cache
+            ~\AppData\Local\Pub\Cache
+          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-
+      - name: Cache the Gradle caches of the Android build
+        # As in ci.yml: Maven Central refuses repeated cold downloads.
+        if: matrix.target == 'android'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-store-spike-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+      - name: Install the Linux desktop toolchain
+        if: matrix.target == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-dev xvfb
+      - run: mise run resolve
+      - name: Run the tests
+        if: matrix.target == 'linux'
+        run: mise run store-spike:test
+      - name: Run in plain Dart
+        if: matrix.target == 'linux' && !cancelled()
+        run: mise run store-spike:vm
+      - name: Make the platform folder
+        # It also adds a widget test for another app, so the tests come first.
+        if: ${{ !cancelled() }}
+        run: mise exec -- flutter create --no-pub --platforms ${{ matrix.target }} --project-name kaname_store_spike .
+      - name: Run in the Linux app
+        if: matrix.target == 'linux' && !cancelled()
+        run: xvfb-run --auto-servernum mise run store-spike:native -- --target linux --device linux --build "linux --release"
+      - name: Run in the Windows app
+        if: matrix.target == 'windows'
+        run: mise run store-spike:native -- --target windows --device windows --build "windows --release"
+      - name: Run in the macOS app
+        if: matrix.target == 'macos'
+        run: mise run store-spike:native -- --target macos --device macos --build "macos --release"
+
+      - name: Run in the iOS simulator
+        if: matrix.target == 'ios'
+        # The newest iOS version comes last in the list.
+        run: |
+          read -r udid name < <(xcrun simctl list devices available --json |
+            jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | "\(.udid) \(.name)"')
+          xcrun simctl bootstatus "$udid" -b
+          mise run store-spike:native -- --target ios --device "$udid" --device-note "$name simulator" --build "ios --release --no-codesign"
+
+      - name: Let the emulator use hardware acceleration
+        if: matrix.target == 'android'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run in the Android emulator
+        if: matrix.target == 'android'
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          working-directory: spikes/kaname_store_spike
+          script: mise run store-spike:native -- --target android --device emulator-5554 --device-note "Android 15 (API 35) x86_64 emulator" --build "apk --release"
+
+      - name: Keep the result files
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-${{ matrix.target }}
+          path: spikes/kaname_store_spike/results/
+          if-no-files-found: error

@@ -252,6 +252,24 @@ run = [
   { task = "bench:spike:run" },
 ]
 
+# The local store spike. Its README explains the order. None of these is part
+# of `check`; `.github/workflows/store-spike.yml` runs them.
+
+[tasks."store-spike:test"]
+description = "Run the local store spike's tests; both candidates run the whole workload"
+dir = "spikes/kaname_store_spike"
+run = "flutter test"
+
+[tasks."store-spike:vm"]
+description = "Run the local store spike's workload in plain Dart and write its result files"
+dir = "spikes/kaname_store_spike"
+run = "dart run bin/run_vm.dart"
+
+[tasks."store-spike:native"]
+description = "Run the local store spike's workload in a Flutter app: mise run store-spike:native -- --target <name> --device <id>"
+dir = "spikes/kaname_store_spike"
+run = "dart run tool/run_native.dart"
+
 [tasks."server:generate"]
 description = "Run the package-local Serverpod code generation for the server and its client"
 dir = "server/kaname_server"

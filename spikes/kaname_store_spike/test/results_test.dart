@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaname_store_spike/src/data.dart';
+import 'package:kaname_store_spike/src/native/handover.dart';
 import 'package:kaname_store_spike/src/native/run_native.dart';
 import 'package:kaname_store_spike/src/result.dart';
 
@@ -30,8 +31,11 @@ void main() {
       device: deviceFacts(),
       steps: await runNative(MemoryCandidate(failUpgrade: true), directory),
     );
-    // The integration test hands the report over as JSON.
-    final received = jsonDecode(jsonEncode(report)) as Map<String, Object?>;
+    final reader = ReportReader();
+    expect(reader.add('a line of the test'), isFalse);
+    // A device log puts its own text in front.
+    reportLines(report).map((line) => 'I/flutter: $line').forEach(reader.add);
+    final received = reader.reports['memory']!;
     final file = writeResultFile(
       directory,
       report: received,
@@ -73,6 +77,15 @@ void main() {
       (written['timings']! as Map<String, Object?>)['recordPage'],
       hasLength(5),
     );
+  });
+
+  test('a report with a missing part counts as none', () {
+    final lines = reportLines({'candidate': 'drift', 'text': 'x' * 2000});
+    final reader = ReportReader();
+    lines.skip(1).forEach(reader.add);
+    expect(reader.reports, isEmpty);
+    reader.add(lines.first);
+    expect(reader.reports.keys, ['drift']);
   });
 
   test('package versions come from the lock file', () {

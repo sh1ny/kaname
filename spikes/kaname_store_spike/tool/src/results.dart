@@ -30,8 +30,11 @@ typedef HostFacts = ({
 /// Reads the facts for the package in [packageDirectory].
 ///
 /// A commit with local changes is marked, because it does not identify what
-/// ran.
-Future<HostFacts> readHostFacts(String packageDirectory) async {
+/// ran. [deviceNote] names an emulator or simulator on this machine.
+Future<HostFacts> readHostFacts(
+  String packageDirectory, {
+  String? deviceNote,
+}) async {
   final environment = Platform.environment;
   final commit = await _git(packageDirectory, ['rev-parse', 'HEAD']);
   final changes = await _git(packageDirectory, ['status', '--porcelain']);
@@ -56,7 +59,8 @@ Future<HostFacts> readHostFacts(String packageDirectory) async {
     machine:
         '$image${Platform.operatingSystem} '
         '${Platform.operatingSystemVersion}, '
-        '${Platform.numberOfProcessors} processors',
+        '${Platform.numberOfProcessors} processors'
+        '${deviceNote == null ? '' : '; $deviceNote'}',
     packages: packageVersions(
       File(p.join(packageDirectory, '..', '..', 'pubspec.lock'))
           .readAsStringSync(),
@@ -109,25 +113,33 @@ File writeResultFile(
   final timings = steps
       .where((step) => step['step'] == SpikeStep.timings.label)
       .firstOrNull;
-  directory.createSync(recursive: true);
-  return File(p.join(directory.path, '${report['candidate']}-$target.json'))
-    ..writeAsStringSync(
-      '${const JsonEncoder.withIndent('  ').convert({
-        'candidate': report['candidate'],
-        'target': target,
-        'buildMode': report['buildMode'],
-        'commit': host.commit,
-        'command': command,
-        'runUrl': host.runUrl,
-        'machine': host.machine,
-        'device': report['device'],
-        'packages': host.packages,
-        'steps': [for (final step in steps)
-          if (step != timings || step['passed'] == false) step],
-        'timings': timings?['details'],
-      })}\n',
-    );
+  return writeJson(
+    File(p.join(directory.path, '${report['candidate']}-$target.json')),
+    {
+      'candidate': report['candidate'],
+      'target': target,
+      'buildMode': report['buildMode'],
+      'commit': host.commit,
+      'command': command,
+      'runUrl': host.runUrl,
+      'machine': host.machine,
+      'device': report['device'],
+      'packages': host.packages,
+      'steps': [
+        for (final step in steps)
+          if (step != timings || step['passed'] == false) step,
+      ],
+      'timings': timings?['details'],
+    },
+  );
 }
+
+/// Writes [content] to [file] as indented JSON.
+File writeJson(File file, Map<String, Object?> content) => file
+  ..createSync(recursive: true)
+  ..writeAsStringSync(
+    '${const JsonEncoder.withIndent('  ').convert(content)}\n',
+  );
 
 /// Whether every step in [report] passed.
 bool allPassed(Map<String, Object?> report) => [
