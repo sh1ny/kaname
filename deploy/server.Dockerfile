@@ -53,6 +53,8 @@ COPY packages/kaname_esi_vault/pubspec.yaml packages/kaname_esi_vault/
 COPY packages/kaname_static_data/pubspec.yaml packages/kaname_static_data/
 COPY packages/kaname_static_data_bundle/pubspec.yaml packages/kaname_static_data_bundle/
 COPY spikes/kaname_grid_spike/pubspec.yaml spikes/kaname_grid_spike/
+COPY spikes/kaname_store_spike/pubspec.yaml spikes/kaname_store_spike/
+COPY spikes/kaname_store_spike_server/pubspec.yaml spikes/kaname_store_spike_server/
 COPY tools/kaname_tools/pubspec.yaml tools/kaname_tools/
 COPY server/kaname_client/pubspec.yaml server/kaname_client/
 COPY server/kaname_server/pubspec.yaml server/kaname_server/

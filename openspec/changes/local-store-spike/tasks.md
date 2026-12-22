@@ -21,10 +21,10 @@ The change has no specs (`skip_specs: true`), so there are no scenarios to map. 
 
 ## 1. Packages and models
 
-- [ ] 1.1 Add `spikes/kaname_store_spike` and `spikes/kaname_store_spike_server` with their `pubspec.yaml` files, pinning drift 2.35.4, drift_dev 2.35.3 and Serverpod 4.2.0. Add both to the root `pubspec.yaml`, `deploy/server.Dockerfile`, `deploy/server.Dockerfile.dockerignore` and the list in `tools/kaname_tools/test/workspace_test.dart`, one line each, and change nothing else in `deploy/`. Regenerate the lockfile and notices. Verify: `mise run resolve`, `mise run workspace`, `mise run licences`, `mise run notices:check` and `mise run test:tools` pass, and the lockfile diff only adds packages.
-- [ ] 1.2 Write the version 1 and version 2 models for both candidates: records with ADR 0008's columns, static rows and an active-build marker, then in version 2 the `note` column and the outbox. Generate the code and both migrations, and add the ignore rules from D7. Verify: `mise run analyze` and `mise run format:check` pass, and `git status --ignored` shows the JSON, SQL and generated server files as ignored.
-- [ ] 1.3 Verify A1: create a version 1 database with each candidate, add a row, and open it as version 2. Verify: a scratch run prints the row for both. If it fails, stop under the drift rule.
-- [ ] 1.4 Write the download script with the three SHA-256 values in D7. Verify: it fetches all three files, and a test with a small local fixture and a wrong hash leaves no file behind.
+- [x] 1.1 Add `spikes/kaname_store_spike` and `spikes/kaname_store_spike_server` with their `pubspec.yaml` files, pinning drift 2.35.4, drift_dev 2.35.3 and Serverpod 4.2.0. Add both to the root `pubspec.yaml`, `deploy/server.Dockerfile`, `deploy/server.Dockerfile.dockerignore` and the list in `tools/kaname_tools/test/workspace_test.dart`, one line each, and change nothing else in `deploy/`. Regenerate the lockfile and notices. Verify: `mise run resolve`, `mise run workspace`, `mise run licences`, `mise run notices:check` and `mise run test:tools` pass, and the lockfile diff only adds packages.
+- [x] 1.2 Write the version 1 and version 2 models for both candidates: records with ADR 0008's columns, static rows and an active-build marker, then in version 2 the `note` column and the outbox. Generate the code and both migrations, and add the ignore rules from D7. Verify: `mise run analyze` and `mise run format:check` pass, and `git status --ignored` shows the JSON, SQL and generated server files as ignored.
+- [x] 1.3 Verify A1: create a version 1 database with each candidate, add a row, and open it as version 2. Verify: a scratch run prints the row for both. If it fails, stop under the drift rule.
+- [x] 1.4 Write the download script with the three SHA-256 values in D7. Verify: it fetches all three files, and a test with a small local fixture and a wrong hash leaves no file behind.
 
 ## 2. The shared workload
 

@@ -1,0 +1,17 @@
+# A record with the columns every synced record has (ADR 0008).
+class: SpikeRecordRow
+table: spike_record
+database: client
+fields:
+  id: UuidValue, defaultModel=random_v7
+  owner: int
+  version: int
+  updatedAt: DateTime
+  deletedAt: DateTime?
+  title: String
+  body: String?
+  # New in version 2.
+  note: String?
+indexes:
+  spike_record_owner_idx:
+    fields: owner, updatedAt

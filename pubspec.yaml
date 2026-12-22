@@ -18,6 +18,8 @@ workspace:
   - server/kaname_client
   - server/kaname_server
   - spikes/kaname_grid_spike
+  - spikes/kaname_store_spike
+  - spikes/kaname_store_spike_server
   - tools/kaname_tools
 
 dev_dependencies:
