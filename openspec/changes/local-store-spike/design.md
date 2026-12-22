@@ -102,7 +102,7 @@ No candidate is known to miss a hard requirement. Serverpod is most at risk on H
 | W2 | Edits a record and adds an outbox entry in one transaction, then repeats with an error thrown after both writes | The first pair is saved and the second leaves no trace | H4 |
 | W3 | Saves text with quotes and emoji, an empty string and a null | Each value comes back unchanged | Basic use |
 | W4 | Reads one page of 100 records, filtered by owner, not deleted, newest first | The exact IDs in order | Basic use |
-| W5 | Imports 50,000 static rows as build 1 and makes it active. Imports build 2 and makes it active in one transaction. Starts build 3 and throws halfway. A read of the active build and its rows is started before, halfway through and after each import | Every read returns one complete build. Build 2 is active at the end. Old builds may stay | H10 |
+| W5 | Seed and activate build 1 with 50,000 rows. Import and activate build 2 in one transaction. Import build 3 and throw halfway. Start a read of the active build and its rows before, halfway through and after each replacement | Before replacing build 1, the reader sees complete build 1. During replacement it sees complete build 1 or 2. After commit it sees complete build 2. Before, during and after the failed build 3 import it sees complete build 2. Inactive builds may stay | H10 |
 | W6 | Two writers each add 100 outbox entries. Each writes one entry, waits until the other has too, and then continues. The second writer is an isolate on native targets and a second tab on the web | The whole database equals the expected contents: everything saved before, plus all 200 entries once each. On the web both tabs check this | H5, H6 |
 | W7 | Closes and reopens the database. On the web, both tabs reload | The whole database again equals the expected contents | H1, H6 |
 | W8 | Watches the outbox while an entry is added. It runs last, as a test of its own | The watch reports the new entry | P1 |
@@ -111,7 +111,7 @@ The steps do not depend on each other's success. If W1 fails, the later steps us
 
 The records carry ADR 0008's columns: a UUIDv7-shaped ID, owner, version, `updated_at` and `deleted_at`.
 
-W9 covers H7 and runs on the web only, once in a normal profile and once in a profile that blocks site data, in Chrome and in Firefox. The page first asks whether the browser can save, through the candidate's public API or else a plain browser check. Then it writes a row and reloads. H7 is met in a browser only if the answer was "yes" where the row survived and "no" where it was gone. If the blocked profile still saves, the result is unproven. Safari has no such setting that a test can switch on, so H7 in Safari stays unproven unless the build finds a way to run it, and the report cites what the documentation says.
+W9 covers H7 and runs on the web only, once in a normal profile and once in a profile that blocks site data, in Chrome and in Firefox. The page first asks whether the browser can save, through the candidate's public API or else a plain browser check. Then it writes a row and reloads. H7 is met in a browser only if the answer was "yes" where the row survived and "no" where it was gone. If the blocked profile still saves, the result is unproven. Safari has no such setting that a test can switch on, so H7 in Safari stays unproven unless the build finds a way to run it, and the report cites what the documentation says. A confirmed storage refusal on open or write in the blocked profile also establishes that saving was unavailable. It is an expected observation, not a failed step. H7 still requires detection before relying on the write and a successful persistent control run.
 
 - **Rejected:** separate tests for each candidate, because differences in the tests would look like differences in the databases. Real static data was also rejected, because it adds a download and proves nothing more.
 - **Reversal cost:** low
@@ -124,7 +124,7 @@ W9 covers H7 and runs on the web only, once in a normal profile and once in a pr
 
 | Target | Machine | What the run proves | What stays unproven | Estimate |
 |---|---|---|---|---|
-| Web | `ubuntu-24.04` with the installed Chrome and Firefox; `macos-15` with the installed Safari | W1 to W9 in the release output of `flutter build web --wasm`, with two tabs and no isolation headers. W9 in Chrome and Firefox. Each result records whether the wasm or the JavaScript build ran | Browsers on phones, private windows, and the browser clearing data after weeks | 15 min, plus 10 for Safari |
+| Web | `ubuntu-24.04` with the installed Chrome and Firefox; `macos-15` with the installed Safari | W1 to W8 in all three browsers and W9 in Chrome and Firefox, in the release output of `flutter build web --wasm`, with two tabs and no isolation headers. Each result records whether the wasm or the JavaScript build ran | Browsers on phones, private windows, and the browser clearing data after weeks | 15 min, plus 10 for Safari |
 | Windows | `windows-2025` | W1 to W8 in a debug app | Installed release app | 15 min |
 | Linux | `ubuntu-24.04` with `xvfb`; also WSL Ubuntu during the build | W1 to W8 in a debug app | Installed release app | 10 min |
 | macOS | `macos-15` | W1 to W8 in a debug app | Signed and notarised app | 15 min |
@@ -215,7 +215,7 @@ Native release builds are reported as built only. The iOS release build has no c
 | S6 | Lines in `deploy/` | One line per spike package in the server Dockerfile and its ignore file | A home for the spike outside `spikes/` | low | no | agent (Ormy, the coordinator) |
 | D1 | Package layout | One Flutter package and one models-only package | One app per candidate | low | no | agent |
 | D2 | Workload | Eight shared steps and one web check, on fixed data | Separate tests; real static data | low | yes | agent |
-| D3 | How each target is run | A separate workflow, one job per target | `ci.yml`; local machines only | low | no | agent |
+| D3 | How each target is run | A separate workflow, one job per target and a second web job for Safari | `ci.yml`; local machines only | low | no | agent |
 | D4 | Browser runner | WebDriver for all three browsers | puppeteer; `flutter drive` | low | no | agent |
 | D5 | Evidence | Run, built only or read about, with committed result files | Workflow logs only | low | yes | agent |
 | D6 | Timings and size | Measured and reported, never tested | Separate builds to measure size; a speed limit | low | no | agent |
@@ -232,7 +232,7 @@ Native release builds are reported as built only. The iOS release build has no c
 
 ## Carried constraints
 
-- **C1:** `sync-protocol` deletes both spike packages, their mise tasks, `store-spike.yml` and their entries in the server Dockerfile, its ignore file and the workspace test, and regenerates the lockfile and notices. Kind: deliberate gap. Destination: ADR 0028. The roadmap entry for change 13 repeats it, because the owner asked for it there.
+- **C1:** `sync-protocol` deletes both spike packages, both of their entries in the root `pubspec.yaml`, their mise tasks, `store-spike.yml` and their entries in the server Dockerfile, its ignore file and the workspace test, and regenerates the lockfile and notices. Kind: deliberate gap. Destination: ADR 0028. The roadmap entry for change 13 repeats it, because the owner asked for it there.
 - **C2:** What the chosen store requires of the code that uses it: where that code may live, how schema versions are made, and which packages must be upgraded together. If the choice is drift, `build_runner` is allowed for the store only, and ADR 0010's rule for app state stays. Kind: invariant. Destination: ADR 0028.
 
 ## Diagrams (FULL)
