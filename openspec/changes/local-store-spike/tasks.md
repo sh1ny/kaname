@@ -44,10 +44,10 @@ The change has no specs (`skip_specs: true`), so there are no scenarios to map. 
 
 ## 4. Web
 
-- [ ] 4.1 Write the web page that runs one named step at a time, and `tool/run_web.dart`, which serves the release build without isolation headers and drives a browser through WebDriver. Verify: W1 to W5 and W8 run in Chrome for both candidates, and the result says whether the wasm or the JavaScript build ran.
-- [ ] 4.2 Add W6 with a second tab and W7 with a reload of both tabs. Verify: both tabs check the full contents in Chrome and Firefox.
-- [ ] 4.3 Verify A3: run the same steps in Safari on `macos-15`. Verify: the result files exist. If two tabs cannot be driven, record H6 in Safari as unproven with the reason, and tell the coordinator.
-- [ ] 4.4 Verify A4, then run W9 in Chrome and Firefox with a normal profile and a blocked one. Verify: the result shows the answer the page gave and whether the row survived, for each profile and candidate.
+- [x] 4.1 Write the web page that runs one named step at a time, and `tool/run_web.dart`, which serves the release build without isolation headers and drives a browser through WebDriver. Verify: W1 to W5 and W8 run in Chrome for both candidates, and the result says whether the wasm or the JavaScript build ran.
+- [x] 4.2 Add W6 with a second tab and W7 with a reload of both tabs. Verify: both tabs check the full contents in Chrome and Firefox.
+- [x] 4.3 Verify A3: run the same steps in Safari on `macos-15`. Verify: the result files exist. If two tabs cannot be driven, record H6 in Safari as unproven with the reason, and tell the coordinator.
+- [x] 4.4 Verify A4, then run W9 in Chrome and Firefox with a normal profile and a blocked one. Verify: the result shows the answer the page gave and whether the row survived, for each profile and candidate.
 
 ## 5. Evidence and comparison
 

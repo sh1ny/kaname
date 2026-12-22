@@ -102,7 +102,9 @@ final class Workload {
     }
   }
 
-  Future<void> _compareEverything() async {
+  /// Compares the whole database, as the open store shows it, with what the
+  /// passed steps left.
+  Future<void> compareEverything() async {
     final actual = await SpikeContents.read(await store());
     final difference = SpikeContents.after(_applied).difference(actual);
     check(difference == null, 'The database differs: $difference');
@@ -288,7 +290,7 @@ final class Workload {
     await writeTogether(store);
     _applied.add(SpikeStep.w6);
     try {
-      await _compareEverything();
+      await compareEverything();
     } on Object {
       _applied.remove(SpikeStep.w6);
       rethrow;
@@ -311,7 +313,7 @@ final class Workload {
   /// W7: opens the database again and compares all of it.
   Future<StepResult> reopen() => _step(SpikeStep.w7, () async {
     await close();
-    await _compareEverything();
+    await compareEverything();
     return {
       'comparedAfter': [for (final step in _applied) step.label],
     };

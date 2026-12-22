@@ -85,28 +85,54 @@ void main() {
   });
 
   test('W9 needs a right answer where the browser saves and where not', () {
-    Map<String, Object?> run({required bool says, required bool found}) => {
+    Map<String, Object?> run(
+      bool says,
+      List<bool?> found, {
+      String? openError,
+    }) => {
       'canSave': says,
-      'found': found,
+      'openError': openError,
+      'writeError': null,
+      'afterReload': [
+        for (final found in found)
+          found == null ? {'error': 'timeout'} : {'found': found},
+      ],
     };
-    final saved = run(says: true, found: true);
-    final lost = run(says: false, found: false);
-    final wrong = run(says: true, found: false);
-    expect(savingVerdict(normal: saved, blocked: lost), SavingVerdict.met);
-    expect(savingVerdict(normal: saved, blocked: wrong), SavingVerdict.notMet);
-    expect(savingVerdict(normal: wrong, blocked: lost), SavingVerdict.notMet);
-    final refused = {
-      'canSave': false,
-      'openError': 'SecurityError: The request was denied.',
-    };
-    expect(savingVerdict(normal: saved, blocked: refused), SavingVerdict.met);
-    final broken = {'canSave': false, 'openError': 'LinkError: no such import'};
-    final savedAnyway = run(says: false, found: true);
-    for (final blocked in [saved, savedAnyway, broken, null]) {
+    final saved = run(true, [true, true]);
+    final lost = run(false, [false, false]);
+    final refused = run(false, [null, null], openError: 'SecurityError: no');
+    for (final blocked in [lost, refused]) {
+      expect(savingVerdict(normal: saved, blocked: blocked), SavingVerdict.met);
+    }
+    // A miss after either reload counts, also when the other found the row.
+    for (final found in [
+      [false, false],
+      [false, true],
+      [true, false],
+    ]) {
+      final wrong = run(true, found);
+      expect(savingVerdict(normal: wrong, blocked: lost), SavingVerdict.notMet);
+      expect(
+        savingVerdict(normal: saved, blocked: wrong),
+        SavingVerdict.notMet,
+      );
+    }
+    for (final blocked in [
+      null,
+      saved,
+      run(false, [true, true]),
+      // Nothing was written, so the missing row proves nothing.
+      run(false, [false, false], openError: 'LinkError: no such import'),
+      run(false, [null, null]),
+    ]) {
       expect(
         savingVerdict(normal: saved, blocked: blocked),
         SavingVerdict.unproven,
       );
     }
+    expect(
+      savingVerdict(normal: run(true, [null, true]), blocked: lost),
+      SavingVerdict.unproven,
+    );
   });
 }

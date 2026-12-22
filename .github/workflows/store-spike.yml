@@ -167,12 +167,14 @@ jobs:
           sudo safaridriver --enable
           mise run store-spike:web -- --browser safari
       # Records what a slow machine can cause. See the tool's own comment.
-      - name: Answer late in Chrome and Firefox
+      - name: Answer late in Chrome
         if: matrix.artifact == 'web' && !cancelled()
         working-directory: spikes/kaname_store_spike
-        run: |
-          mise exec -- dart run tool/slow_worker_check.dart --browser chrome --driver "$CHROMEWEBDRIVER/chromedriver"
-          mise exec -- dart run tool/slow_worker_check.dart --browser firefox --driver "$GECKOWEBDRIVER/geckodriver"
+        run: mise exec -- dart run tool/slow_worker_check.dart --browser chrome --driver "$CHROMEWEBDRIVER/chromedriver"
+      - name: Answer late in Firefox
+        if: matrix.artifact == 'web' && !cancelled()
+        working-directory: spikes/kaname_store_spike
+        run: mise exec -- dart run tool/slow_worker_check.dart --browser firefox --driver "$GECKOWEBDRIVER/geckodriver"
       - name: Answer late in Safari
         if: matrix.artifact == 'web-safari' && !cancelled()
         working-directory: spikes/kaname_store_spike

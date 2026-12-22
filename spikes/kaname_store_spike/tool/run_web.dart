@@ -125,8 +125,13 @@ Future<Map<String, Object?>> _runSteps(
   Object? driftStorage;
   final steps = <StepResult>[];
 
-  /// Runs [step] in tab a, together with [other].
-  Future<void> run(SpikeStep step, {Future<void> Function()? other}) async {
+  /// Runs [step] in tab a, together with [other]. Any [earlier] failure that
+  /// belongs to the step fails it as well.
+  Future<void> run(
+    SpikeStep step, {
+    Future<void> Function()? other,
+    List<String> earlier = const [],
+  }) async {
     StepResult result;
     try {
       await a.begin({'do': 'step', 'step': step.label});
@@ -144,6 +149,9 @@ Future<Map<String, Object?>> _runSteps(
       }
     } on Object catch (error) {
       result = _failed(step, '$error');
+    }
+    if (earlier.isNotEmpty) {
+      result = _failed(step, [...earlier, ?result.error].join('\n'));
     }
     steps.add(result);
     stdout.writeln('  ${step.label}: ${result.error ?? 'passed'}');
@@ -176,15 +184,6 @@ Future<Map<String, Object?>> _runSteps(
     }
   }
 
-  Future<void> startA() async {
-    try {
-      await a.load(page);
-      await a.ask(attach('a'));
-    } on Object catch (error) {
-      stdout.writeln('  The first tab did not start again: $error');
-    }
-  }
-
   Future<void> stepInB(SpikeStep step) async {
     final answer = await b!.ask({
       'do': 'step',
@@ -196,9 +195,15 @@ Future<Map<String, Object?>> _runSteps(
   }
 
   /// Runs [step] in both tabs, or fails it when tab b did not start.
-  Future<void> runWithB(SpikeStep step, Future<void> Function() inB) async {
-    if (startFailure == null) return run(step, other: inB);
-    steps.add(_failed(step, 'The second tab: $startFailure'));
+  Future<void> runWithB(
+    SpikeStep step,
+    Future<void> Function() inB, {
+    List<String> earlier = const [],
+  }) async {
+    if (startFailure == null) return run(step, other: inB, earlier: earlier);
+    steps.add(
+      _failed(step, [...earlier, 'The second tab: $startFailure'].join('\n')),
+    );
     stdout.writeln('  ${step.label}: ${steps.last.error}');
   }
 
@@ -207,21 +212,50 @@ Future<Map<String, Object?>> _runSteps(
 
   // Both tabs reload without closing the database, as a user would. Then both
   // close it and reload again, because a worker that outlived the first reload
-  // could answer from memory. After that each compares everything.
-  await startA();
-  await startB();
-  Object? closeFailure;
-  for (final tab in [a, if (startFailure == null) b!]) {
+  // could answer from memory. Each tab compares everything on the connection
+  // that each reload gave it, and W7 fails for any difference.
+  final failures = <String>[];
+  Future<void> note(String what, Future<void> Function() body) async {
     try {
-      await tab.ask({'do': 'close'});
+      await body();
     } on Object catch (error) {
-      closeFailure = error;
+      failures.add('$what: $error');
     }
   }
-  await startA();
-  await startB();
-  if (closeFailure != null) startFailure = 'It was not closed: $closeFailure';
-  await runWithB(SpikeStep.w7, () => stepInB(SpikeStep.w7));
+
+  Future<void> reloadAndCompare(String when) async {
+    await note('$when, the first tab did not start', () async {
+      await a.load(page);
+      await a.ask(attach('a'));
+    });
+    await startB();
+    if (startFailure != null) {
+      failures.add('$when, the second tab did not start: $startFailure');
+    }
+    await note(
+      '$when, the first tab',
+      () async => await a.ask({'do': 'compare'}),
+    );
+    if (startFailure == null) {
+      await note(
+        '$when, the second tab',
+        () async => await b!.ask({'do': 'compare'}),
+      );
+    }
+  }
+
+  await reloadAndCompare('After the first reload');
+  for (final (name, tab) in [
+    ('first', a),
+    if (b case final b?) ('second', b),
+  ]) {
+    await note(
+      'The $name tab did not close the database',
+      () async => await tab.ask({'do': 'close'}),
+    );
+  }
+  await reloadAndCompare('After the second reload');
+  await runWithB(SpikeStep.w7, () => stepInB(SpikeStep.w7), earlier: failures);
   await run(SpikeStep.w8);
 
   await startB();
@@ -269,22 +303,24 @@ StepResult _failed(SpikeStep step, String error) => StepResult(
 
 /// W9: asks whether the browser can save, writes a row, reloads and looks.
 ///
-/// It looks twice. The second time follows a close and another reload, so that
-/// a worker that outlived the first reload cannot answer from memory.
+/// It looks twice and keeps both answers. The second time follows a close and
+/// another reload, so that a worker that outlived the first reload cannot
+/// answer from memory.
 Future<Map<String, Object?>> _checkSaving(
   BrowserSession session,
   Uri page,
   String candidate,
 ) async {
-  final tab = _Tab(session.driver, await session.driver.window);
   final start = {
     'do': 'start',
     'candidate': candidate,
     'prefix': 'saving-$candidate',
     'alone': true,
   };
+  final looks = <Map<String, Object?>>[];
   final result = <String, Object?>{};
   try {
+    final tab = _Tab(session.driver, await session.driver.window);
     await tab.load(page);
     await tab.ask(start);
     result.addAll(await tab.ask({'do': 'ask to save'}));
@@ -292,20 +328,16 @@ Future<Map<String, Object?>> _checkSaving(
       await tab.load(page);
       await tab.ask(start);
       try {
-        result.addAll(await tab.ask({'do': 'look for the saved row'}));
+        looks.add(await tab.ask({'do': 'look for the saved row'}));
       } on Object catch (error) {
-        result
-          ..remove('found')
-          ..['lookError'] = '$error';
+        looks.add({'error': '$error'});
       }
       await tab.ask({'do': 'close'});
     }
   } on Object catch (error) {
-    result
-      ..remove('found')
-      ..['runError'] = '$error';
+    result['runError'] = '$error';
   }
-  return result;
+  return {...result, 'afterReload': looks};
 }
 
 /// Lists the files and databases that the page left in the browser.

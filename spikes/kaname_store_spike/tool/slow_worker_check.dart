@@ -4,9 +4,10 @@
 ///         [--driver <WebDriver program>] [--binary <browser>]
 ///
 /// Saves a row, reloads the page and looks for the row while messages to the
-/// workers arrive three seconds late. This is how the build found out why W7
-/// failed in Safari. It records what it sees in a result file and never fails
-/// for it.
+/// workers arrive three seconds late. It shows one way to the trace that a
+/// failed W7 left in Safari: two databases of one name in two kinds of storage.
+/// It cannot show that the workers were late in that run. It records what it
+/// sees in a result file and never fails for it.
 library;
 
 import 'dart:convert';
@@ -52,7 +53,7 @@ const done = arguments[arguments.length - 1];
     }
   } catch (e) { opfs.push(String(e)); }
   return {opfs, indexedDb: (await indexedDB.databases()).map((d) => d.name)};
-})().then(done);
+})().then(done, (error) => done({error: String(error)}));
 ''';
 
 Future<void> main(List<String> arguments) async {
@@ -70,22 +71,24 @@ Future<void> main(List<String> arguments) async {
   try {
     for (final candidate in ['drift', 'serverpod']) {
       for (final late in ['none', 'dedicated worker', 'all workers']) {
-        final session = await BrowserSession.start(
-          browser,
-          program: options.option('driver'),
-          binary: options.option('binary'),
-        );
+        final run = <String, Object?>{'candidate': candidate, 'late': late};
         try {
-          final run = {
-            'candidate': candidate,
-            'late': late,
-            ...await _look(session, server.page, candidate, late),
-          };
-          stdout.writeln(jsonEncode(run));
-          runs.add({'browser': session.version, ...run});
-        } finally {
-          await session.stop();
+          final session = await BrowserSession.start(
+            browser,
+            program: options.option('driver'),
+            binary: options.option('binary'),
+          );
+          try {
+            run['browser'] = session.version;
+            await _look(session, server.page, candidate, late, run);
+          } finally {
+            await session.stop();
+          }
+        } on Object catch (error) {
+          run['runError'] = '$error';
         }
+        stdout.writeln(jsonEncode(run));
+        runs.add(run);
       }
     }
   } finally {
@@ -102,12 +105,13 @@ Future<void> main(List<String> arguments) async {
 }
 
 /// Saves a row, reloads, and looks for it with the workers named by [late]
-/// answering late.
-Future<Map<String, Object?>> _look(
+/// answering late. Writes every answer to [run], errors included.
+Future<void> _look(
   BrowserSession session,
   Uri page,
   String candidate,
   String late,
+  Map<String, Object?> run,
 ) async {
   final driver = session.driver;
   Future<Object?> ask(Map<String, Object?> command) async {
@@ -135,16 +139,16 @@ Future<Map<String, Object?>> _look(
     'prefix': 'late-$candidate-${late.replaceAll(' ', '-')}',
     'alone': true,
   };
+  Future<Object?> storage() => driver.executeAsync(_storage, []);
+
   await load();
-  await ask(start);
-  final saved = await ask({'do': 'ask to save'});
-  await ask({'do': 'close'});
+  run['start'] = await ask(start);
+  run['saved'] = await ask({'do': 'ask to save'});
+  run['close'] = await ask({'do': 'close'});
+  run['storageBefore'] = await storage();
   await load();
   await driver.execute(_late, [late]);
-  await ask(start);
-  return {
-    'saved': saved,
-    'afterReload': await ask({'do': 'look for the saved row'}),
-    'storage': await driver.executeAsync(_storage, []),
-  };
+  run['startAgain'] = await ask(start);
+  run['afterReload'] = await ask({'do': 'look for the saved row'});
+  run['storageAfter'] = await storage();
 }

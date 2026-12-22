@@ -180,11 +180,21 @@ SavingVerdict savingVerdict({
 }
 
 /// Whether the browser saved in [run], or `null` when the run did not show it.
-bool? _saves(Map<String, Object?> run) => switch (run) {
-  {'found': final bool found} => found,
-  // The browser's own error for a page that may not store anything.
-  {'openError': final String error} || {'writeError': final String error}
-      when error.contains('SecurityError') =>
-    false,
-  _ => null,
-};
+///
+/// A missing row only counts when it was written without an error, and a saved
+/// one only when both reloads found it.
+bool? _saves(Map<String, Object?> run) {
+  final errors = [?run['openError'], ?run['writeError']];
+  if (errors.isNotEmpty) {
+    // The browser's own error for a page that may not store anything.
+    return errors.any((error) => '$error'.contains('SecurityError'))
+        ? false
+        : null;
+  }
+  final looks = [
+    for (final look in run['afterReload'] as List<Object?>? ?? const [])
+      (look! as Map<String, Object?>)['found'],
+  ];
+  if (looks.contains(false)) return false;
+  return looks.length == 2 && !looks.contains(null) ? true : null;
+}

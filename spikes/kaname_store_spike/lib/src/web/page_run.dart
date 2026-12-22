@@ -45,6 +45,9 @@ final class PageRun {
       case {'do': 'look for the saved row'}:
         final records = await (await _workload.store()).records();
         return {'found': records.any((r) => r.id == recordOf(1).id)};
+      case {'do': 'compare'}:
+        await _workload.compareEverything();
+        return {};
       case {'do': 'close'}:
         await _workload.close();
         return {};
@@ -90,9 +93,10 @@ final class PageRun {
             for (final step in applied) SpikeStep.parse(step! as String),
           },
         ), tab: tab);
+        // First, so that a tab whose database does not open can go on.
+        _otherTab = _OtherTab(_candidate.name);
         // Opened now, so that no tab opens the database while another writes.
         await _workload.store();
-        _otherTab = _OtherTab(_candidate.name);
       case {'prefix': final String prefix}:
         _workload = Workload(_candidate, prefix);
         // A profile that blocks site data blocks the channel as well.
@@ -138,10 +142,17 @@ final class PageRun {
         watchedEntry,
         (store) => store.addOutboxEntry(watchedEntry),
       ),
-      SpikeStep.w8b => _workload.watch(step, otherWatchedEntry, (_) async {
-        otherTab.say('add');
-        await otherTab.hears('added');
-      }),
+      SpikeStep.w8b =>
+        _workload
+            .watch(step, otherWatchedEntry, (_) async {
+              otherTab.say('add');
+              await otherTab.hears('added');
+            })
+            .then((result) {
+              // The other tab may still wait to be asked.
+              if (!result.passed) otherTab.sayFailed(result.error!);
+              return result;
+            }),
       SpikeStep.timings => _workload.timings(),
     };
   }
@@ -254,6 +265,9 @@ final class _OtherTab {
   Completer<void> _waitFor(String message) =>
       _heard.putIfAbsent(message, () => Completer()..future.ignore());
 
+  /// Fails whatever the other tab waits for.
+  void sayFailed(Object error) => say('$_failed: $error');
+
   void say(String message) => _channel.postMessage(message.toJS);
 
   /// Completes when the other tab has said [message], or fails when it failed.
@@ -265,7 +279,7 @@ final class _OtherTab {
     try {
       await body();
     } on Object catch (error) {
-      say('$_failed: $error');
+      sayFailed(error);
       rethrow;
     }
   }
