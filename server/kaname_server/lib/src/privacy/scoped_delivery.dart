@@ -11,9 +11,11 @@ const scopedTestTopic = Topic<ScopedMessage>(
   visibility: TopicVisibility.scoped,
 );
 
-/// A character a scoped result contains, with the ownership generation the
-/// read saw.
+/// A character a scoped result contains, with the ownership generation and
+/// the membership revision the read saw.
 ///
+/// [membership] changes whenever the character joins or leaves an account, so
+/// a character that left and came back is not the one the read saw.
 /// [requireUnblocked] records whether the read needed the character to be
 /// unblocked, as the call-log read does. The roster and saved-access reads
 /// list blocked linked characters on purpose, so they leave it `false`; the
@@ -22,6 +24,7 @@ const scopedTestTopic = Topic<ScopedMessage>(
 typedef ScopedSubject = ({
   int character,
   int generation,
+  int membership,
   bool requireUnblocked,
 });
 

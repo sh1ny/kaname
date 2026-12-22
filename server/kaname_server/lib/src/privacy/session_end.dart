@@ -11,30 +11,41 @@ abstract final class SessionEnd {
   /// Deletes the session whose reference is [ref].
   ///
   /// The delete waits on a row lock, such as an unlink's, for at most five
-  /// seconds; a database error propagates.
+  /// seconds; a database error becomes [InternalRunFailed].
   static Future<void> byReference(Session session, String ref) =>
-      session.db.transaction((transaction) async {
-        await session.db.unsafeExecute(
-          "SET LOCAL lock_timeout = '5s'",
-          transaction: transaction,
-        );
-        await session.db.unsafeExecute(
-          'DELETE FROM ${PersonalTable.esiSession.sqlName} '
-          'WHERE ref = @ref::text',
-          parameters: QueryParameters.named({'ref': ref}),
-          transaction: transaction,
-        );
-      });
+      _end(session, 'ref', ref, lockTimeout: '5s');
 
   /// Deletes the session whose bearer digest is [digest].
   ///
   /// A retry after the session is gone succeeds again; a database error
-  /// propagates.
-  static Future<void> byBearer(Session session, String digest) async {
-    await session.db.unsafeExecute(
+  /// becomes [InternalRunFailed].
+  static Future<void> byBearer(Session session, String digest) =>
+      _end(session, 'digest', digest);
+
+  /// Deletes the session whose [column] is [value], and wakes its account's
+  /// streams after the commit when there was one.
+  static Future<void> _end(
+    Session session,
+    String column,
+    String value, {
+    String? lockTimeout,
+  }) => _mutation<void>(session, null, 'esi-sso: sign-out', (open) async {
+    if (lockTimeout != null) {
+      await open.session.db.unsafeExecute(
+        "SET LOCAL lock_timeout = '$lockTimeout'",
+        transaction: open.transaction,
+      );
+    }
+    open.beginWrite();
+    final removed = await open.session.db.unsafeQuery(
       'DELETE FROM ${PersonalTable.esiSession.sqlName} '
-      'WHERE digest = @digest::text',
-      parameters: QueryParameters.named({'digest': digest}),
+      'WHERE $column = @value::text RETURNING "accountId"',
+      parameters: QueryParameters.named({'value': value}),
+      transaction: open.transaction,
     );
-  }
+    if (removed.isNotEmpty) {
+      open.sessionsEnded(removed.single.single! as int);
+    }
+    return commit(null);
+  });
 }

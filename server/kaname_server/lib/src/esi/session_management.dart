@@ -221,7 +221,7 @@ extension SessionManagement on SsoSessions {
     Session session,
     SessionKey actor,
     String? entry,
-  ) => session.db.transaction((tx) async {
+  ) => PrivacyScopes.transaction(session, (tx) async {
     await _limits(session, tx);
     final scope = await PrivacyScopes.resolve(
       session,
@@ -234,7 +234,7 @@ extension SessionManagement on SsoSessions {
       if (entry == null) {
         // The account lock serializes issuance. Use a fresh read-committed
         // statement after any wait, not the snapshot that located the actor.
-        await open.session.db.unsafeExecute(
+        final removed = await open.session.db.unsafeExecute(
           'DELETE FROM esi_session WHERE "accountId"=@account AND id<>@actor',
           parameters: QueryParameters.named({
             'account': scope.account,
@@ -242,6 +242,7 @@ extension SessionManagement on SsoSessions {
           }),
           transaction: open.transaction,
         );
+        if (removed > 0) open.sessionsEnded(scope.account);
         return commit(SessionRevokeOutcome.revokedOthers);
       }
       final removed = await open.session.db.unsafeQuery(
@@ -259,6 +260,7 @@ extension SessionManagement on SsoSessions {
         }),
         transaction: open.transaction,
       );
+      if (removed.isNotEmpty) open.sessionsEnded(scope.account);
       return commit(
         removed.isEmpty
             ? SessionRevokeOutcome.absent

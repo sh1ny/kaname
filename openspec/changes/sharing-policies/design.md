@@ -121,7 +121,7 @@ The proposal says why. What the approach builds on, under `server/kaname_server/
 - **Rejected:** A new endpoint, because it would repeat the limits, the session rules and their tests.
 - **Reversal cost:** low
 - **Important:** yes, a new right and a new view of group names
-- **Chosen by:** user for the right (S6). Agent for group names, to be confirmed at design approval.
+- **Chosen by:** user for the right (S6). Agent for group names, confirmed by the owner with the design approval on 2026-12-22 (item 621).
 
 ### D7: The privacy scope ignores audiences, and a test proves it
 
@@ -201,7 +201,7 @@ The proposal says why. What the approach builds on, under `server/kaname_server/
 | D3 | Fingerprint | Copied revision and Skills level only | Version number as revision | medium | yes | user (behaviour), agent (mechanism) |
 | D4 | Copying the setting | Once, after start or on first editor use; going back only while the site is closed | In the migration; refuse to start; restore a backup after opening | medium | yes | agent (copy), user (going back) |
 | D5 | Concurrent saves | Base version and a unique number | Policy lock; request key | low | no | agent |
-| D6 | Operations and right | Four methods on `accessControl`, one ordinary capability; editors see group names | A new endpoint | low | yes | user (right), agent (group names) |
+| D6 | Operations and right | Four methods on `accessControl`, one ordinary capability; editors see group names | A new endpoint | low | yes | user (right), agent (group names, confirmed by the owner) |
 | D7 | Privacy scope | Audiences stored, not read; a test proves it | A check that always says no | low | yes | user (behaviour), agent (shape) |
 | D8 | Session ends | One queued wake per class; membership compared at send | Close all streams; database trigger | low | no | agent |
 | D9 | App | Second Corp page, kept draft, one list of rights | A tab in Groups and access | low | no | agent |

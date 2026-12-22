@@ -128,7 +128,8 @@ final class CharacterRead {
   /// transaction (design D8).
   ///
   /// The step ends with [commit], which keeps its writes, or [abort], which
-  /// rolls them back. Faults are handled as for [refresh].
+  /// rolls them back. Wake-ups the step queued are published after the
+  /// commit. Faults are handled as for [refresh].
   Future<T> write<T>(
     Session session,
     String reason,
@@ -137,8 +138,8 @@ final class CharacterRead {
     _checkRefresh();
     var wrote = false;
     try {
-      return await session.db.transaction((transaction) async {
-        final open = Opener._(session, transaction);
+      return await _committed(session, (transaction, wakes) async {
+        final open = Opener._(session, transaction).._wakes = wakes;
         try {
           return switch (await step(open)) {
             Committed(:final value) => value,

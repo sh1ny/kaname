@@ -26,9 +26,10 @@ abstract final class Issuance {
   ///
   /// [work] ends with [commit] or [abort]. A `null` result means nothing was
   /// issued; [abort] also rolls the run's writes back and issues nothing, such as
-  /// a proof that expired while the run wrote. Actions registered with
-  /// [Opener.afterCommit] run only after the transaction commits, and their
-  /// failure is logged without changing the result. Errors from [work]
+  /// a proof that expired while the run wrote. Wake-ups the run queued are
+  /// published, and actions registered with [Opener.afterCommit] run, only
+  /// after the transaction commits, and their failure is logged without
+  /// changing the result. Errors from [work]
   /// propagate after the transaction rolls back. [settings] sets the
   /// transaction's isolation.
   static Future<Sealed<IssuedCredential>?> run(
@@ -40,8 +41,10 @@ abstract final class Issuance {
     final after = <Future<void> Function()>[];
     final IssuedCredential? issued;
     try {
-      issued = await session.db.transaction((tx) async {
-        final open = Opener._(session, tx).._afterCommit = after;
+      issued = await _committed(session, (tx, wakes) async {
+        final open = Opener._(session, tx)
+          .._afterCommit = after
+          .._wakes = wakes;
         try {
           return switch (await work(open)) {
             Committed(:final value) => value,
@@ -54,16 +57,7 @@ abstract final class Issuance {
     } on _Rollback<IssuedCredential?> {
       return null;
     }
-    for (final action in after) {
-      try {
-        await action();
-      } on Object catch (error) {
-        session.log(
-          '$reason: work after commit failed (${error.runtimeType})',
-          level: LogLevel.warning,
-        );
-      }
-    }
+    await _runAfterCommit(session, reason, after);
     if (issued == null) return null;
     return Sealed._(issued).._recipient = session;
   }

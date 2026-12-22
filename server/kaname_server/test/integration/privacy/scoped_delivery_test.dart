@@ -635,6 +635,40 @@ void main() {
       }, timeout: scopedHangGuard);
     }
 
+    test("a relinked alt's held result is not sent", () async {
+      final a = await f.signIn(409);
+      await f.addAlt(a.viewer.account, 410);
+      final mine = await f.addReceipt(a.viewer.account, 409);
+      final before = await f.addReceipt(a.viewer.account, 410);
+      final hold = Barrier();
+      final inbox = f.open(
+        a.viewer,
+        hooks: ScopedDeliveryHooks(afterRead: hold.hold),
+      );
+      await hold.reached;
+      // The alt leaves and comes back with the same owner, so its account
+      // and ownership generation read as before; only its membership moved.
+      for (final account in [null, a.viewer.account]) {
+        await f.use(
+          (s) => s.db.unsafeExecute(
+            'UPDATE esi_identity SET "accountId" = @account::bigint, '
+            '"membershipRevision" = "membershipRevision" + 1 '
+            'WHERE "characterId" = 410',
+            parameters: QueryParameters.named({'account': account}),
+          ),
+        );
+      }
+      final after = await f.addReceipt(a.viewer.account, 409);
+      hold.release();
+
+      expect(await inbox.next(), [
+        mine,
+        before,
+        after,
+      ], reason: 'the held read ended before the last receipt');
+      expect(inbox.arrived, hasLength(1));
+    }, timeout: scopedHangGuard);
+
     test('an unlink that arrives while the check holds the locks waits, '
         'so the old result is sent before it', () async {
       final a = await f.signIn(409);

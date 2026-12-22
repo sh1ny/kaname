@@ -391,6 +391,23 @@ abstract final class PrivacyScopes {
     );
   }
 
+  /// Runs [body] in a transaction that publishes its mutations' wake-ups
+  /// after it commits.
+  ///
+  /// For a path that makes its scope and runs [PrivacyScope.mutate] in one
+  /// transaction. Each such mutation is a savepoint: its wake-ups count once
+  /// the savepoint is released, and an [abort] or a fault drops them. [body]
+  /// gets no [Opener], so it reads personal data only through a scope. A
+  /// commit whose outcome is unknown publishes nothing and gates the affected
+  /// streams. Errors propagate as from a plain transaction.
+  static Future<T> transaction<T>(
+    Session session,
+    Future<T> Function(Transaction transaction) body,
+  ) => _committed(session, (transaction, wakes) {
+    _openWakes[transaction] = wakes;
+    return body(transaction);
+  });
+
   /// The right to refresh the token of [character] for the vault.
   ///
   /// Only inside a vault operation an admitted read opened for [character]
@@ -550,10 +567,11 @@ final class Opener {
   /// commits (design D2 rule 9).
   ///
   /// It is never published for a run that aborts or fails, and never for a
-  /// commit whose outcome is unknown. Only a run that owns its transaction
-  /// ([PrivacyScopes.mutateProven]) can queue one, and only when a
-  /// [ScopedWakes] is installed for the server; elsewhere this throws a
-  /// [StateError].
+  /// commit whose outcome is unknown. Only a run with a commit to follow can
+  /// queue one: [PrivacyScopes.mutateProven], [Issuance.run],
+  /// [CharacterRead.write], [SessionEnd], and a [PrivacyScope.mutate] inside
+  /// [PrivacyScopes.transaction]. It also needs a [ScopedWakes] installed for
+  /// the server; elsewhere this throws a [StateError].
   void wakeAfterCommit(ScopedMessage message) {
     _check();
     final wakes = _wakes;
@@ -564,6 +582,24 @@ final class Opener {
       throw StateError('No scoped wake-up publisher is installed.');
     }
     wakes.add(message);
+  }
+
+  /// Wakes every scoped stream of [account], because this run deleted at
+  /// least one of its live sessions (sharing-policies design D8).
+  ///
+  /// C4: Every path that deletes a live session calls this in the same run.
+  ///
+  /// It queues one wake-up for each [DataClass], as [wakeAfterCommit] does,
+  /// and each stream then checks its own session, so only the ended ones
+  /// close. A server without a [ScopedWakes] serves no scoped stream, so this
+  /// does nothing there. A run with no commit to follow throws a
+  /// [StateError].
+  void sessionsEnded(int account) {
+    _check();
+    if (ScopedWakes.of(_session) == null) return;
+    for (final dataClass in DataClass.values) {
+      wakeAfterCommit(ScopedMessage(dataClass, account));
+    }
   }
 
   /// Registers a private action that runs only after the run's transaction

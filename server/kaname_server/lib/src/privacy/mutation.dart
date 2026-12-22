@@ -149,11 +149,73 @@ Sealed<T> _issuedWith<T>(
   return outcome;
 }
 
+/// Runs [body] in a transaction of its own and publishes the wake-ups it
+/// queued once the transaction has committed.
+///
+/// When [body] throws, nothing it queued is published. When [body] ended
+/// normally and the commit then failed, the change may or may not be
+/// durable, so the publisher gates the affected pairs instead, unless
+/// [confirmedRollback] says the error is the database's own refusal. Every
+/// error is rethrown. A publication that fails is not an error: the publisher
+/// closes the streams it was for.
+Future<T> _committed<T>(
+  Session session,
+  Future<T> Function(Transaction transaction, List<ScopedMessage> wakes) body, {
+  TransactionSettings? settings,
+  bool Function(Object error)? confirmedRollback,
+}) async {
+  final wakes = <ScopedMessage>[];
+  final publisher = ScopedWakes.of(session);
+  var ended = false;
+  final T value;
+  try {
+    value = await session.db.transaction((transaction) async {
+      final value = await body(transaction, wakes);
+      ended = true;
+      return value;
+    }, settings: settings);
+    await publisher?.afterCommit?.call();
+  } on Object catch (error) {
+    if (ended &&
+        wakes.isNotEmpty &&
+        !(confirmedRollback?.call(error) ?? false)) {
+      publisher?.commitUnknown(wakes);
+    }
+    rethrow;
+  }
+  if (wakes.isNotEmpty) await publisher?._publishAfterCommit(wakes);
+  return value;
+}
+
+/// Runs the private actions a run registered for after its commit; a failure
+/// is logged under [reason] and changes nothing.
+Future<void> _runAfterCommit(
+  Session session,
+  String reason,
+  List<Future<void> Function()> actions,
+) async {
+  for (final action in actions) {
+    try {
+      await action();
+    } on Object catch (error) {
+      session.log(
+        '$reason: work after commit failed (${error.runtimeType})',
+        level: LogLevel.warning,
+      );
+    }
+  }
+}
+
+/// The wake-ups queued so far in each transaction
+/// [PrivacyScopes.transaction] holds open.
+final _openWakes = Expando<List<ScopedMessage>>();
+
 /// Runs one mutation callback and seals its outcome (design D8).
 ///
 /// With [transaction] the run is a savepoint inside it, so an abort or a
 /// fault rolls back only the run's writes; deferred constraints are checked
-/// before the savepoint is released. Without one the run owns a
+/// before the savepoint is released, and then its wake-ups join those of the
+/// [PrivacyScopes.transaction] around it. Without one the run owns a
 /// transaction. A foreign-key violation, at a statement or at settlement,
 /// becomes [onForeignKeyViolation] when the entry point names it; anything
 /// else that escapes is logged and thrown as [InternalRunFailed].
@@ -165,18 +227,14 @@ Future<Sealed<T>> _mutation<T>(
   T? onForeignKeyViolation,
 }) async {
   var wrote = false;
-  var bodyDone = false;
   IssuedCredential? issued;
   final after = transaction == null ? <Future<void> Function()>[] : null;
-  final wakes = transaction == null ? <ScopedMessage>[] : null;
-  Future<T> body(Transaction tx) async {
+  Future<T> body(Transaction tx, List<ScopedMessage>? wakes) async {
     final open = Opener._(session, tx)
       .._afterCommit = after
       .._wakes = wakes;
     try {
       final end = await work(open);
-      wrote = open._wrote;
-      bodyDone = end is Committed<T>;
       issued = end is Committed<T> ? open._issued : null;
       return switch (end) {
         Committed(:final value) => value,
@@ -190,43 +248,27 @@ Future<Sealed<T>> _mutation<T>(
 
   try {
     if (transaction == null) {
-      final T value;
-      try {
-        value = await session.db.transaction(body);
-        await ScopedWakes.of(session)?.afterCommit?.call();
-      } on Object catch (error) {
-        // The callback finished and asked to commit, then the commit
-        // failed: the change may or may not be durable. A named rejection
-        // is the database's own answer, a confirmed rollback.
-        final rejected = onForeignKeyViolation != null && _rejection(error);
-        if (bodyDone && wakes!.isNotEmpty && !rejected) {
-          ScopedWakes.of(session)?.commitUnknown(wakes);
-        }
-        rethrow;
-      }
-      if (wakes!.isNotEmpty) {
-        await ScopedWakes.of(session)?._publishAfterCommit(wakes);
-      }
-      for (final action in after!) {
-        try {
-          await action();
-        } on Object catch (error) {
-          session.log(
-            '$reason: work after commit failed (${error.runtimeType})',
-            level: LogLevel.warning,
-          );
-        }
-      }
+      final value = await _committed(
+        session,
+        body,
+        // A named rejection is the database's own answer.
+        confirmedRollback: (error) =>
+            onForeignKeyViolation != null && _rejection(error),
+      );
+      await _runAfterCommit(session, reason, after!);
       return _issuedWith(Sealed._(value), issued, session);
     }
+    final outer = _openWakes[transaction];
+    final wakes = outer == null ? null : <ScopedMessage>[];
     final savepoint = await transaction.createSavepoint();
     try {
-      final value = await body(transaction);
+      final value = await body(transaction, wakes);
       await session.db.unsafeExecute(
         'SET CONSTRAINTS ALL IMMEDIATE',
         transaction: transaction,
       );
       await savepoint.release();
+      outer?.addAll(wakes!);
       return _issuedWith(Sealed._(value), issued, session);
     } on Object {
       await savepoint.rollback();
