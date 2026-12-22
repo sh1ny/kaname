@@ -115,6 +115,22 @@ final class SharingPolicyStore {
     transaction: transaction,
   );
 
+  /// The permissions to ask EVE for, from the current version.
+  ///
+  /// While no version exists the server setting answers, and without one
+  /// nothing is asked for: `null`. Call it in the transaction that decides,
+  /// so a level change that committed before is seen (design D2).
+  static Future<ScopePolicy?> scopePolicy(
+    Session session,
+    Transaction transaction,
+  ) async => switch (await current(session, transaction)) {
+    final version? => ScopePolicy.forSkills(
+      version.esiRevision,
+      skillsScopeLevel(version.rules),
+    ),
+    null => forPod(session.serverpod)?._setting,
+  };
+
   /// Copies the setting into version 1 when no version exists, and logs what
   /// the operator has to know about the setting.
   ///

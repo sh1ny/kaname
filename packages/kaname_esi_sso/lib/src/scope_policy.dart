@@ -136,6 +136,18 @@ final class ScopePolicy {
     {ScopeClass.characterSkills: ScopeLevel.optional},
   );
 
+  /// Builds the policy of a saved sharing policy version, whose Skills rule
+  /// is [level].
+  ///
+  /// It has the [fingerprint] of the parsed setting with the same [revision]
+  /// and Skills level, so a permission given under that setting stays valid.
+  factory ScopePolicy.forSkills(int revision, ScopeLevel level) =>
+      ScopePolicy._(
+        revision,
+        {_Module.personalSkills},
+        {ScopeClass.characterSkills: level},
+      );
+
   /// Whether Skills needs no per-character consent under this policy.
   bool get requiresSkills => skillsLevel == ScopeLevel.required;
 

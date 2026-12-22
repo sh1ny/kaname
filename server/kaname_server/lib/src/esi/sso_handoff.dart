@@ -3,6 +3,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
 import '../privacy/privacy_scope.dart';
+import '../sharing/sharing_policy_store.dart';
 import 'character_permission.dart';
 import 'server_sso_grants.dart';
 import 'sso_sessions.dart';
@@ -134,13 +135,26 @@ final class SsoHandoff {
   ) async {
     if (selected != null) {
       final permission = await CharacterPermission.read(open, identity);
-      if (_grants?.capabilities(permission).read != true) return null;
+      if (!await _readable(open, permission)) return null;
     }
     final row = await ServerSsoGrants.assignment(open, identity.characterId);
     if (row == null || row.phase != 'serverHeld') return null;
     final epoch = _takeEpoch(row, identity.ownershipGeneration);
     return epoch != null && epoch < _maxGeneration ? epoch : null;
   }
+
+  /// Whether the policy in force in [open] lets [permission] be read.
+  Future<bool> _readable(Opener open, CharacterPermission permission) async =>
+      _grants
+          ?.capabilities(
+            permission,
+            await SharingPolicyStore.scopePolicy(
+              open.session,
+              open.transaction,
+            ),
+          )
+          .read ??
+      false;
 
   Future<Sealed<IssuedCredential>?> confirmTake(
     Session session,
@@ -348,8 +362,7 @@ final class SsoHandoff {
               if (permission.saved != SavedPermission.saved ||
                   permission.assignment?.vaultGeneration !=
                       row.vaultGeneration ||
-                  selected != null &&
-                      _grants?.capabilities(permission).read != true) {
+                  selected != null && !await _readable(open, permission)) {
                 return commit(SsoHandoffStatus.pending);
               }
               return commit(
@@ -519,8 +532,9 @@ final class SsoHandoff {
         SsoHandoffStatus.pending;
   }
 
-  /// Checks eligibility before the desktop stops reading. This never reserves
-  /// the target: [joinStandalone] repeats both checks after the stop.
+  /// Checks eligibility before the desktop stops reading, and that Skills is
+  /// still asked for at all. This never reserves the target:
+  /// [joinStandalone] repeats the owner and assignment checks after the stop.
   Future<Sealed<IssuedCredential>?> canJoin(
     Session session,
     SsoViewer viewer,
@@ -531,6 +545,14 @@ final class SsoHandoff {
     if (target == null ||
         target.authorityRevision != selected.authorityRevision ||
         !ssoDigestMatches(ownerFingerprint, _ownerFingerprint(target))) {
+      return commit(null);
+    }
+    final policy = await SharingPolicyStore.scopePolicy(
+      open.session,
+      open.transaction,
+    );
+    if (policy == null ||
+        policy.scopesForApproval(target.characterId, target.owner).isEmpty) {
       return commit(null);
     }
     return commit(

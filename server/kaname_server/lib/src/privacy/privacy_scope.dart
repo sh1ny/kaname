@@ -256,6 +256,11 @@ typedef LiveAuthentication = ({LiveViewer viewer, bool activityDue});
 /// runs it with an [Opener] for the path's own transaction and opens the
 /// result as the scope. No path gains a lookup, and nothing here keeps a
 /// scope after the call returns.
+///
+/// A saved audience is not permission. The sharing policy stores who may see
+/// each kind of data, but no scope reads it: every viewer sees only their own
+/// account until `member-consent` adds the member's own yes (sharing-policies
+/// design D7).
 abstract final class PrivacyScopes {
   /// Runs [lookup] in [transaction] and makes the scope it found, or returns
   /// `null` when it found no live session.

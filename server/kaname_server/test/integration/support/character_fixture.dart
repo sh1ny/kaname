@@ -21,6 +21,7 @@ import 'package:kaname_server/src/esi/sso_skills.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/network/trusted_proxies.dart';
 import 'package:kaname_server/src/privacy/privacy_scope.dart';
+import 'package:kaname_server/src/sharing/sharing_policy_store.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -108,6 +109,16 @@ final class CharacterFixture {
   Future<void> Function()? beforeExchange;
   Future<void> Function()? beforeGrantCommit;
 
+  /// Sends an expired token through the real refresh; off, every refresh
+  /// comes back unverified.
+  bool refreshes = false;
+
+  /// Runs after a read was admitted, just before its token refresh starts.
+  Future<void> Function()? beforeRefresh;
+
+  /// Lets EVE answer a refresh with a real rejection.
+  bool rejectsRefresh = false;
+
   Future<http.Response> _eve(http.Request request) async {
     const host = 'https://login.eveonline.com';
     if (request.url.path.startsWith('/.well-known/')) {
@@ -140,6 +151,9 @@ final class CharacterFixture {
     }
     exchanges++;
     await beforeExchange?.call();
+    if (rejectsRefresh && request.bodyFields['grant_type'] == 'refresh_token') {
+      return http.Response(jsonEncode({'error': 'invalid_grant'}), 400);
+    }
     final signer = JsonWebSignatureBuilder()
       ..stringContent = jsonEncode({
         'iss': 'login.eveonline.com',
@@ -245,7 +259,8 @@ final class CharacterFixture {
     );
     addTearDown(pod.stop);
     addTearDown(client.close);
-    MemberRosterStore.install(pod.pod, policy, null);
+    MemberRosterStore.install(pod.pod, null);
+    SharingPolicyStore(policy, now: () => now, report: (_) {}).bind(pod.pod);
     sessions = SsoSessions(
       now: () {
         onSessionRead?.call();
@@ -299,12 +314,15 @@ final class CharacterFixture {
       now: () => now,
       beforeGrantCommit: () async => await beforeGrantCommit?.call(),
       readKey: () => base64Encode(List.filled(32, 18)),
-      refresh: (_, _) async => const VaultRefreshUnverifiedGrant(),
+      refresh: (authorization, token) async {
+        if (!refreshes) return const VaultRefreshUnverifiedGrant();
+        await beforeRefresh?.call();
+        return use((s) => grants.refresh(s, authorization, token));
+      },
     );
     grants = ServerSsoGrants(
       sessions: sessions,
       gate: sessions.gate,
-      policy: policy,
       vault: vault,
       oauth: oauth,
       verifier: verifier,

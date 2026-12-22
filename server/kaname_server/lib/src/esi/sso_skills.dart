@@ -5,6 +5,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart' show SsoIdentityRow;
 import '../privacy/privacy_scope.dart';
+import '../sharing/sharing_policy_store.dart';
 import 'character_action.dart';
 import 'character_permission.dart';
 import 'server_sso_grants.dart';
@@ -129,7 +130,9 @@ final class ServerSsoSkills {
       if (selection != null && target.authorityRevision != selection.revision) {
         return const _Refused(403, 'staleTarget');
       }
-      if (permission == null || !_grants.capabilities(permission).read) {
+      final policy = await SharingPolicyStore.scopePolicy(session, tx);
+      if (permission == null ||
+          !_grants.capabilities(permission, policy).read) {
         return _Refused(
           403,
           permission?.saved == SavedPermission.renew

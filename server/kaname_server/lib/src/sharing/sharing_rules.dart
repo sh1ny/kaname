@@ -84,3 +84,11 @@ List<SharingRule> importedSharingRules(ScopePolicy setting) => [
     else
       _never(kind),
 ];
+
+/// How EVE's Skills permission is asked for under the stored [rules].
+ScopeLevel skillsScopeLevel(List<SharingRule> rules) =>
+    switch (completeSharingRules(rules)[SharingKind.skills.index].level) {
+      SharingLevel.required => ScopeLevel.required,
+      SharingLevel.optional => ScopeLevel.optional,
+      SharingLevel.never => ScopeLevel.never,
+    };

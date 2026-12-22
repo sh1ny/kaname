@@ -10,6 +10,7 @@ import '../network/client_identity.dart';
 import '../network/trusted_proxies.dart';
 import '../privacy/catalogue.dart';
 import '../privacy/privacy_scope.dart';
+import '../sharing/sharing_policy_store.dart';
 import 'character_action.dart';
 import 'character_permission.dart';
 import 'closing_page.dart';
@@ -598,6 +599,10 @@ final class SsoRoute {
             case CharacterDetails():
               final OwnConsequence consequence =
                   MemberRosterStore.ownConsequence(s.serverpod);
+              final ScopePolicy? policy = await SharingPolicyStore.scopePolicy(
+                s,
+                tx,
+              );
               final details = OwnRead.open(
                 s,
                 await OwnRead.run(s, scope.readKey(), (key) async {
@@ -620,7 +625,7 @@ final class SsoRoute {
               return _json(
                 200,
                 Delivery.scoped(scope, {
-                  ...grants.details(permission),
+                  ...grants.details(permission, policy),
                   'rank': effect.rank.name,
                   'remainingRank': effect.remaining.name,
                   if (effect.rank == MemberState.member &&
@@ -951,6 +956,8 @@ final class SsoRoute {
                       allow.revision != target.authorityRevision) {
                     return _staleTarget();
                   }
+                  final ScopePolicy? policy =
+                      await SharingPolicyStore.scopePolicy(session, tx);
                   grant = OwnRead.open(
                     session,
                     await OwnRead.run(
@@ -960,6 +967,7 @@ final class SsoRoute {
                         key,
                         viewer,
                         target,
+                        policy,
                         explicit: allow != null,
                       ),
                     ),
@@ -2257,9 +2265,7 @@ final class SsoRoute {
       final SsoHandoffResult result;
       switch (move) {
         case CheckJoinMove(:final owner):
-          final eligible = _grants?.permitsJoin(target) == true
-              ? await handoff.canJoin(s, viewer, target, owner)
-              : null;
+          final eligible = await handoff.canJoin(s, viewer, target, owner);
           return eligible == null
               ? _failure(403)
               : _json(200, Delivery.issue(s, eligible));

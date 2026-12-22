@@ -20,6 +20,7 @@ import 'package:kaname_server/src/esi/server_sso_grants.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/privacy/privacy_scope.dart';
+import 'package:kaname_server/src/sharing/sharing_policy_store.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -548,10 +549,10 @@ Future<Future<VaultResult<VaultBearer>> Function(int account)> _refreshable(
     '{"revision":1,"enabledModules":["personalSkills"],'
     '"classes":{"characterSkills":"required"}}',
   )!;
+  SharingPolicyStore(policy).bind(f.cookies.pod.pod);
   grants = ServerSsoGrants(
     sessions: f.cookies.sessions,
     gate: f.cookies.sessions.gate,
-    policy: policy,
     vault: vault,
     oauth: CcpOAuth(upstream, now: () => now),
     verifier: CcpJwtVerifier(

@@ -48,6 +48,7 @@ import 'package:kaname_server/src/esi/sso_route.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/esi/sso_skills.dart';
 import 'package:kaname_server/src/network/trusted_proxies.dart';
+import 'package:kaname_server/src/sharing/sharing_policy_store.dart';
 import 'package:kaname_server/src/static_data/read_work_tokens.dart';
 import 'package:kaname_server/src/static_data/report_route.dart';
 import 'package:kaname_server/src/static_data/static_data_report_reader.dart';
@@ -167,7 +168,6 @@ Future<void> main() async {
   late final grants = ServerSsoGrants(
     sessions: sessions,
     gate: sessions.gate,
-    policy: ScopePolicy.personalSkills,
     vault: vault,
     oauth: oauth,
     verifier: verifier,
@@ -263,6 +263,7 @@ Future<void> main() async {
         : null,
   );
   sessions.bind(started.pod);
+  SharingPolicyStore(ScopePolicy.personalSkills).bind(started.pod);
   bindTestAccess(started.pod);
 
   // The stand-in's held authorization pages, by the attempt's state.

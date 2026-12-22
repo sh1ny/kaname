@@ -1,9 +1,11 @@
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_esi_vault/kaname_esi_vault.dart';
+import 'package:meta/meta.dart' show visibleForTesting;
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
 import '../privacy/privacy_scope.dart';
+import '../sharing/sharing_policy_store.dart';
 import 'character_permission.dart';
 import 'proof_admission.dart';
 import 'server_esi_vault.dart';
@@ -19,13 +21,23 @@ enum OptInResult {
   refused,
 }
 
-/// Owns the confidential grant policy and generation checks at the vault edge.
+/// What a token refresh was started for: the character, its holder row and
+/// whether the policy still allows the stored grant.
+typedef _RefreshPin = ({
+  SsoIdentityRow identity,
+  SsoHolderRow holder,
+  bool permitted,
+});
+
+/// Owns the grant and generation checks at the vault edge.
+///
+/// It keeps no policy: each decision reads the current one from
+/// [SharingPolicyStore.scopePolicy] in its own transaction.
 final class ServerSsoGrants {
   /// Uses the same character gate as identity, holder transitions and ESI.
   ServerSsoGrants({
     required this._sessions,
     required this._gate,
-    required this._policy,
     required this._vault,
     required this._oauth,
     required this._verifier,
@@ -34,10 +46,6 @@ final class ServerSsoGrants {
 
   final SsoSessions _sessions;
   final SsoCharacterGate _gate;
-  final ScopePolicy? _policy;
-
-  /// The same immutable policy used to project ordered account cards.
-  ScopePolicy? get policy => _policy;
   final ServerEsiVault _vault;
   final CcpOAuth _oauth;
   final CcpJwtVerifier _verifier;
@@ -54,18 +62,13 @@ final class ServerSsoGrants {
         transaction: open.transaction,
       );
 
-  /// Check the live rules before a standalone computer stops reading.
-  bool permitsJoin(SsoIdentityRow target) =>
-      _policy?.scopesForApproval(target.characterId, target.owner).isNotEmpty ??
-      false;
-
-  /// Evaluates only the selected character's current policy and consent.
+  /// Evaluates only the selected character's consent under [policy].
   ({String policy, bool allow, bool read, bool needsRenewal}) capabilities(
     CharacterPermission permission,
+    ScopePolicy? policy,
   ) {
     final target = permission.identity;
     final row = permission.assignment;
-    final policy = _policy;
     final required = policy?.scopesFor(target.characterId, target.owner);
     final optional = policy?.scopesForApproval(
       target.characterId,
@@ -109,11 +112,15 @@ final class ServerSsoGrants {
   }
 
   /// Projects only the current character's non-secret permission state.
-  Map<String, Object?> details(CharacterPermission permission) {
+  Map<String, Object?> details(
+    CharacterPermission permission,
+    ScopePolicy? current,
+  ) {
     final target = permission.identity;
     final row = permission.assignment;
     final (policy: mode, :allow, :read, :needsRenewal) = capabilities(
       permission,
+      current,
     );
     return {
       'characterId': '${target.characterId}',
@@ -135,14 +142,15 @@ final class ServerSsoGrants {
   /// Snapshots one target. A legacy grant request has no fresh consent and
   /// therefore still requires the signer's existing opt-in for optional rules.
   ///
-  /// It reads through the caller's own account [key] (design D14).
+  /// It reads through the caller's own account [key] (design D14). The
+  /// caller reads [policy] in the same transaction.
   Future<SsoRequestedGrant?> request(
     OwnKey key,
     SsoViewer viewer,
-    SsoIdentityRow target, {
+    SsoIdentityRow target,
+    ScopePolicy? policy, {
     required bool explicit,
   }) async {
-    final policy = _policy;
     if (policy == null ||
         target.blocked ||
         target.awaitingSignIn ||
@@ -224,10 +232,8 @@ final class ServerSsoGrants {
 
   /// Disabling through a legacy client must also retire the saved credential.
   Future<bool> optIn(Session session, SsoViewer viewer, bool enabled) async {
-    final policy = _policy;
     final character = viewer.identity.characterId;
     final result = await _gate.run<bool>(character, () async {
-      if (enabled && policy == null) return false;
       return session.db.transaction((tx) async {
         // The one live lookup runs under the identity lock; the mutation
         // works on the identity it found.
@@ -252,7 +258,7 @@ final class ServerSsoGrants {
         final sealed = await found.scope.mutate<OptInResult>(
           'esi-sso: opt in',
           own,
-          (open) => _optIn(open, found.facts, enabled, policy),
+          (open) => _optIn(open, found.facts, enabled),
         );
         return Delivery.outcome<OptInResult>(sealed) == OptInResult.accepted;
       });
@@ -264,7 +270,6 @@ final class ServerSsoGrants {
     Opener open,
     SsoIdentityRow identity,
     bool enabled,
-    ScopePolicy? policy,
   ) async {
     if (!enabled) {
       final access = await CharacterPermission.read(open, identity);
@@ -280,6 +285,10 @@ final class ServerSsoGrants {
       await SsoSessions.advanceAuthority(open, identity.characterId);
       return commit(OptInResult.accepted);
     }
+    final policy = await SharingPolicyStore.scopePolicy(
+      open.session,
+      open.transaction,
+    );
     if (policy == null) return commit(OptInResult.refused);
     final assigned = await assignment(open, identity.characterId);
     if (assigned?.phase == 'deviceReserved' || assigned?.phase == 'toDevice') {
@@ -346,10 +355,7 @@ final class ServerSsoGrants {
     int browserAttempt,
   ) async {
     final identity = proven.claims;
-    final ScopePolicy? policy = _policy;
     if (identity.characterId != expected.characterId ||
-        policy == null ||
-        expected.fingerprint != policy.fingerprint ||
         !matchesGrantedScopes(expected.scopes, identity.scopes)) {
       return const GrantRefused();
     }
@@ -375,7 +381,6 @@ final class ServerSsoGrants {
             open,
             source,
             actor,
-            policy,
             expected,
             proven,
             grant,
@@ -398,7 +403,6 @@ final class ServerSsoGrants {
     Opener open,
     SessionKey source,
     SsoViewer actor,
-    ScopePolicy policy,
     SsoRequestedGrant expected,
     ProvenCharacter proven,
     CcpGrant grant,
@@ -434,6 +438,13 @@ final class ServerSsoGrants {
         expected.linkedGeneration != observed?.vaultGeneration ||
         expected.vaultGeneration != permission.vaultGeneration ||
         !admit()) {
+      return commit(const GrantRefused());
+    }
+    final policy = await SharingPolicyStore.scopePolicy(
+      open.session,
+      open.transaction,
+    );
+    if (policy == null || expected.fingerprint != policy.fingerprint) {
       return commit(const GrantRefused());
     }
     if (identity.owner != target.owner) {
@@ -525,36 +536,92 @@ final class ServerSsoGrants {
     }
   }
 
-  /// Ensures a credential can still be used under its recorded policy.
+  /// The credential of [identity] when the current policy allows its use.
+  @visibleForTesting
   Future<VaultAuthorization?> liveAuthorization(
     Opener open,
     SsoIdentityRow identity,
   ) async {
-    final policy = _policy;
-    if (identity.blocked || policy == null) return null;
     final row = await assignment(open, identity.characterId);
-    if (row == null ||
-        row.phase != 'serverHeld' ||
-        row.vaultGeneration == null) {
-      return null;
-    }
-    final permitted = await _permitted(open, identity, policy);
-    if (permitted == null ||
-        row.grantFingerprint != permitted.fingerprint ||
-        !matchesGrantedScopes(
-          permitted.scopes,
-          row.requestedScopes?.toSet() ?? const {},
-        )) {
-      return null;
-    }
-    return (
-      character: identity.characterId,
-      generation: row.vaultGeneration!,
-      holder: holder,
-    );
+    final held = _authorizationOf(identity, row);
+    return held != null && await _allows(open, identity, row!) ? held : null;
   }
 
+  /// The credential [row] holds for [identity], whatever the policy says.
+  static VaultAuthorization? _authorizationOf(
+    SsoIdentityRow identity,
+    SsoHolderRow? row,
+  ) => switch (row) {
+    SsoHolderRow(phase: 'serverHeld', :final vaultGeneration?)
+        when !identity.blocked =>
+      (
+        character: identity.characterId,
+        generation: vaultGeneration,
+        holder: holder,
+      ),
+    _ => null,
+  };
+
+  /// Whether the current policy and consent still allow the grant in [row].
+  Future<bool> _allows(
+    Opener open,
+    SsoIdentityRow identity,
+    SsoHolderRow row,
+  ) async {
+    final policy = await SharingPolicyStore.scopePolicy(
+      open.session,
+      open.transaction,
+    );
+    if (policy == null) return false;
+    final permitted = await _permitted(open, identity, policy);
+    return permitted != null &&
+        row.grantFingerprint == permitted.fingerprint &&
+        matchesGrantedScopes(
+          permitted.scopes,
+          row.requestedScopes?.toSet() ?? const {},
+        );
+  }
+
+  /// Reads the character and holder row that [authorization] belongs to, or
+  /// `null` when they no longer match it.
+  Future<({SsoIdentityRow identity, SsoHolderRow holder})?> _held(
+    Opener open,
+    VaultAuthorization authorization,
+  ) async {
+    final identity = await SsoIdentityRow.db.findFirstRow(
+      open.session,
+      where: (t) => t.characterId.equals(authorization.character),
+      transaction: open.transaction,
+    );
+    if (identity == null) return null;
+    final row = await assignment(open, identity.characterId);
+    return row != null && _authorizationOf(identity, row) == authorization
+        ? (identity: identity, holder: row)
+        : null;
+  }
+
+  /// Whether [now] still holds the grant that was pinned as [then].
+  ///
+  /// The policy isn't asked: EVE has already changed the token, so losing it
+  /// would end a permission that the policy only pauses. The closures of an
+  /// unfinished handover are bookkeeping and may differ.
+  static bool _sameGrant(
+    ({SsoIdentityRow identity, SsoHolderRow holder}) now,
+    _RefreshPin then,
+  ) =>
+      now.identity.id == then.identity.id &&
+      now.identity.owner == then.identity.owner &&
+      now.holder.grantFingerprint == then.holder.grantFingerprint &&
+      matchesGrantedScopes(
+        then.holder.requestedScopes?.toSet() ?? const {},
+        now.holder.requestedScopes?.toSet() ?? const {},
+      );
+
   /// Verifies refresh scope and retires only a still-current mismatched grant.
+  ///
+  /// A policy or opt-in that no longer allows the grant is a temporary
+  /// failure, never EVE's rejection, so the saved credential stays for the
+  /// day the level returns (sharing-policies design D3).
   Future<VaultRefreshReply> refresh(
     Session session,
     VaultAuthorization authorization,
@@ -563,20 +630,21 @@ final class ServerSsoGrants {
     // Each database step is its own entry point and transaction; the EVE
     // exchange runs in none (design D8, token refresh).
     final read = PrivacyScopes.refreshOf(authorization.character);
-    final pinned = await read.refresh(session, 'esi-sso: refresh pin', (
-      open,
-    ) async {
-      final row = await SsoIdentityRow.db.findFirstRow(
-        open.session,
-        where: (t) => t.characterId.equals(authorization.character),
-        transaction: open.transaction,
-      );
-      if (row == null || await liveAuthorization(open, row) != authorization) {
-        return null;
-      }
-      return row;
-    });
-    if (pinned == null) return const VaultRefreshUnverifiedGrant();
+    final pin = await read.refresh<_RefreshPin?>(
+      session,
+      'esi-sso: refresh pin',
+      (open) async => switch (await _held(open, authorization)) {
+        (:final identity, :final holder) => (
+          identity: identity,
+          holder: holder,
+          permitted: await _allows(open, identity, holder),
+        ),
+        null => null,
+      },
+    );
+    if (pin == null) return const VaultRefreshUnverifiedGrant();
+    if (!pin.permitted) return const VaultRefreshTemporaryFailure();
+    final pinned = pin.identity;
     final exchange = await _oauth.refresh(_registration, token);
     switch (exchange) {
       case CcpExchangeFailure.rejected:
@@ -613,21 +681,19 @@ final class ServerSsoGrants {
               }
               return const VaultRefreshUnverifiedGrant();
             }
-            final policy = _policy;
-            final permitted =
-                policy == null || result.characterId != pinned.characterId
-                ? null
-                : await read.refresh(session, 'esi-sso: refresh recheck', (
-                    open,
-                  ) async {
-                    final scopes = await _permitted(open, pinned, policy);
-                    return await liveAuthorization(open, pinned) ==
-                            authorization
-                        ? scopes
-                        : null;
-                  });
-            if (permitted == null ||
-                !matchesGrantedScopes(permitted.scopes, result.scopes)) {
+            final unchanged =
+                result.characterId == pinned.characterId &&
+                await read.refresh(session, 'esi-sso: refresh recheck', (
+                  open,
+                ) async {
+                  final now = await _held(open, authorization);
+                  return now != null && _sameGrant(now, pin);
+                });
+            if (!unchanged ||
+                !matchesGrantedScopes(
+                  pin.holder.requestedScopes?.toSet() ?? const {},
+                  result.scopes,
+                )) {
               return const VaultRefreshUnverifiedGrant();
             }
             return VaultRefreshSuccess(
