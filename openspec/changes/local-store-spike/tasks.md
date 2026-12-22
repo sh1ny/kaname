@@ -28,12 +28,12 @@ The change has no specs (`skip_specs: true`), so there are no scenarios to map. 
 
 ## 2. The shared workload
 
-- [ ] 2.1 Write the `SpikeStore` interface, the fixed data and steps W1 to W5 with their expected contents. Start each step as a failing test against an empty store. Verify: each test fails because of its own check.
-- [ ] 2.2 Write the drift store. Verify: W1 to W5 pass on Linux with `flutter test`.
-- [ ] 2.3 Write the Serverpod store. Verify: W1 to W5 pass on Linux with `flutter test`. If a step fails, find out whether the adapter or the candidate is at fault, and keep a real candidate failure as a result.
-- [ ] 2.4 Add W6 with a second isolate and the first-entry handshake, W7, and W8 as a test of its own. Verify: W6 and W7 compare every row with the expected contents for both candidates, and removing one earlier row by hand makes W6 fail.
-- [ ] 2.5 Add the result file from D5 and the timings from D6. Verify: one run writes a file per candidate with every field D5 lists, and a forced step failure still produces the file and lists the later steps.
-- [ ] 2.6 Add `bin/run_vm.dart` for the run without Flutter, and check that neither store file imports Flutter, directly or through its packages. Verify: `dart run bin/run_vm.dart` completes W1 to W8 for both candidates and writes their result files.
+- [x] 2.1 Write the `SpikeStore` interface, the fixed data and steps W1 to W5 with their expected contents. Start each step as a failing test against an empty store. Verify: each test fails because of its own check.
+- [x] 2.2 Write the drift store. Verify: W1 to W5 pass on Linux with `flutter test`.
+- [x] 2.3 Write the Serverpod store. Verify: W1 to W5 pass on Linux with `flutter test`. If a step fails, find out whether the adapter or the candidate is at fault, and keep a real candidate failure as a result.
+- [x] 2.4 Add W6 with a second isolate and the first-entry handshake, W7, and W8 as a test of its own. Verify: W6 and W7 compare every row with the expected contents for both candidates, and removing one earlier row by hand makes W6 fail.
+- [x] 2.5 Add the result file from D5 and the timings from D6. Verify: one run writes a file per candidate with every field D5 lists, and a forced step failure still produces the file and lists the later steps.
+- [x] 2.6 Add `bin/run_vm.dart` for the run without Flutter, and check that neither store file imports Flutter, directly or through its packages. Verify: `dart run bin/run_vm.dart` completes W1 to W8 for both candidates and writes their result files.
 
 ## 3. Native targets
 

@@ -1,0 +1,136 @@
+/// Writes the result files and the facts that only the host knows.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:kaname_store_spike/src/data.dart';
+import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
+
+/// The packages whose versions a result file names.
+const reportedPackages = [
+  'drift',
+  'drift_dev',
+  'serverpod_client',
+  'serverpod_database',
+  'sqlite3',
+  'sqlite3_web',
+  'sqlite_async',
+];
+
+/// What a run used, as far as the host can tell.
+typedef HostFacts = ({
+  String commit,
+  String? runUrl,
+  String machine,
+  Map<String, String> packages,
+});
+
+/// Reads the facts for the package in [packageDirectory].
+///
+/// A commit with local changes is marked, because it does not identify what
+/// ran.
+Future<HostFacts> readHostFacts(String packageDirectory) async {
+  final environment = Platform.environment;
+  final commit = await _git(packageDirectory, ['rev-parse', 'HEAD']);
+  final changes = await _git(packageDirectory, ['status', '--porcelain']);
+  final runUrl = switch (environment) {
+    {
+      'GITHUB_SERVER_URL': final server,
+      'GITHUB_REPOSITORY': final repository,
+      'GITHUB_RUN_ID': final run,
+    } =>
+      '$server/$repository/actions/runs/$run',
+    _ => null,
+  };
+  // The names GitHub gives its hosted machine images.
+  final image = switch (environment) {
+    {'ImageOS': final os, 'ImageVersion': final version} =>
+      'GitHub-hosted $os $version, ',
+    _ => '',
+  };
+  return (
+    commit: changes.isEmpty ? commit : '$commit with local changes',
+    runUrl: runUrl,
+    machine:
+        '$image${Platform.operatingSystem} '
+        '${Platform.operatingSystemVersion}, '
+        '${Platform.numberOfProcessors} processors',
+    packages: packageVersions(
+      File(p.join(packageDirectory, '..', '..', 'pubspec.lock'))
+          .readAsStringSync(),
+    ),
+  );
+}
+
+Future<String> _git(String directory, List<String> arguments) async {
+  final result = await Process.run(
+    'git',
+    arguments,
+    workingDirectory: directory,
+  );
+  if (result.exitCode != 0) {
+    throw ProcessException('git', arguments, '${result.stderr}');
+  }
+  return '${result.stdout}'.trim();
+}
+
+/// The versions of [reportedPackages] in the text of a `pubspec.lock`.
+Map<String, String> packageVersions(String lockFile) {
+  final packages = switch (loadYaml(lockFile)) {
+    {'packages': final YamlMap packages} => packages,
+    _ => throw const FormatException('pubspec.lock has no packages'),
+  };
+  return {
+    for (final name in reportedPackages)
+      name: switch (packages[name]) {
+        {'version': final String version} => version,
+        _ => throw FormatException('pubspec.lock does not name $name'),
+      },
+  };
+}
+
+/// Writes the result file of one candidate on one target.
+///
+/// [report] is what the program under test reported. The timings move out of
+/// the steps to a field of their own.
+File writeResultFile(
+  Directory directory, {
+  required Map<String, Object?> report,
+  required String target,
+  required String command,
+  required HostFacts host,
+}) {
+  final steps = [
+    for (final step in report['steps']! as List<Object?>)
+      step! as Map<String, Object?>,
+  ];
+  final timings = steps
+      .where((step) => step['step'] == SpikeStep.timings.label)
+      .firstOrNull;
+  directory.createSync(recursive: true);
+  return File(p.join(directory.path, '${report['candidate']}-$target.json'))
+    ..writeAsStringSync(
+      '${const JsonEncoder.withIndent('  ').convert({
+        'candidate': report['candidate'],
+        'target': target,
+        'buildMode': report['buildMode'],
+        'commit': host.commit,
+        'command': command,
+        'runUrl': host.runUrl,
+        'machine': host.machine,
+        'device': report['device'],
+        'packages': host.packages,
+        'steps': [for (final step in steps)
+          if (step != timings || step['passed'] == false) step],
+        'timings': timings?['details'],
+      })}\n',
+    );
+}
+
+/// Whether every step in [report] passed.
+bool allPassed(Map<String, Object?> report) => [
+  for (final step in report['steps']! as List<Object?>)
+    (step! as Map<String, Object?>)['passed'],
+].every((passed) => passed == true);

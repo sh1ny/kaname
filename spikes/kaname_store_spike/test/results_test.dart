@@ -1,0 +1,86 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kaname_store_spike/src/data.dart';
+import 'package:kaname_store_spike/src/native/run_native.dart';
+import 'package:kaname_store_spike/src/result.dart';
+
+import '../tool/src/results.dart';
+import 'fake_stores.dart';
+
+const _host = (
+  commit: 'abc',
+  runUrl: 'https://example.com/runs/1',
+  machine: 'a machine',
+  packages: {'drift': '1.0.0'},
+);
+
+void main() {
+  late Directory directory;
+  setUp(() {
+    directory = Directory.systemTemp.createTempSync('store-spike-results-');
+  });
+  tearDown(() => directory.deleteSync(recursive: true));
+
+  test('a failed step still leaves a file that lists the later ones', () async {
+    final report = runReport(
+      candidate: 'memory',
+      buildMode: 'debug',
+      device: deviceFacts(),
+      steps: await runNative(MemoryCandidate(failUpgrade: true), directory),
+    );
+    // The integration test hands the report over as JSON.
+    final received = jsonDecode(jsonEncode(report)) as Map<String, Object?>;
+    final file = writeResultFile(
+      directory,
+      report: received,
+      target: 'here',
+      command: 'run it',
+      host: _host,
+    );
+
+    final written = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+    expect(written.keys, [
+      'candidate',
+      'target',
+      'buildMode',
+      'commit',
+      'command',
+      'runUrl',
+      'machine',
+      'device',
+      'packages',
+      'steps',
+      'timings',
+    ]);
+    expect(written.values, everyElement(isNotNull));
+    final steps = [
+      for (final step in written['steps']! as List<Object?>)
+        StepResult.fromJson(step! as Map<String, Object?>),
+    ];
+    expect(
+      [for (final step in steps) step.label],
+      [
+        for (final step in SpikeStep.values)
+          if (step != SpikeStep.timings) step.label,
+      ],
+    );
+    expect(steps.first.error, contains('upgrade refused'));
+    expect(steps[1].passed, isTrue);
+    expect(allPassed(received), isFalse);
+    expect(
+      (written['timings']! as Map<String, Object?>)['recordPage'],
+      hasLength(5),
+    );
+  });
+
+  test('package versions come from the lock file', () {
+    final lock = StringBuffer('packages:\n');
+    for (final (index, name) in reportedPackages.indexed) {
+      lock.write('  $name:\n    version: "$index.0.0"\n');
+    }
+    expect(packageVersions('$lock')['drift_dev'], '1.0.0');
+    expect(() => packageVersions('packages: {}'), throwsFormatException);
+  });
+}
