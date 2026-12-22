@@ -51,6 +51,10 @@ The Specwright branch gate stopped twice in this workspace, because the `sw` bin
 - `feat/local-store-spike` was at `40c1ce1`, the same commit as `origin/main`, with a clean tree and no commits of its own.
 - No current or archived change has this name.
 
+### Approval to build
+
+On 2026-12-22 the owner approved, through the coordinator, the design at commit `84a642a`, the build, pushing this branch before the pull request so that the spike workflow can run, and opening the pull request. The approval does not cover the store choice (task 6.1), a waiver, a change to the design or the scope, or the merge. Each of those needs its own answer from the owner.
+
 ### S1: What happens to the spike code
 
 - **Choice:** merge it with the report and keep it until `sync-protocol` starts. That change deletes it, and the roadmap entry says so.
