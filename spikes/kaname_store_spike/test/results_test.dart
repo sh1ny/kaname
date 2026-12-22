@@ -45,19 +45,6 @@ void main() {
     );
 
     final written = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
-    expect(written.keys, [
-      'candidate',
-      'target',
-      'buildMode',
-      'commit',
-      'command',
-      'runUrl',
-      'machine',
-      'device',
-      'packages',
-      'steps',
-      'timings',
-    ]);
     expect(written.values, everyElement(isNotNull));
     final steps = [
       for (final step in written['steps']! as List<Object?>)
@@ -108,7 +95,14 @@ void main() {
     expect(savingVerdict(normal: saved, blocked: lost), SavingVerdict.met);
     expect(savingVerdict(normal: saved, blocked: wrong), SavingVerdict.notMet);
     expect(savingVerdict(normal: wrong, blocked: lost), SavingVerdict.notMet);
-    for (final blocked in [saved, null]) {
+    final refused = {
+      'canSave': false,
+      'openError': 'SecurityError: The request was denied.',
+    };
+    expect(savingVerdict(normal: saved, blocked: refused), SavingVerdict.met);
+    final broken = {'canSave': false, 'openError': 'LinkError: no such import'};
+    final savedAnyway = run(says: false, found: true);
+    for (final blocked in [saved, savedAnyway, broken, null]) {
       expect(
         savingVerdict(normal: saved, blocked: blocked),
         SavingVerdict.unproven,

@@ -17,5 +17,6 @@ Git ignores the files that a tool can make again. After `mise run resolve`, run 
 | The workload in plain Dart | `mise run store-spike:vm` |
 | The workload in a Flutter app | `mise run store-spike:native -- --target linux --device linux` |
 | The workload in a browser | `mise run store-spike:web -- --browser chrome`, with `--driver` and `--binary` when the programs are not on the path |
+| What a slow browser worker does to each candidate | `mise exec -- dart run tool/slow_worker_check.dart --browser chrome` |
 
 The runs write their result files to `results/`. `.github/workflows/store-spike.yml` does all of this for every target when a branch changes the spike.

@@ -45,6 +45,9 @@ final class PageRun {
       case {'do': 'look for the saved row'}:
         final records = await (await _workload.store()).records();
         return {'found': records.any((r) => r.id == recordOf(1).id)};
+      case {'do': 'close'}:
+        await _workload.close();
+        return {};
       case {'do': 'add when asked'}:
         await _otherTab!.hears('add');
         await _otherTab!.telling(() async {
@@ -79,20 +82,23 @@ final class PageRun {
           'database': final String database,
           'applied': final List<Object?> applied,
         },
+        'tab': final String tab,
       }:
         _workload = Workload.attach(_candidate, (
           database: database,
           applied: {
             for (final step in applied) SpikeStep.parse(step! as String),
           },
-        ));
+        ), tab: tab);
         // Opened now, so that no tab opens the database while another writes.
         await _workload.store();
-        _otherTab = _OtherTab(database);
+        _otherTab = _OtherTab(_candidate.name);
       case {'prefix': final String prefix}:
         _workload = Workload(_candidate, prefix);
         // A profile that blocks site data blocks the channel as well.
-        if (command['alone'] != true) _otherTab = _OtherTab(prefix);
+        if (command['alone'] != true) {
+          _otherTab = _OtherTab(_candidate.name);
+        }
       default:
         throw ArgumentError.value(command, 'command');
     }
@@ -187,10 +193,17 @@ Future<SaveAnswer> _tryIndexedDb() async {
       (open.result! as web.IDBDatabase).createObjectStore('values');
     }.toJS;
     final database = await _done(open) as web.IDBDatabase;
-    final store = database
-        .transaction('values'.toJS, 'readwrite')
-        .objectStore('values');
-    await _done(store.put('value'.toJS, 'key'.toJS));
+    final transaction = database.transaction('values'.toJS, 'readwrite');
+    final saved = Completer<void>();
+    transaction
+      ..oncomplete = (web.Event _) {
+        saved.complete();
+      }.toJS
+      ..onabort = (web.Event _) {
+        saved.completeError(StateError('${transaction.error?.message}'));
+      }.toJS;
+    transaction.objectStore('values').put('value'.toJS, 'key'.toJS);
+    await saved.future;
     database.close();
     await _done(web.window.indexedDB.deleteDatabase(name));
     return (canSave: true, how: 'a test value could be saved in IndexedDB');
@@ -211,10 +224,13 @@ Future<JSAny?> _done(web.IDBRequest request) {
   return done.future;
 }
 
-/// The other tab on the same database.
+/// The other tab, which runs the same candidate.
+///
+/// The channel is not named after the database, because a failed step gives one
+/// tab a new database before the other tab starts.
 final class _OtherTab {
-  _OtherTab(String database)
-    : _channel = web.BroadcastChannel('store-spike $database') {
+  _OtherTab(String candidate)
+    : _channel = web.BroadcastChannel('store-spike $candidate') {
     _channel.onmessage = (web.MessageEvent event) {
       final message = (event.data! as JSString).toDart;
       if (message.startsWith(_failed)) {

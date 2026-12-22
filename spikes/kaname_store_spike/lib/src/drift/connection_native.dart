@@ -19,6 +19,3 @@ Future<QueryExecutor> openDriftConnection(String path) async =>
           ..execute('PRAGMA synchronous = NORMAL');
       },
     );
-
-/// Unused on native targets, where a file always saves.
-String? get driftStorage => null;

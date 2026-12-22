@@ -162,17 +162,29 @@ enum SavingVerdict {
 
 /// Judges W9 from its run in a normal profile and in one that blocks site data.
 ///
-/// The answer must be "yes" where the row survived the reload and "no" where
-/// it did not. [blocked] is `null` when the browser has no such profile.
+/// The answer must be "yes" where the row survived the reload, and "no" where
+/// it did not or where the browser refused to store anything. A run that shows
+/// neither proves nothing. [blocked] is `null` when there was no such run.
 SavingVerdict savingVerdict({
   required Map<String, Object?> normal,
   required Map<String, Object?>? blocked,
 }) {
-  bool right(Map<String, Object?> run) => run['canSave'] == run['found'];
-  if (!right(normal) || (blocked != null && !right(blocked))) {
-    return SavingVerdict.notMet;
+  final saves = _saves(normal);
+  if (saves != null && normal['canSave'] != saves) return SavingVerdict.notMet;
+  // A blocked profile that still saves is no test of a browser that cannot.
+  if (blocked == null || _saves(blocked) != false) {
+    return SavingVerdict.unproven;
   }
-  return normal['found'] == true && blocked?['found'] == false
-      ? SavingVerdict.met
-      : SavingVerdict.unproven;
+  if (blocked['canSave'] != false) return SavingVerdict.notMet;
+  return saves == true ? SavingVerdict.met : SavingVerdict.unproven;
 }
+
+/// Whether the browser saved in [run], or `null` when the run did not show it.
+bool? _saves(Map<String, Object?> run) => switch (run) {
+  {'found': final bool found} => found,
+  // The browser's own error for a page that may not store anything.
+  {'openError': final String error} || {'writeError': final String error}
+      when error.contains('SecurityError') =>
+    false,
+  _ => null,
+};

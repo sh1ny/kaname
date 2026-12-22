@@ -62,6 +62,25 @@ void main() {
           expect(result.error, contains(recordOf(3).id));
         },
       );
+
+      test(
+        'a failing first writer ends the second one',
+        timeout: _hangGuard,
+        () async {
+          final database = p.join(directory.path, 'failing-writer.db');
+          final store = await candidate.open(database);
+          // Writer a cannot add its first entry, because it is there already.
+          final taken = writerEntries('a').first;
+          await store.addOutboxEntry(taken);
+          await expectLater(
+            writeFromTwoIsolates(store, database),
+            throwsA(anything),
+          );
+          final entries = [for (final e in await store.outbox()) e.line];
+          await store.close();
+          expect(entries, [taken.line, writerEntries('b').first.line]);
+        },
+      );
     });
   }
 

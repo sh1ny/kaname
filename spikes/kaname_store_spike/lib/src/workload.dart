@@ -22,8 +22,10 @@ final class Workload {
   Workload(this.candidate, this._prefix) : _database = _prefix, _applied = {};
 
   /// Creates a workload on the database that another workload prepared.
-  Workload.attach(this.candidate, WorkloadState state)
-    : _prefix = state.database,
+  ///
+  /// [tab] keeps the databases that two tabs make after a failure apart.
+  Workload.attach(this.candidate, WorkloadState state, {required String tab})
+    : _prefix = '${state.database}_$tab',
       _database = state.database,
       _applied = {...state.applied};
 

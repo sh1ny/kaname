@@ -41,21 +41,26 @@ StoreOpener _serverpodOpener(String database) =>
 /// Adds the entries of writer a here and those of writer b in another isolate.
 ///
 /// Each writer saves one entry and waits for the other's first entry before it
-/// goes on. Completes when both are done and the other isolate has closed its
-/// store.
+/// goes on. Completes, also with an error, once neither writes any more and the
+/// other isolate has closed its store.
 Future<void> writeFromTwoIsolates(SpikeStore store, String database) async {
   final writer = await _SecondIsolate.start(
     await openerFor(store, database),
     writerEntries('b'),
   );
   writer.go();
-  await Future.wait([
-    writer.done,
-    writeAfterMeeting(store, writerEntries('a'), () async {
-      await writer.firstSaved;
-      writer.go();
-    }),
-  ], eagerError: true);
+  final writerA = writeAfterMeeting(store, writerEntries('a'), () async {
+    await writer.firstSaved;
+    writer.go();
+  });
+  try {
+    await Future.wait([writer.done, writerA], eagerError: true);
+  } on Object {
+    writer.stop();
+    await writer.exited;
+    await writerA.then((_) {}, onError: (Object _) {});
+    rethrow;
+  }
 }
 
 /// Adds [entry] from another isolate.
@@ -75,7 +80,7 @@ Future<void> addFromOtherIsolate(
 
 /// Another isolate that has the store open and waits to be told to go on.
 final class _SecondIsolate {
-  _SecondIsolate._(this._goOn, this.firstSaved, this.done);
+  _SecondIsolate._(this._goOn, this.firstSaved, this.done, this.exited);
 
   final SendPort _goOn;
 
@@ -85,8 +90,14 @@ final class _SecondIsolate {
   /// Completes when all its entries are saved and its store is closed.
   final Future<void> done;
 
+  /// Completes when it has ended, whether it failed or not.
+  final Future<void> exited;
+
   /// Lets it pass its next stop: before the first entry, then after it.
-  void go() => _goOn.send(null);
+  void go() => _goOn.send(true);
+
+  /// Makes it close its store and end at its next stop.
+  void stop() => _goOn.send(false);
 
   static Future<_SecondIsolate> start(
     StoreOpener open,
@@ -96,6 +107,7 @@ final class _SecondIsolate {
     final ready = Completer<SendPort>();
     final firstSaved = Completer<void>()..future.ignore();
     final done = Completer<void>()..future.ignore();
+    final exited = Completer<void>();
     messages.listen((message) {
       switch (message) {
         case final SendPort port:
@@ -105,6 +117,7 @@ final class _SecondIsolate {
         // The isolate's exit message, or [error, stack] from an error.
         case null:
           messages.close();
+          exited.complete();
           if (!done.isCompleted) done.complete();
         case [final Object error, final Object? stack]:
           final trace = StackTrace.fromString('$stack');
@@ -121,7 +134,12 @@ final class _SecondIsolate {
       onExit: messages.sendPort,
       debugName: 'second writer',
     );
-    return _SecondIsolate._(await ready.future, firstSaved.future, done.future);
+    return _SecondIsolate._(
+      await ready.future,
+      firstSaved.future,
+      done.future,
+      exited.future,
+    );
   }
 
   static Future<void> _run(
@@ -129,13 +147,18 @@ final class _SecondIsolate {
   ) async {
     final goOn = ReceivePort();
     final stops = StreamIterator(goOn);
+    Future<void> waitForGo() async {
+      await stops.moveNext();
+      if (stops.current == false) throw StateError('The first writer failed');
+    }
+
     final store = await job.open();
     try {
       job.reply.send(goOn.sendPort);
-      await stops.moveNext();
+      await waitForGo();
       await writeAfterMeeting(store, job.entries, () async {
         job.reply.send('first saved');
-        await stops.moveNext();
+        await waitForGo();
       });
     } finally {
       await store.close();

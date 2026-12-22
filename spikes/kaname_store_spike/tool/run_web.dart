@@ -4,7 +4,8 @@
 ///         [--driver <WebDriver program>] [--binary <browser>]
 ///
 /// Build the page first (README). Writes one result file per candidate and
-/// exits with 1 when a step or the check for saving fails.
+/// exits with 1 when a step or the check for saving fails. A failure of the
+/// browser or the driver never stops the other candidate's run.
 library;
 
 import 'dart:async';
@@ -18,6 +19,7 @@ import 'package:path/path.dart' as p;
 import 'package:webdriver/async_io.dart' hide Browser;
 
 import 'src/browser.dart';
+import 'src/page_server.dart';
 import 'src/results.dart';
 
 Future<void> main(List<String> arguments) async {
@@ -42,26 +44,37 @@ Future<void> main(List<String> arguments) async {
 
   final package = p.dirname(p.dirname(p.fromUri(Platform.script)));
   final host = await readHostFacts(package);
-  final server = await _PageServer.start(package);
+  final server = await PageServer.start(package);
   try {
     for (final candidate in ['drift', 'serverpod']) {
       stdout.writeln('$candidate in ${browser.name}');
-      final session = await start();
-      final Map<String, Object?> report;
-      final Map<String, Object?> normal;
+      Map<String, Object?>? report;
+      Map<String, Object?>? normal;
       try {
-        report = await _runSteps(session, server.page, candidate);
-        normal = await _checkSaving(session, server.page, candidate);
-      } finally {
-        await session.stop();
-      }
-      Map<String, Object?>? blocked;
-      if (browser.canBlockSiteData) {
-        final session = await start(blockSiteData: true);
+        final session = await start();
         try {
-          blocked = await _checkSaving(session, server.page, candidate);
+          report = await _runSteps(session, server.page, candidate);
+          normal = await _checkSaving(session, server.page, candidate);
         } finally {
           await session.stop();
+        }
+      } on Object catch (error, stack) {
+        stdout.writeln('  the browser failed: $error\n$stack');
+        exitCode = 1;
+      }
+      if (report == null) continue;
+      normal ??= {'runError': 'not run'};
+      Map<String, Object?>? blocked;
+      if (browser.canBlockSiteData) {
+        try {
+          final session = await start(blockSiteData: true);
+          try {
+            blocked = await _checkSaving(session, server.page, candidate);
+          } finally {
+            await session.stop();
+          }
+        } on Object catch (error) {
+          blocked ??= {'runError': '$error'};
         }
       }
       final verdict = savingVerdict(normal: normal, blocked: blocked);
@@ -81,7 +94,12 @@ Future<void> main(List<String> arguments) async {
         host: host,
       );
       stdout.writeln('  wrote ${p.relative(file.path)}');
-      if (!allPassed(report) || verdict == SavingVerdict.notMet) exitCode = 1;
+      if (!allPassed(report) ||
+          verdict == SavingVerdict.notMet ||
+          normal.containsKey('runError') ||
+          (blocked?.containsKey('runError') ?? false)) {
+        exitCode = 1;
+      }
     }
   } finally {
     await server.stop();
@@ -131,10 +149,11 @@ Future<Map<String, Object?>> _runSteps(
     stdout.writeln('  ${step.label}: ${result.error ?? 'passed'}');
   }
 
-  Map<String, Object?> attach() => {
+  Map<String, Object?> attach(String tab) => {
     'do': 'start',
     'candidate': candidate,
     'state': state,
+    'tab': tab,
   };
 
   await run(SpikeStep.w1);
@@ -143,22 +162,35 @@ Future<Map<String, Object?>> _runSteps(
   await run(SpikeStep.w4);
   await run(SpikeStep.w5);
 
-  final b = await _Tab.open(driver);
   // A tab that cannot start fails the steps that need it, not the whole run.
+  _Tab? b;
   Object? startFailure;
   Future<void> startB() async {
     startFailure = null;
     try {
-      await b.load(page);
-      await b.ask(attach());
+      final tab = b ??= await _Tab.open(driver);
+      await tab.load(page);
+      await tab.ask(attach('b'));
     } on Object catch (error) {
       startFailure = error;
     }
   }
 
+  Future<void> startA() async {
+    try {
+      await a.load(page);
+      await a.ask(attach('a'));
+    } on Object catch (error) {
+      stdout.writeln('  The first tab did not start again: $error');
+    }
+  }
+
   Future<void> stepInB(SpikeStep step) async {
-    await b.begin({'do': 'step', 'step': step.label, 'writer': 'b'});
-    final answer = await b.answer();
+    final answer = await b!.ask({
+      'do': 'step',
+      'step': step.label,
+      'writer': 'b',
+    });
     final result = StepResult.fromJson(answer['step']! as Map<String, Object?>);
     if (!result.passed) throw StateError(result.error!);
   }
@@ -173,38 +205,55 @@ Future<Map<String, Object?>> _runSteps(
   await startB();
   await runWithB(SpikeStep.w6, () => stepInB(SpikeStep.w6));
 
-  // Both tabs reload, then each compares everything.
-  await a.load(page);
+  // Both tabs reload without closing the database, as a user would. Then both
+  // close it and reload again, because a worker that outlived the first reload
+  // could answer from memory. After that each compares everything.
+  await startA();
   await startB();
-  try {
-    await a.ask(attach());
-  } on Object catch (error) {
-    stdout.writeln('  The first tab did not start again: $error');
+  Object? closeFailure;
+  for (final tab in [a, if (startFailure == null) b!]) {
+    try {
+      await tab.ask({'do': 'close'});
+    } on Object catch (error) {
+      closeFailure = error;
+    }
   }
+  await startA();
+  await startB();
+  if (closeFailure != null) startFailure = 'It was not closed: $closeFailure';
   await runWithB(SpikeStep.w7, () => stepInB(SpikeStep.w7));
   await run(SpikeStep.w8);
 
   await startB();
   await runWithB(
     SpikeStep.w8b,
-    () async => await b.ask({'do': 'add when asked'}),
+    () async => await b!.ask({'do': 'add when asked'}),
   );
   await run(SpikeStep.timings);
 
-  await a.focus();
+  Future<Object?> fact(Future<Object?> Function() read) async {
+    try {
+      await a.focus();
+      return await read();
+    } on Object catch (error) {
+      return 'not read: $error';
+    }
+  }
+
   return runReport(
     candidate: candidate,
     buildMode: 'release',
     device: {
       'browser': session.version,
-      'userAgent': await driver.execute('return navigator.userAgent', []),
+      'userAgent': await fact(
+        () => driver.execute('return navigator.userAgent', []),
+      ),
       'renderer': renderer,
-      'crossOriginIsolated': await driver.execute(
-        'return window.crossOriginIsolated',
-        [],
+      'crossOriginIsolated': await fact(
+        () => driver.execute('return window.crossOriginIsolated', []),
       ),
       'driftStorage': driftStorage,
-      'storage': await driver.executeAsync(_listStorage, []),
+      'storage': await fact(() => driver.executeAsync(_listStorage, [])),
     },
     steps: steps,
   );
@@ -219,6 +268,9 @@ StepResult _failed(SpikeStep step, String error) => StepResult(
 );
 
 /// W9: asks whether the browser can save, writes a row, reloads and looks.
+///
+/// It looks twice. The second time follows a close and another reload, so that
+/// a worker that outlived the first reload cannot answer from memory.
 Future<Map<String, Object?>> _checkSaving(
   BrowserSession session,
   Uri page,
@@ -231,19 +283,29 @@ Future<Map<String, Object?>> _checkSaving(
     'prefix': 'saving-$candidate',
     'alone': true,
   };
-  await tab.load(page);
-  await tab.ask(start);
-  final asked = await tab.ask({'do': 'ask to save'});
-  await tab.load(page);
-  await tab.ask(start);
+  final result = <String, Object?>{};
   try {
-    return {
-      ...asked,
-      ...await tab.ask({'do': 'look for the saved row'}),
-    };
+    await tab.load(page);
+    await tab.ask(start);
+    result.addAll(await tab.ask({'do': 'ask to save'}));
+    for (var reload = 0; reload < 2; reload++) {
+      await tab.load(page);
+      await tab.ask(start);
+      try {
+        result.addAll(await tab.ask({'do': 'look for the saved row'}));
+      } on Object catch (error) {
+        result
+          ..remove('found')
+          ..['lookError'] = '$error';
+      }
+      await tab.ask({'do': 'close'});
+    }
   } on Object catch (error) {
-    return {...asked, 'found': false, 'lookError': '$error'};
+    result
+      ..remove('found')
+      ..['runError'] = '$error';
   }
+  return result;
 }
 
 /// Lists the files and databases that the page left in the browser.
@@ -327,51 +389,5 @@ look();
   Future<Map<String, Object?>> ask(Map<String, Object?> command) async {
     await begin(command);
     return answer();
-  }
-}
-
-/// Serves the built page without isolation headers, like the app's web host.
-final class _PageServer {
-  _PageServer._(this._process, this.page);
-
-  final Process _process;
-
-  /// Where the page is.
-  final Uri page;
-
-  static Future<_PageServer> start(String package) async {
-    final root = p.dirname(p.dirname(package));
-    final process = await Process.start(Platform.resolvedExecutable, [
-      p.join(root, 'tools', 'kaname_tools', 'bin', 'kaname_tools.dart'),
-      'serve',
-      p.join(package, 'build', 'web'),
-      '--port',
-      '0',
-      '--no-isolation',
-    ], workingDirectory: root);
-    final address = Completer<Uri>();
-    unawaited(
-      process.exitCode.then((code) {
-        if (!address.isCompleted) {
-          address.completeError(StateError('The web server exited with $code'));
-        }
-      }),
-    );
-    process.stderr.transform(utf8.decoder).listen(stderr.write);
-    process.stdout
-        .transform(utf8.decoder)
-        .transform(const LineSplitter())
-        .listen((line) {
-          final match = RegExp(r'http://\S+').firstMatch(line);
-          if (match != null && !address.isCompleted) {
-            address.complete(Uri.parse(match[0]!));
-          }
-        });
-    return _PageServer._(process, await address.future);
-  }
-
-  Future<void> stop() async {
-    _process.kill();
-    await _process.exitCode;
   }
 }
