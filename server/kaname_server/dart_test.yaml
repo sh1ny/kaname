@@ -6,3 +6,8 @@ tags:
   # Imports CCP's latest build (about 100 MB) into a scratch database. Opt-in:
   # `mise run test:sde-live`; excluded from `test:server:server` and from CI.
   sde-live: {}
+  # The settlement gate waits on Postgres's cluster-wide snapshot xmin, so a
+  # transaction another test file holds open keeps it closed (design D4).
+  # `mise run test:server:settlement` runs these files on a cluster of their
+  # own, one file at a time; `test:server:server` excludes them.
+  settlement-gate: {}

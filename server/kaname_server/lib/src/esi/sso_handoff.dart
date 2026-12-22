@@ -2,6 +2,7 @@ import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import '../privacy/privacy_scope.dart';
 import 'character_permission.dart';
 import 'server_sso_grants.dart';
 import 'sso_sessions.dart';
@@ -14,13 +15,18 @@ sealed class SsoHandoffResult {
 /// The selected device may authorize after the server park commits.
 final class SsoDeviceReservation extends SsoHandoffResult {
   /// Identifies one parked assignment, not an upstream grant.
-  const SsoDeviceReservation(this.generation, this.ownerFingerprint);
+  ///
+  /// The assignment generation and the owner fingerprint travel sealed and
+  /// go out only to the request that proved the handoff (design D11).
+  const SsoDeviceReservation(this._credential);
 
-  /// The assignment generation the original device must return.
-  final int generation;
+  final Sealed<IssuedCredential> _credential;
 
-  /// Digest of the positive CCP character ID and signed owner claim.
-  final String ownerFingerprint;
+  /// The sealed `generation` (the assignment generation the original device
+  /// must return) and `ownerFingerprint` (digest of the positive CCP character
+  /// ID and signed owner claim), opened with [Delivery.issue] by the request
+  /// the reservation was issued to.
+  Sealed<IssuedCredential> get credential => _credential;
 }
 
 /// The bounded next action, without device or secret diagnostics.
@@ -78,82 +84,104 @@ final class SsoHandoff {
   ) => _take(session, viewer, proof);
 
   /// Snapshots the epoch at which this viewer can start a fenced take.
-  Future<int?> prepareTake(
+  ///
+  /// The handoff's own repeatable-read live check is the scope the epoch is
+  /// delivered under (design D6): `sourceEpoch` is an own-character result.
+  /// `null` means the viewer cannot start one.
+  Future<({PrivacyScope scope, int epoch})?> prepareTake(
     Session session,
     SsoViewer viewer, {
     SsoIdentityRow? selected,
   }) => session.db.transaction(
     (tx) async {
-      final budget = CharacterBudget(_now);
-      await budget.limit(session, tx);
-      final identity = await _live(
+      await CharacterBudget(_now).limitIn(session, tx);
+      return switch (await PrivacyScopes.resolveWithFacts<int?>(
         session,
-        viewer,
-        selected: selected,
-        transaction: tx,
-      );
-      if (identity == null) return null;
-      if (selected != null) {
-        final permission = await CharacterPermission.read(
-          session,
-          tx,
-          identity,
-        );
-        if (_grants?.capabilities(permission).read != true) return null;
-      }
-      final row = await ServerSsoGrants.assignment(
-        session,
-        identity.characterId,
-        transaction: tx,
-      );
-      if (row == null || row.phase != 'serverHeld') return null;
-      final epoch = _takeEpoch(row, identity.ownershipGeneration);
-      return epoch != null && epoch < _maxGeneration ? epoch : null;
+        tx,
+        null,
+        (open) => _takeFacts(open, viewer, selected),
+      )) {
+        (:final scope, facts: final int epoch) => (scope: scope, epoch: epoch),
+        _ => null,
+      };
     },
     settings: const TransactionSettings(
       isolationLevel: IsolationLevel.repeatableRead,
     ),
   );
 
-  /// Confirms fresh activation from the exact current, completed Take.
-  ///
-  /// Session and holder checks share one snapshot. Earlier ownership cannot
-  /// activate even if the owner hash matches again. Return does not use this
-  /// check; a denial leaves the assignment and proof unchanged.
-  Future<bool> confirmTake(
+  /// The live viewer and, as its facts, the epoch [selected] (or the signing
+  /// character) can start a take from, read in the lookup's snapshot.
+  Future<({LiveViewer viewer, bool targetOwned, int? facts})?> _takeFacts(
+    Opener open,
+    SsoViewer viewer,
+    SsoIdentityRow? selected,
+  ) async {
+    final found = await _liveTarget(open, viewer, selected: selected);
+    if (found == null) return null;
+    final (:live, :identity) = found;
+    return (
+      viewer: live,
+      targetOwned: false,
+      facts: identity == null ? null : await _epochOf(open, identity, selected),
+    );
+  }
+
+  Future<int?> _epochOf(
+    Opener open,
+    SsoIdentityRow identity,
+    SsoIdentityRow? selected,
+  ) async {
+    if (selected != null) {
+      final permission = await CharacterPermission.read(open, identity);
+      if (_grants?.capabilities(permission).read != true) return null;
+    }
+    final row = await ServerSsoGrants.assignment(open, identity.characterId);
+    if (row == null || row.phase != 'serverHeld') return null;
+    final epoch = _takeEpoch(row, identity.ownershipGeneration);
+    return epoch != null && epoch < _maxGeneration ? epoch : null;
+  }
+
+  Future<Sealed<IssuedCredential>?> confirmTake(
     Session session,
     String bearer,
     String proof,
     int generation,
     String ownerFingerprint,
-  ) => session.db.transaction(
-    (tx) async {
-      await session.db.unsafeExecute(
+  ) => Issuance.run(
+    session,
+    'esi-sso: confirm take',
+    (open) async {
+      await open.session.db.unsafeExecute(
         "SET LOCAL statement_timeout = '10s'",
-        transaction: tx,
+        transaction: open.transaction,
       );
       final viewer = await _sessions.viewerForRefresh(
-        session,
+        open.session,
         bearer,
-        transaction: tx,
+        transaction: open.transaction,
       );
       if (viewer == null ||
           !ssoDigestMatches(
             ownerFingerprint,
             _ownerFingerprint(viewer.identity),
           )) {
-        return false;
+        return commit(null);
       }
       final row = await ServerSsoGrants.assignment(
-        session,
+        open,
         viewer.identity.characterId,
-        transaction: tx,
       );
-      return row != null &&
-          row.phase == 'deviceReserved' &&
-          row.generation == generation &&
-          row.takeOwnershipGeneration == viewer.identity.ownershipGeneration &&
-          _matches(row, ssoDigest(proof));
+      return commit(
+        row != null &&
+                row.phase == 'deviceReserved' &&
+                row.generation == generation &&
+                row.takeOwnershipGeneration ==
+                    viewer.identity.ownershipGeneration &&
+                _matches(row, ssoDigest(proof))
+            ? _confirmed
+            : null,
+      );
     },
     settings: const TransactionSettings(
       isolationLevel: IsolationLevel.repeatableRead,
@@ -161,38 +189,35 @@ final class SsoHandoff {
   );
 
   /// Confirms against the same target revision captured before local EVE approval.
-  Future<bool> confirmSelected(
+  Future<Sealed<IssuedCredential>?> confirmSelected(
     Session session,
     SsoViewer viewer,
     SsoIdentityRow selected,
     String proof,
     int generation,
     String ownerFingerprint,
-  ) => session.db.transaction(
-    (tx) async {
+  ) => Issuance.run(
+    session,
+    'esi-sso: confirm selected take',
+    (open) async {
       final budget = CharacterBudget(_now);
-      await budget.limit(session, tx);
-      final target = await _live(
-        session,
-        viewer,
-        selected: selected,
-        transaction: tx,
-      );
+      await budget.limit(open);
+      final target = await _liveIn(open, viewer, selected: selected);
       if (target == null ||
           !ssoDigestMatches(ownerFingerprint, _ownerFingerprint(target))) {
-        return false;
+        return commit(null);
       }
-      final row = await ServerSsoGrants.assignment(
-        session,
-        target.characterId,
-        transaction: tx,
-      );
+      final row = await ServerSsoGrants.assignment(open, target.characterId);
       budget.remaining();
-      return row != null &&
-          row.phase == 'deviceReserved' &&
-          row.generation == generation &&
-          row.takeOwnershipGeneration == target.ownershipGeneration &&
-          _matches(row, ssoDigest(proof));
+      return commit(
+        row != null &&
+                row.phase == 'deviceReserved' &&
+                row.generation == generation &&
+                row.takeOwnershipGeneration == target.ownershipGeneration &&
+                _matches(row, ssoDigest(proof))
+            ? _confirmed
+            : null,
+      );
     },
     settings: const TransactionSettings(
       isolationLevel: IsolationLevel.repeatableRead,
@@ -247,13 +272,15 @@ final class SsoHandoff {
     _gate.pause(character);
     try {
       if (_gate.isMutating(character)) return SsoHandoffStatus.pending;
-      final identity = await _live(session, viewer, selected: selected);
-      if (identity == null) return SsoHandoffStatus.blocked;
+      final own = await _ownTarget(session, viewer, selected, ssoDigest(proof));
+      if (own == null || own.identity.characterId != character) {
+        return SsoHandoffStatus.blocked;
+      }
+      final (:identity, :assigned, :read) = own;
       final ownership = identity.ownershipGeneration;
       // Without an epoch, a post-transfer request cannot prove that it is
       // new or report a prior outcome. It must not change the assignment.
       if (intent == null && ownership != 0) return SsoHandoffStatus.pending;
-      final assigned = await ServerSsoGrants.assignment(session, character);
       if (assigned == null) {
         return intent == null
             ? SsoHandoffStatus.blocked
@@ -281,24 +308,25 @@ final class SsoHandoff {
       switch (row.phase) {
         case 'deviceReserved':
           if (!_matches(row, digest)) return SsoHandoffStatus.blocked;
-          if (!await confirmSelected(
-            session,
-            viewer,
-            identity,
-            proof,
-            row.generation,
-            _ownerFingerprint(identity),
-          )) {
+          if (await confirmSelected(
+                session,
+                viewer,
+                identity,
+                proof,
+                row.generation,
+                _ownerFingerprint(identity),
+              ) ==
+              null) {
             return SsoHandoffStatus.pending;
           }
-          return _reservation(row, identity);
+          return await _reservation(session, row, identity);
         case 'serverHeld':
           if (row.generation >= _maxGeneration || row.vaultGeneration == null) {
             return intent == null
                 ? SsoHandoffStatus.blocked
                 : await _closeTake(session, viewer, row, selected);
           }
-          current = await _inspectHolder(character);
+          current = await _inspectHolder(read);
           if (current == null) return SsoHandoffStatus.pending;
           // Leave serverHeld intact so confidential reauthorization can
           // repair an interrupted vault/assignment write.
@@ -308,33 +336,36 @@ final class SsoHandoff {
                 ? SsoHandoffStatus.blocked
                 : await _closeTake(session, viewer, row, selected);
           }
-          final started = await session.db.transaction((tx) async {
-            final access = await _locked(session, tx, viewer, selected);
-            if (access == null ||
-                access.authorityRevision != identity.authorityRevision) {
-              return false;
-            }
-            final permission = await CharacterPermission.read(
-              session,
-              tx,
-              access,
-            );
-            if (permission.saved != SavedPermission.saved ||
-                permission.assignment?.vaultGeneration != row.vaultGeneration ||
-                selected != null &&
-                    _grants?.capabilities(permission).read != true) {
-              return false;
-            }
-            return _cas(
-              session,
-              row,
-              transaction: tx,
-              phase: 'toDevice',
-              generation: row.generation + 1,
-              digest: digest,
-              takeOwnership: ownership,
-            );
-          });
+          final started = _step(
+            await _mutate(session, viewer, selected, 'esi-sso: take start', (
+              Opener open,
+              SsoIdentityRow access,
+            ) async {
+              if (access.authorityRevision != identity.authorityRevision) {
+                return commit(SsoHandoffStatus.pending);
+              }
+              final permission = await CharacterPermission.read(open, access);
+              if (permission.saved != SavedPermission.saved ||
+                  permission.assignment?.vaultGeneration !=
+                      row.vaultGeneration ||
+                  selected != null &&
+                      _grants?.capabilities(permission).read != true) {
+                return commit(SsoHandoffStatus.pending);
+              }
+              return commit(
+                await _cas(
+                      open,
+                      row,
+                      phase: 'toDevice',
+                      generation: row.generation + 1,
+                      digest: digest,
+                      takeOwnership: ownership,
+                    )
+                    ? SsoHandoffStatus.released
+                    : SsoHandoffStatus.pending,
+              );
+            }),
+          );
           if (!started) {
             return SsoHandoffStatus.pending;
           }
@@ -350,7 +381,7 @@ final class SsoHandoff {
           return SsoHandoffStatus.blocked;
       }
       if (_gate.isBusy(character)) return SsoHandoffStatus.pending;
-      current ??= await _inspectHolder(character);
+      current ??= await _inspectHolder(read);
       if (current == null) return SsoHandoffStatus.pending;
       final observedGeneration = row.vaultGeneration;
       if (current.authorization.holder != ServerSsoGrants.holder ||
@@ -362,70 +393,69 @@ final class SsoHandoff {
         return SsoHandoffStatus.pending;
       }
       if (current.status != VaultStatus.parked) {
-        final park = await _vault.park(current.authorization);
+        final authorization = current.authorization;
+        final park = await read.vault(() => _vault.park(authorization));
         if (park is! VaultSuccess<VaultAuthorization> ||
             park.value.generation != current.authorization.generation + 1) {
           return SsoHandoffStatus.pending;
         }
       }
       if (_beforeReservation case final probe?) await probe();
-      final completed = await session.db.transaction((tx) async {
-        final target = await _locked(session, tx, viewer, selected);
-        if (target == null ||
-            target.authorityRevision !=
-                identity.authorityRevision +
-                    (assigned.phase == 'serverHeld' ? 1 : 0)) {
-          return false;
-        }
-        final held = await ServerSsoGrants.assignment(
-          session,
-          character,
-          transaction: tx,
-        );
-        if (held == null ||
-            held.phase != 'toDevice' ||
-            held.generation != row.generation ||
-            held.takeOwnershipGeneration != ownership ||
-            !_matches(held, digest)) {
-          return false;
-        }
-        final parked = await session.db.unsafeQuery(
-          '''
-          SELECT generation FROM esi_token_vault WHERE "characterId"=@character::bigint
-            AND status='parked' AND "sealedCredential" IS NULL AND "leaseUntil" IS NULL
-            AND "holderKind"='server' AND "holderId"='server' FOR UPDATE
-          ''',
-          parameters: QueryParameters.named({'character': character}),
-          transaction: tx,
-        );
-        if (parked.isEmpty ||
-            held.vaultGeneration != null &&
-                parked.single.single != held.vaultGeneration! + 1) {
-          return false;
-        }
-        if (!await _cas(
-          session,
-          held,
-          transaction: tx,
-          phase: 'deviceReserved',
-          generation: held.generation,
-          digest: digest,
-        )) {
-          return false;
-        }
-        await SsoOptInRow.db.deleteWhere(
-          session,
-          where: (t) =>
-              t.identityId.equals(target.id!) &
-              t.scopeClass.equals('characterSkills'),
-          transaction: tx,
-        );
-        return true;
-      });
+      final completed = _step(
+        await _mutate(session, viewer, selected, 'esi-sso: take reserve', (
+          Opener open,
+          SsoIdentityRow target,
+        ) async {
+          if (target.authorityRevision !=
+              identity.authorityRevision +
+                  (assigned.phase == 'serverHeld' ? 1 : 0)) {
+            return commit(SsoHandoffStatus.pending);
+          }
+          final held = await ServerSsoGrants.assignment(open, character);
+          if (held == null ||
+              held.phase != 'toDevice' ||
+              held.generation != row.generation ||
+              held.takeOwnershipGeneration != ownership ||
+              !_matches(held, digest)) {
+            return commit(SsoHandoffStatus.pending);
+          }
+          final parked = await open.session.db.unsafeQuery(
+            '''
+              SELECT generation FROM esi_token_vault WHERE "characterId"=@character::bigint
+                AND status='parked' AND "sealedCredential" IS NULL AND "leaseUntil" IS NULL
+                AND "holderKind"='server' AND "holderId"='server' FOR UPDATE
+              ''',
+            parameters: QueryParameters.named({'character': character}),
+            transaction: open.transaction,
+          );
+          if (parked.isEmpty ||
+              held.vaultGeneration != null &&
+                  parked.single.single != held.vaultGeneration! + 1) {
+            return commit(SsoHandoffStatus.pending);
+          }
+          if (!await _cas(
+            open,
+            held,
+            phase: 'deviceReserved',
+            generation: held.generation,
+            digest: digest,
+          )) {
+            return commit(SsoHandoffStatus.pending);
+          }
+          await SsoOptInRow.db.deleteWhere(
+            open.session,
+            where: (t) =>
+                t.identityId.equals(target.id!) &
+                t.scopeClass.equals('characterSkills'),
+            transaction: open.transaction,
+          );
+          return commit(SsoHandoffStatus.released);
+        }),
+      );
       if (!completed) {
         return SsoHandoffStatus.pending;
       }
-      return _reservation(row, identity);
+      return await _reservation(session, row, identity);
     } finally {
       _gate.resume(character);
       _changing.remove(character);
@@ -433,8 +463,8 @@ final class SsoHandoff {
   }
 
   Future<({VaultAuthorization authorization, VaultStatus status})?>
-  _inspectHolder(int character) async =>
-      switch (await _vault.inspect(character)) {
+  _inspectHolder(CharacterRead read) async =>
+      switch (await read.vault(() => _vault.inspect(read.character))) {
         VaultSuccess(:final value) => value,
         VaultFailure() => null,
       };
@@ -453,59 +483,61 @@ final class SsoHandoff {
     final character = (selected ?? viewer.identity).characterId;
     return await _gate.run(
           character,
-          () => session.db.transaction((tx) async {
-            final access = await _locked(session, tx, viewer, selected);
-            if (access == null) {
-              return SsoHandoffStatus.blocked;
-            }
-            final row = await ServerSsoGrants.assignment(
-              session,
-              character,
-              transaction: tx,
-            );
-            final digest = ssoDigest(proof);
-            if (row == null ||
-                row.generation != generation ||
-                !_matches(row, digest)) {
-              return SsoHandoffStatus.blocked;
-            }
-            if (_releaseRecorded(row)) return SsoHandoffStatus.released;
-            if (row.phase != 'deviceReserved') return SsoHandoffStatus.blocked;
-            return await _cas(
-                  session,
-                  row,
-                  phase: 'serverReserved',
-                  generation: generation,
-                  digest: digest,
-                  transaction: tx,
-                )
-                ? SsoHandoffStatus.released
-                : SsoHandoffStatus.pending;
-          }),
+          () async => _open(
+            await _mutate(session, viewer, selected, 'esi-sso: release', (
+              Opener open,
+              SsoIdentityRow access,
+            ) async {
+              final row = await ServerSsoGrants.assignment(open, character);
+              final digest = ssoDigest(proof);
+              if (row == null ||
+                  row.generation != generation ||
+                  !_matches(row, digest)) {
+                return commit(SsoHandoffStatus.blocked);
+              }
+              if (_releaseRecorded(row)) {
+                return commit(SsoHandoffStatus.released);
+              }
+              if (row.phase != 'deviceReserved') {
+                return commit(SsoHandoffStatus.blocked);
+              }
+              return commit(
+                await _cas(
+                      open,
+                      row,
+                      phase: 'serverReserved',
+                      generation: generation,
+                      digest: digest,
+                    )
+                    ? SsoHandoffStatus.released
+                    : SsoHandoffStatus.pending,
+              );
+            }),
+            SsoHandoffStatus.blocked,
+          ),
         ) ??
         SsoHandoffStatus.pending;
   }
 
   /// Checks eligibility before the desktop stops reading. This never reserves
   /// the target: [joinStandalone] repeats both checks after the stop.
-  Future<bool> canJoin(
+  Future<Sealed<IssuedCredential>?> canJoin(
     Session session,
     SsoViewer viewer,
     SsoIdentityRow selected,
     String ownerFingerprint,
-  ) => session.db.transaction((tx) async {
-    final target = await _locked(session, tx, viewer, selected);
+  ) => Issuance.run(session, 'esi-sso: check join', (open) async {
+    final target = (await _lockedIn(open, viewer, selected))?.target;
     if (target == null ||
         target.authorityRevision != selected.authorityRevision ||
         !ssoDigestMatches(ownerFingerprint, _ownerFingerprint(target))) {
-      return false;
+      return commit(null);
     }
-    return await ServerSsoGrants.assignment(
-          session,
-          target.characterId,
-          transaction: tx,
-        ) ==
-        null;
+    return commit(
+      await ServerSsoGrants.assignment(open, target.characterId) == null
+          ? _eligible
+          : null,
+    );
   });
 
   /// Records a parked standalone source only when the server never assigned it.
@@ -526,63 +558,112 @@ final class SsoHandoff {
     final character = (selected ?? viewer.identity).characterId;
     return await _gate.run(
           character,
-          () => session.db.transaction((tx) async {
-            final access = await _locked(session, tx, viewer, selected);
-            if (access == null ||
-                !ssoDigestMatches(
-                  ownerFingerprint,
-                  _ownerFingerprint(access),
-                )) {
-              return SsoHandoffStatus.blocked;
-            }
-            final digest = ssoDigest(proof);
-            final row = await ServerSsoGrants.assignment(
-              session,
-              character,
-              transaction: tx,
-            );
-            if (row != null) {
-              return row.generation == 1 &&
-                      _matches(row, digest) &&
-                      _releaseRecorded(row)
-                  ? SsoHandoffStatus.released
-                  : SsoHandoffStatus.blocked;
-            }
-            await SsoHolderRow.db.insertRow(
-              session,
-              SsoHolderRow(
-                characterId: character,
-                phase: 'serverReserved',
-                generation: 1,
-                proofDigest: digest,
-              ),
-              transaction: tx,
-            );
-            await SsoSessions.advanceAuthority(session, tx, character);
-            return SsoHandoffStatus.released;
-          }),
+          () async => _open(
+            await _mutate(session, viewer, selected, 'esi-sso: join', (
+              Opener open,
+              SsoIdentityRow access,
+            ) async {
+              if (!ssoDigestMatches(
+                ownerFingerprint,
+                _ownerFingerprint(access),
+              )) {
+                return commit(SsoHandoffStatus.blocked);
+              }
+              final digest = ssoDigest(proof);
+              final row = await ServerSsoGrants.assignment(open, character);
+              if (row != null) {
+                return commit(
+                  row.generation == 1 &&
+                          _matches(row, digest) &&
+                          _releaseRecorded(row)
+                      ? SsoHandoffStatus.released
+                      : SsoHandoffStatus.blocked,
+                );
+              }
+              open.beginWrite();
+              await SsoHolderRow.db.insertRow(
+                open.session,
+                SsoHolderRow(
+                  characterId: character,
+                  phase: 'serverReserved',
+                  generation: 1,
+                  proofDigest: digest,
+                ),
+                transaction: open.transaction,
+              );
+              await SsoSessions.advanceAuthority(open, character);
+              return commit(SsoHandoffStatus.released);
+            }),
+            SsoHandoffStatus.blocked,
+          ),
         ) ??
         SsoHandoffStatus.pending;
   }
 
-  Future<SsoIdentityRow?> _locked(
+  /// Runs one holder write on the viewer's own selected character.
+  ///
+  /// The viewer's session and the character locks are taken first, in the
+  /// established order; [work] then runs as the character's mutation. A
+  /// `null` result means the session or character no longer qualified.
+  Future<Sealed<SsoHandoffStatus>?> _mutate(
     Session session,
-    Transaction tx,
+    SsoViewer viewer,
+    SsoIdentityRow? selected,
+    String reason,
+    Future<RunEnd<SsoHandoffStatus>> Function(
+      Opener open,
+      SsoIdentityRow access,
+    )
+    work,
+  ) => session.db.transaction((tx) async {
+    final character = (selected ?? viewer.identity).characterId;
+    final found = await PrivacyScopes.resolveWithFacts<SsoIdentityRow>(
+      session,
+      tx,
+      character,
+      (open) async {
+        final access = await _lockedIn(open, viewer, selected);
+        return access == null
+            ? null
+            : (
+                viewer: access.actor.live,
+                targetOwned: true,
+                facts: access.target,
+              );
+      },
+    );
+    final own = found?.scope.own(character);
+    if (found == null || own == null) return null;
+    return found.scope.mutate(reason, own, (open) => work(open, found.facts));
+  });
+
+  /// The status a settled holder write reached, or [refused] when the write
+  /// never ran.
+  static SsoHandoffStatus _open(
+    Sealed<SsoHandoffStatus>? sealed,
+    SsoHandoffStatus refused,
+  ) => sealed == null ? refused : Delivery.outcome<SsoHandoffStatus>(sealed);
+
+  /// Whether a settled holder write reached [SsoHandoffStatus.released].
+  static bool _step(Sealed<SsoHandoffStatus>? sealed) =>
+      _open(sealed, SsoHandoffStatus.blocked) == SsoHandoffStatus.released;
+
+  Future<CharacterAccess?> _lockedIn(
+    Opener open,
     SsoViewer viewer,
     SsoIdentityRow? selection,
   ) async {
     final selected = selection ?? viewer.identity;
     // Legacy actor-only requests use the established session write limits.
     final budget = selection == null ? null : CharacterBudget(_now);
-    await budget?.limit(session, tx);
+    await budget?.limit(open);
     final access = await _sessions.lockAccess(
-      session,
-      tx,
+      open,
       viewer,
       selected.characterId,
       bounded: budget != null,
     );
-    await budget?.limit(session, tx);
+    await budget?.limit(open);
     final target = access?.target;
     if (target == null ||
         target.blocked ||
@@ -590,43 +671,106 @@ final class SsoHandoff {
         target.ownershipGeneration != selected.ownershipGeneration) {
       return null;
     }
-    return target;
+    return access;
   }
 
-  Future<SsoIdentityRow?> _live(
+  /// The take intent's reads (design D14, D6): a scope from the caller's
+  /// live session, then the live selected identity and its holder
+  /// assignment through the scope's own-account key, in one transaction.
+  Future<
+    ({SsoIdentityRow identity, SsoHolderRow? assigned, CharacterRead read})?
+  >
+  _ownTarget(
     Session session,
+    SsoViewer before,
+    SsoIdentityRow? selected,
+    String digest,
+  ) => session.db.transaction((tx) async {
+    final found = await PrivacyScopes.resolveWithFacts<SsoViewer>(
+      session,
+      tx,
+      0,
+      (open) async => switch (await _sessions.viewerById(open, before.live)) {
+        final current? => (
+          viewer: current.live,
+          targetOwned: false,
+          facts: current,
+        ),
+        null => null,
+      },
+    );
+    if (found == null || !_same(found.facts, before)) return null;
+    final (:scope, facts: SsoViewer current) = found;
+    return OwnRead.open(
+      session,
+      await OwnRead.run(session, scope.readKey(), (key) async {
+        final identity = selected == null
+            ? current.identity
+            : await SsoSessions.ownIdentity(key, selected.characterId);
+        if (identity == null ||
+            (selected != null && !_usable(identity, selected))) {
+          return null;
+        }
+        final read = await key.ownCharacter(identity.characterId);
+        if (read == null) return null;
+        return (
+          identity: identity,
+          assigned: await CharacterPermission.ownHolder(
+            key,
+            identity.characterId,
+            proof: digest,
+          ),
+          read: read,
+        );
+      }),
+    );
+  });
+
+  Future<SsoIdentityRow?> _liveIn(
+    Opener open,
     SsoViewer before, {
-    Transaction? transaction,
+    SsoIdentityRow? selected,
+  }) async => (await _liveTarget(open, before, selected: selected))?.identity;
+
+  /// The viewer's live session as [before] saw it, and [selected] (or the
+  /// signing character) when it is still usable on the viewer's account.
+  Future<({LiveViewer live, SsoIdentityRow? identity})?> _liveTarget(
+    Opener open,
+    SsoViewer before, {
     SsoIdentityRow? selected,
   }) async {
-    final current = await _sessions.viewerById(
-      session,
-      before.sessionId,
-      before.accountId,
-      transaction: transaction,
-    );
-    if (current == null ||
-        current.identity.id != before.identity.id ||
-        current.identity.ownershipGeneration !=
-            before.identity.ownershipGeneration) {
-      return null;
+    final current = await _sessions.viewerById(open, before.live);
+    if (current == null || !_same(current, before)) return null;
+    if (selected == null) {
+      return (live: current.live, identity: current.identity);
     }
-    if (selected == null) return current.identity;
     final target = await SsoIdentityRow.db.findById(
-      session,
+      open.session,
       selected.id!,
-      transaction: transaction,
+      transaction: open.transaction,
     );
-    if (target == null ||
-        target.accountId != current.accountId ||
-        target.blocked ||
-        target.awaitingSignIn ||
-        target.authorityRevision != selected.authorityRevision ||
-        target.ownershipGeneration != selected.ownershipGeneration) {
-      return null;
-    }
-    return target;
+    return (
+      live: current.live,
+      identity:
+          target != null &&
+              target.accountId == current.accountId &&
+              _usable(target, selected)
+          ? target
+          : null,
+    );
   }
+
+  static bool _same(SsoViewer current, SsoViewer before) =>
+      current.identity.id == before.identity.id &&
+      current.identity.ownershipGeneration ==
+          before.identity.ownershipGeneration;
+
+  static bool _usable(SsoIdentityRow target, SsoIdentityRow selected) =>
+      target.id == selected.id &&
+      !target.blocked &&
+      !target.awaitingSignIn &&
+      target.authorityRevision == selected.authorityRevision &&
+      target.ownershipGeneration == selected.ownershipGeneration;
 
   // The matching device can retry after a lost response. Activating the
   // reservation does not undo the source park or authorize a new transfer.
@@ -659,22 +803,25 @@ final class SsoHandoff {
     SsoHolderRow row,
     SsoIdentityRow? selected,
   ) async {
-    final closed = await session.db.transaction((transaction) async {
-      final identity = await _locked(session, transaction, viewer, selected);
-      if (identity == null ||
-          selected != null &&
-              selected.authorityRevision != identity.authorityRevision) {
-        return false;
-      }
-      final locked = await session.db.unsafeQuery(
-        'SELECT id FROM esi_holder_assignment WHERE id = @id FOR UPDATE',
-        parameters: QueryParameters.named({'id': row.id}),
-        transaction: transaction,
-      );
-      if (locked.isEmpty) return false;
-      final now = _now().toUtc();
-      final rows = await session.db.unsafeQuery(
-        '''
+    final closed = _step(
+      await _mutate(session, viewer, selected, 'esi-sso: close take', (
+        Opener open,
+        SsoIdentityRow identity,
+      ) async {
+        if (selected != null &&
+            selected.authorityRevision != identity.authorityRevision) {
+          return commit(SsoHandoffStatus.pending);
+        }
+        final locked = await open.session.db.unsafeQuery(
+          'SELECT id FROM esi_holder_assignment WHERE id = @id FOR UPDATE',
+          parameters: QueryParameters.named({'id': row.id}),
+          transaction: open.transaction,
+        );
+        if (locked.isEmpty) return commit(SsoHandoffStatus.pending);
+        final now = _now().toUtc();
+        open.beginWrite();
+        final rows = await open.session.db.unsafeQuery(
+          '''
 UPDATE esi_holder_assignment
 SET "takeClosures" = COALESCE("takeClosures", 0) + 1,
   "lastTakeClosureAt" = @now::timestamp,
@@ -685,20 +832,28 @@ WHERE id = @id AND generation = @generation AND phase = 'serverHeld'
     OR "lastTakeClosureAt" <= @earliest::timestamp)
 RETURNING id
 ''',
-        parameters: QueryParameters.named({
-          'now': now,
-          'earliest': now.subtract(_closureCooldown),
-          'id': row.id,
-          'generation': row.generation,
-          'closures': row.takeClosures ?? 0,
-          'ownership': identity.ownershipGeneration,
-        }),
-        transaction: transaction,
-      );
-      return rows.isNotEmpty;
-    });
+          parameters: QueryParameters.named({
+            'now': now,
+            'earliest': now.subtract(_closureCooldown),
+            'id': row.id,
+            'generation': row.generation,
+            'closures': row.takeClosures ?? 0,
+            'ownership': identity.ownershipGeneration,
+          }),
+          transaction: open.transaction,
+        );
+        return commit(
+          rows.isNotEmpty
+              ? SsoHandoffStatus.released
+              : SsoHandoffStatus.pending,
+        );
+      }),
+    );
     return closed ? SsoHandoffStatus.notAccepted : SsoHandoffStatus.pending;
   }
+
+  static const _confirmed = IssuedCredential({'status': 'confirmed'});
+  static const _eligible = IssuedCredential({'status': 'eligible'});
 
   static bool _matches(SsoHolderRow row, String digest) {
     final stored = row.proofDigest;
@@ -708,21 +863,33 @@ RETURNING id
   static String _ownerFingerprint(SsoIdentityRow row) =>
       ssoDigest('${row.characterId}:${row.owner}');
 
-  static SsoDeviceReservation _reservation(
+  static Future<SsoDeviceReservation> _reservation(
+    Session session,
     SsoHolderRow row,
     SsoIdentityRow viewer,
-  ) => SsoDeviceReservation(row.generation, _ownerFingerprint(viewer));
+  ) async {
+    final issued = await Issuance.run(
+      session,
+      'esi-sso: device reservation',
+      (open) async => commit(
+        IssuedCredential({
+          'generation': '${row.generation}',
+          'ownerFingerprint': _ownerFingerprint(viewer),
+        }),
+      ),
+    );
+    return SsoDeviceReservation(issued!);
+  }
 
   static Future<bool> _cas(
-    Session session,
+    Opener open,
     SsoHolderRow row, {
     required String phase,
     required int generation,
     required String digest,
-    required Transaction transaction,
     int? takeOwnership,
   }) async {
-    final rows = await session.db.unsafeQuery(
+    final rows = await open.session.db.unsafeQuery(
       '''
 UPDATE esi_holder_assignment
 SET phase = \$1, generation = \$2, "proofDigest" = \$3
@@ -741,10 +908,11 @@ RETURNING id
         row.takeClosures ?? 0,
         ?takeOwnership,
       ]),
-      transaction: transaction,
+      transaction: open.transaction,
     );
     if (rows.isEmpty) return false;
-    await SsoSessions.advanceAuthority(session, transaction, row.characterId);
+    open.beginWrite();
+    await SsoSessions.advanceAuthority(open, row.characterId);
     return true;
   }
 }

@@ -6,6 +6,7 @@ import 'package:serverpod/serverpod.dart';
 import '../affiliation/member_state_reader.dart';
 import '../esi/sso_sessions.dart';
 import '../generated/protocol.dart';
+import '../privacy/privacy_scope.dart';
 import 'access_capabilities.dart';
 import 'capability_catalogue.dart';
 import 'state_capability_policy.dart';
@@ -48,10 +49,11 @@ enum AccountStanding {
 }
 
 /// A one-operation permit issued only in [CapabilityGate.authorize].
-final class CapabilityAdmission {
+final class CapabilityAdmission implements AssignmentPermit {
   const CapabilityAdmission._(this.accountId, this._capability, this._groupId);
 
   /// Current Kaname account of the signing session, not a claimed target ID.
+  @override
   final int accountId;
   final Capability _capability;
   final int? _groupId;
@@ -67,6 +69,10 @@ final class CapabilityAdmission {
 /// Evaluates the exact live signer and current grants in one Postgres statement.
 ///
 /// Compiled declarations and startup policy are immutable; no result is cached.
+/// The live viewer's own scope and the capability ids its grant projection
+/// read in the same statement.
+typedef CapabilityGrants = ({PrivacyScope scope, List<String> ids});
+
 final class CapabilityGate {
   /// Prepares the install's registered declarations and state rules.
   CapabilityGate({
@@ -121,33 +127,73 @@ final class CapabilityGate {
     int? groupId,
     Transaction? transaction,
     required FutureOr<T> Function(CapabilityAdmission) run,
+  }) => authorizeRequest(
+    session,
+    _own(session, auth),
+    capability,
+    groupId: groupId,
+    transaction: transaction,
+    run: run,
+  );
+
+  /// Rechecks [caller], which authentication selected for the request, while
+  /// the work runs in [session], a session the request opened for it.
+  ///
+  /// Behaves as [authorize]; use it when the decision runs outside the
+  /// request's own session, such as in a pooled admin session (design D14).
+  Future<CapabilityResult<T>> authorizeRequest<T>(
+    Session session,
+    RequestCredential? caller,
+    Capability capability, {
+    int? groupId,
+    Transaction? transaction,
+    required FutureOr<T> Function(CapabilityAdmission) run,
   }) async {
     final check = _checks[capability];
     if (check == null) return CapabilityDenied<T>._();
     return switch (await _evaluate(
       session,
-      auth,
+      caller,
       check,
       groupId,
       transaction,
     )) {
-      CapabilityAllowed(value: (:final account, :final ids))
+      CapabilityAllowed(value: (:final scope, :final ids))
           when ids.isNotEmpty =>
         CapabilityAllowed._(
-          await run(CapabilityAdmission._(account, capability, groupId)),
+          await run(CapabilityAdmission._(scope.account, capability, groupId)),
         ),
       CapabilityAllowed() || CapabilityDenied() => CapabilityDenied<T>._(),
       CapabilityUnavailable() => CapabilityUnavailable<T>._(),
     };
   }
 
-  /// Account state only, for the admitted admin projection (ADR 0025).
-  ({String sql, Map<String, Object?> parameters})? assignmentRank(
+  /// Reads in [transaction] while [permit], which this gate issued, is live.
+  ///
+  /// The permit proves a capability-gate decision; the read is the work that
+  /// decision admits, with an [Opener] on the decision's own transaction. An
+  /// error propagates.
+  Future<T> reading<T>(
+    Session session,
+    Transaction transaction,
+    CapabilityAdmission permit,
+    Future<T> Function(Opener open) read,
+  ) => Admission.decide(session, transaction, read);
+
+  /// The account state of [account], for the admitted admin projection
+  /// (ADR 0025).
+  ///
+  /// [permit] must hold the access-admin capability for [group]. Reads in
+  /// [open]'s transaction and gives [MemberState.none] while no state policy
+  /// is installed.
+  Future<MemberState> assignmentState(
+    Opener open,
     CapabilityAdmission permit,
     int group,
+    int account,
   ) {
     permit.require(accessAdminCapability, groupId: group);
-    return _states.boundRankFor('displayed.account');
+    return _states.readAccount(open, account);
   }
 
   /// Reads this exact viewer's live capabilities and delegation indicator.
@@ -155,44 +201,75 @@ final class CapabilityGate {
   /// This is presentation data, not a permit to perform protected work. The
   /// group-membership capability in this summary means some active delegation
   /// or access administration, never authority over a particular group.
-  Future<CapabilityResult<({int account, List<String> ids})>> summary(
+  Future<CapabilityResult<CapabilityGrants>> ownGrants(
     Session session,
     AuthenticationInfo? auth,
-  ) => _evaluate(session, auth, _summary, null, null);
+  ) => _evaluate(session, _own(session, auth), _summary, null, null);
 
-  Future<CapabilityResult<({int account, List<String> ids})>> _evaluate(
+  /// The request's own credential when [auth] names the session
+  /// authentication selected for [session], else `null` (design D14).
+  static RequestCredential? _own(Session session, AuthenticationInfo? auth) {
+    final own = session.authenticated;
+    return auth != null &&
+            own != null &&
+            auth.userIdentifier == own.userIdentifier &&
+            auth.authId == own.authId
+        ? SessionCredential.ofRequest(session)
+        : null;
+  }
+
+  Future<CapabilityResult<CapabilityGrants>> _evaluate(
     Session session,
-    AuthenticationInfo? auth,
+    SessionCredential? viewer,
     _GrantQuery check,
     int? groupId,
     Transaction? transaction,
   ) async {
     final authority = SsoSessions.forPod(session.serverpod);
-    final account = int.tryParse(auth?.userIdentifier ?? '', radix: 10);
-    final id = int.tryParse(auth?.authId ?? '', radix: 10);
-    if (authority == null || account == null || id == null) {
+    final account = switch (viewer) {
+      RequestCredential(:final account) ||
+      LiveViewer(:final account) => account,
+      _ => null,
+    };
+    if (authority == null || viewer == null || account == null) {
       return const CapabilityDenied._();
     }
-    Future<List<String>?> lookup(Transaction tx) =>
-        authority.readExactProjection(
-          session,
-          sessionId: id,
-          accountId: account,
-          projection: check.sql,
-          parameters: {...check.parameters, 'group': groupId},
-          transaction: tx,
-          decode: (value) => (value as List<Object?>).cast<String>(),
-        );
+    // The grant projection is the path's one live-session lookup, so its
+    // scope is the viewer's own (design D6).
+    Future<CapabilityGrants?> lookup(Transaction tx) async {
+      final found = await PrivacyScopes.resolveWithFacts(
+        session,
+        tx,
+        null,
+        (open) async => switch (await authority.readExactProjection(
+          open,
+          viewer,
+          query: GrantIdsQuery(check.sql, {
+            ...check.parameters,
+            'group': groupId,
+          }),
+        )) {
+          (:final viewer, :final value) => (
+            viewer: viewer,
+            targetOwned: false,
+            facts: value,
+          ),
+          null => null,
+        },
+      );
+      return found == null ? null : (scope: found.scope, ids: found.facts);
+    }
+
     try {
-      final ids = transaction != null
+      final grants = transaction != null
           ? await lookup(transaction)
           : await session.db.transaction((tx) async {
               await bound(session, tx);
               return lookup(tx);
             });
-      return ids == null
+      return grants == null
           ? const CapabilityDenied._()
-          : CapabilityAllowed._((account: account, ids: ids));
+          : CapabilityAllowed._(grants);
     } on Exception {
       return const CapabilityUnavailable._();
     }
@@ -238,13 +315,12 @@ final class SessionStanding {
       return const CapabilityUnavailable._();
     }
     if (viewer == null) return const CapabilityDenied._();
-    final summary = await _gate.summary(
+    final summary = await _gate._evaluate(
       session,
-      AuthenticationInfo(
-        viewer.accountId.toString(),
-        {},
-        authId: viewer.sessionId.toString(),
-      ),
+      viewer.live,
+      _gate._summary,
+      null,
+      null,
     );
     return switch (summary) {
       CapabilityAllowed(:final value) => await _rank(
@@ -271,14 +347,14 @@ final class SessionStanding {
           ? 0
           : await session.db.transaction((tx) async {
               await CapabilityGate.bound(session, tx);
-              return authority.readExactProjection<int>(
+              return Admission.decide(
                 session,
-                sessionId: viewer.sessionId,
-                accountId: viewer.accountId,
-                projection: rank.sql,
-                parameters: rank.parameters,
-                transaction: tx,
-                decode: (value) => value as int,
+                tx,
+                (open) async => (await authority.readExactProjection(
+                  open,
+                  viewer.live,
+                  query: MemberRankQuery(rank.sql, rank.parameters),
+                ))?.value,
               );
             });
       return switch (value) {

@@ -1,19 +1,28 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:cryptography/cryptography.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:jose/jose.dart';
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_server/src/access_control/access_control_endpoint.dart';
 import 'package:kaname_server/src/access_control/access_control_ingress.dart';
 import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/esi/member_accounts.dart';
+import 'package:kaname_server/src/esi/server_esi_vault.dart';
+import 'package:kaname_server/src/esi/server_sso_grants.dart';
+import 'package:kaname_server/src/esi/sso_handoff.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/kaname_serverpod.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
+import '../support/account_change.dart';
 import '../support/scratch_database.dart';
+import '../support/unlink_snapshot.dart';
 
 /// One verified ordinary sign-in against the scratch database.
 typedef AccessPilot = ({
@@ -84,6 +93,37 @@ final class AccessTestInstall {
         ),
       );
     }
+  }
+
+  /// The real Skills grant and reading-assignment writers, on this
+  /// install's sessions and clock; neither reaches CCP.
+  ({ServerSsoGrants grants, SsoHandoff handoff}) writers() {
+    final vault = createServerEsiVault(
+      _pod!,
+      now: () => now,
+      readKey: () => base64Encode(List.filled(32, 21)),
+      refresh: (_, _) async => fail('no refresh expected'),
+    );
+    final oauth = CcpOAuth(
+      MockClient((_) async => fail('no CCP call expected')),
+      now: () => now,
+    );
+    return (
+      grants: ServerSsoGrants(
+        sessions: sso,
+        gate: sso.gate,
+        policy: ScopePolicy.personalSkills,
+        vault: vault,
+        oauth: oauth,
+        verifier: verifier,
+        registration: CcpConfidential(
+          'server',
+          Uri.parse('${baseUrl}auth/esi/callback'),
+          'test',
+        ),
+      ),
+      handoff: SsoHandoff(sessions: sso, vault: vault.vault, now: () => now),
+    );
   }
 
   Future<void> reset() async {
@@ -159,28 +199,47 @@ final class AccessTestInstall {
   Future<bool> link(
     AccessPilot actor,
     int target, {
+    String owner = 'same-owner',
     Session Function(Session)? observe,
   }) async {
-    final verified = await claims(target);
+    final verified = await claims(target, owner: owner);
     return db((s) async {
       final viewer = (await sso.viewerForRefresh(s, actor.bearer))!;
       final observed = observe?.call(s) ?? s;
       if (!identical(observed, s)) addTearDown(observed.close);
-      final result = await MemberAccounts(sso, EsiCallLogStore()).link(
-        observed,
-        (
-          account: viewer.accountId,
-          session: viewer.sessionId,
-          character: viewer.identity.characterId,
+      final result = await linkOf(
+        linkAs(
+          MemberAccounts(sso, EsiCallLogStore()),
+          observed,
+          (
+            account: viewer.accountId,
+            session: viewer.sessionId,
+            character: viewer.identity.characterId,
+            live: LiveViewer.forTest(viewer.accountId, viewer.sessionId),
+          ),
+          verified,
+          verified.expiresAt,
+          () => now,
+          sso.registerBrowserAttempt(),
         ),
-        verified,
-        verified.expiresAt,
-        () => now,
-        sso.registerBrowserAttempt(),
       );
       return result is Linked;
     });
   }
+
+  /// Unlinks [character] from [actor]'s account through the real writer.
+  Future<MemberAccountStatus> unlink(AccessPilot actor, int character) =>
+      db((s) async {
+        final viewer = (await sso.viewerForRefresh(s, actor.bearer))!;
+        return statusOf(
+          MemberAccounts(sso, EsiCallLogStore()).unlink(
+            s,
+            SessionById(LiveViewer.forTest(viewer.accountId, viewer.sessionId)),
+            character,
+            await keepAccess(s, character),
+          ),
+        );
+      });
 
   /// Exercises the actual serialized response, not an already filtered UI.
   Future<Map<String, Object?>> rpc(
@@ -228,6 +287,47 @@ final class AccessTestInstall {
     return answer.matches
         .singleWhere((m) => m.portrait == '$character')
         .selection!;
+  }
+
+  /// A selection in the format before the membership revision existed.
+  ///
+  /// It is sealed under the old `add:` purpose with the session's own key,
+  /// as an earlier release did. [revision] is the revision field the old
+  /// format carried; it defaults to the character's authority revision.
+  Future<String> legacySelection(
+    AccessPilot who,
+    int character, {
+    String group = '10',
+    GroupRole role = GroupRole.member,
+    bool admin = true,
+    int? revision,
+  }) async {
+    // A search makes the session's reference key exist.
+    await selection(who, character, group: group, role: role, admin: admin);
+    return db((s) async {
+      final secret =
+          (await s.db.unsafeQuery(
+                'SELECT secret FROM access_group_session WHERE "sessionId"=@id',
+                parameters: QueryParameters.named({
+                  'id': int.parse(who.auth.authId),
+                }),
+              )).single.single!
+              as List<int>;
+      final row = (await SsoIdentityRow.db.findFirstRow(
+        s,
+        where: (t) => t.characterId.equals(character),
+      ))!;
+      final fields =
+          '${row.id}:${row.accountId}:${row.characterId}:'
+          '${row.ownershipGeneration}:${revision ?? row.authorityRevision}:'
+          '${ssoDigest(row.characterName)}';
+      final box = await AesGcm.with256bits().encrypt(
+        utf8.encode(fields),
+        secretKey: SecretKey(Uint8List.fromList(secret)),
+        aad: utf8.encode('1:${who.auth.authId}:add:$admin:$group:${role.name}'),
+      );
+      return base64UrlEncode(box.concatenation());
+    });
   }
 
   Future<String> removal(
@@ -309,6 +409,16 @@ final class AccessTestInstall {
           endpoint.groupAssignment(s, group, role, admin, add, reference, old),
     )).status;
   }
+
+  /// The membership revision stored for [character].
+  Future<int> membership(int character) => db(
+    (s) async =>
+        (await s.db.unsafeQuery(
+              'SELECT "membershipRevision" FROM esi_identity WHERE "characterId"=@c',
+              parameters: QueryParameters.named({'c': character}),
+            )).single.single
+            as int,
+  );
 
   Future<String> revision(AccessPilot who) async =>
       (await asPilot(who, (s) => endpoint.groupIndex(s, null, null))).revision!;

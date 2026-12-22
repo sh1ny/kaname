@@ -4,6 +4,7 @@ import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart' show SsoIdentityRow;
+import '../privacy/privacy_scope.dart';
 import 'character_action.dart';
 import 'character_permission.dart';
 import 'server_sso_grants.dart';
@@ -19,13 +20,25 @@ final class _Refused extends _Admission {
   final String reason;
 }
 
+/// What the admission lookup read: the live viewer, the selected character
+/// and its permission, `null` when it does not qualify.
+typedef _Facts = ({
+  SsoViewer current,
+  SsoIdentityRow? target,
+  CharacterPermission? permission,
+});
+
 final class _Admitted extends _Admission {
   const _Admitted(
+    this.scope,
+    this.read,
     this.authorization,
     this.member,
     this.ownershipGeneration,
     this.excluded,
   );
+  final PrivacyScope scope;
+  final CharacterRead read;
   final VaultAuthorization authorization;
   final int member;
   final int ownershipGeneration;
@@ -35,12 +48,16 @@ final class _Admitted extends _Admission {
 /// Server admission and projection for a viewer's scheduled skills read.
 final class ServerSsoSkills {
   /// Borrows the main-isolate scheduler and the exact registration ID.
+  ///
+  /// [afterViewerLookup] lets tests act after the live-session lookup that
+  /// precedes the gate, without waiting on a SQL statement.
   ServerSsoSkills({
     required this._sessions,
     required this._grants,
     required this._vault,
     required this._clientId,
     required this._client,
+    this._afterViewerLookup,
   });
 
   final SsoSessions _sessions;
@@ -48,6 +65,7 @@ final class ServerSsoSkills {
   final EsiTokenVault _vault;
   final String _clientId;
   final EsiClient Function(EsiPrincipal)? _client;
+  final Future<void> Function()? _afterViewerLookup;
 
   Future<_Admission> _admit(
     Session session,
@@ -56,33 +74,74 @@ final class ServerSsoSkills {
     ReadSkills? selection,
   ) => session.db.transaction(
     (tx) async {
-      final current = await _sessions.viewerForDispatch(session, bearer, tx);
-      if (current == null) return const _Refused(401, 'signInRequired');
-      final target = selection == null
-          ? current.identity
-          : await SsoIdentityRow.db.findFirstRow(
-              session,
+      // The scope comes from the dispatch lookup; the target fact is a
+      // column of the same statement.
+      final found = await PrivacyScopes.resolveWithFacts<_Facts>(
+        session,
+        tx,
+        character,
+        (open) async {
+          final lookup = await _sessions.dispatchTargeting(
+            open,
+            bearer,
+            character,
+          );
+          if (lookup == null) return null;
+          final current = lookup.viewer;
+          // The scope comes from the dispatch lookup; the target fact is a
+          // column of the same statement.
+          final target = switch (selection) {
+            null => current.identity,
+            _ when !lookup.targetOwned => null,
+            _ => await SsoIdentityRow.db.findFirstRow(
+              open.session,
               where: (t) =>
                   t.characterId.equals(character) &
                   t.accountId.equals(current.accountId),
-              transaction: tx,
-            );
+              transaction: open.transaction,
+            ),
+          };
+          final usable =
+              target != null &&
+              !target.blocked &&
+              !target.awaitingSignIn &&
+              (selection == null ||
+                  target.authorityRevision == selection.revision);
+          return (
+            viewer: current.live,
+            targetOwned: lookup.targetOwned,
+            facts: (
+              current: current,
+              target: target,
+              permission: usable
+                  ? await CharacterPermission.read(open, target)
+                  : null,
+            ),
+          );
+        },
+      );
+      if (found == null) return const _Refused(401, 'signInRequired');
+      final (:scope, :facts) = found;
+      final (:current, :target, :permission) = facts;
       if (target == null || target.blocked || target.awaitingSignIn) {
         return const _Refused(403, 'notAuthorized');
       }
       if (selection != null && target.authorityRevision != selection.revision) {
         return const _Refused(403, 'staleTarget');
       }
-      final permission = await CharacterPermission.read(session, tx, target);
-      if (!_grants.capabilities(permission).read) {
+      if (permission == null || !_grants.capabilities(permission).read) {
         return _Refused(
           403,
-          permission.saved == SavedPermission.renew
+          permission?.saved == SavedPermission.renew
               ? 'esiReauthorize'
               : 'holderOrScopeRequired',
         );
       }
+      final read = scope.ownCharacter(character);
+      if (read == null) return const _Refused(403, 'notAuthorized');
       return _Admitted(
+        scope,
+        read,
         (
           character: character,
           generation: permission.vaultGeneration!,
@@ -98,21 +157,9 @@ final class ServerSsoSkills {
     ),
   );
 
-  // Never compete for another account's gate or reveal whether it is busy.
-  // The check inside the gate still decides admission after a membership race.
-  Future<bool> _linkedToViewer(
-    Session session,
-    SsoViewer viewer,
-    int character,
-  ) async =>
-      character == viewer.identity.characterId ||
-      await SsoIdentityRow.db.count(
-            session,
-            where: (t) =>
-                t.characterId.equals(character) &
-                t.accountId.equals(viewer.accountId),
-          ) !=
-          0;
+  // Never compete for another account's gate or reveal whether it is busy:
+  // [read] refuses a foreign character before the gate. The check inside
+  // the gate still decides admission after a membership race.
 
   /// Resolves actor, target, exclusion and authority in one snapshot under
   /// the target gate. Never hold the database transaction during EVE I/O.
@@ -122,15 +169,30 @@ final class ServerSsoSkills {
     ReadSkills? selection,
   }) async {
     final client = _client;
-    if (client == null) return (status: 503, body: {'status': 'unavailable'});
-    final viewer = await _sessions.viewerForRefresh(session, bearer);
-    if (viewer == null) {
-      return (status: 401, body: {'status': 'signInRequired'});
+    if (client == null) {
+      return (
+        status: 503,
+        body: Delivery.status(<String, Object?>{'status': 'unavailable'}),
+      );
     }
-    final character = selection?.character ?? viewer.identity.characterId;
-    if (selection != null &&
-        !await _linkedToViewer(session, viewer, character)) {
-      return (status: 403, body: {'status': 'notAuthorized'});
+    final requested = selection?.character;
+    // One statement: the live viewer and whether the requested character is
+    // on its account, so the refusal reads the viewer's own snapshot.
+    final found = await _sessions.viewerTargeting(session, bearer, requested);
+    if (found == null) {
+      return (
+        status: 401,
+        body: Delivery.status(<String, Object?>{'status': 'signInRequired'}),
+      );
+    }
+    await _afterViewerLookup?.call();
+    final (:viewer, :targetOwned) = found;
+    final character = requested ?? viewer.identity.characterId;
+    if (!targetOwned) {
+      return (
+        status: 403,
+        body: Delivery.status(<String, Object?>{'status': 'notAuthorized'}),
+      );
     }
     return await _sessions.gate.runDispatch(character, () async {
           final admission = await _admit(session, bearer, character, selection);
@@ -138,15 +200,18 @@ final class ServerSsoSkills {
             case _Refused(:final status, :final reason):
               return (
                 status: status,
-                body: <String, Object?>{'status': reason},
+                body: Delivery.status(<String, Object?>{'status': reason}),
               );
             case _Admitted(
+              :final scope,
+              :final read,
               :final authorization,
               :final member,
               :final ownershipGeneration,
               :final excluded,
             ):
               final (result, vaultFailure) = await readScheduledSkills(
+                read: read,
                 vault: _vault,
                 authorization: authorization,
                 application: _clientId,
@@ -158,47 +223,70 @@ final class ServerSsoSkills {
               if (vaultFailure == VaultFailureReason.reLoginRequired) {
                 return (
                   status: 403,
-                  body: <String, Object?>{'status': 'esiReauthorize'},
+                  body: Delivery.status(<String, Object?>{
+                    'status': 'esiReauthorize',
+                  }),
                 );
               }
               if (vaultFailure == VaultFailureReason.notHolder) {
                 return (
                   status: 403,
-                  body: <String, Object?>{'status': 'holderOrScopeRequired'},
+                  body: Delivery.status(<String, Object?>{
+                    'status': 'holderOrScopeRequired',
+                  }),
                 );
               }
               return switch (result) {
                 EsiNotSent(:final refusal) => (
                   status: 503,
-                  body: <String, Object?>{
+                  body: Delivery.status(<String, Object?>{
                     'status': 'refused',
                     'reason': refusal.reason.name,
                     if (refusal.retryAt case final retry?)
                       'retryAt': retry.millisecondsSinceEpoch,
-                  },
+                  }),
                 ),
                 EsiSuccess(:final body) => (
                   status: 200,
-                  body: <String, Object?>{
-                    if (selection != null) 'characterId': '$character',
-                    'skillCount': body.skills.length,
-                    'totalSp': body.totalSp,
-                  },
+                  body: _totals(
+                    scope,
+                    body,
+                    selection == null ? null : character,
+                  ),
                 ),
                 _ => (
                   status: 503,
-                  body: <String, Object?>{'status': 'unavailable'},
+                  body: Delivery.status(<String, Object?>{
+                    'status': 'unavailable',
+                  }),
                 ),
               };
           }
         }) ??
-        (status: 429, body: {'status': 'busy'});
+        (
+          status: 429,
+          body: Delivery.status(<String, Object?>{'status': 'busy'}),
+        );
   }
 }
 
+/// The skill totals of one character, sent to [scope]'s own viewer.
+Map<String, Object?> _totals(
+  PrivacyScope scope,
+  CharactersSkills body,
+  int? character,
+) => Delivery.scoped(scope, <String, Object?>{
+  'characterId': ?(character == null ? null : '$character'),
+  'skillCount': body.skills.length,
+  'totalSp': body.totalSp,
+});
+
 /// Reads the generated operation after confirming a refresh-capable bearer.
+///
+/// [read] is the right to read live data of [authorization]'s own character.
 Future<(EsiResult<CharactersSkills>?, VaultFailureReason?)>
 readScheduledSkills({
+  required CharacterRead read,
   required EsiTokenVault vault,
   required VaultAuthorization authorization,
   required String application,
@@ -207,7 +295,9 @@ readScheduledSkills({
   bool? accountExcluded,
   required EsiClient Function(EsiPrincipal) client,
 }) async {
-  if (await vault.bearer(authorization) case VaultFailure(:final reason)) {
+  if (await read.vault(() => vault.bearer(authorization)) case VaultFailure(
+    :final reason,
+  )) {
     return (null, reason);
   }
   final principal = EsiPrincipal(
@@ -217,10 +307,11 @@ readScheduledSkills({
     member: member,
     ownershipGeneration: ownershipGeneration,
     accountExcluded: accountExcluded,
-    bearer: () async => switch (await vault.readBearer(authorization)) {
-      VaultSuccess(:final value) => value.token,
-      VaultFailure() => null,
-    },
+    bearer: () async =>
+        switch (await read.vault(() => vault.readBearer(authorization))) {
+          VaultSuccess(:final value) => value.token,
+          VaultFailure() => null,
+        },
   );
   final reply = await client(principal)
       .getCharactersCharacterIdSkills(characterId: authorization.character);

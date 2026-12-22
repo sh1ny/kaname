@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:serverpod/serverpod.dart';
 
+import '../privacy/privacy_scope.dart';
+
 /// Limits Access RPCs from body intake until response, including bearer lookup.
 final class AccessControlIngress {
   static const _endpoint = 'accessControl';
@@ -104,9 +106,11 @@ final class AccessControlIngress {
     }
   }
 
-  static Response _reply(int status, String message) => Response(
-    status,
-    body: Body.fromString('{"status":"$message"}', mimeType: MimeType.json),
-    headers: Headers.build((h) => h['cache-control'] = ['no-store']),
+  static Response _reply(int status, String message) => Delivery.status(
+    Response(
+      status,
+      body: Body.fromString('{"status":"$message"}', mimeType: MimeType.json),
+      headers: Headers.build((h) => h['cache-control'] = ['no-store']),
+    ),
   );
 }

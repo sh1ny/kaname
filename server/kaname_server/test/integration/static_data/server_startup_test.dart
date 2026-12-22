@@ -25,10 +25,7 @@ void main() {
       },
     );
     addTearDown(server.stop);
-    expect(
-      await server.exitCode.timeout(const Duration(seconds: 35)),
-      isNonZero,
-    );
+    expect(await server.exitCode, isNonZero);
     expect(server.output, contains('maxConnectionCount must be at least 16'));
     expect(await server.get('/livez'), isNull);
   }, timeout: const Timeout(Duration(minutes: 2)));
@@ -47,13 +44,29 @@ void main() {
       },
     );
     addTearDown(server.stop);
-    expect(
-      await server.exitCode.timeout(const Duration(seconds: 35)),
-      isNonZero,
-    );
+    expect(await server.exitCode, isNonZero);
     expect(server.output, contains('KANAME_TRUSTED_PROXIES'));
     expect(server.output, contains('"172.30.0.0/33"'));
     expect(server.output, isNot(contains('"caddy"')));
+    expect(await server.get('/livez'), isNull);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  // Scenario: an invalid privacy threshold stops start-up, read from the
+  // process environment through the production start path.
+  test('an invalid KANAME_PRIVACY_MINIMUM_MEMBERS refuses start and names '
+      'the setting', () async {
+    final database = await ScratchDatabase.create();
+    addTearDown(database.drop);
+    final server = await ServerProcess.start(
+      arguments: ['--apply-migrations'],
+      environment: {
+        'SERVERPOD_DATABASE_NAME': database.name,
+        'KANAME_PRIVACY_MINIMUM_MEMBERS': 'five',
+      },
+    );
+    addTearDown(server.stop);
+    expect(await server.exitCode, isNonZero);
+    expect(server.output, contains('KANAME_PRIVACY_MINIMUM_MEMBERS'));
     expect(await server.get('/livez'), isNull);
   }, timeout: const Timeout(Duration(minutes: 2)));
 

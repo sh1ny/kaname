@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:kaname_esi_scheduler/kaname_esi_scheduler.dart'
     show EsiPriority;
+import 'package:meta/meta.dart' show visibleForTesting;
 
 import 'src/access_control/access_control_ingress.dart';
 import 'src/affiliation/affiliation_runtime.dart';
@@ -12,6 +13,10 @@ import 'src/esi/server_sso.dart';
 import 'src/generated/serverpod.dart';
 import 'src/kaname_serverpod.dart';
 import 'src/network/trusted_proxies.dart';
+import 'src/privacy/privacy_scope.dart';
+import 'src/privacy/privacy_threshold.dart';
+import 'src/privacy/scoped_binding.dart';
+import 'src/realtime/server_clock.dart';
 import 'src/static_data/bundle_announcement_runtime.dart';
 import 'src/static_data/bundle_announcer_start.dart';
 import 'src/static_data/bundle_route.dart';
@@ -82,7 +87,11 @@ void configureKanameEsi(
       final client = openEsi().client(EsiPriority.sync, poll: true);
       affiliation = AffiliationRuntime.bind(
         pod,
-        lookup: (ids) => lookupAffiliation(client, ids),
+        lookup: (ids) => lookupAffiliation(
+          BackgroundWork.start(BackgroundJob.affiliationSweep),
+          client,
+          ids,
+        ),
         report: stderr.writeln,
       );
   }
@@ -104,8 +113,18 @@ void configureKanameEsi(
 /// them, so they exercise this same order (C29).
 /// Refuses to start with a database pool smaller than 16 connections (D28),
 /// or with an entry of `KANAME_TRUSTED_PROXIES` that is not an IP address
-/// or CIDR range: the [TrustedProxiesError] names it.
-Future<void> serve(Serverpod pod) async {
+/// or CIDR range: the [TrustedProxiesError] names it. Also refuses a
+/// `KANAME_PRIVACY_MINIMUM_MEMBERS` that is not a whole number of at least 5,
+/// with a [StateError] naming the setting; unset or empty means 5.
+///
+/// Both settings come from [environment], which defaults to the process
+/// environment; tests pass their own so they never change the process's.
+Future<void> serve(
+  Serverpod pod, {
+  @visibleForTesting Map<String, String>? environment,
+  @visibleForTesting ServerClock scopedClock = const SystemClock(),
+  @visibleForTesting void Function()? scopedAttemptEnded,
+}) async {
   final maxConnections =
       pod.config.database?.maxConnectionCount ??
       DatabaseConfig.defaultMaxConnectionCount;
@@ -114,8 +133,15 @@ Future<void> serve(Serverpod pod) async {
       'maxConnectionCount must be at least 16 (configured: $maxConnections)',
     );
   }
-  bundleAnnouncementRuntime.trustedProxies = readTrustedProxies(
-    Platform.environment,
+  final settings = environment ?? Platform.environment;
+  bundleAnnouncementRuntime.trustedProxies = readTrustedProxies(settings);
+  readPrivacyThreshold(settings).bind(pod);
+  // Closed until its boot watermark passes, and built before any endpoint or
+  // listener exists, so no scoped stream can be admitted first (D4).
+  final scoped = bindScopedDelivery(
+    pod,
+    clock: scopedClock,
+    attemptEnded: scopedAttemptEnded,
   );
 
   final announcer = buildBundleAnnouncer(pod);
@@ -135,6 +161,7 @@ Future<void> serve(Serverpod pod) async {
   // announcement's limit runs from before that (C29).
   announcer.armFirstInstall();
   await pod.start();
+  scoped.start();
   StaticDataAccess.forPod(pod);
   startBundleAnnouncer(pod, announcer);
   startStaticData(pod);

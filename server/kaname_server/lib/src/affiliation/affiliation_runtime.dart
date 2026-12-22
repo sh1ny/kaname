@@ -7,6 +7,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../generated/future_calls.dart';
 import '../generated/protocol.dart';
+import '../privacy/privacy_scope.dart';
 import 'affiliation_store.dart';
 import 'sweep_registrar.dart';
 
@@ -192,20 +193,25 @@ final class AffiliationRuntime {
       startedAt: startedAt,
       finishedAt: null,
     );
-    var hadIssues = false;
+    // The report's phase comes from the opened end state (design D8).
+    SweepEnd? ended;
     var result = AffiliationDispatch.failed;
     try {
-      return result = await _run(session, onIssue: () => hadIssues = true);
+      return result = await _run(
+        BackgroundWork.start(BackgroundJob.affiliationSweep),
+        session,
+        onEnd: (end) => ended = end,
+      );
     } finally {
       _latestSweep = (
-        phase: switch (result) {
-          AffiliationDispatch.completed =>
-            hadIssues
-                ? AffiliationSweepPhase.completedWithIssues
-                : AffiliationSweepPhase.completed,
-          AffiliationDispatch.stopped ||
-          AffiliationDispatch.inactive => AffiliationSweepPhase.interrupted,
-          _ => AffiliationSweepPhase.failed,
+        phase: switch (ended) {
+          SweepEnd.completed => AffiliationSweepPhase.completed,
+          SweepEnd.completedWithIssues =>
+            AffiliationSweepPhase.completedWithIssues,
+          SweepEnd.interrupted => AffiliationSweepPhase.interrupted,
+          null when result == AffiliationDispatch.inactive =>
+            AffiliationSweepPhase.interrupted,
+          null => AffiliationSweepPhase.failed,
         },
         startedAt: startedAt,
         finishedAt: _now(),
@@ -216,38 +222,59 @@ final class AffiliationRuntime {
 
   /// Runs first-known work without taking the full-sweep guard.
   Future<AffiliationDispatch> firstKnown(Session session, int identityId) =>
-      _run(session, identityId: identityId);
+      _run(
+        BackgroundWork.start(BackgroundJob.affiliationSweep),
+        session,
+        identityId: identityId,
+      );
 
   Future<AffiliationDispatch> _run(
+    BackgroundWork work,
     Session session, {
     int? identityId,
-    void Function()? onIssue,
+    void Function(SweepEnd ended)? onEnd,
   }) async {
     if (_stopping) return AffiliationDispatch.inactive;
     try {
-      final result = await AffiliationJob(
-        registry: AffiliationStore(session),
-        lookup: _lookup,
-        now: _now,
-        isStopping: () => _stopping,
-        identityId: identityId,
-        onIssue: (issue, count) {
-          onIssue?.call();
-          _report(switch (issue) {
-            AffiliationIssue.unavailable =>
-              'affiliation: batch unavailable ($count)',
-            AffiliationIssue.malformed =>
-              'affiliation: invalid batch reply ($count requested)',
-            AffiliationIssue.omitted =>
-              'affiliation: reply omitted $count characters',
-            AffiliationIssue.writeFailed =>
-              'affiliation: could not write observations ($count)',
-          });
+      final sealed = await Internal.run<SweepEnd>(
+        work,
+        session,
+        'affiliation: sweep',
+        (open) async {
+          var hadIssues = false;
+          final result = await AffiliationJob(
+            registry: AffiliationStore(open.step),
+            lookup: _lookup,
+            now: _now,
+            isStopping: () => _stopping,
+            identityId: identityId,
+            onIssue: (issue, count) {
+              hadIssues = true;
+              _report(switch (issue) {
+                AffiliationIssue.unavailable =>
+                  'affiliation: batch unavailable ($count)',
+                AffiliationIssue.malformed =>
+                  'affiliation: invalid batch reply ($count requested)',
+                AffiliationIssue.omitted =>
+                  'affiliation: reply omitted $count characters',
+                AffiliationIssue.writeFailed =>
+                  'affiliation: could not write observations ($count)',
+              });
+            },
+          ).run();
+          return switch (result) {
+            AffiliationJobResult.stopped => SweepEnd.interrupted,
+            AffiliationJobResult.completed =>
+              hadIssues ? SweepEnd.completedWithIssues : SweepEnd.completed,
+          };
         },
-      ).run();
-      return switch (result) {
-        AffiliationJobResult.completed => AffiliationDispatch.completed,
-        AffiliationJobResult.stopped => AffiliationDispatch.stopped,
+      );
+      final ended = work.end(sealed);
+      onEnd?.call(ended);
+      return switch (ended) {
+        SweepEnd.interrupted => AffiliationDispatch.stopped,
+        SweepEnd.completed ||
+        SweepEnd.completedWithIssues => AffiliationDispatch.completed,
       };
     } on Exception {
       _report('affiliation: job could not finish');

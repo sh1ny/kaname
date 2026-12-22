@@ -23,13 +23,17 @@ import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/esi/sso_skills.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/network/trusted_proxies.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart'
+    show CharacterRead, LiveViewer;
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
 import '../esi_call_log_test.dart' show seed;
+import '../support/account_change.dart';
 import '../support/in_process_pod.dart';
 import '../support/observe_postgres_lock.dart';
 import '../support/observed_database_session.dart';
+import '../support/opener.dart';
 import '../support/test_access.dart';
 import '../support/unlink_snapshot.dart';
 
@@ -80,6 +84,8 @@ void main() {
   Future<void> Function()? beforeViewerHolder;
   Future<void> Function()? beforeTransferCommit;
   Future<void> Function(Session, Transaction)? afterAccountLock;
+  // Unlike afterAccountLock, offered to every session until the test ends.
+  Future<void> Function(Session, Transaction)? anyAccountLock;
   Future<void> Function()? beforeViewerReply;
   late bool persistReceipts;
   late int expectedReader;
@@ -120,6 +126,7 @@ void main() {
     beforeViewerRead = null;
     beforeViewerHolder = null;
     afterAccountLock = null;
+    anyAccountLock = null;
     beforeTransferCommit = null;
     beforeViewerReply = null;
     beforeSession = null;
@@ -253,7 +260,7 @@ void main() {
           await beforeSession?.call();
           final probe = beforeViewerRead;
           final holder = beforeViewerHolder;
-          final accountLock = afterAccountLock;
+          final accountLock = afterAccountLock ?? anyAccountLock;
           final commit = beforeTransferCommit;
           final unbounded = unboundedCharacterLock;
           final driverWait = extendDriverWait;
@@ -276,7 +283,9 @@ void main() {
             session,
             afterBegin: probe == null ? null : (tx) => probe(session, tx),
             beforeCommit: commit,
-            beforeFirstFind: holder,
+            // The viewer's holder read follows its live lookup, the first
+            // read in its transaction, through the privacy scope.
+            afterFirstRead: holder,
             afterAccountLock: accountLock == null
                 ? null
                 : (tx) => accountLock(session, tx),
@@ -693,7 +702,10 @@ void main() {
     final epoch = await prepare(session);
     final proof = newOAuthProof();
     Future<(int?, DateTime?)> closure() => pod.pod.withSession((db) async {
-      final row = (await ServerSsoGrants.assignment(db, 410))!;
+      final row = (await inOpener(
+        db,
+        (open) => ServerSsoGrants.assignment(open, 410),
+      ))!;
       return (row.takeClosures, row.lastTakeClosureAt);
     }, enableLogging: false);
 
@@ -748,7 +760,10 @@ void main() {
     final epoch = await prepare(session);
     final proof = newOAuthProof();
     await pod.pod.withSession((db) async {
-      final row = (await ServerSsoGrants.assignment(db, 410))!;
+      final row = (await inOpener(
+        db,
+        (open) => ServerSsoGrants.assignment(open, 410),
+      ))!;
       await SsoHolderRow.db.updateRow(db, row.copyWith(vaultGeneration: null));
     }, enableLogging: false);
 
@@ -764,7 +779,10 @@ void main() {
     final session = (await signIn())['session'] as String;
     await authorize(session);
     Future<(int?, DateTime?)> closure() => pod.pod.withSession((db) async {
-      final row = (await ServerSsoGrants.assignment(db, 410))!;
+      final row = (await inOpener(
+        db,
+        (open) => ServerSsoGrants.assignment(open, 410),
+      ))!;
       return (row.takeClosures, row.lastTakeClosureAt);
     }, enableLogging: false);
     final closedAt = clock;
@@ -879,10 +897,10 @@ void main() {
       ]);
       await pod.pod.withSession(
         (db) => db.db.transaction((tx) async {
-          final row = (await ServerSsoGrants.assignment(
+          final row = (await withOpener(
             db,
-            410,
-            transaction: tx,
+            tx,
+            (open) => ServerSsoGrants.assignment(open, 410),
           ))!;
           expect(row.phase, 'serverHeld');
           await SsoHolderRow.db.deleteRow(db, row, transaction: tx);
@@ -2417,15 +2435,13 @@ void main() {
           await settle.future;
         },
       );
-      return accounts.unlink(
-        s,
-        (
-          account: viewer.accountId,
-          session: viewer.sessionId,
-          character: viewer.identity.characterId,
+      return statusOf(
+        accounts.unlink(
+          s,
+          SessionById(LiveViewer.forTest(viewer.accountId, viewer.sessionId)),
+          411,
+          await keepAccess(s, 411),
         ),
-        411,
-        await keepAccess(s, 411),
       );
     }, enableLogging: false);
     late final Future<http.Response> revocation;
@@ -2682,7 +2698,15 @@ void main() {
         entered.complete();
         await finish.future;
       };
+      Future<Object?> membership() async => (await pod.pod.withSession(
+        (s) => s.db.unsafeQuery(
+          'SELECT "membershipRevision" FROM esi_identity '
+          'WHERE "characterId" = 410',
+        ),
+        enableLogging: false,
+      )).single.single;
       final pending = post('skills', {}, bearer: alt);
+      Object? unlinked;
       try {
         await Future.any([
           entered.future,
@@ -2693,6 +2717,7 @@ void main() {
           (jsonDecode(unlink.body) as Map<String, Object?>)['status'],
           'unlinked',
         );
+        unlinked = await membership();
         owner = 'RElGRkVSRU5U';
       } finally {
         finish.complete();
@@ -2706,6 +2731,8 @@ void main() {
         enableLogging: false,
       );
       expect(status.single.toList(), [_newOwner, false, null, true, true, 1]);
+      // Design D13: the transfer moved no account, so membership stays.
+      expect(await membership(), unlinked);
       expect((await post('viewer', {}, bearer: main)).statusCode, 200);
     },
     timeout: const Timeout(Duration(minutes: 3)),
@@ -2913,7 +2940,10 @@ void main() {
       pod.pod.withSession((s) => s.db.unsafeQuery(sql), enableLogging: false);
 
   Future<SsoHolderRow> holderRow() => pod.pod.withSession(
-    (s) async => (await ServerSsoGrants.assignment(s, 410))!,
+    (s) async => (await inOpener<SsoHolderRow?>(
+      s,
+      (open) => ServerSsoGrants.assignment(open, 410),
+    ))!,
     enableLogging: false,
   );
 
@@ -2999,6 +3029,89 @@ void main() {
       final fresh = await signIn();
       expect(fresh['memberId'], isNot(signed['memberId']));
     });
+  }
+
+  Future<int> membershipRevision() async =>
+      (await rows(
+            'SELECT "membershipRevision" FROM esi_identity WHERE "characterId" = 410',
+          )).single.single!
+          as int;
+
+  for (final refresh in [false, true]) {
+    final path = refresh ? 'refresh' : 'grant approval';
+    test('$path transfer advances the membership revision once', () async {
+      final signed = await signIn();
+      final old = signed['session'] as String;
+      await authorize(old);
+      final before = await membershipRevision();
+      owner = _newOwner;
+      if (refresh) clock = clock.add(const Duration(minutes: 21));
+      final proof = refresh ? null : await scopedAttempt(old);
+      final denied = refresh
+          ? await post('skills', {}, bearer: old)
+          : await complete(proof!, bearer: old, scoped: true);
+      expect(denied.statusCode, 403);
+      expect((await ownership())[2], isNull);
+      expect(await membershipRevision(), before + 1);
+    });
+  }
+
+  // A3 (privacy-scope D4): a send-time check takes the account row FOR SHARE,
+  // so it waits for every writer that changes a subject. The probe below is
+  // that exact statement; it must queue behind the writer's account lock.
+  for (final refresh in [false, true]) {
+    final path = refresh ? 'refresh' : 'grant approval';
+    test('the send-time account lock waits for $path transfer', () async {
+      final signed = await signIn();
+      final old = signed['session'] as String;
+      final account = int.parse(signed['memberId'] as String);
+      await authorize(old);
+      owner = _newOwner;
+      if (refresh) clock = clock.add(const Duration(minutes: 21));
+      final proof = refresh ? null : await scopedAttempt(old);
+      final held = Completer<int>();
+      final release = Completer<void>();
+      anyAccountLock = (session, tx) async {
+        final result = await session.db.unsafeQuery(
+          'SELECT pg_backend_pid()',
+          transaction: tx,
+        );
+        if (held.isCompleted) return;
+        held.complete(result.single.single as int);
+        await release.future;
+      };
+      unboundedCharacterLock = true;
+      extendDriverWait = true;
+      final writer = refresh
+          ? post('skills', {}, bearer: old)
+          : complete(proof!, bearer: old, scoped: true);
+      Future<Object?>? check;
+      try {
+        final holder = await Future.any([
+          held.future,
+          writer.then<int>((_) => fail('The writer did not lock the account')),
+        ]);
+        await pod.pod.withSession((observer) async {
+          await pod.pod.withSession((probe) async {
+            final waiting = check = probe.db.transaction(
+              (tx) => probe.db.unsafeQuery(
+                'SELECT id FROM member_account WHERE id = @account FOR SHARE',
+                parameters: QueryParameters.named({'account': account}),
+                transaction: tx,
+              ),
+            );
+            await observePostgresLock(observer, holder, waiting);
+            release.complete();
+            await waiting;
+          }, enableLogging: false);
+        }, enableLogging: false);
+      } finally {
+        if (!release.isCompleted) release.complete();
+      }
+      expect((await writer).statusCode, 403);
+      await check;
+      expect((await ownership())[2], isNull);
+    }, timeout: const Timeout(Duration(minutes: 3)));
   }
 
   test('legacy block needs a fresh mismatching proof to transfer', () async {
@@ -3210,14 +3323,15 @@ void main() {
                   afterAccountLock: first ? (tx) => hold(s, tx) : null,
                 );
                 try {
-                  return await MemberAccounts(
-                    sessions,
-                    EsiCallLogStore(),
-                  ).makeMain(observed, (
-                    account: live.accountId,
-                    character: live.identity.characterId,
-                    session: live.sessionId,
-                  ), 412);
+                  return await statusOf(
+                    MemberAccounts(sessions, EsiCallLogStore()).makeMain(
+                      observed,
+                      SessionById(
+                        LiveViewer.forTest(live.accountId, live.sessionId),
+                      ),
+                      412,
+                    ),
+                  );
                 } finally {
                   await observed.close();
                 }
@@ -3428,8 +3542,14 @@ void main() {
         final refresh = pod.pod.withSession((s) async {
           final current = (await SsoSessions.forPod(s.serverpod)!
               .viewer(s, bearer))!;
-          final grant = (await grants.liveAuthorization(s, current.identity))!;
-          return vault.bearer(grant);
+          final grant = (await inOpener(
+            s,
+            (open) => grants.liveAuthorization(open, current.identity),
+          ))!;
+          return CharacterRead.forTest(
+            1,
+            grant.character,
+          ).vault(() => vault.bearer(grant));
         }, enableLogging: false);
         late List<String> after;
         late final String active;
@@ -4771,15 +4891,13 @@ void main() {
             clock = first.add(const Duration(days: 30));
           },
         );
-        return mutations.unlink(
-          s,
-          (
-            account: viewer.accountId,
-            session: viewer.sessionId,
-            character: 410,
+        return statusOf(
+          mutations.unlink(
+            s,
+            SessionById(LiveViewer.forTest(viewer.accountId, viewer.sessionId)),
+            411,
+            await keepAccess(s, 411),
           ),
-          411,
-          await keepAccess(s, 411),
         );
       }, enableLogging: false);
       expect(result, MemberAccountStatus.denied);

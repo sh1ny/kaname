@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:kaname_server/src/esi/server_esi_vault.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart'
+    show CharacterRead;
 import 'package:test/test.dart';
 
 import '../support/in_process_pod.dart';
@@ -35,16 +37,19 @@ void main() {
         return const VaultRefreshUnverifiedGrant();
       },
     ).vault;
-    final activated = await vault.activate(
-      character: 46,
-      holder: _holder,
-      expectedGeneration: 0,
-      refreshToken: _initial,
+    final activated = await _admitted(
+      46,
+      () => vault.activate(
+        character: 46,
+        holder: _holder,
+        expectedGeneration: 0,
+        refreshToken: _initial,
+      ),
     );
     final authorization = (activated as VaultSuccess<VaultAuthorization>).value;
     for (var check = 0; check < 2; check++) {
       expect(
-        await vault.bearer(authorization),
+        await _admitted(46, () => vault.bearer(authorization)),
         isA<VaultFailure<VaultBearer>>().having(
           (e) => e.reason,
           'reason',
@@ -54,7 +59,10 @@ void main() {
     }
     expect(calls, 1);
     expect(
-      (await vault.inspect(46) as VaultSuccess).value!.status,
+      (await _admitted(
+        46,
+        () => vault.inspect(46),
+      ) as VaultSuccess).value!.status,
       VaultStatus.dead,
     );
   });
@@ -73,15 +81,18 @@ void main() {
         );
       },
     ).vault;
-    final activated = await vault.activate(
-      character: 46,
-      holder: _holder,
-      expectedGeneration: 0,
-      refreshToken: _initial,
+    final activated = await _admitted(
+      46,
+      () => vault.activate(
+        character: 46,
+        holder: _holder,
+        expectedGeneration: 0,
+        refreshToken: _initial,
+      ),
     );
     final authorization = (activated as VaultSuccess<VaultAuthorization>).value;
     expect(
-      await vault.bearer(authorization),
+      await _admitted(46, () => vault.bearer(authorization)),
       isA<VaultSuccess<VaultBearer>>().having(
         (r) => r.value.token,
         'access token',
@@ -100,3 +111,10 @@ void main() {
     }
   });
 }
+
+/// Runs [operation] as a vault operation an admitted read opened for
+/// [character] (design D8).
+Future<R> _admitted<R extends VaultResult<Object?>>(
+  int character,
+  Future<R> Function() operation,
+) => CharacterRead.forTest(1, character).vault(operation);

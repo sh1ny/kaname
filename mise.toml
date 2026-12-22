@@ -307,6 +307,7 @@ description = "Run the server packages' tests; needs the development Redis up (s
 # The `stack` tag marks tests that need the Compose stack instead.
 run = [
   { task = "test:server:server" },
+  { task = "test:server:settlement" },
   { task = "test:server:client" },
   { task = "test:server:web" },
 ]
@@ -314,7 +315,15 @@ run = [
 [tasks."test:server:server"]
 description = "Run the kaname_server tests on a disposable Postgres cluster"
 dir = "server/kaname_server"
-run = "dart run tool/test_database.dart test --exclude-tags stack,sde-live"
+# The settlement-gate files run in `test:server:settlement` instead.
+run = "dart run tool/test_database.dart test --exclude-tags stack,sde-live,settlement-gate"
+
+[tasks."test:server:settlement"]
+description = "Run the settlement-gate tests on a Postgres cluster of their own, one file at a time"
+dir = "server/kaname_server"
+# The gate waits on the cluster-wide snapshot xmin, so a transaction another
+# test file holds open would keep it closed (design D4).
+run = "dart run tool/test_database.dart test --tags settlement-gate --exclude-tags stack,sde-live --concurrency 1"
 
 [tasks."test:server:client"]
 description = "Run the kaname_client tests without the stack tag"

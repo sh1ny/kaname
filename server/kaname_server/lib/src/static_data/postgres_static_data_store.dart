@@ -10,6 +10,7 @@ import 'package:kaname_static_data_bundle/kaname_static_data_bundle.dart'
 import 'package:postgres/postgres.dart' as pg;
 
 import '../generated/static_data/sde_admin_operation_outcome.dart';
+import '../privacy/public_sql.dart';
 import 'import_record_view.dart';
 import 'postgres_connection_settings.dart';
 import 'postgres_static_data_differ.dart';
@@ -305,24 +306,30 @@ final class PostgresStaticDataStore implements StaticDataStore {
   /// For the development task, which shows what its own import wrote
   /// ([ImportSdeJob.recordId]); the newest record may be another process's.
   Future<ImportRecordView?> importRecord(int id) =>
-      _readImportRecord(r'WHERE "id" = $1', [id]);
+      _readImportRecord(PublicSql.predicate('sde_import', 'id', '=', 1), [id]);
 
   /// The newest `succeeded` import record of [build], or `null`.
   ///
   /// A `skipped` import ("build already stored") has no report of its own;
   /// the record of the import that stored the build does.
   Future<ImportRecordView?> latestSucceededImportOf(int build) =>
-      _readImportRecord("WHERE \"outcome\" = 'succeeded' AND \"build\" = \$1", [
-        build,
-      ]);
+      _readImportRecord(
+        PublicSql.join([
+          PublicSql.predicate('sde_import', 'outcome', '=', 1, cast: 'text'),
+          PublicSql.predicate('sde_import', 'build', '=', 2, cast: 'bigint'),
+        ], ' AND '),
+        ['succeeded', build],
+      );
 
   Future<ImportRecordView?> _readImportRecord(
-    String where,
+    PublicSql where,
     List<Object?> parameters,
   ) async {
-    final names = [for (final column in _importColumns) '"${column.name}"'];
+    final names = PublicSql.columns('sde_import', [
+      for (final column in _importColumns) column.name,
+    ]);
     final result = await _connection.execute(
-      'SELECT ${names.join(', ')} FROM "sde_import" $where '
+      'SELECT $names FROM "sde_import" WHERE $where '
       'ORDER BY "startedAt" DESC, "id" DESC LIMIT 1',
       parameters: parameters,
     );
@@ -414,8 +421,10 @@ final class PostgresStaticDataStore implements StaticDataStore {
 
   @override
   Future<int> insertRecord(ImportRecord record) async {
+    final names = PublicSql.columns('sde_import', _importNames);
+    final placeholders = PublicSql.placeholders(_importCasts);
     final result = await _connection.execute(
-      _insertRecordSql,
+      'INSERT INTO "sde_import" ($names) VALUES ($placeholders) RETURNING "id"',
       parameters: _recordParameters(record),
     );
     return result.single.single! as int;
@@ -569,7 +578,7 @@ final class PostgresStaticDataStore implements StaticDataStore {
 
   @override
   Future<void> pruneChecks({required int keep}) =>
-      _pruneNewest(_connection, 'sde_check', '"checkedAt"', keep);
+      _pruneNewest(_connection, 'sde_check', 'checkedAt', keep);
 
   @override
   Future<void> insertFailedSwitch(SwitchRecord record) async {
@@ -583,7 +592,7 @@ final class PostgresStaticDataStore implements StaticDataStore {
 
   @override
   Future<void> pruneSwitches({required int keep}) =>
-      _pruneNewest(_connection, 'sde_switch', '"at"', keep);
+      _pruneNewest(_connection, 'sde_switch', 'at', keep);
 
   @override
   Future<void> insertDiff(BuildDiffRecord record) =>
@@ -617,9 +626,11 @@ final class PostgresStaticDataStore implements StaticDataStore {
 
   @override
   Future<BuildDiffRecord?> diff(int fromBuild, int toBuild) async {
-    final names = [for (final column in _diffColumns) '"${column.name}"'];
+    final names = PublicSql.columns('sde_build_diff', [
+      for (final column in _diffColumns) column.name,
+    ]);
     final result = await _connection.execute(
-      'SELECT ${names.join(', ')} FROM "sde_build_diff" '
+      'SELECT $names FROM "sde_build_diff" '
       r'WHERE "fromBuild" = $1::bigint AND "toBuild" = $2::bigint '
       'ORDER BY "createdAt" DESC, "id" DESC LIMIT 1',
       parameters: [fromBuild, toBuild],
@@ -641,10 +652,14 @@ final class PostgresStaticDataStore implements StaticDataStore {
 
   @override
   Future<List<TypedRow>> readTypedRows(int build, TypedFile file) async {
-    final columns = [for (final TypedColumn(:name) in file.columns) '"$name"'];
+    final table = PublicSql.table(file.table);
+    final columns = PublicSql.columns(file.table, [
+      'sdeId',
+      for (final TypedColumn(:name) in file.columns) name,
+      'raw',
+    ]);
     final result = await _connection.execute(
-      'SELECT "sdeId", ${[...columns, '"raw"'].join(', ')} '
-      'FROM "${file.table}" WHERE "build" = \$1::bigint ORDER BY "sdeId"',
+      'SELECT $columns FROM $table WHERE "build" = \$1::bigint ORDER BY "sdeId"',
       parameters: [build],
     );
     return [
@@ -681,9 +696,11 @@ final class PostgresStaticDataStore implements StaticDataStore {
 
   @override
   Future<StoredBundle?> storedBundle(int build) async {
-    final names = [for (final column in _bundleColumns) '"${column.name}"'];
+    final names = PublicSql.columns('sde_bundle', [
+      for (final column in _bundleColumns) column.name,
+    ]);
     final result = await _connection.execute(
-      'SELECT ${names.join(', ')}, EXISTS (SELECT 1 FROM "sde_bundle_bytes" y '
+      'SELECT $names, EXISTS (SELECT 1 FROM "sde_bundle_bytes" y '
       'WHERE y."build" = m."build" AND y."sha256" = m."sha256") '
       'FROM "sde_bundle" m '
       r'WHERE m."build" = $1::bigint',
@@ -1164,7 +1181,8 @@ Future<void> _deleteBuilds(pg.Session session, List<int> builds) async {
     'sde_bundle',
   ]) {
     await session.execute(
-      'DELETE FROM "$table" WHERE "build" = ANY(\$1::bigint[])',
+      'DELETE FROM ${PublicSql.table(table)} '
+      'WHERE "build" = ANY(\$1::bigint[])',
       parameters: [builds],
     );
   }
@@ -1187,9 +1205,9 @@ Future<void> _pruneNewest(
   int keep,
 ) async {
   await session.execute(
-    'DELETE FROM "$table" WHERE "id" NOT IN ('
-    'SELECT "id" FROM "$table" '
-    'ORDER BY $timeColumn DESC, "id" DESC LIMIT \$1::bigint)',
+    'DELETE FROM ${PublicSql.table(table)} WHERE "id" NOT IN ('
+    'SELECT "id" FROM ${PublicSql.table(table)} '
+    'ORDER BY ${sqlIdentifier(timeColumn)} DESC, "id" DESC LIMIT \$1::bigint)',
     parameters: [keep],
   );
 }
@@ -1214,19 +1232,19 @@ Future<void> _insertRows(
   List<StoredColumn> columns,
   List<List<Object?>> rows,
 ) async {
-  final parameters = <Object?>[];
-  final tuples = <String>[];
-  for (final row in rows) {
-    final placeholders = <String>[];
-    for (final (index, column) in columns.indexed) {
-      parameters.add(_parameter(column, row[index]));
-      placeholders.add('\$${parameters.length}::${column.type.sql}');
-    }
-    tuples.add('(${placeholders.join(', ')})');
-  }
-  final names = [for (final column in columns) '"${column.name}"'];
+  final parameters = <Object?>[
+    for (final row in rows)
+      for (final (index, column) in columns.indexed)
+        _parameter(column, row[index]),
+  ];
+  final names = PublicSql.columns(table, [
+    for (final column in columns) column.name,
+  ]);
+  final tuples = PublicSql.tuples(rows.length, [
+    for (final column in columns) column.type.sql,
+  ]);
   await session.execute(
-    'INSERT INTO "$table" (${names.join(', ')}) VALUES ${tuples.join(', ')}',
+    'INSERT INTO ${PublicSql.table(table)} ($names) VALUES $tuples',
     parameters: parameters,
   );
 }
@@ -1295,28 +1313,35 @@ List<Object?> _recordParameters(ImportRecord record) => [
     _parameter(_importColumns[index], value),
 ];
 
-final String _insertRecordSql = () {
-  final names = [for (final column in _importColumns) '"${column.name}"'];
-  final placeholders = [
-    for (final (index, column) in _importColumns.indexed)
-      '\$${index + 1}::${column.type.sql}',
-  ];
-  return 'INSERT INTO "sde_import" (${names.join(', ')}) '
-      'VALUES (${placeholders.join(', ')}) RETURNING "id"';
-}();
+/// The `sde_import` column names, in the order of [_importColumns].
+final List<String> _importNames = [
+  for (final column in _importColumns) column.name,
+];
+
+/// The placeholder types of [_importNames].
+final List<String> _importCasts = [
+  for (final column in _importColumns) column.type.sql,
+];
 
 Future<void> _updateRecord(
   pg.Session session,
   int id,
   ImportRecord record,
 ) async {
-  final assignments = [
-    for (final (index, column) in _importColumns.indexed)
-      '"${column.name}" = \$${index + 1}::${column.type.sql}',
-  ];
+  final assignments = PublicSql.assignments(
+    'sde_import',
+    _importNames,
+    _importCasts,
+  );
+  final where = PublicSql.predicate(
+    'sde_import',
+    'id',
+    '=',
+    _importColumns.length + 1,
+    cast: 'bigint',
+  );
   final result = await session.execute(
-    'UPDATE "sde_import" SET ${assignments.join(', ')} '
-    'WHERE "id" = \$${_importColumns.length + 1}::bigint',
+    'UPDATE "sde_import" SET $assignments WHERE $where',
     parameters: [..._recordParameters(record), id],
   );
   if (result.affectedRows != 1) {

@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:kaname_server/src/esi/member_roster_endpoint.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
 import '../support/observe_postgres_lock.dart';
 import '../support/observed_database_session.dart';
+import '../support/opener.dart';
 import '../test_tools/serverpod_test_tools.dart';
 
 void main() {
@@ -144,7 +146,13 @@ void main() {
            WHERE id = @id::bigint''',
           parameters: QueryParameters.named({'id': id}),
         );
-        expect(await authority.viewerById(db, id, a), isNotNull);
+        expect(
+          await inOpener(
+            db,
+            (open) => authority.viewerById(open, LiveViewer.forTest(a, id)),
+          ),
+          isNotNull,
+        );
 
         final locked = Completer<int>();
         final resume = Completer<void>();
@@ -179,7 +187,10 @@ void main() {
           // The expiry read may open a delete transaction of its own. Start
           // it outside the writer's transaction zone.
           read = withPostgresWaitBarrier(
-            () => authority.viewerById(first, id, a),
+            () => inOpener(
+              first,
+              (open) => authority.viewerById(open, LiveViewer.forTest(a, id)),
+            ),
           );
           await observePostgresLock(second, holder, read);
         } finally {

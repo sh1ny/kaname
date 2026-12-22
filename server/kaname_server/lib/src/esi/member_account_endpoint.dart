@@ -1,6 +1,7 @@
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import '../privacy/privacy_scope.dart';
 import 'esi_call_log_store.dart';
 import 'member_accounts.dart';
 import 'sso_sessions.dart';
@@ -40,7 +41,7 @@ final class MemberAccountEndpoint extends Endpoint {
         generation == null ||
         phase.length > 20 ||
         (generation == 0) != (phase == 'unassigned')) {
-      return MemberAccountMutation(status: MemberAccountStatus.refused);
+      return _status(MemberAccountStatus.refused);
     }
     return _change(session, characterId, (
       revision: version,
@@ -112,8 +113,11 @@ final class MemberAccountEndpoint extends Endpoint {
     );
   }
 
+  static MemberAccountMutation _status(MemberAccountStatus status) =>
+      Delivery.status(MemberAccountMutation(status: status));
+
   static Future<MemberAccountMutation> _refused() async =>
-      MemberAccountMutation(status: MemberAccountStatus.refused);
+      _status(MemberAccountStatus.refused);
 
   Future<MemberAccountMutation> _change(
     Session session,
@@ -123,32 +127,24 @@ final class MemberAccountEndpoint extends Endpoint {
     int? expectedMain,
     RemovalEffect? effect,
   }) async {
-    final auth = session.authenticated;
+    final credential = SessionCredential.ofRequest(session);
     final sessions = SsoSessions.forPod(session.serverpod);
-    final account = auth == null ? null : memberWireId(auth.userIdentifier);
-    final id = auth == null ? null : memberWireId(auth.authId);
-    if (sessions == null || account == null || id == null) {
-      return MemberAccountMutation(status: MemberAccountStatus.denied);
+    if (sessions == null || credential == null) {
+      return _status(MemberAccountStatus.denied);
     }
     final character = memberWireId(characterId);
     if (character == null) {
-      return MemberAccountMutation(status: MemberAccountStatus.refused);
+      return _status(MemberAccountStatus.refused);
     }
     try {
-      final viewer = await sessions.viewerById(session, id, account);
-      if (viewer == null) {
-        return MemberAccountMutation(status: MemberAccountStatus.denied);
-      }
-      final actor = (
-        account: account,
-        session: id,
-        character: viewer.identity.characterId,
-      );
+      // The live lookup and the target fact run in the change's own
+      // transaction, ahead of any lock (design D8).
+      final viewer = SessionById(credential);
       final accounts = MemberAccounts(sessions, _callLog);
-      final result = choice != null
+      final change = choice != null
           ? await accounts.unlink(
               session,
-              actor,
+              viewer,
               character,
               choice,
               effect: effect,
@@ -156,14 +152,20 @@ final class MemberAccountEndpoint extends Endpoint {
             )
           : await accounts.makeMain(
               session,
-              actor,
+              viewer,
               character,
               revision: revision,
               expectedMain: expectedMain,
             );
-      return MemberAccountMutation(status: result);
+      return switch (change) {
+        ChangeRefused(denied: true) => _status(MemberAccountStatus.denied),
+        ChangeRefused() => _status(MemberAccountStatus.refused),
+        ChangeSettled(:final outcome) => _status(
+          Delivery.outcome<MemberAccountStatus>(outcome),
+        ),
+      };
     } on Exception {
-      return MemberAccountMutation(status: MemberAccountStatus.unavailable);
+      return _status(MemberAccountStatus.unavailable);
     }
   }
 }

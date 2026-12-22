@@ -7,6 +7,8 @@ import 'package:kaname_server/src/esi/esi_call_log_capabilities.dart';
 import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
+import 'package:kaname_server/src/privacy/privacy_threshold.dart';
 import 'package:kaname_server/src/static_data/static_data_capabilities.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
@@ -25,6 +27,23 @@ CapabilityGate bindTestAccess(Serverpod pod) {
     policy: StateCapabilityPolicy.fromEnvironment(declarations, const {}),
     states: MemberStateReader.forPod(pod),
   )..bind(pod);
+}
+
+/// The credential authentication selects for a request signed as [auth].
+///
+/// Reads it as Serverpod's authentication handler leaves it on a request
+/// session, then restores [session]'s own authentication (design D14).
+RequestCredential testRequestCredential(
+  Session session,
+  AuthenticationInfo auth,
+) {
+  final previous = session.authenticated;
+  session.updateAuthenticated(auth);
+  try {
+    return SessionCredential.ofRequest(session)!;
+  } finally {
+    session.updateAuthenticated(previous);
+  }
 }
 
 /// Builds a real identity and session with an explicit optional group edge.
@@ -124,9 +143,9 @@ Future<CapabilityAdmission> testTotalsPermit(
   AuthenticationInfo auth, {
   Transaction? transaction,
 }) async {
-  final result = await bindTestAccess(session.serverpod).authorize(
+  final result = await bindTestAccess(session.serverpod).authorizeRequest(
     session,
-    auth,
+    testRequestCredential(session, auth),
     esiRouteTotalsCapability,
     run: (permit) => permit,
     transaction: transaction,
@@ -138,17 +157,32 @@ Future<CapabilityAdmission> testTotalsPermit(
 }
 
 /// Drives the store's window and query behind a permit from a live test account.
+///
+/// The sealed totals are released as the endpoint releases them: with
+/// [threshold], or the pod's threshold when it is omitted.
 extension TestEsiTotals on EsiCallLogStore {
   Future<List<EsiCallLogRouteCount>> routeCounts(
     Session session,
-    CapabilityAdmission permit,
-  ) async => (await routeCountsWithWindow(session, permit)).rows;
+    CapabilityAdmission permit, {
+    PrivacyThreshold? threshold,
+  }) async =>
+      (await routeCountsWithWindow(session, permit, threshold: threshold)).rows;
 
   Future<({DateTime window, List<EsiCallLogRouteCount> rows})>
-  routeCountsWithWindow(Session session, CapabilityAdmission permit) async {
+  routeCountsWithWindow(
+    Session session,
+    CapabilityAdmission permit, {
+    PrivacyThreshold? threshold,
+  }) async {
     final window = await sealWindow(session);
-    final rows = await countsForSeal(session, permit, window);
+    final totals = await countsForSeal(session, permit, window);
     expect(await currentSeal(session), window);
-    return (window: window, rows: rows);
+    return (
+      window: window,
+      rows: Delivery.release(
+        totals,
+        threshold ?? PrivacyThreshold.forPod(session.serverpod),
+      ),
+    );
   }
 }

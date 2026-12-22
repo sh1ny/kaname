@@ -27,6 +27,7 @@ abstract class SsoIdentityRow
     bool? wasDetached,
     int? ownershipGeneration,
     int? authorityRevision,
+    int? membershipRevision,
     bool? awaitingSignIn,
     this.transferRuntime,
     this.transferAttempt,
@@ -35,6 +36,7 @@ abstract class SsoIdentityRow
   }) : wasDetached = wasDetached ?? false,
        ownershipGeneration = ownershipGeneration ?? 0,
        authorityRevision = authorityRevision ?? 0,
+       membershipRevision = membershipRevision ?? 0,
        awaitingSignIn = awaitingSignIn ?? false;
 
   factory SsoIdentityRow({
@@ -47,6 +49,7 @@ abstract class SsoIdentityRow
     bool? wasDetached,
     int? ownershipGeneration,
     int? authorityRevision,
+    int? membershipRevision,
     bool? awaitingSignIn,
     String? transferRuntime,
     int? transferAttempt,
@@ -67,6 +70,7 @@ abstract class SsoIdentityRow
           : _is.BoolJsonExtension.fromJson(jsonSerialization['wasDetached']),
       ownershipGeneration: jsonSerialization['ownershipGeneration'] as int?,
       authorityRevision: jsonSerialization['authorityRevision'] as int?,
+      membershipRevision: jsonSerialization['membershipRevision'] as int?,
       awaitingSignIn: jsonSerialization['awaitingSignIn'] == null
           ? null
           : _is.BoolJsonExtension.fromJson(jsonSerialization['awaitingSignIn']),
@@ -106,6 +110,10 @@ abstract class SsoIdentityRow
   /// Fences stale approvals across changes of membership, permission or reader.
   int authorityRevision;
 
+  /// Advances only when the character's account changes: detach, transfer,
+  /// absorption or relink. Fences assignment selections (ADR 0027).
+  int membershipRevision;
+
   /// Only ordinary connected sign-in can attach this identity after transfer.
   bool awaitingSignIn;
 
@@ -135,6 +143,7 @@ abstract class SsoIdentityRow
     bool? wasDetached,
     int? ownershipGeneration,
     int? authorityRevision,
+    int? membershipRevision,
     bool? awaitingSignIn,
     String? transferRuntime,
     int? transferAttempt,
@@ -154,6 +163,7 @@ abstract class SsoIdentityRow
       'wasDetached': wasDetached,
       'ownershipGeneration': ownershipGeneration,
       'authorityRevision': authorityRevision,
+      'membershipRevision': membershipRevision,
       'awaitingSignIn': awaitingSignIn,
       if (transferRuntime != null) 'transferRuntime': transferRuntime,
       if (transferAttempt != null) 'transferAttempt': transferAttempt,
@@ -208,6 +218,7 @@ class _SsoIdentityRowImpl extends SsoIdentityRow {
     bool? wasDetached,
     int? ownershipGeneration,
     int? authorityRevision,
+    int? membershipRevision,
     bool? awaitingSignIn,
     String? transferRuntime,
     int? transferAttempt,
@@ -223,6 +234,7 @@ class _SsoIdentityRowImpl extends SsoIdentityRow {
          wasDetached: wasDetached,
          ownershipGeneration: ownershipGeneration,
          authorityRevision: authorityRevision,
+         membershipRevision: membershipRevision,
          awaitingSignIn: awaitingSignIn,
          transferRuntime: transferRuntime,
          transferAttempt: transferAttempt,
@@ -244,6 +256,7 @@ class _SsoIdentityRowImpl extends SsoIdentityRow {
     bool? wasDetached,
     int? ownershipGeneration,
     int? authorityRevision,
+    int? membershipRevision,
     bool? awaitingSignIn,
     Object? transferRuntime = _Undefined,
     Object? transferAttempt = _Undefined,
@@ -260,6 +273,7 @@ class _SsoIdentityRowImpl extends SsoIdentityRow {
       wasDetached: wasDetached ?? this.wasDetached,
       ownershipGeneration: ownershipGeneration ?? this.ownershipGeneration,
       authorityRevision: authorityRevision ?? this.authorityRevision,
+      membershipRevision: membershipRevision ?? this.membershipRevision,
       awaitingSignIn: awaitingSignIn ?? this.awaitingSignIn,
       transferRuntime: transferRuntime is String?
           ? transferRuntime
@@ -302,6 +316,9 @@ class SsoIdentityRowUpdateTable extends _is.UpdateTable<SsoIdentityRowTable> {
   _is.ColumnValue<int, int> authorityRevision(int value) =>
       _is.ColumnValue(table.authorityRevision, value);
 
+  _is.ColumnValue<int, int> membershipRevision(int value) =>
+      _is.ColumnValue(table.membershipRevision, value);
+
   _is.ColumnValue<bool, bool> awaitingSignIn(bool value) =>
       _is.ColumnValue(table.awaitingSignIn, value);
 
@@ -338,6 +355,11 @@ class SsoIdentityRowTable extends _is.Table<int?> {
       this,
       hasDefault: true,
     );
+    membershipRevision = _is.ColumnInt(
+      'membershipRevision',
+      this,
+      hasDefault: true,
+    );
     awaitingSignIn = _is.ColumnBool('awaitingSignIn', this, hasDefault: true);
     transferRuntime = _is.ColumnString('transferRuntime', this);
     transferAttempt = _is.ColumnInt('transferAttempt', this);
@@ -365,6 +387,10 @@ class SsoIdentityRowTable extends _is.Table<int?> {
   /// Fences stale approvals across changes of membership, permission or reader.
   late final _is.ColumnInt authorityRevision;
 
+  /// Advances only when the character's account changes: detach, transfer,
+  /// absorption or relink. Fences assignment selections (ADR 0027).
+  late final _is.ColumnInt membershipRevision;
+
   /// Only ordinary connected sign-in can attach this identity after transfer.
   late final _is.ColumnBool awaitingSignIn;
 
@@ -389,6 +415,7 @@ class SsoIdentityRowTable extends _is.Table<int?> {
     wasDetached,
     ownershipGeneration,
     authorityRevision,
+    membershipRevision,
     awaitingSignIn,
     transferRuntime,
     transferAttempt,

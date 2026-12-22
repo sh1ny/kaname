@@ -6,6 +6,7 @@ import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:test/test.dart';
 
 import '../support/character_fixture.dart';
+import '../support/opener.dart';
 
 void main() {
   late CharacterFixture f;
@@ -56,7 +57,10 @@ void main() {
         ],
         ['parked', 2, null, null, 0],
       );
-      expect(await f.grants.liveAuthorization(s, target), isNull);
+      expect(
+        await inOpener(s, (open) => f.grants.liveAuthorization(open, target)),
+        isNull,
+      );
     });
     expect(f.exchanges, 0);
   }
@@ -80,6 +84,72 @@ void main() {
     await retired(id: 409);
   });
 
+  test('A removal whose lock wait spends the budget erases nothing '
+      '(design D6)', () async {
+    await f.start(policy: ScopePolicy.personalSkills);
+    await f.seed();
+    expect((await f.details())['canRemove'], true);
+    // The eight-second budget runs out while the character lock is held.
+    f.afterCharacterLock = (_) async {
+      f.now = f.now.add(const Duration(seconds: 8));
+    };
+
+    final removal = await f.remove();
+    final stale = await f.remove(revision: '5');
+
+    // Both are budget expiries, not a removal or a stale target.
+    expect(removal.statusCode, 503, reason: removal.body);
+    expect(stale.statusCode, 503, reason: stale.body);
+    expect(await f.use((s) => SsoOptInRow.db.count(s)), 1);
+  });
+
+  test('A session that expires in the lock wait stays ended', () async {
+    await f.start(policy: ScopePolicy.personalSkills);
+    await f.seed();
+    final start = f.now;
+    var lookups = 0;
+    // Past the alt session's expiry once the lock is held, so the actor
+    // lookup deletes it; the clock then steps back before the next lookup.
+    f.afterCharacterLock = (_) async {
+      f.now = start.add(const Duration(days: 2));
+      f.onLiveLookup = () {
+        if (++lookups == 2) f.now = start;
+      };
+    };
+    final reply = await f.remove(bearer: f.alt);
+    f.afterCharacterLock = null;
+    f.onLiveLookup = null;
+    expect(reply.statusCode, 401, reason: reply.body);
+    expect(lookups, 2);
+    final sessions = await f.use(
+      (s) => SsoSessionRow.db.count(
+        s,
+        where: (t) => t.digest.equals(ssoDigest(f.alt)),
+      ),
+    );
+    expect(sessions, 0);
+    expect((await f.details())['canRead'], true);
+  });
+
+  test('A refusal with no permission to remove looks up once', () async {
+    await f.start(policy: ScopePolicy.personalSkills);
+    await f.seed();
+    expect((await f.remove()).statusCode, 200);
+    await retired();
+    var lookups = 0;
+    f.onLiveLookup = () => lookups++;
+    final stale = await f.remove();
+    final staleLookups = lookups;
+    lookups = 0;
+    final reply = await f.remove(revision: '1');
+    f.onLiveLookup = null;
+    expect(stale.body, contains('staleTarget'));
+    expect(reply.statusCode, 403, reason: reply.body);
+    // The lock saw the live session, so neither refusal looks it up again
+    // (design D6).
+    expect(lookups, staleLookups);
+  });
+
   test('Remove optional Skills and approve again', () async {
     await f.start(policy: ScopePolicy.personalSkills);
     await f.seed();
@@ -87,10 +157,15 @@ void main() {
     expect((await f.remove()).statusCode, 200);
     await retired();
     expect((await f.remove()).body, contains('staleTarget'));
+    var lookups = 0;
+    f.onLiveLookup = () => lookups++;
     expect(
       (await f.post('opt-in', {'enabled': true}, bearer: f.alt)).statusCode,
       200,
     );
+    // The route's lookup and the one under the identity lock (design D6).
+    expect(lookups, 2);
+    f.onLiveLookup = null;
     final restored = await f.details();
     expect(restored['permission'], 'consent');
     expect(restored['canRead'], false);

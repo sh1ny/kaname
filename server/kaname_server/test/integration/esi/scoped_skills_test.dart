@@ -9,6 +9,7 @@ import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:kaname_server/src/esi/server_esi_vault.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/esi/sso_skills.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:test/test.dart';
 
 import '../support/character_fixture.dart';
@@ -182,14 +183,17 @@ void _vault() {
       refresh: (_, _) async => fail('unexpected refresh'),
     ).vault;
     const holder = (kind: VaultHolderKind.server, id: 'fixture');
-    auth = (await vault.activate(
-      character: 415,
-      holder: holder,
-      expectedGeneration: 0,
-      refreshToken: 'fake-refresh',
-      bearer: VaultBearer(
-        'synthetic-access',
-        now.add(const Duration(hours: 1)),
+    auth = (await _admitted(
+      415,
+      () => vault.activate(
+        character: 415,
+        holder: holder,
+        expectedGeneration: 0,
+        refreshToken: 'fake-refresh',
+        bearer: VaultBearer(
+          'synthetic-access',
+          now.add(const Duration(hours: 1)),
+        ),
       ),
     ) as VaultSuccess<VaultAuthorization>).value;
     wire = _Wire();
@@ -203,6 +207,7 @@ void _vault() {
 
   test('Scoped read in both modes', () async {
     final (reply, failure) = await readScheduledSkills(
+      read: CharacterRead.forTest(1, auth.character),
       vault: vault,
       authorization: auth,
       application: 'client',
@@ -218,8 +223,9 @@ void _vault() {
   });
 
   test('No authority or no scope', () async {
-    await vault.park(auth);
+    await _admitted(415, () => vault.park(auth));
     final (reply, failure) = await readScheduledSkills(
+      read: CharacterRead.forTest(1, auth.character),
       vault: vault,
       authorization: auth,
       application: 'client',
@@ -253,3 +259,10 @@ final class _Wire {
     );
   }
 }
+
+/// Runs [operation] as a vault operation an admitted read opened for
+/// [character] (design D8).
+Future<R> _admitted<R extends VaultResult<Object?>>(
+  int character,
+  Future<R> Function() operation,
+) => CharacterRead.forTest(1, character).vault(operation);

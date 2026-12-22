@@ -2,6 +2,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../access_control/capability_gate.dart';
 import '../generated/protocol.dart';
+import '../privacy/privacy_scope.dart' show RequestCredential;
 import 'static_data_capabilities.dart';
 
 /// The transaction-level advisory lock serializing setting writes (D3).
@@ -65,7 +66,7 @@ final class AutoUpdateSettingWriter {
   /// unconfirmed, including commit failures (D3, ADR 0022).
   Future<AutoUpdateSettingResult> write(
     Session session, {
-    required AuthenticationInfo caller,
+    required RequestCredential caller,
     required bool value,
     required SettingRevision expectedRevision,
     required String writeId,
@@ -80,7 +81,7 @@ final class AutoUpdateSettingWriter {
           'SELECT pg_advisory_xact_lock($staticDataSettingLockKey)',
           transaction: transaction,
         );
-        final access = await gate.authorize(
+        final access = await gate.authorizeRequest(
           session,
           caller,
           staticDataAdminCapability,

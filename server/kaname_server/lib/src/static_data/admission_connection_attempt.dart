@@ -38,6 +38,7 @@ final class AdmissionConnectionAttempt {
     required this.clock,
     required this.log,
     required this.name,
+    this.workLimit = const Duration(seconds: 15),
     Future<void> Function(pg.Connection)? close,
   }) : _close = close ?? _forceClose;
 
@@ -52,6 +53,9 @@ final class AdmissionConnectionAttempt {
 
   /// The component name used in log lines.
   final String name;
+
+  /// How long one attempt may take to connect and finish its work.
+  final Duration workLimit;
 
   final Future<void> Function(pg.Connection) _close;
   DateTime? _orphanedAt;
@@ -95,7 +99,7 @@ final class AdmissionConnectionAttempt {
           if (abandoned) throw TimeoutException('connection abandoned');
           return work(connection);
         }),
-        const Duration(seconds: 15),
+        workLimit,
         cancelWork: (abandon) => _abandon = abandon,
         onTimeout: () {
           abandoned = true;
@@ -108,7 +112,11 @@ final class AdmissionConnectionAttempt {
           );
         },
       );
-      if (result == null) _warn('attempt failed or did not finish within 15 s');
+      if (result == null) {
+        _warn(
+          'attempt failed or did not finish within ${workLimit.inSeconds} s',
+        );
+      }
 
       final closeFuture = closeOnce();
       final closed = await _within(

@@ -1,3 +1,4 @@
+import '../privacy/privacy_scope.dart' show IssuedCredential, Sealed;
 import 'member_accounts.dart';
 
 /// How a web attempt settled (design D4).
@@ -54,6 +55,21 @@ enum SsoOutcomeKind {
   unconfirmed,
 }
 
+/// An addition kept for the tab that started the attempt: who may collect it,
+/// what was added and the sealed Undo proof the write issued, if any.
+typedef SsoAddition = ({
+  LinkSource actor,
+  Linked link,
+  Sealed<IssuedCredential>? credential,
+});
+
+/// What a link write returned to the request that ran it.
+typedef LinkReply = ({
+  MemberLinkResult result,
+  Map<String, Object?>? reply,
+  Sealed<IssuedCredential>? held,
+});
+
 /// A settled outcome kept for the tab that started the attempt.
 final class SsoHeldOutcome {
   /// Creates an outcome of [kind] for [characterName].
@@ -68,7 +84,7 @@ final class SsoHeldOutcome {
   });
 
   /// Kept only in this process and never exposed through generic completion.
-  final ({MemberActor actor, Linked link})? addition;
+  final SsoAddition? addition;
 
   /// Server-only selectors for the named-session lookup, never in [toJson].
   final ({int session, int target, int revision, int approved})? mismatch;

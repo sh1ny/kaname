@@ -29,6 +29,7 @@ const _optionalServer = {
   'KANAME_ESI_SSO_ADMIN_CHARACTERS': '',
   'KANAME_ESI_SCOPE_POLICY': '',
   'KANAME_ESI_VAULT_KEY': '',
+  'KANAME_PRIVACY_MINIMUM_MEMBERS': '',
 };
 
 String _optionalReference(String name, String fallback) =>
@@ -319,6 +320,22 @@ void main() {
         }
       }
       expect(_composeText(), isNot(contains('KANAME_ADMIN_KEY')));
+    });
+
+    // Scenario: Raised through the self-host setup (privacy-scope → One
+    // setting raises the threshold). An unset value reaches the server empty,
+    // which the server reads as 5.
+    test('compose forwards KANAME_PRIVACY_MINIMUM_MEMBERS', () {
+      const setting = 'KANAME_PRIVACY_MINIMUM_MEMBERS';
+      final services = _compose()['services'] as YamlMap;
+      for (final MapEntry(key: name, value: raw) in services.entries) {
+        final environment = (raw as YamlMap)['environment'] as YamlMap?;
+        expect(
+          environment?[setting],
+          name == 'server' ? _optionalReference(setting, '') : null,
+          reason: '$name environment',
+        );
+      }
     });
 
     test('the secrets reach the server through SERVERPOD_PASSWORD_*', () {

@@ -11,6 +11,7 @@ import 'package:kaname_esi_vault/kaname_esi_vault.dart';
 import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/esi/member_roster_endpoint.dart';
 import 'package:kaname_server/src/esi/member_roster_store.dart';
+import 'package:kaname_server/src/esi/proof_admission.dart';
 import 'package:kaname_server/src/esi/server_esi_vault.dart';
 import 'package:kaname_server/src/esi/server_sso_grants.dart';
 import 'package:kaname_server/src/esi/sso_handoff.dart';
@@ -19,6 +20,7 @@ import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/esi/sso_skills.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/network/trusted_proxies.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -48,6 +50,19 @@ final class CharacterFixture {
   late final int account;
   DateTime now = DateTime.utc(2026, 12, 12);
   Future<void> Function()? beforeSession;
+
+  /// Runs after a request holds a character's lock, such as to move the
+  /// clock past a proof deadline.
+  Future<void> Function(int character)? afterCharacterLock;
+
+  /// Observes every live-session lookup the session store makes.
+  void Function()? onLiveLookup;
+
+  /// Runs after the Skills route's live-session lookup, before the gate.
+  Future<void> Function()? afterSkillsViewer;
+
+  /// Runs after handoff preparation's live-session lookup.
+  Future<void> Function()? afterMoveLookup;
   void Function()? onSessionRead;
   int exchanges = 0;
   bool disabled = false;
@@ -76,11 +91,13 @@ final class CharacterFixture {
 
   Future<List<int>> visible(String credential) => use((s) async {
     final viewer = (await sessions.viewerForRefresh(s, credential))!;
-    final rows = await history.ownRows(s, (
+    // The request carries the bearer; authentication selects its session.
+    s.updateAuthenticated(await sessions.authenticate(s, credential));
+    final rows = await history.ownReceipts(s, (
       session: viewer.sessionId,
       account: viewer.accountId,
     ));
-    return [for (final r in rows) r.character];
+    return [for (final r in rows.rows) r.character];
   });
 
   static final _signing = JsonWebKey.generate('RS256', keyBitLength: 2048);
@@ -234,6 +251,8 @@ final class CharacterFixture {
         onSessionRead?.call();
         return now;
       },
+      onLiveLookup: () => onLiveLookup?.call(),
+      afterCharacterLock: (id) async => await afterCharacterLock?.call(id),
     )..bind(pod.pod);
     await use((s) async {
       final info = await addTestSigner(
@@ -329,7 +348,9 @@ final class CharacterFixture {
           clientId: 'server',
           client: (principal) =>
               _scheduler.client(EsiPriority.interactive, principal: principal),
+          afterViewerLookup: () async => await afterSkillsViewer?.call(),
         ),
+        afterMoveLookup: () async => await afterMoveLookup?.call(),
         registration: registration,
         allowLocalHttp: false,
         trustedProxies: TrustedProxies.parse('127.0.0.1,::1'),
@@ -375,9 +396,8 @@ final class CharacterFixture {
         fingerprint = '$fingerprint:${consent.id}';
       }
       if (consentOnly) return;
-      final ok = await vault.activateScoped(
-        s,
-        tx,
+      final activated = await vault.activateScoped(
+        Opener.forTest(s, tx),
         character: id,
         holder: ServerSsoGrants.holder,
         refreshToken: 'test-refresh-$id',
@@ -385,25 +405,24 @@ final class CharacterFixture {
           'test-access-$id',
           now.add(const Duration(hours: 1)),
         ),
-        admit: () => true,
-        writeHolder: (auth) async {
-          await SsoHolderRow.db.insertRow(
-            s,
-            SsoHolderRow(
-              characterId: id,
-              generation: 7,
-              phase: 'serverHeld',
-              vaultGeneration: auth.generation,
-              grantFingerprint: fingerprint,
-              requestedScopes: [scope],
-              proofDigest: ssoDigest('saved proof'),
-              takeClosures: 3,
-            ),
-            transaction: tx,
-          );
-        },
+        admit: ProofAdmission(DateTime.utc(9999), () => now),
       );
-      expect(ok, isTrue);
+      expect(activated, isA<VaultActivated>());
+      await SsoHolderRow.db.insertRow(
+        s,
+        SsoHolderRow(
+          characterId: id,
+          generation: 7,
+          phase: 'serverHeld',
+          vaultGeneration:
+              (activated as VaultActivated).authorization.generation,
+          grantFingerprint: fingerprint,
+          requestedScopes: [scope],
+          proofDigest: ssoDigest('saved proof'),
+          takeClosures: 3,
+        ),
+        transaction: tx,
+      );
     }),
   );
 

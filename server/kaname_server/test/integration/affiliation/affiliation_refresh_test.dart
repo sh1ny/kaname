@@ -8,6 +8,7 @@ import 'package:kaname_esi_scheduler/kaname_esi_scheduler.dart';
 import 'package:kaname_server/src/affiliation/affiliation_store.dart';
 import 'package:kaname_server/src/esi/esi_affiliation_lookup.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:path/path.dart' as p;
 import 'package:postgres/postgres.dart' as pg;
 import 'package:serverpod/serverpod.dart';
@@ -15,6 +16,7 @@ import 'package:test/test.dart';
 
 import '../support/in_process_pod.dart';
 import '../support/migrated_database.dart';
+import '../support/opener.dart' show testStore;
 import '../support/scratch_database.dart';
 
 void main() {
@@ -43,7 +45,7 @@ void main() {
     await session.db.unsafeExecute(
       'TRUNCATE esi_identity RESTART IDENTITY CASCADE',
     );
-    store = AffiliationStore(session);
+    store = testStore(session);
     now = DateTime.utc(2026, 11, 27);
     issues = [];
     sent = [];
@@ -85,7 +87,11 @@ void main() {
 
   AffiliationJob job({int? identityId}) => AffiliationJob(
     registry: store,
-    lookup: (ids) => lookupAffiliation(client, ids),
+    lookup: (ids) => lookupAffiliation(
+      BackgroundWork.start(BackgroundJob.affiliationSweep),
+      client,
+      ids,
+    ),
     now: () => now,
     isStopping: () => false,
     onIssue: (issue, count) => issues.add((issue, count)),

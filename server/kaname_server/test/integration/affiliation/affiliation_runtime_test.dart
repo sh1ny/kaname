@@ -26,6 +26,7 @@ import 'package:serverpod/src/server/serverpod.dart'
 import 'package:test/test.dart';
 
 import '../support/migrated_database.dart';
+import '../support/opener.dart' show testStore;
 import 'affiliation_fixture.dart';
 
 const _hour = Duration(hours: 1);
@@ -67,7 +68,7 @@ void main() {
       final queued = await fixture.queue(s);
       expect(queued.single.identifier, 'kaname-affiliation:current:0');
       await pod.futureCallManager!.runScheduledFutureCalls();
-      expect((await AffiliationStore(s).read(101))?.corporationId, 42);
+      expect((await testStore(s).read(101))?.corporationId, 42);
       expect(fixture.wire.single.ids, [101]);
     });
   });
@@ -112,7 +113,7 @@ void main() {
         ),
       );
       await pod.futureCallManager!.runScheduledFutureCalls();
-      expect((await AffiliationStore(s).read(101))?.corporationId, 42);
+      expect((await testStore(s).read(101))?.corporationId, 42);
       expect(sent, ['PostCharactersAffiliation']);
     });
     await pod.shutdown(exitProcess: false);
@@ -159,7 +160,7 @@ void main() {
       );
       await f.pod.withSession((s) async {
         final id = (await f.addIdentity(s, 101)).id!;
-        final store = AffiliationStore(s);
+        final store = testStore(s);
         await store.save(1, f.now, [
           (identityId: id, corporationId: 51, allianceId: null),
         ]);
@@ -222,7 +223,7 @@ void main() {
           [101],
           [101],
         ]);
-        expect((await AffiliationStore(s).read(101))?.corporationId, 42);
+        expect((await testStore(s).read(101))?.corporationId, 42);
       });
     },
     timeout: const Timeout(Duration(minutes: 3)),
@@ -336,7 +337,7 @@ void main() {
                 ? AffiliationSweepPhase.interrupted
                 : AffiliationSweepPhase.completed,
           );
-          expect((await AffiliationStore(s).read(101))?.corporationId, 42);
+          expect((await testStore(s).read(101))?.corporationId, 42);
           expect(f.wire, hasLength(1));
         });
       },
@@ -362,7 +363,7 @@ void main() {
         ]);
       },
       onClose: () async {
-        atClose = await pod.withSession((s) => AffiliationStore(s).read(101));
+        atClose = await pod.withSession((s) => testStore(s).read(101));
       },
     );
     late final void Function() scan;
@@ -442,8 +443,8 @@ void main() {
         expect(f.wire.map((call) => call.token), [null, null]);
         f.wire.clear();
       }
-      expect((await AffiliationStore(s).read(101))?.corporationId, 42);
-      expect((await AffiliationStore(s).read(1101))?.corporationId, 42);
+      expect((await testStore(s).read(101))?.corporationId, 42);
+      expect((await testStore(s).read(1101))?.corporationId, 42);
     });
   });
 
@@ -454,7 +455,7 @@ void main() {
       await f.pod.withSession((s) async {
         final id = (await f.addIdentity(s, 101)).id!;
         await AffiliationRuntime.dispatchSweep(s, _startup);
-        final store = AffiliationStore(s);
+        final store = testStore(s);
         final before = await store.read(101);
         f.respond = (_) async => jsonReply(503, {'error': 'downtime'});
         expect(await f.client.getAlliances(), isA<EsiError<List<int>>>());

@@ -50,6 +50,8 @@ responses. The scheduler does not replay application calls.
 `mise run test:server` also exercises the scheduler with real development
 Redis and independent isolates. Neither needs EVE credentials.
 For one server test file, run `mise run test:server:server -- test/path_test.dart`.
+Files tagged `settlement-gate` run in `mise run test:server:settlement` instead,
+on a cluster of their own, one file at a time.
 That task and the browser check create a fresh embedded Postgres cluster and
 turn off `fsync` and `full_page_writes` for that cluster only. The live SDE
 import benchmark and direct `dart test` runs keep the default settings.

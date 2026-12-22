@@ -6,6 +6,7 @@ import 'package:kaname_esi_scheduler/kaname_esi_scheduler.dart';
 import 'package:kaname_server/src/access_control/capability_gate.dart';
 import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
+import 'package:kaname_server/src/privacy/privacy_threshold.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -61,6 +62,15 @@ void main() {
     setUp(() async {
       session = builder.build();
       addTearDown(session.close);
+      // Authentication selects _actor's account and session on the request,
+      // as Serverpod's handler does for its bearer (design D14).
+      session.updateAuthenticated(
+        AuthenticationInfo(
+          '${_actor.account}',
+          const {},
+          authId: '${_actor.session}',
+        ),
+      );
       await session.db.unsafeExecute(
         'TRUNCATE esi_call_log_entry, esi_call_log_seal, esi_session, '
         'access_group_session, access_group_search_window, '
@@ -184,7 +194,7 @@ void main() {
       await seed(session, cutoff);
       await seed(session, cutoff.add(const Duration(microseconds: 1)));
       expect(
-        (await store.ownRows(session, _actor)).single.recordedAt,
+        (await store.ownReceipts(session, _actor)).rows.single.recordedAt,
         cutoff.add(const Duration(microseconds: 1)),
       );
       expect(await store.prune(session), 1);
@@ -225,7 +235,7 @@ void main() {
           locked.complete(holder);
           await release.future;
         });
-        late Future<List<EsiCallLogItem>> read;
+        late Future<EsiCallLogOwnRows> read;
         try {
           final holder = await Future.any<int>([
             locked.future,
@@ -233,17 +243,17 @@ void main() {
               (_) => fail('The writer did not hold the sessions table.'),
             ),
           ]);
-          read = store.ownRows(reader, _actor);
+          read = store.ownReceipts(reader, _actor);
           await observePostgresLock(observer, holder, read);
           now = later;
         } finally {
           release.complete();
           await writer;
         }
-        expect((await read).map((row) => row.recordedAt), [current]);
+        expect((await read).rows.map((row) => row.recordedAt), [current]);
         expect(await store.prune(session), 1);
         expect(
-          (await store.ownRows(session, _actor)).single.recordedAt,
+          (await store.ownReceipts(session, _actor)).rows.single.recordedAt,
           current,
         );
       },
@@ -262,12 +272,15 @@ void main() {
       await seed(session, recent, owner: 2);
       await seed(session, recent, character: 11);
       await seed(session, recent, owner: null);
-      expect((await store.ownRows(session, _actor)).single.character, 10);
+      expect(
+        (await store.ownReceipts(session, _actor)).rows.single.character,
+        10,
+      );
     });
 
     test('missing viewer cannot read own history', () async {
       await expectLater(
-        store.ownRows(session, null),
+        store.ownReceipts(session, null),
         throwsA(isA<EsiCallLogDenied>()),
       );
     });
@@ -293,10 +306,11 @@ void main() {
           (operation: assets, total: 7, errors: 1),
         ]);
         expect(
-          await EsiCallLogStore(
-            now: () => now,
-            minimumMembers: 6,
-          ).routeCounts(session, admin),
+          await store.routeCounts(
+            session,
+            admin,
+            threshold: PrivacyThreshold.parse('6'),
+          ),
           isEmpty,
         );
       },
@@ -306,7 +320,7 @@ void main() {
       await seed(session, recent, owner: 2);
       await seed(session, recent, outcome: 'error');
       expect(
-        (await store.ownRows(session, _actor)).single.outcome,
+        (await store.ownReceipts(session, _actor)).rows.single.outcome,
         EsiCallLogOutcome.error,
       );
     });
@@ -323,7 +337,10 @@ void main() {
         parameters: QueryParameters.named({'operation': other}),
       );
       expect(
-        (await store.ownRows(session, _actor)).map((row) => row.operation),
+        (await store.ownReceipts(
+          session,
+          _actor,
+        )).rows.map((row) => row.operation),
         [other],
       );
     });
@@ -362,7 +379,10 @@ void main() {
         await seed(session, recent, owner: owner, character: owner * 10);
       }
       await seed(session, recent, owner: null);
-      expect((await store.ownRows(session, _actor)).single.character, 10);
+      expect(
+        (await store.ownReceipts(session, _actor)).rows.single.character,
+        10,
+      );
       expect(await store.routeCounts(session, admin), isEmpty);
     });
 

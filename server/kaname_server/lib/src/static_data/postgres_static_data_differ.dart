@@ -4,6 +4,8 @@ library;
 import 'package:kaname_static_data/kaname_static_data.dart';
 import 'package:postgres/postgres.dart' as pg;
 
+import '../privacy/public_sql.dart';
+
 /// A [StaticDataDiffer] that compares two builds with SQL on the store's
 /// connection (D4).
 ///
@@ -68,28 +70,18 @@ final class PostgresStaticDataDiffer implements StaticDataDiffer {
         final params = [fromBuild, toBuild];
         final files = <FileDiff>[];
         for (final TypedFile(:fileName, :table) in typedFiles) {
-          final diff = await _file(
-            tx,
-            fileName,
-            _typedSql(table, _summaryTail),
-            params,
-            fieldsSql: _typedSql(table, _typedFieldsTail),
-          );
+          final diff = await _file(tx, fileName, params, table: table);
           if (diff != null) files.add(diff);
         }
-        final names = await _run(
-          tx,
-          'sde_record files',
-          r'SELECT DISTINCT "file" FROM "sde_record" '
-              r'WHERE "build" = ANY($1::bigint[]) ORDER BY "file"',
-          [params],
-        );
+        const filesSql =
+            r'SELECT DISTINCT "file" FROM "sde_record" '
+            r'WHERE "build" = ANY($1::bigint[]) ORDER BY "file"';
+        final names = await _timed('sde_record files', filesSql, [
+          params,
+        ], () => tx.execute(filesSql, parameters: [params]));
         for (final row in names) {
           final file = row[0]! as String;
-          final diff = await _file(tx, file, _rawSql(_summaryTail), [
-            ...params,
-            file,
-          ], fieldsSql: _rawSql(_rawFieldsTail));
+          final diff = await _file(tx, file, [...params, file]);
           if (diff != null) files.add(diff);
         }
         files.sort((a, b) => a.file.compareTo(b.file));
@@ -105,130 +97,53 @@ final class PostgresStaticDataDiffer implements StaticDataDiffer {
     accessMode: pg.AccessMode.readOnly,
   );
 
-  Future<pg.Result> _run(
-    pg.Session session,
+  /// Runs [run] for the statement [sql] named [name], telling the observers.
+  Future<pg.Result> _timed(
     String name,
     String sql,
     List<Object?> parameters,
+    Future<pg.Result> Function() run,
   ) async {
     await onStatementStart?.call(name, sql, parameters);
     final timer = Stopwatch()..start();
-    final result = await session.execute(sql, parameters: parameters);
+    final result = await run();
     timer.stop();
     onStatement?.call(name, timer.elapsed, result.length);
     return result;
   }
 
-  /// Runs [sql] for [file] and reads its summary; `null` when neither build
-  /// has the file.
-  Future<FileDiff?> _file(
+  /// Runs the summary statement of a file, or, when [fields] is set, the one
+  /// that counts its changed fields. A typed table has a [table]; a raw
+  /// file of `sde_record` has none.
+  ///
+  /// The typed statement has parameters `$1` (old) and `$2` (new), one full
+  /// outer join read by `ev` and `c`, and no other join. The raw statement has
+  /// `$1` (old), `$2` (new) and `$3` (the file); the raw statement
+  /// reads `u` (both builds' records of the file), `m` (one row per distinct
+  /// `(key, record)` with its count on each side, `mo` and `mn`, and the key's
+  /// totals, `ko` and `kn`), `ev` and `c`. A key is paired when it is not
+  /// empty and occurs once on each side; a paired record that differs shows
+  /// as two rows, and the one with the old record is the changed record.
+  /// Every other row is added or removed by the difference of its counts.
+  Future<pg.Result> _statement(
     pg.Session session,
-    String file,
-    String sql,
-    List<Object?> parameters, {
-    required String fieldsSql,
-  }) async {
-    final counts = <String, int>{};
-    final distinctKeys = <String, int>{};
-    final keys = <String, List<String>>{};
-    var inOld = false;
-    var inNew = false;
-    for (final row in await _run(session, file, sql, parameters)) {
-      final [part as String, kind as String?, key as String?, total, other] =
-          row.toList();
-      switch (part) {
-        case 'side':
-          inOld = total == 1;
-          inNew = other == 1;
-        case 'count':
-          counts[kind!] = total! as int;
-          distinctKeys[kind] = other! as int;
-        case 'key':
-          (keys[kind!] ??= []).add(key!);
-        case _:
-          throw StateError('unknown part $part');
-      }
-    }
-    if (!inOld && !inNew) return null;
-    RecordChanges changes(String kind) => RecordChanges(
-      count: counts[kind] ?? 0,
-      keys: keys[kind] ?? const [],
-      truncated: (distinctKeys[kind] ?? 0) > (keys[kind]?.length ?? 0),
-    );
-    final changed = changes('changed');
-    final fields = <String, int>{};
-    if (changed.count > 0) {
-      for (final row in await _run(
-        session,
-        '$file fields',
-        fieldsSql,
-        parameters,
-      )) {
-        fields[row[0]! as String] = row[1]! as int;
-      }
-    }
-    return FileDiff(
-      file: file,
-      status: switch ((inOld, inNew)) {
-        (false, _) => DiffFileStatus.newFile,
-        (_, false) => DiffFileStatus.removedFile,
-        _ => DiffFileStatus.both,
-      },
-      added: changes('added'),
-      removed: changes('removed'),
-      changed: changed,
-      changedFields: fields,
-    );
-  }
-}
-
-/// The columns every summary row has: part, kind, key, total, other.
-///
-/// Reads the CTE `ev(k, kind, n)`: one row per record group that was added,
-/// removed or changed, with its key (empty when it has none) and its record
-/// count. Returns the side markers, the complete counts with the number of
-/// distinct non-empty keys, and the first keys per kind in key order.
-const _summaryTail =
-    '''
-SELECT 'side'::text AS part, NULL::text AS kind, NULL::text AS k,
-       (EXISTS (SELECT 1 FROM o))::int::bigint AS total,
-       (EXISTS (SELECT 1 FROM n))::int::bigint AS other
-UNION ALL
-SELECT 'count', kind, NULL, sum(n)::bigint,
-       (count(DISTINCT k) FILTER (WHERE k <> ''))::bigint
-FROM ev GROUP BY kind
-UNION ALL
-SELECT 'key', kind, k, 0::bigint, 0::bigint
-FROM (
-  SELECT kind, k, row_number() OVER (
-           PARTITION BY kind ORDER BY length(k), k COLLATE "C") AS rn
-  FROM (SELECT DISTINCT kind, k FROM ev WHERE k <> '') AS d
-) AS ranked
-WHERE rn <= ${BuildDiffReport.maxKeysPerKind}
-''';
-
-/// Counts the fields that differ in the changed records, reading `c(a, b)`.
-const _fieldsOf = '''
-SELECT f.key::text, count(*)::bigint
-FROM c
-CROSS JOIN LATERAL (
-  SELECT key
-  FROM jsonb_each(c.a) AS x(key, value)
-  FULL OUTER JOIN jsonb_each(c.b) AS y(key, value) USING (key)
-  WHERE x.value IS DISTINCT FROM y.value
-) AS f
-GROUP BY f.key
-''';
-
-/// A typed table's statement, with parameters `$1` (old) and `$2` (new).
-///
-/// One full outer join, read by `ev` and `c`; no other join exists.
-String _typedSql(String table, String tail) =>
-    '''
+    String name,
+    String? table,
+    bool fields,
+    List<Object?> parameters,
+  ) {
+    // The summary's key limit is the last parameter; a number is a parameter,
+    // never SQL text.
+    final bound = fields
+        ? parameters
+        : [...parameters, BuildDiffReport.maxKeysPerKind];
+    if (table != null) {
+      final typed =
+          '''
 WITH o AS (
-  SELECT "sdeId" AS id, "raw" AS r FROM "$table" WHERE "build" = \$1::bigint),
+  SELECT "sdeId" AS id, "raw" AS r FROM ${PublicSql.table(table)} WHERE "build" = \$1::bigint),
 n AS (
-  SELECT "sdeId" AS id, "raw" AS r FROM "$table" WHERE "build" = \$2::bigint),
+  SELECT "sdeId" AS id, "raw" AS r FROM ${PublicSql.table(table)} WHERE "build" = \$2::bigint),
 j AS (
   SELECT o.id AS oid, n.id AS nid, o.r AS orr, n.r AS nrr
   FROM o FULL OUTER JOIN n ON o.id = n.id
@@ -246,21 +161,15 @@ c AS (
   SELECT orr AS a, nrr AS b FROM j
   WHERE oid IS NOT NULL AND nid IS NOT NULL AND orr <> nrr
 )
-$tail''';
-
-/// The tail that returns the changed fields of a typed table.
-const _typedFieldsTail = _fieldsOf;
-
-/// A raw file's statement, with parameters `$1` (old), `$2` (new) and `$3`
-/// (the file).
-///
-/// `u` holds both builds' records of the file, `m` one row per distinct
-/// `(key, record)` with its count on each side (`mo`, `mn`) and the key's
-/// totals (`ko`, `kn`). A key is paired when it is not empty and occurs once
-/// on each side. A paired record that differs shows as two rows, one per
-/// side; the one with the old record is the changed record. Every other row
-/// is added or removed by the difference of its counts.
-String _rawSql(String tail) => '''
+${fields ? _typedFieldsTail : _typedSummaryTail}''';
+      return _timed(
+        name,
+        typed,
+        bound,
+        () => session.execute(typed, parameters: bound),
+      );
+    }
+    final raw = '''
 WITH o AS (
   SELECT "key" AS k, "record" AS r FROM "sde_record"
   WHERE "build" = \$1::bigint AND "file" = \$3::text),
@@ -297,7 +206,128 @@ c AS (
   GROUP BY k
   HAVING count(*) = 2
 )
-$tail''';
+${fields ? _rawFieldsTail : _rawSummaryTail}''';
+    return _timed(
+      name,
+      raw,
+      bound,
+      () => session.execute(raw, parameters: bound),
+    );
+  }
+
+  /// Reads the summary of [file], a typed [table] or, without one, a raw file;
+  /// `null` when neither build has the file.
+  Future<FileDiff?> _file(
+    pg.Session session,
+    String file,
+    List<Object?> parameters, {
+    String? table,
+  }) async {
+    final counts = <String, int>{};
+    final distinctKeys = <String, int>{};
+    final keys = <String, List<String>>{};
+    var inOld = false;
+    var inNew = false;
+    for (final row in await _statement(
+      session,
+      file,
+      table,
+      false,
+      parameters,
+    )) {
+      final [part as String, kind as String?, key as String?, total, other] =
+          row.toList();
+      switch (part) {
+        case 'side':
+          inOld = total == 1;
+          inNew = other == 1;
+        case 'count':
+          counts[kind!] = total! as int;
+          distinctKeys[kind] = other! as int;
+        case 'key':
+          (keys[kind!] ??= []).add(key!);
+        case _:
+          throw StateError('unknown part $part');
+      }
+    }
+    if (!inOld && !inNew) return null;
+    RecordChanges changes(String kind) => RecordChanges(
+      count: counts[kind] ?? 0,
+      keys: keys[kind] ?? const [],
+      truncated: (distinctKeys[kind] ?? 0) > (keys[kind]?.length ?? 0),
+    );
+    final changed = changes('changed');
+    final fields = <String, int>{};
+    if (changed.count > 0) {
+      for (final row in await _statement(
+        session,
+        '$file fields',
+        table,
+        true,
+        parameters,
+      )) {
+        fields[row[0]! as String] = row[1]! as int;
+      }
+    }
+    return FileDiff(
+      file: file,
+      status: switch ((inOld, inNew)) {
+        (false, _) => DiffFileStatus.newFile,
+        (_, false) => DiffFileStatus.removedFile,
+        _ => DiffFileStatus.both,
+      },
+      added: changes('added'),
+      removed: changes('removed'),
+      changed: changed,
+      changedFields: fields,
+    );
+  }
+}
+
+/// The columns every summary row has: part, kind, key, total, other.
+///
+/// Reads the CTE `ev(k, kind, n)`: one row per record group that was added,
+/// removed or changed, with its key (empty when it has none) and its record
+/// count. Returns the side markers, the complete counts with the number of
+/// distinct non-empty keys, and the first keys per kind in key order.
+const _summaryTail = '''
+SELECT 'side'::text AS part, NULL::text AS kind, NULL::text AS k,
+       (EXISTS (SELECT 1 FROM o))::int::bigint AS total,
+       (EXISTS (SELECT 1 FROM n))::int::bigint AS other
+UNION ALL
+SELECT 'count', kind, NULL, sum(n)::bigint,
+       (count(DISTINCT k) FILTER (WHERE k <> ''))::bigint
+FROM ev GROUP BY kind
+UNION ALL
+SELECT 'key', kind, k, 0::bigint, 0::bigint
+FROM (
+  SELECT kind, k, row_number() OVER (
+           PARTITION BY kind ORDER BY length(k), k COLLATE "C") AS rn
+  FROM (SELECT DISTINCT kind, k FROM ev WHERE k <> '') AS d
+) AS ranked
+WHERE rn <= ''';
+
+/// The summary tail of a typed table, whose key limit is parameter `$3`.
+const _typedSummaryTail = '$_summaryTail\$3::bigint\n';
+
+/// The summary tail of a raw file, whose key limit is parameter `$4`.
+const _rawSummaryTail = '$_summaryTail\$4::bigint\n';
+
+/// Counts the fields that differ in the changed records, reading `c(a, b)`.
+const _fieldsOf = '''
+SELECT f.key::text, count(*)::bigint
+FROM c
+CROSS JOIN LATERAL (
+  SELECT key
+  FROM jsonb_each(c.a) AS x(key, value)
+  FULL OUTER JOIN jsonb_each(c.b) AS y(key, value) USING (key)
+  WHERE x.value IS DISTINCT FROM y.value
+) AS f
+GROUP BY f.key
+''';
+
+/// The tail that returns the changed fields of a typed table.
+const _typedFieldsTail = _fieldsOf;
 
 /// The tail that returns the changed fields of a raw file.
 const _rawFieldsTail = _fieldsOf;

@@ -69,10 +69,23 @@ final class CookiePod {
 
   set now(DateTime value) => _clock.now = value;
 
+  /// Makes each read of the clock call [script] until it is set to `null`.
+  set clockScript(DateTime Function()? script) => _clock.script = script;
+
+  /// Claims the verifier would accept for [character] and [owner].
+  Future<CcpVerifiedIdentity> claims(int character, {String owner = 'owner'}) =>
+      _claims(character, owner);
+
   /// Starts the server on a scratch database.
-  static Future<CookiePod> start() async {
+  ///
+  /// [onLiveLookup] observes every live-session lookup the session store
+  /// makes, so a test can count them per request.
+  static Future<CookiePod> start({void Function()? onLiveLookup}) async {
     final clock = _Clock(DateTime.utc(2026, 12, 9, 10));
-    final sessions = SsoSessions(now: () => clock.now);
+    final sessions = SsoSessions(
+      now: () => clock.now,
+      onLiveLookup: onLiveLookup,
+    );
     final upstream = MockClient((_) async => http.Response('unused', 500));
     final oauth = CcpOAuth(upstream, now: () => clock.now);
     final verifier = CcpJwtVerifier(
@@ -271,8 +284,15 @@ final class CookiePod {
 }
 
 final class _Clock {
-  _Clock(this.now);
-  DateTime now;
+  _Clock(this._now);
+  DateTime _now;
+
+  /// Replaces every read when set, so a test can step the clock back at an
+  /// exact read.
+  DateTime Function()? script;
+
+  DateTime get now => script?.call() ?? _now;
+  set now(DateTime value) => _now = value;
 }
 
 final _key = JsonWebKey.generate('RS256', keyBitLength: 2048);

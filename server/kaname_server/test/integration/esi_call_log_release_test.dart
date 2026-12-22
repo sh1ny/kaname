@@ -6,6 +6,7 @@ import 'package:kaname_server/src/access_control/capability_gate.dart';
 import 'package:kaname_server/src/esi/esi_call_log_store.dart';
 import 'package:kaname_server/src/generated/endpoints.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:postgres/postgres.dart' as pg;
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
@@ -375,7 +376,7 @@ void main() {
       await independent(4);
       clock = grace.add(const Duration(microseconds: 1));
       await session.db.transaction(
-        (tx) => store.excludeAccount(session, tx, 5),
+        (tx) => store.excludeAccount(Opener.forTest(session, tx), 5),
       );
       expect(await sealedEnd(), isNull);
 
@@ -476,7 +477,7 @@ void main() {
           if (beforeCutoff) {
             clock = excludedAt;
             await session.db.transaction(
-              (tx) => store.excludeAccount(session, tx, id),
+              (tx) => store.excludeAccount(Opener.forTest(session, tx), id),
             );
             clock = grace;
           }
@@ -488,7 +489,9 @@ void main() {
 
           if (!beforeCutoff) clock = excludedAt;
           await session.db.transaction((tx) async {
-            if (!beforeCutoff) await store.excludeAccount(session, tx, id);
+            if (!beforeCutoff) {
+              await store.excludeAccount(Opener.forTest(session, tx), id);
+            }
             await SsoIdentityRow.db.updateRow(
               session,
               signer.copyWith(wasDetached: true),
@@ -523,7 +526,7 @@ void main() {
       clock = day.subtract(const Duration(seconds: 3));
       final restarted = EsiCallLogStore(now: () => clock);
       await session.db.transaction(
-        (tx) => restarted.excludeAccount(session, tx, 5),
+        (tx) => restarted.excludeAccount(Opener.forTest(session, tx), 5),
       );
       final excluded = await session.db.unsafeQuery('''
         SELECT "excludedAt" FROM esi_call_log_exclusion WHERE id = 5
@@ -557,7 +560,7 @@ void main() {
       expect(await sealedEnd(), isNull);
       clock = day;
       await session.db.transaction(
-        (tx) => store.excludeAccount(session, tx, 5),
+        (tx) => store.excludeAccount(Opener.forTest(session, tx), 5),
       );
       expect(await sealedEnd(), isNull);
       await allowSeal();

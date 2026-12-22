@@ -12,9 +12,11 @@ import 'package:kaname_server/src/esi/sso_route.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/network/trusted_proxies.dart';
+import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
+import '../support/account_change.dart';
 import '../support/in_process_pod.dart';
 import '../support/observe_postgres_lock.dart';
 import '../support/observed_database_session.dart';
@@ -215,13 +217,16 @@ void main() {
   Future<void> link(_Pilot pilot, int id) async {
     final identity = await claims(id);
     final linked = await pod.pod.withSession(
-      (s) async => MemberAccounts(sessions, EsiCallLogStore()).link(
-        s,
-        await _actorOf(s, pilot),
-        identity,
-        _now.add(const Duration(minutes: 5)),
-        () => _now,
-        sessions.registerBrowserAttempt(),
+      (s) async => linkOf(
+        linkAs(
+          MemberAccounts(sessions, EsiCallLogStore()),
+          s,
+          await _actorOf(s, pilot),
+          identity,
+          _now.add(const Duration(minutes: 5)),
+          () => _now,
+          sessions.registerBrowserAttempt(),
+        ),
       ),
       enableLogging: false,
     );
@@ -232,6 +237,35 @@ void main() {
 
   Map<String, Object?> decode(_Reply reply) =>
       jsonDecode(reply.body) as Map<String, Object?>;
+
+  group('Given a proven key whose proof has lapsed', () {
+    test('when a link completes then it is refused before any work and '
+        'nothing is linked (design D14)', () async {
+      final main = await signIn(410);
+      final identity = await claims(411);
+      final result = await pod.pod.withSession(
+        (s) async => linkAs(
+          MemberAccounts(sessions, EsiCallLogStore()),
+          s,
+          await _actorOf(s, main),
+          identity,
+          _now.add(const Duration(hours: 2)),
+          () => identity.expiresAt,
+          sessions.registerBrowserAttempt(),
+        ),
+        enableLogging: false,
+      );
+      expect(result, isA<ChangeRefused<MemberLinkResult>>());
+      final linked = await pod.pod.withSession(
+        (s) => SsoIdentityRow.db.findFirstRow(
+          s,
+          where: (t) => t.characterId.equals(411),
+        ),
+        enableLogging: false,
+      );
+      expect(linked, isNull);
+    });
+  });
 
   group('Given sessions signed in through the sign-in write', () {
     test(
@@ -323,10 +357,12 @@ void main() {
       expect(decode(reply), {'status': 'ended'});
       expect(reply.headers['set-cookie'], isNull);
       final arriving = await pod.pod.withSession(
-        (s) async => MemberAccounts(
-          sessions,
-          EsiCallLogStore(),
-        ).unlink(s, actor, 411, await keepAccess(s, 411)),
+        (s) async => statusOf(
+          MemberAccounts(
+            sessions,
+            EsiCallLogStore(),
+          ).unlink(s, byId(actor), 411, await keepAccess(s, 411)),
+        ),
         enableLogging: false,
       );
       expect(arriving, MemberAccountStatus.denied);
@@ -483,7 +519,9 @@ void main() {
             await settle.future;
           },
         );
-        return accounts.unlink(s, actor, 411, await keepAccess(s, 411));
+        return statusOf(
+          accounts.unlink(s, byId(actor), 411, await keepAccess(s, 411)),
+        );
       }, enableLogging: false);
       return (
         holder: locked.future,
@@ -547,11 +585,13 @@ void main() {
           pending.then((_) => fail('The end never reached its commit.')),
         ]);
         unlink = pod.pod.withSession(
-          (s) async => MemberAccounts(sessions, EsiCallLogStore()).unlink(
-            ObservedDatabaseSession(s, unboundedFirstLock: true),
-            actor,
-            411,
-            await keepAccess(s, 411),
+          (s) async => statusOf(
+            MemberAccounts(sessions, EsiCallLogStore()).unlink(
+              ObservedDatabaseSession(s, unboundedFirstLock: true),
+              byId(actor),
+              411,
+              await keepAccess(s, 411),
+            ),
           ),
           enableLogging: false,
         );
@@ -602,5 +642,6 @@ Future<MemberActor> _actorOf(Session s, _Pilot pilot) async {
     account: viewer.accountId,
     session: viewer.sessionId,
     character: viewer.identity.characterId,
+    live: LiveViewer.forTest(viewer.accountId, viewer.sessionId),
   );
 }

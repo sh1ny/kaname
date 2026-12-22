@@ -1512,6 +1512,13 @@ class Protocol extends _is.DatabaseSerializationManager
           columnDefault: '0',
         ),
         _isp.ColumnDefinition(
+          name: 'membershipRevision',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+        _isp.ColumnDefinition(
           name: 'awaitingSignIn',
           columnType: _isp.ColumnType.boolean,
           isNullable: false,

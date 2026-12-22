@@ -6,6 +6,7 @@ import 'package:kaname_static_data_bundle/kaname_static_data_bundle.dart'
     show bundleFormatMajor;
 import 'package:serverpod/serverpod.dart';
 
+import '../privacy/privacy_scope.dart';
 import '../realtime/server_clock.dart';
 import 'bundle_announcer.dart';
 
@@ -115,8 +116,10 @@ final class BundleRoute {
     if (held == null || held.ref.formatMajor != bundleFormatMajor) {
       // The URL can answer 200 again after a restart or a rollback: no
       // cache keeps the miss.
-      return Response.notFound(
-        headers: Headers.build((mh) => mh['cache-control'] = ['no-store']),
+      return Delivery.status(
+        Response.notFound(
+          headers: Headers.build((mh) => mh['cache-control'] = ['no-store']),
+        ),
       );
     }
     final etag = '"${held.ref.sha256}"';
@@ -126,13 +129,15 @@ final class BundleRoute {
     });
     final conditional = request.headers['if-none-match'];
     if (conditional != null && conditional.any(_matches(etag))) {
-      return Response.notModified(headers: headers);
+      return Delivery.status(Response.notModified(headers: headers));
     }
     if (_inFlight >= maxTransfers) {
-      return Response(
-        503,
-        headers: Headers.build(
-          (mh) => mh['retry-after'] = ['$_retryAfterSeconds'],
+      return Delivery.status(
+        Response(
+          503,
+          headers: Headers.build(
+            (mh) => mh['retry-after'] = ['$_retryAfterSeconds'],
+          ),
         ),
       );
     }
@@ -145,12 +150,14 @@ final class BundleRoute {
     );
     _inFlight++;
     unawaited(request.cancelled.then((_) => transfer.cancelledByPeer()));
-    return Response.ok(
-      headers: headers,
-      body: Body.fromDataStream(
-        transfer.stream,
-        contentLength: held.bytes.length,
-        mimeType: _gzip,
+    return Delivery.public(
+      Response.ok(
+        headers: headers,
+        body: Body.fromDataStream(
+          transfer.stream,
+          contentLength: held.bytes.length,
+          mimeType: _gzip,
+        ),
       ),
     );
   }

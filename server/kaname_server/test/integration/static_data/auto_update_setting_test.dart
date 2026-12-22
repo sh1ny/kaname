@@ -20,6 +20,7 @@ import '../support/migrated_database.dart';
 import '../support/sde_bundle_support.dart';
 import '../support/static_data_test_auth.dart';
 import '../support/tcp_proxy.dart';
+import '../support/test_access.dart' show testRequestCredential;
 import '../test_tools/serverpod_test_tools.dart';
 
 String _id(int n) => '00000000-0000-4000-8000-${n.toString().padLeft(12, '0')}';
@@ -46,7 +47,7 @@ void main() {
       int id,
     ) => writer.write(
       session,
-      caller: caller,
+      caller: testRequestCredential(session, caller),
       value: value,
       expectedRevision: revision,
       writeId: _id(id),
@@ -144,7 +145,7 @@ void main() {
         expect(await SdeSettingWrite.db.find(session), isEmpty);
         pending = writer.write(
           sessions.build(),
-          caller: caller,
+          caller: testRequestCredential(session, caller),
           value: true,
           expectedRevision: NoWrites(),
           writeId: _id(2),
@@ -167,7 +168,7 @@ void main() {
       );
       final result = await writer.write(
         session,
-        caller: caller,
+        caller: testRequestCredential(session, caller),
         value: false,
         expectedRevision: NoWrites(),
         writeId: _id(1),
@@ -209,7 +210,7 @@ void main() {
       final pending = server.pod.withSession(
         (owned) => writer.write(
           owned,
-          caller: remoteCaller,
+          caller: testRequestCredential(owned, remoteCaller),
           value: false,
           expectedRevision: NoWrites(),
           writeId: _id(1),
@@ -235,7 +236,7 @@ void main() {
       final refused = await server.pod.withSession(
         (owned) => writer.write(
           owned,
-          caller: remoteCaller,
+          caller: testRequestCredential(owned, remoteCaller),
           value: true,
           expectedRevision: NoWrites(),
           writeId: _id(2),

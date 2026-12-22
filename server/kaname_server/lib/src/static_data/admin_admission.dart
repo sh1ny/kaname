@@ -1,10 +1,11 @@
 import 'dart:async';
 
 import 'package:kaname_static_data/kaname_static_data.dart';
-import 'package:serverpod/serverpod.dart' show AuthenticationInfo, Session;
+import 'package:serverpod/serverpod.dart' show Session;
 
 import '../access_control/capability_gate.dart';
 import '../generated/protocol.dart';
+import '../privacy/privacy_scope.dart' show RequestCredential;
 import '../realtime/server_clock.dart';
 import '../workers/worker_messages.dart';
 import '../workers/worker_supervisor.dart';
@@ -54,7 +55,7 @@ final class AdminAdmission {
   Future<AdminAnswer> request(
     String rawId, {
     required SdeAdminOperationKind kind,
-    required AuthenticationInfo caller,
+    required RequestCredential caller,
     int? revision,
   }) async {
     final arrival = clock.now();
@@ -82,7 +83,7 @@ final class AdminAdmission {
     AdminOperationKey key,
     _AdmissionAttempt attempt,
     DateTime deadline,
-    AuthenticationInfo caller,
+    RequestCredential caller,
   ) async {
     try {
       final first = await _lookupAuthorized(key, caller, deadline);
@@ -124,7 +125,7 @@ final class AdminAdmission {
             transaction: tx,
           );
           if (!_before(deadline)) return null;
-          return gate.authorize<bool?>(
+          return gate.authorizeRequest<bool?>(
             session,
             caller,
             staticDataAdminCapability,
@@ -222,7 +223,7 @@ final class AdminAdmission {
 
   Future<AdminAnswer?> _lookupAuthorized(
     AdminOperationKey key,
-    AuthenticationInfo caller,
+    RequestCredential caller,
     DateTime deadline, {
     AdminAnswer? Function()? onMiss,
   }) => _withAdminSession((session) async {
@@ -233,7 +234,7 @@ final class AdminAdmission {
       final row = await readAdminOperation(session, key.id);
       if (!_before(deadline)) return null;
       var stale = false;
-      final answer = switch (await gate.authorize(
+      final answer = switch (await gate.authorizeRequest(
         session,
         caller,
         staticDataAdminCapability,
