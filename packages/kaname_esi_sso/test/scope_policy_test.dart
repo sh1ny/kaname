@@ -78,4 +78,23 @@ void main() {
     expect(matchesGrantedScopes(scopes, const {}), isFalse);
     expect(matchesGrantedScopes(const {}, {_skills}), isFalse);
   });
+
+  test('a parsed policy tells its revision and Skills level', () {
+    for (final revision in [1, 37]) {
+      for (final level in [ScopeLevel.required, ScopeLevel.optional]) {
+        final policy = _policy(
+          '"characterSkills":"${level.name}"',
+          revision: revision,
+        );
+        expect(policy.revision, revision);
+        expect(policy.skillsLevel, level);
+      }
+    }
+    // Skills asks for nothing without its module or its class.
+    expect(
+      _policy('"characterSkills":"required"', enabled: false).skillsLevel,
+      ScopeLevel.never,
+    );
+    expect(_policy('').skillsLevel, ScopeLevel.never);
+  });
 }

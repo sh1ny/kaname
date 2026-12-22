@@ -44,6 +44,7 @@ extension SharedTableName on SharedTable {
     SharedTable.esiCallLogSeal => 'esi_call_log_seal',
     SharedTable.sdeAdminOperation => 'sde_admin_operation',
     SharedTable.sdeSettingWrite => 'sde_setting_write',
+    SharedTable.sharingPolicyVersion => 'sharing_policy_version',
     SharedTable.sdeBuild => 'sde_build',
     SharedTable.sdeBuildDiff => 'sde_build_diff',
     SharedTable.sdeBuildRevision => 'sde_build_revision',

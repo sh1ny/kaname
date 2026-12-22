@@ -75,6 +75,12 @@ import 'esi/sso_opt_in_row.dart' as _iach3bls;
 import 'esi/sso_session_row.dart' as _iuhy3ot8;
 import 'health/dependency_status.dart' as _iztepymd;
 import 'health/health_report.dart' as _if75m2mz;
+import 'sharing/sharing_group.dart' as _i6rm9so5;
+import 'sharing/sharing_kind.dart' as _igjxdexe;
+import 'sharing/sharing_level.dart' as _i1oz15tl;
+import 'sharing/sharing_policy_source.dart' as _ifv5ckrk;
+import 'sharing/sharing_policy_version_row.dart' as _ic3jityj;
+import 'sharing/sharing_rule.dart' as _ijh9oll7;
 import 'static_data/admin_answer.dart' as _iyccfpu2;
 import 'static_data/admin_answer_outcome.dart' as _i6gkafob;
 import 'static_data/admin_operation_answer.dart' as _i7odid2e;
@@ -189,6 +195,12 @@ export 'esi/sso_opt_in_row.dart';
 export 'esi/sso_session_row.dart';
 export 'health/dependency_status.dart';
 export 'health/health_report.dart';
+export 'sharing/sharing_group.dart';
+export 'sharing/sharing_kind.dart';
+export 'sharing/sharing_level.dart';
+export 'sharing/sharing_policy_source.dart';
+export 'sharing/sharing_policy_version_row.dart';
+export 'sharing/sharing_rule.dart';
 export 'static_data/admin_answer.dart';
 export 'static_data/admin_answer_outcome.dart';
 export 'static_data/admin_operation_answer.dart';
@@ -317,6 +329,12 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_iuhy3ot8.SsoSessionRow>,
           _is.getType<_iztepymd.DependencyStatus>,
           _is.getType<_if75m2mz.HealthReport>,
+          _is.getType<_i6rm9so5.SharingGroup>,
+          _is.getType<_igjxdexe.SharingKind>,
+          _is.getType<_i1oz15tl.SharingLevel>,
+          _is.getType<_ifv5ckrk.SharingPolicySource>,
+          _is.getType<_ic3jityj.SharingPolicyVersionRow>,
+          _is.getType<_ijh9oll7.SharingRule>,
           _is.getType<_iyccfpu2.AdminAnswer>,
           _is.getType<_i6gkafob.AdminAnswerOutcome>,
           _is.getType<_i7odid2e.AdminOperationAnswer>,
@@ -433,6 +451,12 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_iuhy3ot8.SsoSessionRow?>,
           _is.getType<_iztepymd.DependencyStatus?>,
           _is.getType<_if75m2mz.HealthReport?>,
+          _is.getType<_i6rm9so5.SharingGroup?>,
+          _is.getType<_igjxdexe.SharingKind?>,
+          _is.getType<_i1oz15tl.SharingLevel?>,
+          _is.getType<_ifv5ckrk.SharingPolicySource?>,
+          _is.getType<_ic3jityj.SharingPolicyVersionRow?>,
+          _is.getType<_ijh9oll7.SharingRule?>,
           _is.getType<_iyccfpu2.AdminAnswer?>,
           _is.getType<_i6gkafob.AdminAnswerOutcome?>,
           _is.getType<_i7odid2e.AdminOperationAnswer?>,
@@ -504,6 +528,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<_i7ioucgl.OrderedCharacter>>,
           _is.getType<List<_iqes4upk.OrganisationLabel>>,
           _is.getType<List<_iqes4upk.OrganisationLabel>?>,
+          _is.getType<List<_ijh9oll7.SharingRule>>,
           _is.getType<_idp9h2tz.SdeJson?>,
           _is.getType<_idp9h2tz.SdeJson>,
           _is.getType<List<_iacxd2dw.StaticDataReportFile>>,
@@ -574,6 +599,12 @@ class Protocol extends _is.DatabaseSerializationManager
           'SsoSessionRow',
           'DependencyStatus',
           'HealthReport',
+          'SharingGroup',
+          'SharingKind',
+          'SharingLevel',
+          'SharingPolicySource',
+          'SharingPolicyVersionRow',
+          'SharingRule',
           'AdminAnswer',
           'AdminAnswerOutcome',
           'AdminOperationAnswer',
@@ -3767,6 +3798,68 @@ class Protocol extends _is.DatabaseSerializationManager
       ],
       managed: true,
     ),
+    _isp.TableDefinition(
+      name: 'sharing_policy_version',
+      dartName: 'SharingPolicyVersionRow',
+      schema: 'public',
+      module: 'kaname',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'version',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _isp.ColumnDefinition(
+          name: 'source',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:SharingPolicySource',
+        ),
+        _isp.ColumnDefinition(
+          name: 'esiRevision',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'rules',
+          columnType: _isp.ColumnType.json,
+          isNullable: false,
+          dartType: 'List<protocol:SharingRule>',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'sharing_policy_version__version__unique_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'version',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
   ];
 
   static String? getClassNameFromObjectJson(dynamic data) =>
@@ -3963,6 +4056,24 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _if75m2mz.HealthReport) {
       return _if75m2mz.HealthReport.fromJson(data) as T;
+    }
+    if (t == _i6rm9so5.SharingGroup) {
+      return _i6rm9so5.SharingGroup.fromJson(data) as T;
+    }
+    if (t == _igjxdexe.SharingKind) {
+      return _igjxdexe.SharingKind.fromJson(data) as T;
+    }
+    if (t == _i1oz15tl.SharingLevel) {
+      return _i1oz15tl.SharingLevel.fromJson(data) as T;
+    }
+    if (t == _ifv5ckrk.SharingPolicySource) {
+      return _ifv5ckrk.SharingPolicySource.fromJson(data) as T;
+    }
+    if (t == _ic3jityj.SharingPolicyVersionRow) {
+      return _ic3jityj.SharingPolicyVersionRow.fromJson(data) as T;
+    }
+    if (t == _ijh9oll7.SharingRule) {
+      return _ijh9oll7.SharingRule.fromJson(data) as T;
     }
     if (t == _iyccfpu2.AdminAnswer) {
       return _iyccfpu2.AdminAnswer.fromJson(data) as T;
@@ -4386,6 +4497,30 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _is.getType<_if75m2mz.HealthReport?>()) {
       return (data != null ? _if75m2mz.HealthReport.fromJson(data) : null) as T;
     }
+    if (t == _is.getType<_i6rm9so5.SharingGroup?>()) {
+      return (data != null ? _i6rm9so5.SharingGroup.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_igjxdexe.SharingKind?>()) {
+      return (data != null ? _igjxdexe.SharingKind.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i1oz15tl.SharingLevel?>()) {
+      return (data != null ? _i1oz15tl.SharingLevel.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ifv5ckrk.SharingPolicySource?>()) {
+      return (data != null
+              ? _ifv5ckrk.SharingPolicySource.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_ic3jityj.SharingPolicyVersionRow?>()) {
+      return (data != null
+              ? _ic3jityj.SharingPolicyVersionRow.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_ijh9oll7.SharingRule?>()) {
+      return (data != null ? _ijh9oll7.SharingRule.fromJson(data) : null) as T;
+    }
     if (t == _is.getType<_iyccfpu2.AdminAnswer?>()) {
       return (data != null ? _iyccfpu2.AdminAnswer.fromJson(data) : null) as T;
     }
@@ -4715,6 +4850,12 @@ class Protocol extends _is.DatabaseSerializationManager
               : null)
           as T;
     }
+    if (t == List<_ijh9oll7.SharingRule>) {
+      return (data as List)
+              .map((e) => deserialize<_ijh9oll7.SharingRule>(e))
+              .toList()
+          as T;
+    }
     if (t == _is.getType<_idp9h2tz.SdeJson?>()) {
       return (data != null ? _idp9h2tz.SdeJson.fromJson(data) : null) as T;
     }
@@ -4832,6 +4973,12 @@ class Protocol extends _is.DatabaseSerializationManager
       _iuhy3ot8.SsoSessionRow => 'SsoSessionRow',
       _iztepymd.DependencyStatus => 'DependencyStatus',
       _if75m2mz.HealthReport => 'HealthReport',
+      _i6rm9so5.SharingGroup => 'SharingGroup',
+      _igjxdexe.SharingKind => 'SharingKind',
+      _i1oz15tl.SharingLevel => 'SharingLevel',
+      _ifv5ckrk.SharingPolicySource => 'SharingPolicySource',
+      _ic3jityj.SharingPolicyVersionRow => 'SharingPolicyVersionRow',
+      _ijh9oll7.SharingRule => 'SharingRule',
       _iyccfpu2.AdminAnswer => 'AdminAnswer',
       _i6gkafob.AdminAnswerOutcome => 'AdminAnswerOutcome',
       _i7odid2e.AdminOperationAnswer => 'AdminOperationAnswer',
@@ -5022,6 +5169,18 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'DependencyStatus';
       case _if75m2mz.HealthReport():
         return 'HealthReport';
+      case _i6rm9so5.SharingGroup():
+        return 'SharingGroup';
+      case _igjxdexe.SharingKind():
+        return 'SharingKind';
+      case _i1oz15tl.SharingLevel():
+        return 'SharingLevel';
+      case _ifv5ckrk.SharingPolicySource():
+        return 'SharingPolicySource';
+      case _ic3jityj.SharingPolicyVersionRow():
+        return 'SharingPolicyVersionRow';
+      case _ijh9oll7.SharingRule():
+        return 'SharingRule';
       case _iyccfpu2.AdminAnswer():
         return 'AdminAnswer';
       case _i6gkafob.AdminAnswerOutcome():
@@ -5329,6 +5488,24 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'HealthReport') {
       return deserialize<_if75m2mz.HealthReport>(data['data']);
     }
+    if (dataClassName == 'SharingGroup') {
+      return deserialize<_i6rm9so5.SharingGroup>(data['data']);
+    }
+    if (dataClassName == 'SharingKind') {
+      return deserialize<_igjxdexe.SharingKind>(data['data']);
+    }
+    if (dataClassName == 'SharingLevel') {
+      return deserialize<_i1oz15tl.SharingLevel>(data['data']);
+    }
+    if (dataClassName == 'SharingPolicySource') {
+      return deserialize<_ifv5ckrk.SharingPolicySource>(data['data']);
+    }
+    if (dataClassName == 'SharingPolicyVersionRow') {
+      return deserialize<_ic3jityj.SharingPolicyVersionRow>(data['data']);
+    }
+    if (dataClassName == 'SharingRule') {
+      return deserialize<_ijh9oll7.SharingRule>(data['data']);
+    }
     if (dataClassName == 'AdminAnswer') {
       return deserialize<_iyccfpu2.AdminAnswer>(data['data']);
     }
@@ -5553,6 +5730,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return _iach3bls.SsoOptInRow.t;
       case _iuhy3ot8.SsoSessionRow:
         return _iuhy3ot8.SsoSessionRow.t;
+      case _ic3jityj.SharingPolicyVersionRow:
+        return _ic3jityj.SharingPolicyVersionRow.t;
       case _i3kpj3vw.SdeAdminOperation:
         return _i3kpj3vw.SdeAdminOperation.t;
       case _iqvvlz0n.SdeBuild:

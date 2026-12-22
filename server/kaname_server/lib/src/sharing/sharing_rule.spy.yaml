@@ -1,0 +1,12 @@
+### What the policy says about one kind of data.
+###
+### The audience is the union of the three audience fields. It is a choice of
+### the organisation, not permission to read: members have not agreed to it.
+class: SharingRule
+fields:
+  kind: SharingKind
+  level: SharingLevel
+  administrators: bool, default=false
+  everyMember: bool, default=false
+  ### IDs of the ordinary groups in the audience.
+  groupIds: List<String>

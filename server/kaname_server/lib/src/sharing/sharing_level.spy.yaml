@@ -1,0 +1,7 @@
+### Whether members are asked for a kind of data.
+enum: SharingLevel
+serialized: byName
+values:
+  - required
+  - optional
+  - never

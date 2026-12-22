@@ -1,0 +1,8 @@
+### Where a version of the sharing policy came from.
+enum: SharingPolicySource
+serialized: byName
+values:
+  ### Copied from the server's setting.
+  - imported
+  ### Saved by a person in Corp.
+  - saved

@@ -133,6 +133,9 @@ enum SharedTable {
   /// `sde_setting_write`: a write of the automatic-update setting.
   sdeSettingWrite(SharedTableKind.org),
 
+  /// `sharing_policy_version`: a version of the sharing policy.
+  sharingPolicyVersion(SharedTableKind.org),
+
   /// `sde_build`: a stored static-data build.
   sdeBuild(SharedTableKind.public),
 
@@ -537,6 +540,14 @@ const Map<SharedTable, Map<String, ColumnClass>> sharedTables = {
     'autoUpdate': org,
     'createdAt': org,
   },
+  SharedTable.sharingPolicyVersion: {
+    'id': org,
+    'version': org,
+    'createdAt': org,
+    'source': org,
+    'esiRevision': org,
+    'rules': org,
+  },
   SharedTable.sdeBuild: {
     'id': org,
     'build': org,
@@ -783,6 +794,11 @@ const Map<String, ModelKind> protocolModels = {
   'InstalledPolicyRow': ModelKind.org,
   'InstalledPolicySelector': ModelKind.org,
   'InstalledTreeKind': ModelKind.org,
+  'SharingGroup': ModelKind.org,
+  'SharingKind': ModelKind.org,
+  'SharingLevel': ModelKind.org,
+  'SharingPolicySource': ModelKind.org,
+  'SharingRule': ModelKind.org,
   // Affiliation jobs.
   'AffiliationFirstKnownArgs': ModelKind.personal,
   'AffiliationSweepArgs': ModelKind.org,
