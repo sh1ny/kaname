@@ -446,12 +446,12 @@ void main() {
       }
     });
 
-    test('job timeouts are check 30, build 45, server 20, stack 45, others '
+    test('job timeouts are check 30, build 45, server 30, stack 45, others '
         '10 minutes', () {
       final expected = {
         'check': 30,
         'build': 45,
-        'server': 20,
+        'server': 30,
         'stack': 45,
         'spec': 10,
         'licences': 10,
