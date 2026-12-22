@@ -130,6 +130,7 @@ File writeResultFile(
           if (step != timings || step['passed'] == false) step,
       ],
       'timings': timings?['details'],
+      'savingCheck': ?report['savingCheck'],
     },
   );
 }
@@ -146,3 +147,32 @@ bool allPassed(Map<String, Object?> report) => [
   for (final step in report['steps']! as List<Object?>)
     (step! as Map<String, Object?>)['passed'],
 ].every((passed) => passed == true);
+
+/// What W9 shows about H7.
+enum SavingVerdict {
+  /// The page knew when it could save and when it could not.
+  met,
+
+  /// The page was wrong about saving.
+  notMet,
+
+  /// Nothing showed what happens when the browser cannot save.
+  unproven,
+}
+
+/// Judges W9 from its run in a normal profile and in one that blocks site data.
+///
+/// The answer must be "yes" where the row survived the reload and "no" where
+/// it did not. [blocked] is `null` when the browser has no such profile.
+SavingVerdict savingVerdict({
+  required Map<String, Object?> normal,
+  required Map<String, Object?>? blocked,
+}) {
+  bool right(Map<String, Object?> run) => run['canSave'] == run['found'];
+  if (!right(normal) || (blocked != null && !right(blocked))) {
+    return SavingVerdict.notMet;
+  }
+  return normal['found'] == true && blocked?['found'] == false
+      ? SavingVerdict.met
+      : SavingVerdict.unproven;
+}

@@ -96,4 +96,23 @@ void main() {
     expect(packageVersions('$lock')['drift_dev'], '1.0.0');
     expect(() => packageVersions('packages: {}'), throwsFormatException);
   });
+
+  test('W9 needs a right answer where the browser saves and where not', () {
+    Map<String, Object?> run({required bool says, required bool found}) => {
+      'canSave': says,
+      'found': found,
+    };
+    final saved = run(says: true, found: true);
+    final lost = run(says: false, found: false);
+    final wrong = run(says: true, found: false);
+    expect(savingVerdict(normal: saved, blocked: lost), SavingVerdict.met);
+    expect(savingVerdict(normal: saved, blocked: wrong), SavingVerdict.notMet);
+    expect(savingVerdict(normal: wrong, blocked: lost), SavingVerdict.notMet);
+    for (final blocked in [saved, null]) {
+      expect(
+        savingVerdict(normal: saved, blocked: blocked),
+        SavingVerdict.unproven,
+      );
+    }
+  });
 }

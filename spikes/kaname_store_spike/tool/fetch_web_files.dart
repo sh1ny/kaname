@@ -1,5 +1,5 @@
 /// Downloads the SQLite and worker files that both candidates need on the web
-/// into the spike's `web/` folder (design D7).
+/// into the spike's `web/` folder (design D7), and copies the app's bootstrap.
 library;
 
 import 'dart:io';
@@ -9,8 +9,16 @@ import 'package:path/path.dart' as p;
 import 'src/checked_download.dart';
 
 const _files = [
+  // Serverpod looks for this name, and gives no way to change it. The release
+  // must fit db_worker.js: from 3.8.0 on, sqlite3.wasm imports a function that
+  // this worker does not have.
   (
     'sqlite3.wasm',
+    'simolus3/sqlite3.dart/releases/download/sqlite3-3.7.0/sqlite3.wasm',
+    'fbcd2e8214f9231ea961e1b7706a22dd1194cfbfe6f26f13841b5aa7a0be1a1f',
+  ),
+  (
+    'drift_sqlite3.wasm',
     'simolus3/sqlite3.dart/releases/download/sqlite3-3.9.3/sqlite3.wasm',
     'e7451780e78c56ff864fe9317a0fbcd6aeb2e8de3beba7f5efd963202f7ec3d9',
   ),
@@ -28,10 +36,15 @@ const _files = [
 ];
 
 Future<void> main() async {
-  final web = p.join(p.dirname(p.dirname(Platform.script.toFilePath())), 'web');
+  final package = p.dirname(p.dirname(Platform.script.toFilePath()));
+  final web = p.join(package, 'web');
   for (final (name, path, sha256) in _files) {
     final file = File(p.join(web, name));
     await downloadChecked(Uri.https('github.com', path), file, sha256);
     stdout.writeln('$name: ${file.lengthSync()} bytes');
   }
+  // The page must start the way the app does, because this file decides which
+  // browsers run the wasm build (requirement H8).
+  File(p.join(package, '..', '..', 'app', 'web', 'flutter_bootstrap.js'))
+      .copySync(p.join(web, 'flutter_bootstrap.js'));
 }

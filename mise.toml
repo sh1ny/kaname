@@ -270,6 +270,19 @@ description = "Run the local store spike's workload in a Flutter app: mise run s
 dir = "spikes/kaname_store_spike"
 run = "dart run tool/run_native.dart"
 
+[tasks."store-spike:web:build"]
+description = "Download the local store spike's web files and build its page the way the app is built; make the web folder first (README)"
+dir = "spikes/kaname_store_spike"
+run = [
+  "dart run tool/fetch_web_files.dart",
+  "flutter build web --wasm --release --no-web-resources-cdn --target lib/main_web.dart",
+]
+
+[tasks."store-spike:web"]
+description = "Run the local store spike's workload in a browser: mise run store-spike:web -- --browser chrome|firefox|safari"
+dir = "spikes/kaname_store_spike"
+run = "dart run tool/run_web.dart"
+
 [tasks."server:generate"]
 description = "Run the package-local Serverpod code generation for the server and its client"
 dir = "server/kaname_server"

@@ -13,7 +13,7 @@ String? get driftStorage => _storage;
 Future<QueryExecutor> openDriftConnection(String name) async {
   final result = await WasmDatabase.open(
     databaseName: name,
-    sqlite3Uri: Uri.parse('sqlite3.wasm'),
+    sqlite3Uri: Uri.parse('drift_sqlite3.wasm'),
     driftWorkerUri: Uri.parse('drift_worker.js'),
   );
   _storage = result.chosenImplementation.name;
