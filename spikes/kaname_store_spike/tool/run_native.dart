@@ -78,7 +78,11 @@ Future<void> main(List<String> arguments) async {
       // The code that Flutter puts into the app for package:sqlite3 and for
       // sqlite_async's connection pool.
       'nativeFiles': built
-          ? _fileSizes(Directory(p.join(package, 'build', 'native_assets')))
+          ? target == 'android'
+                ? await _librariesInApk(package)
+                : _fileSizes(
+                    Directory(p.join(package, 'build', 'native_assets')),
+                  )
           : null,
     });
   }
@@ -112,6 +116,29 @@ Future<int> _flutter(
     process.exitCode,
   ).wait;
   return code;
+}
+
+/// The SQLite libraries in the release APK. Gradle leaves no other copy.
+Future<Map<String, int>> _librariesInApk(String package) async {
+  final apk = p.join(
+    'build',
+    'app',
+    'outputs',
+    'flutter-apk',
+    'app-release.apk',
+  );
+  final result = await Process.run('unzip', [
+    '-l',
+    apk,
+  ], workingDirectory: package);
+  final line = RegExp(
+    r'^\s*(\d+)\s.*\s(lib/\S*sqlite\S*\.so)$',
+    multiLine: true,
+  );
+  return {
+    for (final match in line.allMatches('${result.stdout}'))
+      match[2]!: int.parse(match[1]!),
+  };
 }
 
 Map<String, int> _fileSizes(Directory directory) => {
