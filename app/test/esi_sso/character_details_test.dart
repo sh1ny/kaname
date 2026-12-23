@@ -459,13 +459,13 @@ void main() {
       'An existing grant outlives the policy',
       'unavailable',
       'saved',
-      "permission rules aren't available",
+      "hasn't chosen which EVE permissions",
     ),
     (
       'Rules missing on a server with no saved permission',
       'unavailable',
       'none',
-      "permission rules aren't available",
+      "hasn't chosen which EVE permissions",
     ),
     (
       'A valid policy disables Skills',
@@ -489,6 +489,20 @@ void main() {
       });
     });
   }
+  testWidgets('the account page says no permissions were chosen', (t) async {
+    final s = _Scene()
+      ..policy = 'unavailable'
+      ..permission = 'none';
+    await s.open(t, (c) async {
+      expect(
+        find.text(
+          "This Kaname hasn't chosen which EVE permissions to ask for, so nothing can be allowed or read yet.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Allow'), findsNothing);
+    });
+  });
   testWidgets('Consent exists without a grant', (t) async {
     final s = _Scene()..permission = 'consent';
     await s.open(t, (c) async {
@@ -826,7 +840,7 @@ void main() {
       'unavailable',
       false,
       LocalPhase.standalone,
-      "permission rules aren't available",
+      "hasn't chosen which EVE permissions",
     ),
     ('disabled', false, LocalPhase.standalone, 'has Skills switched off'),
     ('optional', true, LocalPhase.standalone, 'blocked on this Kaname server'),

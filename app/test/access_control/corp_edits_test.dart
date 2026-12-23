@@ -375,6 +375,61 @@ void main() {
       });
     },
   );
+  testWidgets(
+    'the sharing policy box saves, undoes and checks a lost reply on its own',
+    (t) async {
+      const label = 'Manage sharing policy';
+      final r = CorpRig(t)..offersPolicy = true;
+      void now(List<String> grants) =>
+          r.replies['groupIndex'] = (_) =>
+              pageOf([groupRow('8', 'Data team', grants: grants)]);
+      List<bool?> boxes() => [
+        for (final box in t.widgetList<Checkbox>(find.byType(Checkbox)))
+          box.value,
+      ];
+      now([_grant]);
+      r.replies['groupRight'] = (_) => _ok();
+      await r.open(detail, () async {
+        expect(boxes(), [false, true]);
+        now([_grant, policyRight]);
+        await r.tap(label);
+        expect(r.sent('groupRight').single, {
+          'groupId': '8',
+          'right': policyRight,
+          'enabled': true,
+          'revision': 'r1',
+        });
+        expect(find.text('Saved'), findsOneWidget);
+        expect(boxes(), [true, true]);
+        expect(focused(t, label), isTrue);
+        now([_grant]);
+        await r.tap(label);
+        expect(r.sent('groupRight').last['enabled'], isFalse);
+        expect(boxes(), [false, true]);
+        r.replies['groupRight'] = (_) => failure();
+        await r.tap(label);
+        expect(
+          find.bySemanticsLabel('Manage sharing policy, not known'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Data team may or may not be able to manage the sharing policy now.',
+          ),
+          findsOneWidget,
+        );
+        expect(boxes(), [true]);
+        await r.tap(_right);
+        expect(r.sent('groupRight'), hasLength(3));
+        now([_grant, policyRight]);
+        r.replies['groupCheck'] = (_) => _ok();
+        await r.tap('Check');
+        expect(find.text('Checked. The change was saved.'), findsOneWidget);
+        expect(boxes(), [true, true]);
+        expect(r.sent('groupRight'), hasLength(3));
+      });
+    },
+  );
   testWidgets('a retired right is not offered again after refresh', (t) async {
     final r = CorpRig(t);
     r.replies['groupRight'] = (_) {

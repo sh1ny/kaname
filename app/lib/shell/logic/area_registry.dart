@@ -130,6 +130,7 @@ final class ShellPage {
     this.inSidebar = true,
     this.headingInTopBar = false,
     this.listedWhen,
+    this.section,
     this.synonyms,
   });
 
@@ -159,6 +160,9 @@ final class ShellPage {
 
   /// A runtime condition for offering this page in lists, not for routing.
   final Provider<bool>? listedWhen;
+
+  /// The heading this Corp page stands under in the page list.
+  final ShellLabel? section;
 
   /// Other words the search matches the page by.
   final ShellSynonyms? synonyms;

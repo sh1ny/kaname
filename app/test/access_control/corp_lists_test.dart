@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:material_ui/material_ui.dart' show Focus, Scrollable;
+import 'package:material_ui/material_ui.dart' show Checkbox, Focus, Scrollable;
 
 import 'corp_support.dart';
 
@@ -49,6 +49,61 @@ void main() {
       });
     },
   );
+  testWidgets('a group with both rights names both and shows two boxes', (
+    t,
+  ) async {
+    final r = CorpRig(t)..offersPolicy = true;
+    final rows = [
+      groupRow('1', protected, protected: true, count: 2),
+      groupRow(
+        '8',
+        'Data team',
+        count: 14,
+        grants: ['static-data.admin', policyRight],
+      ),
+      groupRow('9', 'Fitting managers', count: 6, grants: [policyRight]),
+    ];
+    r.replies['groupIndex'] = (body) => pageOf([
+      for (final row in rows)
+        if (body['groupId'] == null || body['groupId'] == row['id']) row,
+    ]);
+    const policy = 'Manage sharing policy', data = 'Manage static data';
+    const policyDetail =
+        'choose what members are asked to share, and who may see it';
+    await r.open(corp, () async {
+      expect(find.text('$policy, manage static data'), findsOneWidget);
+      expect(find.text(policy), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          'Data team, manage sharing policy, manage static data, 14 members',
+        ),
+        findsOneWidget,
+      );
+      await r.tap('Data team');
+      expect(find.byType(Checkbox), findsNWidgets(2));
+      for (final (label, about) in [
+        (policy, policyDetail),
+        (data, 'update it, roll it back and set updates to run by themselves'),
+      ]) {
+        expect(find.text(label), findsOneWidget);
+        expect(find.text(about), findsOneWidget);
+      }
+      expect(find.bySemanticsLabel('$policy, $policyDetail'), findsOneWidget);
+      expect(
+        t.getTopLeft(find.text(policy)).dy,
+        lessThan(t.getTopLeft(find.text(data)).dy),
+      );
+      r.router.go('$corp?group=1');
+      await t.pumpAndSettle();
+      expect(find.text(policy), findsOneWidget);
+      expect(find.text(policyDetail), findsOneWidget);
+      r.offersPolicy = false;
+      r.router.go(detail);
+      await t.pumpAndSettle();
+      expect(find.text(policy), findsNothing);
+      expect(find.byType(Checkbox), findsOneWidget);
+    });
+  });
   testWidgets(
     'delegates see only their own groups and recorded character names; manager headers never reveal names or counts of managers',
     (t) async {

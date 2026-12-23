@@ -30,6 +30,7 @@ final class GroupEdit {
     this.stage = EditStage.ready,
     this.name = '',
     this.originalName,
+    this.right,
     this.enabled = false,
     this.revision,
     this.request,
@@ -38,6 +39,9 @@ final class GroupEdit {
   final EditStage stage;
   final String name;
   final String? originalName;
+
+  /// The one box this command changes, when it changes a right.
+  final GroupRight? right;
   final bool enabled;
   final String? revision, request;
   bool get busy => stage == EditStage.sending || stage == EditStage.checking;
@@ -50,6 +54,7 @@ final class GroupEdit {
     stage: next,
     name: name,
     originalName: originalName,
+    right: right,
     enabled: enabled,
     revision: revision,
     request: request,
@@ -84,10 +89,15 @@ final class CorpEditor extends Notifier<GroupEdit?> {
     }
   }
 
-  Future<void> save({String? label, bool? enabled}) async {
+  /// Saves the open name or archive, or one [right] as [enabled].
+  Future<void> save({
+    String? label,
+    GroupRight? right,
+    bool enabled = false,
+  }) async {
     if (_blocked) return;
     final view = ref.read(corpProvider);
-    final kind = enabled == null ? state!.kind : EditKind.right;
+    final kind = right == null ? state!.kind : EditKind.right;
     final name = label?.trim() ?? '';
     if (kind == EditKind.create || kind == EditKind.rename) {
       if (name.isEmpty || name.contains('\u0000')) {
@@ -111,7 +121,8 @@ final class CorpEditor extends Notifier<GroupEdit?> {
         originalName: kind == EditKind.rename || kind == EditKind.archive
             ? view.groups.rows.single.label
             : null,
-        enabled: enabled ?? false,
+        right: right,
+        enabled: enabled,
         revision: view.revision!,
         stage: EditStage.sending,
         request: random == null
@@ -154,7 +165,7 @@ final class CorpEditor extends Notifier<GroupEdit?> {
                   EditKind.archive => api.groupArchive(id!, revision),
                   EditKind.right => api.groupRight(
                     id!,
-                    staticDataAdminPermission,
+                    command.right!.id,
                     command.enabled,
                     revision,
                   ),
@@ -197,7 +208,7 @@ final class CorpEditor extends Notifier<GroupEdit?> {
               current?.label == command.originalName =>
         EditStage.unchanged,
       AccessStatus.ok when checking && kind == EditKind.right =>
-        current!.grants!.contains(staticDataAdminPermission) == command.enabled
+        current!.grants!.contains(command.right!.id) == command.enabled
             ? EditStage.checked
             : EditStage.unchanged,
       AccessStatus.ok => EditStage.saved,

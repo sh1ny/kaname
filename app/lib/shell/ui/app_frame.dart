@@ -79,6 +79,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
   final _drawerToggleFocus = FocusNode(debugLabel: 'pages drawer toggle');
   final _drawerCurrentFocus = FocusNode(debugLabel: 'current drawer page');
   String? _lastAdminPath;
+  String? _lastCorpPath;
   String? _previousPath;
   final _mainKey = GlobalKey(debugLabel: 'main column');
   final _searchRequests = _SearchRequests();
@@ -199,6 +200,9 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     });
   }
 
+  bool _listed(ShellPage? page) =>
+      page?.listedWhen == null || ref.read(page!.listedWhen!);
+
   void _select(int index) {
     final shell = widget.navigationShell;
     _closeDrawer(restoreFocus: false);
@@ -206,6 +210,17 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     if (area.id == BuiltInArea.corp.id &&
         !ref.read(corpAdmissionProvider).confirmed) {
       return;
+    }
+    if (area.id == BuiltInArea.corp.id) {
+      final page = ref.read(corpLandingPageProvider);
+      final last = _lastCorpPath;
+      if (page != null &&
+          (index == shell.currentIndex ||
+              last == null ||
+              !_listed(widget.registry.pageAt(last)))) {
+        context.go(page.path);
+        return;
+      }
     }
     var reset = index == shell.currentIndex;
     if (area.id == BuiltInArea.admin.id) {
@@ -264,11 +279,21 @@ class _AppFrameState extends ConsumerState<AppFrame> {
         admin.allows(currentPage, ref.watch(shellCapabilitiesProvider));
     if (showAdminTitle) _lastAdminPath = path;
     final isCorp = currentArea?.id == BuiltInArea.corp.id;
-    final showCorp =
+    final onCorp =
         isCorp &&
         ref.watch(corpAdmissionProvider).confirmed &&
         ref.watch(connectedAccessVisibilityProvider) == accessDestination(uri);
-    final key = showCorp ? corpGroup(uri) : null;
+    // The other Corp page's address names nothing the viewer can't open.
+    final corpPage =
+        onCorp &&
+            currentPage != null &&
+            (currentPage.listedWhen == null ||
+                ref.watch(currentPage.listedWhen!))
+        ? currentPage
+        : null;
+    if (corpPage != null) _lastCorpPath = path;
+    final corpLanding = ref.watch(corpLandingPageProvider)?.path;
+    final key = corpPage?.path == corpPath ? corpGroup(uri) : null;
     final group = key == null
         ? null
         : ref.watch(
@@ -280,10 +305,10 @@ class _AppFrameState extends ConsumerState<AppFrame> {
               l10n.corpGroup;
     final crumbs = isCorp
         ? <Crumb>[
-            (label: l10n.areaCorp, location: showCorp ? corpPath : null),
-            if (showCorp)
+            (label: l10n.areaCorp, location: onCorp ? corpLanding : null),
+            if (corpPage != null)
               (
-                label: l10n.pageAccessManagement,
+                label: corpPage.label(l10n),
                 location: key == null ? null : corpPath,
               ),
             if (group != null) (label: group, location: null),
@@ -304,7 +329,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
               (label: currentPage.label(l10n), location: null),
           ];
     final title = isCorp
-        ? (showCorp ? group ?? l10n.pageAccessManagement : l10n.areaCorp)
+        ? (group ?? corpPage?.label(l10n) ?? l10n.areaCorp)
         : admin == null
         ? pageTitleFor(
             l10n: l10n,
@@ -321,8 +346,8 @@ class _AppFrameState extends ConsumerState<AppFrame> {
     final settings = currentArea?.id == BuiltInArea.settings.id
         ? currentArea
         : null;
-    final pageListArea = showCorp ? currentArea : admin ?? settings;
-    if (isCorp && !showCorp) _drawerOpen = false;
+    final pageListArea = onCorp ? currentArea : admin ?? settings;
+    if (isCorp && !onCorp) _drawerOpen = false;
     final pages = pageListArea == null
         ? null
         : [
@@ -347,7 +372,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
                       path == page.path ||
                       (admin != null && path.startsWith('${page.path}/')),
                   group: isCorp
-                      ? l10n.corpPeople
+                      ? page.section?.call(l10n)
                       : settings == null
                       ? null
                       : switch (page.path) {
@@ -370,7 +395,7 @@ class _AppFrameState extends ConsumerState<AppFrame> {
         crumbs: crumbs,
         title: title,
         headingPath: isCorp
-            ? (showCorp ? accessDestination(uri) : null)
+            ? (corpPage == null ? null : accessDestination(uri))
             : currentPage?.headingInTopBar == true &&
                   (admin == null || showAdminTitle)
             ? path

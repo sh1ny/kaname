@@ -1325,7 +1325,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get characterRules =>
-      'This Kaname server\'s permission rules aren\'t available. Nothing can be allowed or read until whoever runs it fixes that.';
+      'This Kaname hasn\'t chosen which EVE permissions to ask for, so nothing can be allowed or read yet.';
 
   @override
   String get characterDisabled =>
@@ -1375,7 +1375,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get characterSoloRules =>
-      'This Kaname server\'s permission rules aren\'t available.';
+      'This Kaname hasn\'t chosen which EVE permissions to ask for.';
 
   @override
   String get characterJoinUnknown =>
@@ -2254,10 +2254,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get accountRules =>
-      'It can\'t allow or read anything until whoever runs it fixes that. You can still remove a saved permission.';
-
-  @override
   String get accountSaved => 'Still saved on your Kaname server';
 
   @override
@@ -3061,6 +3057,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accessStaticData => 'Manage static data';
 
   @override
+  String get accessSharingPolicy => 'Manage sharing policy';
+
+  @override
   String get areaToday => 'Today';
 
   @override
@@ -3690,6 +3689,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get corpAdminRights => 'What administrators may do';
 
   @override
+  String get corpSharingDetail =>
+      'choose what members are asked to share, and who may see it';
+
+  @override
+  String get corpSharingSpoken =>
+      'Manage sharing policy, choose what members are asked to share, and who may see it';
+
+  @override
   String get corpStaticDetail =>
       'update it, roll it back and set updates to run by themselves';
 
@@ -3780,13 +3787,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String corpLoseRight(String n) {
-    return 'The group lets its $n members manage static data. That ends, but something else, such as another group, may still give them the same.';
+  String corpLoseRight(String n, String what) {
+    return 'The group lets its $n members $what. That ends, but something else, such as another group, may still give them the same.';
   }
 
   @override
-  String get corpLoseOne =>
-      'The group lets its 1 member manage static data. That ends, but something else, such as another group, may still give them the same.';
+  String corpLoseOne(String what) {
+    return 'The group lets its 1 member $what. That ends, but something else, such as another group, may still give them the same.';
+  }
 
   @override
   String corpLoseManagers(String n) {
@@ -3847,12 +3855,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Kaname didn\'t answer, so it isn\'t clear whether this was saved.';
 
   @override
-  String corpGrantUnknown(String name) {
-    return '$name may or may not be able to manage static data now.';
+  String corpGrantUnknown(String name, String what) {
+    return '$name may or may not be able to $what now.';
   }
 
   @override
-  String get corpNotKnown => 'Manage static data, not known';
+  String corpNotKnown(String right) {
+    return '$right, not known';
+  }
 
   @override
   String get corpCheckedSaved => 'Checked. The change was saved.';
@@ -4162,8 +4172,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String corpMayManage(String group) {
-    return '$group lets its members manage static data.';
+  String corpMayManage(String group, String what) {
+    return '$group lets its members $what.';
   }
 
   @override
@@ -4229,6 +4239,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get corpManageStatic => 'manage static data';
+
+  @override
+  String get corpManageSharing => 'manage the sharing policy';
 
   @override
   String get corpOpenAdmin => 'open the Admin pages';
@@ -4327,6 +4340,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get corpPeople => 'People';
+
+  @override
+  String get corpRules => 'Rules';
+
+  @override
+  String get pageSharingPolicy => 'Sharing policy';
 
   @override
   String get navMore => 'More';

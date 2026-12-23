@@ -20,6 +20,7 @@ import 'corp_edit.dart';
 import 'corp_portrait.dart';
 import 'corp_rights.dart';
 import 'corp_search.dart';
+import 'right_texts.dart';
 
 String _members(AppLocalizations l, int n) => switch (n) {
   0 => l.corpNoMembers,
@@ -374,9 +375,7 @@ class _CorpListsState extends ConsumerState<CorpLists> {
         ? null
         : group.isProtected
         ? l.corpAll
-        : group.grants!.contains(staticDataAdminPermission)
-        ? l.accessStaticData
-        : l.corpNoRights;
+        : rightsLine(l, GroupRight.among(group.grants!)) ?? l.corpNoRights;
     final count = _members(l, group.memberCount);
     void open() {
       if (ref.read(corpScopeProvider) != widget.scope) return;

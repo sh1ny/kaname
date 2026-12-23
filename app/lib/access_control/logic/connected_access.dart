@@ -20,6 +20,32 @@ const staticDataAdminPermission = 'static-data.admin';
 /// Capability checked independently for the ESI route totals.
 const esiRouteTotalsPermission = 'esi.call-log.totals';
 
+/// Capability for reading and changing the sharing policy.
+const sharingPolicyPermission = 'sharing-policy.manage';
+
+/// The ordinary rights this app knows, in the order it lists them.
+///
+/// A right that only the server knows stays hidden, and one that the server
+/// doesn't offer gets no box.
+enum GroupRight {
+  /// Changing what members are asked to share.
+  sharingPolicy(sharingPolicyPermission),
+
+  /// Updating static data.
+  staticData(staticDataAdminPermission);
+
+  const GroupRight(this.id);
+
+  /// The server's capability id.
+  final String id;
+
+  /// The known rights among [ids].
+  static List<GroupRight> among(Iterable<String> ids) => [
+    for (final right in values)
+      if (ids.contains(right.id)) right,
+  ];
+}
+
 /// Capability for editing groups and appointing access administrators.
 const accessAdminPermission = 'access.admin';
 
@@ -55,6 +81,18 @@ sealed class ConnectedAccessState {
   };
 }
 
+/// Which Corp pages one set of confirmed rights opens.
+typedef CorpPages = ({bool groups, bool policy});
+
+/// No Corp page at all.
+const noCorpPages = (groups: false, policy: false);
+
+/// The Corp pages that [summary] opens.
+CorpPages corpPagesOf(AccessSummary summary) => (
+  groups: summary.managesGroups,
+  policy: summary.capabilityIds.contains(sharingPolicyPermission),
+);
+
 /// No secure, signed-in connection is available.
 final class AccessDisconnected extends ConnectedAccessState {
   const AccessDisconnected._();
@@ -64,11 +102,11 @@ final class AccessDisconnected extends ConnectedAccessState {
 final class AccessLoading extends ConnectedAccessState {
   const AccessLoading._([
     this.previousCapabilityIds,
-    this.previousManagement = false,
+    this.previousCorp = noCorpPages,
   ]);
 
   /// Keeps navigation labels, never commands, during a same-session check.
-  final bool previousManagement;
+  final CorpPages previousCorp;
 
   /// Capabilities used only to preserve Admin labels during a recheck.
   final List<String>? previousCapabilityIds;
@@ -143,6 +181,26 @@ final connectedAccessProvider =
     NotifierProvider<ConnectedAccess, ConnectedAccessState>(
       ConnectedAccess.new,
     );
+
+/// The Corp pages to list: the confirmed ones, or the earlier ones while the
+/// same viewer's access is checked again. A listed page is not an admission.
+final corpPagesProvider = Provider<CorpPages>(
+  (ref) => switch (ref.watch(connectedAccessProvider)) {
+    AccessReady(:final summary) => corpPagesOf(summary),
+    AccessLoading(:final previousCorp) => previousCorp,
+    AccessDisconnected() || AccessUnavailable() => noCorpPages,
+  },
+);
+
+/// Lists Groups and access.
+final groupsPageListedProvider = Provider<bool>(
+  (ref) => ref.watch(corpPagesProvider).groups,
+);
+
+/// Lists Sharing policy.
+final policyPageListedProvider = Provider<bool>(
+  (ref) => ref.watch(corpPagesProvider).policy,
+);
 
 /// One clock for access deadlines and retries.
 final accessSummaryRetryTimerProvider =
@@ -348,21 +406,24 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
       AccessLoading(:final previousCapabilityIds) => previousCapabilityIds,
       _ => null,
     };
-    final managed = switch (state) {
-      AccessReady(:final summary) => summary.managesGroups,
-      AccessLoading(:final previousManagement) => previousManagement,
-      _ => false,
+    final corp = switch (state) {
+      AccessReady(:final summary) => corpPagesOf(summary),
+      AccessLoading(:final previousCorp) => previousCorp,
+      _ => noCorpPages,
     };
-    state = AccessLoading._(previous, managed);
+    state = AccessLoading._(previous, corp);
   }
+
+  bool get _onCorp => switch (ref.read(connectedAccessVisibilityProvider)) {
+    final path? => isCorpDestination(path),
+    null => false,
+  };
 
   void _invalidate() {
     ++_read;
     // Admin and Settings serialize re-entry behind a pending summary.
     // A Corp target change starts a fresh budget, never a queued selection.
-    if (_pending?.retryScheduled == true ||
-        ref.read(connectedAccessVisibilityProvider)?.startsWith(corpPath) ==
-            true) {
+    if (_pending?.retryScheduled == true || _onCorp) {
       _pending?.cancel();
     }
   }
@@ -412,12 +473,12 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
                     result.capabilityIds.contains(accessAdminPermission))) {
       _interrupted = null;
     }
-    if (state case AccessLoading(previousManagement: true)
-        when result?.status == AccessStatus.ok &&
-            result?.accountId == account &&
-            result?.managesGroups == false &&
-            ref.read(connectedAccessVisibilityProvider)?.startsWith(corpPath) ==
-                true) {
+    if ((state, result) case (AccessLoading(:final previousCorp), final reply?)
+        when previousCorp != noCorpPages &&
+            reply.status == AccessStatus.ok &&
+            reply.accountId == account &&
+            corpPagesOf(reply) == noCorpPages &&
+            _onCorp) {
       final known = await ref
           .read(accountProvider.notifier)
           .reloadViewer(checkingAccess: true);

@@ -2331,7 +2331,7 @@ abstract class AppLocalizations {
   /// No description provided for @characterRules.
   ///
   /// In en, this message translates to:
-  /// **'This Kaname server\'s permission rules aren\'t available. Nothing can be allowed or read until whoever runs it fixes that.'**
+  /// **'This Kaname hasn\'t chosen which EVE permissions to ask for, so nothing can be allowed or read yet.'**
   String get characterRules;
 
   /// No description provided for @characterDisabled.
@@ -2403,7 +2403,7 @@ abstract class AppLocalizations {
   /// No description provided for @characterSoloRules.
   ///
   /// In en, this message translates to:
-  /// **'This Kaname server\'s permission rules aren\'t available.'**
+  /// **'This Kaname hasn\'t chosen which EVE permissions to ask for.'**
   String get characterSoloRules;
 
   /// No description provided for @characterJoinUnknown.
@@ -3702,12 +3702,6 @@ abstract class AppLocalizations {
   /// **'Allow Skills again for {name}'**
   String accountAllowFor(String name);
 
-  /// No description provided for @accountRules.
-  ///
-  /// In en, this message translates to:
-  /// **'It can\'t allow or read anything until whoever runs it fixes that. You can still remove a saved permission.'**
-  String get accountRules;
-
   /// No description provided for @accountSaved.
   ///
   /// In en, this message translates to:
@@ -4961,6 +4955,12 @@ abstract class AppLocalizations {
   /// **'Manage static data'**
   String get accessStaticData;
 
+  /// No description provided for @accessSharingPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage sharing policy'**
+  String get accessSharingPolicy;
+
   /// Rail label of the Today area.
   ///
   /// In en, this message translates to:
@@ -6011,6 +6011,18 @@ abstract class AppLocalizations {
   /// **'What administrators may do'**
   String get corpAdminRights;
 
+  /// No description provided for @corpSharingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'choose what members are asked to share, and who may see it'**
+  String get corpSharingDetail;
+
+  /// No description provided for @corpSharingSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage sharing policy, choose what members are asked to share, and who may see it'**
+  String get corpSharingSpoken;
+
   /// No description provided for @corpStaticDetail.
   ///
   /// In en, this message translates to:
@@ -6170,14 +6182,14 @@ abstract class AppLocalizations {
   /// No description provided for @corpLoseRight.
   ///
   /// In en, this message translates to:
-  /// **'The group lets its {n} members manage static data. That ends, but something else, such as another group, may still give them the same.'**
-  String corpLoseRight(String n);
+  /// **'The group lets its {n} members {what}. That ends, but something else, such as another group, may still give them the same.'**
+  String corpLoseRight(String n, String what);
 
   /// No description provided for @corpLoseOne.
   ///
   /// In en, this message translates to:
-  /// **'The group lets its 1 member manage static data. That ends, but something else, such as another group, may still give them the same.'**
-  String get corpLoseOne;
+  /// **'The group lets its 1 member {what}. That ends, but something else, such as another group, may still give them the same.'**
+  String corpLoseOne(String what);
 
   /// No description provided for @corpLoseManagers.
   ///
@@ -6272,14 +6284,14 @@ abstract class AppLocalizations {
   /// No description provided for @corpGrantUnknown.
   ///
   /// In en, this message translates to:
-  /// **'{name} may or may not be able to manage static data now.'**
-  String corpGrantUnknown(String name);
+  /// **'{name} may or may not be able to {what} now.'**
+  String corpGrantUnknown(String name, String what);
 
   /// No description provided for @corpNotKnown.
   ///
   /// In en, this message translates to:
-  /// **'Manage static data, not known'**
-  String get corpNotKnown;
+  /// **'{right}, not known'**
+  String corpNotKnown(String right);
 
   /// No description provided for @corpCheckedSaved.
   ///
@@ -6758,8 +6770,8 @@ abstract class AppLocalizations {
   /// No description provided for @corpMayManage.
   ///
   /// In en, this message translates to:
-  /// **'{group} lets its members manage static data.'**
-  String corpMayManage(String group);
+  /// **'{group} lets its members {what}.'**
+  String corpMayManage(String group, String what);
 
   /// No description provided for @corpWholeLeaves.
   ///
@@ -6862,6 +6874,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'manage static data'**
   String get corpManageStatic;
+
+  /// No description provided for @corpManageSharing.
+  ///
+  /// In en, this message translates to:
+  /// **'manage the sharing policy'**
+  String get corpManageSharing;
 
   /// No description provided for @corpOpenAdmin.
   ///
@@ -7030,6 +7048,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'People'**
   String get corpPeople;
+
+  /// No description provided for @corpRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules'**
+  String get corpRules;
+
+  /// Name of the sharing policy page under Corp.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing policy'**
+  String get pageSharingPolicy;
 
   /// Label of the phone bottom bar's last item, which opens a sheet listing the areas that do not fit in the bar.
   ///

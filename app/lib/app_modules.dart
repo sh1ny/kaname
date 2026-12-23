@@ -11,6 +11,7 @@ import 'settings/settings_module.dart';
 import 'settings/settings_sections.dart';
 import 'settings/ui/change_report_page.dart';
 import 'settings/ui/static_data_section.dart';
+import 'access_control/ui/sharing_policy_screen.dart';
 import 'shell/logic/area_registry.dart';
 
 /// Every module the app ships, in registration order.
@@ -37,6 +38,8 @@ final _corpModule = ShellModule(
         l.accessLegacySearch,
       ],
       headingInTopBar: true,
+      listedWhen: groupsPageListedProvider,
+      section: (l) => l.corpPeople,
       builder: (context) {
         final location = GoRouterState.of(context).uri;
         return PopScope(
@@ -47,6 +50,16 @@ final _corpModule = ShellModule(
           child: CorpPage(location: location),
         );
       },
+    ),
+    ShellPage(
+      id: 'sharing-policy',
+      path: sharingPolicyPath,
+      label: (l) => l.pageSharingPolicy,
+      synonyms: (l) => [l.areaCorp],
+      headingInTopBar: true,
+      listedWhen: policyPageListedProvider,
+      section: (l) => l.corpRules,
+      builder: (_) => const SharingPolicyScreen(),
     ),
   ],
 );
