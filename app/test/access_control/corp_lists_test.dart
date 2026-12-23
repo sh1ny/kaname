@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:material_ui/material_ui.dart' show Checkbox, Focus, Scrollable;
+import 'package:kaname_app/access_control/ui/sharing_parts.dart';
+import 'package:material_ui/material_ui.dart' show Focus, Scrollable;
 
 import 'corp_support.dart';
 
@@ -80,7 +81,7 @@ void main() {
         findsOneWidget,
       );
       await r.tap('Data team');
-      expect(find.byType(Checkbox), findsNWidgets(2));
+      expect(find.byType(SharingTick), findsNWidgets(2));
       for (final (label, about) in [
         (policy, policyDetail),
         (data, 'update it, roll it back and set updates to run by themselves'),
@@ -101,7 +102,7 @@ void main() {
       r.router.go(detail);
       await t.pumpAndSettle();
       expect(find.text(policy), findsNothing);
-      expect(find.byType(Checkbox), findsOneWidget);
+      expect(find.byType(SharingTick), findsOneWidget);
     });
   });
   testWidgets(

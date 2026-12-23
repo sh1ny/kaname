@@ -226,6 +226,7 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
   AccessRead<AccessSummary>? _pending;
   String? _refusedGroup;
   bool? _refusedAdmin;
+  bool _refusedPolicy = false;
   (String, String, bool)? _opening;
   String? _archived;
   InterruptedChange? _interrupted;
@@ -255,6 +256,7 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     _requested = false;
     _refusedGroup = null;
     _refusedAdmin = null;
+    _refusedPolicy = false;
     _opening = null;
     _archived = null;
     _interrupted = null;
@@ -390,9 +392,21 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     }
   }
 
-  Future<void> _requestRead({String? refusedGroup, bool? refusedAdmin}) {
+  /// The server refused the sharing policy to a viewer it had confirmed.
+  void recheckPolicy(AccessReady issuedUnder) {
+    if (!identical(state, issuedUnder)) return;
+    _interrupted = null;
+    unawaited(_requestRead(refusedPolicy: true));
+  }
+
+  Future<void> _requestRead({
+    String? refusedGroup,
+    bool? refusedAdmin,
+    bool refusedPolicy = false,
+  }) {
     if (ref.read(connectedAccessClientProvider) == null) return Future.value();
     _invalidate();
+    _refusedPolicy = refusedPolicy;
     _refusedGroup = refusedGroup;
     _refusedAdmin = refusedAdmin;
     _requested = true;
@@ -505,6 +519,8 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
           when reply.managesGroups &&
               _refusedAdmin ==
                   reply.capabilityIds.contains(accessAdminPermission) =>
+        const AccessUnavailable._(),
+      final reply? when _refusedPolicy && corpPagesOf(reply).policy =>
         const AccessUnavailable._(),
       final reply?
           when reply.status == AccessStatus.ok && reply.accountId == account =>

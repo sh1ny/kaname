@@ -12,7 +12,9 @@ import 'corp_edit.dart';
 import 'corp_lists.dart';
 import 'corp_portrait.dart';
 import 'corp_search.dart';
+import 'right_row.dart';
 import 'right_texts.dart';
+import 'sharing_parts.dart';
 
 /// The person here is the original selected row, even across a list refresh.
 final class CorpConfirmation extends ConsumerWidget {
@@ -254,42 +256,28 @@ final class AdministratorRights extends ConsumerWidget {
         .read(corpProvider.notifier)
         .offered
         .contains(GroupRight.sharingPolicy);
-    final muted = EmberType.label.copyWith(
-      color: EmberColors.of(context).inkSecondary,
-    );
     Widget right(String label, String detail) => Semantics(
       container: true,
       checked: true,
       enabled: false,
-      child: Row(
-        children: [
-          const ExcludeSemantics(child: Checkbox(value: true, onChanged: null)),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: EmberType.control),
-                Text(detail, style: muted),
-              ],
-            ),
-          ),
-        ],
-      ),
+      child: RightRow(label: label, detail: detail, value: true, fixed: true),
     );
     return Padding(
-      padding: const EdgeInsets.all(EmberSpace.lg),
+      padding: rightsPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: EmberSpace.sm,
+        spacing: EmberSpace.md,
         children: [
-          Text(l.areaCorp, style: muted),
-          right(l.corpAdminAction, l.corpAdminGroups),
-          if (sharing) right(l.accessSharingPolicy, l.corpSharingDetail),
-          Text(l.areaAdmin, style: muted),
-          right(l.accessStaticData, l.corpStaticDetail),
-          right(l.corpHealth, l.corpHealthDetail),
-          right(l.corpTotals, l.corpTotalsDetail),
-          Text(l.corpAdminFixed, style: muted),
+          RightArea(l.areaCorp, [
+            right(l.corpAdminAction, l.corpAdminGroups),
+            if (sharing) right(l.accessSharingPolicy, l.corpSharingDetail),
+          ]),
+          RightArea(l.areaAdmin, [
+            right(l.accessStaticData, l.corpStaticDetail),
+            right(l.corpHealth, l.corpHealthDetail),
+            right(l.corpTotals, l.corpTotalsDetail),
+          ]),
+          Text(l.corpAdminFixed, style: sharingMuted(context)),
         ],
       ),
     );

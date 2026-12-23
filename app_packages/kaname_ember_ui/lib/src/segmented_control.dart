@@ -45,6 +45,7 @@ class EmberSegmentedControl<T> extends StatefulWidget {
     required this.semanticLabel,
     this.fillWidth = false,
     this.optionHeight = EmberSize.segment,
+    this.pressed = false,
     super.key,
   });
 
@@ -54,8 +55,9 @@ class EmberSegmentedControl<T> extends StatefulWidget {
   /// The selected value.
   final T value;
 
-  /// Called with the value of the option the person picks.
-  final ValueChanged<T> onChanged;
+  /// Called with the value of the option the person picks. Without it the
+  /// control shows its value at 45% and takes no focus.
+  final ValueChanged<T>? onChanged;
 
   /// The screen-reader name of the whole control.
   final String semanticLabel;
@@ -65,6 +67,10 @@ class EmberSegmentedControl<T> extends StatefulWidget {
 
   /// Height of each visible segment and its hit target.
   final double optionHeight;
+
+  /// Announces the options as buttons, with the selected one pressed, for a
+  /// choice that is part of a form and not a view or a tab.
+  final bool pressed;
 
   @override
   State<EmberSegmentedControl<T>> createState() =>
@@ -81,30 +87,34 @@ class _EmberSegmentedControlState<T> extends State<EmberSegmentedControl<T>> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       label: widget.semanticLabel,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.raised,
-          border: Border.all(color: colors.hairline),
-          borderRadius: BorderRadius.circular(EmberRadius.pill),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(2),
-          // The rings are a second row laid out like the options and painted
-          // above them, so a selected or hovered neighbour, painted after the
-          // focused option, cannot cover the focused option's ring.
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              _row((segment, index) => _option(segment, index, colors, dark)),
-              IgnorePointer(
-                child: ExcludeSemantics(
-                  child: _row(
-                    (segment, index) => _ring(segment, index, colors),
+      child: Opacity(
+        opacity: widget.onChanged == null ? .45 : 1,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.raised,
+            border: Border.all(color: colors.hairline),
+            borderRadius: BorderRadius.circular(EmberRadius.pill),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(2),
+            // The rings are a second row laid out like the options and painted
+            // above them, so a selected or hovered neighbour, painted after the
+            // focused option, cannot cover the focused option's ring.
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                _row((segment, index) => _option(segment, index, colors, dark)),
+                IgnorePointer(
+                  child: ExcludeSemantics(
+                    child: _row(
+                      (segment, index) => _ring(segment, index, colors),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -129,17 +139,22 @@ class _EmberSegmentedControlState<T> extends State<EmberSegmentedControl<T>> {
     bool dark,
   ) {
     final selected = segment.value == widget.value;
-    void pick() => widget.onChanged(segment.value);
+    final change = widget.onChanged;
+    final pick = change == null ? null : () => change(segment.value);
     return Semantics(
       key: segment.key,
       button: true,
-      selected: selected,
-      inMutuallyExclusiveGroup: true,
-      enabled: true,
+      selected: widget.pressed ? null : selected,
+      toggled: widget.pressed ? selected : null,
+      inMutuallyExclusiveGroup: !widget.pressed,
+      enabled: pick != null,
       label: segment.label,
       onTap: pick,
       child: FocusableActionDetector(
-        mouseCursor: SystemMouseCursors.click,
+        enabled: pick != null,
+        mouseCursor: pick == null
+            ? SystemMouseCursors.forbidden
+            : SystemMouseCursors.click,
         onShowFocusHighlight: (on) => setState(
           () => _focused = on ? i : (_focused == i ? null : _focused),
         ),
@@ -149,7 +164,7 @@ class _EmberSegmentedControlState<T> extends State<EmberSegmentedControl<T>> {
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {
-              pick();
+              pick?.call();
               return null;
             },
           ),

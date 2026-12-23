@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'access_control/logic/access_visibility.dart';
 import 'access_control/logic/connected_access.dart';
 import 'access_control/ui/corp_page.dart';
+import 'access_control/ui/sharing_policy_screen.dart';
 import 'admin/admin_paths.dart';
 import 'admin/install_admin_module.dart';
 import 'esi_sso/ui/call_log_panel.dart';
@@ -11,7 +12,6 @@ import 'settings/settings_module.dart';
 import 'settings/settings_sections.dart';
 import 'settings/ui/change_report_page.dart';
 import 'settings/ui/static_data_section.dart';
-import 'access_control/ui/sharing_policy_screen.dart';
 import 'shell/logic/area_registry.dart';
 
 /// Every module the app ships, in registration order.

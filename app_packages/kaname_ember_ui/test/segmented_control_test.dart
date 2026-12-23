@@ -10,6 +10,8 @@ enum _Room { system, dark, light }
 Future<List<_Room>> _pump(
   WidgetTester tester, {
   _Room initial = _Room.system,
+  bool pressed = false,
+  bool enabled = true,
 }) async {
   final picks = <_Room>[];
   var value = initial;
@@ -21,10 +23,13 @@ Future<List<_Room>> _pump(
           builder: (context, setState) => EmberSegmentedControl<_Room>(
             semanticLabel: 'Theme',
             value: value,
-            onChanged: (picked) {
-              picks.add(picked);
-              setState(() => value = picked);
-            },
+            pressed: pressed,
+            onChanged: enabled
+                ? (picked) {
+                    picks.add(picked);
+                    setState(() => value = picked);
+                  }
+                : null,
             segments: [
               for (final room in _Room.values)
                 EmberSegment(
@@ -86,6 +91,49 @@ void main() {
         ),
       );
     }
+    handle.dispose();
+  });
+
+  testWidgets('a pressed control reads as buttons, and without a callback '
+      'takes no focus and no pick', (tester) async {
+    final handle = tester.ensureSemantics();
+    final dark = find.byKey(const Key('room.dark'));
+    await _pump(tester, initial: _Room.dark, pressed: true);
+    expect(
+      tester.getSemantics(dark),
+      matchesSemantics(
+        label: 'dark',
+        isButton: true,
+        hasToggledState: true,
+        isToggled: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+        isFocusable: true,
+        hasEnabledState: true,
+        isEnabled: true,
+      ),
+    );
+    final picks = await _pump(
+      tester,
+      initial: _Room.dark,
+      pressed: true,
+      enabled: false,
+    );
+    // The focus node drops out one frame after the rebuild.
+    await tester.pump();
+    expect(
+      tester.getSemantics(dark),
+      matchesSemantics(
+        label: 'dark',
+        isButton: true,
+        hasToggledState: true,
+        isToggled: true,
+        hasEnabledState: true,
+      ),
+    );
+    await tester.tap(find.byKey(const Key('room.light')));
+    await tester.pump();
+    expect(picks, isEmpty);
     handle.dispose();
   });
 }

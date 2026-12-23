@@ -8,7 +8,9 @@ import '../logic/connected_access.dart';
 import '../logic/corp.dart';
 import '../logic/corp_edit.dart';
 import '../logic/corp_people.dart';
+import 'right_row.dart';
 import 'right_texts.dart';
+import 'sharing_parts.dart';
 
 /// Only advertised ordinary actions get a control. A lost reply is neither on nor off.
 final class CorpRights extends ConsumerStatefulWidget {
@@ -129,24 +131,27 @@ class _CorpRightsState extends ConsumerState<CorpRights> {
             border: Border.all(color: colors.hairline),
           ),
           child: Padding(
-            padding: const EdgeInsets.all(EmberSpace.lg),
+            padding: rightsPadding,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: EmberSpace.sm,
+              spacing: EmberSpace.md,
               children: [
-                for (final right in offered) ...[
-                  Text(right.area(l), style: EmberType.label),
-                  _RightBox(
-                    right,
-                    focus: _boxes[right]!,
-                    value: unknown && edit!.right == right
-                        ? null
-                        : active(right),
-                    onToggle: disabled ? null : () => toggle(right),
-                  ),
-                ],
+                for (final right in offered)
+                  RightArea(right.area(l), [
+                    _RightBox(
+                      right,
+                      focus: _boxes[right]!,
+                      value: unknown && edit!.right == right
+                          ? null
+                          : active(right),
+                      onToggle: disabled ? null : () => toggle(right),
+                    ),
+                  ]),
                 if (offered.isNotEmpty && !unknown)
-                  Text(offered.any(active) ? l.corpOnTop : l.corpEmptyRights),
+                  Text(
+                    offered.any(active) ? l.corpOnTop : l.corpEmptyRights,
+                    style: sharingMuted(context),
+                  ),
                 if (feedback.isNotEmpty)
                   Semantics(
                     liveRegion: true,
@@ -207,29 +212,7 @@ final class _RightBox extends StatelessWidget {
         focusNode: focus,
         // A waiting box keeps the focus, so it stays pressable without effect.
         onTap: onToggle ?? () {},
-        child: Row(
-          children: [
-            ExcludeFocus(
-              child: value == null
-                  ? const SizedBox.square(
-                      dimension: 48,
-                      child: Center(child: Text('?')),
-                    )
-                  : IgnorePointer(
-                      child: Checkbox(value: value, onChanged: (_) {}),
-                    ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: EmberType.control),
-                  Text(right.detail(l)),
-                ],
-              ),
-            ),
-          ],
-        ),
+        child: RightRow(label: label, detail: right.detail(l), value: value),
       ),
     );
   }

@@ -45,6 +45,8 @@ Branch gate: the workspace already had `feat/sharing-policies`. The gate stops o
 
 One change. The estimate is 6 task groups, 29 tasks, 1 new and 6 modified capabilities. Hand-written code is about 3,200 lines, tests about 3,600 and planning about 1,600, together near 400 KB and 130,000 review tokens. Generated protocol code adds about 1,500 lines, and the migration snapshots about 300 KB that reviewers skip. Every number is under the limits for a split (40 tasks, 8 groups, 3 new capabilities, 1 MB, 250,000 tokens), so no split is proposed. If the hand-written diff passes 9,000 lines during apply, the builder stops and asks.
 
+During apply it passed that limit: about 5,650 lines of code and 4,100 of tests. The app's page states took more code than estimated. On 2026-12-23 the owner decided to keep one change and one pull request. The builder now stops and asks above 11,000 hand-written lines or 250,000 review tokens.
+
 ### Review scope
 
 It does:

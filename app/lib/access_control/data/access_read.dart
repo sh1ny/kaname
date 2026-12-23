@@ -58,7 +58,10 @@ final class AccessRead<T> {
   bool _busy(T item) => switch (item) {
     AccessSummary(:final status) ||
     AccessGroupPage(:final status) ||
-    GroupPeople(:final status) => status == AccessStatus.busy,
+    GroupPeople(:final status) ||
+    SharingPolicyPage(:final status) ||
+    SharingPolicyVersions(:final status) ||
+    SharingGroupPage(:final status) => status == AccessStatus.busy,
     _ => false,
   };
 

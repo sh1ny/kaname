@@ -8,12 +8,12 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kaname_app/access_control/logic/connected_access.dart';
 import 'package:kaname_app/access_control/ui/corp_page.dart';
+import 'package:kaname_app/access_control/ui/sharing_policy_screen.dart';
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
 import 'package:kaname_app/server/data/server_address.dart';
 import 'package:kaname_app/server/logic/server_status.dart';
-import 'package:kaname_app/access_control/ui/sharing_policy_screen.dart';
 import 'package:kaname_app/shell/ui/foreground_route_binding.dart';
 import 'package:kaname_ember_ui/kaname_ember_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -137,7 +137,7 @@ final class _Viewer extends Notifier<ConnectedSession?> {
 }
 
 /// Routes through the frame's visibility binding and the generated RPC client.
-final class CorpRig {
+base class CorpRig {
   CorpRig(this.t);
   final WidgetTester t;
   late final ProviderContainer container;

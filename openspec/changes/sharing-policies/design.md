@@ -181,6 +181,15 @@ The proposal says why. What the approach builds on, under `server/kaname_server/
 - **Reversal cost:** low
 - **Important:** no
 - **Chosen by:** agent
+- **Accepted differences:** The owner accepted these on 2026-12-23. Everything else follows the approved look.
+  1. Dates use the app's format, `Dec 22, 2026 14:05`.
+  2. The frame around the page stays as shipped: sidebar indent, the "Signed in" button, the search text and the 44 px phone top bar.
+  3. Icons are the app's Material icons, which are a little heavier.
+  4. Some lines break at other words, and dialogs on phones use the full width.
+  5. The review lists the changed kinds in the page's order.
+  6. On a phone the "archived" tag follows the group name.
+  7. Outside the list of rights, the group and Administrators pages keep their shipped look. The archive question keeps two shipped sentences: that the managers lose the group, and that its lists are deleted.
+  8. The comparison pictures used slightly different sample data in POL32 and show no focus ring in POL14, because a mouse click selected the row. The product is not affected.
 
 ### Decision summary
 

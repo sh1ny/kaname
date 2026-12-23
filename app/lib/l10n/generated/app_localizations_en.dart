@@ -4348,6 +4348,412 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pageSharingPolicy => 'Sharing policy';
 
   @override
+  String get sharingIntro =>
+      'What this Kaname asks members to share, and who may see it.';
+
+  @override
+  String get sharingEdit => 'Edit policy';
+
+  @override
+  String get sharingMake => 'Make a policy';
+
+  @override
+  String get sharingNone => 'No sharing policy yet';
+
+  @override
+  String get sharingNoneDetail =>
+      'Kaname asks for no EVE permissions, and nobody sees another member\'s data. Make a policy to choose what members are asked to share.';
+
+  @override
+  String get sharingNotice => 'Nobody sees another member\'s data yet';
+
+  @override
+  String get sharingNoticeDetail =>
+      'Members have to agree first, and this Kaname can\'t ask them yet. Until then, the policy only decides which EVE permissions Kaname asks for.';
+
+  @override
+  String sharingVersionSaved(String version, String when) {
+    return 'Version $version, saved $when';
+  }
+
+  @override
+  String sharingVersionImported(String version, String when) {
+    return 'Version $version, taken over from this server\'s settings on $when';
+  }
+
+  @override
+  String get sharingShowHistory => 'Earlier versions';
+
+  @override
+  String get sharingHideHistory => 'Hide earlier versions';
+
+  @override
+  String get sharingTable => 'The policy';
+
+  @override
+  String get sharingColumnKind => 'Kind of data';
+
+  @override
+  String get sharingColumnLevel => 'Asked for';
+
+  @override
+  String get sharingColumnAudience => 'Who may see it';
+
+  @override
+  String get sharingColumnKept => 'Kept for';
+
+  @override
+  String get sharingCharacters => 'Characters and alts';
+
+  @override
+  String get sharingCharactersDetail => 'Which characters belong to one person';
+
+  @override
+  String get sharingCorporation => 'Corporation and alliance';
+
+  @override
+  String get sharingCorporationDetail => 'Of each character';
+
+  @override
+  String get sharingState => 'Member state and groups';
+
+  @override
+  String get sharingStateDetail =>
+      'Member or guest, and the groups they are in';
+
+  @override
+  String get sharingHistory => 'EVE request history';
+
+  @override
+  String get sharingHistoryDetail => 'What Kaname asked EVE for them, and when';
+
+  @override
+  String get sharingSkills => 'Skills';
+
+  @override
+  String get sharingSkillsDetail =>
+      'Trained skills, read from EVE with the pilot\'s permission';
+
+  @override
+  String get sharingRequired => 'Required';
+
+  @override
+  String get sharingOptional => 'Optional';
+
+  @override
+  String get sharingNever => 'Never';
+
+  @override
+  String get sharingAdministrators => 'Administrators';
+
+  @override
+  String get sharingEveryMember => 'Every member';
+
+  @override
+  String get sharingEveryMemberInList => 'every member';
+
+  @override
+  String get sharingEveryMemberDetail =>
+      'Everyone whose member state is Member. Not guests.';
+
+  @override
+  String get sharingOnlyMember => 'Only the member';
+
+  @override
+  String get sharingOnlyMemberInList => 'only the member';
+
+  @override
+  String sharingListAnd(String first, String last) {
+    return '$first, $last';
+  }
+
+  @override
+  String sharingEqualName(String name, String place, String count) {
+    return '$name ($place of $count)';
+  }
+
+  @override
+  String get sharingCurrentOnly => 'Current only';
+
+  @override
+  String sharingDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sharingNeverShared => 'Never shared';
+
+  @override
+  String get sharingNeverSharedDetail =>
+      'Signed-in devices and EVE permissions. Only the pilot sees their own.';
+
+  @override
+  String get sharingArchivedTag => 'archived';
+
+  @override
+  String get sharingArchivedNote =>
+      'An archived group is still named here. Nobody gets access through it.';
+
+  @override
+  String get sharingLoading => 'Loading the sharing policy';
+
+  @override
+  String get sharingLoadFailed => 'Kaname couldn\'t load the sharing policy.';
+
+  @override
+  String get sharingEditTitle => 'Edit the policy';
+
+  @override
+  String get sharingEditIntro => 'Nothing changes until you review and save.';
+
+  @override
+  String get sharingChangedTag => 'Changed';
+
+  @override
+  String sharingLevelOf(String kind) {
+    return '$kind, asked for';
+  }
+
+  @override
+  String get sharingRequiredDetail => 'Every member has to share it.';
+
+  @override
+  String get sharingOptionalDetail => 'Each member decides.';
+
+  @override
+  String get sharingNeverDetail =>
+      'Members aren\'t asked for it, and nobody else sees it.';
+
+  @override
+  String get sharingNeverSkills =>
+      'Kaname doesn\'t read skills. Pilots can\'t read their own here either.';
+
+  @override
+  String get sharingAudience => 'Who may see it, besides the member';
+
+  @override
+  String get sharingAddGroup => 'Add a group';
+
+  @override
+  String sharingRemoveGroup(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String get sharingUnsaved => 'Your changes aren\'t saved yet.';
+
+  @override
+  String get sharingUnchanged =>
+      'Nothing has changed, so there is nothing to save.';
+
+  @override
+  String get sharingReviewChanges => 'Review changes';
+
+  @override
+  String sharingPickTitle(String kind) {
+    return 'Groups that may see $kind';
+  }
+
+  @override
+  String get sharingPickDetail =>
+      'The group\'s members see it, and its managers can add people to the group.';
+
+  @override
+  String sharingPickLimit(String n) {
+    return 'You can choose up to $n groups.';
+  }
+
+  @override
+  String get sharingPickLoading => 'Loading the groups';
+
+  @override
+  String get sharingPickFailed => 'Kaname couldn\'t load the groups.';
+
+  @override
+  String get sharingPickNoneDetail =>
+      'An admin can make groups in Groups and access.';
+
+  @override
+  String get sharingShowMore => 'Show more';
+
+  @override
+  String get sharingDone => 'Done';
+
+  @override
+  String get sharingDiscardTitle => 'Discard your changes?';
+
+  @override
+  String get sharingDiscardDetail => 'This only clears the form.';
+
+  @override
+  String get sharingKeepEditing => 'Keep editing';
+
+  @override
+  String get sharingDiscard => 'Discard changes';
+
+  @override
+  String get sharingReviewTitle => 'Save this policy?';
+
+  @override
+  String sharingAskedFor(String after) {
+    return 'Asked for: $after.';
+  }
+
+  @override
+  String sharingAskedForWas(String after, String before) {
+    return 'Asked for: $after. It was $before.';
+  }
+
+  @override
+  String sharingSeenBy(String after) {
+    return 'Who may see it: $after.';
+  }
+
+  @override
+  String sharingSeenByWas(String after, String before) {
+    return 'Who may see it: $after. It was $before.';
+  }
+
+  @override
+  String sharingBecomes(String version) {
+    return 'It becomes version $version and applies at once. Nobody sees another member\'s data until members can agree.';
+  }
+
+  @override
+  String get sharingAgain => 'Pilots have to allow Skills again';
+
+  @override
+  String get sharingAgainDetail =>
+      'Permissions given under another choice stop working. Pilots allow Skills again in Account and characters. A permission that is still saved from an earlier time with this choice works again.';
+
+  @override
+  String get sharingStops => 'Kaname stops reading skills';
+
+  @override
+  String get sharingStopsDetail =>
+      'Nobody can read skills here any more, not even their own. If you change it back later, permissions that are still saved work again.';
+
+  @override
+  String get sharingSave => 'Save policy';
+
+  @override
+  String get sharingSavingSpoken => 'Saving the policy';
+
+  @override
+  String sharingSavedSpoken(String version) {
+    return 'Saved. Version $version is in use.';
+  }
+
+  @override
+  String get sharingNotSaved => 'The policy wasn\'t saved.';
+
+  @override
+  String get sharingNotSavedDetail =>
+      'Kaname couldn\'t do it right now. Your changes are still here.';
+
+  @override
+  String get sharingNotSavedYet => 'The policy isn\'t saved yet.';
+
+  @override
+  String get sharingNotSavedYetDetail =>
+      'This try failed, but the first one may still arrive. Your changes are still here.';
+
+  @override
+  String get sharingNoAnswer =>
+      'Kaname didn\'t answer, so it isn\'t clear whether the policy was saved.';
+
+  @override
+  String get sharingNoAnswerDetail => 'Check before you try again.';
+
+  @override
+  String get sharingChecking => 'Checking…';
+
+  @override
+  String get sharingCheckedSaved => 'Checked. The policy was saved.';
+
+  @override
+  String get sharingCheckedNotYet => 'Checked. The policy isn\'t saved yet.';
+
+  @override
+  String get sharingCheckedNotYetDetail =>
+      'The first try may still arrive. You can save again, and it counts only once.';
+
+  @override
+  String get sharingConflict => 'The policy has changed';
+
+  @override
+  String sharingConflictDetail(String version) {
+    return 'Version $version is in use now, and it\'s different from yours.';
+  }
+
+  @override
+  String get sharingOpenNew => 'Open the new version';
+
+  @override
+  String get sharingKeepChanges => 'Keep my changes';
+
+  @override
+  String sharingCompared(String version) {
+    return 'Compared with version $version:';
+  }
+
+  @override
+  String sharingGroupsGone(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$names were archived, so they\'re no longer in your changes.',
+      one: '$names was archived, so it\'s no longer in your changes.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sharingGroupsGoneDetail(String kinds) {
+    return 'This try saved nothing. Look at $kinds, then review again.';
+  }
+
+  @override
+  String get sharingVersions => 'Versions';
+
+  @override
+  String sharingVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get sharingFirst => 'The first policy.';
+
+  @override
+  String sharingImported(String level) {
+    return 'Taken over from this server\'s settings. Skills was $level, and everything else Never.';
+  }
+
+  @override
+  String get sharingVersionsLoading => 'Loading versions';
+
+  @override
+  String get sharingVersionsFailed =>
+      'Kaname couldn\'t load the earlier versions.';
+
+  @override
+  String sharingMoreVersions(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n more versions shown.',
+      one: '1 more version shown.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get navMore => 'More';
 
   @override
