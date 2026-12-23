@@ -114,10 +114,14 @@ final class AccessLoading extends ConnectedAccessState {
 
 /// The connected server could not confirm access, including on older servers.
 final class AccessUnavailable extends ConnectedAccessState {
-  const AccessUnavailable._({this.refused = false});
+  const AccessUnavailable._({this.refused = false, this.lost = false});
 
   /// The server refused this viewer's operation, rather than timing out.
   final bool refused;
+
+  /// The server confirmed that no Corp right is left, but the account itself
+  /// did not load.
+  final bool lost;
 }
 
 /// Display-only confirmation, never a row or a reusable assignment reference.
@@ -502,7 +506,7 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
         return;
       }
       if (!known) {
-        state = const AccessUnavailable._();
+        state = const AccessUnavailable._(lost: true);
         return;
       }
     }

@@ -130,8 +130,11 @@ final class SharingPolicy extends Notifier<SharingPolicyState> {
     if (scope == null) return const SharingPolicyLoading();
     ref.listen(sharingDraftProvider, (_, next) {
       switch (next) {
-        case SharingSettled():
-          _adopt(next);
+        case SharingSettled(:final current, :final names, :final notice):
+          _adopt(current, names, notice);
+        // The changes may be dropped from here, and then this version shows.
+        case SharingDraft(step: SharingConflict(:final current, :final names)):
+          _adopt(current, names);
         case SharingDraft():
           acknowledge();
         case SharingIdle():
@@ -167,27 +170,39 @@ final class SharingPolicy extends Notifier<SharingPolicyState> {
     }
   }
 
-  void _adopt(SharingSettled settled) {
+  /// Shows [current], unless the page already knows a newer version.
+  void _adopt(
+    SharingPolicyVersion current,
+    SharingNames names, [
+    SharingNotice? notice,
+  ]) {
     switch (state) {
+      case SharingPolicyLoaded(current: final shown?)
+          when shown.version > current.version:
+        return;
       case SharingPolicyLoaded(:final historyDays):
         state = SharingPolicyLoaded(
-          current: settled.current,
-          names: settled.names,
+          current: current,
+          names: names,
           historyDays: historyDays,
-          notice: settled.notice,
+          notice: notice,
         );
       // A read that began before the save may not show it.
       case SharingPolicyLoading() || SharingPolicyFailed():
         if (ref.read(policyScopeProvider) case final scope?) {
           state = const SharingPolicyLoading();
-          unawaited(_load(scope, settled.notice));
+          unawaited(_load(scope, (current.version, notice)));
         }
     }
   }
 
   Object? _latest;
 
-  Future<void> _load(PolicyScope scope, [SharingNotice? notice]) async {
+  /// Reads the policy. The notice in [settled] belongs to its version only.
+  Future<void> _load(
+    PolicyScope scope, [
+    (int, SharingNotice?)? settled,
+  ]) async {
     final mine = _latest = Object();
     final page = await readPolicy(
       ref,
@@ -206,7 +221,7 @@ final class SharingPolicy extends Notifier<SharingPolicyState> {
             current: page.current,
             names: sharingNames(page.groups),
             historyDays: page.historyDays,
-            notice: notice,
+            notice: page.current?.version == settled?.$1 ? settled?.$2 : null,
           );
   }
 }

@@ -198,7 +198,7 @@ final class SharingEditor extends Notifier<SharingDraftState> {
     ref.listen(connectedAccessProvider, (_, access) {
       final lost = switch (access) {
         AccessReady() => !access.allows(sharingPolicyPermission),
-        AccessUnavailable(:final refused) => refused,
+        AccessUnavailable(:final refused, :final lost) => refused || lost,
         AccessLoading() || AccessDisconnected() => false,
       };
       if (lost) state = const SharingIdle();

@@ -133,7 +133,7 @@ final class SsoHandoff {
     SsoIdentityRow identity,
     SsoIdentityRow? selected,
   ) async {
-    if (selected != null) {
+    if (_grants != null || selected != null) {
       final permission = await CharacterPermission.read(open, identity);
       if (!await _readable(open, permission)) return null;
     }
@@ -144,6 +144,10 @@ final class SsoHandoff {
   }
 
   /// Whether the policy in force in [open] lets [permission] be read.
+  ///
+  /// A take asks this before it starts, for the signing character as for a
+  /// selected one. Without [_grants] there is no policy to ask, and only the
+  /// signing character can be taken.
   Future<bool> _readable(Opener open, CharacterPermission permission) async =>
       _grants
           ?.capabilities(
@@ -362,7 +366,8 @@ final class SsoHandoff {
               if (permission.saved != SavedPermission.saved ||
                   permission.assignment?.vaultGeneration !=
                       row.vaultGeneration ||
-                  selected != null && !await _readable(open, permission)) {
+                  (_grants != null || selected != null) &&
+                      !await _readable(open, permission)) {
                 return commit(SsoHandoffStatus.pending);
               }
               return commit(

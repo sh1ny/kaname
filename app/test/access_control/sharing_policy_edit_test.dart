@@ -445,6 +445,60 @@ void main() {
     expect(find.text('Changed'), findsNothing);
   });
 
+  for (final reads in ['before', 'after']) {
+    sharingTest('a save answered late never hides a newer version: the page '
+        'read ends $reads it', (t, r) async {
+      final saved = Completer<http.Response>();
+      await r.reviewSkills();
+      r.answers.add(() => saved.future);
+      await t.tap(find.text('Save policy'));
+      await t.pump();
+      r.router.go('/');
+      await t.pumpAndSettle();
+      r.current = versionOf(5, withSkills(never));
+      final page = Completer<http.Response>();
+      if (reads == 'after') r.replies['sharingPolicy'] = (_) => page.future;
+      r.router.go(policyPage);
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      saved.complete(
+        saveIs(
+          SharingSaveOutcome.saved,
+          current: versionOf(4, withSkills(optional)),
+        ),
+      );
+      await t.pump();
+      page.complete(policyIs(r.current));
+      await t.pumpAndSettle();
+      expect(find.text('Version 5, saved $versionTime'), findsOneWidget);
+      expect(find.text('Saved'), findsNothing);
+    });
+  }
+
+  for (final kept in [true, false]) {
+    sharingTest(
+      'changes dropped after a conflict leave the version in use on '
+      'the page: kept=$kept',
+      policy: () => null,
+      (t, r) async {
+        await r.tap('Make a policy');
+        await r.choose(skills, optional);
+        await r.tap('Review changes');
+        r.answers.add(
+          () => saveIs(SharingSaveOutcome.changed, current: versionOf(1)),
+        );
+        await r.tap('Save policy');
+        if (kept) await r.tap('Keep my changes');
+        await r.escape();
+        await r.tap('Cancel');
+        await r.tap('Discard changes');
+        expect(find.text('Version 1, saved $versionTime'), findsOneWidget);
+        expect(find.text('No sharing policy yet'), findsNothing);
+        expect(find.text('Saved'), findsNothing);
+      },
+    );
+  }
+
   // POL27
   sharingTest('an archived group leaves the form and is named', (t, r) async {
     await r.tap('Edit policy');
@@ -511,6 +565,33 @@ void main() {
       await access.refresh();
       await t.pumpAndSettle();
       r.router.go(policyPage);
+      await t.pumpAndSettle();
+      expect(find.text('Edit policy'), findsOneWidget);
+      expect(find.text('Edit the policy'), findsNothing);
+    });
+  });
+
+  testWidgets('a lost right takes the draft along when the account does not '
+      'load', (t) async {
+    final r = SharingRig(t)..current = versionOf(3);
+    final server = r.web().server;
+    r
+      ..admin = false
+      ..allowed = false;
+    await r.open(policyPage, () async {
+      await r.reviewSkills();
+      final access = r.container.read(connectedAccessProvider.notifier);
+      const viewer = '/auth/esi/viewer';
+      final reads = server.to(viewer).length;
+      server.viewerDown = true;
+      r.managesPolicy = false;
+      await access.refresh();
+      await t.pumpAndSettle();
+      expect(server.to(viewer), hasLength(reads + 1));
+      expect(r.container.read(sharingDraftProvider), isA<SharingIdle>());
+      server.viewerDown = false;
+      r.managesPolicy = true;
+      await access.refresh();
       await t.pumpAndSettle();
       expect(find.text('Edit policy'), findsOneWidget);
       expect(find.text('Edit the policy'), findsNothing);

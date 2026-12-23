@@ -78,6 +78,9 @@ String sharingJoin(AppLocalizations l, List<String> parts) => parts.length < 2
       );
 
 /// Who may see the data of [rule], inside a sentence.
+///
+/// A sentence has no room for the tag of the table, so the word "archived"
+/// follows the name in brackets.
 String sharingAudience(
   AppLocalizations l,
   SharingRule rule,
@@ -88,7 +91,9 @@ String sharingAudience(
         if (rule.administrators) l.sharingAdministrators,
         if (rule.everyMember) l.sharingEveryMemberInList,
         for (final group in sharingGroups(rule, names))
-          sharingGroupName(l, group),
+          group.archived
+              ? l.sharingArchivedName(sharingGroupName(l, group))
+              : sharingGroupName(l, group),
       ]);
 
 /// The lines that say what [change] changes.

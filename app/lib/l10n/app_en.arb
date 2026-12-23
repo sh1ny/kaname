@@ -2231,6 +2231,8 @@
   "sharingNeverShared": "Never shared",
   "sharingNeverSharedDetail": "Signed-in devices and EVE permissions. Only the pilot sees their own.",
   "sharingArchivedTag": "archived",
+  "sharingArchivedName": "{name} (archived)",
+  "@sharingArchivedName": {"placeholders": {"name": {"type": "String"}}},
   "sharingArchivedNote": "An archived group is still named here. Nobody gets access through it.",
   "sharingLoading": "Loading the sharing policy",
   "sharingLoadFailed": "Kaname couldn't load the sharing policy.",

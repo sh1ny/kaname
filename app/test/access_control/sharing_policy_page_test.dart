@@ -225,6 +225,39 @@ void main() {
     expect(find.text('Version 3'), findsNothing);
   });
 
+  sharingTest('an archived group is marked in the versions too', (t, r) async {
+    SharingPolicyVersion named(int n, List<String> groups) => versionOf(
+      n,
+      rulesOf([
+        ruleOf(SharingKind.skills, SharingLevel.required, true, false, groups),
+      ]),
+    );
+    r.replies['sharingPolicyVersions'] = (_) => reply(
+      SharingPolicyVersions(
+        status: AccessStatus.ok,
+        versions: [
+          named(3, ['21']),
+          named(2, [dataTeam]),
+        ],
+        previous: named(1, []),
+        groups: [
+          groupOf(dataTeam, 'Data team', archived: true),
+          groupOf('21', 'Data team'),
+        ],
+      ).toJson(),
+    );
+    await r.tap('Earlier versions');
+    for (final line in [
+      'Who may see it: Administrators and Data team. '
+          'It was Administrators and Data team (archived).',
+      'Who may see it: Administrators and Data team (archived). '
+          'It was Administrators.',
+    ]) {
+      expect(find.text(line), findsOneWidget);
+    }
+    r.fits();
+  });
+
   sharingTest('a failed part keeps the listed versions', (t, r) async {
     r.replies['sharingPolicyVersions'] = (_) => failure();
     await r.tap('Earlier versions');

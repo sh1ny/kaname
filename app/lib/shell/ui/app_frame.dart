@@ -291,7 +291,8 @@ class _AppFrameState extends ConsumerState<AppFrame> {
                 ref.watch(currentPage.listedWhen!))
         ? currentPage
         : null;
-    if (corpPage != null) _lastCorpPath = path;
+    // Also a refused page: it is what the branch would restore.
+    if (isCorp) _lastCorpPath = path;
     final corpLanding = ref.watch(corpLandingPageProvider)?.path;
     final key = corpPage?.path == corpPath ? corpGroup(uri) : null;
     final group = key == null

@@ -367,6 +367,31 @@ void main() {
   );
 
   test(
+    'a new EVE owner is recorded even when the level changed meanwhile',
+    () async {
+      await f.start(policy: ScopePolicy.parse(_setting('optional')));
+      await copySetting();
+      final approval = await f.begin();
+      f
+        ..approvedOwner = 'another-owner'
+        ..beforeExchange = () => change(SharingLevel.required);
+      await f.callback(approval);
+      f.beforeExchange = null;
+      expect(await f.outcome(approval), 'ownershipChanged');
+      expect(await f.use((s) => EsiTokenVaultRow.db.count(s)), 0);
+      expect(await f.use((s) => SsoHolderRow.db.count(s)), 0);
+      final moved = await f.use(
+        (s) async => (await SsoIdentityRow.db.findFirstRow(
+          s,
+          where: (t) => t.characterId.equals(410),
+        ))!,
+      );
+      expect((moved.owner, moved.awaitingSignIn), ('another-owner', true));
+      expect((await f.post('viewer', {}, bearer: f.alt)).statusCode, 401);
+    },
+  );
+
+  test(
     'an old app opts in under the level in force when it is saved',
     () async {
       await f.start(policy: ScopePolicy.parse(_setting('never')));
@@ -506,6 +531,29 @@ void main() {
       await change(SharingLevel.required);
       f.beforeReservation = () => change(SharingLevel.never);
       expect((await move('start')).statusCode, 200);
+      expect((await holder()).phase, 'deviceReserved');
+    });
+
+    test('by the signing character itself follows the level too', () async {
+      await upgraded(SharingLevel.required);
+      await copySetting();
+      Future<http.Response> take(Map<String, Object?> body) =>
+          f.post('take-intent', body, bearer: f.alt);
+      Future<http.Response> start() =>
+          take({'action': 'start', 'proof': proof, 'sourceEpoch': '10'});
+
+      await change(SharingLevel.never);
+      expect((await take({'action': 'prepare'})).statusCode, 403);
+      expect((await start()).statusCode, 202);
+      final row = await holder();
+      expect((row.phase, row.generation), ('serverHeld', 7));
+      expect((await credential()).status, 'active');
+
+      await change(SharingLevel.required);
+      expect((await take({'action': 'prepare'})).statusCode, 200);
+      // One that started isn't stopped halfway.
+      f.beforeReservation = () => change(SharingLevel.never);
+      expect((await start()).statusCode, 200);
       expect((await holder()).phase, 'deviceReserved');
     });
 

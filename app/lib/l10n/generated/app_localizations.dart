@@ -7313,6 +7313,12 @@ abstract class AppLocalizations {
   /// **'archived'**
   String get sharingArchivedTag;
 
+  /// No description provided for @sharingArchivedName.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (archived)'**
+  String sharingArchivedName(String name);
+
   /// No description provided for @sharingArchivedNote.
   ///
   /// In en, this message translates to:

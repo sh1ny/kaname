@@ -4497,6 +4497,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sharingArchivedTag => 'archived';
 
   @override
+  String sharingArchivedName(String name) {
+    return '$name (archived)';
+  }
+
+  @override
   String get sharingArchivedNote =>
       'An archived group is still named here. Nobody gets access through it.';
 

@@ -162,6 +162,7 @@ base class CorpRig {
       'groupAssignment',
       'groupAssignmentCheck',
       'groupSearch',
+      'sharingPolicy',
     ]) {
       tab.server.routes['/api/accessControl/$method'] = _answer;
     }

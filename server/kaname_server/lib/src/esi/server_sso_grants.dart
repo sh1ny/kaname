@@ -440,13 +440,6 @@ final class ServerSsoGrants {
         !admit()) {
       return commit(const GrantRefused());
     }
-    final policy = await SharingPolicyStore.scopePolicy(
-      open.session,
-      open.transaction,
-    );
-    if (policy == null || expected.fingerprint != policy.fingerprint) {
-      return commit(const GrantRefused());
-    }
     if (identity.owner != target.owner) {
       open.beginWrite();
       final (:moved, :expired) = await SsoSessions.transferLocked(
@@ -461,6 +454,13 @@ final class ServerSsoGrants {
         return abort(const GrantRefused());
       }
       return commit(const GrantOwnershipChanged());
+    }
+    final policy = await SharingPolicyStore.scopePolicy(
+      open.session,
+      open.transaction,
+    );
+    if (policy == null || expected.fingerprint != policy.fingerprint) {
+      return commit(const GrantRefused());
     }
     open.beginWrite();
     if (expected.explicit &&

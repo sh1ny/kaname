@@ -216,6 +216,15 @@ void main() {
             await t.tap(find.byKey(ShellKeys.rail('corp')));
             await t.pumpAndSettle();
             expect(_uri(f).path, own);
+
+            // A refusal isn't the place to come back to.
+            f.shell.router.go(other);
+            await t.pumpAndSettle();
+            await t.tap(find.byKey(ShellKeys.rail('settings')));
+            await t.pumpAndSettle();
+            await t.tap(find.byKey(ShellKeys.rail('corp')));
+            await t.pumpAndSettle();
+            expect(_uri(f).path, own);
           },
         );
       },
