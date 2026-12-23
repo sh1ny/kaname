@@ -499,6 +499,41 @@ void main() {
     );
   }
 
+  for (final reads in ['before', 'after']) {
+    sharingTest('a conflict answered late names the newest version: the page '
+        'read ends $reads it', (t, r) async {
+      final changed = Completer<http.Response>();
+      await r.reviewSkills();
+      r.answers.add(() => changed.future);
+      await t.tap(find.text('Save policy'));
+      await t.pump();
+      r.router.go('/');
+      await t.pumpAndSettle();
+      r.current = versionOf(5, withSkills(never));
+      final page = Completer<http.Response>();
+      if (reads == 'after') r.replies['sharingPolicy'] = (_) => page.future;
+      r.router.go(policyPage);
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      changed.complete(
+        saveIs(SharingSaveOutcome.changed, current: versionOf(4)),
+      );
+      await t.pump();
+      page.complete(policyIs(r.current));
+      await t.pumpAndSettle();
+      await r.tap('Keep my changes');
+      expect(find.text('Asked for: Optional. It was Never.'), findsOneWidget);
+      r.answers.add(
+        () => saveIs(
+          SharingSaveOutcome.saved,
+          current: versionOf(6, withSkills(optional)),
+        ),
+      );
+      await r.tap('Save policy');
+      expect(r.saves.last['base'], 5);
+    });
+  }
+
   // POL27
   sharingTest('an archived group leaves the form and is named', (t, r) async {
     await r.tap('Edit policy');
@@ -533,6 +568,37 @@ void main() {
     );
     expect(find.byTooltip('Remove Fitting managers'), findsNothing);
     r.fits();
+  });
+
+  sharingTest('a group that replaces an archived one of the same name is told '
+      'apart in the review', (t, r) async {
+    const membership = SharingKind.memberStateAndGroups;
+    const added = '14';
+    r.replies['sharingPolicyGroups'] = (_) =>
+        groupsAre([groupOf(added, 'Data team')]);
+    await r.tap('Edit policy');
+    await r.choose(skills, optional);
+    await r.tap('Review changes');
+    r.answers.add(
+      () => saveIs(
+        SharingSaveOutcome.refused,
+        faults: {
+          membership: [dataTeam],
+        },
+      ),
+    );
+    await r.tap('Save policy');
+    await r.press(find.byKey(const ValueKey((membership, 'add'))));
+    await r.tap('Data team');
+    await r.tap('Done');
+    await r.tap('Review changes');
+    expect(
+      find.text(
+        'Who may see it: Administrators and Data team. '
+        'It was Administrators and Data team (archived).',
+      ),
+      findsOneWidget,
+    );
   });
 
   // POL9
@@ -596,6 +662,59 @@ void main() {
       expect(find.text('Edit policy'), findsOneWidget);
       expect(find.text('Edit the policy'), findsNothing);
     });
+  });
+
+  testWidgets(
+    'a lost right takes the draft along when the app is hidden before '
+    'the account answers',
+    (t) async {
+      final r = SharingRig(t)..current = versionOf(3);
+      final server = r.web().server;
+      r
+        ..admin = false
+        ..allowed = false;
+      await r.open(policyPage, () async {
+        await r.reviewSkills();
+        final access = r.container.read(connectedAccessProvider.notifier);
+        final held = server.holdViewer = Completer<void>();
+        final arrived = Completer<void>();
+        server.viewerArrived = arrived.complete;
+        r.managesPolicy = false;
+        unawaited(access.refresh());
+        await t.pump();
+        await t.pump();
+        expect(arrived.isCompleted, isTrue);
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await t.pump();
+        server
+          ..holdViewer = null
+          ..viewerArrived = null;
+        r.managesPolicy = true;
+        held.complete();
+        await t.pumpAndSettle();
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await t.pumpAndSettle();
+        expect(find.text('Edit policy'), findsOneWidget);
+        expect(find.text('Edit the policy'), findsNothing);
+      });
+    },
+  );
+
+  // POL34
+  sharingTest('an action refused elsewhere keeps unsaved changes', (
+    t,
+    r,
+  ) async {
+    await r.reviewSkills();
+    r.router.go('/');
+    await t.pumpAndSettle();
+    final access = r.container.read(connectedAccessProvider.notifier);
+    access.refuse(r.container.read(connectedAccessProvider) as AccessReady);
+    await t.pumpAndSettle();
+    r.router.go(policyPage);
+    await t.pumpAndSettle();
+    expect(find.text('Edit the policy'), findsOneWidget);
+    expect(find.text("Your changes aren't saved yet."), findsOneWidget);
   });
 
   // POL34

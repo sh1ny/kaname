@@ -103,6 +103,7 @@ final class AccessLoading extends ConnectedAccessState {
   const AccessLoading._([
     this.previousCapabilityIds,
     this.previousCorp = noCorpPages,
+    this.lost = false,
   ]);
 
   /// Keeps navigation labels, never commands, during a same-session check.
@@ -110,18 +111,18 @@ final class AccessLoading extends ConnectedAccessState {
 
   /// Capabilities used only to preserve Admin labels during a recheck.
   final List<String>? previousCapabilityIds;
+
+  /// The server confirmed that no Corp right is left. Only the account itself
+  /// is still being read.
+  final bool lost;
 }
 
 /// The connected server could not confirm access, including on older servers.
 final class AccessUnavailable extends ConnectedAccessState {
-  const AccessUnavailable._({this.refused = false, this.lost = false});
+  const AccessUnavailable._({this.refused = false});
 
   /// The server refused this viewer's operation, rather than timing out.
   final bool refused;
-
-  /// The server confirmed that no Corp right is left, but the account itself
-  /// did not load.
-  final bool lost;
 }
 
 /// Display-only confirmation, never a row or a reusable assignment reference.
@@ -491,12 +492,18 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
                     result.capabilityIds.contains(accessAdminPermission))) {
       _interrupted = null;
     }
-    if ((state, result) case (AccessLoading(:final previousCorp), final reply?)
+    if ((state, result)
+        case (
+          AccessLoading(:final previousCapabilityIds, :final previousCorp),
+          final reply?,
+        )
         when previousCorp != noCorpPages &&
             reply.status == AccessStatus.ok &&
             reply.accountId == account &&
             corpPagesOf(reply) == noCorpPages &&
             _onCorp) {
+      // Said at once: the account may answer late, or not at all.
+      state = AccessLoading._(previousCapabilityIds, previousCorp, true);
       final known = await ref
           .read(accountProvider.notifier)
           .reloadViewer(checkingAccess: true);
@@ -506,7 +513,7 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
         return;
       }
       if (!known) {
-        state = const AccessUnavailable._(lost: true);
+        state = const AccessUnavailable._();
         return;
       }
     }

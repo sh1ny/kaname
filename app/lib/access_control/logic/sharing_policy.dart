@@ -223,6 +223,11 @@ final class SharingPolicy extends Notifier<SharingPolicyState> {
             historyDays: page.historyDays,
             notice: page.current?.version == settled?.$1 ? settled?.$2 : null,
           );
+    if (page?.current case final current?) {
+      ref
+          .read(sharingDraftProvider.notifier)
+          .seen(current, sharingNames(page!.groups));
+    }
   }
 }
 

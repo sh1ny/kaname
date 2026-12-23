@@ -186,8 +186,12 @@ final sharingDraftProvider = NotifierProvider<SharingEditor, SharingDraftState>(
 
 /// Owns the draft and its one save at a time.
 final class SharingEditor extends Notifier<SharingDraftState> {
+  /// The version that the page read last.
+  (SharingPolicyVersion, SharingNames)? _seen;
+
   @override
   SharingDraftState build() {
+    _seen = null;
     ref.watch(
       connectedAccountSessionProvider.select(
         (viewer) => viewer == null
@@ -198,8 +202,9 @@ final class SharingEditor extends Notifier<SharingDraftState> {
     ref.listen(connectedAccessProvider, (_, access) {
       final lost = switch (access) {
         AccessReady() => !access.allows(sharingPolicyPermission),
-        AccessUnavailable(:final refused, :final lost) => refused || lost,
-        AccessLoading() || AccessDisconnected() => false,
+        AccessLoading(:final lost) => lost,
+        // Another area's refusal says nothing about this right.
+        AccessUnavailable() || AccessDisconnected() => false,
       };
       if (lost) state = const SharingIdle();
     });
@@ -333,6 +338,19 @@ final class SharingEditor extends Notifier<SharingDraftState> {
     if (state case final SharingDraft draft) state = _resting(draft);
   }
 
+  /// Takes note of the version in use that the page has just read.
+  ///
+  /// A conflict that names an older one moves on to this one.
+  void seen(SharingPolicyVersion current, SharingNames names) {
+    _seen = (current, names);
+    if (state case final SharingDraft draft) {
+      if (draft.step case SharingConflict(current: final older)
+          when older.version < current.version) {
+        state = _compared(draft, current, names);
+      }
+    }
+  }
+
   /// Shows the version that someone else saved, without the changes.
   void openNew() {
     if (state case SharingDraft(
@@ -406,10 +424,12 @@ final class SharingEditor extends Notifier<SharingDraftState> {
         :final current?,
         :final groups,
       ) =>
-        sending.at(
-          SharingConflict(current, sharingNames(groups)),
-          pending: false,
-        ),
+        switch (_seen) {
+          // The answer took longer than the page's own read.
+          (final newer, final names) when newer.version > current.version =>
+            _compared(sending, newer, names),
+          _ => _compared(sending, current, sharingNames(groups)),
+        },
       SharingPolicySave(outcome: SharingSaveOutcome.refused, :final faults)
           when faults.isNotEmpty =>
         _without(sending, faults),
@@ -470,18 +490,25 @@ final class SharingEditor extends Notifier<SharingDraftState> {
     SharingPolicyPage page,
   ) {
     final current = page.current;
-    final names = sharingNames(page.groups);
-    if (current != null && sharingChanges(current.rules, draft.rules).isEmpty) {
-      return SharingSettled(current, names, notice: SharingNotice.checked);
-    }
-    if (current == null || current.version == draft.base?.version) {
+    if (current == null ||
+        current.version == draft.base?.version &&
+            sharingChanges(current.rules, draft.rules).isNotEmpty) {
       return draft.at(
         const SharingReview(SharingProblem.notYet),
         pending: true,
       );
     }
-    return draft.at(SharingConflict(current, names), pending: false);
+    return _compared(draft, current, sharingNames(page.groups));
   }
+
+  /// Another version is in use, and it may already say what [draft] says.
+  static SharingDraftState _compared(
+    SharingDraft draft,
+    SharingPolicyVersion current,
+    SharingNames names,
+  ) => sharingChanges(current.rules, draft.rules).isEmpty
+      ? SharingSettled(current, names, notice: SharingNotice.checked)
+      : draft.at(SharingConflict(current, names), pending: false);
 
   static SharingDraft _without(
     SharingDraft draft,
@@ -490,7 +517,10 @@ final class SharingEditor extends Notifier<SharingDraftState> {
     final gone = {for (final ids in faults.values) ...ids};
     return SharingDraft(
       base: draft.base,
-      names: draft.names,
+      names: {
+        ...draft.names,
+        for (final id in gone) id: ?draft.names[id]?.copyWith(archived: true),
+      },
       compared: draft.compared,
       pending: draft.pending,
       rules: [
