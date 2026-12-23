@@ -38,7 +38,7 @@ A requirement is **met** or **missed** only on the evidence of a run. H2 and H9 
 
 H10 is required only on desktop. The other columns are extra.
 
-"Slowed workers" is a separate check that delays the browser's workers on purpose. With that delay, Serverpod's database opened empty after a reload in Chrome and Firefox, although the row had been saved. drift found its row. The table under [the fault in Safari](#the-fault-in-safari) has every case.
+"Slowed workers" is a separate check with one tab that delays the browser's workers on purpose. With that delay, Serverpod's database opened empty after a reload in Chrome and Firefox, although the row had been saved. drift found its row. The table under [the fault in Safari](#the-fault-in-safari) has every case.
 
 The two Serverpod misses in Safari are one fault, described below. It counts under H1 and H6 because the same step checks both. That row counts under H8 as met because the page loaded, ran in the build Safari gets, and passed every other step.
 
