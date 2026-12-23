@@ -2331,7 +2331,7 @@ abstract class AppLocalizations {
   /// No description provided for @characterRules.
   ///
   /// In en, this message translates to:
-  /// **'This Kaname server\'s permission rules aren\'t available. Nothing can be allowed or read until whoever runs it fixes that.'**
+  /// **'This Kaname hasn\'t chosen which EVE permissions to ask for, so nothing can be allowed or read yet.'**
   String get characterRules;
 
   /// No description provided for @characterDisabled.
@@ -2403,7 +2403,7 @@ abstract class AppLocalizations {
   /// No description provided for @characterSoloRules.
   ///
   /// In en, this message translates to:
-  /// **'This Kaname server\'s permission rules aren\'t available.'**
+  /// **'This Kaname hasn\'t chosen which EVE permissions to ask for.'**
   String get characterSoloRules;
 
   /// No description provided for @characterJoinUnknown.
@@ -3702,12 +3702,6 @@ abstract class AppLocalizations {
   /// **'Allow Skills again for {name}'**
   String accountAllowFor(String name);
 
-  /// No description provided for @accountRules.
-  ///
-  /// In en, this message translates to:
-  /// **'It can\'t allow or read anything until whoever runs it fixes that. You can still remove a saved permission.'**
-  String get accountRules;
-
   /// No description provided for @accountSaved.
   ///
   /// In en, this message translates to:
@@ -4961,6 +4955,12 @@ abstract class AppLocalizations {
   /// **'Manage static data'**
   String get accessStaticData;
 
+  /// No description provided for @accessSharingPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage sharing policy'**
+  String get accessSharingPolicy;
+
   /// Rail label of the Today area.
   ///
   /// In en, this message translates to:
@@ -6011,6 +6011,18 @@ abstract class AppLocalizations {
   /// **'What administrators may do'**
   String get corpAdminRights;
 
+  /// No description provided for @corpSharingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'choose what members are asked to share, and who may see it'**
+  String get corpSharingDetail;
+
+  /// No description provided for @corpSharingSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage sharing policy, choose what members are asked to share, and who may see it'**
+  String get corpSharingSpoken;
+
   /// No description provided for @corpStaticDetail.
   ///
   /// In en, this message translates to:
@@ -6170,14 +6182,14 @@ abstract class AppLocalizations {
   /// No description provided for @corpLoseRight.
   ///
   /// In en, this message translates to:
-  /// **'The group lets its {n} members manage static data. That ends, but something else, such as another group, may still give them the same.'**
-  String corpLoseRight(String n);
+  /// **'The group lets its {n} members {what}. That ends, but something else, such as another group, may still give them the same.'**
+  String corpLoseRight(String n, String what);
 
   /// No description provided for @corpLoseOne.
   ///
   /// In en, this message translates to:
-  /// **'The group lets its 1 member manage static data. That ends, but something else, such as another group, may still give them the same.'**
-  String get corpLoseOne;
+  /// **'The group lets its 1 member {what}. That ends, but something else, such as another group, may still give them the same.'**
+  String corpLoseOne(String what);
 
   /// No description provided for @corpLoseManagers.
   ///
@@ -6272,14 +6284,14 @@ abstract class AppLocalizations {
   /// No description provided for @corpGrantUnknown.
   ///
   /// In en, this message translates to:
-  /// **'{name} may or may not be able to manage static data now.'**
-  String corpGrantUnknown(String name);
+  /// **'{name} may or may not be able to {what} now.'**
+  String corpGrantUnknown(String name, String what);
 
   /// No description provided for @corpNotKnown.
   ///
   /// In en, this message translates to:
-  /// **'Manage static data, not known'**
-  String get corpNotKnown;
+  /// **'{right}, not known'**
+  String corpNotKnown(String right);
 
   /// No description provided for @corpCheckedSaved.
   ///
@@ -6758,8 +6770,8 @@ abstract class AppLocalizations {
   /// No description provided for @corpMayManage.
   ///
   /// In en, this message translates to:
-  /// **'{group} lets its members manage static data.'**
-  String corpMayManage(String group);
+  /// **'{group} lets its members {what}.'**
+  String corpMayManage(String group, String what);
 
   /// No description provided for @corpWholeLeaves.
   ///
@@ -6862,6 +6874,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'manage static data'**
   String get corpManageStatic;
+
+  /// No description provided for @corpManageSharing.
+  ///
+  /// In en, this message translates to:
+  /// **'manage the sharing policy'**
+  String get corpManageSharing;
 
   /// No description provided for @corpOpenAdmin.
   ///
@@ -7030,6 +7048,672 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'People'**
   String get corpPeople;
+
+  /// No description provided for @corpRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules'**
+  String get corpRules;
+
+  /// Name of the sharing policy page under Corp.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing policy'**
+  String get pageSharingPolicy;
+
+  /// No description provided for @sharingIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'What this Kaname asks members to share, and who may see it.'**
+  String get sharingIntro;
+
+  /// No description provided for @sharingEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit policy'**
+  String get sharingEdit;
+
+  /// No description provided for @sharingMake.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a policy'**
+  String get sharingMake;
+
+  /// No description provided for @sharingNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No sharing policy yet'**
+  String get sharingNone;
+
+  /// No description provided for @sharingNoneDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname asks for no EVE permissions, and nobody sees another member\'s data. Make a policy to choose what members are asked to share.'**
+  String get sharingNoneDetail;
+
+  /// No description provided for @sharingNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody sees another member\'s data yet'**
+  String get sharingNotice;
+
+  /// No description provided for @sharingNoticeDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Members have to agree first, and this Kaname can\'t ask them yet. Until then, the policy only decides which EVE permissions Kaname asks for.'**
+  String get sharingNoticeDetail;
+
+  /// No description provided for @sharingVersionSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}, saved {when}'**
+  String sharingVersionSaved(String version, String when);
+
+  /// No description provided for @sharingVersionImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}, taken over from this server\'s settings on {when}'**
+  String sharingVersionImported(String version, String when);
+
+  /// No description provided for @sharingShowHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier versions'**
+  String get sharingShowHistory;
+
+  /// No description provided for @sharingHideHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide earlier versions'**
+  String get sharingHideHistory;
+
+  /// No description provided for @sharingTable.
+  ///
+  /// In en, this message translates to:
+  /// **'The policy'**
+  String get sharingTable;
+
+  /// No description provided for @sharingColumnKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Kind of data'**
+  String get sharingColumnKind;
+
+  /// No description provided for @sharingColumnLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked for'**
+  String get sharingColumnLevel;
+
+  /// No description provided for @sharingColumnAudience.
+  ///
+  /// In en, this message translates to:
+  /// **'Who may see it'**
+  String get sharingColumnAudience;
+
+  /// No description provided for @sharingColumnKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept for'**
+  String get sharingColumnKept;
+
+  /// No description provided for @sharingCharacters.
+  ///
+  /// In en, this message translates to:
+  /// **'Characters and alts'**
+  String get sharingCharacters;
+
+  /// No description provided for @sharingCharactersDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Which characters belong to one person'**
+  String get sharingCharactersDetail;
+
+  /// No description provided for @sharingCorporation.
+  ///
+  /// In en, this message translates to:
+  /// **'Corporation and alliance'**
+  String get sharingCorporation;
+
+  /// No description provided for @sharingCorporationDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Of each character'**
+  String get sharingCorporationDetail;
+
+  /// No description provided for @sharingState.
+  ///
+  /// In en, this message translates to:
+  /// **'Member state and groups'**
+  String get sharingState;
+
+  /// No description provided for @sharingStateDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Member or guest, and the groups they are in'**
+  String get sharingStateDetail;
+
+  /// No description provided for @sharingHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'EVE request history'**
+  String get sharingHistory;
+
+  /// No description provided for @sharingHistoryDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'What Kaname asked EVE for them, and when'**
+  String get sharingHistoryDetail;
+
+  /// No description provided for @sharingSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get sharingSkills;
+
+  /// No description provided for @sharingSkillsDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Trained skills, read from EVE with the pilot\'s permission'**
+  String get sharingSkillsDetail;
+
+  /// No description provided for @sharingRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get sharingRequired;
+
+  /// No description provided for @sharingOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional'**
+  String get sharingOptional;
+
+  /// No description provided for @sharingNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get sharingNever;
+
+  /// No description provided for @sharingAdministrators.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrators'**
+  String get sharingAdministrators;
+
+  /// No description provided for @sharingEveryMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Every member'**
+  String get sharingEveryMember;
+
+  /// No description provided for @sharingEveryMemberInList.
+  ///
+  /// In en, this message translates to:
+  /// **'every member'**
+  String get sharingEveryMemberInList;
+
+  /// No description provided for @sharingEveryMemberDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone whose member state is Member. Not guests.'**
+  String get sharingEveryMemberDetail;
+
+  /// No description provided for @sharingOnlyMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the member'**
+  String get sharingOnlyMember;
+
+  /// No description provided for @sharingOnlyMemberInList.
+  ///
+  /// In en, this message translates to:
+  /// **'only the member'**
+  String get sharingOnlyMemberInList;
+
+  /// No description provided for @sharingListAnd.
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, {last}'**
+  String sharingListAnd(String first, String last);
+
+  /// No description provided for @sharingEqualName.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} ({place} of {count})'**
+  String sharingEqualName(String name, String place, String count);
+
+  /// No description provided for @sharingCurrentOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Current only'**
+  String get sharingCurrentOnly;
+
+  /// No description provided for @sharingDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{1 day} other{{days} days}}'**
+  String sharingDays(int days);
+
+  /// No description provided for @sharingNeverShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Never shared'**
+  String get sharingNeverShared;
+
+  /// No description provided for @sharingNeverSharedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed-in devices and EVE permissions. Only the pilot sees their own.'**
+  String get sharingNeverSharedDetail;
+
+  /// No description provided for @sharingArchivedTag.
+  ///
+  /// In en, this message translates to:
+  /// **'archived'**
+  String get sharingArchivedTag;
+
+  /// No description provided for @sharingArchivedName.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (archived)'**
+  String sharingArchivedName(String name);
+
+  /// No description provided for @sharingArchivedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'An archived group is still named here. Nobody gets access through it.'**
+  String get sharingArchivedNote;
+
+  /// No description provided for @sharingLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the sharing policy'**
+  String get sharingLoading;
+
+  /// No description provided for @sharingLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the sharing policy.'**
+  String get sharingLoadFailed;
+
+  /// No description provided for @sharingEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the policy'**
+  String get sharingEditTitle;
+
+  /// No description provided for @sharingEditIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing changes until you review and save.'**
+  String get sharingEditIntro;
+
+  /// No description provided for @sharingChangedTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed'**
+  String get sharingChangedTag;
+
+  /// No description provided for @sharingLevelOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind}, asked for'**
+  String sharingLevelOf(String kind);
+
+  /// No description provided for @sharingRequiredDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Every member has to share it.'**
+  String get sharingRequiredDetail;
+
+  /// No description provided for @sharingOptionalDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Each member decides.'**
+  String get sharingOptionalDetail;
+
+  /// No description provided for @sharingNeverDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Members aren\'t asked for it, and nobody else sees it.'**
+  String get sharingNeverDetail;
+
+  /// No description provided for @sharingNeverSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname doesn\'t read skills. Pilots can\'t read their own here either.'**
+  String get sharingNeverSkills;
+
+  /// No description provided for @sharingAudience.
+  ///
+  /// In en, this message translates to:
+  /// **'Who may see it, besides the member'**
+  String get sharingAudience;
+
+  /// No description provided for @sharingAddGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a group'**
+  String get sharingAddGroup;
+
+  /// No description provided for @sharingRemoveGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String sharingRemoveGroup(String name);
+
+  /// No description provided for @sharingUnsaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes aren\'t saved yet.'**
+  String get sharingUnsaved;
+
+  /// No description provided for @sharingUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has changed, so there is nothing to save.'**
+  String get sharingUnchanged;
+
+  /// No description provided for @sharingReviewChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Review changes'**
+  String get sharingReviewChanges;
+
+  /// No description provided for @sharingPickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups that may see {kind}'**
+  String sharingPickTitle(String kind);
+
+  /// No description provided for @sharingPickDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The group\'s members see it, and its managers can add people to the group.'**
+  String get sharingPickDetail;
+
+  /// No description provided for @sharingPickLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'You can choose up to {n} groups.'**
+  String sharingPickLimit(String n);
+
+  /// No description provided for @sharingPickLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the groups'**
+  String get sharingPickLoading;
+
+  /// No description provided for @sharingPickFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the groups.'**
+  String get sharingPickFailed;
+
+  /// No description provided for @sharingPickNoneDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'An admin can make groups in Groups and access.'**
+  String get sharingPickNoneDetail;
+
+  /// No description provided for @sharingShowMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get sharingShowMore;
+
+  /// No description provided for @sharingDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get sharingDone;
+
+  /// No description provided for @sharingDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard your changes?'**
+  String get sharingDiscardTitle;
+
+  /// No description provided for @sharingDiscardDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'This only clears the form.'**
+  String get sharingDiscardDetail;
+
+  /// No description provided for @sharingKeepEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get sharingKeepEditing;
+
+  /// No description provided for @sharingDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes'**
+  String get sharingDiscard;
+
+  /// No description provided for @sharingReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save this policy?'**
+  String get sharingReviewTitle;
+
+  /// No description provided for @sharingAskedFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked for: {after}.'**
+  String sharingAskedFor(String after);
+
+  /// No description provided for @sharingAskedForWas.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked for: {after}. It was {before}.'**
+  String sharingAskedForWas(String after, String before);
+
+  /// No description provided for @sharingSeenBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Who may see it: {after}.'**
+  String sharingSeenBy(String after);
+
+  /// No description provided for @sharingSeenByWas.
+  ///
+  /// In en, this message translates to:
+  /// **'Who may see it: {after}. It was {before}.'**
+  String sharingSeenByWas(String after, String before);
+
+  /// No description provided for @sharingBecomes.
+  ///
+  /// In en, this message translates to:
+  /// **'It becomes version {version} and applies at once. Nobody sees another member\'s data until members can agree.'**
+  String sharingBecomes(String version);
+
+  /// No description provided for @sharingAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Pilots have to allow Skills again'**
+  String get sharingAgain;
+
+  /// No description provided for @sharingAgainDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions given under another choice stop working. Pilots allow Skills again in Account and characters. A permission that is still saved from an earlier time with this choice works again.'**
+  String get sharingAgainDetail;
+
+  /// No description provided for @sharingStops.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname stops reading skills'**
+  String get sharingStops;
+
+  /// No description provided for @sharingStopsDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody can read skills here any more, not even their own. If you change it back later, permissions that are still saved work again.'**
+  String get sharingStopsDetail;
+
+  /// No description provided for @sharingSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save policy'**
+  String get sharingSave;
+
+  /// No description provided for @sharingSavingSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving the policy'**
+  String get sharingSavingSpoken;
+
+  /// No description provided for @sharingSavedSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved. Version {version} is in use.'**
+  String sharingSavedSpoken(String version);
+
+  /// No description provided for @sharingNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The policy wasn\'t saved.'**
+  String get sharingNotSaved;
+
+  /// No description provided for @sharingNotSavedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t do it right now. Your changes are still here.'**
+  String get sharingNotSavedDetail;
+
+  /// No description provided for @sharingNotSavedYet.
+  ///
+  /// In en, this message translates to:
+  /// **'The policy isn\'t saved yet.'**
+  String get sharingNotSavedYet;
+
+  /// No description provided for @sharingNotSavedYetDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'This try failed, but the first one may still arrive. Your changes are still here.'**
+  String get sharingNotSavedYetDetail;
+
+  /// No description provided for @sharingNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname didn\'t answer, so it isn\'t clear whether the policy was saved.'**
+  String get sharingNoAnswer;
+
+  /// No description provided for @sharingNoAnswerDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Check before you try again.'**
+  String get sharingNoAnswerDetail;
+
+  /// No description provided for @sharingChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get sharingChecking;
+
+  /// No description provided for @sharingCheckedSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked. The policy was saved.'**
+  String get sharingCheckedSaved;
+
+  /// No description provided for @sharingCheckedNotYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked. The policy isn\'t saved yet.'**
+  String get sharingCheckedNotYet;
+
+  /// No description provided for @sharingCheckedNotYetDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The first try may still arrive. You can save again, and it counts only once.'**
+  String get sharingCheckedNotYetDetail;
+
+  /// No description provided for @sharingConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'The policy has changed'**
+  String get sharingConflict;
+
+  /// No description provided for @sharingConflictDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} is in use now, and it\'s different from yours.'**
+  String sharingConflictDetail(String version);
+
+  /// No description provided for @sharingOpenNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the new version'**
+  String get sharingOpenNew;
+
+  /// No description provided for @sharingKeepChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep my changes'**
+  String get sharingKeepChanges;
+
+  /// No description provided for @sharingCompared.
+  ///
+  /// In en, this message translates to:
+  /// **'Compared with version {version}:'**
+  String sharingCompared(String version);
+
+  /// No description provided for @sharingGroupsGone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{names} was archived, so it\'s no longer in your changes.} other{{names} were archived, so they\'re no longer in your changes.}}'**
+  String sharingGroupsGone(int count, String names);
+
+  /// No description provided for @sharingGroupsGoneDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'This try saved nothing. Look at {kinds}, then review again.'**
+  String sharingGroupsGoneDetail(String kinds);
+
+  /// No description provided for @sharingVersions.
+  ///
+  /// In en, this message translates to:
+  /// **'Versions'**
+  String get sharingVersions;
+
+  /// No description provided for @sharingVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String sharingVersion(String version);
+
+  /// No description provided for @sharingFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'The first policy.'**
+  String get sharingFirst;
+
+  /// No description provided for @sharingImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken over from this server\'s settings. Skills was {level}, and everything else Never.'**
+  String sharingImported(String level);
+
+  /// No description provided for @sharingVersionsLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading versions'**
+  String get sharingVersionsLoading;
+
+  /// No description provided for @sharingVersionsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaname couldn\'t load the earlier versions.'**
+  String get sharingVersionsFailed;
+
+  /// No description provided for @sharingMoreVersions.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 more version shown.} other{{n} more versions shown.}}'**
+  String sharingMoreVersions(int n);
 
   /// Label of the phone bottom bar's last item, which opens a sheet listing the areas that do not fit in the bar.
   ///

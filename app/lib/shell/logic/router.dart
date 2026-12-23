@@ -142,7 +142,7 @@ List<RouteBase> _routes(RegisteredArea area) {
       state,
       area.id == BuiltInArea.admin.id
           ? AdminPageGate(area: area, page: page, location: state.uri.path)
-          : page.path == corpPath
+          : isCorpDestination(page.path)
           ? Builder(builder: page.builder)
           : AreaGate(
               areaId: area.id,

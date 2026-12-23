@@ -373,7 +373,7 @@ final class _AccountCharactersState extends ConsumerState<AccountCharacters> {
                   Semantics(liveRegion: true, child: Text(l.accountNoFacts)),
                   _retryButton(l),
                 ] else if (policy == 'unavailable')
-                  Text('${l.characterSoloRules} ${l.accountRules}')
+                  Text('${l.characterRules} ${l.characterStillRemove}')
                 else if (policy == 'disabled')
                   Text(l.characterDisabled),
               ],

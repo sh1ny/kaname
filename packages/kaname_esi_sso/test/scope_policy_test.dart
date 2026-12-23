@@ -78,4 +78,54 @@ void main() {
     expect(matchesGrantedScopes(scopes, const {}), isFalse);
     expect(matchesGrantedScopes(const {}, {_skills}), isFalse);
   });
+
+  test('a parsed policy tells its revision and Skills level', () {
+    for (final revision in [1, 37]) {
+      for (final level in [ScopeLevel.required, ScopeLevel.optional]) {
+        final policy = _policy(
+          '"characterSkills":"${level.name}"',
+          revision: revision,
+        );
+        expect(policy.revision, revision);
+        expect(policy.skillsLevel, level);
+      }
+    }
+    // Skills asks for nothing without its module or its class.
+    expect(
+      _policy('"characterSkills":"required"', enabled: false).skillsLevel,
+      ScopeLevel.never,
+    );
+    expect(_policy('').skillsLevel, ScopeLevel.never);
+  });
+
+  test('only the level and revision change the fingerprint', () {
+    // Taken from the build before sharing policies existed. Permissions that
+    // pilots gave then are stored under these values.
+    const stored = {
+      (1, ScopeLevel.required):
+          '4e5d6f97407d8133139f3825590b75c818f7c5ab08bbd91f0e6170ffef086f3c',
+      (37, ScopeLevel.required):
+          '39adbe103fa93397e52ce5f6507d9adf3fa2df4025d4f4505df6c3c90e1efba7',
+      (1, ScopeLevel.optional):
+          'e31534af200c9ee8cfc9bba87a00203fa04512d668024acefc4e795087a62aaf',
+      (37, ScopeLevel.optional):
+          '6065a0aa756be6e199e387bf55b1e7d151cca123685c52ce34209b5d052dc99e',
+      (37, ScopeLevel.never):
+          '78c98f7aa4e5c90486db2cd53c4f17d25cbeee59f5794ea283c94dc5cd012311',
+    };
+    for (final MapEntry(key: (revision, level), value: fingerprint)
+        in stored.entries) {
+      final built = ScopePolicy.forSkills(revision, level);
+      expect(built.fingerprint, fingerprint);
+      expect(built.revision, revision);
+      expect(built.skillsLevel, level);
+      expect(
+        _policy(
+          '"characterSkills":"${level.name}"',
+          revision: revision,
+        ).fingerprint,
+        fingerprint,
+      );
+    }
+  });
 }

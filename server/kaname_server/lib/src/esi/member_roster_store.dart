@@ -10,6 +10,7 @@ import '../affiliation/member_state_reader.dart';
 import '../generated/protocol.dart';
 import '../privacy/catalogue.dart';
 import '../privacy/privacy_scope.dart';
+import '../sharing/sharing_policy_store.dart';
 import 'character_permission.dart';
 import 'member_account_endpoint.dart' show memberWireId;
 import 'organisation_labels.dart';
@@ -57,7 +58,6 @@ final class MemberRosterStore {
 
   static const _pageSize = 50;
 
-  static final _policies = Expando<ScopePolicy>();
   static final _cursorKey = Hmac(sha256, utf8.encode(newOAuthProof()));
   static final _incarnation = newOAuthProof().substring(0, 12);
 
@@ -77,15 +77,9 @@ final class MemberRosterStore {
   static OwnConsequence ownConsequence(Serverpod pod) =>
       MemberStateReader.forPod(pod).ownConsequence;
 
-  /// Bind only the server's own immutable policy and scheduler.
-  static void install(
-    Serverpod pod,
-    ScopePolicy? policy,
-    OrganisationLabels? labels,
-  ) {
-    _policies[pod] = policy;
-    OrganisationLabels.bind(pod, labels);
-  }
+  /// Binds only the server's own scheduler.
+  static void install(Serverpod pod, OrganisationLabels? labels) =>
+      OrganisationLabels.bind(pod, labels);
 
   static String _digest(String input) => base64Url
       .encode(_cursorKey.convert(utf8.encode(input)).bytes)
@@ -139,7 +133,7 @@ final class MemberRosterStore {
     final reader = MemberStateReader.forPod(session.serverpod);
     final rank = reader.scopedRanks(scope);
     final groups = await AccessGroupStore.ownMemberships(session, tx, scope);
-    final policy = _policies[session.serverpod];
+    final policy = await SharingPolicyStore.scopePolicy(session, tx);
     final mode = policy == null
         ? 'unavailable'
         : policy.reservationScopes.isEmpty

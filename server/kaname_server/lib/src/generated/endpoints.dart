@@ -17,6 +17,8 @@ import 'package:kaname_server/src/generated/access_control/install_policy_kind.d
 import 'package:kaname_server/src/generated/esi/esi_call_log_cursor.dart'
     as _izoszn5i;
 import 'package:kaname_server/src/generated/future_calls.dart' as _ibdqg5o2;
+import 'package:kaname_server/src/generated/sharing/sharing_rule.dart'
+    as _ic7d2lh9;
 import 'package:kaname_server/src/generated/static_data/setting_revision.dart'
     as _isqu85ty;
 import 'package:serverpod/serverpod.dart' as _is;
@@ -396,6 +398,57 @@ class Endpoints extends _is.EndpointDispatch {
                     params['reference'],
                     params['revision'],
                   ),
+        ),
+        'sharingPolicy': _is.MethodConnector(
+          name: 'sharingPolicy',
+          params: {},
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .sharingPolicy(session),
+        ),
+        'sharingPolicyVersions': _is.MethodConnector(
+          name: 'sharingPolicyVersions',
+          params: {
+            'before': _is.ParameterDescription(
+              name: 'before',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .sharingPolicyVersions(session, params['before']),
+        ),
+        'sharingPolicyGroups': _is.MethodConnector(
+          name: 'sharingPolicyGroups',
+          params: {
+            'after': _is.ParameterDescription(
+              name: 'after',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .sharingPolicyGroups(session, params['after']),
+        ),
+        'sharingPolicySave': _is.MethodConnector(
+          name: 'sharingPolicySave',
+          params: {
+            'base': _is.ParameterDescription(
+              name: 'base',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'rules': _is.ParameterDescription(
+              name: 'rules',
+              type: _is.getType<List<_ic7d2lh9.SharingRule>>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['accessControl'] as _iwk4mzda.AccessControlEndpoint)
+                  .sharingPolicySave(session, params['base'], params['rules']),
         ),
       },
     );

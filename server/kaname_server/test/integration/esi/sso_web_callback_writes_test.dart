@@ -13,6 +13,7 @@ import 'package:kaname_server/src/esi/server_sso_grants.dart';
 import 'package:kaname_server/src/esi/sso_route.dart';
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/network/trusted_proxies.dart';
+import 'package:kaname_server/src/sharing/sharing_policy_store.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -211,12 +212,14 @@ void _legacy() {
       refresh: (authorization, token) =>
           withSession((s) => grants.refresh(s, authorization, token)),
     );
+    SharingPolicyStore(
+      ScopePolicy.parse(
+        '{"revision":1,"enabledModules":["personalSkills"],"classes":{"characterSkills":"optional"}}',
+      ),
+    ).bind(pod.pod);
     grants = ServerSsoGrants(
       sessions: sessions,
       gate: sessions.gate,
-      policy: ScopePolicy.parse(
-        '{"revision":1,"enabledModules":["personalSkills"],"classes":{"characterSkills":"optional"}}',
-      ),
       vault: vault,
       oauth: oauth,
       verifier: verifier,

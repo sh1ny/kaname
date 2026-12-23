@@ -869,6 +869,67 @@ FOR EACH STATEMENT EXECUTE FUNCTION fail_report_upgrade();
         ]);
       }
     });
+
+    test(
+      'the sharing policy migration leaves given permissions unchanged',
+      () async {
+        final session = sessions.build();
+        addTearDown(session.close);
+        final db = await _connectScratch(session);
+        final versions = _registeredMigrations();
+        final step = versions.firstWhere((v) => v.endsWith('-sharing-policy'));
+        await db.execute(
+          await _migrationSql(
+            versions[versions.indexOf(step) - 1],
+            'definition.sql',
+          ),
+          queryMode: pg.QueryMode.simple,
+        );
+        // Skills at Required with revisions 1 and 37, and at Optional with 37,
+        // under the fingerprints the previous release stored.
+        const required1 =
+            '4e5d6f97407d8133139f3825590b75c818f7c5ab08bbd91f0e6170ffef086f3c';
+        const required37 =
+            '39adbe103fa93397e52ce5f6507d9adf3fa2df4025d4f4505df6c3c90e1efba7';
+        const optional37 =
+            '6065a0aa756be6e199e387bf55b1e7d151cca123685c52ce34209b5d052dc99e';
+        await db.execute('''
+        INSERT INTO esi_identity (id, "characterId", owner, "characterName", blocked)
+          SELECT n, 400+n, 'owner', 'Pilot', false FROM generate_series(1,3) n;
+        INSERT INTO esi_scope_opt_in (id, "identityId", owner, "scopeClass", "policyFingerprint")
+          VALUES (9, 3, 'owner', 'characterSkills', '$optional37');
+        INSERT INTO esi_holder_assignment
+            ("characterId", phase, generation, "vaultGeneration", "grantFingerprint", "requestedScopes")
+          VALUES (401, 'serverHeld', 1, 1, '$required1', '["esi-skills.read_skills.v1"]'),
+                 (402, 'serverHeld', 2, 3, '$required37', '["esi-skills.read_skills.v1"]'),
+                 (403, 'serverHeld', 1, 1, '$optional37:9', '["esi-skills.read_skills.v1"]');
+        INSERT INTO esi_token_vault ("characterId", "holderKind", "holderId", generation, status, "sealedCredential", fence)
+          VALUES (401, 'server', 'server', 1, 'active', 'sealed-1', 0),
+                 (402, 'server', 'server', 3, 'active', 'sealed-2', 4),
+                 (403, 'server', 'server', 1, 'active', 'sealed-3', 1);
+      ''', queryMode: pg.QueryMode.simple);
+
+        Future<List<Object?>> given() async => (await db.execute('''
+        SELECT to_jsonb(h) FROM esi_holder_assignment h
+        UNION ALL SELECT to_jsonb(o) FROM esi_scope_opt_in o
+        UNION ALL SELECT to_jsonb(v) FROM esi_token_vault v
+        UNION ALL SELECT to_jsonb(i) FROM esi_identity i ORDER BY 1
+      ''')).map((r) => r.single).toList();
+        final before = await given();
+        expect(before, hasLength(10));
+        await db.execute(
+          await _migrationSql(step, 'migration.sql'),
+          queryMode: pg.QueryMode.simple,
+        );
+        expect(await _postgresMigrationVersion(db), step);
+        expect(await given(), before);
+        expect(
+          await db.execute('SELECT 1 FROM sharing_policy_version'),
+          isEmpty,
+          reason: 'only the server knows its setting',
+        );
+      },
+    );
   }, rollbackDatabase: RollbackDatabase.disabled);
 
   withServerpod('Upgrading character ownership', (sessions, _) {

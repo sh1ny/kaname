@@ -5,7 +5,8 @@
 // delivery exit together.
 import 'dart:convert';
 
-import 'package:kaname_esi_sso/kaname_esi_sso.dart' show ScopePolicy;
+import 'package:kaname_esi_sso/kaname_esi_sso.dart'
+    show ScopeLevel, ScopePolicy;
 import 'package:kaname_server/src/affiliation/member_state_reader.dart';
 import 'package:kaname_server/src/affiliation/org_tree_config.dart';
 import 'package:kaname_server/src/esi/character_permission.dart';
@@ -15,6 +16,7 @@ import 'package:kaname_server/src/esi/esi_call_log_store.dart'
 import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/privacy/privacy_scope.dart';
+import 'package:kaname_server/src/sharing/sharing_policy_store.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -497,6 +499,76 @@ void main() {
       // The same reply as a character that doesn't exist.
       expect(missing.statusCode, foreign.statusCode);
       expect(missing.body, foreign.body);
+      expect(f.wires, isEmpty);
+    });
+
+    test('the widest and the empty audiences give an administrator equal '
+        'replies', () async {
+      final required = ScopePolicy.forSkills(1, ScopeLevel.required);
+      final other = await otherAccount([500, 501]);
+      EsiCallLogReads(f.history).bind(f.pod.pod);
+      await f.seed(requiredPolicy: required);
+      await f.seed(id: 500, requiredPolicy: required);
+      await f.use((s) async {
+        for (final (member, character) in [(f.account, 410), (other, 500)]) {
+          await EsiCallLogRow.db.insertRow(
+            s,
+            EsiCallLogRow(
+              recordedAt: f.now,
+              operation: _assets,
+              outcome: 'success',
+              status: 200,
+              cost: 1,
+              latencyMicros: 10,
+              memberId: member,
+              characterId: character,
+              ownershipGeneration: 0,
+            ),
+          );
+        }
+      });
+      final policies = SharingPolicyStore.forPod(f.pod.pod)!;
+      await policies.importAtStart(f.pod.pod);
+
+      /// Saves every kind at Required for [everyone] or for nobody, and
+      /// returns what the administrator then reads.
+      Future<List<String>> read(int base, {required bool everyone}) async {
+        final saved = await f.signedIn(
+          (s) => policies.save(s, base, [
+            for (final kind in SharingKind.values)
+              SharingRule(
+                kind: kind,
+                level: SharingLevel.required,
+                administrators: everyone,
+                everyMember: everyone,
+                groupIds: [],
+              ),
+          ]),
+        );
+        expect(saved, isA<SharingSaved>());
+        final cards = await f.requestRoster();
+        final roster = await f.requestRoster(path: 'memberRoster/page');
+        final log = await f.requestRoster(
+          path: 'esiCallLog',
+          body: '{"method":"ownRows","after":null}',
+        );
+        final foreign = await f.readSkills(id: 500);
+        for (final reply in [cards, roster, log]) {
+          expect(reply.statusCode, 200, reason: reply.body);
+          expect(reply.body, contains('410'));
+        }
+        expect(jsonDecode(foreign.body), {'status': 'notAuthorized'});
+        return [cards.body, roster.body, log.body, foreign.body];
+      }
+
+      final nobody = await read(1, everyone: false);
+      final everyone = await read(2, everyone: true);
+
+      expect(everyone, nobody);
+      expect((await f.ordered()).ids, unorderedEquals(['409', '410']));
+      for (final foreign in ['500', '501', 'Elsewhere']) {
+        expect(everyone.join(), isNot(contains(foreign)));
+      }
       expect(f.wires, isEmpty);
     });
 

@@ -1,0 +1,18 @@
+### What a save of the sharing policy came to.
+enum: SharingSaveOutcome
+serialized: byName
+values:
+  ### The content sent is the current version.
+  - saved
+  ### Another version is in use; nothing was saved.
+  - changed
+  ### A chosen group isn't active; nothing was saved.
+  - refused
+  ### The content breaks a rule of the policy; nothing was saved.
+  - invalid
+  ### Nothing was saved this time.
+  - unavailable
+  ### The save may or may not have happened.
+  - unconfirmed
+  ### The person may not manage the policy.
+  - denied

@@ -129,7 +129,6 @@ final class ServerSso {
     grants = ServerSsoGrants(
       sessions: sessions,
       gate: sessions.gate,
-      policy: ScopePolicy.parse(env['KANAME_ESI_SCOPE_POLICY']),
       vault: serverVault,
       oauth: oauth,
       verifier: verifier,
@@ -143,7 +142,6 @@ final class ServerSso {
         : null;
     MemberRosterStore.install(
       pod,
-      grants.policy,
       esi == null
           ? null
           : OrganisationLabels.forClient(

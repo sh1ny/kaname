@@ -72,6 +72,7 @@ void main() {
     ('/settings/access?group=8#members', 'Corp'),
     ('/corp/access', 'Corp'),
     ('/corp/access?group=42', 'Corp'),
+    ('/corp/sharing-policy', 'Corp'),
     ('/admin/health', 'Admin'),
     ('/settings/static-data/report', 'Admin'),
   ]) {

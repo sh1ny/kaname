@@ -8,6 +8,9 @@ import '../logic/connected_access.dart';
 import '../logic/corp.dart';
 import '../logic/corp_edit.dart';
 import '../logic/corp_people.dart';
+import 'right_row.dart';
+import 'right_texts.dart';
+import 'sharing_parts.dart';
 
 /// Only advertised ordinary actions get a control. A lost reply is neither on nor off.
 final class CorpRights extends ConsumerStatefulWidget {
@@ -18,13 +21,14 @@ final class CorpRights extends ConsumerStatefulWidget {
 }
 
 class _CorpRightsState extends ConsumerState<CorpRights> {
-  final _heading = FocusNode(skipTraversal: true),
-      _box = FocusNode(),
-      _check = FocusNode();
+  final _heading = FocusNode(skipTraversal: true), _check = FocusNode();
+  final _boxes = {for (final right in GroupRight.values) right: FocusNode()};
   @override
   void dispose() {
     _heading.dispose();
-    _box.dispose();
+    for (final box in _boxes.values) {
+      box.dispose();
+    }
     _check.dispose();
     super.dispose();
   }
@@ -35,18 +39,20 @@ class _CorpRightsState extends ConsumerState<CorpRights> {
     final group = widget.group;
     final current = ref.watch(corpEditProvider);
     final edit = current?.kind == EditKind.right ? current : null;
-    final offered = ref.read(corpProvider.notifier).offersStatic;
+    final offered = ref.read(corpProvider.notifier).offered;
     final stage = edit?.stage;
     final unknown = edit?.uncertain ?? false;
-    final active = stage == EditStage.sending
-        ? edit!.enabled
-        : group.grants!.contains(staticDataAdminPermission);
+    final given = GroupRight.among(group.grants!);
+    bool active(GroupRight right) =>
+        stage == EditStage.sending && edit!.right == right
+        ? edit.enabled
+        : given.contains(right);
     final owner = ref.read(corpEditProvider.notifier);
     final assignment = ref.watch(corpAssignmentProvider);
     final disabled =
         edit?.blocksChanges == true || assignment?.blocksChanges == true;
-    void toggle() {
-      if (!disabled) owner.save(enabled: !active);
+    void toggle(GroupRight right) {
+      if (!disabled) owner.save(right: right, enabled: !active(right));
     }
 
     ref.listen(corpEditProvider, (before, next) {
@@ -55,9 +61,9 @@ class _CorpRightsState extends ConsumerState<CorpRights> {
         if (!mounted || ref.read(corpEditProvider) != next) return;
         final target = next.uncertain
             ? _check
-            : !ref.read(corpProvider.notifier).offersStatic
+            : !ref.read(corpProvider.notifier).offered.contains(next.right)
             ? _heading
-            : _box;
+            : _boxes[next.right]!;
         target.requestFocus();
       });
     });
@@ -66,7 +72,7 @@ class _CorpRightsState extends ConsumerState<CorpRights> {
       EditStage.failed => [l.corpFailed, l.corpEffective],
       EditStage.unknown || EditStage.checking => [
         l.corpSaveUnknown,
-        l.corpGrantUnknown(group.label),
+        l.corpGrantUnknown(group.label, edit!.right!.clause(l)),
       ],
       EditStage.checked => [l.corpCheckedSaved],
       EditStage.unchanged => [l.corpNotSaved],
@@ -125,56 +131,27 @@ class _CorpRightsState extends ConsumerState<CorpRights> {
             border: Border.all(color: colors.hairline),
           ),
           child: Padding(
-            padding: const EdgeInsets.all(EmberSpace.lg),
+            padding: rightsPadding,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: EmberSpace.sm,
+              spacing: EmberSpace.md,
               children: [
-                if (offered) ...[
-                  Text(l.areaAdmin, style: EmberType.label),
-                  Semantics(
-                    container: true,
-                    excludeSemantics: true,
-                    label: unknown ? l.corpNotKnown : l.accessStaticData,
-                    enabled: !disabled,
-                    checked: unknown ? null : active,
-                    onTap: disabled ? null : toggle,
-                    child: InkWell(
-                      focusNode: _box,
-                      onTap: toggle,
-                      child: Row(
-                        children: [
-                          ExcludeFocus(
-                            child: unknown
-                                ? const SizedBox.square(
-                                    dimension: 48,
-                                    child: Center(child: Text('?')),
-                                  )
-                                : IgnorePointer(
-                                    child: Checkbox(
-                                      value: active,
-                                      onChanged: (_) => toggle(),
-                                    ),
-                                  ),
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  l.accessStaticData,
-                                  style: EmberType.control,
-                                ),
-                                Text(l.corpStaticDetail),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+                for (final right in offered)
+                  RightArea(right.area(l), [
+                    _RightBox(
+                      right,
+                      focus: _boxes[right]!,
+                      value: unknown && edit!.right == right
+                          ? null
+                          : active(right),
+                      onToggle: disabled ? null : () => toggle(right),
                     ),
+                  ]),
+                if (offered.isNotEmpty && !unknown)
+                  Text(
+                    offered.any(active) ? l.corpOnTop : l.corpEmptyRights,
+                    style: sharingMuted(context),
                   ),
-                  if (!unknown) Text(active ? l.corpOnTop : l.corpEmptyRights),
-                ],
                 if (feedback.isNotEmpty)
                   Semantics(
                     liveRegion: true,
@@ -193,7 +170,10 @@ class _CorpRightsState extends ConsumerState<CorpRights> {
                   TextButton(
                     onPressed: disabled
                         ? null
-                        : () => owner.save(enabled: edit!.enabled),
+                        : () => owner.save(
+                            right: edit!.right,
+                            enabled: edit.enabled,
+                          ),
                     child: Text(l.requestTryAgain),
                   ),
               ],
@@ -201,6 +181,39 @@ class _CorpRightsState extends ConsumerState<CorpRights> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// One right that saves by itself. A null [value] is a lost reply.
+final class _RightBox extends StatelessWidget {
+  const _RightBox(
+    this.right, {
+    required this.focus,
+    required this.value,
+    required this.onToggle,
+  });
+  final GroupRight right;
+  final FocusNode focus;
+  final bool? value;
+  final VoidCallback? onToggle;
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final label = right.label(l);
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: value == null ? l.corpNotKnown(label) : right.spoken(l),
+      enabled: onToggle != null,
+      checked: value,
+      onTap: onToggle,
+      child: InkWell(
+        focusNode: focus,
+        // A waiting box keeps the focus, so it stays pressable without effect.
+        onTap: onToggle ?? () {},
+        child: RightRow(label: label, detail: right.detail(l), value: value),
+      ),
     );
   }
 }

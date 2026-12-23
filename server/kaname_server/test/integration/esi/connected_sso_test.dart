@@ -25,6 +25,7 @@ import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/network/trusted_proxies.dart';
 import 'package:kaname_server/src/privacy/privacy_scope.dart'
     show CharacterRead, LiveViewer;
+import 'package:kaname_server/src/sharing/sharing_policy_store.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -311,12 +312,14 @@ void main() {
       ),
     );
     vault = serverVault.vault;
+    SharingPolicyStore(
+      ScopePolicy.parse(
+        '{"revision":1,"enabledModules":["personalSkills"],"classes":{"characterSkills":"optional"}}',
+      ),
+    ).bind(pod.pod);
     grants = ServerSsoGrants(
       sessions: sessions,
       gate: sessions.gate,
-      policy: ScopePolicy.parse(
-        '{"revision":1,"enabledModules":["personalSkills"],"classes":{"characterSkills":"optional"}}',
-      ),
       vault: serverVault,
       oauth: oauth,
       verifier: verifier,

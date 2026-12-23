@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'access_control/logic/access_visibility.dart';
 import 'access_control/logic/connected_access.dart';
 import 'access_control/ui/corp_page.dart';
+import 'access_control/ui/sharing_policy_screen.dart';
 import 'admin/admin_paths.dart';
 import 'admin/install_admin_module.dart';
 import 'esi_sso/ui/call_log_panel.dart';
@@ -37,6 +38,8 @@ final _corpModule = ShellModule(
         l.accessLegacySearch,
       ],
       headingInTopBar: true,
+      listedWhen: groupsPageListedProvider,
+      section: (l) => l.corpPeople,
       builder: (context) {
         final location = GoRouterState.of(context).uri;
         return PopScope(
@@ -47,6 +50,16 @@ final _corpModule = ShellModule(
           child: CorpPage(location: location),
         );
       },
+    ),
+    ShellPage(
+      id: 'sharing-policy',
+      path: sharingPolicyPath,
+      label: (l) => l.pageSharingPolicy,
+      synonyms: (l) => [l.areaCorp],
+      headingInTopBar: true,
+      listedWhen: policyPageListedProvider,
+      section: (l) => l.corpRules,
+      builder: (_) => const SharingPolicyScreen(),
     ),
   ],
 );

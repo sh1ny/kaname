@@ -17,6 +17,7 @@ import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/kaname_serverpod.dart';
 import 'package:kaname_server/src/privacy/privacy_scope.dart';
+import 'package:kaname_server/src/sharing/sharing_policy_store.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
@@ -98,6 +99,7 @@ final class AccessTestInstall {
   /// The real Skills grant and reading-assignment writers, on this
   /// install's sessions and clock; neither reaches CCP.
   ({ServerSsoGrants grants, SsoHandoff handoff}) writers() {
+    SharingPolicyStore(ScopePolicy.personalSkills).bind(_pod!);
     final vault = createServerEsiVault(
       _pod!,
       now: () => now,
@@ -112,7 +114,6 @@ final class AccessTestInstall {
       grants: ServerSsoGrants(
         sessions: sso,
         gate: sso.gate,
-        policy: ScopePolicy.personalSkills,
         vault: vault,
         oauth: oauth,
         verifier: verifier,

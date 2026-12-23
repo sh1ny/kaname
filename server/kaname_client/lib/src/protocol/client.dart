@@ -47,6 +47,16 @@ import 'package:kaname_client/src/protocol/esi/organisation_label.dart'
     as _izxpklwy;
 import 'package:kaname_client/src/protocol/health/health_report.dart'
     as _ipujyub9;
+import 'package:kaname_client/src/protocol/sharing/sharing_group_page.dart'
+    as _ihnkycdr;
+import 'package:kaname_client/src/protocol/sharing/sharing_policy_page.dart'
+    as _ibcn57ez;
+import 'package:kaname_client/src/protocol/sharing/sharing_policy_save.dart'
+    as _inqwxzg6;
+import 'package:kaname_client/src/protocol/sharing/sharing_policy_versions.dart'
+    as _ig53oaue;
+import 'package:kaname_client/src/protocol/sharing/sharing_rule.dart'
+    as _ird82wqr;
 import 'package:kaname_client/src/protocol/static_data/admin_answer.dart'
     as _ix017a22;
 import 'package:kaname_client/src/protocol/static_data/admin_operation_answer.dart'
@@ -228,6 +238,41 @@ class EndpointAccessControl extends _isc.EndpointRef {
       'reference': reference,
       'revision': revision,
     },
+  );
+
+  /// Reads the sharing policy in use for a person who may manage it.
+  _ida.Future<_ibcn57ez.SharingPolicyPage> sharingPolicy() =>
+      caller.callServerEndpoint<_ibcn57ez.SharingPolicyPage>(
+        'accessControl',
+        'sharingPolicy',
+        {},
+      );
+
+  /// Reads twenty versions of the policy, newest first, before [before].
+  _ida.Future<_ig53oaue.SharingPolicyVersions> sharingPolicyVersions(
+    int? before,
+  ) => caller.callServerEndpoint<_ig53oaue.SharingPolicyVersions>(
+    'accessControl',
+    'sharingPolicyVersions',
+    {'before': before},
+  );
+
+  /// Reads fifty of the groups an audience may name, after [after].
+  _ida.Future<_ihnkycdr.SharingGroupPage> sharingPolicyGroups(String? after) =>
+      caller.callServerEndpoint<_ihnkycdr.SharingGroupPage>(
+        'accessControl',
+        'sharingPolicyGroups',
+        {'after': after},
+      );
+
+  /// Saves [rules] as the version after [base], 0 when there was no policy.
+  _ida.Future<_inqwxzg6.SharingPolicySave> sharingPolicySave(
+    int base,
+    List<_ird82wqr.SharingRule> rules,
+  ) => caller.callServerEndpoint<_inqwxzg6.SharingPolicySave>(
+    'accessControl',
+    'sharingPolicySave',
+    {'base': base, 'rules': rules},
   );
 }
 

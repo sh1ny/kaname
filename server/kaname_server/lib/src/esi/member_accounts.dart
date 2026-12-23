@@ -297,11 +297,12 @@ final class MemberAccounts {
       );
     }
     if (previous != null) {
-      await SsoSessionRow.db.deleteWhere(
+      final ended = await SsoSessionRow.db.deleteWhere(
         session,
         where: (t) => t.accountId.equals(previous),
         transaction: tx,
       );
+      if (ended.isNotEmpty) open.sessionsEnded(previous);
       // The restrictive delete is also the future product-data check.
       await MemberAccountRow.db.deleteWhere(
         session,
@@ -431,7 +432,7 @@ final class MemberAccounts {
     int? expectedMain,
     int? revision,
     RemovalEffect? effect,
-  }) => session.db.transaction((tx) async {
+  }) => PrivacyScopes.transaction(session, (tx) async {
     final found = await _resolve(session, tx, viewer, character);
     if (found == null) return const ChangeRefused(denied: true);
     final (:scope, :signer, :live) = found;
@@ -547,11 +548,14 @@ final class MemberAccounts {
       ],
       transaction: tx,
     );
-    await SsoSessionRow.db.deleteWhere(
+    final ended = await SsoSessionRow.db.deleteWhere(
       session,
       where: (t) => t.identityId.equals(target.id!),
       transaction: tx,
     );
+    for (final account in {for (final row in ended) row.accountId}) {
+      open.sessionsEnded(account);
+    }
   }
 
   static Future<String> _verifier(
@@ -632,7 +636,7 @@ final class MemberAccounts {
     SessionRef viewer,
     int character,
     String proof,
-  ) => s.db.transaction((tx) async {
+  ) => PrivacyScopes.transaction(s, (tx) async {
     await s.db.unsafeExecute(
       SsoSessions.rosterStatementBudget,
       transaction: tx,

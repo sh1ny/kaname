@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kaname_app/access_control/logic/connected_access.dart';
 import 'package:kaname_app/access_control/ui/corp_page.dart';
+import 'package:kaname_app/access_control/ui/sharing_policy_screen.dart';
 import 'package:kaname_app/esi_sso/data/connected_account.dart';
 import 'package:kaname_app/esi_sso/logic/account.dart';
 import 'package:kaname_app/l10n/generated/app_localizations.dart';
@@ -22,6 +23,8 @@ import '../esi_sso/support/web_session_support.dart' show refOf;
 import '../support/test_sessions.dart';
 
 const corp = '/corp/access';
+const policyPage = '/corp/sharing-policy';
+const policyRight = 'sharing-policy.manage';
 const detail = '$corp?group=8';
 const viewerId = '9007199254740993';
 final origin = Uri.parse('https://kaname.test/api/');
@@ -134,13 +137,16 @@ final class _Viewer extends Notifier<ConnectedSession?> {
 }
 
 /// Routes through the frame's visibility binding and the generated RPC client.
-final class CorpRig {
+base class CorpRig {
   CorpRig(this.t);
   final WidgetTester t;
   late final ProviderContainer container;
   late final GoRouter router;
   bool admin = true, allowed = true, modern = true;
   bool standalone = false;
+
+  /// Whether the server knows the sharing policy, and whether the viewer has it.
+  bool offersPolicy = false, managesPolicy = false;
   Uri server = origin;
   Size surface = const Size(1280, 920);
   bool dark = false;
@@ -156,6 +162,7 @@ final class CorpRig {
       'groupAssignment',
       'groupAssignmentCheck',
       'groupSearch',
+      'sharingPolicy',
     ]) {
       tab.server.routes['/api/accessControl/$method'] = _answer;
     }
@@ -184,8 +191,16 @@ final class CorpRig {
   http.Response summary() => reply({
     'accountId': viewerId,
     'status': 'ok',
-    'capabilityIds': [if (admin && allowed) 'access.admin'],
-    'ordinaryCapabilities': [if (admin && allowed) 'static-data.admin'],
+    'capabilityIds': [
+      if (admin && allowed) 'access.admin',
+      if (managesPolicy) policyRight,
+    ],
+    'ordinaryCapabilities': [
+      if (admin && allowed) ...[
+        if (offersPolicy) policyRight,
+        'static-data.admin',
+      ],
+    ],
     'managesGroups': allowed,
     if (modern) 'groupProtocol': 1,
   });
@@ -211,6 +226,7 @@ final class CorpRig {
       'groupPeople' => peopleOf([
         if (data['role'] == 'member') person('First member', admin: admin),
       ], admin: admin),
+      'sharingPolicy' => reply({'status': 'ok', 'groups': <Fields>[]}),
       _ => failure(404),
     };
   }
@@ -261,6 +277,10 @@ final class CorpRig {
         GoRoute(
           path: corp,
           builder: (_, state) => Scaffold(body: CorpPage(location: state.uri)),
+        ),
+        GoRoute(
+          path: policyPage,
+          builder: (_, _) => const Scaffold(body: SharingPolicyScreen()),
         ),
       ],
     );

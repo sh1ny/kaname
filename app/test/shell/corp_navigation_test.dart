@@ -185,6 +185,128 @@ void main() {
       },
     );
   }
+  for (final policy in [true, false]) {
+    testWidgets(
+      'each single right lists and opens only its own Corp page: policy=$policy',
+      (t) async {
+        final (own, other) = policy ? (policyPage, corp) : (corp, policyPage);
+        await withInstallAdmin(
+          t,
+          location: '/',
+          grants: [if (policy) policyRight],
+          configure: (f) => f.summary = () => f.accessAnswer(
+            manages: !policy,
+            rights: [if (policy) policyRight],
+          ),
+          run: (f) async {
+            await t.pumpAndSettle();
+            await t.tap(find.byKey(ShellKeys.rail('corp')));
+            await t.pumpAndSettle();
+            expect(_uri(f).path, own);
+            expect(find.byKey(ValueKey(own)), findsOneWidget);
+            expect(find.byKey(ValueKey(other)), findsNothing);
+            expect(find.text('Rules'), policy ? findsOneWidget : findsNothing);
+            expect(find.text('People'), policy ? findsNothing : findsOneWidget);
+            f.shell.router.go(other);
+            await t.pumpAndSettle();
+            expect(find.text("You can't open this page"), findsOneWidget);
+            expect(find.text(policy ? _title : 'Sharing policy'), findsNothing);
+            expect(find.byKey(ValueKey(other)), findsNothing);
+            expect(f.count('groupIndex'), policy ? 0 : 1);
+            await t.tap(find.byKey(ShellKeys.rail('corp')));
+            await t.pumpAndSettle();
+            expect(_uri(f).path, own);
+
+            // A refusal isn't the place to come back to.
+            f.shell.router.go(other);
+            await t.pumpAndSettle();
+            await t.tap(find.byKey(ShellKeys.rail('settings')));
+            await t.pumpAndSettle();
+            await t.tap(find.byKey(ShellKeys.rail('corp')));
+            await t.pumpAndSettle();
+            expect(_uri(f).path, own);
+          },
+        );
+      },
+    );
+  }
+  for (final phone in [true, false]) {
+    testWidgets(
+      'the sharing policy right alone lists Corp and never Admin: phone=$phone',
+      (t) async {
+        await withInstallAdmin(
+          t,
+          location: '/',
+          size: phone ? _phone : _wide,
+          grants: [policyRight],
+          configure: (f) =>
+              f.summary = () =>
+                  f.accessAnswer(manages: false, rights: [policyRight]),
+          run: (f) async {
+            await t.pumpAndSettle();
+            Finder nav(String id) =>
+                find.byKey(phone ? ShellKeys.bar(id) : ShellKeys.rail(id));
+            expect(nav('corp'), findsOneWidget);
+            expect(nav('admin'), findsNothing);
+            expect(find.byKey(ShellKeys.more('admin')), findsNothing);
+            await t.tap(nav('corp'));
+            await t.pumpAndSettle();
+            expect(_uri(f).path, policyPage);
+            expect(
+              find.byKey(phone ? ShellKeys.pageTitle : ShellKeys.crumb(1)),
+              findsOneWidget,
+            );
+          },
+        );
+      },
+    );
+  }
+  testWidgets('both rights list both Corp pages under their sections', (
+    t,
+  ) async {
+    await withInstallAdmin(
+      t,
+      location: corp,
+      grants: ['access.admin', policyRight],
+      run: (f) async {
+        await t.pumpAndSettle();
+        final rules = find.byKey(const ValueKey(policyPage));
+        expect(
+          [
+            for (final entry in [
+              find.text('People'),
+              find.byKey(const ValueKey(corp)),
+              find.text('Rules'),
+              rules,
+            ])
+              t.getTopLeft(entry).dy,
+          ],
+          orderedEquals(
+            [
+              for (final entry in [
+                find.text('People'),
+                find.byKey(const ValueKey(corp)),
+                find.text('Rules'),
+                rules,
+              ])
+                t.getTopLeft(entry).dy,
+            ]..sort(),
+          ),
+        );
+        await t.tap(rules);
+        await t.pumpAndSettle();
+        expect(_uri(f).path, policyPage);
+        await t.tap(find.byKey(ShellKeys.rail('settings')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(ShellKeys.rail('corp')));
+        await t.pumpAndSettle();
+        expect(_uri(f).path, policyPage);
+        await t.tap(find.byKey(ShellKeys.rail('corp')));
+        await t.pumpAndSettle();
+        expect(_uri(f).path, corp);
+      },
+    );
+  });
   for (final accepted in [false, true]) {
     testWidgets(
       'the old address never names a restricted destination before admission: accepted=$accepted',

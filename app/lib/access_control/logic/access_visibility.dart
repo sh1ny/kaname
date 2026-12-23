@@ -3,8 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// The original bookmark, resolved only once the sign-in gate opens.
 const accessManagementPath = '/settings/access';
 
-/// The only shipped Corp destination.
+/// Groups and access, the first Corp page.
 const corpPath = '/corp/access';
+
+/// Sharing policy, the second Corp page.
+const sharingPolicyPath = '/corp/sharing-policy';
+
+/// Whether [path] is one of the Corp pages, with or without a chosen group.
+bool isCorpDestination(String path) =>
+    path == corpPath ||
+    path.startsWith('$corpPath?group=') ||
+    path == sharingPolicyPath;
 
 /// Canonical group key, or the empty string for a malformed selection.
 String? corpGroup(Uri uri) {
@@ -36,8 +45,7 @@ const adminLandingPath = '/admin';
 
 /// Whether visiting [path] requires fresh access confirmation.
 bool isAccessDestination(String path) =>
-    path == corpPath ||
-    path.startsWith('$corpPath?group=') ||
+    isCorpDestination(path) ||
     path == adminLandingPath ||
     path.startsWith('$adminLandingPath/');
 

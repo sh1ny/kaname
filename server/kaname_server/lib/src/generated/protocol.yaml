@@ -12,6 +12,10 @@ accessControl:
   - groupCheck:
   - groupAssignment:
   - groupAssignmentCheck:
+  - sharingPolicy:
+  - sharingPolicyVersions:
+  - sharingPolicyGroups:
+  - sharingPolicySave:
 esiCallLog:
   - ownRows:
   - routeCounts:

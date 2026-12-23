@@ -81,6 +81,80 @@ final class AccessGroupStore {
     );
   }
 
+  /// The ordinary groups among [ids], in name order, for the sharing policy.
+  ///
+  /// Skips an ID that names no ordinary group. Groups of one name carry their
+  /// place among the active ones. Holds nothing about members or managers.
+  static Future<List<SharingGroup>> sharingGroups(
+    Session session,
+    Transaction tx,
+    Iterable<String> ids,
+  ) async {
+    final wanted = [for (final id in ids) ?memberWireId(id)];
+    if (wanted.isEmpty) return const [];
+    final rows = await session.db.unsafeQuery(
+      '''
+      WITH active AS ($_activeGroups)
+      SELECT g.id,g.label,g."archivedAt" IS NOT NULL,a.ordinal,a.total
+        FROM access_group g LEFT JOIN active a ON a.id=g.id
+       WHERE g."systemKey" IS NULL
+         AND g.id IN (SELECT value::bigint FROM jsonb_array_elements_text(@ids::jsonb))
+       ORDER BY lower(g.label) COLLATE "C",g.id
+      ''',
+      parameters: QueryParameters.named({'ids': jsonEncode(wanted)}),
+      transaction: tx,
+    );
+    return [for (final row in rows) _sharingGroup(row)];
+  }
+
+  /// One part of the active ordinary groups, in name order after the group
+  /// [after]; `null` when [after] is malformed.
+  static Future<SharingGroupPage?> sharingGroupPage(
+    Session session,
+    Transaction tx,
+    String? after,
+  ) async {
+    final cursor = after == null ? null : memberWireId(after);
+    if (after != null && cursor == null) return null;
+    final rows = await session.db.unsafeQuery(
+      '''
+      WITH active AS ($_activeGroups)
+      SELECT id,label,false,ordinal,total FROM active
+       WHERE @after::bigint IS NULL OR (lower(label) COLLATE "C",id) >
+         (SELECT lower(label) COLLATE "C",id FROM access_group WHERE id=@after)
+       ORDER BY lower(label) COLLATE "C",id LIMIT ${_pageSize + 1}
+      ''',
+      parameters: QueryParameters.named({'after': cursor}),
+      transaction: tx,
+    );
+    final groups = [for (final row in rows.take(_pageSize)) _sharingGroup(row)];
+    return SharingGroupPage(
+      status: AccessStatus.ok,
+      groups: groups,
+      next: rows.length > _pageSize ? groups.last.id : null,
+    );
+  }
+
+  /// Every active ordinary group with its place among those of its name.
+  static const _activeGroups = '''
+    SELECT id,label,
+      row_number() OVER (PARTITION BY lower(label) COLLATE "C" ORDER BY id) AS ordinal,
+      count(*) OVER (PARTITION BY lower(label) COLLATE "C") AS total
+      FROM access_group WHERE "archivedAt" IS NULL AND "systemKey" IS NULL
+  ''';
+
+  static SharingGroup _sharingGroup(List<Object?> row) {
+    final [id, label, archived, ordinal, total] = row;
+    final several = total is int && total > 1;
+    return SharingGroup(
+      id: '$id',
+      label: label! as String,
+      archived: archived! as bool,
+      ordinal: several ? ordinal! as int : null,
+      total: several ? total : null,
+    );
+  }
+
   /// Returns presentation data for the exact connected session.
   Future<AccessSummary> summary(Session session) async {
     final gate = CapabilityGate.forPod(session.serverpod);

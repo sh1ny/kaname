@@ -122,16 +122,16 @@ Both modes SHALL accept only a correctly signed CCP access JWT verified against 
 
 ### Requirement: Configured scope policy fails closed
 
-Authorization SHALL request only enabled modules' declared scopes allowed by current policy. Optional classes require matching recorded consent. An explicit Allow for one connected target MAY record consent on that attempt alone. Only success commits it for reads. Missing policy or consent grants nothing. Callback or refresh SHALL NOT extend the allowed grant. Changed policy or consent requires fresh approval for affected access.
+Authorization SHALL request only enabled modules' declared scopes allowed by the organisation's saved sharing policy. Optional classes require matching recorded consent. An explicit Allow for one connected target MAY record consent on that attempt alone. Only success commits it for reads. Missing policy or consent grants nothing. Callback or refresh SHALL NOT extend the allowed grant. Changed policy or consent requires fresh approval for affected access.
 
 #### Scenario: Enabled module and permitted classes
 
-- **WHEN** an enabled module declares scopes for a required class and for an optional class with a recorded opt-in for the same character and policy revision
+- **WHEN** an enabled module declares scopes for a required class and for an optional class with a recorded opt-in for the same character and the same Skills level
 - **THEN** the request contains those scopes exactly once and excludes disabled-module and never-requested scopes
 
 #### Scenario: Missing policy or optional opt-in
 
-- **WHEN** policy has no rule for a declared class, or marks it optional with neither a matching recorded opt-in nor an explicit Allow on this attempt
+- **WHEN** no policy is saved and no valid server setting waits to be copied, or the policy in force has no rule for a declared class, or marks it optional with neither a matching recorded opt-in nor an explicit Allow on this attempt
 - **THEN** neither mode requests its scope
 - **AND** no read exercises an optional scope without a matching committed opt-in
 
@@ -142,7 +142,7 @@ Authorization SHALL request only enabled modules' declared scopes allowed by cur
 
 #### Scenario: Grant differs from the permitted request
 
-- **WHEN** a signed access token contains an unrequested scope, or a granted scope becomes forbidden before use
+- **WHEN** a signed access token contains an unrequested scope, or a granted scope is forbidden before the read is admitted
 - **THEN** the server or native runtime refuses to use that authorization and does not dispatch the scoped call
 
 #### Scenario: Optional permission with no previous consent
@@ -575,7 +575,7 @@ Transfer SHALL NOT change the holder assignment, generation or proof. The server
 
 ### Requirement: Sign-in requests identity only
 
-A connected or native sign-in, and a link of another character, SHALL request no ESI scope from CCP. Only a separate permission request for an enabled module SHALL request scopes, under the configured policy.
+A connected or native sign-in, and a link of another character, SHALL request no ESI scope from CCP. Only a separate permission request for an enabled module SHALL request scopes, under the saved sharing policy.
 
 #### Scenario: Plain sign-in
 

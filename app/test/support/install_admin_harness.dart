@@ -61,16 +61,19 @@ final class InstallAdminHarness {
 
   FutureOr<http.Response> Function()? summary;
   FutureOr<http.Response> Function(String, Fields)? group;
-  http.Response accessAnswer({bool manages = true}) => adminReply(
-    AccessSummary(
-      status: AccessStatus.ok,
-      accountId: _account,
-      capabilityIds: manages ? grants : [],
-      managesGroups: manages,
-      ordinaryCapabilities: const [],
-      groupProtocol: 1,
-    ),
-  );
+
+  /// The viewer's access. [rights] replaces the grants the fixture began with.
+  http.Response accessAnswer({bool manages = true, List<String>? rights}) =>
+      adminReply(
+        AccessSummary(
+          status: AccessStatus.ok,
+          accountId: _account,
+          capabilityIds: rights ?? (manages ? grants : []),
+          managesGroups: manages,
+          ordinaryCapabilities: const [],
+          groupProtocol: 1,
+        ),
+      );
   FutureOr<http.Response> Function()? sweep;
   FutureOr<http.Response> Function(Map<String, Object?>)? policy;
   FutureOr<http.Response> Function(String, Map<String, Object?>)?
@@ -153,6 +156,13 @@ final class InstallAdminHarness {
               if (raw['role'] == 'member')
                 person('First member', admin: grants.contains('access.admin')),
             ], admin: grants.contains('access.admin')),
+      'sharingPolicy' => adminReply(
+        SharingPolicyPage(
+          status: AccessStatus.ok,
+          groups: const [],
+          historyDays: 7,
+        ),
+      ),
       'affiliationSweep' =>
         sweep?.call() ??
             adminReply(

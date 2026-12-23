@@ -102,7 +102,9 @@ final class Corp extends Notifier<CorpView> {
   int _changes = 0;
   final _pages = <GroupRole, Object>{};
   bool get sending => _sending;
-  late bool offersStatic;
+
+  /// The ordinary rights the server offers, which are the ones with a box.
+  late List<GroupRight> offered;
   bool get _admin => _scope.access.allows(accessAdminPermission);
   AccessReady get _currentGrant =>
       ref.read(connectedAccessProvider) as AccessReady;
@@ -113,9 +115,7 @@ final class Corp extends Notifier<CorpView> {
     final scope = ref.watch(corpScopeProvider);
     if (scope == null) return const CorpView();
     _scope = scope;
-    offersStatic = scope.access.summary.ordinaryCapabilities.contains(
-      staticDataAdminPermission,
-    );
+    offered = GroupRight.among(scope.access.summary.ordinaryCapabilities);
     if (scope.group == '' ||
         scope.group != null &&
             scope.access.refusedGroup == scope.group &&
@@ -440,9 +440,7 @@ final class Corp extends Notifier<CorpView> {
         return null;
       }
       if (!sameRights) frame.updateCorpRights(granted);
-      offersStatic = granted.ordinaryCapabilities.contains(
-        staticDataAdminPermission,
-      );
+      offered = GroupRight.among(granted.ordinaryCapabilities);
       if (result.status == AccessStatus.ok) {
         _changes++;
         state = CorpView(

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:kaname_app/access_control/ui/sharing_parts.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'corp_support.dart';
@@ -142,7 +143,7 @@ void main() {
         expect(find.text('Renamed to Maps.'), findsOneWidget);
         await r.tap(_right);
         expect(find.text('Saved'), findsOneWidget);
-        expect(t.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+        expect(t.widget<SharingTick>(find.byType(SharingTick)).value, isTrue);
         expect(r.sent('groupRight').single['revision'], 'r2');
         expect(find.text('Check'), findsNothing);
       });
@@ -354,10 +355,10 @@ void main() {
           'enabled': true,
           'revision': 'r1',
         });
-        expect(t.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+        expect(t.widget<SharingTick>(find.byType(SharingTick)).value, isTrue);
         hold.complete(reply({'status': 'busy'}));
         await t.pumpAndSettle();
-        expect(t.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+        expect(t.widget<SharingTick>(find.byType(SharingTick)).value, isFalse);
         expect(find.text('The box shows what is in force.'), findsOneWidget);
         r.replies['groupRight'] = (_) => _ok();
         r.replies['groupIndex'] = (_) => pageOf([
@@ -369,9 +370,64 @@ void main() {
         r.replies['groupIndex'] = (_) =>
             pageOf([groupRow('8', 'Data team')], revision: 'r3');
         await r.tap(_right);
-        expect(t.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+        expect(t.widget<SharingTick>(find.byType(SharingTick)).value, isFalse);
         expect(r.sent('groupRight').last['enabled'], isFalse);
         expect(r.sent('groupRight').last['revision'], 'r2');
+      });
+    },
+  );
+  testWidgets(
+    'the sharing policy box saves, undoes and checks a lost reply on its own',
+    (t) async {
+      const label = 'Manage sharing policy';
+      final r = CorpRig(t)..offersPolicy = true;
+      void now(List<String> grants) =>
+          r.replies['groupIndex'] = (_) =>
+              pageOf([groupRow('8', 'Data team', grants: grants)]);
+      List<bool?> boxes() => [
+        for (final box in t.widgetList<SharingTick>(find.byType(SharingTick)))
+          box.value,
+      ];
+      now([_grant]);
+      r.replies['groupRight'] = (_) => _ok();
+      await r.open(detail, () async {
+        expect(boxes(), [false, true]);
+        now([_grant, policyRight]);
+        await r.tap(label);
+        expect(r.sent('groupRight').single, {
+          'groupId': '8',
+          'right': policyRight,
+          'enabled': true,
+          'revision': 'r1',
+        });
+        expect(find.text('Saved'), findsOneWidget);
+        expect(boxes(), [true, true]);
+        expect(focused(t, label), isTrue);
+        now([_grant]);
+        await r.tap(label);
+        expect(r.sent('groupRight').last['enabled'], isFalse);
+        expect(boxes(), [false, true]);
+        r.replies['groupRight'] = (_) => failure();
+        await r.tap(label);
+        expect(
+          find.bySemanticsLabel('Manage sharing policy, not known'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Data team may or may not be able to manage the sharing policy now.',
+          ),
+          findsOneWidget,
+        );
+        expect(boxes(), [true]);
+        await r.tap(_right);
+        expect(r.sent('groupRight'), hasLength(3));
+        now([_grant, policyRight]);
+        r.replies['groupCheck'] = (_) => _ok();
+        await r.tap('Check');
+        expect(find.text('Checked. The change was saved.'), findsOneWidget);
+        expect(boxes(), [true, true]);
+        expect(r.sent('groupRight'), hasLength(3));
       });
     },
   );
@@ -392,7 +448,7 @@ void main() {
       await r.tap(_right);
       expect(find.text('The server refused this change.'), findsOneWidget);
       expect(find.text(_right), findsNothing);
-      expect(find.byType(Checkbox), findsNothing);
+      expect(find.byType(SharingTick), findsNothing);
       expect(focused(t, 'What this group may do'), isTrue);
     });
   });
@@ -425,7 +481,7 @@ void main() {
             ),
             findsOneWidget,
           );
-          expect(t.widget<Checkbox>(find.byType(Checkbox)).value, saved);
+          expect(t.widget<SharingTick>(find.byType(SharingTick)).value, saved);
           expect(r.sent('groupRight'), hasLength(1));
           expect(find.text('Maps'), findsOneWidget);
         });
@@ -444,7 +500,7 @@ void main() {
         ], revision: 'r9');
         await r.tap(_right);
         expect(find.text('Other'), findsOneWidget);
-        expect(t.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+        expect(t.widget<SharingTick>(find.byType(SharingTick)).value, isTrue);
         expect(r.sent('groupRight'), hasLength(1));
         await r.tap(_right);
         expect(r.sent('groupRight').last['revision'], 'r9');

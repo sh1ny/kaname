@@ -1,4 +1,5 @@
 import 'package:kaname_server/src/access_control/capability_catalogue.dart';
+import 'package:kaname_server/src/access_control/capability_gate.dart';
 import 'package:kaname_server/src/kaname_serverpod.dart';
 import 'package:test/test.dart';
 
@@ -16,6 +17,22 @@ void main() {
         const Capability('first.change', CapabilityKind.administrator),
       ]),
       throwsStateError,
+    );
+  });
+
+  test('The server declares both ordinary rights', () {
+    final pod = KanameServerpod(['--mode', 'test'], environment: const {});
+    final catalogue = CapabilityGate.forPod(pod)!.catalogue;
+    expect(
+      [
+        for (final right in catalogue.declarations)
+          if (right.kind == CapabilityKind.ordinary) right.id,
+      ],
+      ['static-data.admin', 'sharing-policy.manage'],
+    );
+    expect(
+      catalogue.lookup('sharing-policy.manage')?.protectedGroupGrant,
+      isTrue,
     );
   });
 

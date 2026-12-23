@@ -29,7 +29,6 @@ void main() {
     addTearDown(cookies.close);
     MemberRosterStore.install(
       cookies.pod.pod,
-      null,
       OrganisationLabels(
         now: () => cookies.now,
         lookup: (_) async => (name: 'North', ticker: 'N'),
@@ -65,7 +64,6 @@ void main() {
     // A fresh resolver per batch: a cached label would start no batch.
     MemberRosterStore.install(
       cookies.pod.pod,
-      null,
       OrganisationLabels(
         now: () => cookies.now,
         lookup: (_) async => (name: 'North', ticker: 'N'),

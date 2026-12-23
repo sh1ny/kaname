@@ -237,6 +237,56 @@ void main() {
       }
     }
   }
+  for (final both in [true, false]) {
+    testWidgets(
+      'remove and archive questions name the sharing policy right: both=$both',
+      (t) async {
+        final r = CorpRig(t)..offersPolicy = true;
+        const policy = 'manage the sharing policy';
+        final what = both ? 'manage static data and $policy' : policy;
+        final rows = [
+          for (var i = 1; i <= 14; i++) person(i == 1 ? 'Orrin' : 'Pilot $i'),
+        ];
+        _rows(r, rows);
+        final group = groupRow(
+          '8',
+          'Data team',
+          count: 14,
+          grants: [if (both) 'static-data.admin', policyRight],
+        );
+        r.replies['groupIndex'] = (_) => pageOf([group]);
+        await r.open(detail, () async {
+          await t.tap(find.text('Remove').first);
+          await t.pumpAndSettle();
+          expect(
+            find.text('Data team lets its members $what.'),
+            findsOneWidget,
+          );
+          await r.tap('Cancel');
+          await r.tap('Archive group');
+          expect(
+            find.text(
+              'The group lets its 14 members $what. That ends, but something else, such as another group, may still give them the same.',
+            ),
+            findsOneWidget,
+          );
+          await r.tap('Cancel');
+          _rows(r, [person('Orrin')], role: _admin);
+          await r.container.read(connectedAccessProvider.notifier).refresh();
+          await t.pumpAndSettle();
+          await r.tap('Remove');
+          expect(find.text(policy), findsOneWidget);
+          await r.tap('Cancel');
+          r.offersPolicy = false;
+          await r.container.read(connectedAccessProvider.notifier).refresh();
+          await t.pumpAndSettle();
+          await r.tap('Remove');
+          expect(find.text(policy), findsNothing);
+          expect(find.text('manage static data'), findsOneWidget);
+        });
+      },
+    );
+  }
   testWidgets('an empty grant set has no conditional entry warning', (t) async {
     final r = CorpRig(t);
     _rows(r, [person('Guest', state: 'none')], grants: false);

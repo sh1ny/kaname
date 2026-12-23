@@ -102,8 +102,8 @@ final class MemberRankQuery extends ExactProjectionQuery<int> {
 }
 
 /// Whether every subject of a scoped read is still on the live account, on
-/// the same ownership generation, and unblocked where its read required it
-/// (design D4): the send-time check's column of the live-session statement.
+/// the same ownership generation and membership revision, and unblocked where
+/// its read required it (design D4): the send-time check's column of the live-session statement.
 final class SubjectsCurrentQuery extends ExactProjectionQuery<bool> {
   /// Checks each of [subjects] once.
   factory SubjectsCurrentQuery(List<ScopedSubject> subjects) {
@@ -112,7 +112,8 @@ final class SubjectsCurrentQuery extends ExactProjectionQuery<bool> {
     final each = [
       for (final (index, subject) in distinct.indexed)
         '(i."characterId" = @sc$index::bigint '
-            'AND i."ownershipGeneration" = @sg$index::bigint'
+            'AND i."ownershipGeneration" = @sg$index::bigint '
+            'AND i."membershipRevision" = @sm$index::bigint'
             '${subject.requireUnblocked ? ' AND NOT i."blocked"' : ''})',
     ];
     return SubjectsCurrentQuery._(
@@ -124,6 +125,7 @@ final class SubjectsCurrentQuery extends ExactProjectionQuery<bool> {
         for (final (index, subject) in distinct.indexed) ...{
           'sc$index': subject.character,
           'sg$index': subject.generation,
+          'sm$index': subject.membership,
         },
       },
     );
@@ -1067,7 +1069,7 @@ final class SsoSessions {
     );
     final now = (time.single.single as DateTime).toUtc();
     // Keep the seven most recently used sessions, newest first on a tie.
-    await session.db.unsafeExecute(
+    final evicted = await session.db.unsafeExecute(
       '''
       DELETE FROM esi_session WHERE id IN (
         SELECT id FROM esi_session
@@ -1078,6 +1080,7 @@ final class SsoSessions {
       parameters: QueryParameters.named({'signer': signer, 'now': now}),
       transaction: transaction,
     );
+    if (evicted > 0) open.sessionsEnded(member);
     if (!admit()) return abort(null);
     final bearer = newOAuthProof();
     final digest = ssoDigest(bearer);
@@ -1293,11 +1296,14 @@ final class SsoSessions {
           await firstRemaining(unblocked: false);
       await replaceMain(open, account, main);
     }
-    await SsoSessionRow.db.deleteWhere(
+    final ended = await SsoSessionRow.db.deleteWhere(
       session,
       where: (t) => t.identityId.equals(id),
       transaction: tx,
     );
+    for (final account in {for (final row in ended) row.accountId}) {
+      open.sessionsEnded(account);
+    }
     await SsoOptInRow.db.deleteWhere(
       session,
       where: (t) => t.identityId.equals(id),

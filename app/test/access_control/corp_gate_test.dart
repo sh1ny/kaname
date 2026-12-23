@@ -7,7 +7,8 @@ import 'package:kaname_app/access_control/logic/corp.dart';
 import 'package:kaname_app/esi_sso/logic/session_gate.dart';
 import 'package:kaname_app/shell/ui/shell_keys.dart';
 import 'package:kaname_app/static_data/ui/quick_search_keys.dart';
-import 'package:material_ui/material_ui.dart' show AppLifecycleState;
+import 'package:material_ui/material_ui.dart'
+    show AppLifecycleState, Size, ValueKey;
 
 import '../support/install_admin_harness.dart';
 import '../support/test_sessions.dart';
@@ -367,6 +368,106 @@ void main() {
             closed();
             expect(r.sent('groupPeople'), hasLength(1));
           }
+        });
+      },
+    );
+  }
+
+  testWidgets(
+    'the policy address without the right gives the unnamed refusal',
+    (t) async {
+      await withInstallAdmin(
+        t,
+        grants: [],
+        location: policyPage,
+        configure: (f) => f.summary = () => f.accessAnswer(manages: false),
+        run: (f) async {
+          await t.pumpAndSettle();
+          expect(find.text(denied), findsOneWidget);
+          expect(find.text('Sharing policy'), findsNothing);
+          expect(find.bySemanticsLabel(RegExp('[Ss]haring')), findsNothing);
+          expect(f.count('sharingPolicy'), 0);
+          expect(find.byKey(ShellKeys.rail('corp')), findsNothing);
+          await t.tap(find.text('Go to the start page'));
+          await t.pumpAndSettle();
+          expect(
+            f.shell.router.routerDelegate.state.uri.path,
+            '/settings/appearance',
+          );
+        },
+      );
+    },
+  );
+  for (final phone in [false, true]) {
+    testWidgets(
+      'losing the last Corp right on the policy page removes Corp: phone=$phone',
+      (t) async {
+        await withInstallAdmin(
+          t,
+          grants: [policyRight],
+          location: policyPage,
+          size: phone ? const Size(390, 844) : const Size(1440, 900),
+          configure: (f) =>
+              f.summary = () =>
+                  f.accessAnswer(manages: false, rights: [policyRight]),
+          run: (f) async {
+            await t.pumpAndSettle();
+            final nav = find.byKey(
+              phone ? ShellKeys.bar('corp') : ShellKeys.rail('corp'),
+            );
+            if (phone) {
+              await t.tap(find.byKey(ShellKeys.drawerToggle));
+              await t.pumpAndSettle();
+            }
+            expect(nav, findsOneWidget);
+            expect(find.byKey(const ValueKey(policyPage)), findsOneWidget);
+            final waiting = Completer<http.Response>();
+            f.summary = () => waiting.future;
+            final check = f.shell.container
+                .read(connectedAccessProvider.notifier)
+                .refresh();
+            await t.pumpAndSettle();
+            expect(nav, findsOneWidget);
+            expect(find.text(checking), findsOneWidget);
+            expect(find.text('Sharing policy'), findsNothing);
+            waiting.complete(f.accessAnswer(manages: false));
+            await check;
+            await t.pumpAndSettle();
+            expect(nav, findsNothing);
+            expect(find.byKey(ShellKeys.more('corp')), findsNothing);
+            expect(find.byKey(const ValueKey(policyPage)), findsNothing);
+            expect(find.text('Sharing policy'), findsNothing);
+            expect(
+              find.text("You can't open this page any more"),
+              findsOneWidget,
+            );
+          },
+        );
+      },
+    );
+  }
+  for (final keepsGroups in [false, true]) {
+    testWidgets(
+      'losing the policy right reads the account again only when no Corp right is left: keepsGroups=$keepsGroups',
+      (t) async {
+        final r = CorpRig(t)
+          ..admin = false
+          ..allowed = keepsGroups
+          ..managesPolicy = true;
+        final server = r.web().server;
+        await r.open(policyPage, () async {
+          final before = server.to('/auth/esi/viewer').length;
+          r.managesPolicy = false;
+          await r.container.read(connectedAccessProvider.notifier).refresh();
+          await t.pumpAndSettle();
+          expect(
+            find.textContaining("can't open this page any more"),
+            findsOneWidget,
+          );
+          expect(
+            server.to('/auth/esi/viewer').length,
+            before + (keepsGroups ? 0 : 1),
+          );
         });
       },
     );

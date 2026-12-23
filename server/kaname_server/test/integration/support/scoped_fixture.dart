@@ -312,8 +312,12 @@ final class ScopedFixture {
     Future<void> Function(List<int> value)? afterRead,
   }) => (scope, session, transaction) async {
     final rows = await scope.query(session, '''
-      SELECT r.id, r."characterId", r."ownershipGeneration"
-      FROM ${scope.table(PersonalTable.esiCallLogEntry)} AS r ORDER BY r.id
+      SELECT r.id, r."characterId", r."ownershipGeneration",
+             i."membershipRevision"
+      FROM ${scope.table(PersonalTable.esiCallLogEntry)} AS r
+      JOIN ${scope.table(PersonalTable.esiIdentity)} AS i
+        ON i."characterId" = r."characterId"
+      ORDER BY r.id
       ''', transaction: transaction);
     final value = [for (final row in rows) row[0]! as int];
     await afterRead?.call(value);
@@ -322,6 +326,7 @@ final class ScopedFixture {
         (
           character: row[1]! as int,
           generation: row[2]! as int,
+          membership: row[3]! as int,
           requireUnblocked: true,
         ),
     ]);
@@ -352,8 +357,15 @@ final class ScopedFixture {
     LiveViewer viewer, {
     ScopedReader<List<int>>? reader,
     ScopedDeliveryHooks? hooks,
+    DataClass dataClass = DataClass.charactersAndAlts,
     SettlementGate? gate,
-  }) => switch (admit(viewer, reader: reader, hooks: hooks, gate: gate)) {
+  }) => switch (admit(
+    viewer,
+    reader: reader,
+    hooks: hooks,
+    dataClass: dataClass,
+    gate: gate,
+  )) {
     ScopedAdmitted(:final stream) => Inbox(stream),
     ScopedRefused(:final reason) => throw TestFailure('Refused: $reason'),
   };

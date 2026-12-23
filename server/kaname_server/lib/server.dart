@@ -17,6 +17,7 @@ import 'src/privacy/privacy_scope.dart';
 import 'src/privacy/privacy_threshold.dart';
 import 'src/privacy/scoped_binding.dart';
 import 'src/realtime/server_clock.dart';
+import 'src/sharing/sharing_policy_store.dart';
 import 'src/static_data/bundle_announcement_runtime.dart';
 import 'src/static_data/bundle_announcer_start.dart';
 import 'src/static_data/bundle_route.dart';
@@ -162,6 +163,7 @@ Future<void> serve(
   announcer.armFirstInstall();
   await pod.start();
   scoped.start();
+  await SharingPolicyStore.forPod(pod)?.importAtStart(pod);
   StaticDataAccess.forPod(pod);
   startBundleAnnouncer(pod, announcer);
   startStaticData(pod);

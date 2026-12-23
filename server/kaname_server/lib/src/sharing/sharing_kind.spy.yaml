@@ -1,0 +1,11 @@
+### A kind of member data that a sharing policy may share.
+###
+### Each value names one shareable data class of the privacy module.
+enum: SharingKind
+serialized: byName
+values:
+  - charactersAndAlts
+  - corporationAndAlliance
+  - memberStateAndGroups
+  - esiRequestHistory
+  - skills

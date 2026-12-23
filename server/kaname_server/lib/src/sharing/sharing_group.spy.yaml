@@ -1,0 +1,10 @@
+### A group as the sharing policy names it; never its members, managers or
+### how many there are.
+class: SharingGroup
+fields:
+  id: String
+  label: String
+  archived: bool
+  ### Its place among active groups of the same name, when there are several.
+  ordinal: int?
+  total: int?

@@ -82,7 +82,6 @@ void main() {
     await install.db(
       (s) async => MemberRosterStore.install(
         s.serverpod,
-        null,
         OrganisationLabels(
           now: () => install.now,
           lookup: (_) async {
@@ -189,7 +188,7 @@ void main() {
         },
       );
       await install.db(
-        (s) async => MemberRosterStore.install(s.serverpod, null, resolver),
+        (s) async => MemberRosterStore.install(s.serverpod, resolver),
       );
       final account = int.parse(admin.account);
       final session = int.parse(admin.auth.authId);
@@ -230,7 +229,7 @@ void main() {
       },
     );
     await install.db(
-      (s) async => MemberRosterStore.install(s.serverpod, null, resolver),
+      (s) async => MemberRosterStore.install(s.serverpod, resolver),
     );
     final account = int.parse(admin.account);
     final session = int.parse(admin.auth.authId);

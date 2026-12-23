@@ -1,0 +1,7 @@
+### A part of the groups an audience may name, in name order.
+class: SharingGroupPage
+fields:
+  status: AccessStatus
+  groups: List<SharingGroup>
+  ### Reads the next part; absent at the end.
+  next: String?

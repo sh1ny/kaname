@@ -36,12 +36,24 @@ final adminNavigationGrantsProvider = Provider<Set<String>?>((ref) {
 
 /// Navigation alone may keep its position during a same-viewer check.
 final corpAdmissionProvider = Provider<({bool listed, bool confirmed})>((ref) {
-  final access = ref.watch(connectedAccessProvider);
-  final confirmed = access is AccessReady && access.summary.managesGroups;
+  final listed = ref.watch(corpPagesProvider) != noCorpPages;
   return (
-    listed: confirmed || access is AccessLoading && access.previousManagement,
-    confirmed: confirmed,
+    listed: listed,
+    confirmed: listed && ref.watch(connectedAccessProvider) is AccessReady,
   );
+});
+
+/// The first Corp page the viewer may open now; null is not authority.
+final corpLandingPageProvider = Provider<ShellPage?>((ref) {
+  if (!ref.watch(corpAdmissionProvider).confirmed) return null;
+  return ref
+      .watch(areaRegistryProvider)
+      .areas
+      .where((area) => area.id == BuiltInArea.corp.id)
+      .firstOrNull
+      ?.pages
+      .where((page) => page.listedWhen == null || ref.watch(page.listedWhen!))
+      .firstOrNull;
 });
 
 /// The areas the frame shows now, in rail order.

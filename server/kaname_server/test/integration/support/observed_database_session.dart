@@ -190,6 +190,19 @@ final class _ObservedTransaction implements Database {
   }
 
   @override
+  Future<List<T>> insert<T extends TableRow<dynamic>>(
+    List<T> rows, {
+    Transaction? transaction,
+    bool noReturn = false,
+    bool ignoreConflicts = false,
+  }) => _real.insert<T>(
+    rows,
+    transaction: transaction,
+    noReturn: noReturn,
+    ignoreConflicts: ignoreConflicts,
+  );
+
+  @override
   Future<int> unsafeExecute(
     String query, {
     int? timeoutInSeconds,

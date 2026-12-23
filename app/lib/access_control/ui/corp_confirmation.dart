@@ -6,11 +6,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../logic/connected_access.dart';
+import '../logic/corp.dart';
 import '../logic/corp_people.dart';
 import 'corp_edit.dart';
 import 'corp_lists.dart';
 import 'corp_portrait.dart';
 import 'corp_search.dart';
+import 'right_row.dart';
+import 'right_texts.dart';
+import 'sharing_parts.dart';
 
 /// The person here is the original selected row, even across a list refresh.
 final class CorpConfirmation extends ConsumerWidget {
@@ -120,7 +124,12 @@ final class CorpConfirmation extends ConsumerWidget {
             else if (adding)
               Text(l.corpWhole)
             else
-              for (final text in _effects(l, row!)) Text(text),
+              for (final text in _effects(
+                l,
+                row!,
+                ref.read(corpProvider.notifier).offered,
+              ))
+                Text(text),
           ],
         ),
         actions: [
@@ -177,7 +186,11 @@ final class CorpConfirmation extends ConsumerWidget {
     );
   }
 
-  Iterable<String> _effects(AppLocalizations l, GroupPerson row) sync* {
+  Iterable<String> _effects(
+    AppLocalizations l,
+    GroupPerson row,
+    List<GroupRight> offered,
+  ) sync* {
     final missing = row.name == null, own = row.own;
     final outside = !missing && row.account?.state == MemberState.none;
     if (!admin) {
@@ -201,6 +214,9 @@ final class CorpConfirmation extends ConsumerWidget {
         } else {
           yield l.corpAdminCan;
           yield l.corpManageAccess;
+          if (offered.contains(GroupRight.sharingPolicy)) {
+            yield l.corpManageSharing;
+          }
           yield l.corpManageStatic;
           yield l.corpOpenAdmin;
           yield l.corpAdminLeaves;
@@ -210,8 +226,8 @@ final class CorpConfirmation extends ConsumerWidget {
         yield own ? l.corpLoseYourDelegation : l.corpLoseDelegation;
         if (outside) yield own ? l.corpIfYourDelegation : l.corpIfDelegation;
       case GroupRole.member:
-        if (group.grants!.contains(staticDataAdminPermission)) {
-          yield l.corpMayManage(group.label);
+        if (rightsClause(l, GroupRight.among(group.grants!)) case final what?) {
+          yield l.corpMayManage(group.label, what);
           yield missing
               ? l.corpOtherGroup
               : own
@@ -231,46 +247,37 @@ final class CorpConfirmation extends ConsumerWidget {
 }
 
 /// The fixed rights of the protected group are explanatory, never editable.
-final class AdministratorRights extends StatelessWidget {
+final class AdministratorRights extends ConsumerWidget {
   const AdministratorRights({super.key});
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    final muted = EmberType.label.copyWith(
-      color: EmberColors.of(context).inkSecondary,
-    );
+    final sharing = ref
+        .read(corpProvider.notifier)
+        .offered
+        .contains(GroupRight.sharingPolicy);
     Widget right(String label, String detail) => Semantics(
       container: true,
       checked: true,
       enabled: false,
-      child: Row(
-        children: [
-          const ExcludeSemantics(child: Checkbox(value: true, onChanged: null)),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: EmberType.control),
-                Text(detail, style: muted),
-              ],
-            ),
-          ),
-        ],
-      ),
+      child: RightRow(label: label, detail: detail, value: true, fixed: true),
     );
     return Padding(
-      padding: const EdgeInsets.all(EmberSpace.lg),
+      padding: rightsPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: EmberSpace.sm,
+        spacing: EmberSpace.md,
         children: [
-          Text(l.areaCorp, style: muted),
-          right(l.corpAdminAction, l.corpAdminGroups),
-          Text(l.areaAdmin, style: muted),
-          right(l.accessStaticData, l.corpStaticDetail),
-          right(l.corpHealth, l.corpHealthDetail),
-          right(l.corpTotals, l.corpTotalsDetail),
-          Text(l.corpAdminFixed, style: muted),
+          RightArea(l.areaCorp, [
+            right(l.corpAdminAction, l.corpAdminGroups),
+            if (sharing) right(l.accessSharingPolicy, l.corpSharingDetail),
+          ]),
+          RightArea(l.areaAdmin, [
+            right(l.accessStaticData, l.corpStaticDetail),
+            right(l.corpHealth, l.corpHealthDetail),
+            right(l.corpTotals, l.corpTotalsDetail),
+          ]),
+          Text(l.corpAdminFixed, style: sharingMuted(context)),
         ],
       ),
     );

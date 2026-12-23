@@ -181,8 +181,11 @@ Keep two active administrators. Kaname refuses to remove the last one, but
 a verified CCP transfer can still leave nobody able to administer the install.
 First-time setup stays closed. Assignments never follow a transferred character.
 
-ESI permissions come from `KANAME_ESI_SCOPE_POLICY`; a missing or invalid
-policy permits identity sign-in but does not grant a skills scope.
+The [sharing policy](#upgrading-to-the-sharing-policy) in **Corp → Sharing
+policy** decides which EVE permissions Kaname requests. Without a policy, pilots
+can sign in but Kaname requests no Skills permission. The server reads
+`KANAME_ESI_SCOPE_POLICY` only while no policy exists, and copies it to
+version 1. After that it ignores the setting.
 
 In **Account and characters**, open the linked character's details.
 Use **Allow** to request Skills for that character, or **Allow again** to
@@ -493,8 +496,10 @@ no state. Other characters, group rights or delegation may still allow access.
 ### Managing groups
 
 Open **Corp → Groups and access**. The old `/settings/access` bookmark
-opens the same page. Settings no longer lists it. Only access administrators
-and group managers see Corp.
+opens the same page. Settings no longer lists it. Access administrators,
+group managers and people with **Manage sharing policy** see Corp. That right
+opens only the Sharing policy page, where its holders see the names of all
+active groups but no members, managers or counts.
 
 - **Access administrators** can create, rename and archive groups. Use a
   distinct name. Capitalization alone doesn't distinguish two names.
@@ -541,6 +546,83 @@ If the upgrade fails, keep group management offline. Restore the backup if
 needed, apply the migration and start matching builds before reopening access.
 Do not bring back a server that accepts assignments by account number, even
 temporarily. It would let callers bypass the character and account checks.
+
+### Upgrading to the sharing policy
+
+This release moves `KANAME_ESI_SCOPE_POLICY` into the database. The first start
+copies it to version 1 of the sharing policy. Later changes happen in **Corp →
+Sharing policy**. Skills permissions that pilots gave before the upgrade keep
+working.
+
+`caddy` below means the `caddy` service of the Kaname stack. If another web
+server runs in front of it, leave that one running. It may serve other sites.
+
+1. Save a copy of `KANAME_ESI_SCOPE_POLICY` and `KANAME_ESI_VAULT_KEY` outside
+   the server. Leave both in the environment.
+2. Close the site, then stop the server:
+
+   ```sh
+   (cd deploy && docker compose stop caddy && docker compose stop server)
+   ```
+
+3. Back up Postgres.
+4. Install the new server and app builds together. Keep `caddy` stopped, apply
+   the migrations and start the server:
+
+   ```sh
+   (cd deploy && docker compose up --detach --wait --build server)
+   ```
+
+   This runs `migrate` first. Don't use `mise run stack:up` here, because it
+   also starts `caddy`.
+5. Read the policy line in the log:
+
+   ```sh
+   (cd deploy && docker compose logs server | grep 'sharing policy:')
+   ```
+
+   Continue when the newest line says that the setting `was copied to
+   version 1`. If you never used the setting, continue when it says
+   `none exists`. Kaname then requests no EVE permission until someone saves a
+   policy.
+
+   - `could not confirm` means that the copy may have failed. Leave the setting
+     in place and run `docker compose restart server` in `deploy/`. If the copy
+     was saved after all, the log then says `version 1 is in use`, and you can
+     continue.
+   - `is invalid`, or `none exists` although you used the setting, means that
+     Kaname made no version and lost nothing. Correct the setting and run the
+     command from step 4 again.
+6. Open the site:
+
+   ```sh
+   (cd deploy && docker compose up --detach --wait caddy)
+   ```
+
+   Open the details of a character that had allowed Skills and choose **Read
+   skills**. The skills load without a visit to EVE. Then open **Corp → Sharing
+   policy** and check that Skills has the level from the setting. Without the
+   setting, that page says `No sharing policy yet` instead.
+7. Remove `KANAME_ESI_SCOPE_POLICY` at the next planned restart.
+
+**Going back is supported only before step 6**, while the site is closed. The
+older release refuses the newer database, so you need the backup:
+
+1. Keep `caddy` stopped and stop `server`.
+2. Follow the rule about linked devices and backups in
+   [Desktop holder and recovery](#desktop-holder-and-recovery).
+3. Restore the backup from step 3.
+4. Start the older `server` build with the same vault key and the setting. Then
+   start `caddy` with the older app build.
+
+Nobody has used the new server at that point, so pilots lose nothing. The next
+upgrade copies the setting again.
+
+**After the site has opened, don't restore that backup.** It would bring back
+rights and sessions that were removed since, and lose links and permissions
+that were made since. Repair a fault with a corrected build on the current
+database. You can stop `caddy` until that build is ready. Saved permissions stay
+in the database.
 
 ### Upgrading M2 sign-ins to member accounts
 
@@ -614,6 +696,10 @@ check before activation.
    KANAME_ESI_VAULT_KEY=your-base64-vault-key
    KANAME_ESI_SCOPE_POLICY='{"revision":1,"enabledModules":["personalSkills"],"classes":{"characterSkills":"required"}}'
    ```
+
+   On a stack without a sharing policy, the last line becomes version 1 at the
+   first start. Skills is then **Required**. On a stack that has a policy, the
+   line does nothing. Set Skills in **Corp → Sharing policy** instead.
 
 3. Give the test account access before opening Settings. On a fresh test
    stack, set `KANAME_ORG_TREE=corporation:<id>` in `deploy/.env`, replacing

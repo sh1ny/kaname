@@ -9,6 +9,8 @@ import 'affiliation/member_state_reader.dart';
 import 'affiliation/org_tree_config.dart';
 import 'esi/esi_call_log_capabilities.dart';
 import 'generated/serverpod.dart';
+import 'sharing/sharing_policy_capability.dart';
+import 'sharing/sharing_policy_store.dart';
 import 'static_data/static_data_capabilities.dart';
 
 /// Adds install affiliation and access policy to Serverpod.
@@ -26,12 +28,14 @@ final class KanameServerpod extends Serverpod {
       groupMembershipCapability,
       staticDataAdminCapability,
       esiRouteTotalsCapability,
+      sharingPolicyCapability,
     ]);
     CapabilityGate(
       catalogue: catalogue,
       policy: StateCapabilityPolicy.fromEnvironment(catalogue, environment),
       states: MemberStateReader.forPod(this),
     ).bind(this);
+    SharingPolicyStore.fromEnvironment(environment).bind(this);
   }
 
   /// The server-only tree declaration, including an explicit unconfigured state.

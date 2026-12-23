@@ -9,7 +9,17 @@ enum ScopeClass {
   characterSkills,
 }
 
-enum _Rule { required, optional, never }
+/// How a policy treats one class of permissions.
+enum ScopeLevel {
+  /// Every character allows it.
+  required,
+
+  /// Each pilot decides for each character.
+  optional,
+
+  /// Nobody is asked for it.
+  never,
+}
 
 enum _Module { personalSkills }
 
@@ -39,9 +49,9 @@ final class ScopeOptIn {
 /// The operator or desktop policy. A malformed policy grants nothing.
 final class ScopePolicy {
   ScopePolicy._(
-    int revision,
+    this.revision,
     Set<_Module> modules,
-    Map<ScopeClass, _Rule> rules,
+    Map<ScopeClass, ScopeLevel> rules,
   ) : _modules = modules,
       _rules = rules,
       fingerprint = sha256
@@ -63,7 +73,15 @@ final class ScopePolicy {
           .toString();
 
   final Set<_Module> _modules;
-  final Map<ScopeClass, _Rule> _rules;
+  final Map<ScopeClass, ScopeLevel> _rules;
+
+  /// The operator revision, a part of the [fingerprint].
+  final int revision;
+
+  /// The level of Skills. Never when its module is off or it has no rule.
+  ScopeLevel get skillsLevel => _modules.contains(_Module.personalSkills)
+      ? _rules[ScopeClass.characterSkills] ?? ScopeLevel.never
+      : ScopeLevel.never;
 
   /// Stable digest of the typed policy and operator revision.
   final String fingerprint;
@@ -95,12 +113,12 @@ final class ScopePolicy {
           return null;
         }
       }
-      final rules = <ScopeClass, _Rule>{};
+      final rules = <ScopeClass, ScopeLevel>{};
       for (final MapEntry(:key, :value) in classes.entries) {
         final rule = switch (value) {
-          'required' => _Rule.required,
-          'optional' => _Rule.optional,
-          'never' => _Rule.never,
+          'required' => ScopeLevel.required,
+          'optional' => ScopeLevel.optional,
+          'never' => ScopeLevel.never,
           _ => null,
         };
         if (key != 'characterSkills' || rule == null) return null;
@@ -115,22 +133,28 @@ final class ScopePolicy {
   static final personalSkills = ScopePolicy._(
     1,
     {_Module.personalSkills},
-    {ScopeClass.characterSkills: _Rule.optional},
+    {ScopeClass.characterSkills: ScopeLevel.optional},
   );
 
+  /// Builds the policy of a saved sharing policy version, whose Skills rule
+  /// is [level].
+  ///
+  /// It has the [fingerprint] of the parsed setting with the same [revision]
+  /// and Skills level, so a permission given under that setting stays valid.
+  factory ScopePolicy.forSkills(int revision, ScopeLevel level) =>
+      ScopePolicy._(
+        revision,
+        {_Module.personalSkills},
+        {ScopeClass.characterSkills: level},
+      );
+
   /// Whether Skills needs no per-character consent under this policy.
-  bool get requiresSkills =>
-      _modules.contains(_Module.personalSkills) &&
-      _rules[ScopeClass.characterSkills] == _Rule.required;
+  bool get requiresSkills => skillsLevel == ScopeLevel.required;
 
   /// Requests the local Skills class before a reservation's owner is known.
   /// This cannot authorize a read. Activation requires a signed matching owner.
   Set<String> get reservationScopes =>
-      _modules.contains(_Module.personalSkills) &&
-          (_rules[ScopeClass.characterSkills] == _Rule.optional ||
-              _rules[ScopeClass.characterSkills] == _Rule.required)
-      ? _skills
-      : const {};
+      skillsLevel == ScopeLevel.never ? const {} : _skills;
 
   /// Scopes for this explicit approval only, not for admitting a read.
   /// Consent is committed only alongside a matching verified EVE grant.
@@ -147,14 +171,10 @@ final class ScopePolicy {
 
   /// Resolves the exact requested scopes for a previously verified identity.
   Set<String> scopesFor(int characterId, String owner, {ScopeOptIn? optIn}) {
-    if (characterId <= 0 ||
-        owner.isEmpty ||
-        !_modules.contains(_Module.personalSkills)) {
-      return const {};
-    }
-    return switch (_rules[ScopeClass.characterSkills]) {
-      _Rule.required => _skills,
-      _Rule.optional
+    if (characterId <= 0 || owner.isEmpty) return const {};
+    return switch (skillsLevel) {
+      ScopeLevel.required => _skills,
+      ScopeLevel.optional
           when optIn?.characterId == characterId &&
               optIn?.owner == owner &&
               optIn?.policyFingerprint == fingerprint &&

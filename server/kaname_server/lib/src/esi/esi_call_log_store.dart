@@ -12,7 +12,10 @@ import 'sso_sessions.dart';
 // Shared by appends and the admin release barrier. This is a different
 // namespace from static-data locks; Postgres releases it with the transaction.
 const _releaseLock = 682997614;
-const _retention = Duration(days: 7);
+
+/// How long a request receipt is kept.
+const esiCallLogRetention = Duration(days: 7);
+
 const _aggregateGrace = Duration(minutes: 1);
 const _aggregateRange = Duration(days: 5);
 
@@ -209,7 +212,7 @@ final class EsiCallLogStore {
             ''',
             parameters: {
               'clock': _now?.call().toUtc(),
-              'retention': _retention.inDays,
+              'retention': esiCallLogRetention.inDays,
               if (after != null) 'at': after.recordedAt,
               if (after != null) 'id': after.id,
             },
@@ -554,7 +557,7 @@ final class EsiCallLogStore {
     final tx = open.transaction;
     await _lockRelease(session, tx);
     final sample = await _clockAndSeal(session, transaction: tx);
-    final cutoff = sample.utc.subtract(_retention);
+    final cutoff = sample.utc.subtract(esiCallLogRetention);
     final end = sample.end;
     if (end != null && !cutoff.isBefore(end.subtract(_aggregateRange))) {
       final candidate = _eligibleEnd(sample.utc);

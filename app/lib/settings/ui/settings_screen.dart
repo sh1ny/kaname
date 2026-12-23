@@ -9,10 +9,17 @@ import '../logic/section_requests.dart';
 /// Gives Settings and Admin controls a 48px target at phone widths.
 final class SettingsPhoneControls extends StatelessWidget {
   /// Applies the touch sizing to [child] without changing the app theme.
-  const SettingsPhoneControls({required this.child, super.key});
+  const SettingsPhoneControls({
+    required this.child,
+    this.height = touchHeight,
+    super.key,
+  });
 
   /// Page, dialog or drawer contents.
   final Widget child;
+
+  /// The height of a control on a phone.
+  final double height;
 
   /// The minimum phone target for a control outside the button themes.
   static const double touchHeight = 48;
@@ -25,33 +32,42 @@ final class SettingsPhoneControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // A smaller height is the whole target, so nothing pads it back.
+    final target = height < touchHeight
+        ? MaterialTapTargetSize.shrinkWrap
+        : MaterialTapTargetSize.padded;
     ButtonStyle size(ButtonStyle? style) =>
         (style ?? const ButtonStyle()).copyWith(
-          minimumSize: const WidgetStatePropertyAll(Size.square(touchHeight)),
-          tapTargetSize: MaterialTapTargetSize.padded,
+          minimumSize: WidgetStatePropertyAll(Size.square(height)),
+          tapTargetSize: target,
         );
+    ButtonStyle pill(ButtonStyle? style) => height < touchHeight
+        ? size(style).copyWith(
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: EmberSpace.lg),
+            ),
+          )
+        : size(style);
     return Theme(
       data: active(context)
           ? theme.copyWith(
-              materialTapTargetSize: MaterialTapTargetSize.padded,
+              materialTapTargetSize: target,
               filledButtonTheme: FilledButtonThemeData(
-                style: size(theme.filledButtonTheme.style),
+                style: pill(theme.filledButtonTheme.style),
               ),
               outlinedButtonTheme: OutlinedButtonThemeData(
-                style: size(theme.outlinedButtonTheme.style),
+                style: pill(theme.outlinedButtonTheme.style),
               ),
               textButtonTheme: TextButtonThemeData(
                 style: size(theme.textButtonTheme.style),
               ),
               iconButtonTheme: IconButtonThemeData(
                 style: size(theme.iconButtonTheme.style).copyWith(
-                  maximumSize: const WidgetStatePropertyAll(
-                    Size.square(touchHeight),
-                  ),
+                  maximumSize: WidgetStatePropertyAll(Size.square(height)),
                 ),
               ),
               inputDecorationTheme: theme.inputDecorationTheme.copyWith(
-                constraints: const BoxConstraints(minHeight: touchHeight),
+                constraints: BoxConstraints(minHeight: height),
               ),
             )
           : theme,

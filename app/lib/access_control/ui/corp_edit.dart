@@ -10,6 +10,7 @@ import '../logic/access_visibility.dart';
 import '../logic/connected_access.dart';
 import '../logic/corp.dart';
 import '../logic/corp_edit.dart';
+import 'right_texts.dart';
 
 /// The modal and its barrier leave with the protected subtree. No retained
 /// navigator route, exit animation or back-stack entry can outlive a grant.
@@ -246,12 +247,12 @@ class _EditDialogState extends ConsumerState<CorpEditDialog> {
                 onChanged: (_) => owner.editing(),
               ),
             if (_archive && !edit.uncertain && group != null) ...[
-              if (group.grants!.contains(staticDataAdminPermission) &&
-                  group.memberCount > 0)
+              if (rightsClause(l, GroupRight.among(group.grants!))
+                  case final what? when group.memberCount > 0)
                 Text(
                   group.memberCount == 1
-                      ? l.corpLoseOne
-                      : l.corpLoseRight('${group.memberCount}'),
+                      ? l.corpLoseOne(what)
+                      : l.corpLoseRight('${group.memberCount}', what),
                 ),
               if (group.managerCount! > 0)
                 Text(

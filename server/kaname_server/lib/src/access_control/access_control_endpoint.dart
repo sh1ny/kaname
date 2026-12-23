@@ -1,6 +1,7 @@
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import '../sharing/sharing_policy_access.dart';
 import 'access_group_store.dart';
 import 'install_admin_reads.dart';
 
@@ -8,6 +9,7 @@ import 'install_admin_reads.dart';
 final class AccessControlEndpoint extends Endpoint {
   static const _store = AccessGroupStore();
   static const _install = InstallAdminReads();
+  static const _sharing = SharingPolicyAccess();
 
   /// Keep command bodies, account IDs and bearer details out of session logs.
   @override
@@ -130,4 +132,27 @@ final class AccessControlEndpoint extends Endpoint {
     revision,
     checking: true,
   );
+
+  /// Reads the sharing policy in use for a person who may manage it.
+  Future<SharingPolicyPage> sharingPolicy(Session session) =>
+      _sharing.policy(session);
+
+  /// Reads twenty versions of the policy, newest first, before [before].
+  Future<SharingPolicyVersions> sharingPolicyVersions(
+    Session session,
+    int? before,
+  ) => _sharing.versions(session, before);
+
+  /// Reads fifty of the groups an audience may name, after [after].
+  Future<SharingGroupPage> sharingPolicyGroups(
+    Session session,
+    String? after,
+  ) => _sharing.groups(session, after);
+
+  /// Saves [rules] as the version after [base], 0 when there was no policy.
+  Future<SharingPolicySave> sharingPolicySave(
+    Session session,
+    int base,
+    List<SharingRule> rules,
+  ) => _sharing.save(session, base, rules);
 }

@@ -1,0 +1,15 @@
+### One saved version of the sharing policy; never changed or deleted.
+###
+### The highest version is the current policy. It holds no person: who saved
+### it is not stored.
+class: SharingPolicyVersionRow
+table: sharing_policy_version
+serverOnly: true
+fields:
+  version: int, unique
+  createdAt: DateTime
+  source: SharingPolicySource
+  ### The revision that EVE permissions are bound to, copied from version to
+  ### version.
+  esiRevision: int
+  rules: List<SharingRule>
