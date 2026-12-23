@@ -581,15 +581,18 @@ server runs in front of it, leave that one running. It may serve other sites.
    (cd deploy && docker compose logs server | grep 'sharing policy:')
    ```
 
-   Continue only when the newest line says that the setting `was copied to
-   version 1`.
+   Continue when the newest line says that the setting `was copied to
+   version 1`. If you never used the setting, continue when it says
+   `none exists`. Kaname then requests no EVE permission until someone saves a
+   policy.
 
    - `could not confirm` means that the copy may have failed. Leave the setting
      in place and run `docker compose restart server` in `deploy/`. If the copy
      was saved after all, the log then says `version 1 is in use`, and you can
      continue.
-   - `is invalid` or `none exists` means that Kaname made no version and lost
-     nothing. Correct the setting and run the command from step 4 again.
+   - `is invalid`, or `none exists` although you used the setting, means that
+     Kaname made no version and lost nothing. Correct the setting and run the
+     command from step 4 again.
 6. Open the site:
 
    ```sh
@@ -598,7 +601,8 @@ server runs in front of it, leave that one running. It may serve other sites.
 
    Open the details of a character that had allowed Skills and choose **Read
    skills**. The skills load without a visit to EVE. Then open **Corp → Sharing
-   policy** and check that Skills has the level from the setting.
+   policy** and check that Skills has the level from the setting. Without the
+   setting, that page says `No sharing policy yet` instead.
 7. Remove `KANAME_ESI_SCOPE_POLICY` at the next planned restart.
 
 **Going back is supported only before step 6**, while the site is closed. The

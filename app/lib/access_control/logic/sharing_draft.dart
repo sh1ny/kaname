@@ -340,12 +340,17 @@ final class SharingEditor extends Notifier<SharingDraftState> {
 
   /// Takes note of the version in use that the page has just read.
   ///
-  /// A conflict that names an older one moves on to this one.
+  /// A conflict that names an older one moves on to this one. So does a review
+  /// that waits for an earlier try, because this may be what that try saved.
   void seen(SharingPolicyVersion current, SharingNames names) {
     _seen = (current, names);
     if (state case final SharingDraft draft) {
-      if (draft.step case SharingConflict(current: final older)
-          when older.version < current.version) {
+      final compared = switch (draft.step) {
+        SharingConflict(:final current) => current.version,
+        SharingReview() when draft.pending => draft.base?.version ?? 0,
+        _ => null,
+      };
+      if (compared != null && compared < current.version) {
         state = _compared(draft, (current, names));
       }
     }

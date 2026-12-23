@@ -580,6 +580,39 @@ void main() {
     });
   }
 
+  // POL24, POL26
+  for (final mine in [true, false]) {
+    sharingTest('a newer version read after Check found the old one replaces '
+        '"not saved yet": saved=$mine', (t, r) async {
+      await r.reviewSkills();
+      r.answers.add(failure);
+      await r.tap('Save policy');
+      r.router.go('/');
+      await t.pumpAndSettle();
+      final page = Completer<http.Response>();
+      final asked = [page.future, Future.value(policyIs(versionOf(3)))];
+      r.replies['sharingPolicy'] = (_) => asked.removeAt(0);
+      r.router.go(policyPage);
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      await r.tap('Check');
+      expect(asked, isEmpty);
+      r.announced("Checked. The policy isn't saved yet.");
+      page.complete(
+        policyIs(versionOf(5, withSkills(mine ? optional : never))),
+      );
+      await t.pumpAndSettle();
+      if (mine) {
+        r.announced('Checked. The policy was saved.');
+        expect(find.text('Version 5, saved $versionTime'), findsOneWidget);
+      } else {
+        expect(find.text('The policy has changed'), findsOneWidget);
+        await r.tap('Keep my changes');
+        expect(find.text('Asked for: Optional. It was Never.'), findsOneWidget);
+      }
+    });
+  }
+
   // POL27
   sharingTest('an archived group leaves the form and is named', (t, r) async {
     await r.tap('Edit policy');
