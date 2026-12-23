@@ -5,7 +5,7 @@ Kaname needs a database on the device for two things: the offline cache of chang
 ## Result
 
 - **drift met every hard requirement that was tested.** Finding out that the browser cannot save (H7) stays unproven in Safari.
-- **Serverpod's database missed one, H6 in Safari.** After two tabs reopened the database, one of them got an empty one and could not see the saved data. This happened in both runs in which Safari started, and drift passed both. The design says a candidate with a missed requirement cannot be recommended.
+- **Serverpod's database missed one, H6 in Safari.** After two tabs reopened the database, one of them got an empty one and could not see the saved data. This happened in both runs in which Safari started, and drift passed both. In Chrome and Firefox Serverpod's database passed the normal run, but it also opened empty there when the browser's workers were slowed on purpose. The design says a candidate with a missed requirement cannot be recommended.
 
 **Recommendation: drift.** The costs are a second code generator, and a version conflict with Serverpod that already holds drift back by one release. On the web, drift was also slower at small writes in Chrome and Safari.
 
@@ -13,7 +13,7 @@ Kaname needs a database on the device for two things: the offline cache of chang
 
 Every claim has one of these labels:
 
-- **Run**: a machine ran it. [`evidence/runs.md`](../../openspec/changes/local-store-spike/evidence/runs.md) lists every run with its link, commit, machine, command and result file.
+- **Run**: a machine ran it. [`evidence/runs.md`](../../openspec/changes/archive/2026-12-23-local-store-spike/evidence/runs.md) lists every run with its link, commit, machine, command and result file.
 - **Built only**: a machine built it, and nobody started it.
 - **Read about**: it comes from documentation or source code, with a link.
 
@@ -27,16 +27,18 @@ A requirement is **met** or **missed** only on the evidence of a run. H2 and H9 
 
 | # | Requirement | Chrome | Firefox | Safari | Windows | Linux | macOS | Android | iOS |
 |---|---|---|---|---|---|---|---|---|---|
-| H1 | Works on the target, and the data is there after reopening | both met | both met | drift met, **Serverpod missed** | both met | both met | both met | both met | both met |
+| H1 | Works on the target, and the data is there after reopening | drift met; Serverpod met in the normal run, **not with slowed workers** | drift met; Serverpod met in the normal run, **not with slowed workers** | drift met, **Serverpod missed** | both met | both met | both met | both met | both met |
 | H3 | A schema upgrade keeps the rows | both met | both met | both met | both met | both met | both met | both met | both met |
 | H4 | An edit and its outbox entry are saved together or not at all | both met | both met | both met | both met | both met | both met | both met | both met |
 | H5 | A second isolate can write at the same time | not needed | not needed | not needed | both met | both met | both met | both met | both met |
-| H6 | Two tabs lose nothing, and data survives a reload | both met | both met | drift met, **Serverpod missed** | not needed | not needed | not needed | not needed | not needed |
+| H6 | Two tabs lose nothing, and data survives a reload | drift met; Serverpod met in the normal run, **not with slowed workers** | drift met; Serverpod met in the normal run, **not with slowed workers** | drift met, **Serverpod missed** | not needed | not needed | not needed | not needed | not needed |
 | H7 | The app can find out that the browser cannot save | both met | both met | both unproven | not needed | not needed | not needed | not needed | not needed |
 | H8 | Works in the `--wasm` release output without isolation headers | both met | both met | both met | not needed | not needed | not needed | not needed | not needed |
 | H10 | Switches the active static data in one step | both met | both met | both met | both met | both met | both met | both met | both met |
 
 H10 is required only on desktop. The other columns are extra.
+
+"Slowed workers" is a separate check that delays the browser's workers on purpose. With that delay, Serverpod's database opened empty after a reload in Chrome and Firefox, although the row had been saved. drift found its row. The table under [the fault in Safari](#the-fault-in-safari) has every case.
 
 The two Serverpod misses in Safari are one fault, described below. It counts under H1 and H6 because the same step checks both. That row counts under H8 as met because the page loaded, ran in the build Safari gets, and passed every other step.
 
@@ -112,11 +114,11 @@ None of these rules a candidate out.
 | P6 | Upgrades that do not wait for another package | One release behind. drift_dev 2.36.0 needs `sqlparser ^0.46.0` and serverpod_database 4.2.0 needs `^0.45.1` | Behind on three packages, among them the fix above. See below |
 | P7 | A stable public API | Yes | Partly. The generated API is documented. The package under it is marked internal |
 
-Serverpod's web files add to P6. **Run** during the build, on WSL Ubuntu: its `db_worker.js` 0.14.5 does not start with any `sqlite3.wasm` from 3.8.0 on, because that file needs a function the worker lacks (`xFileSize64`). The [docs](https://docs.serverpod.dev/concepts/data-and-the-database/database/client-side-database) say to take the file that matches the lockfile, which is 3.9.3 here and fails. The spike uses 3.7.0 for Serverpod and 3.9.3 for drift. No result file records this check.
+Serverpod's web files add to P6. **Read about**, in the released files: `sqlite3.wasm` [3.8.0](https://github.com/simolus3/sqlite3.dart/releases/tag/sqlite3-3.8.0) and [3.9.3](https://github.com/simolus3/sqlite3.dart/releases/tag/sqlite3-3.9.3) import a function named `xFileSize64`. Serverpod's `db_worker.js` from [sqlite_async 0.14.5](https://github.com/powersync-ja/sqlite_async.dart/releases/tag/sqlite_async-v0.14.5) does not contain that name. It has only the older `xFileSize`, which 3.7.0 imports. A browser refuses to start a wasm file when an import is missing. The [docs](https://docs.serverpod.dev/concepts/data-and-the-database/database/client-side-database) say to take the file that matches the lockfile, which is 3.9.3 here. The spike therefore uses 3.7.0 for Serverpod and 3.9.3 for drift, and no result file covers Serverpod's database with 3.9.3.
 
 Smaller differences that showed up while building the spike:
 
-- During a long import on native targets, a reader of Serverpod's database got the old static data at once. drift's reader waited for the import to finish. **Run.** drift has an option for separate readers (`readPool`, **read about** in its [API docs](https://pub.dev/documentation/drift/latest/native/NativeDatabase/createInBackground.html)), which the spike did not use. On the web both waited.
+- **Run.** A read that started halfway through an import got the old static data from Serverpod's database on every native target, and the new data from drift. On the web both returned the new data. The results record which data the read returned, not when it finished. drift has an option for separate readers (`readPool`, **read about** in its [API docs](https://pub.dev/documentation/drift/latest/native/NativeDatabase/createInBackground.html)), which the spike did not use.
 - Serverpod also creates about 20 of its own server tables in the device's database.
 - Serverpod's generated classes match only the newest schema, so older rows and queries that join tables without a relation needed SQL written by hand.
 - drift stores times as whole seconds unless an option in `build.yaml` changes it. The spike sets that option.
@@ -191,6 +193,13 @@ For both candidates, unless a line names one:
 - **Two tabs open during a schema upgrade.** Nobody ran it. The drift [web](https://drift.simonbinder.eu/platforms/web/) and [migration](https://drift.simonbinder.eu/migrations/) pages and the Serverpod [client-side database](https://docs.serverpod.dev/concepts/data-and-the-database/database/client-side-database) page do not say what happens. Change 13 has to handle it.
 - **Other timings of two writers.** W6 tests one overlap of 100 entries each. In the Linux app, drift's two writers alternated only 8 times.
 - **Larger data.** The spike stops at 50,000 rows for each build.
+
+## Two weak spots in the test code
+
+The last code review found these. Both are still in the spike, and no recorded result depends on either.
+
+- **The H7 check is too generous in one case.** It would count as passed when, in the profile that blocks site data, a saved row is missing after one reload and back after the next. In the recorded runs with that profile, drift's row was missing after both reloads, and Serverpod's database refused to open both times.
+- **A failed step can spoil the next one.** After a failed step the spike fills a new database with the expected data. If that also fails, the next step could start from a half-filled database. In the evidence run one step failed, W7 for Serverpod's database in Safari, and every step after it passed.
 
 ## What the choice means
 

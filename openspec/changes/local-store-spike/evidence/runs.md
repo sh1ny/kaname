@@ -24,7 +24,7 @@ Commands, run in `spikes/kaname_store_spike`:
 
 | Files | Command |
 |---|---|
-| `drift-<target>.json`, `serverpod-<target>.json` | `mise run store-spike:native -- --target <target> --device <device> --build "<platform> --release"`, which starts `flutter test integration_test/workload_test.dart` once for each candidate |
+| `drift-<target>.json`, `serverpod-<target>.json` | `mise run store-spike:native -- --target <target> --device <device> --build "<platform> --release"`, which starts `flutter test integration_test/workload_test.dart` once. Both candidates run in that one app process, one after the other |
 | `build-<target>.json` | The same command, which ends with `flutter build <platform> --release`. The iOS build adds `--no-codesign` |
 | `drift-vm-linux.json`, `serverpod-vm-linux.json` | `mise run store-spike:vm`, which is `dart run bin/run_vm.dart` |
 | `drift-web-<browser>.json`, `serverpod-web-<browser>.json` | `mise run store-spike:web:build`, then `mise run store-spike:web -- --browser <browser>` |

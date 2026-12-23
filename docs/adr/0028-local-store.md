@@ -15,12 +15,12 @@ Two parts of Kaname need a database on the device: the offline cache and outbox 
 Use drift for the offline cache and for the solo store.
 
 - drift met every hard requirement that was tested. H7 in Safari was not tested.
-- Serverpod's client-side database missed one. In Safari, after two tabs reopened the database, one of them got an empty one and could not see the saved data. This happened in both runs in which Safari started. The likely cause is a one-second time limit in sqlite3_web 0.9.4. sqlite3_web 0.9.7 removed it, but serverpod_database 4.2.0 does not accept that version.
+- Serverpod's client-side database missed one. In Safari, after two tabs reopened the database, one of them got an empty one and could not see the saved data. This happened in both runs in which Safari started. It also happened in Chrome and Firefox when the browser's workers were slowed on purpose. The likely cause is a one-second time limit in sqlite3_web 0.9.4. sqlite3_web 0.9.7 removed it, but serverpod_database 4.2.0 does not accept that version.
 
 ## Rules for the code that uses it
 
 - **Where it lives.** drift itself works without Flutter, so the store may live in a package under `packages/`. Opening it with a Flutter plugin or in the browser belongs in `app/`. Modules and the solo engine reach it through Kaname interfaces, as ADR 0012 already requires of job code.
-- **Schema versions.** Every change to a table raises drift's schema version and gets a step written against the generated schema of the older version. A test upgrades a database that holds rows. Unsent edits and solo data exist nowhere else.
+- **Schema versions.** Every change to a table raises drift's schema version and gets an upgrade step, written against the generated copy of the schema version it upgrades to. A test creates a database from the generated copy of the older version, fills it with rows and upgrades it. Unsent edits and solo data exist nowhere else.
 - **Code generation.** build_runner and drift_dev generate the store and nothing else.
 - **Upgrades.** drift, drift_dev and Serverpod share the package `sqlparser`, so upgrade them together. On 2026-12-23 this holds drift at 2.35.4, because drift_dev 2.36.0 needs a newer `sqlparser` than serverpod_database 4.2.0 accepts.
 - **Web files.** `drift_worker.js` must come from the drift release in the lockfile and `sqlite3.wasm` from the sqlite3 release in it. Check their SHA-256 values.

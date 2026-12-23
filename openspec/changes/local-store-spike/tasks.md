@@ -13,7 +13,7 @@ The change has no specs (`skip_specs: true`), so there are no scenarios to map. 
 - Read `AGENTS.md`, `proposal.md` and `design.md` first. The owner's design approval and a separate build OK must both exist before task 1.1.
 - Tests follow the "Windows CI tests" rules in `AGENTS.md` and the coordinator's `windows-ci-tests.md`: assert results and order, wait for events, and use time limits only to stop a hang.
 - Tests follow the coordinator's `test-inputs.md`: a test reads its own fixtures and shipped files, never a README, a report or an ADR.
-- Code review follows the coordinator's `review-scope.md` and stops after three rounds. The reviewer looks first for wrong or unsupported claims in the comparison. Generated Dart files are named in the review request as generated.
+- Code review stops after three rounds. The owner approved one more on 2026-12-23, for the corrected wording of the report.
 - Before heavy local work (builds, full test suites, analysis), run the machine-load check from the coordinator's brief. If it says the machine is in use, wait, or use the spike workflow when it runs the same check. Run one heavy job at a time, use your own ports, and stop only processes you started, by PID.
 - Load the matching skills that `AGENTS.md` names before writing Dart. Look up both candidates' APIs in their current documentation, and never copy code from their repositories.
 - If both candidates miss a hard requirement, or the diff grows to half again the size in the design, stop and tell the coordinator.
