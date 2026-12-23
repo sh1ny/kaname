@@ -36,7 +36,7 @@ A privacy scope SHALL be made only for a live, signed-in session and its account
 - **THEN** the read returns its denied result and no characters of either account
 
 ### Requirement: Without a policy a viewer sees own data and org records
-With no sharing policy, the scope SHALL allow personal data only when it belongs to the viewer's own account, and org records to anyone the capability gate admits. This SHALL hold for administrators too. Another account's personal data SHALL be left out of a reply; it SHALL NOT be replaced by a marker, count or error that reveals it exists. The one exception is the existing link refusal after fresh EVE proof, which tells the prover only that their own character is on another account.
+Until members can agree to share, the scope SHALL allow personal data only when it belongs to the viewer's own account, and org records to anyone the capability gate admits. This SHALL hold for administrators too, whatever audience a saved policy names. A reply SHALL leave out another account's personal data, with no marker, count or error that reveals it. The one exception is the link refusal after fresh EVE proof, which tells the prover only that their own character is on another account.
 
 #### Scenario: Own call log only
 - **WHEN** an administrator reads their call log while other accounts have receipts in the same period
@@ -65,6 +65,10 @@ With no sharing policy, the scope SHALL allow personal data only when it belongs
 #### Scenario: Org records
 - **WHEN** a member with the right capability reads the installed organisation tree or group list
 - **THEN** the org records are returned as before
+
+#### Scenario: A saved audience is not permission
+- **WHEN** the saved policy makes every kind Required for administrators and every member, and an administrator reads the roster, the call log and another member's skills
+- **THEN** each reply is the same as under the same levels with empty audiences, and holds nothing of another account
 
 ### Requirement: Own-only classes never reach another viewer
 Signed-in devices and Permissions SHALL be own-only: no viewer other than the account's own SHALL receive them, whatever their capabilities. Server-held EVE tokens, session digests and stored proof verifiers SHALL NOT be sent to anyone. A session reference SHALL go only to its own session, never in a device list. A credential or one-use proof the server issues to its recipient, such as a new session at sign-in or an Undo proof, keeps its existing delivery rules.

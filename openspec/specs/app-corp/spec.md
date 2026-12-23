@@ -7,7 +7,7 @@ Let access administrators manage groups and rights under Corp, and let delegated
 
 ### Requirement: Corp opens only for a confirmed viewer
 
-Groups and access SHALL be the first and only shipped Corp page. It SHALL open for a connected access administrator or a manager of an active group. A direct address SHALL keep its destination while access is checked, refused or unavailable. The app SHALL reveal neither page nor group details until authorized. It SHALL close questions and clear protected data and actions when authority becomes uncertain or changes.
+Corp SHALL have two pages. Groups and access SHALL open for an access administrator or a manager of an active group, and Sharing policy for a holder of *Manage sharing policy*. A direct address SHALL keep its destination while access is checked, refused or unavailable. The app SHALL reveal no page or group details until authorized, and SHALL close questions and clear protected data and actions when authority becomes uncertain or changes.
 
 #### Scenario: An address opens before access is known
 - **WHEN** a signed-in pilot opens a Corp destination before the server confirms access
@@ -20,7 +20,7 @@ Groups and access SHALL be the first and only shipped Corp page. It SHALL open f
 - **AND** a delayed response cannot replace a newer check
 
 #### Scenario: No Corp right
-- **WHEN** a pilot admitted elsewhere has neither access administration nor delegation
+- **WHEN** a pilot admitted elsewhere has neither access administration, delegation nor *Manage sharing policy*
 - **THEN** Corp is absent from navigation and its address explains the missing right and offers the start page without naming the destination
 
 #### Scenario: Rights change with a question open
@@ -32,6 +32,10 @@ Groups and access SHALL be the first and only shipped Corp page. It SHALL open f
 - **WHEN** an admin opens a missing or archived group, or a manager with other groups opens a missing, archived or undelegated group
 - **THEN** an admin learns that the group is absent and a manager gets the same refusal for all three cases
 - **AND** either can return to Groups and access, with no stale group contents
+
+#### Scenario: One of the two pages
+- **WHEN** a pilot holds only *Manage sharing policy*, or only manages a group
+- **THEN** Corp is listed and opens the page they may see, the sidebar lists only that page, and the other page's address gives the ordinary refusal
 
 ### Requirement: Group lists and panels follow the viewer's role
 
@@ -96,6 +100,10 @@ The app SHALL show current groups in server order and each group's member count.
 - **AND** the number stays with a pinned row, distinguishes the spoken Remove buttons and disappears when only one remains
 - **AND** unnamed rows and a single visible name shared only outside this list have no number
 
+#### Scenario: A group gives both ordinary rights
+- **WHEN** an admin opens the list and a group that gives *Manage static data* and *Manage sharing policy*
+- **THEN** the row names both actions, and the group page shows one checkbox for each right the server offers, with Administrators listing both among its rights
+
 ### Requirement: Each group edit changes only what the admin chose
 
 An admin SHALL be able to create a named group, rename it, change one ordinary right or archive it. Names SHALL be trimmed and validated before sending. The app SHALL preserve input after rejection and distinguish a refused change from an unknown outcome. It SHALL NOT repeat an uncertain command automatically or offer a blind repeat.
@@ -129,7 +137,7 @@ An admin SHALL be able to create a named group, rename it, change one ordinary r
 - **THEN** the app says the group may already give nobody rights, Check reads whether that group still exists and Close reloads the list without repeating the archive
 
 #### Scenario: Change a right
-- **WHEN** the admin toggles Manage static data
+- **WHEN** the admin toggles Manage static data or Manage sharing policy
 - **THEN** the box shows the proposed value at once, the app saves only that right and the boxes wait for confirmation before accepting another toggle
 - **AND** success leaves Saved in place until the next change, while a definite temporary failure restores the confirmed value and allows retry
 
@@ -140,6 +148,10 @@ An admin SHALL be able to create a named group, rename it, change one ordinary r
 #### Scenario: The right might have changed
 - **WHEN** the toggle reply is lost
 - **THEN** the control shows and announces an unknown state, cannot be toggled and offers Check until a read establishes the current value
+
+#### Scenario: Losing a right is named in the question
+- **WHEN** the admin removes a person from, or archives, a group that gives *Manage sharing policy*
+- **THEN** the question names changing the sharing policy among the things that people may lose
 
 ### Requirement: Search belongs to one assignment
 

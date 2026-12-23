@@ -495,10 +495,15 @@ sequenceDiagram
 Left open by the pre-ship review. They don't block, and this change doesn't fix them.
 
 - The Allow test sets the level before the request starts. It would not notice a policy read that moved out of the transaction that builds the request (`policy_permissions_test.dart`).
+- The third review asked to list the space under the heading as a difference: 4 px more on the desktop page and 10 px more above the notice in the phone's form. Both are margins of the approved look, so nothing was changed.
+- The pre-ship review ran three times, and the third did not pass. It found three faults around unsaved changes. The owner decided on 2026-12-23 that they are fixed with tests and that the pull request opens without a fourth review. This is the owner's override, not a pass.
+
+Left open by the pull request review, for the same reason:
+
+- After "isn't saved yet", someone can leave the page and come back to the form. A newer version read then doesn't reach the edit until the next save, which still ends as saved or as a conflict (`sharing_draft.dart`).
+- The upgrade guide doesn't list the log line `could not read it`. The answer is the same restart as for `could not confirm` (`deploy/README.md`).
 
 ## ADRs
 
 - **In force, constraining this change:** 0006 (privacy in the data access layer), 0010 (Riverpod), 0014 (realtime bus topics), 0017 (one server process), 0022 (account capabilities), 0023 (identity-only sign-in), 0024 (account and character authority), 0025 (group assignment privacy), 0027 (privacy scope and data classes).
 - **To record during apply:** 0029 "Sharing policy versions and permission requests", carrying C1, C2, C5, C6 and C8.
-- The third review asked to list the space under the heading as a difference: 4 px more on the desktop page and 10 px more above the notice in the phone's form. Both are margins of the approved look, so nothing was changed.
-- The pre-ship review ran three times, and the third did not pass. It found three faults around unsaved changes. The owner decided on 2026-12-23 that they are fixed with tests and that the pull request opens without a fourth review. This is the owner's override, not a pass.

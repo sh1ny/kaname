@@ -295,7 +295,7 @@ A scoped message SHALL be published only after its change commits, never for a c
 - **THEN** account A's open scoped streams close and the server log names "wake-up lost"
 
 ### Requirement: A scoped stream ends when its viewer loses the right
-Before each delivery, a scoped stream SHALL make its viewer's scope again. When the session has ended or been revoked, or the viewer's character has left the account, nothing more SHALL be sent: the stream SHALL close, and the server SHALL log the reason "no longer allowed". The stream SHALL check the scope again just before each send, so a read that began before the right was lost is never sent.
+Before each delivery, a scoped stream SHALL make its viewer's scope again. When the session has ended or been revoked, or the viewer's character has left the account, nothing more SHALL be sent: the stream SHALL close, and the server SHALL log the reason "no longer allowed". Just before each send the stream SHALL check the scope again, including that each character read is still in the same membership of the account.
 
 #### Scenario: Session revoked while the stream is open
 - **WHEN** a viewer's session is revoked and a message about their account is then published
@@ -324,3 +324,30 @@ Before each delivery, a scoped stream SHALL make its viewer's scope again. When 
 #### Scenario: Client cancels during a delivery
 - **WHEN** the client cancels its stream while a re-read is in progress
 - **THEN** the bus listener is removed at once and the finished re-read is not sent
+
+#### Scenario: Alt leaves and returns before the send
+- **WHEN** a stream holds a read containing an alt's personal data, and the alt is unlinked and linked to the same account again before the send
+- **THEN** the old result is not sent
+
+### Requirement: Ending a session wakes its account's streams
+When a session ends by sign-out, remote sign-out, eviction by a newer sign-in, unlink, undo of a link, absorption of its account or transfer of its character, the server SHALL wake the account's scoped streams after the commit, so a stream of the ended session closes without waiting for another change. A wake-up that can't be published SHALL close the streams it was for and SHALL NOT make the sign-out fail.
+
+#### Scenario: Sign-out on a quiet account
+- **WHEN** a viewer with two sessions, each with an open scoped stream, signs one out and nothing else changes
+- **THEN** that session's stream closes with the reason "no longer allowed", and the other session's stream stays open
+
+#### Scenario: Other devices signed out
+- **WHEN** a viewer signs out their other devices, or an unlink, an undone link, an absorbed account or a newer sign-in ends a session
+- **THEN** each ended session's stream closes after the commit without another message about the account
+
+#### Scenario: The change rolls back
+- **WHEN** the transaction that ends a session rolls back
+- **THEN** no wake-up is published and the stream stays open
+
+#### Scenario: The wake-up can't be published
+- **WHEN** a sign-out commits and publishing the wake-up for one data class fails
+- **THEN** the sign-out is reported as done, the account's open streams of that class close, and its other streams are checked as usual
+
+#### Scenario: A token refresh finds a transfer
+- **WHEN** a token refresh shows that a character has a new owner
+- **THEN** the ownership changes, the old session ends, and its stream closes after the commit without another message

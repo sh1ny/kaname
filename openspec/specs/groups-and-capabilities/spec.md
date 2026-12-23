@@ -129,7 +129,7 @@ A delegated manager SHALL be able to read and change the member assignments only
 
 ### Requirement: The first administrator is established once
 
-The first eligible ordinary CCP sign-in from `KANAME_ESI_SSO_ADMIN_CHARACTERS` SHALL create the protected Administrators group and its first account membership in the sign-in commit. No other SSO path or known transferred signer SHALL bootstrap. No configured character SHALL give authority after bootstrap. The protected group SHALL NOT be renamed, archived or delegated. Only it SHALL grant access administration and ESI route totals, and it SHALL also grant static-data administration.
+The first eligible ordinary CCP sign-in from `KANAME_ESI_SSO_ADMIN_CHARACTERS` SHALL create the protected Administrators group and its first membership in its commit. No other SSO path or known transferred signer SHALL bootstrap. No configured character SHALL give authority after bootstrap. The protected group SHALL NOT be renamed, archived or delegated. Only it SHALL grant access administration and ESI route totals. It SHALL also grant static-data and sharing-policy rights.
 
 #### Scenario: Two listed signers race on an upgraded database
 
@@ -150,6 +150,11 @@ The first eligible ordinary CCP sign-in from `KANAME_ESI_SSO_ADMIN_CHARACTERS` S
 
 - **WHEN** the operator removes or changes the character list and restarts after the first administrator is established
 - **THEN** the recorded account keeps its assignment and an ordinary sign-in through a different configured character grants no administrator authority
+
+#### Scenario: Administrators hold the sharing policy right
+
+- **WHEN** an install with an established Administrators group starts with this version
+- **THEN** its members hold *Manage sharing policy* without a new assignment, and an administrator can give the same right to an ordinary group
 
 ### Requirement: Administrator authority stays with its account
 

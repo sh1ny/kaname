@@ -108,7 +108,7 @@ Every rail item, bottom-bar item (More included), breadcrumb link, the character
 
 ### Requirement: Areas show only once a module ships and the person may use them
 
-The shell SHALL show built-in and declared areas in order, Admin and Settings at the foot, only while their visibility conditions hold. Corp needs access administration or active delegation. Admin needs an authorized page. A same-viewer recheck SHALL keep confirmed Admin and Corp navigation labels visible but clear protected content and actions. Missing, pending or unavailable grants confer no authority. Invalid registrations SHALL fail at startup.
+The shell SHALL show built-in and declared areas in order, Admin and Settings at the foot, only while their visibility conditions hold. Corp needs access administration, active delegation or *Manage sharing policy*. Admin needs an authorized page. A same-viewer recheck SHALL keep confirmed Admin and Corp labels but clear protected content and actions. Missing, pending or unavailable grants confer no authority. Invalid registrations SHALL fail at startup.
 
 #### Scenario: Only Settings has a module
 - **WHEN** the registry contains only Settings and a standalone app or ordinary pilot opens the frame
@@ -148,9 +148,9 @@ The shell SHALL show built-in and declared areas in order, Admin and Settings at
 - **THEN** the app names the module and unknown area and refuses the registration
 
 #### Scenario: Corp ships with its first page
-- **WHEN** the server confirms the viewer may administer access or manage an ordinary group
-- **THEN** Corp appears in its built-in position on the rail and in the phone navigation, with Groups and access as its landing page
-- **AND** delegation alone does not show Admin and no area without a shipped page appears
+- **WHEN** the server confirms the viewer may administer access, manage an ordinary group or manage the sharing policy
+- **THEN** Corp appears in its built-in position on the rail and in the phone navigation, with the first page the viewer may open as its landing page
+- **AND** neither delegation nor the sharing policy right alone does show Admin, and no area without a shipped page appears
 
 #### Scenario: A group opens during a same-viewer recheck
 - **WHEN** a viewer with confirmed Corp access opens a group and the recheck is pending
@@ -158,7 +158,7 @@ The shell SHALL show built-in and declared areas in order, Admin and Settings at
 - **AND** a different viewer or server never inherits these labels
 
 #### Scenario: The Corp right goes away
-- **WHEN** the active viewer loses both administration and delegation or the server cannot confirm either
+- **WHEN** the active viewer loses administration, delegation and *Manage sharing policy*, also while editing the policy, or the server cannot confirm any of them
 - **THEN** no Corp entry remains on the rail, in More or in an open drawer, and prior detail actions are unavailable
 
 ### Requirement: The rail is labelled
