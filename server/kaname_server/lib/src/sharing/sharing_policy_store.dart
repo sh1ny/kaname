@@ -78,7 +78,7 @@ final class SharingDenied extends SharingSaveResult {
 /// What the copy of the setting found.
 enum _Setting { absent, invalid, valid }
 
-/// Owns the versions of the sharing policy (ADR 0028).
+/// Owns the versions of the sharing policy (ADR 0029).
 ///
 /// Only a change of the Skills level changes the fingerprint. `esiRevision`
 /// is copied from version to version and never raised.

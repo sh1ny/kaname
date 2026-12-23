@@ -1,4 +1,4 @@
-# 0028. Sharing policy versions and permission requests
+# 0029. Sharing policy versions and permission requests
 
 - Status: accepted (owner approved `sharing-policies`, 2026-12-22).
 - Builds on [ADR 0027](0027-privacy-scope-and-data-classes.md). Replaces the server setting `KANAME_ESI_SCOPE_POLICY` as the source of permission requests.

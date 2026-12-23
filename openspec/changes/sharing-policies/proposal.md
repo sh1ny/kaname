@@ -36,7 +36,7 @@ This is M4 change 10 (`sharing-policies`). It advances M4's exit criterion: "An 
 - `kaname_esi_sso`: `ScopePolicy` gains a constructor from a revision and a level, and lets both be read. The desktop's own local policy is untouched.
 - App: the Corp page, its editor, and the rights list in Groups and access.
 - Operators: `KANAME_ESI_SCOPE_POLICY` is read once and then ignored. `deploy/README.md` gets an upgrade section. `deploy/.env.example` drops the setting. `deploy/compose.yaml` keeps passing it, so an upgrade can still copy it.
-- Docs: ADR 0028, the architecture table entry, the roadmap lines for retention.
+- Docs: ADR 0029, the architecture table entry, the roadmap lines for retention.
 - No new dependency, background job, lock or setting.
 
 Branch gate: the workspace already had `feat/sharing-policies`. The gate stops on "not on main" in a worktree, so this ran as its "resume the existing branch" case (owner, 2026-12-22). The tree was clean at `40c1ce1`, and no active or archived change of this name exists. The branch moved on to `1b447c7` before the plan was committed. The workspace-local Specwright binary is the pinned 0.39.1 (interface 3), the same file as in the main checkout.

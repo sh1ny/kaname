@@ -126,7 +126,7 @@ The proposal says why. What the approach builds on, under `server/kaname_server/
 
 ### D7: The privacy scope ignores audiences, and a test proves it
 
-- **Choice:** `PrivacyScopes` doesn't read the audience, so what a viewer sees doesn't change. Its doc comment says that a saved audience is not permission and that `member-consent` adds the rule. A database test compares an administrator's reads under two policies with the same levels, one with empty and one with the widest audiences. They must be equal and hold nothing of another account. A comparison with no policy would differ in the viewer's own Skills state, so the test doesn't make it. When audiences are enforced, "every member" means accounts whose member state is Member, and an archived group means nobody. ADR 0028 records both.
+- **Choice:** `PrivacyScopes` doesn't read the audience, so what a viewer sees doesn't change. Its doc comment says that a saved audience is not permission and that `member-consent` adds the rule. A database test compares an administrator's reads under two policies with the same levels, one with empty and one with the widest audiences. They must be equal and hold nothing of another account. A comparison with no policy would differ in the viewer's own Skills state, so the test doesn't make it. When audiences are enforced, "every member" means accounts whose member state is Member, and an archived group means nobody. ADR 0029 records both.
 - **What "feeds the privacy scope" means here:** the stored rule per `DataClass`, readable in a transaction, is the input `member-consent` needs. No unused audience function is written now.
 - **Rejected:** An audience check that always answers no, because code without a caller goes stale.
 - **Reversal cost:** low
@@ -337,14 +337,14 @@ In Groups and access, the second right takes its place beside the first. Its box
 
 ## Carried constraints
 
-- **C1:** A saved audience is not permission. Nobody sees another account's data until the member's consent is recorded. Kind: invariant. Destination: ADR 0028
-- **C2:** Policy versions are append-only, the highest number is current, and consent refers to a version number. Kind: invariant. Destination: ADR 0028
+- **C1:** A saved audience is not permission. Nobody sees another account's data until the member's consent is recorded. Kind: invariant. Destination: ADR 0029
+- **C2:** Policy versions are append-only, the highest number is current, and consent refers to a version number. Kind: invariant. Destination: ADR 0029
 - **C3:** Only a change of the Skills level changes the fingerprint. `esiRevision` is copied from version to version and never raised. Kind: invariant. Destination: doc comment: server/kaname_server/lib/src/sharing/sharing_policy_store.dart SharingPolicyStore
 - **C4:** Every path that deletes a live session calls `Opener.sessionsEnded` in the same run. Kind: invariant. Destination: doc comment: server/kaname_server/lib/src/privacy/privacy_scope.dart Opener.sessionsEnded
-- **C5:** The server doesn't record who saved a version. Kind: deliberate gap. Destination: ADR 0028
-- **C6:** How long data is kept isn't part of the policy until M5. Kind: deliberate gap. Destination: ADR 0028
+- **C5:** The server doesn't record who saved a version. Kind: deliberate gap. Destination: ADR 0029
+- **C6:** How long data is kept isn't part of the policy until M5. Kind: deliberate gap. Destination: ADR 0029
 - **C7:** `KANAME_ESI_SCOPE_POLICY` counts only while no version exists. Kind: invariant. Destination: spec requirement: sharing-policies "The server setting becomes the first version once"
-- **C8:** Keeping permissions between Required and Optional was rejected. Kind: rejected alternative. Destination: ADR 0028
+- **C8:** Keeping permissions between Required and Optional was rejected. Kind: rejected alternative. Destination: ADR 0029
 
 ## Diagrams (FULL)
 
@@ -499,6 +499,6 @@ Left open by the pre-ship review. They don't block, and this change doesn't fix 
 ## ADRs
 
 - **In force, constraining this change:** 0006 (privacy in the data access layer), 0010 (Riverpod), 0014 (realtime bus topics), 0017 (one server process), 0022 (account capabilities), 0023 (identity-only sign-in), 0024 (account and character authority), 0025 (group assignment privacy), 0027 (privacy scope and data classes).
-- **To record during apply:** 0028 "Sharing policy versions and permission requests", carrying C1, C2, C5, C6 and C8.
+- **To record during apply:** 0029 "Sharing policy versions and permission requests", carrying C1, C2, C5, C6 and C8.
 - The third review asked to list the space under the heading as a difference: 4 px more on the desktop page and 10 px more above the notice in the phone's form. Both are margins of the approved look, so nothing was changed.
 - The pre-ship review ran three times, and the third did not pass. It found three faults around unsaved changes. The owner decided on 2026-12-23 that they are fixed with tests and that the pull request opens without a fourth review. This is the owner's override, not a pass.

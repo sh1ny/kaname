@@ -132,9 +132,9 @@ The owner separately approved the build and opening the pull request on 2026-12-
 
 Every test uses one injected clock and waits for events (AGENTS.md, "Windows CI tests"). Races are ordered with barriers in the transactions, never with delays. No test reads a Markdown file.
 
-## 1. ADR 0028 and the two stream findings
+## 1. ADR 0029 and the two stream findings
 
-- [x] 1.1 Write `docs/adr/0028-sharing-policy-versions-and-permission-requests.md` from D1 to D7, D11, S1, S4, S5 and S9. It carries C1, C2, C5, C6 and C8. Index it in `openspec/architecture.md`. Verify: the ADR states each carried fact, and `mise run spec:validate` passes.
+- [x] 1.1 Write `docs/adr/0029-sharing-policy-versions-and-permission-requests.md` from D1 to D7, D11, S1, S4, S5 and S9. It carries C1, C2, C5, C6 and C8. Index it in `openspec/architecture.md`. Verify: the ADR states each carried fact, and `mise run spec:validate` passes.
 - [x] 1.2 Verify A2: read `Issuance.run` and its callers, and confirm that a publish after its commit can't change or fail a sign-in reply. If it can, that is design drift. Stop and amend D8 first.
 - [x] 1.3 Write failing tests for the row Alt leaves and returns before the send and for the five rows of `session_end_wakes_test.dart`. The row Other devices signed out has one case per path: remote sign-out, eviction at sign-in, unlink, undo of a link, a link that absorbs a standalone account, and transfer at sign-in. The row A token refresh finds a transfer runs the real refresh with the publisher installed and checks the owner, the ended session and delivery after commit. The rollback case has a twin that commits and does publish. The failed-wake case fails one class only. Verify: each fails because the stream stays open or sends the old result, except checks of what already works on main.
 - [x] 1.4 Add `membership` to `ScopedSubject` and compare it in `SubjectsCurrentQuery` (D8). Verify: the rejoin test passes, and removing the comparison makes it fail. Flip its row green.
@@ -177,7 +177,7 @@ Every test uses one injected clock and waits for events (AGENTS.md, "Windows CI 
 - [x] 6.2 Implement the page's and the draft's notifiers with sealed states (D9), and the function that puts changes into words. Verify: the logic tests of 6.1 pass.
 - [x] 6.3 Build the page, form, dialogs and versions list exactly as "Screens" describes, with all texts in the localisation file. Verify: every test of 6.1 passes, including no overflow at 390 px and 44 px targets. Check each state against "Screens" in dark and light. Flip the rows green.
 - [x] 6.4 Update the operator's files (D4): an upgrade section with D4's seven steps and its part on going back in `deploy/README.md`, the setting's changed meaning in its two other mentions there, the sentence in "Managing groups" about who sees Corp, and no setting in `deploy/.env.example`. `deploy/compose.yaml` keeps passing it. Verify: `compose_config_test.dart` passes, and the steps, run once on a local stack that starts at the release before this change with a planted permission, give the results they describe. Go back once with the site still closed. The guide says that going back isn't supported after it opens, and why. This is the only heavy local step.
-- [x] 6.5 Run `mise run check`, the server suite and `mise run spec:validate`, and compare ADR 0028, this design and the operator's guide with the code. Record in the pull request how many database tests were added and how long their files took. Verify: everything passes, every row is green, and any difference was amended.
+- [x] 6.5 Run `mise run check`, the server suite and `mise run spec:validate`, and compare ADR 0029, this design and the operator's guide with the code. Record in the pull request how many database tests were added and how long their files took. Verify: everything passes, every row is green, and any difference was amended.
 
 ## Workflow follow-up
 
