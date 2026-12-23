@@ -1,0 +1,6 @@
+.dart_tool/
+build/
+
+# Generated server code and SQL. No server runs, so nothing reads them.
+/lib/src/generated/
+/migrations/

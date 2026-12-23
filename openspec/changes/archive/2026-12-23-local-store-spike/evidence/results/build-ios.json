@@ -1,0 +1,21 @@
+{
+  "target": "ios",
+  "built": true,
+  "commit": "41662e7f20510b2dd947b69c3e268d6be0040dc9",
+  "command": "flutter build ios --release --no-codesign",
+  "runUrl": "https://github.com/sh1ny/kaname/actions/runs/51200170501",
+  "machine": "GitHub-hosted macos15 20261215.0602.1, macos Version 15.8.3 (Build 24H241), 3 processors; iPhone SE (3rd generation) simulator",
+  "packages": {
+    "drift": "2.35.4",
+    "drift_dev": "2.35.3",
+    "serverpod_client": "4.2.0",
+    "serverpod_database": "4.2.0",
+    "sqlite3": "3.9.3",
+    "sqlite3_web": "0.9.4",
+    "sqlite_async": "0.14.5"
+  },
+  "nativeFiles": {
+    "sqlite3": 1734512,
+    "sqlite3_connection_pool": 104768
+  }
+}

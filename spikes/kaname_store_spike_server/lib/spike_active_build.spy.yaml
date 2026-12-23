@@ -1,0 +1,6 @@
+# The marker that says which static-data build readers use. It has one row.
+class: SpikeActiveBuild
+table: spike_active_build
+database: client
+fields:
+  buildId: int

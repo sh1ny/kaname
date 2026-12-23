@@ -1,0 +1,4 @@
+type: server
+
+# The generated client code goes straight into the spike.
+client_package_path: ../kaname_store_spike
