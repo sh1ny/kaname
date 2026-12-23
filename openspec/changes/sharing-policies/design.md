@@ -191,6 +191,7 @@ The proposal says why. What the approach builds on, under `server/kaname_server/
   6. On a phone the "archived" tag follows the group name.
   7. Outside the list of rights, the group and Administrators pages keep their shipped look. The archive question keeps two shipped sentences: that the managers lose the group, and that its lists are deleted.
   8. The comparison pictures used slightly different sample data in POL32 and show no focus ring in POL14, because a mouse click selected the row. The product is not affected.
+  9. In the review and in the earlier versions an archived group reads "Data team (archived)". The table keeps the small tag.
 
 ### Decision summary
 
@@ -499,3 +500,5 @@ Left open by the pre-ship review. They don't block, and this change doesn't fix 
 
 - **In force, constraining this change:** 0006 (privacy in the data access layer), 0010 (Riverpod), 0014 (realtime bus topics), 0017 (one server process), 0022 (account capabilities), 0023 (identity-only sign-in), 0024 (account and character authority), 0025 (group assignment privacy), 0027 (privacy scope and data classes).
 - **To record during apply:** 0028 "Sharing policy versions and permission requests", carrying C1, C2, C5, C6 and C8.
+- The third review asked to list the space under the heading as a difference: 4 px more on the desktop page and 10 px more above the notice in the phone's form. Both are margins of the approved look, so nothing was changed.
+- The pre-ship review ran three times, and the third did not pass. It found three faults around unsaved changes. The owner decided on 2026-12-23 that they are fixed with tests and that the pull request opens without a fourth review. This is the owner's override, not a pass.
