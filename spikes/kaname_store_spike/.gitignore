@@ -1,0 +1,23 @@
+# Build output
+/build/
+/results/
+.dart_tool/
+.flutter-plugins-dependencies
+
+# `flutter create` makes the platform folders (README).
+/android/
+/ios/
+/linux/
+/macos/
+/web/
+/windows/
+# It also adds these.
+/.metadata
+/pubspec.lock
+/test/widget_test.dart
+
+# Only code generation reads these (README).
+/drift_schemas/
+/lib/migrations/**/*.json
+/lib/src/drift/generated/schema.dart
+/lib/src/drift/generated/schema_v2.dart

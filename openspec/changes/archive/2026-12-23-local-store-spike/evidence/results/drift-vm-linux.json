@@ -1,0 +1,132 @@
+{
+  "candidate": "drift",
+  "target": "vm-linux",
+  "buildMode": "dart run (JIT)",
+  "commit": "41662e7f20510b2dd947b69c3e268d6be0040dc9",
+  "command": "dart run bin/run_vm.dart",
+  "runUrl": "https://github.com/sh1ny/kaname/actions/runs/51200170501",
+  "machine": "GitHub-hosted ubuntu24 20261129.29.1, linux Linux 7.0.0-1018-aws #19~24.04.1-Ubuntu SMP PREEMPT Thu Nov 12 17:17:32 UTC 2026, 4 processors",
+  "device": {
+    "operatingSystem": "linux",
+    "operatingSystemVersion": "Linux 7.0.0-1018-aws #19~24.04.1-Ubuntu SMP PREEMPT Thu Nov 12 17:17:32 UTC 2026",
+    "processors": 4,
+    "dart": "3.14.3 (stable) (Tue Dec 8 00:01:08 2026 -0800) on \"linux_x64\""
+  },
+  "packages": {
+    "drift": "2.35.4",
+    "drift_dev": "2.35.3",
+    "serverpod_client": "4.2.0",
+    "serverpod_database": "4.2.0",
+    "sqlite3": "3.9.3",
+    "sqlite3_web": "0.9.4",
+    "sqlite_async": "0.14.5"
+  },
+  "steps": [
+    {
+      "step": "W1",
+      "title": "Schema upgrade keeps the rows",
+      "passed": true,
+      "milliseconds": 141,
+      "details": {
+        "records": 500
+      }
+    },
+    {
+      "step": "W2",
+      "title": "Edit and outbox entry are saved together or not at all",
+      "passed": true,
+      "milliseconds": 29,
+      "details": {}
+    },
+    {
+      "step": "W3",
+      "title": "Quotes, emoji, an empty string and null come back unchanged",
+      "passed": true,
+      "milliseconds": 6,
+      "details": {}
+    },
+    {
+      "step": "W4",
+      "title": "A filtered page has the exact IDs in order",
+      "passed": true,
+      "milliseconds": 12,
+      "details": {
+        "matching": 150,
+        "page": 100
+      }
+    },
+    {
+      "step": "W5",
+      "title": "Readers see one complete static-data build",
+      "passed": true,
+      "milliseconds": 1649,
+      "details": {
+        "readDuringImport": 2
+      }
+    },
+    {
+      "step": "W6",
+      "title": "Two writers lose and damage nothing",
+      "passed": true,
+      "milliseconds": 456,
+      "details": {
+        "entries": 200,
+        "writerChanges": 199
+      }
+    },
+    {
+      "step": "W7",
+      "title": "Everything is there after reopening",
+      "passed": true,
+      "milliseconds": 328,
+      "details": {
+        "comparedAfter": [
+          "W1",
+          "W2",
+          "W3",
+          "W4",
+          "W5",
+          "W6"
+        ]
+      }
+    },
+    {
+      "step": "W8",
+      "title": "A watched query reports a new entry",
+      "passed": true,
+      "milliseconds": 9,
+      "details": {}
+    },
+    {
+      "step": "W8b",
+      "title": "A watched query reports the second writer's entry",
+      "passed": true,
+      "milliseconds": 4,
+      "details": {}
+    }
+  ],
+  "timings": {
+    "unit": "microseconds",
+    "importBuild": [
+      168962,
+      166669,
+      173275,
+      165190,
+      189497
+    ],
+    "recordPage": [
+      612,
+      554,
+      560,
+      846,
+      551
+    ],
+    "singleRowTransactions": [
+      21672,
+      18632,
+      21135,
+      21578,
+      17829
+    ]
+  }
+}

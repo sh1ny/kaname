@@ -95,6 +95,8 @@ void main() {
         'kaname_server at server/kaname_server/',
         'kaname_client at server/kaname_client/',
         'kaname_grid_spike at spikes/kaname_grid_spike/',
+        'kaname_store_spike at spikes/kaname_store_spike/',
+        'kaname_store_spike_server at spikes/kaname_store_spike_server/',
       ]),
     );
   });

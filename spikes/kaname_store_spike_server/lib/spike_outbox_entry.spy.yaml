@@ -1,0 +1,14 @@
+# An unsent edit. New in version 2.
+class: SpikeOutboxRow
+table: spike_outbox
+database: client
+fields:
+  entryId: UuidValue
+  recordId: UuidValue
+  writer: String
+  payload: String
+  createdAt: DateTime
+indexes:
+  spike_outbox_entry_idx:
+    fields: entryId
+    unique: true

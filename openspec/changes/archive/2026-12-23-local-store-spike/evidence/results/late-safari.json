@@ -1,0 +1,267 @@
+{
+  "commit": "41662e7f20510b2dd947b69c3e268d6be0040dc9",
+  "command": "dart run tool/slow_worker_check.dart --browser safari",
+  "runUrl": "https://github.com/sh1ny/kaname/actions/runs/51200170501",
+  "machine": "GitHub-hosted macos15 20261215.0602.1, macos Version 15.8.3 (Build 24H241), 3 processors",
+  "packages": {
+    "drift": "2.35.4",
+    "drift_dev": "2.35.3",
+    "serverpod_client": "4.2.0",
+    "serverpod_database": "4.2.0",
+    "sqlite3": "3.9.3",
+    "sqlite3_web": "0.9.4",
+    "sqlite_async": "0.14.5"
+  },
+  "runs": [
+    {
+      "candidate": "drift",
+      "late": "none",
+      "browser": "Safari 27.2",
+      "start": {
+        "state": {
+          "database": "late-drift-none",
+          "applied": []
+        },
+        "renderer": "JavaScript"
+      },
+      "saved": {
+        "canSave": true,
+        "how": "drift reports its storage as sharedIndexedDb",
+        "openError": null,
+        "writeError": null
+      },
+      "close": {},
+      "storageBefore": {
+        "opfs": [],
+        "indexedDb": [
+          "late-drift-none"
+        ]
+      },
+      "startAgain": {
+        "state": {
+          "database": "late-drift-none",
+          "applied": []
+        },
+        "renderer": "JavaScript"
+      },
+      "afterReload": {
+        "found": true
+      },
+      "storageAfter": {
+        "opfs": [],
+        "indexedDb": [
+          "late-drift-none"
+        ]
+      }
+    },
+    {
+      "candidate": "drift",
+      "late": "dedicated worker",
+      "browser": "Safari 27.2",
+      "start": {
+        "state": {
+          "database": "late-drift-dedicated-worker",
+          "applied": []
+        },
+        "renderer": "JavaScript"
+      },
+      "saved": {
+        "canSave": true,
+        "how": "drift reports its storage as sharedIndexedDb",
+        "openError": null,
+        "writeError": null
+      },
+      "close": {},
+      "storageBefore": {
+        "opfs": [],
+        "indexedDb": [
+          "late-drift-dedicated-worker"
+        ]
+      },
+      "startAgain": {
+        "state": {
+          "database": "late-drift-dedicated-worker",
+          "applied": []
+        },
+        "renderer": "JavaScript"
+      },
+      "afterReload": {
+        "found": true
+      },
+      "storageAfter": {
+        "opfs": [],
+        "indexedDb": [
+          "late-drift-dedicated-worker"
+        ]
+      }
+    },
+    {
+      "candidate": "drift",
+      "late": "all workers",
+      "browser": "Safari 27.2",
+      "start": {
+        "state": {
+          "database": "late-drift-all-workers",
+          "applied": []
+        },
+        "renderer": "JavaScript"
+      },
+      "saved": {
+        "canSave": true,
+        "how": "drift reports its storage as sharedIndexedDb",
+        "openError": null,
+        "writeError": null
+      },
+      "close": {},
+      "storageBefore": {
+        "opfs": [],
+        "indexedDb": [
+          "late-drift-all-workers"
+        ]
+      },
+      "startAgain": {
+        "state": {
+          "database": "late-drift-all-workers",
+          "applied": []
+        },
+        "renderer": "JavaScript"
+      },
+      "afterReload": {
+        "found": true
+      },
+      "storageAfter": {
+        "opfs": [],
+        "indexedDb": [
+          "late-drift-all-workers"
+        ]
+      }
+    },
+    {
+      "candidate": "serverpod",
+      "late": "none",
+      "browser": "Safari 27.2",
+      "start": {
+        "state": {
+          "database": "late-serverpod-none",
+          "applied": []
+        },
+        "renderer": "JavaScript"
+      },
+      "saved": {
+        "canSave": true,
+        "how": "a test value could be saved in IndexedDB",
+        "openError": null,
+        "writeError": null
+      },
+      "close": {},
+      "storageBefore": {
+        "opfs": [
+          "late-serverpod-none"
+        ],
+        "indexedDb": []
+      },
+      "startAgain": {
+        "state": {
+          "database": "late-serverpod-none",
+          "applied": []
+        },
+        "renderer": "JavaScript"
+      },
+      "afterReload": {
+        "found": true
+      },
+      "storageAfter": {
+        "opfs": [
+          "late-serverpod-none"
+        ],
+        "indexedDb": []
+      }
+    },
+    {
+      "candidate": "serverpod",
+      "late": "dedicated worker",
+      "browser": "Safari 27.2",
+      "start": {
+        "state": {
+          "database": "late-serverpod-dedicated-worker",
+          "applied": []
+        },
+        "renderer": "JavaScript"
+      },
+      "saved": {
+        "canSave": true,
+        "how": "a test value could be saved in IndexedDB",
+        "openError": null,
+        "writeError": null
+      },
+      "close": {},
+      "storageBefore": {
+        "opfs": [
+          "late-serverpod-dedicated-worker"
+        ],
+        "indexedDb": []
+      },
+      "startAgain": {
+        "state": {
+          "database": "late-serverpod-dedicated-worker",
+          "applied": []
+        },
+        "renderer": "JavaScript"
+      },
+      "afterReload": {
+        "found": false
+      },
+      "storageAfter": {
+        "opfs": [
+          "late-serverpod-dedicated-worker"
+        ],
+        "indexedDb": [
+          "late-serverpod-dedicated-worker"
+        ]
+      }
+    },
+    {
+      "candidate": "serverpod",
+      "late": "all workers",
+      "browser": "Safari 27.2",
+      "start": {
+        "state": {
+          "database": "late-serverpod-all-workers",
+          "applied": []
+        },
+        "renderer": "JavaScript"
+      },
+      "saved": {
+        "canSave": true,
+        "how": "a test value could be saved in IndexedDB",
+        "openError": null,
+        "writeError": null
+      },
+      "close": {},
+      "storageBefore": {
+        "opfs": [
+          "late-serverpod-all-workers"
+        ],
+        "indexedDb": []
+      },
+      "startAgain": {
+        "state": {
+          "database": "late-serverpod-all-workers",
+          "applied": []
+        },
+        "renderer": "JavaScript"
+      },
+      "afterReload": {
+        "found": false
+      },
+      "storageAfter": {
+        "opfs": [
+          "late-serverpod-all-workers"
+        ],
+        "indexedDb": [
+          "late-serverpod-all-workers"
+        ]
+      }
+    }
+  ]
+}

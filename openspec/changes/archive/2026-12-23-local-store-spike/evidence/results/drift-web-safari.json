@@ -1,0 +1,158 @@
+{
+  "candidate": "drift",
+  "target": "web-safari",
+  "buildMode": "release",
+  "commit": "41662e7f20510b2dd947b69c3e268d6be0040dc9",
+  "command": "dart run tool/run_web.dart --browser safari",
+  "runUrl": "https://github.com/sh1ny/kaname/actions/runs/51200170501",
+  "machine": "GitHub-hosted macos15 20261215.0602.1, macos Version 15.8.3 (Build 24H241), 3 processors",
+  "device": {
+    "browser": "Safari 27.2",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+    "renderer": "JavaScript",
+    "crossOriginIsolated": false,
+    "driftStorage": "sharedIndexedDb",
+    "storage": {
+      "opfs": [],
+      "indexedDb": [
+        "spike-drift",
+        "spike-drift_a_timings"
+      ]
+    }
+  },
+  "packages": {
+    "drift": "2.35.4",
+    "drift_dev": "2.35.3",
+    "serverpod_client": "4.2.0",
+    "serverpod_database": "4.2.0",
+    "sqlite3": "3.9.3",
+    "sqlite3_web": "0.9.4",
+    "sqlite_async": "0.14.5"
+  },
+  "steps": [
+    {
+      "step": "W1",
+      "title": "Schema upgrade keeps the rows",
+      "passed": true,
+      "milliseconds": 792,
+      "details": {
+        "records": 500
+      }
+    },
+    {
+      "step": "W2",
+      "title": "Edit and outbox entry are saved together or not at all",
+      "passed": true,
+      "milliseconds": 63,
+      "details": {}
+    },
+    {
+      "step": "W3",
+      "title": "Quotes, emoji, an empty string and null come back unchanged",
+      "passed": true,
+      "milliseconds": 23,
+      "details": {}
+    },
+    {
+      "step": "W4",
+      "title": "A filtered page has the exact IDs in order",
+      "passed": true,
+      "milliseconds": 18,
+      "details": {
+        "matching": 150,
+        "page": 100
+      }
+    },
+    {
+      "step": "W5",
+      "title": "Readers see one complete static-data build",
+      "passed": true,
+      "milliseconds": 3591,
+      "details": {
+        "readDuringImport": 2
+      }
+    },
+    {
+      "step": "W6",
+      "title": "Two writers lose and damage nothing",
+      "passed": true,
+      "milliseconds": 17389,
+      "details": {
+        "entries": 200,
+        "writerChanges": 199
+      }
+    },
+    {
+      "step": "W7",
+      "title": "Everything is there after reopening",
+      "passed": true,
+      "milliseconds": 17044,
+      "details": {
+        "comparedAfter": [
+          "W1",
+          "W2",
+          "W3",
+          "W4",
+          "W5",
+          "W6"
+        ]
+      }
+    },
+    {
+      "step": "W8",
+      "title": "A watched query reports a new entry",
+      "passed": true,
+      "milliseconds": 49,
+      "details": {}
+    },
+    {
+      "step": "W8b",
+      "title": "A watched query reports the second writer's entry",
+      "passed": true,
+      "milliseconds": 16203,
+      "details": {}
+    }
+  ],
+  "timings": {
+    "unit": "microseconds",
+    "importBuild": [
+      407000,
+      414000,
+      461000,
+      372000,
+      329000
+    ],
+    "recordPage": [
+      2000,
+      2000,
+      2000,
+      2000,
+      1000
+    ],
+    "singleRowTransactions": [
+      306000,
+      418000,
+      406000,
+      354000,
+      316000
+    ]
+  },
+  "savingCheck": {
+    "verdict": "unproven",
+    "normalProfile": {
+      "canSave": true,
+      "how": "drift reports its storage as sharedIndexedDb",
+      "openError": null,
+      "writeError": null,
+      "afterReload": [
+        {
+          "found": true
+        },
+        {
+          "found": true
+        }
+      ]
+    },
+    "blockedProfile": null
+  }
+}

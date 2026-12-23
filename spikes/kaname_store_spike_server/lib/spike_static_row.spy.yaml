@@ -1,0 +1,12 @@
+# One row of a static-data build.
+class: SpikeStaticRow
+table: spike_static_row
+database: client
+fields:
+  buildId: int
+  typeId: int
+  name: String
+indexes:
+  spike_static_row_build_idx:
+    fields: buildId, typeId
+    unique: true

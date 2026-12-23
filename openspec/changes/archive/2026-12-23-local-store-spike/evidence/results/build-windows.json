@@ -1,0 +1,21 @@
+{
+  "target": "windows",
+  "built": true,
+  "commit": "41662e7f20510b2dd947b69c3e268d6be0040dc9",
+  "command": "flutter build windows --release",
+  "runUrl": "https://github.com/sh1ny/kaname/actions/runs/51200170501",
+  "machine": "GitHub-hosted win25-vs2026 20261213.340.1, windows \"Windows Server 2025 Datacenter\" 10.0 (Build 26100), 4 processors",
+  "packages": {
+    "drift": "2.35.4",
+    "drift_dev": "2.35.3",
+    "serverpod_client": "4.2.0",
+    "serverpod_database": "4.2.0",
+    "sqlite3": "3.9.3",
+    "sqlite3_web": "0.9.4",
+    "sqlite_async": "0.14.5"
+  },
+  "nativeFiles": {
+    "sqlite3.dll": 1711104,
+    "sqlite3_connection_pool.dll": 33280
+  }
+}

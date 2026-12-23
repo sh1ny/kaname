@@ -1,0 +1,14 @@
+name: kaname_store_spike_server
+description: The model files that Serverpod's generator needs for the local store spike. No server runs.
+publish_to: none
+version: 0.0.1
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  serverpod: 4.2.0
+
+dev_dependencies:
+  serverpod_cli: 4.2.0
