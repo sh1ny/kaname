@@ -57,7 +57,7 @@ The change has no specs (`skip_specs: true`), so there are no scenarios to map. 
 
 ## 6. The owner's choice
 
-- [ ] 6.1 [user] Choose the local store for the offline cache and the solo store, after reading the comparison.
-- [ ] 6.2 After 6.1 is ticked, write `docs/adr/0028-local-store.md` with the owner's choice and reasons, the rejected candidate, what stays unproven, and carried constraints C1 and C2. Verify: it quotes the owner's answer, names both constraints, and 0028 is still the next free number.
-- [ ] 6.3 Settle R32 in `openspec/strategy.md`, add ADR 0028 to the index in `openspec/architecture.md`, and add to change 13 in `openspec/roadmap.md` that it first deletes the spike as ADR 0028 lists. Verify: `mise run spec:validate` passes and all three files link to or name ADR 0028.
-- [ ] 6.4 Run the final checks: `mise run check`, `mise run spec:validate`, and the server image build or its test from task 1.1. Delete the build's temporary files. Verify: everything passes, no spike code changed after the runs in 5.1, and `git diff main --stat` touches only the files the proposal names.
+- [x] 6.1 [user] Choose the local store for the offline cache and the solo store, after reading the comparison.
+- [x] 6.2 After 6.1 is ticked, write `docs/adr/0028-local-store.md` with the owner's choice and reasons, the rejected candidate, what stays unproven, and carried constraints C1 and C2. Verify: it quotes the owner's answer, names both constraints, and 0028 is still the next free number.
+- [x] 6.3 Settle R32 in `openspec/strategy.md`, add ADR 0028 to the index in `openspec/architecture.md`, and add to change 13 in `openspec/roadmap.md` that it first deletes the spike as ADR 0028 lists. Verify: `mise run spec:validate` passes and all three files link to or name ADR 0028.
+- [x] 6.4 Run the final checks: `mise run check`, `mise run spec:validate`, and the server image build or its test from task 1.1. Delete the build's temporary files. Verify: everything passes, no spike code changed after the runs in 5.1, and `git diff main --stat` touches only the files the proposal names.

@@ -1,6 +1,6 @@
 # Spike report: the local store
 
-Kaname needs a database on the device for two things: the offline cache of change 13 (`sync-protocol`) and the solo store of M4b. This report compares [drift](https://pub.dev/packages/drift) with Serverpod's [client-side database](https://docs.serverpod.dev/concepts/data-and-the-database/database/client-side-database). Both keep their data in SQLite. The spike `spikes/kaname_store_spike` runs the same steps on both. The owner makes the choice, and ADR 0028 will record it.
+Kaname needs a database on the device for two things: the offline cache of change 13 (`sync-protocol`) and the solo store of M4b. This report compares [drift](https://pub.dev/packages/drift) with Serverpod's [client-side database](https://docs.serverpod.dev/concepts/data-and-the-database/database/client-side-database). Both keep their data in SQLite. The spike `spikes/kaname_store_spike` runs the same steps on both. The owner chose drift on 2026-12-23, and [ADR 0028](../adr/0028-local-store.md) records it.
 
 ## Result
 

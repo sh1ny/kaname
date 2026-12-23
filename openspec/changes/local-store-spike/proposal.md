@@ -102,3 +102,22 @@ On 2026-12-22 the owner approved, through the coordinator, the design at commit 
 - **Reversal cost:** low
 - **Important:** no
 - **Chosen by:** agent (Ormy, the coordinator)
+
+### S7: The local store
+
+- **Choice:** drift, for the offline cache and the solo store. Asked "Which database should Kaname use for the offline cache and the solo store?" on 2026-12-23, the owner answered through the coordinator: "drift for both (recommended)".
+- **Rejected:** Serverpod's client-side database, which missed H6 in Safari.
+- **Reversal cost:** low until clients hold data, high after that
+- **Important:** yes. It binds `sync-protocol` and the solo engine.
+- **Chosen by:** user
+
+### Scope of the pre-ship review
+
+This is the last of three code-review rounds. Two rounds covered the spike's code up to commit `c8915db`. This round covers the fixes made after the second one (`git diff c8915db 41662e7 -- spikes .github`), what they touched, and what no round has seen: the report, the evidence files, ADR 0028 and the changes to the strategy, architecture and roadmap.
+
+- **First,** look for wrong or unsupported claims in `docs/spikes/local-store.md` and ADR 0028. Every **Run** claim must match a file under `evidence/`.
+- **We defend against** a wrong result or claim. We do not defend against hostile input, other tools on the machine or long-term maintenance, because `sync-protocol` deletes the spike.
+- **P0 and P1 are only for** a finding that breaks something this change asks for, which includes a wrong or unsupported claim, or that breaks behaviour that works on `main`. The finding names which one and the concrete steps. List everything else once, as P2 or P3.
+- If a fix needs machinery that the design does not have, say so instead of asking for it.
+- **Tests** assert order and outcome, never elapsed time. They wait for events, and they do not retry. Flag a new test that opens a prose page.
+- **Generated, not for review:** `spikes/kaname_store_spike/lib/src/protocol/`, `lib/migrations/`, `lib/src/drift/spike_database.g.dart` and `lib/src/drift/generated/` in the same package, `pubspec.lock` and `THIRD_PARTY_NOTICES`.
