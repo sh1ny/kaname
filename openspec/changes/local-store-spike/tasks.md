@@ -51,9 +51,9 @@ The change has no specs (`skip_specs: true`), so there are no scenarios to map. 
 
 ## 5. Evidence and comparison
 
-- [ ] 5.1 [evidence] Run the whole workflow on one commit after the last code change, and save a list of every run with its link, commit, machine, command and job time, next to the result files it names → evidence/runs.md
-- [ ] 5.2 Write `docs/spikes/local-store.md`: the dated candidate facts checked again, the requirement table with met, missed or unproven per target, the evidence label on every claim, timings with their conditions, file sizes, the amount of generated code, and what each target leaves unproven. Say in a short section what each candidate means for change 13, the solo engine and the P1 to P7 preferences. Verify: every claim has a label, every "run" claim matches a file in `evidence/`, and `ce-noslop` in edit mode has been applied.
-- [ ] 5.3 Send the comparison, the unproven requirements by name and one recommendation to the coordinator for the owner. Do not write the ADR yet. Verify: the message was sent, and work on group 6 has not started.
+- [x] 5.1 [evidence] Run the whole workflow on one commit after the last code change, and save a list of every run with its link, commit, machine, command and job time, next to the result files it names → evidence/runs.md
+- [x] 5.2 Write `docs/spikes/local-store.md`: the dated candidate facts checked again, the requirement table with met, missed or unproven per target, the evidence label on every claim, timings with their conditions, file sizes, the amount of generated code, and what each target leaves unproven. Say in a short section what each candidate means for change 13, the solo engine and the P1 to P7 preferences. Verify: every claim has a label, every "run" claim matches a file in `evidence/`, and `ce-noslop` in edit mode has been applied.
+- [x] 5.3 Send the comparison, the unproven requirements by name and one recommendation to the coordinator for the owner. Do not write the ADR yet. Verify: the message was sent, and work on group 6 has not started.
 
 ## 6. The owner's choice
 

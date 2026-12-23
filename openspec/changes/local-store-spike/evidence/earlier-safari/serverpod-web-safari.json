@@ -1,0 +1,152 @@
+{
+  "candidate": "serverpod",
+  "target": "web-safari",
+  "buildMode": "release",
+  "commit": "c23c61dec6f63b200ba8f4b9c92f323bbe6376b6",
+  "command": "dart run tool/run_web.dart --browser safari",
+  "runUrl": "https://github.com/sh1ny/kaname/actions/runs/51194807140",
+  "machine": "GitHub-hosted macos15 20261215.0602.1, macos Version 15.8.3 (Build 24H241), 3 processors",
+  "device": {
+    "browser": "Safari 27.2",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+    "renderer": "JavaScript",
+    "crossOriginIsolated": false,
+    "driftStorage": null,
+    "storage": {
+      "opfs": [
+        "drift_db/spike-serverpod/database",
+        "drift_db/spike-serverpod/journal",
+        "drift_db/spike-serverpod/meta",
+        "drift_db/spike-serverpod_restart1/database",
+        "drift_db/spike-serverpod_restart1/journal",
+        "drift_db/spike-serverpod_restart1/meta",
+        "drift_db/spike-serverpod_timings/database",
+        "drift_db/spike-serverpod_timings/journal",
+        "drift_db/spike-serverpod_timings/meta"
+      ],
+      "indexedDb": [
+        "spike-serverpod"
+      ]
+    }
+  },
+  "packages": {
+    "drift": "2.35.4",
+    "drift_dev": "2.35.3",
+    "serverpod_client": "4.2.0",
+    "serverpod_database": "4.2.0",
+    "sqlite3": "3.9.3",
+    "sqlite3_web": "0.9.4",
+    "sqlite_async": "0.14.5"
+  },
+  "steps": [
+    {
+      "step": "W1",
+      "title": "Schema upgrade keeps the rows",
+      "passed": true,
+      "milliseconds": 737,
+      "details": {
+        "records": 500
+      }
+    },
+    {
+      "step": "W2",
+      "title": "Edit and outbox entry are saved together or not at all",
+      "passed": true,
+      "milliseconds": 24,
+      "details": {}
+    },
+    {
+      "step": "W3",
+      "title": "Quotes, emoji, an empty string and null come back unchanged",
+      "passed": true,
+      "milliseconds": 14,
+      "details": {}
+    },
+    {
+      "step": "W4",
+      "title": "A filtered page has the exact IDs in order",
+      "passed": true,
+      "milliseconds": 5,
+      "details": {
+        "matching": 150,
+        "page": 100
+      }
+    },
+    {
+      "step": "W5",
+      "title": "Readers see one complete static-data build",
+      "passed": true,
+      "milliseconds": 1872,
+      "details": {
+        "readDuringImport": 2
+      }
+    },
+    {
+      "step": "W6",
+      "title": "Two writers lose and damage nothing",
+      "passed": true,
+      "milliseconds": 17934,
+      "details": {
+        "entries": 200,
+        "writerChanges": 198
+      }
+    },
+    {
+      "step": "W7",
+      "title": "Everything is there after reopening",
+      "passed": false,
+      "milliseconds": 0,
+      "error": "The second tab: Bad state: check failed: The database differs: 100705 rows missing, 1 unexpected; first missing: [\"record\",\"01940000-0001-7000-8000-000000000000\",0,1,\"2026-01-01T00:00:00.000Z\",\"2026-01-01T08:28:23.500Z\",\"Record 0\",null,null]; first unexpected: active build null",
+      "details": {}
+    },
+    {
+      "step": "W8",
+      "title": "A watched query reports a new entry",
+      "passed": true,
+      "milliseconds": 42,
+      "details": {}
+    },
+    {
+      "step": "W8b",
+      "title": "A watched query reports the second writer's entry",
+      "passed": true,
+      "milliseconds": 16400,
+      "details": {}
+    }
+  ],
+  "timings": {
+    "unit": "microseconds",
+    "importBuild": [
+      374000,
+      361000,
+      338000,
+      328000,
+      318000
+    ],
+    "recordPage": [
+      3000,
+      1000,
+      3000,
+      2000,
+      1000
+    ],
+    "singleRowTransactions": [
+      221000,
+      211000,
+      212000,
+      212000,
+      208000
+    ]
+  },
+  "savingCheck": {
+    "verdict": "unproven",
+    "normalProfile": {
+      "canSave": true,
+      "how": "a test value could be saved in IndexedDB",
+      "openError": null,
+      "writeError": null,
+      "found": true
+    },
+    "blockedProfile": null
+  }
+}

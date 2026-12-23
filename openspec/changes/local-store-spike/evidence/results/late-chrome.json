@@ -1,0 +1,267 @@
+{
+  "commit": "41662e7f20510b2dd947b69c3e268d6be0040dc9",
+  "command": "dart run tool/slow_worker_check.dart --browser chrome",
+  "runUrl": "https://github.com/sh1ny/kaname/actions/runs/51200170501",
+  "machine": "GitHub-hosted ubuntu24 20261129.29.1, linux Linux 7.0.0-1020-azure #21~24.04.2-Ubuntu SMP PREEMPT Tue Nov 10 01:36:36 UTC 2026, 4 processors",
+  "packages": {
+    "drift": "2.35.4",
+    "drift_dev": "2.35.3",
+    "serverpod_client": "4.2.0",
+    "serverpod_database": "4.2.0",
+    "sqlite3": "3.9.3",
+    "sqlite3_web": "0.9.4",
+    "sqlite_async": "0.14.5"
+  },
+  "runs": [
+    {
+      "candidate": "drift",
+      "late": "none",
+      "browser": "chrome 158.0.8127.88",
+      "start": {
+        "state": {
+          "database": "late-drift-none",
+          "applied": []
+        },
+        "renderer": "wasm"
+      },
+      "saved": {
+        "canSave": true,
+        "how": "drift reports its storage as sharedIndexedDb",
+        "openError": null,
+        "writeError": null
+      },
+      "close": {},
+      "storageBefore": {
+        "indexedDb": [
+          "late-drift-none"
+        ],
+        "opfs": []
+      },
+      "startAgain": {
+        "state": {
+          "database": "late-drift-none",
+          "applied": []
+        },
+        "renderer": "wasm"
+      },
+      "afterReload": {
+        "found": true
+      },
+      "storageAfter": {
+        "indexedDb": [
+          "late-drift-none"
+        ],
+        "opfs": []
+      }
+    },
+    {
+      "candidate": "drift",
+      "late": "dedicated worker",
+      "browser": "chrome 158.0.8127.88",
+      "start": {
+        "state": {
+          "database": "late-drift-dedicated-worker",
+          "applied": []
+        },
+        "renderer": "wasm"
+      },
+      "saved": {
+        "canSave": true,
+        "how": "drift reports its storage as sharedIndexedDb",
+        "openError": null,
+        "writeError": null
+      },
+      "close": {},
+      "storageBefore": {
+        "indexedDb": [
+          "late-drift-dedicated-worker"
+        ],
+        "opfs": []
+      },
+      "startAgain": {
+        "state": {
+          "database": "late-drift-dedicated-worker",
+          "applied": []
+        },
+        "renderer": "wasm"
+      },
+      "afterReload": {
+        "found": true
+      },
+      "storageAfter": {
+        "indexedDb": [
+          "late-drift-dedicated-worker"
+        ],
+        "opfs": []
+      }
+    },
+    {
+      "candidate": "drift",
+      "late": "all workers",
+      "browser": "chrome 158.0.8127.88",
+      "start": {
+        "state": {
+          "database": "late-drift-all-workers",
+          "applied": []
+        },
+        "renderer": "wasm"
+      },
+      "saved": {
+        "canSave": true,
+        "how": "drift reports its storage as sharedIndexedDb",
+        "openError": null,
+        "writeError": null
+      },
+      "close": {},
+      "storageBefore": {
+        "indexedDb": [
+          "late-drift-all-workers"
+        ],
+        "opfs": []
+      },
+      "startAgain": {
+        "state": {
+          "database": "late-drift-all-workers",
+          "applied": []
+        },
+        "renderer": "wasm"
+      },
+      "afterReload": {
+        "found": true
+      },
+      "storageAfter": {
+        "indexedDb": [
+          "late-drift-all-workers"
+        ],
+        "opfs": []
+      }
+    },
+    {
+      "candidate": "serverpod",
+      "late": "none",
+      "browser": "chrome 158.0.8127.88",
+      "start": {
+        "state": {
+          "database": "late-serverpod-none",
+          "applied": []
+        },
+        "renderer": "wasm"
+      },
+      "saved": {
+        "canSave": true,
+        "how": "a test value could be saved in IndexedDB",
+        "openError": null,
+        "writeError": null
+      },
+      "close": {},
+      "storageBefore": {
+        "indexedDb": [],
+        "opfs": [
+          "late-serverpod-none"
+        ]
+      },
+      "startAgain": {
+        "state": {
+          "database": "late-serverpod-none",
+          "applied": []
+        },
+        "renderer": "wasm"
+      },
+      "afterReload": {
+        "found": true
+      },
+      "storageAfter": {
+        "indexedDb": [],
+        "opfs": [
+          "late-serverpod-none"
+        ]
+      }
+    },
+    {
+      "candidate": "serverpod",
+      "late": "dedicated worker",
+      "browser": "chrome 158.0.8127.88",
+      "start": {
+        "state": {
+          "database": "late-serverpod-dedicated-worker",
+          "applied": []
+        },
+        "renderer": "wasm"
+      },
+      "saved": {
+        "canSave": true,
+        "how": "a test value could be saved in IndexedDB",
+        "openError": null,
+        "writeError": null
+      },
+      "close": {},
+      "storageBefore": {
+        "indexedDb": [],
+        "opfs": [
+          "late-serverpod-dedicated-worker"
+        ]
+      },
+      "startAgain": {
+        "state": {
+          "database": "late-serverpod-dedicated-worker",
+          "applied": []
+        },
+        "renderer": "wasm"
+      },
+      "afterReload": {
+        "found": false
+      },
+      "storageAfter": {
+        "indexedDb": [
+          "late-serverpod-dedicated-worker"
+        ],
+        "opfs": [
+          "late-serverpod-dedicated-worker"
+        ]
+      }
+    },
+    {
+      "candidate": "serverpod",
+      "late": "all workers",
+      "browser": "chrome 158.0.8127.88",
+      "start": {
+        "state": {
+          "database": "late-serverpod-all-workers",
+          "applied": []
+        },
+        "renderer": "wasm"
+      },
+      "saved": {
+        "canSave": true,
+        "how": "a test value could be saved in IndexedDB",
+        "openError": null,
+        "writeError": null
+      },
+      "close": {},
+      "storageBefore": {
+        "indexedDb": [],
+        "opfs": [
+          "late-serverpod-all-workers"
+        ]
+      },
+      "startAgain": {
+        "state": {
+          "database": "late-serverpod-all-workers",
+          "applied": []
+        },
+        "renderer": "wasm"
+      },
+      "afterReload": {
+        "found": false
+      },
+      "storageAfter": {
+        "indexedDb": [
+          "late-serverpod-all-workers"
+        ],
+        "opfs": [
+          "late-serverpod-all-workers"
+        ]
+      }
+    }
+  ]
+}
