@@ -534,6 +534,52 @@ void main() {
     });
   }
 
+  for (final reads in ['before', 'after']) {
+    sharingTest('a Check answered late names the newest version: the page read '
+        'ends $reads it', (t, r) async {
+      await r.reviewSkills();
+      r.answers.add(failure);
+      await r.tap('Save policy');
+      r.router.go('/');
+      await t.pumpAndSettle();
+      final page = Completer<http.Response>();
+      final check = Completer<http.Response>();
+      final asked = [page, check];
+      http.Response newest() => policyIs(versionOf(5, withSkills(never)));
+      r.replies['sharingPolicy'] = (_) =>
+          asked.isEmpty ? newest() : asked.removeAt(0).future;
+      r.router.go(policyPage);
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      await t.ensureVisible(find.text('Check'));
+      await t.pump();
+      await t.tap(find.text('Check'));
+      await t.pump();
+      expect(asked, isEmpty);
+      final older = policyIs(versionOf(4));
+      if (reads == 'before') {
+        page.complete(newest());
+        await t.pump();
+        check.complete(older);
+      } else {
+        check.complete(older);
+        await t.pump();
+        page.complete(newest());
+      }
+      await t.pumpAndSettle();
+      await r.tap('Keep my changes');
+      expect(find.text('Asked for: Optional. It was Never.'), findsOneWidget);
+      r.answers.add(
+        () => saveIs(
+          SharingSaveOutcome.saved,
+          current: versionOf(6, withSkills(optional)),
+        ),
+      );
+      await r.tap('Save policy');
+      expect(r.saves.last['base'], 5);
+    });
+  }
+
   // POL27
   sharingTest('an archived group leaves the form and is named', (t, r) async {
     await r.tap('Edit policy');
@@ -601,6 +647,50 @@ void main() {
     );
   });
 
+  // POL5, POL27
+  for (final reads in ['before', 'after']) {
+    sharingTest('a group archived before the save stays archived after the '
+        'changes are dropped: the page read ends $reads the save', (
+      t,
+      r,
+    ) async {
+      const membership = SharingKind.memberStateAndGroups;
+      final refused = saveIs(
+        SharingSaveOutcome.refused,
+        faults: {
+          membership: [dataTeam],
+        },
+      );
+      await r.reviewSkills();
+      if (reads == 'before') {
+        r.answers.add(() => refused);
+        await r.tap('Save policy');
+      } else {
+        final saved = Completer<http.Response>();
+        r.answers.add(() => saved.future);
+        await t.tap(find.text('Save policy'));
+        await t.pump();
+        r.router.go('/');
+        await t.pumpAndSettle();
+        // This read began before the group was archived.
+        final page = Completer<http.Response>();
+        r.replies['sharingPolicy'] = (_) => page.future;
+        r.router.go(policyPage);
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+        saved.complete(refused);
+        await t.pump();
+        page.complete(policyIs(r.current));
+        await t.pumpAndSettle();
+      }
+      await r.tap('Cancel');
+      await r.tap('Discard changes');
+      expect(find.text('archived'), findsOneWidget);
+      await r.tap('Edit policy');
+      expect(find.byTooltip('Remove Data team'), findsNothing);
+    });
+  }
+
   // POL9
   sharingTest('losing the right clears the form, the review and the draft', (
     t,
@@ -616,6 +706,34 @@ void main() {
     expect(find.text('Edit the policy'), findsNothing);
     expect(r.container.read(sharingDraftProvider), isA<SharingIdle>());
   });
+
+  for (final asks in ['the save', 'Check']) {
+    sharingTest('the changes go when $asks is denied and access stays '
+        'unconfirmed', (t, r) async {
+      await r.reviewSkills();
+      if (asks == 'Check') {
+        r.answers.add(failure);
+        await r.tap('Save policy');
+      } else {
+        r.answers.add(() => saveIs(SharingSaveOutcome.denied));
+      }
+      final working = r.replies['sharingPolicy']!;
+      r.replies['sharingPolicy'] = (_) => denied();
+      r.replies['summary'] = (_) => failure();
+      await r.tap(asks == 'Check' ? 'Check' : 'Save policy');
+      expect(
+        r.container.read(connectedAccessProvider),
+        isA<AccessUnavailable>(),
+      );
+      // The right is back before anyone could confirm that it was gone.
+      r.replies['sharingPolicy'] = working;
+      r.replies['summary'] = (_) => r.summary();
+      await r.container.read(connectedAccessProvider.notifier).refresh();
+      await t.pumpAndSettle();
+      expect(find.text('Edit policy'), findsOneWidget);
+      expect(find.text('Edit the policy'), findsNothing);
+    });
+  }
 
   testWidgets('a right lost on another page takes the draft along', (t) async {
     final r = SharingRig(t)..current = versionOf(3);

@@ -346,7 +346,7 @@ final class SharingEditor extends Notifier<SharingDraftState> {
     if (state case final SharingDraft draft) {
       if (draft.step case SharingConflict(current: final older)
           when older.version < current.version) {
-        state = _compared(draft, current, names);
+        state = _compared(draft, (current, names));
       }
     }
   }
@@ -424,20 +424,17 @@ final class SharingEditor extends Notifier<SharingDraftState> {
         :final current?,
         :final groups,
       ) =>
-        switch (_seen) {
-          // The answer took longer than the page's own read.
-          (final newer, final names) when newer.version > current.version =>
-            _compared(sending, newer, names),
-          _ => _compared(sending, current, sharingNames(groups)),
-        },
+        _compared(sending, _newest(current, sharingNames(groups))),
       SharingPolicySave(outcome: SharingSaveOutcome.refused, :final faults)
           when faults.isNotEmpty =>
         _without(sending, faults),
+      // Said by the policy itself, so no access check has to confirm it.
+      SharingPolicySave(outcome: SharingSaveOutcome.denied) =>
+        const SharingIdle(),
       SharingPolicySave(
         outcome: SharingSaveOutcome.unavailable ||
             SharingSaveOutcome.invalid ||
-            SharingSaveOutcome.refused ||
-            SharingSaveOutcome.denied,
+            SharingSaveOutcome.refused,
       ) =>
         failed,
       null when status == 429 || refusal != null => failed,
@@ -485,12 +482,25 @@ final class SharingEditor extends Notifier<SharingDraftState> {
     }
   }
 
-  static SharingDraftState _checked(
-    SharingDraft draft,
-    SharingPolicyPage page,
-  ) {
-    final current = page.current;
-    if (current == null ||
+  /// [current], or what the page read when that is newer.
+  ///
+  /// An answer can take longer than the page's own read.
+  (SharingPolicyVersion, SharingNames) _newest(
+    SharingPolicyVersion current,
+    SharingNames names,
+  ) => switch (_seen) {
+    final seen? when seen.$1.version > current.version => seen,
+    _ => (current, names),
+  };
+
+  SharingDraftState _checked(SharingDraft draft, SharingPolicyPage page) {
+    final found = switch (page.current) {
+      final current? => _newest(current, sharingNames(page.groups)),
+      null => _seen,
+    };
+    final current = found?.$1;
+    if (found == null ||
+        current == null ||
         current.version == draft.base?.version &&
             sharingChanges(current.rules, draft.rules).isNotEmpty) {
       return draft.at(
@@ -498,17 +508,19 @@ final class SharingEditor extends Notifier<SharingDraftState> {
         pending: true,
       );
     }
-    return _compared(draft, current, sharingNames(page.groups));
+    return _compared(draft, found);
   }
 
   /// Another version is in use, and it may already say what [draft] says.
   static SharingDraftState _compared(
     SharingDraft draft,
-    SharingPolicyVersion current,
-    SharingNames names,
-  ) => sharingChanges(current.rules, draft.rules).isEmpty
-      ? SharingSettled(current, names, notice: SharingNotice.checked)
-      : draft.at(SharingConflict(current, names), pending: false);
+    (SharingPolicyVersion, SharingNames) found,
+  ) {
+    final (current, names) = found;
+    return sharingChanges(current.rules, draft.rules).isEmpty
+        ? SharingSettled(current, names, notice: SharingNotice.checked)
+        : draft.at(SharingConflict(current, names), pending: false);
+  }
 
   static SharingDraft _without(
     SharingDraft draft,

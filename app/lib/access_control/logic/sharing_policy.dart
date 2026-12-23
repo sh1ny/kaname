@@ -124,8 +124,14 @@ final sharingPolicyProvider =
 
 /// Owns the policy that the page shows.
 final class SharingPolicy extends Notifier<SharingPolicyState> {
+  /// The groups that a refused save named as archived during this visit.
+  ///
+  /// The page may have read them before that, and no archive is undone.
+  final _archived = <String>{};
+
   @override
   SharingPolicyState build() {
+    _archived.clear();
     final scope = ref.watch(policyScopeProvider);
     if (scope == null) return const SharingPolicyLoading();
     ref.listen(sharingDraftProvider, (_, next) {
@@ -135,7 +141,11 @@ final class SharingPolicy extends Notifier<SharingPolicyState> {
         // The changes may be dropped from here, and then this version shows.
         case SharingDraft(step: SharingConflict(:final current, :final names)):
           _adopt(current, names);
-        case SharingDraft():
+        case SharingDraft(:final names):
+          _archived.addAll([
+            for (final group in names.values)
+              if (group.archived) group.id,
+          ]);
           acknowledge();
         case SharingIdle():
       }
@@ -154,21 +164,32 @@ final class SharingPolicy extends Notifier<SharingPolicyState> {
     unawaited(_load(scope));
   }
 
-  /// Takes the word about the last save away.
+  /// Takes the word about the last save away, and marks the archived groups.
   void acknowledge() {
-    if (state case SharingPolicyLoaded(
-      :final current,
-      :final names,
-      :final historyDays,
-      notice: _?,
-    )) {
+    if (state
+        case SharingPolicyLoaded(
+          :final current,
+          :final names,
+          :final historyDays,
+          :final notice,
+        )
+        when notice != null || _outdated(names)) {
       state = SharingPolicyLoaded(
         current: current,
-        names: names,
+        names: _marked(names),
         historyDays: historyDays,
       );
     }
   }
+
+  bool _outdated(SharingNames names) => names.values.any(
+    (group) => !group.archived && _archived.contains(group.id),
+  );
+
+  SharingNames _marked(SharingNames names) => {
+    for (final MapEntry(key: id, value: group) in names.entries)
+      id: _archived.contains(id) ? group.copyWith(archived: true) : group,
+  };
 
   /// Shows [current], unless the page already knows a newer version.
   void _adopt(
@@ -183,7 +204,7 @@ final class SharingPolicy extends Notifier<SharingPolicyState> {
       case SharingPolicyLoaded(:final historyDays):
         state = SharingPolicyLoaded(
           current: current,
-          names: names,
+          names: _marked(names),
           historyDays: historyDays,
           notice: notice,
         );
@@ -219,7 +240,7 @@ final class SharingPolicy extends Notifier<SharingPolicyState> {
         ? const SharingPolicyFailed()
         : SharingPolicyLoaded(
             current: page.current,
-            names: sharingNames(page.groups),
+            names: _marked(sharingNames(page.groups)),
             historyDays: page.historyDays,
             notice: page.current?.version == settled?.$1 ? settled?.$2 : null,
           );

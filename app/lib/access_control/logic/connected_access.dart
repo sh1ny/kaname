@@ -112,8 +112,8 @@ final class AccessLoading extends ConnectedAccessState {
   /// Capabilities used only to preserve Admin labels during a recheck.
   final List<String>? previousCapabilityIds;
 
-  /// The server confirmed that no Corp right is left. Only the account itself
-  /// is still being read.
+  /// The server confirmed that no Corp right is left, or it has just refused
+  /// the sharing policy. What was unsaved under that right goes.
   final bool lost;
 }
 
@@ -415,11 +415,11 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
     _refusedGroup = refusedGroup;
     _refusedAdmin = refusedAdmin;
     _requested = true;
-    _loading();
+    _loading(lost: refusedPolicy);
     return _drain();
   }
 
-  void _loading() {
+  void _loading({bool lost = false}) {
     final previous = switch (state) {
       AccessReady(:final summary) => summary.capabilityIds,
       AccessLoading(:final previousCapabilityIds) => previousCapabilityIds,
@@ -430,7 +430,7 @@ final class ConnectedAccess extends Notifier<ConnectedAccessState> {
       AccessLoading(:final previousCorp) => previousCorp,
       _ => noCorpPages,
     };
-    state = AccessLoading._(previous, corp);
+    state = AccessLoading._(previous, corp, lost);
   }
 
   bool get _onCorp => switch (ref.read(connectedAccessVisibilityProvider)) {
