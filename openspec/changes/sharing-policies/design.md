@@ -49,10 +49,11 @@ The proposal says why. What the approach builds on, under `server/kaname_server/
 | Old-client opt-in | inside `_optIn`'s transaction |
 | Skills read | the admission transaction (`ServerSsoSkills._admit`) |
 | Token refresh | the pin step, just before EVE is called (D3) |
-| Handover to or from a computer | inside the transactions of `prepareTake`, `takeIntent` and `canJoin`. The `permitsJoin` check moves from the route into `canJoin`. |
+| Handover to or from a computer, of the character that signed in as of any other | inside the transactions of `prepareTake`, `takeIntent` and `canJoin`. The `permitsJoin` check moves from the route into `canJoin`. |
 | Roster and account details | the read's own transaction |
 
 - **A read that was admitted may finish.** A Skills read is decided in its admission transaction. If the level changes after that, this one read of the pilot's own skills can still go to EVE. The next one is refused. An approval that commits in the same instant as a policy change is stored under the old fingerprint, so it is unusable until that level returns.
+- **A new EVE owner comes first.** When a returned approval proves that the character changed EVE accounts, that is recorded even if the level changed meanwhile. The approval itself is refused either way.
 - **Rejected:** A cached policy with invalidation, because a missed invalidation would keep asking for a permission the organisation stopped. One indexed row costs less than the reads around it.
 - **Reversal cost:** low
 - **Important:** no
@@ -231,10 +232,10 @@ The look below is part of the plan and binds the builder. All pieces are existin
 - Then a row with the version and its time in secondary ink and tabular figures, the word "Saved" with its green dot when it applies, and the text button Earlier versions at the right end.
 - Then the table, in one bordered panel with a hairline between rows. The columns are "Kind of data" (widest), "Asked for" (92 px), "Who may see it" and "Kept for" (104 px). The kind is medium weight with a muted 12.5 px line under it. The level is medium weight. "Kept for" is secondary ink. The last row is "Never shared" and its sentence across the other columns.
 - On a phone the table has no header row. Each kind is a block, and each value stands beside its label in a 112 px label column.
-- An archived group has the small tag "archived" after its name.
+- An archived group has the small tag "archived" after its name. In the sentences of a review and of the earlier versions the word follows the name in brackets, "Data team (archived)".
 
 **The form.**
-- It replaces the table and keeps the notice. The heading becomes "Edit the policy" or "Make a policy".
+- It replaces the table and keeps the notice. The heading becomes "Edit the policy" or "Make a policy". On a phone it stands without the line "Nothing changes until you review and save.", as in the approved look.
 - Each kind is its own panel. The name, the tag "Changed" and the muted line stand at the left. The segmented control with Required, Optional and Never stands at the right, and takes the full width under the name on a phone.
 - Under them comes one muted sentence about the chosen level. Below a hairline comes the label "Who may see it, besides the member", then the boxes Administrators and Every member side by side (stacked on a phone), then the chosen groups as removable chips followed by the button Add a group with a plus.
 - At Never everything below the sentence is gone.
@@ -487,6 +488,12 @@ sequenceDiagram
 - [A new session-delete path forgets the wake] → Only a doc comment says so (C4). The next delivery check still closes the stream, so the harm is a late close, never a leak.
 - [Privacy-module changes meet the bypass check] → `PrivacyScopes.transaction` hands out no `Opener`, and the existing rule against publishing outside the module stays.
 - [The app's rights list touches approved Corp screens] → Their texts for the static-data right don't change, and their tests stay.
+
+## Review notes
+
+Left open by the pre-ship review. They don't block, and this change doesn't fix them.
+
+- The Allow test sets the level before the request starts. It would not notice a policy read that moved out of the transaction that builds the request (`policy_permissions_test.dart`).
 
 ## ADRs
 
