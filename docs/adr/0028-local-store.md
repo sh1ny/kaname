@@ -15,7 +15,7 @@ Two parts of Kaname need a database on the device: the offline cache and outbox 
 Use drift for the offline cache and for the solo store.
 
 - drift met every hard requirement that was tested. H7 in Safari was not tested.
-- Serverpod's client-side database missed one. In Safari, after two tabs reopened the database, one of them got an empty one and could not see the saved data. This happened in both runs in which Safari started. It also happened in Chrome and Firefox when the browser's workers were slowed on purpose. The likely cause is a one-second time limit in sqlite3_web 0.9.4. sqlite3_web 0.9.7 removed it, but serverpod_database 4.2.0 does not accept that version.
+- Serverpod's client-side database missed one. In Safari, after two tabs reopened the database, one of them got an empty one and could not see the saved data. This happened in both runs in which Safari started. In Chrome and Firefox the same test with two tabs passed. A separate check used one tab and slowed the browser's workers on purpose, and in that check Serverpod's database opened empty in Chrome and Firefox too. The likely cause is a one-second time limit in sqlite3_web 0.9.4. sqlite3_web 0.9.7 removed it, but serverpod_database 4.2.0 does not accept that version.
 
 ## Rules for the code that uses it
 

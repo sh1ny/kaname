@@ -5,7 +5,7 @@ Kaname needs a database on the device for two things: the offline cache of chang
 ## Result
 
 - **drift met every hard requirement that was tested.** Finding out that the browser cannot save (H7) stays unproven in Safari.
-- **Serverpod's database missed one, H6 in Safari.** After two tabs reopened the database, one of them got an empty one and could not see the saved data. This happened in both runs in which Safari started, and drift passed both. In Chrome and Firefox Serverpod's database passed the normal run, but it also opened empty there when the browser's workers were slowed on purpose. The design says a candidate with a missed requirement cannot be recommended.
+- **Serverpod's database missed one, H6 in Safari.** After two tabs reopened the database, one of them got an empty one and could not see the saved data. This happened in both runs in which Safari started, and drift passed both. In Chrome and Firefox Serverpod's database passed the normal run. A separate check used one tab and slowed the browser's workers on purpose, and in that check it opened empty there too. The design says a candidate with a missed requirement cannot be recommended.
 
 **Recommendation: drift.** The costs are a second code generator, and a version conflict with Serverpod that already holds drift back by one release. On the web, drift was also slower at small writes in Chrome and Safari.
 
