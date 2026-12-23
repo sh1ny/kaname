@@ -1,0 +1,10 @@
+### The sharing policy in use, for a person who may manage it.
+class: SharingPolicyPage
+fields:
+  status: AccessStatus
+  ### Absent while the install has no policy.
+  current: SharingPolicyVersion?
+  ### The groups that the current version names.
+  groups: List<SharingGroup>
+  ### How many days the server keeps EVE request history.
+  historyDays: int?

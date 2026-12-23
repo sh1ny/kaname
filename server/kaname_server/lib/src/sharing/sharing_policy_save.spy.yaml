@@ -1,0 +1,10 @@
+### The reply to a save of the sharing policy.
+class: SharingPolicySave
+fields:
+  outcome: SharingSaveOutcome
+  ### The version in use, when the policy was saved or had changed.
+  current: SharingPolicyVersion?
+  ### The groups that the version in use names.
+  groups: List<SharingGroup>
+  ### The groups that aren't active, by the kind that names them.
+  faults: Map<SharingKind, List<String>>

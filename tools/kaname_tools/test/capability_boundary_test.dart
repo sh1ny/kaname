@@ -9,6 +9,8 @@ import 'package:test/test.dart';
 const _gate = 'lib/src/access_control/capability_gate.dart';
 const _groups = 'lib/src/access_control/access_group_store.dart';
 const _install = 'lib/src/access_control/install_admin_reads.dart';
+const _sharing = 'lib/src/sharing/sharing_policy_access.dart';
+const _sharingStore = 'lib/src/sharing/sharing_policy_store.dart';
 const _bootstrap = 'lib/src/access_control/access_bootstrap.dart';
 const _signIn = 'lib/src/esi/sso_sessions.dart';
 const _jobs = 'lib/src/static_data/admin_admission.dart';
@@ -38,6 +40,10 @@ const _admissionEffects = {
   '_assignmentMatches': _groups,
   '_admittedPolicy': _install,
   '_admittedSweep': _install,
+  '_admittedSharingPolicy': _sharing,
+  '_admittedSharingVersions': _sharing,
+  '_admittedSharingGroups': _sharing,
+  '_admittedSharingSave': _sharingStore,
 };
 const _ownedCalls = {
   'claimInitialAdministrator': _signIn,

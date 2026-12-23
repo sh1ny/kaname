@@ -92,3 +92,12 @@ ScopeLevel skillsScopeLevel(List<SharingRule> rules) =>
       SharingLevel.optional => ScopeLevel.optional,
       SharingLevel.never => ScopeLevel.never,
     };
+
+/// The stored [row] as an editor reads it, with a rule for every kind.
+SharingPolicyVersion sharingPolicyVersion(SharingPolicyVersionRow row) =>
+    SharingPolicyVersion(
+      version: row.version,
+      createdAt: row.createdAt,
+      source: row.source,
+      rules: completeSharingRules(row.rules),
+    );

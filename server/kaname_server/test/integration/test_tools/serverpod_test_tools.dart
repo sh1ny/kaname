@@ -53,6 +53,16 @@ import 'package:kaname_server/src/generated/esi/organisation_label.dart'
 import 'package:kaname_server/src/generated/future_calls.dart' as _ibdqg5o2;
 import 'package:kaname_server/src/generated/health/health_report.dart'
     as _iaouzw49;
+import 'package:kaname_server/src/generated/sharing/sharing_group_page.dart'
+    as _i0hjsf4y;
+import 'package:kaname_server/src/generated/sharing/sharing_policy_page.dart'
+    as _ia23qd83;
+import 'package:kaname_server/src/generated/sharing/sharing_policy_save.dart'
+    as _iq37ruto;
+import 'package:kaname_server/src/generated/sharing/sharing_policy_versions.dart'
+    as _iqf9atuz;
+import 'package:kaname_server/src/generated/sharing/sharing_rule.dart'
+    as _ic7d2lh9;
 import 'package:kaname_server/src/generated/static_data/admin_answer.dart'
     as _izz9ft7x;
 import 'package:kaname_server/src/generated/static_data/admin_operation_answer.dart'
@@ -690,6 +700,122 @@ class _AccessControlEndpoint {
           _localUniqueSession,
           _localCallContext.arguments,
         ) as _ida.Future<_ipl9f95f.AccessMutation>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_ia23qd83.SharingPolicyPage> sharingPolicy(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'accessControl',
+            method: 'sharingPolicy',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'accessControl',
+          methodName: 'sharingPolicy',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_ia23qd83.SharingPolicyPage>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iqf9atuz.SharingPolicyVersions> sharingPolicyVersions(
+    _ist.TestSessionBuilder sessionBuilder,
+    int? before,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'accessControl',
+            method: 'sharingPolicyVersions',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'accessControl',
+          methodName: 'sharingPolicyVersions',
+          parameters: _ist.testObjectToJson({'before': before}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_iqf9atuz.SharingPolicyVersions>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_i0hjsf4y.SharingGroupPage> sharingPolicyGroups(
+    _ist.TestSessionBuilder sessionBuilder,
+    String? after,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'accessControl',
+            method: 'sharingPolicyGroups',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'accessControl',
+          methodName: 'sharingPolicyGroups',
+          parameters: _ist.testObjectToJson({'after': after}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_i0hjsf4y.SharingGroupPage>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iq37ruto.SharingPolicySave> sharingPolicySave(
+    _ist.TestSessionBuilder sessionBuilder,
+    int base,
+    List<_ic7d2lh9.SharingRule> rules,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'accessControl',
+            method: 'sharingPolicySave',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'accessControl',
+          methodName: 'sharingPolicySave',
+          parameters: _ist.testObjectToJson({'base': base, 'rules': rules}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_iq37ruto.SharingPolicySave>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

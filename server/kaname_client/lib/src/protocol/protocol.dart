@@ -13,6 +13,8 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:kaname_client/src/protocol/esi/organisation_label.dart'
     as _izxpklwy;
+import 'package:kaname_client/src/protocol/sharing/sharing_rule.dart'
+    as _ird82wqr;
 import 'package:kaname_core/kaname_core.dart' as _idp9h2tz;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
@@ -57,10 +59,16 @@ import 'esi/roster_reading.dart' as _i1aan681;
 import 'health/dependency_status.dart' as _iztepymd;
 import 'health/health_report.dart' as _if75m2mz;
 import 'sharing/sharing_group.dart' as _i6rm9so5;
+import 'sharing/sharing_group_page.dart' as _imed2386;
 import 'sharing/sharing_kind.dart' as _igjxdexe;
 import 'sharing/sharing_level.dart' as _i1oz15tl;
+import 'sharing/sharing_policy_page.dart' as _izt4iv4x;
+import 'sharing/sharing_policy_save.dart' as _irm20h39;
 import 'sharing/sharing_policy_source.dart' as _ifv5ckrk;
+import 'sharing/sharing_policy_version.dart' as _im8qe4kg;
+import 'sharing/sharing_policy_versions.dart' as _ibornvn3;
 import 'sharing/sharing_rule.dart' as _ijh9oll7;
+import 'sharing/sharing_save_outcome.dart' as _ic9ej3uy;
 import 'static_data/admin_answer.dart' as _iyccfpu2;
 import 'static_data/admin_answer_outcome.dart' as _i6gkafob;
 import 'static_data/admin_operation_answer.dart' as _i7odid2e;
@@ -132,10 +140,16 @@ export 'esi/roster_reading.dart';
 export 'health/dependency_status.dart';
 export 'health/health_report.dart';
 export 'sharing/sharing_group.dart';
+export 'sharing/sharing_group_page.dart';
 export 'sharing/sharing_kind.dart';
 export 'sharing/sharing_level.dart';
+export 'sharing/sharing_policy_page.dart';
+export 'sharing/sharing_policy_save.dart';
 export 'sharing/sharing_policy_source.dart';
+export 'sharing/sharing_policy_version.dart';
+export 'sharing/sharing_policy_versions.dart';
 export 'sharing/sharing_rule.dart';
+export 'sharing/sharing_save_outcome.dart';
 export 'static_data/admin_answer.dart';
 export 'static_data/admin_answer_outcome.dart';
 export 'static_data/admin_operation_answer.dart';
@@ -222,10 +236,16 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_iztepymd.DependencyStatus>,
           _isc.getType<_if75m2mz.HealthReport>,
           _isc.getType<_i6rm9so5.SharingGroup>,
+          _isc.getType<_imed2386.SharingGroupPage>,
           _isc.getType<_igjxdexe.SharingKind>,
           _isc.getType<_i1oz15tl.SharingLevel>,
+          _isc.getType<_izt4iv4x.SharingPolicyPage>,
+          _isc.getType<_irm20h39.SharingPolicySave>,
           _isc.getType<_ifv5ckrk.SharingPolicySource>,
+          _isc.getType<_im8qe4kg.SharingPolicyVersion>,
+          _isc.getType<_ibornvn3.SharingPolicyVersions>,
           _isc.getType<_ijh9oll7.SharingRule>,
+          _isc.getType<_ic9ej3uy.SharingSaveOutcome>,
           _isc.getType<_iyccfpu2.AdminAnswer>,
           _isc.getType<_i6gkafob.AdminAnswerOutcome>,
           _isc.getType<_i7odid2e.AdminOperationAnswer>,
@@ -299,10 +319,16 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_iztepymd.DependencyStatus?>,
           _isc.getType<_if75m2mz.HealthReport?>,
           _isc.getType<_i6rm9so5.SharingGroup?>,
+          _isc.getType<_imed2386.SharingGroupPage?>,
           _isc.getType<_igjxdexe.SharingKind?>,
           _isc.getType<_i1oz15tl.SharingLevel?>,
+          _isc.getType<_izt4iv4x.SharingPolicyPage?>,
+          _isc.getType<_irm20h39.SharingPolicySave?>,
           _isc.getType<_ifv5ckrk.SharingPolicySource?>,
+          _isc.getType<_im8qe4kg.SharingPolicyVersion?>,
+          _isc.getType<_ibornvn3.SharingPolicyVersions?>,
           _isc.getType<_ijh9oll7.SharingRule?>,
+          _isc.getType<_ic9ej3uy.SharingSaveOutcome?>,
           _isc.getType<_iyccfpu2.AdminAnswer?>,
           _isc.getType<_i6gkafob.AdminAnswerOutcome?>,
           _isc.getType<_i7odid2e.AdminOperationAnswer?>,
@@ -347,10 +373,15 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<_i7ioucgl.OrderedCharacter>>,
           _isc.getType<List<_iqes4upk.OrganisationLabel>>,
           _isc.getType<List<_iqes4upk.OrganisationLabel>?>,
+          _isc.getType<List<_i6rm9so5.SharingGroup>>,
+          _isc.getType<Map<_igjxdexe.SharingKind, List<String>>>,
+          _isc.getType<List<_ijh9oll7.SharingRule>>,
+          _isc.getType<List<_im8qe4kg.SharingPolicyVersion>>,
           _isc.getType<List<_iacxd2dw.StaticDataReportFile>>,
           _isc.getType<List<_iacxd2dw.StaticDataReportFile>?>,
           _isc.getType<Map<String, int>>,
           _isc.getType<Map<String, int>?>,
+          _isc.getType<List<_ird82wqr.SharingRule>>,
           _isc.getType<List<_izxpklwy.OrganisationLabel>>,
           _isc.getType<_idp9h2tz.SdeJson>,
           _isc.getType<_idp9h2tz.SdeJson?>,
@@ -399,10 +430,16 @@ class Protocol extends _isc.SerializationManager
           'DependencyStatus',
           'HealthReport',
           'SharingGroup',
+          'SharingGroupPage',
           'SharingKind',
           'SharingLevel',
+          'SharingPolicyPage',
+          'SharingPolicySave',
           'SharingPolicySource',
+          'SharingPolicyVersion',
+          'SharingPolicyVersions',
           'SharingRule',
+          'SharingSaveOutcome',
           'AdminAnswer',
           'AdminAnswerOutcome',
           'AdminOperationAnswer',
@@ -582,17 +619,35 @@ class Protocol extends _isc.SerializationManager
     if (t == _i6rm9so5.SharingGroup) {
       return _i6rm9so5.SharingGroup.fromJson(data) as T;
     }
+    if (t == _imed2386.SharingGroupPage) {
+      return _imed2386.SharingGroupPage.fromJson(data) as T;
+    }
     if (t == _igjxdexe.SharingKind) {
       return _igjxdexe.SharingKind.fromJson(data) as T;
     }
     if (t == _i1oz15tl.SharingLevel) {
       return _i1oz15tl.SharingLevel.fromJson(data) as T;
     }
+    if (t == _izt4iv4x.SharingPolicyPage) {
+      return _izt4iv4x.SharingPolicyPage.fromJson(data) as T;
+    }
+    if (t == _irm20h39.SharingPolicySave) {
+      return _irm20h39.SharingPolicySave.fromJson(data) as T;
+    }
     if (t == _ifv5ckrk.SharingPolicySource) {
       return _ifv5ckrk.SharingPolicySource.fromJson(data) as T;
     }
+    if (t == _im8qe4kg.SharingPolicyVersion) {
+      return _im8qe4kg.SharingPolicyVersion.fromJson(data) as T;
+    }
+    if (t == _ibornvn3.SharingPolicyVersions) {
+      return _ibornvn3.SharingPolicyVersions.fromJson(data) as T;
+    }
     if (t == _ijh9oll7.SharingRule) {
       return _ijh9oll7.SharingRule.fromJson(data) as T;
+    }
+    if (t == _ic9ej3uy.SharingSaveOutcome) {
+      return _ic9ej3uy.SharingSaveOutcome.fromJson(data) as T;
     }
     if (t == _iyccfpu2.AdminAnswer) {
       return _iyccfpu2.AdminAnswer.fromJson(data) as T;
@@ -855,11 +910,23 @@ class Protocol extends _isc.SerializationManager
     if (t == _isc.getType<_i6rm9so5.SharingGroup?>()) {
       return (data != null ? _i6rm9so5.SharingGroup.fromJson(data) : null) as T;
     }
+    if (t == _isc.getType<_imed2386.SharingGroupPage?>()) {
+      return (data != null ? _imed2386.SharingGroupPage.fromJson(data) : null)
+          as T;
+    }
     if (t == _isc.getType<_igjxdexe.SharingKind?>()) {
       return (data != null ? _igjxdexe.SharingKind.fromJson(data) : null) as T;
     }
     if (t == _isc.getType<_i1oz15tl.SharingLevel?>()) {
       return (data != null ? _i1oz15tl.SharingLevel.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_izt4iv4x.SharingPolicyPage?>()) {
+      return (data != null ? _izt4iv4x.SharingPolicyPage.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_irm20h39.SharingPolicySave?>()) {
+      return (data != null ? _irm20h39.SharingPolicySave.fromJson(data) : null)
+          as T;
     }
     if (t == _isc.getType<_ifv5ckrk.SharingPolicySource?>()) {
       return (data != null
@@ -867,8 +934,24 @@ class Protocol extends _isc.SerializationManager
               : null)
           as T;
     }
+    if (t == _isc.getType<_im8qe4kg.SharingPolicyVersion?>()) {
+      return (data != null
+              ? _im8qe4kg.SharingPolicyVersion.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_ibornvn3.SharingPolicyVersions?>()) {
+      return (data != null
+              ? _ibornvn3.SharingPolicyVersions.fromJson(data)
+              : null)
+          as T;
+    }
     if (t == _isc.getType<_ijh9oll7.SharingRule?>()) {
       return (data != null ? _ijh9oll7.SharingRule.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ic9ej3uy.SharingSaveOutcome?>()) {
+      return (data != null ? _ic9ej3uy.SharingSaveOutcome.fromJson(data) : null)
+          as T;
     }
     if (t == _isc.getType<_iyccfpu2.AdminAnswer?>()) {
       return (data != null ? _iyccfpu2.AdminAnswer.fromJson(data) : null) as T;
@@ -1102,6 +1185,34 @@ class Protocol extends _isc.SerializationManager
               : null)
           as T;
     }
+    if (t == List<_i6rm9so5.SharingGroup>) {
+      return (data as List)
+              .map((e) => deserialize<_i6rm9so5.SharingGroup>(e))
+              .toList()
+          as T;
+    }
+    if (t == Map<_igjxdexe.SharingKind, List<String>>) {
+      return Map.fromEntries(
+        (data as List).map(
+          (e) => MapEntry(
+            deserialize<_igjxdexe.SharingKind>(e['k']),
+            deserialize<List<String>>(e['v']),
+          ),
+        ),
+      ) as T;
+    }
+    if (t == List<_ijh9oll7.SharingRule>) {
+      return (data as List)
+              .map((e) => deserialize<_ijh9oll7.SharingRule>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_im8qe4kg.SharingPolicyVersion>) {
+      return (data as List)
+              .map((e) => deserialize<_im8qe4kg.SharingPolicyVersion>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_iacxd2dw.StaticDataReportFile>) {
       return (data as List)
               .map((e) => deserialize<_iacxd2dw.StaticDataReportFile>(e))
@@ -1128,6 +1239,12 @@ class Protocol extends _isc.SerializationManager
                       MapEntry(deserialize<String>(k), deserialize<int>(v)),
                 )
               : null)
+          as T;
+    }
+    if (t == List<_ird82wqr.SharingRule>) {
+      return (data as List)
+              .map((e) => deserialize<_ird82wqr.SharingRule>(e))
+              .toList()
           as T;
     }
     if (t == List<_izxpklwy.OrganisationLabel>) {
@@ -1189,10 +1306,16 @@ class Protocol extends _isc.SerializationManager
       _iztepymd.DependencyStatus => 'DependencyStatus',
       _if75m2mz.HealthReport => 'HealthReport',
       _i6rm9so5.SharingGroup => 'SharingGroup',
+      _imed2386.SharingGroupPage => 'SharingGroupPage',
       _igjxdexe.SharingKind => 'SharingKind',
       _i1oz15tl.SharingLevel => 'SharingLevel',
+      _izt4iv4x.SharingPolicyPage => 'SharingPolicyPage',
+      _irm20h39.SharingPolicySave => 'SharingPolicySave',
       _ifv5ckrk.SharingPolicySource => 'SharingPolicySource',
+      _im8qe4kg.SharingPolicyVersion => 'SharingPolicyVersion',
+      _ibornvn3.SharingPolicyVersions => 'SharingPolicyVersions',
       _ijh9oll7.SharingRule => 'SharingRule',
+      _ic9ej3uy.SharingSaveOutcome => 'SharingSaveOutcome',
       _iyccfpu2.AdminAnswer => 'AdminAnswer',
       _i6gkafob.AdminAnswerOutcome => 'AdminAnswerOutcome',
       _i7odid2e.AdminOperationAnswer => 'AdminOperationAnswer',
@@ -1323,14 +1446,26 @@ class Protocol extends _isc.SerializationManager
         return 'HealthReport';
       case _i6rm9so5.SharingGroup():
         return 'SharingGroup';
+      case _imed2386.SharingGroupPage():
+        return 'SharingGroupPage';
       case _igjxdexe.SharingKind():
         return 'SharingKind';
       case _i1oz15tl.SharingLevel():
         return 'SharingLevel';
+      case _izt4iv4x.SharingPolicyPage():
+        return 'SharingPolicyPage';
+      case _irm20h39.SharingPolicySave():
+        return 'SharingPolicySave';
       case _ifv5ckrk.SharingPolicySource():
         return 'SharingPolicySource';
+      case _im8qe4kg.SharingPolicyVersion():
+        return 'SharingPolicyVersion';
+      case _ibornvn3.SharingPolicyVersions():
+        return 'SharingPolicyVersions';
       case _ijh9oll7.SharingRule():
         return 'SharingRule';
+      case _ic9ej3uy.SharingSaveOutcome():
+        return 'SharingSaveOutcome';
       case _iyccfpu2.AdminAnswer():
         return 'AdminAnswer';
       case _i6gkafob.AdminAnswerOutcome():
@@ -1531,17 +1666,35 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'SharingGroup') {
       return deserialize<_i6rm9so5.SharingGroup>(data['data']);
     }
+    if (dataClassName == 'SharingGroupPage') {
+      return deserialize<_imed2386.SharingGroupPage>(data['data']);
+    }
     if (dataClassName == 'SharingKind') {
       return deserialize<_igjxdexe.SharingKind>(data['data']);
     }
     if (dataClassName == 'SharingLevel') {
       return deserialize<_i1oz15tl.SharingLevel>(data['data']);
     }
+    if (dataClassName == 'SharingPolicyPage') {
+      return deserialize<_izt4iv4x.SharingPolicyPage>(data['data']);
+    }
+    if (dataClassName == 'SharingPolicySave') {
+      return deserialize<_irm20h39.SharingPolicySave>(data['data']);
+    }
     if (dataClassName == 'SharingPolicySource') {
       return deserialize<_ifv5ckrk.SharingPolicySource>(data['data']);
     }
+    if (dataClassName == 'SharingPolicyVersion') {
+      return deserialize<_im8qe4kg.SharingPolicyVersion>(data['data']);
+    }
+    if (dataClassName == 'SharingPolicyVersions') {
+      return deserialize<_ibornvn3.SharingPolicyVersions>(data['data']);
+    }
     if (dataClassName == 'SharingRule') {
       return deserialize<_ijh9oll7.SharingRule>(data['data']);
+    }
+    if (dataClassName == 'SharingSaveOutcome') {
+      return deserialize<_ic9ej3uy.SharingSaveOutcome>(data['data']);
     }
     if (dataClassName == 'AdminAnswer') {
       return deserialize<_iyccfpu2.AdminAnswer>(data['data']);

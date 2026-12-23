@@ -107,6 +107,34 @@ final class AccessGroupStore {
     return [for (final row in rows) _sharingGroup(row)];
   }
 
+  /// One part of the active ordinary groups, in name order after the group
+  /// [after]; `null` when [after] is malformed.
+  static Future<SharingGroupPage?> sharingGroupPage(
+    Session session,
+    Transaction tx,
+    String? after,
+  ) async {
+    final cursor = after == null ? null : memberWireId(after);
+    if (after != null && cursor == null) return null;
+    final rows = await session.db.unsafeQuery(
+      '''
+      WITH active AS ($_activeGroups)
+      SELECT id,label,false,ordinal,total FROM active
+       WHERE @after::bigint IS NULL OR (lower(label) COLLATE "C",id) >
+         (SELECT lower(label) COLLATE "C",id FROM access_group WHERE id=@after)
+       ORDER BY lower(label) COLLATE "C",id LIMIT ${_pageSize + 1}
+      ''',
+      parameters: QueryParameters.named({'after': cursor}),
+      transaction: tx,
+    );
+    final groups = [for (final row in rows.take(_pageSize)) _sharingGroup(row)];
+    return SharingGroupPage(
+      status: AccessStatus.ok,
+      groups: groups,
+      next: rows.length > _pageSize ? groups.last.id : null,
+    );
+  }
+
   /// Every active ordinary group with its place among those of its name.
   static const _activeGroups = '''
     SELECT id,label,

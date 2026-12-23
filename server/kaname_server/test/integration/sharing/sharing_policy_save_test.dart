@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:kaname_esi_sso/kaname_esi_sso.dart';
 import 'package:kaname_server/src/access_control/access_group_store.dart';
@@ -20,6 +22,7 @@ void main() {
   late AccessTestInstall f;
   late SharingPolicyStore store;
   late List<String> lines;
+  late AccessPilot admin;
 
   setUp(() async {
     final database = await ScratchDatabase.create();
@@ -31,6 +34,7 @@ void main() {
     await f.start();
     lines = [];
     store = SharingPolicyStore(null, now: () => f.now, report: lines.add);
+    admin = await f.signIn(11);
   });
 
   SharingRule rule(
@@ -69,7 +73,8 @@ void main() {
     List<SharingRule> content, {
     Session Function(Session)? through,
     SharingPolicyStore? using,
-  }) => f.db((s) async {
+    AccessPilot? by,
+  }) => f.asPilot(by ?? admin, (s) async {
     final session = through?.call(s) ?? s;
     try {
       return await (using ?? store).save(session, base, content);
@@ -174,11 +179,11 @@ void main() {
     final archived = await group('Beta');
     await archive(archived);
     final administrators = await f.db((s) async {
-      final row = await AccessGroupRow.db.insertRow(
+      final row = await AccessGroupRow.db.findFirstRow(
         s,
-        AccessGroupRow(label: 'Administrators', systemKey: 'administrators'),
+        where: (t) => t.systemKey.equals('administrators'),
       );
-      return row.id!;
+      return row!.id!;
     });
     await save(0, rules());
     for (final gone in [archived, 987654, administrators]) {
@@ -421,6 +426,408 @@ void main() {
       expect((await versions()).last.esiRevision, 37);
     }
   });
+
+  /// Signs in [character] as a member of a new group that gives [right].
+  Future<AccessPilot> holder(int character, String right) async {
+    final pilot = await f.signIn(character);
+    final id = await group('Holders of $right $character');
+    await f.db((s) async {
+      await AccessGroupGrantRow.db.insertRow(
+        s,
+        AccessGroupGrantRow(groupId: id, capabilityId: right),
+      );
+      await AccessGroupMemberRow.db.insertRow(
+        s,
+        AccessGroupMemberRow(groupId: id, accountId: int.parse(pilot.account)),
+      );
+    });
+    return pilot;
+  }
+
+  Map<String, Object?> saving(int base, List<SharingRule> content) => {
+    'base': base,
+    'rules': [for (final rule in content) rule.toJson()],
+  };
+
+  /// The four operations with content that would be invalid.
+  final operations = <String, Map<String, Object?>>{
+    'sharingPolicy': {},
+    'sharingPolicyVersions': {'before': null},
+    'sharingPolicyGroups': {'after': null},
+    'sharingPolicySave': saving(0, []),
+  };
+
+  test('invalid content saves nothing', () async {
+    final active = await group('Alpha');
+    final archived = await group('Beta');
+    await archive(archived);
+    expect(await save(0, rules()), savedAs(1));
+    final all = rules();
+    final many = [
+      for (var i = 0; i <= maxSharingGroups; i++) await group('Group $i'),
+    ];
+    final invalid = {
+      'a kind repeated': [...all.sublist(1), all.last],
+      'a kind left out': all.sublist(1),
+      'an audience at Never': skills(SharingLevel.never, administrators: true),
+      '21 groups': skills(SharingLevel.optional, groups: many),
+      'a group twice': skills(SharingLevel.optional, groups: [active, active]),
+    };
+    for (final MapEntry(key: reason, value: content) in invalid.entries) {
+      final reply = await f.rpc(admin, 'sharingPolicySave', saving(1, content));
+      expect(reply['outcome'], 'invalid', reason: reason);
+      expect(reply['current'], isNull, reason: reason);
+    }
+    final refused = await f.rpc(
+      admin,
+      'sharingPolicySave',
+      saving(1, skills(SharingLevel.optional, groups: [active, archived])),
+    );
+    expect(refused['outcome'], 'refused');
+    expect(jsonEncode(refused['faults']), contains('"$archived"'));
+    expect(jsonEncode(refused['faults']), isNot(contains('"$active"')));
+    final failed = await f.asPilot(admin, (s) async {
+      final session = ObservedDatabaseSession(
+        s,
+        afterBegin: (tx) =>
+            s.db.unsafeExecute('SET TRANSACTION READ ONLY', transaction: tx),
+      );
+      try {
+        return await f.endpoint.sharingPolicySave(
+          session,
+          1,
+          skills(SharingLevel.required),
+        );
+      } finally {
+        await session.close();
+      }
+    });
+    expect(failed.outcome, SharingSaveOutcome.unavailable);
+    expect(await versions(), hasLength(1));
+  });
+
+  test('all four operations refuse alike with and without a policy', () async {
+    // The setting would become version 1 at the first admitted read or save.
+    await f.start(environment: {scopePolicySetting: _setting});
+    final member = await f.signIn(21);
+    final manager = await f.signIn(22);
+    final managed = await group('Managed');
+    await f.db(
+      (s) => AccessGroupManagerRow.db.insertRow(
+        s,
+        AccessGroupManagerRow(
+          groupId: managed,
+          accountId: int.parse(manager.account),
+        ),
+      ),
+    );
+    final publisher = await holder(23, 'static-data.admin');
+    final callers = [member, manager, publisher];
+
+    Future<List<Map<String, Object?>>> ask() async => [
+      for (final caller in callers)
+        for (final MapEntry(key: method, value: arguments)
+            in operations.entries)
+          await f.rpc(caller, method, arguments),
+    ];
+    final without = await ask();
+    expect(await versions(), isEmpty);
+    for (final (index, reply) in without.indexed) {
+      expect(reply['status'] ?? reply['outcome'], 'denied', reason: '$index');
+      expect([
+        for (final value in reply.values)
+          if (value is List && value.isNotEmpty) value,
+      ], isEmpty);
+    }
+    final policy = await f.rpc(admin, 'sharingPolicy', {});
+    expect(policy['status'], 'ok');
+    expect(await versions(), hasLength(1));
+    expect(await ask(), without);
+    expect(await versions(), hasLength(1));
+  });
+
+  test('a removal that commits first refuses the save', () async {
+    final editor = await holder(21, _right);
+    expect(await save(0, rules(), by: editor), savedAs(1));
+    final sent = Completer<void>();
+    final arrive = Completer<void>();
+    final late = save(
+      1,
+      skills(SharingLevel.required),
+      by: editor,
+      through: (s) => ObservedDatabaseSession(
+        s,
+        beforeTransaction: () {
+          sent.complete();
+          return arrive.future;
+        },
+      ),
+    );
+    await sent.future;
+    await f.db(
+      (s) => AccessGroupGrantRow.db.deleteWhere(
+        s,
+        where: (t) => t.capabilityId.equals(_right),
+      ),
+    );
+    arrive.complete();
+    expect(await late, isA<SharingDenied>());
+    expect(await versions(), hasLength(1));
+  }, timeout: _hang);
+
+  test('group choices hold only IDs and names in parts of fifty', () async {
+    final editor = await holder(21, _right);
+    final ids = <String, String>{};
+    for (var i = 0; i < 55; i++) {
+      final label = 'Team ${'$i'.padLeft(2, '0')}';
+      ids['${await group(label)}'] = label;
+    }
+    final twin = '${await group('team 54')}';
+    ids[twin] = 'team 54';
+    await archive(await group('Archived'));
+
+    final first = await f.rpc(editor, 'sharingPolicyGroups', {'after': null});
+    final second = await f.rpc(editor, 'sharingPolicyGroups', {
+      'after': first['next'],
+    });
+    expect((first['status'], second['status']), ('ok', 'ok'));
+    expect(second['next'], isNull);
+    final parts = [
+      for (final page in [first, second])
+        [
+          for (final row in page['groups']! as List<Object?>)
+            row! as Map<String, Object?>,
+        ],
+    ];
+    expect([for (final part in parts) part.length], [50, 7]);
+    final rows = [for (final part in parts) ...part];
+    expect(rows.first['label'], startsWith('Holders of'));
+    expect({for (final row in rows.skip(1)) row['id']: row['label']}, ids);
+    expect([
+      for (final row in rows) row['label'],
+    ], isNot(anyElement(anyOf('Archived', 'Administrators'))));
+    expect(
+      [for (final row in rows.skip(55)) (row['ordinal'], row['total'])],
+      [(1, 2), (2, 2)],
+    );
+    expect(
+      {for (final row in rows) ...row.keys},
+      {'__className__', 'id', 'label', 'archived', 'ordinal', 'total'},
+    );
+    expect(
+      (await f.rpc(editor, 'sharingPolicyGroups', {'after': 'x'}))['status'],
+      'invalid',
+    );
+  });
+
+  test(
+    'an existing administrator holds the right and gives it to a group',
+    () async {
+      // The group and its member were made before this start.
+      await f.start();
+      final summary = await f.rpc(admin, 'summary', {});
+      expect(summary['capabilityIds'], contains(_right));
+      expect(summary['ordinaryCapabilities'], contains(_right));
+      final editor = await f.signIn(21);
+      expect((await f.rpc(editor, 'sharingPolicy', {}))['status'], 'denied');
+
+      final team = '${await group('Policy team')}';
+      final granted = await f.rpc(admin, 'groupRight', {
+        'groupId': team,
+        'right': _right,
+        'enabled': true,
+        'revision': await f.revision(admin),
+      });
+      expect(granted['status'], 'ok');
+      final added = await f.assignment(
+        admin,
+        await f.selection(admin, 21, group: team),
+        group: team,
+      );
+      expect(added['status'], 'ok');
+      final own = await f.rpc(editor, 'summary', {});
+      expect(own['capabilityIds'], [_right]);
+      expect((await f.rpc(editor, 'sharingPolicy', {}))['status'], 'ok');
+    },
+  );
+
+  test('a page of versions brings the one before it', () async {
+    final id = await group('Alpha');
+    for (var base = 0; base < 22; base++) {
+      final level = base.isEven ? SharingLevel.required : SharingLevel.optional;
+      expect(await save(base, skills(level, groups: [id])), savedAs(base + 1));
+    }
+    await archive(id);
+
+    Future<SharingPolicyVersions> read(int? before) =>
+        f.asPilot(admin, (s) => f.endpoint.sharingPolicyVersions(s, before));
+    final first = await read(null);
+    expect(first.status, AccessStatus.ok);
+    expect(
+      [for (final v in first.versions) v.version],
+      [for (var version = 22; version > 2; version--) version],
+    );
+    expect(first.previous?.version, 2);
+    expect(first.versions.last.rules, hasLength(SharingKind.values.length));
+    expect(
+      [for (final g in first.groups) (g.label, g.archived)],
+      [('Alpha', true)],
+    );
+    final last = await read(3);
+    expect([for (final v in last.versions) v.version], [2, 1]);
+    expect(last.previous, isNull);
+    expect((await read(0)).status, AccessStatus.invalid);
+  });
+
+  test('the policy in use comes with its groups and the days history is '
+      'kept', () async {
+    final none = await f.rpc(admin, 'sharingPolicy', {});
+    expect((none['status'], none['current']), ('ok', null));
+    expect(none['historyDays'], 7);
+    final ids = [await group('Data team'), await group('Data team')];
+    final saved = await f.rpc(
+      admin,
+      'sharingPolicySave',
+      saving(0, skills(SharingLevel.optional, groups: ids)),
+    );
+    expect(saved['outcome'], 'saved');
+    final read = await f.rpc(admin, 'sharingPolicy', {});
+    expect(read['current'], saved['current']);
+    expect(read['groups'], saved['groups']);
+    expect(
+      [
+        for (final row in read['groups']! as List<Object?>)
+          if (row case {'ordinal': final place, 'total': final count})
+            (place, count),
+      ],
+      [(1, 2), (2, 2)],
+    );
+    final changed = await f.rpc(
+      admin,
+      'sharingPolicySave',
+      saving(0, skills(SharingLevel.never)),
+    );
+    expect(changed['outcome'], 'changed');
+    expect(changed['current'], saved['current']);
+    expect(changed['groups'], saved['groups']);
+  });
+
+  test('the largest save fits the request limit', () async {
+    const largest = 0x7fffffffffffffff;
+    final content = [
+      for (final kind in SharingKind.values)
+        rule(
+          kind,
+          SharingLevel.required,
+          administrators: true,
+          everyMember: true,
+          groups: [for (var i = 0; i < maxSharingGroups; i++) largest - i],
+        ),
+    ];
+    final arguments = saving(largest, content);
+    expect(utf8.encode(jsonEncode(arguments)).length, lessThan(8 * 1024));
+    final reply = await f.rpc(admin, 'sharingPolicySave', arguments);
+    expect(reply['outcome'], 'changed');
+  });
+
+  test('no log line holds a group name, a setting value or a person', () async {
+    final printed = <String>[];
+    final capture = _Lines(printed);
+    await IOOverrides.runZoned(
+      () => runZoned(
+        () async {
+          await f.start(
+            logSessions: true,
+            environment: {scopePolicySetting: _setting},
+          );
+          const name = 'Hushed group';
+          final id = await group(name);
+          final editor = await holder(21, _right);
+          final outsider = await f.signIn(22);
+          final content = skills(SharingLevel.optional, groups: [id]);
+          for (final caller in [editor, outsider]) {
+            for (final MapEntry(key: method, value: arguments)
+                in operations.entries) {
+              await f.rpc(caller, method, arguments);
+            }
+          }
+          for (final base in [1, 1, 9]) {
+            final reply = await f.rpc(
+              editor,
+              'sharingPolicySave',
+              saving(base, content),
+            );
+            expect(reply['outcome'], 'saved');
+          }
+          await archive(id);
+          final refused = await f.rpc(
+            editor,
+            'sharingPolicySave',
+            saving(2, skills(SharingLevel.required, groups: [id])),
+          );
+          expect(refused['outcome'], 'refused');
+
+          final stored = await f.db(
+            (s) => s.db.unsafeQuery("""
+              SELECT row_to_json(s)::text FROM serverpod_session_log AS s
+              UNION ALL SELECT row_to_json(l)::text FROM serverpod_log AS l
+              UNION ALL SELECT row_to_json(q)::text FROM serverpod_query_log AS q
+            """),
+          );
+          final written = [
+            ...printed,
+            for (final row in stored) row.single! as String,
+          ].join('\n');
+          expect(written, contains('was copied to version 1'));
+          for (final secret in [
+            name,
+            _setting,
+            'characterSkills',
+            'Pilot 21',
+            'Pilot 22',
+            editor.bearer,
+          ]) {
+            expect(written, isNot(contains(secret)));
+          }
+        },
+        zoneSpecification: ZoneSpecification(
+          print: (_, _, _, line) => printed.add(line),
+        ),
+      ),
+      stdout: () => capture,
+      stderr: () => capture,
+    );
+  });
+}
+
+const _right = 'sharing-policy.manage';
+const _setting =
+    '{"revision":37,"enabledModules":["personalSkills"],'
+    '"classes":{"characterSkills":"required"}}';
+
+/// Collects what the server writes to its console.
+final class _Lines implements Stdout {
+  _Lines(this._lines);
+
+  final List<String> _lines;
+
+  @override
+  void write(Object? object) => _lines.add('$object');
+
+  @override
+  void writeln([Object? object = '']) => _lines.add('$object');
+
+  @override
+  bool get hasTerminal => false;
+
+  @override
+  bool get supportsAnsiEscapes => false;
+
+  @override
+  Future<void> flush() async {}
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => null;
 }
 
 /// Loses the answer to the first transaction's commit after it has committed.

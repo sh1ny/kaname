@@ -244,6 +244,12 @@ final class CharacterFixture {
   Future<T> use<T>(Future<T> Function(Session) action) =>
       pod.pod.withSession(action, enableLogging: false);
 
+  /// Runs [action] signed in as the pilot the fixture starts with.
+  Future<T> signedIn<T>(Future<T> Function(Session) action) => use((s) async {
+    s.updateAuthenticated(await sessions.authenticate(s, main));
+    return action(s);
+  });
+
   Future<void> start({ScopePolicy? policy, bool admin = true}) async {
     late SsoRoute route;
     pod = await InProcessPod.start(

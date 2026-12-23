@@ -1,0 +1,10 @@
+### A part of the policy's history, newest version first.
+class: SharingPolicyVersions
+fields:
+  status: AccessStatus
+  versions: List<SharingPolicyVersion>
+  ### The version before the last listed one, to say what that one changed.
+  ### Absent when the first version is listed.
+  previous: SharingPolicyVersion?
+  ### The groups that these versions name.
+  groups: List<SharingGroup>

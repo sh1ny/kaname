@@ -202,7 +202,7 @@ void main() {
     SharingLevel skills, {
     bool everyMember = false,
     List<SharingRule> others = const [],
-  }) => f.use((s) async {
+  }) => f.signedIn((s) async {
     final base = await s.db.transaction(
       (tx) => SharingPolicyStore.current(s, tx),
     );

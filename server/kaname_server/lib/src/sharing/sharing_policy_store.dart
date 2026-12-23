@@ -5,7 +5,9 @@ import 'package:serverpod/serverpod.dart';
 
 import '../access_control/access_group_store.dart';
 import '../access_control/capability_gate.dart';
+import '../esi/sso_sessions.dart';
 import '../generated/protocol.dart';
+import 'sharing_policy_capability.dart';
 import 'sharing_rules.dart';
 
 /// The server setting that held the permission policy before versions existed.
@@ -19,19 +21,25 @@ sealed class SharingSaveResult {
 /// [current] holds the content that was sent, saved now or before.
 final class SharingSaved extends SharingSaveResult {
   /// Names the version that holds the content.
-  const SharingSaved(this.current);
+  const SharingSaved(this.current, this.groups);
 
   /// The current version.
   final SharingPolicyVersionRow current;
+
+  /// The groups it names.
+  final List<SharingGroup> groups;
 }
 
 /// Another version than the named base is in use; nothing was saved.
 final class SharingChanged extends SharingSaveResult {
   /// Names the version in use, or `null` when there is none.
-  const SharingChanged(this.current);
+  const SharingChanged(this.current, this.groups);
 
   /// The current version.
   final SharingPolicyVersionRow? current;
+
+  /// The groups it names.
+  final List<SharingGroup> groups;
 }
 
 /// A chosen group isn't an active ordinary group; nothing was saved.
@@ -59,6 +67,12 @@ final class SharingUnavailable extends SharingSaveResult {
 final class SharingUnconfirmed extends SharingSaveResult {
   /// Only a later read can tell what happened.
   const SharingUnconfirmed();
+}
+
+/// The person may not manage the policy; nothing was looked at.
+final class SharingDenied extends SharingSaveResult {
+  /// The same whether or not a policy exists.
+  const SharingDenied();
 }
 
 /// What the copy of the setting found.
@@ -130,6 +144,16 @@ final class SharingPolicyStore {
     ),
     null => forPod(session.serverpod)?._setting,
   };
+
+  /// The groups that [versions] name, with their names of today.
+  static Future<List<SharingGroup>> groupsOf(
+    Session session,
+    Transaction transaction,
+    Iterable<SharingPolicyVersionRow> versions,
+  ) => AccessGroupStore.sharingGroups(session, transaction, {
+    for (final version in versions)
+      for (final rule in version.rules) ...rule.groupIds,
+  });
 
   /// Copies the setting into version 1 when no version exists, and logs what
   /// the operator has to know about the setting.
@@ -210,32 +234,57 @@ final class SharingPolicyStore {
 
   /// Saves [rules] as the version after [base], which is 0 when the editor
   /// saw no policy.
+  ///
+  /// Checks the right first, in the same transaction.
   Future<SharingSaveResult> save(
     Session session,
     int base,
     List<SharingRule> rules,
   ) async {
+    final gate = CapabilityGate.forPod(session.serverpod);
+    if (gate == null || SsoSessions.authenticationUnavailable(session)) {
+      return const SharingUnavailable();
+    }
     var wrote = false;
     try {
-      final (:result, :imported) = await session.db.transaction((tx) async {
+      final admitted = await session.db.transaction((tx) async {
         await CapabilityGate.bound(session, tx);
-        final done = await _save(session, tx, base, rules);
-        wrote = done.wrote;
-        return (result: done.result, imported: done.imported);
+        final done = await gate.authorize(
+          session,
+          session.authenticated,
+          sharingPolicyCapability,
+          transaction: tx,
+          run: (permit) =>
+              _admittedSharingSave(session, tx, permit, base, rules),
+        );
+        if (done case CapabilityAllowed(:final value)) wrote = value.wrote;
+        return done;
       });
-      if (imported) reportImported();
-      return result;
+      switch (admitted) {
+        case CapabilityAllowed(
+          value: (:final result, :final imported, wrote: _),
+        ):
+          if (imported) reportImported();
+          return result;
+        case CapabilityDenied():
+          return const SharingDenied();
+        case CapabilityUnavailable():
+          return const SharingUnavailable();
+      }
     } on Exception {
       return wrote ? const SharingUnconfirmed() : const SharingUnavailable();
     }
   }
 
-  Future<({SharingSaveResult result, bool imported, bool wrote})> _save(
+  Future<({SharingSaveResult result, bool imported, bool wrote})>
+  _admittedSharingSave(
     Session session,
     Transaction tx,
+    CapabilityAdmission permit,
     int base,
     List<SharingRule> rules,
   ) async {
+    permit.require(sharingPolicyCapability);
     if (!validSharingRules(rules)) {
       return (result: const SharingInvalid(), imported: false, wrote: false);
     }
@@ -244,9 +293,12 @@ final class SharingPolicyStore {
       final version = current?.version ?? 0;
       SharingSaveResult? answer;
       if (current != null && sameSharingRules(current.rules, rules)) {
-        answer = SharingSaved(current);
+        answer = SharingSaved(current, await groupsOf(session, tx, [current]));
       } else if (version != base) {
-        answer = SharingChanged(current);
+        answer = SharingChanged(
+          current,
+          await groupsOf(session, tx, [?current]),
+        );
       } else if (await _faults(session, tx, rules) case final faults
           when faults.isNotEmpty) {
         answer = SharingRefused(faults);
@@ -263,7 +315,11 @@ final class SharingPolicyStore {
         rules: completeSharingRules(rules),
       );
       if (made != null) {
-        return (result: SharingSaved(made), imported: imported, wrote: true);
+        return (
+          result: SharingSaved(made, await groupsOf(session, tx, [made])),
+          imported: imported,
+          wrote: true,
+        );
       }
       // Another save took this number, so its row decides now.
       current = await SharingPolicyStore.current(session, tx);

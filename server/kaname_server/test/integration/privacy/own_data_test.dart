@@ -533,7 +533,7 @@ void main() {
       /// Saves every kind at Required for [everyone] or for nobody, and
       /// returns what the administrator then reads.
       Future<List<String>> read(int base, {required bool everyone}) async {
-        final saved = await f.use(
+        final saved = await f.signedIn(
           (s) => policies.save(s, base, [
             for (final kind in SharingKind.values)
               SharingRule(

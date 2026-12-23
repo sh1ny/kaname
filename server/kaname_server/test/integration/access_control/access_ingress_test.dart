@@ -78,6 +78,9 @@ void main() {
           'revision': '0',
         },
         'groupArchive': {'groupId': '10', 'revision': '0'},
+        'sharingPolicy': <String, Object?>{},
+        'sharingPolicyVersions': {'before': null},
+        'sharingPolicyGroups': {'after': null},
       }.entries) {
         final denied = await send(entry.key, entry.value, bearer: 'b' * 43);
         expect(denied.statusCode, 200, reason: entry.key);

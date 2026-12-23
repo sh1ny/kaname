@@ -9,6 +9,7 @@ import 'package:kaname_server/src/esi/sso_sessions.dart';
 import 'package:kaname_server/src/generated/protocol.dart';
 import 'package:kaname_server/src/privacy/privacy_scope.dart';
 import 'package:kaname_server/src/privacy/privacy_threshold.dart';
+import 'package:kaname_server/src/sharing/sharing_policy_capability.dart';
 import 'package:kaname_server/src/static_data/static_data_capabilities.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
@@ -21,6 +22,7 @@ CapabilityGate bindTestAccess(Serverpod pod) {
     groupMembershipCapability,
     esiRouteTotalsCapability,
     staticDataAdminCapability,
+    sharingPolicyCapability,
   ]);
   return CapabilityGate(
     catalogue: declarations,
