@@ -36,30 +36,34 @@ Every CI job that runs Dart, Flutter, Java, Node or OpenSpec SHALL install them 
 - **THEN** the job fails at its setup step, and the tool is not used
 
 ### Requirement: The local checks run on three runner OSes
-CI SHALL run `mise run check` (after `mise run resolve`) on Linux, Windows and macOS runners. Each OS is a separate job.
+CI SHALL run `mise run check` (after `mise run resolve`) on Linux, Windows and macOS runners. Each OS is a separate job. The macOS checks run in the `apple` job, before the macOS and iOS builds.
 
 #### Scenario: All checks pass
 - **WHEN** the workspace, purity, analysis, format, test and notices checks pass
-- **THEN** the check job succeeds on each of the three OSes
+- **THEN** the check jobs succeed on Linux and Windows, and the check step of the `apple` job succeeds on macOS
 
 #### Scenario: A test fails on one OS only
 - **WHEN** a test passes on Linux but fails on Windows
-- **THEN** the Windows check job fails and names the failing test in its log, and the Linux and macOS jobs still report their own results
+- **THEN** the Windows check job fails and names the failing test in its log, and the Linux check job and the `apple` job still report their own results
 
 #### Scenario: Notices stale
 - **WHEN** a pull request changes `pubspec.lock` without regenerating `THIRD_PARTY_NOTICES`
-- **THEN** the check jobs fail at the notices check and name the packages that are missing, extra or at a different version
+- **THEN** the check jobs and the `apple` job fail at the notices check and name the packages that are missing, extra or at a different version
 
 ### Requirement: CI builds all six app targets
-CI SHALL build the app in release mode for web, Linux and Android on a Linux runner, for Windows on a Windows runner, and for macOS and iOS on a macOS runner. The iOS build SHALL run without code signing. Each target is a separate job.
+CI SHALL build the app in release mode for web, Linux and Android on a Linux runner, for Windows on a Windows runner, and for macOS and iOS on a macOS runner. The iOS build SHALL run without code signing. The web, Linux, Android and Windows builds are separate jobs. The macOS and iOS builds SHALL run in the `apple` job, after the macOS checks, so that a run needs only one macOS runner.
 
 #### Scenario: All targets build
 - **WHEN** the app compiles on every platform
-- **THEN** six build jobs succeed, one per target
+- **THEN** the four build jobs succeed, one each for web, Linux, Android and Windows, and the `apple` job succeeds with the macOS and iOS builds
 
 #### Scenario: One target breaks
 - **WHEN** a change compiles on every platform except Windows
-- **THEN** the Windows build job fails with the build error in its log, and the other five build jobs report their own results
+- **THEN** the Windows build job fails with the build error in its log, and the other three build jobs and the `apple` job report their own results
+
+#### Scenario: The macOS checks or build fail
+- **WHEN** the macOS checks or the macOS build fail
+- **THEN** the `apple` job fails at that step, and its later steps do not run
 
 #### Scenario: No signing identity
 - **WHEN** the iOS build runs on a runner with no signing certificate or provisioning profile
@@ -127,7 +131,7 @@ CI SHALL run the server packages' tests and the generated-code drift check in a 
 
 #### Scenario: A server test fails
 - **WHEN** a server test fails
-- **THEN** the `server` job fails and names the failing test in its log, and the `check` jobs on the three OSes still report their own results
+- **THEN** the `server` job fails and names the failing test in its log, and the `check` jobs and the `apple` job still report their own results
 
 ### Requirement: CI checks the self-host stack on Linux
 CI SHALL build and start the Compose stack from `deploy/` in a job named `stack` on a Linux runner, using placeholder secrets generated in the job, and SHALL fail unless the health answer read through Caddy holds Postgres `up` and Redis `up`. The job SHALL stop the stack and remove its volumes when it ends, whether it passed or failed.
