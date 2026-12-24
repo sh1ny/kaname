@@ -12,7 +12,7 @@ These instructions apply to Claude Code and OMP. Claude plans; OMP implements. D
 - `.mcp.json` and `.omp/mcp.json` configure Dart (`dart mcp-server --enable cli --enable flutter_app_lifecycle`), Context7 (`npx -y @upstash/context7-mcp`) and the Serverpod bridge for `server/kaname_server` (`mise exec -C server/kaname_server -- dart run serverpod_cli mcp-server --server-dir .`, the package-local CLI, never a global tool) through mise. Claude enables and allow-lists only these three servers in `.claude/settings.json`. Never commit an API key.
 - Prefer Dart MCP for analysis, formatting, tests and package operations when available; otherwise run the equivalent through mise.
 - Use `find-docs` and Context7 for current library/API/CLI documentation, not recalled API signatures.
-- `.omp/config.yml` uses the exact shared Hindsight bank `coding-agent::kaname`, empty prefix, global scoping. Do not put credentials or third-party research in committed memory exports.
+- Do not put credentials or third-party research in committed memory exports.
 
 ## Scope, safety and clean-room rules
 
