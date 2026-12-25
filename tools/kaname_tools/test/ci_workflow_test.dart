@@ -227,7 +227,7 @@ void main() {
       },
     );
 
-    test('check job runs resolve then check on linux, windows and macos with '
+    test('check job runs resolve then check on linux and windows with '
         'fail-fast off', () {
       final check = job('check');
       expect(check.strategy['fail-fast'], isFalse);
@@ -236,11 +236,7 @@ void main() {
           for (final c in check.combinations)
             check.nameFor(c): check.runnerFor(c),
         },
-        {
-          'check (linux)': 'ubuntu-24.04',
-          'check (windows)': 'windows-2025',
-          'check (macos)': 'macos-15',
-        },
+        {'check (linux)': 'ubuntu-24.04', 'check (windows)': 'windows-2025'},
       );
       final resolve = check.runIndex('mise run resolve');
       final run = check.runIndex('mise run check');
@@ -248,7 +244,7 @@ void main() {
       expect(run, greaterThan(resolve));
     });
 
-    test('build job builds six targets on their runner families with fail-fast '
+    test('build job builds four targets on their runners with fail-fast '
         'off', () {
       final build = job('build');
       expect(build.strategy['fail-fast'], isFalse);
@@ -261,8 +257,6 @@ void main() {
         'build (linux)': 'ubuntu-24.04',
         'build (android)': 'ubuntu-24.04',
         'build (windows)': 'windows-2025',
-        'build (macos)': 'macos-15',
-        'build (ios)': 'macos-15',
       });
       expect(build.runIndex('mise run resolve'), isNonNegative);
       final buildStep = build.steps.firstWhere(
@@ -282,8 +276,6 @@ void main() {
         'linux': contains('flutter build linux'),
         'android': contains('flutter build apk'),
         'windows': contains('flutter build windows'),
-        'macos': contains('flutter build macos'),
-        'ios': contains('flutter build ios'),
       });
       // Only the Linux target needs the desktop toolchain from apt.
       final apt = build.steps.firstWhere(
@@ -336,15 +328,48 @@ void main() {
       expect(run('build:spike:check'), isNot(contains('--single-threaded')));
     });
 
-    test('ios build passes --no-codesign', () {
-      final ios = job('build').combinations
-          .singleWhere((c) => c['target'] == 'ios');
-      expect(ios['command'], contains('--no-codesign'));
-      for (final c in job('build').combinations) {
-        if (c['target'] != 'ios') {
-          expect(c['command'], isNot(contains('--no-codesign')));
+    test('apple job runs resolve, check, then the macos and ios builds on one '
+        'macos runner', () {
+      final apple = job('apple');
+      expect(apple.map.containsKey('strategy'), isFalse);
+      expect(apple.map['name'], 'apple');
+      expect(apple.runnerFor({}), 'macos-15');
+      expect(apple.runs, [
+        'mise run resolve',
+        'mise run check',
+        'mise exec -- flutter build macos --release',
+        'mise exec -- flutter build ios --release --no-codesign',
+      ]);
+      for (final step in apple.steps) {
+        // No step may be skipped or have its failure ignored.
+        expect(step.containsKey('if'), isFalse);
+        expect(step.containsKey('continue-on-error'), isFalse);
+        if (step['run'] case final String run
+            when run.contains('flutter build')) {
+          expect(step['working-directory'], 'app');
         }
       }
+    });
+
+    test('only the apple job uses a macos runner', () {
+      expect(
+        [
+          for (final job in jobs.values)
+            for (final c in job.combinations)
+              if (job.runnerFor(c).startsWith('macos')) job.nameFor(c),
+        ],
+        ['apple'],
+      );
+    });
+
+    test('only the ios build passes --no-codesign', () {
+      final commands = [
+        for (final c in job('build').combinations) '${c['command']}',
+        ...job('apple').runs,
+      ];
+      expect(commands.where((c) => c.contains('--no-codesign')), [
+        contains('flutter build ios'),
+      ]);
     });
 
     test('spec job runs spec:validate on linux', () {
@@ -446,11 +471,12 @@ void main() {
       }
     });
 
-    test('job timeouts are check 30, build 45, server 30, stack 45, others '
-        '10 minutes', () {
+    test('job timeouts are check 30, build 45, apple 60, server 30, stack 45, '
+        'others 10 minutes', () {
       final expected = {
         'check': 30,
         'build': 45,
+        'apple': 60,
         'server': 30,
         'stack': 45,
         'spec': 10,
@@ -524,7 +550,8 @@ void main() {
       expect(header, contains('pull_request_target'));
       expect(header, contains('required status checks'));
       expect(header, contains('runner label'));
-      // The check-name rules list every job, including the Linux-only two.
+      // The check-name rules list the jobs outside the two matrices.
+      expect(header, contains('`apple`'));
       expect(header, contains('`server`'));
       expect(header, contains('`stack`'));
     });

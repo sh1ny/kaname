@@ -10,11 +10,11 @@
 # - The workflow token is `contents: read`, and no job raises it.
 #   `pull_request_target` is never used, so fork code never runs with a write
 #   token or secrets.
-# - The job names (`check (linux|windows|macos)`, `build (<target>)`, `server`,
-#   `stack`, `spec`, `licences`, `signoff`) are the required status checks on
-#   `main`. They never
-#   include a runner label, so a runner bump does not rename a check. Renaming
-#   one needs the owner to update branch protection.
+# - The job names (`check (linux|windows)`, `build (web|linux|android|windows)`,
+#   `apple`, `server`, `stack`, `spec`, `licences`, `signoff`) are the
+#   required status checks on `main`. They never include a runner label, so a
+#   runner bump does not rename a check. Renaming one needs the owner to update
+#   branch protection.
 # - No Flutter, Dart, Java, Node or OpenSpec version appears here. mise installs
 #   them from mise.toml and mise.lock in locked mode (the mise action does so
 #   when mise.lock exists); a pin change edits mise.toml and regenerates
@@ -46,7 +46,6 @@ jobs:
         include:
           - {family: linux, os: ubuntu-24.04}
           - {family: windows, os: windows-2025}
-          - {family: macos, os: macos-15}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,8 +77,6 @@ jobs:
           - {target: linux, os: ubuntu-24.04, command: flutter build linux --release}
           - {target: android, os: ubuntu-24.04, command: flutter build apk --release}
           - {target: windows, os: windows-2025, command: flutter build windows --release}
-          - {target: macos, os: macos-15, command: flutter build macos --release}
-          - {target: ios, os: macos-15, command: flutter build ios --release --no-codesign}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -120,6 +117,36 @@ jobs:
       - name: Check that the web build is self-contained
         if: matrix.target == 'web'
         run: mise run webbuild:check
+
+  # The macOS checks and the macOS and iOS builds share one job, because hosted
+  # macOS runners are scarce: a run waits for one of them instead of three. The
+  # steps run in order, so a failed step hides the results of the later ones.
+  apple:
+    name: apple
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.11.8
+          cache: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # Pub's default cache location on Linux and macOS, then on Windows.
+          path: |
+            ~/.pub-cache
+            ~\AppData\Local\Pub\Cache
+          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-
+      - run: mise run resolve
+      - run: mise run check
+      - run: mise exec -- flutter build macos --release
+        working-directory: app
+      - run: mise exec -- flutter build ios --release --no-codesign
+        working-directory: app
 
   server:
     name: server
