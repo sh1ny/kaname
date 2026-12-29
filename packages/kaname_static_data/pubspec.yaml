@@ -7,7 +7,7 @@ environment:
   sdk: ^3.13.0
 
 dependencies:
-  archive: ^4.7.1
+  archive: ^4.8.3
   http: ^1.7.0
   kaname_core:
     path: ../kaname_core
