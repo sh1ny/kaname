@@ -16,7 +16,7 @@ scoped call history and an encrypted token vault.
 
 ## Development
 
-Use mise to install Flutter 3.50.3, which bundles Dart 3.14.3. Development is WSL-first; a separate Windows clone builds and runs the Windows desktop app.
+Use mise to install Flutter 3.50.4, which bundles Dart 3.14.4. Development is WSL-first; a separate Windows clone builds and runs the Windows desktop app.
 
 ```sh
 mise install          # install the pinned Flutter, Dart, Node and OpenSpec
