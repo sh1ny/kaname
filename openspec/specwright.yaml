@@ -15,6 +15,10 @@ github:
 # Claude plans; OMP implements. Design and pre-ship reviews try the OMP, Codex, then Claude CLIs, skipping the current harness.
 # Use the Claude CLI's configured model and thinking defaults.
 review:
+  # Positive fix-round count before pre-ship asks whether to continue.
+  max_preship_rounds: 2
+  # Positive consecutive REVISE limit for roadmap baseline reviews.
+  max_revise_rounds: 2
   cross_model: true
   order: [claude, omp]
   timeout: 20m
@@ -49,6 +53,11 @@ cheap_tier:
 
 # Release support is inactive until the owner enables it.
 release:
+  # per-change = bump in each change; batch = prepare and publish separately.
+  mode: per-change
+  # numeric = MAJOR.MINOR.PATCH; semver = SemVer 2.0.0; calver = YYYY.MM.PATCH.
+  # For semver, capture prerelease and build suffixes in version_files too.
+  version_scheme: numeric
   enabled: false
   auto: false
   github_release: true
