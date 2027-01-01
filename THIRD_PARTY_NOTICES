@@ -143,7 +143,7 @@ pubspec.lock by `mise run notices`. Do not edit it by hand.
 _fe_analyzer_shared 103.0.0 hosted L1
 analyzer 13.3.0 hosted L2
 ansi_escape_codes 2.2.1 hosted L3
-archive 4.7.1 hosted L4
+archive 4.8.3 hosted L4
 args 2.7.0 hosted L2
 asn1lib 1.6.9 hosted L5
 async 2.13.1 hosted L6
@@ -305,7 +305,7 @@ source_gen 4.2.4 hosted L6
 source_map_stack_trace 2.1.2 hosted L6
 source_maps 0.10.14 hosted L19
 source_span 1.10.2 hosted L19
-sqlite3 3.9.3 hosted L64
+sqlite3 3.9.4 hosted L64
 sqlite3_connection_pool 0.2.17 hosted L65
 sqlite3_web 0.9.4 hosted L66
 sqlite_async 0.14.5 hosted L67
